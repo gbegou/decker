@@ -22,6 +22,7 @@ export const files = {
   "file.pictures": option("Pictures"),
   "file.videos": option("Videos"),
   "file.pdf": option("PDF"),
+  "file.any": option("File"),
   "file.png": option("PNG picture"),
   "file.svg": option("SVG picture"),
   "file.zip": option("Zip archive"),

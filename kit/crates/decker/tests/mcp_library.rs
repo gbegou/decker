@@ -100,9 +100,9 @@ impl Person {
 fn a_paper_is_dropped_completed_and_summarized_and_the_person_decides() {
     let person = person();
     let mut window = person.opens();
-    let decker_session::Added { key, new, .. } =
+    let decker_session::Added { key, how, .. } =
         window.take_pdf(&person.home.path().join("bores.pdf")).expect("an entry");
-    assert!(new, "{key}");
+    assert!(how == decker_session::Taking::New, "{key}");
 
     // The assistant looks at what there is, with the request the person picked.
     let mut server = Server::start(person.home.path(), &[]);

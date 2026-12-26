@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use decker_science::bib::{
-    fold, keywords_of, same_content, same_entry, BibEntry, BibSource, ImportReport, KeyClash, KeyRule,
+    fold, keywords_of, same_content, same_entry, AttachedFile, BibEntry, BibSource, ImportReport, KeyClash, KeyRule,
 };
 use decker_science::BibError;
 
@@ -280,16 +280,45 @@ fn apply_note(source: &mut BibSource, change: BibChange, applied: &mut Applied) 
             source.put(Some(&key), entry)?;
             applied.key = Some(key);
         }
-        BibChange::Attach { key, path } => {
+        BibChange::Attach { key, file } => {
             applied.name = "Attach file";
-            let mut entry = source.entry(&key).cloned().ok_or_else(|| BibError::NoSuchKey(key.clone()))?;
-            if !entry.files().contains(&path) {
-                entry.attach(&path);
-                source.put(Some(&key), entry)?;
-            }
+            change_files(source, &key, |entry| entry.attach(&file))?;
             applied.key = Some(key);
         }
+        BibChange::Detach { key, path } => {
+            applied.name = "Remove file";
+            change_files(source, &key, |entry| entry.detach(&path))?;
+            applied.key = Some(key);
+        }
+        BibChange::ChangeFile { key, path, file } => {
+            applied.name = "Change file";
+            change_files(source, &key, |entry| entry.change_file(&path, &file))?;
+            applied.key = Some(key);
+        }
+        BibChange::MoveFiles { files, stored } => {
+            applied.name = if stored { "Store files" } else { "Rename files" };
+            applied.count = files.len();
+            for (key, from, to) in files {
+                change_files(source, &key, |entry| {
+                    let old = entry.files().into_iter().find(|file| file.path == from);
+                    if let Some(old) = old {
+                        entry.change_file(&from, &AttachedFile { path: to, ..old });
+                    }
+                })?;
+            }
+        }
         _ => {}
+    }
+    Ok(())
+}
+
+/// Changes the files of an entry, which is written again only when something changed.
+fn change_files<T>(source: &mut BibSource, key: &str, change: impl FnOnce(&mut BibEntry) -> T) -> Result<(), BibError> {
+    let before = source.entry(key).ok_or_else(|| BibError::NoSuchKey(key.to_string()))?;
+    let mut entry = before.clone();
+    change(&mut entry);
+    if entry != *before {
+        source.put(Some(key), entry)?;
     }
     Ok(())
 }

@@ -17,6 +17,7 @@ mod input;
 mod kept;
 mod label_marks;
 mod library;
+mod library_files;
 mod manager;
 mod notation_library;
 mod notations;

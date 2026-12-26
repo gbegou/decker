@@ -23,6 +23,12 @@ export interface Asked {
 /** A file dropped on the window: its path, or in a browser the file itself. */
 export type Dropped = string | File;
 
+/** A place in the window, in the pixels of the page. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
 export interface LibraryBackend extends Backend {
   /** What this window is for; `null` when the person chooses. */
   asked(): Promise<Asked | null>;
@@ -30,12 +36,14 @@ export interface LibraryBackend extends Backend {
   showing(kind: LibraryKind, path: string): void;
   /** Hears when a document asks for this window, which is open already. */
   onAsked(listener: (from: string | null) => void): () => void;
-  /** Hears the files dropped, and whether some are held over the window. */
-  onDrop(listener: (files: Dropped[]) => void, over: (held: boolean) => void): () => void;
+  /** Hears the files dropped and where, and where some are held over the window (`null`: no more). */
+  onDrop(listener: (files: Dropped[], at: Point) => void, over: (at: Point | null) => void): () => void;
   /** Asks the person for PDF, `.bib` and `.ris` files to add. */
   choosePapers(): Promise<string[]>;
-  /** Asks the person for one PDF. */
-  choosePdf(): Promise<string | null>;
+  /** Asks the person for files of any kind, to attach. */
+  chooseFiles(): Promise<string[]>;
+  /** Asks the person for one file of any kind. */
+  chooseFile(): Promise<string | null>;
   /** Asks the person where to make a new library. */
   chooseNewLibrary(kind: LibraryKind): Promise<string | null>;
   /** Asks the person for a library of either kind. */
@@ -69,18 +77,18 @@ class BrowserBackend extends SocketBackend implements LibraryBackend {
     return () => {};
   }
 
-  onDrop(listener: (files: Dropped[]) => void, over: (held: boolean) => void): () => void {
+  onDrop(listener: (files: Dropped[], at: Point) => void, over: (at: Point | null) => void): () => void {
     const held = (event: DragEvent): void => {
       event.preventDefault();
-      over(true);
+      over({ x: event.clientX, y: event.clientY });
     };
     const left = (event: DragEvent): void => {
-      if (event.relatedTarget === null) over(false);
+      if (event.relatedTarget === null) over(null);
     };
     const dropped = (event: DragEvent): void => {
       event.preventDefault();
-      over(false);
-      listener([...(event.dataTransfer?.files ?? [])]);
+      over(null);
+      listener([...(event.dataTransfer?.files ?? [])], { x: event.clientX, y: event.clientY });
     };
     window.addEventListener("dragover", held);
     window.addEventListener("dragleave", left);
@@ -97,8 +105,13 @@ class BrowserBackend extends SocketBackend implements LibraryBackend {
     return path ? [path] : [];
   }
 
-  async choosePdf(): Promise<string | null> {
-    return askPath(fileFilter("file.pdf", "pdf").name);
+  async chooseFiles(): Promise<string[]> {
+    const path = await this.chooseFile();
+    return path ? [path] : [];
+  }
+
+  async chooseFile(): Promise<string | null> {
+    return askPath(say("file.any"));
   }
 
   async chooseNewLibrary(kind: LibraryKind): Promise<string | null> {

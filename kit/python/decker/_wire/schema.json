@@ -164,6 +164,25 @@
       ],
       "type": "object"
     },
+    "AttachedFile": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "kind"
+      ],
+      "type": "object"
+    },
     "Author": {
       "properties": {
         "affiliations": {
@@ -691,6 +710,34 @@
             },
             "value": {
               "properties": {
+                "file": {
+                  "$ref": "#/$defs/AttachedFile"
+                },
+                "key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Detach",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
                 "key": {
                   "type": "string"
                 },
@@ -701,6 +748,82 @@
               "required": [
                 "key",
                 "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ChangeFile",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "file": {
+                  "$ref": "#/$defs/AttachedFile"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "path",
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MoveFiles",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "files": {
+                  "items": {
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "stored": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "files",
+                "stored"
               ],
               "type": "object"
             }
@@ -8068,6 +8191,27 @@
       ],
       "type": "object"
     },
+    "EntryFiles": {
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/FileRow"
+          },
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/EntryLink"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "files",
+        "links"
+      ],
+      "type": "object"
+    },
     "EntryKind": {
       "oneOf": [
         {
@@ -8083,6 +8227,21 @@
           "type": "string"
         }
       ]
+    },
+    "EntryLink": {
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "address"
+      ],
+      "type": "object"
     },
     "EntrySummary": {
       "properties": {
@@ -8750,6 +8909,134 @@
         }
       },
       "type": "object"
+    },
+    "FilePlan": {
+      "properties": {
+        "missing": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "moves": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "moves",
+        "missing"
+      ],
+      "type": "object"
+    },
+    "FileRow": {
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/AttachedFile"
+        },
+        "place": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/FileState"
+        }
+      },
+      "required": [
+        "file",
+        "place",
+        "state"
+      ],
+      "type": "object"
+    },
+    "FileRule": {
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "kept": {
+          "type": "boolean"
+        },
+        "moves": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "subfolder": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kept",
+        "folder",
+        "name",
+        "subfolder",
+        "moves"
+      ],
+      "type": "object"
+    },
+    "FileState": {
+      "oneOf": [
+        {
+          "const": "Opens",
+          "type": "string"
+        },
+        {
+          "const": "Shown",
+          "type": "string"
+        },
+        {
+          "const": "Missing",
+          "type": "string"
+        },
+        {
+          "const": "Web",
+          "type": "string"
+        }
+      ]
+    },
+    "FilesFiled": {
+      "properties": {
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "count",
+        "failed"
+      ],
+      "type": "object"
+    },
+    "Filing": {
+      "oneOf": [
+        {
+          "const": "Store",
+          "type": "string"
+        },
+        {
+          "const": "Rename",
+          "type": "string"
+        }
+      ]
     },
     "Focus": {
       "properties": {
@@ -11379,6 +11666,14 @@
             },
             "value": {
               "properties": {
+                "group": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
                 "path": {
                   "type": "string"
                 },
@@ -11410,6 +11705,14 @@
                 "data": {
                   "type": "string"
                 },
+                "group": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
                 "name": {
                   "type": "string"
                 },
@@ -11434,11 +11737,19 @@
         {
           "properties": {
             "type": {
-              "const": "AttachPaper",
+              "const": "AttachFile",
               "type": "string"
             },
             "value": {
               "properties": {
+                "group": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
                 "key": {
                   "type": "string"
                 },
@@ -11453,6 +11764,271 @@
                 "session",
                 "key",
                 "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AttachFileData",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "data": {
+                  "type": "string"
+                },
+                "group": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "key",
+                "name",
+                "data"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Dropped",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "paths": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "paths"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Files",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "key"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "OpenAttached",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "folder": {
+                  "type": "boolean"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "key",
+                "path",
+                "folder"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LocateFile",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "found": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "key",
+                "path",
+                "found"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "OpenPage",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "address": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "address"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FilePlan",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "keys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "what": {
+                  "$ref": "#/$defs/Filing"
+                }
+              },
+              "required": [
+                "session",
+                "keys",
+                "what"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FileAway",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "keys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "what": {
+                  "$ref": "#/$defs/Filing"
+                }
+              },
+              "required": [
+                "session",
+                "keys",
+                "what"
               ],
               "type": "object"
             }
@@ -11552,6 +12128,14 @@
                     "$ref": "#/$defs/BibEntryField"
                   },
                   "type": "array"
+                },
+                "group": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 },
                 "key": {
                   "type": [
@@ -11682,6 +12266,22 @@
             },
             "value": {
               "$ref": "#/$defs/KeyRule"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetFileRule",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/FileRule"
             }
           },
           "required": [
@@ -11932,6 +12532,31 @@
             "null"
           ]
         },
+        "file_parts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "file_patterns": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "file_rule": {
+          "$ref": "#/$defs/FileRule"
+        },
         "key_parts": {
           "items": {
             "type": "string"
@@ -11992,6 +12617,9 @@
         "key_rule",
         "key_patterns",
         "key_parts",
+        "file_rule",
+        "file_patterns",
+        "file_parts",
         "styles"
       ],
       "type": "object"
@@ -12107,11 +12735,14 @@
             },
             "value": {
               "properties": {
+                "how": {
+                  "$ref": "#/$defs/Taking"
+                },
+                "identified": {
+                  "type": "boolean"
+                },
                 "key": {
                   "type": "string"
-                },
-                "new": {
-                  "type": "boolean"
                 },
                 "taken": {
                   "type": [
@@ -12122,9 +12753,91 @@
               },
               "required": [
                 "key",
-                "new"
+                "how",
+                "identified"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Dropped",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "folders": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "files",
+                "folders"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Files",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/EntryFiles"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FilePlan",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/FilePlan"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Filed",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/FilesFiled"
             }
           },
           "required": [
@@ -21769,6 +22482,22 @@
         }
       },
       "type": "object"
+    },
+    "Taking": {
+      "oneOf": [
+        {
+          "const": "New",
+          "type": "string"
+        },
+        {
+          "const": "Joined",
+          "type": "string"
+        },
+        {
+          "const": "Same",
+          "type": "string"
+        }
+      ]
     },
     "Text": {
       "items": {

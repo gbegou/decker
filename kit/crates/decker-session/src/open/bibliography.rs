@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 use decker_doc::edit::{Command, EditError};
 use decker_doc::Transaction;
-use decker_science::bib::{BibSource, ImportReport};
+use decker_science::bib::{AttachedFile, BibSource, ImportReport};
 use decker_science::BibError;
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 
@@ -144,8 +144,31 @@ pub enum BibChange {
     Attach {
         /// The key of the entry.
         key: String,
-        /// The path of the file, as it is written in the entry.
+        /// The file, its path as the entry will have it.
+        file: AttachedFile,
+    },
+    /// Takes a file off an entry. The file itself stays where it is.
+    Detach {
+        /// The key of the entry.
+        key: String,
+        /// The path of the file, as the entry has it.
         path: String,
+    },
+    /// Changes what an entry says of a file: its description, its path.
+    ChangeFile {
+        /// The key of the entry.
+        key: String,
+        /// The path of the file, as the entry has it.
+        path: String,
+        /// What it says from now on.
+        file: AttachedFile,
+    },
+    /// Writes the new paths of files that were given another place.
+    MoveFiles {
+        /// The key of each entry, the path it has, and the new one.
+        files: Vec<(String, String, String)>,
+        /// Whether they were stored in the person's folder; else they were renamed in it.
+        stored: bool,
     },
 }
 
@@ -227,12 +250,15 @@ impl OpenDocument {
             | BibChange::Rename { key, .. }
             | BibChange::Merge { into: key, .. }
             | BibChange::SetSummary { key, .. }
-            | BibChange::Attach { key, .. } => Some(key.as_str()),
+            | BibChange::Attach { key, .. }
+            | BibChange::Detach { key, .. }
+            | BibChange::ChangeFile { key, .. } => Some(key.as_str()),
             BibChange::MakeKeys { keys }
             | BibChange::TellApart { keys }
             | BibChange::RemoveMany { keys }
             | BibChange::AddKeyword { keys, .. } => keys.first().map(String::as_str),
             BibChange::RenameMany { keys } => keys.first().map(|(from, _)| from.as_str()),
+            BibChange::MoveFiles { files, .. } => files.first().map(|(key, _, _)| key.as_str()),
             BibChange::Import { .. }
             | BibChange::RenameKeyword { .. }
             | BibChange::DeleteKeyword { .. }

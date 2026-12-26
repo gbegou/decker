@@ -4,9 +4,10 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { libraryOptions, type OpenLibrary } from "$ui/library/open.svelte";
+  import type { OpenLibrary } from "$ui/library/open.svelte";
   import type { BibEntryEdit } from "$ui/wire/BibEntryEdit";
   import { say } from "$ui/words/words";
+  import AskLookUp from "./AskLookUp.svelte";
   import type { LibraryBackend } from "./backend";
   import type { Tools } from "./tools";
 
@@ -40,11 +41,6 @@
     }
   }
 
-  async function allow(): Promise<void> {
-    tools.chose(await libraryOptions(backend, { type: "AllowLookUp", value: { allowed: true } }));
-    await look();
-  }
-
   let field: HTMLInputElement | undefined = $state();
   onMount(() => {
     if (text.trim() === "") field?.focus();
@@ -58,14 +54,7 @@
     <input bind:this={field} bind:value={typed} disabled={step !== "typing"} spellcheck="false" placeholder="10.1234/example" />
   </label>
   {#if step === "asking"}
-    <div class="ask" role="alert">
-      <h3>{say("manager.askAllow")}</h3>
-      <p>{say("manager.askAllowMore")}</p>
-      <div class="actions start">
-        <button type="button" class="main" onclick={() => void allow()}>{say("manager.allow")}</button>
-        <button type="button" onclick={oncancel}>{say("manager.cancel")}</button>
-      </div>
-    </div>
+    <AskLookUp {backend} {tools} onallowed={() => void look()} {oncancel} />
   {:else}
     {#if failed}<p class="failed" role="alert">{failed}</p>{/if}
     <div class="actions start">
@@ -78,8 +67,7 @@
 
 <style>
   .look,
-  label,
-  .ask {
+  label {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -90,11 +78,6 @@
   label span {
     color: var(--ink-soft);
     font-size: var(--text-small);
-  }
-  .ask {
-    padding: var(--space-5);
-    border-radius: var(--radius);
-    background: var(--warning-soft);
   }
   .failed {
     color: var(--error);

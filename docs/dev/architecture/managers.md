@@ -3,7 +3,7 @@
 A person has a bibliography and a set of notations for all their documents: the **libraries**. A document has its own
 copy of what it uses. The managers inside decker Write are described with [the apps](apps.md#the-bibliography-manager);
 this page is about a library open **by itself**, in a window of decker Library, and about what comes from outside: a
-DOI, a PDF, an assistant.
+DOI, files, an assistant.
 
 ## One path for both
 
@@ -23,7 +23,7 @@ A library has a number like a document (`SessionId`): the host looks for it amon
 
 | Folder | |
 |---|---|
-| `decker-session/src/manager/` | the file, export, PDF, profile, proposals |
+| `decker-session/src/manager/` | the file, export, attached files and their folder, profile, proposals |
 | `decker-host/src/manager/` | the calls, the errands between programs, the watch |
 | `decker-papers/` | PDF text, identifiers, the lookup of a DOI |
 | `apps/library/` | the windows; what they share with Write is in `ui/src/library/` and `ui/src/parts/library/` |
@@ -86,14 +86,15 @@ button of the form all go through it; the window asks for a key (`MakeKey`) and 
 - **The entry that is there never changes.** `TellApart` renames it when the person asks.
 
 A key is not only the library's: it is written in every document that cites it. So before keys are made again the window
-asks what would change (`NewKeys`) and where it is cited (`citing.rs`), in every program that runs. A document that is open
+asks what would change (`NewKeys`) and where it is cited (`citing.rs`), in every program that runs; so it does when a key
+that is cited is typed over in the form. A document that is open
 can follow, its citations and its copy in one step of undo (`RenameMany`). A presentation cannot: it can take entries, but
 a change of its bibliography file is not in its undo yet. It keeps the old keys, which its own copy still has. Where a
 document reads the library itself instead of a copy, the box says that citations with an old key will find nothing.
 
 ## The person's own fields
 
-Two fields of an entry are the person's: the summary and the path of the PDF (`bib/personal.rs`, `PRIVATE_FIELDS`). They
+Two fields of an entry are the person's: the summary and the paths of the files (`bib/personal.rs`, `PRIVATE_FIELDS`). They
 stay out of a document's copy and of an export unless asked.
 
 The summary is in **`comment`**. The choice was made by looking at what others do with it: JabRef shows it as the comments of
@@ -101,7 +102,43 @@ the entry, on several lines, and reads Markdown; Zotero imports it as a note; Bi
 field would be kept by JabRef and lost by Zotero. A summary already in `annotation`, `annote` or `review` is read and
 rewritten where it is. `abstract` is another field: the publisher's.
 
-The PDF is in `file`, as `name:path:type`, relative to the library when it is below its folder.
+## Attached files
+
+They are in `file` (`bib/attached.rs`), as JabRef and Zotero write it: `description:path:type`, several between `;`, with a
+backslash before `:`, `;` and `\`. The bare paths Zotero writes for BibLaTeX and a drive without its backslash
+(`C:\papers\a.pdf`) are read too. Only the file that changes is written anew. A path is relative to the library when the file is below
+its folder.
+
+Where each file is (`manager/files.rs`) is asked for the entry shown only, never for a whole library:
+
+- **A missing file stays**, shown as such, until the person says where it is.
+- **A shared folder of the network** (`\\server\papers`) is not looked at before the person opens the file: Windows would
+  send their name to a server that somebody else may have written in the library.
+- **What is opened.** A library comes from anyone. Only documents, data, pictures and films are opened (`OPENED`, a list of
+  endings); a program, a script, an archive, an Office file with macros or a file without an ending is only shown in its folder, on every
+  system. A list of what is refused would never be complete.
+- **Links.** `OpenPage` takes `https://` and `http://` only, so a `file:` in `url` opens nothing. A DOI goes to doi.org, an `eprint` to arXiv
+  or HAL. This is the person's browser, not a connection of decker.
+
+**One folder for all** (`manager/storing.rs`, `FileRule` in the settings) is off by default. When it is on, a file dropped
+or attached is stored under a name made by a pattern (`bib/file_names.rs`), in the language of the key patterns, which is
+JabRef's; `:snake` and `:ascii` are ours. A name is made good for Windows on every system, since a library travels.
+
+- Copying is the default: a file in Zotero's storage or in the downloads may be another program's.
+- Nothing is written over, and no file of the person's is deleted. The same bytes are not stored twice for one name.
+- The files go first, then the library. When it cannot be written they go back. Undo moves back what was moved
+  (`Step::moved`); copies stay.
+- A file in the folder already is left with the name it has. "Rename by pattern" and "Store in folder" say first
+  how many files and which names.
+
+It is for `.bib` files, a person's own or the one in the folder of a document. A document in one file (`.dkw`, `.dks`) has no
+folder beside its bibliography that travels with it: papers stored outside would be named by paths that mean nothing to a co-author, and
+inside they would be sent to everyone the document goes to. So nothing is attached there.
+
+**Many at once.** The window sends one call for each file (`apps/library/src/batch.svelte.ts`), so it can show how far it is, stop, and be
+used meanwhile. The calls have a number in common, and the steps of undo with the same number are one
+(`OpenLibrary::together`). A PDF whose bytes an entry has already is not taken again; sizes are compared first. Of a folder,
+the PDF files in it are taken, not those of the folders inside: a drop of the wrong folder should not bring a disk.
 
 ## The network
 
@@ -118,7 +155,8 @@ and tests against a server of their own. It is never made in the background.
 `decker-papers/src/lookup.rs` has the only code for the first. It checks nothing about consent: the host does
 (`answers.rs`, `may_look_up`), and refuses the call when it was not given, whatever the window does. It never tries twice and
 gives up after 20 seconds. The answer is a record like a file from a reference manager: it goes through the same reader, and
-is shown field by field; nothing is written before the person takes it. Tests name a server of this computer in
+is shown field by field; nothing is written before the person takes it. For several entries at once only fields that are empty are
+written, one entry after the other, as one step of undo. Tests name a server of this computer in
 `DECKER_DOI_REGISTRY`; an address of any other computer there is ignored. No test, and nothing in the CI, asks doi.org.
 
 Why `ureq` and `rustls` with `ring`: [third-party material](../third-party.md#papers-and-dois-decker-papers).
@@ -150,6 +188,7 @@ The profile (`profile.rs`) is in `settings.toml`: a text, and one for each keywo
 |---|---|
 | `decker-science`, `bib/` | files kept byte for byte, abbreviations, personal fields |
 | `decker-session/tests/manager.rs` | changes, undo, another program writing, encodings, merging, export, PDF, proposals |
+| `decker-session/tests/library_files.rs` | files attached, missing, stored, moved and undone; many dropped at once |
 | `decker-host/tests/` | the calls, the consent, errands between two hosts |
 | `decker/tests/mcp_library.rs` | a stub assistant, from the PDF to the entry the person took |
 | `apps/library/e2e/*.test.mjs` | the windows in a browser, alone and beside decker Write; a registry of the test's own |

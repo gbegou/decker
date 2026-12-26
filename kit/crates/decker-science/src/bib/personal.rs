@@ -1,4 +1,4 @@
-//! What a person keeps about an entry for themselves: their summary, and the PDF on their
+//! What a person keeps about an entry for themselves: their summary, and the files on their
 //! disk.
 //!
 //! Both are fields of the entry, so that the library stays one file which other programs read:
@@ -7,8 +7,7 @@
 //!   several lines and in Markdown; Zotero imports it as a note; no bibliography style prints
 //!   it. A summary that is there already as `annotation`, `annote` (what Zotero exports) or
 //!   `review` is read, and written again, where it is;
-//! - the **file** is the field `file`, in the form JabRef and Zotero write: `name:path:type`,
-//!   several of them separated by semicolons.
+//! - the **files** are in the field `file` (`attached.rs`).
 //!
 //! They are the person's own ([`PRIVATE_FIELDS`]): a copy of an entry for a document leaves
 //! them behind ([`BibSource::public_text`]), and a copy that comes back does not wipe them
@@ -75,71 +74,6 @@ impl BibEntry {
     pub fn summary(&self) -> &str {
         self.get(self.summary_field()).unwrap_or("").trim()
     }
-
-    /// The paths of the files attached to the entry, as written, PDF files first.
-    ///
-    /// ```
-    /// use decker_science::bib::BibEntry;
-    ///
-    /// let mut entry = BibEntry::default();
-    /// entry.set("file", ":papers/tide.pdf:PDF;Notes:C\\:\\\\me\\\\tide.txt:Text");
-    /// assert_eq!(entry.files(), ["papers/tide.pdf", "C:\\me\\tide.txt"]);
-    /// entry.set("file", "/home/me/tide.pdf");
-    /// assert_eq!(entry.files(), ["/home/me/tide.pdf"]);
-    /// ```
-    #[must_use]
-    pub fn files(&self) -> Vec<String> {
-        let value = self.get("file").unwrap_or("");
-        let mut files: Vec<String> = split(value, ';').iter().filter_map(|one| path_of(one)).collect();
-        files.sort_by_key(|path| !path.to_lowercase().ends_with(".pdf"));
-        files
-    }
-
-    /// Attaches a PDF, given by its path. The other files stay.
-    pub fn attach(&mut self, path: &str) {
-        let one = format!(":{}:PDF", path.replace('\\', "\\\\").replace(':', "\\:").replace(';', "\\;"));
-        let before = self.get("file").unwrap_or("").trim().to_string();
-        let value = if before.is_empty() { one } else { format!("{before};{one}") };
-        self.set("file", &value);
-    }
-}
-
-/// Cuts a text at a sign, not where the sign has a backslash before it.
-fn split(text: &str, sign: char) -> Vec<String> {
-    let mut parts = vec![String::new()];
-    let mut escaped = false;
-    for c in text.chars() {
-        if c == sign && !escaped {
-            parts.push(String::new());
-            continue;
-        }
-        escaped = c == '\\' && !escaped;
-        if let Some(last) = parts.last_mut() {
-            last.push(c);
-        }
-    }
-    parts
-}
-
-/// The path in one file of the field: `name:path:type`, or a bare path.
-fn path_of(one: &str) -> Option<String> {
-    let parts = split(one, ':');
-    // `C:\papers\tide.pdf`, bare: the drive is not a name.
-    let drive = parts.len() == 2 && parts[0].trim().len() == 1;
-    let path = if parts.len() >= 2 && !drive { parts[1].as_str() } else { one };
-    let mut plain = String::new();
-    let mut chars = path.trim().chars().peekable();
-    while let Some(c) = chars.next() {
-        // A backslash before one of the signs of the field is only there for the field.
-        match chars.peek() {
-            Some(next) if c == '\\' && parts.len() >= 2 && ":;\\".contains(*next) && !drive => {
-                plain.push(*next);
-                chars.next();
-            }
-            _ => plain.push(c),
-        }
-    }
-    (!plain.is_empty()).then_some(plain)
 }
 
 impl BibSource {
@@ -254,7 +188,7 @@ mod tests {
         let entry = source.entry("tide").expect("there");
         assert_eq!((entry.get("title"), entry.get("year")), (Some("Tides at sea"), Some("2002")));
         assert_eq!(entry.summary(), "Read *this*.\n\nCompare [@wave].");
-        assert_eq!(entry.files(), ["tide.pdf"]);
+        assert!(entry.has_file("tide.pdf"));
     }
 
     #[test]
@@ -263,17 +197,5 @@ mod tests {
         assert_eq!(entry("@misc{a, annote = {Good}}").summary_field(), "annote");
         assert_eq!(entry("@misc{a, annotation = {Good}, comment = { }}").summary(), "Good");
         assert_eq!(entry("@misc{a, title = {T}}").summary_field(), "comment");
-    }
-
-    #[test]
-    fn a_second_pdf_is_added_after_the_first_and_odd_paths_come_back() {
-        let mut entry = BibEntry::default();
-        entry.attach("C:\\papers; old\\a.pdf");
-        entry.attach("b.pdf");
-        assert_eq!(entry.files(), ["C:\\papers; old\\a.pdf", "b.pdf"]);
-        entry.set("file", "C:\\papers\\a.pdf");
-        assert_eq!(entry.files(), ["C:\\papers\\a.pdf"]);
-        entry.set("file", "");
-        assert!(entry.files().is_empty());
     }
 }

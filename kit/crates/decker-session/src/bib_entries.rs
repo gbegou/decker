@@ -51,6 +51,13 @@ impl BibEntryEdit {
     }
 }
 
+/// The paths of the files attached to an entry, PDF files first.
+fn paths_of(entry: &BibEntry) -> Vec<String> {
+    let mut paths: Vec<String> = entry.files().into_iter().map(|file| file.path).collect();
+    paths.sort_by_key(|path| !path.to_lowercase().ends_with(".pdf"));
+    paths
+}
+
 /// One entry of a bibliography file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct BibEntryRow {
@@ -190,7 +197,7 @@ fn row(file: &str, entry: &BibEntry, uses: &[CitationUse], library: Option<&Libr
             "" => twin.flatten().map(|theirs| theirs.summary().to_string()).unwrap_or_default(),
             own => own.to_string(),
         },
-        attached: entry.files(),
+        attached: paths_of(entry),
     }
 }
 

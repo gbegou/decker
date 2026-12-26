@@ -17,16 +17,20 @@
 //! | --- | --- |
 //! | `mod.rs` | the open file: reading, changing, undoing, watching |
 //! | `export.rs` | a part of a library as a file of its own |
-//! | `papers.rs` | PDF files: an entry made from one, their place, their text |
+//! | `files.rs` | the files of an entry: where each is, what may be opened; its pages on the web |
+//! | `papers.rs` | PDF files: an entry made from one, their text |
 //! | `proposals.rs` | what an assistant proposes, until the person says |
-//! | `profile.rs` | what a person looks for in a paper |
+//! | `profile.rs` | what a person looks for in a paper, and their other choices |
+//! | `storing.rs` | files kept in one folder, under the names of a pattern |
 
 mod export;
+mod files;
 mod papers;
 mod profile;
 mod proposals;
+mod storing;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use decker_doc::Document;
@@ -36,9 +40,12 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use export::{read_references, ExportForm};
+pub use files::{is_opened, EntryFiles, EntryLink, FileRow, FileState};
 pub use papers::{read_paper, PaperText};
 pub use profile::{Focus, Profile};
 pub use proposals::{FieldProposal, LibraryProposal, ProposalAnswer, ProposalKind, Proposals};
+use storing::{put, put_back, Moved};
+pub use storing::{FilePlan, FileRule, FilesFiled, Filing};
 
 use crate::bib_entries::{bib_entries_of, BibEntries, BibEntryEdit};
 use crate::kept_text::{self, Encoding};
@@ -83,6 +90,10 @@ struct Step {
     before: String,
     /// What is there since.
     after: String,
+    /// The files that were given another place with it.
+    moved: Vec<Moved>,
+    /// What it was done together with: steps with the same number are one.
+    group: Option<u64>,
 }
 
 impl Step {
@@ -97,7 +108,14 @@ impl Step {
             |tail: usize| before.is_char_boundary(before.len() - tail) && after.is_char_boundary(after.len() - tail);
         let tail = (0..=tail).rev().find(|tail| whole(*tail)).unwrap_or(0);
         let (before, after) = (&before[at..before.len() - tail], &after[at..after.len() - tail]);
-        Step { name, at, before: before.to_string(), after: after.to_string() }
+        Step { name, at, before: before.to_string(), after: after.to_string(), moved: Vec::new(), group: None }
+    }
+
+    /// The text before this step, from the one after it.
+    fn undone_in(&self, text: &str) -> Option<String> {
+        let end = self.at + self.after.len();
+        let is_there = text.get(self.at..end) == Some(self.after.as_str());
+        is_there.then(|| format!("{}{}{}", &text[..self.at], self.before, &text[end..]))
     }
 }
 
@@ -143,8 +161,25 @@ pub struct OpenLibrary {
     undone: Vec<Step>,
     /// Why the file could not be read the last time.
     error: Option<String>,
-    /// Where the person's choices are: how their keys are made.
+    /// Where the person's choices are: how their keys are made, where their files go.
     settings: Settings,
+    /// The number of what is done together now, one file after the other.
+    group: Option<u64>,
+    /// The place and the size of the attached files that were looked at, by their path as written.
+    sizes: HashMap<String, (PathBuf, Option<u64>)>,
+    /// The number of what they were looked at for: the files may have changed since.
+    sized: Option<u64>,
+}
+
+/// What became of a file, or of fields, that a library was given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub enum Taking {
+    /// A new entry was made.
+    New,
+    /// An entry that was there got it.
+    Joined,
+    /// An entry that was there has it already: nothing changed.
+    Same,
 }
 
 /// An entry that was put in a library.
@@ -152,10 +187,32 @@ pub struct OpenLibrary {
 pub struct Added {
     /// Its key.
     pub key: String,
-    /// Whether it is new; else it was there and got something more.
-    pub new: bool,
+    /// Whether it is new.
+    pub how: Taking,
     /// The key it would have, which another entry of the library has.
     pub taken: Option<String>,
+    /// Whether a DOI or an arXiv ID is known of it, with which the entry can be completed.
+    pub identified: bool,
+}
+
+/// Moves the files of a step back, or once more. Copies are left alone.
+fn moved_again(files: &[Moved], back: bool) -> Result<Vec<Moved>, String> {
+    let mut made: Vec<Moved> = Vec::new();
+    for one in files.iter().filter(|one| one.left) {
+        let (from, to) = if back { (&one.to, &one.from) } else { (&one.from, &one.to) };
+        if let Err(error) = put(from, to, true) {
+            put_back(&made);
+            let what = if back { "undo" } else { "redo" };
+            let why = if to.exists() {
+                "there is another file with this name".to_string()
+            } else {
+                decker_disk::why(from, &error)
+            };
+            return Err(format!("Could not {what}: {} could not go back to {}: {why}.", from.display(), to.display()));
+        }
+        made.push(Moved { from: from.clone(), to: to.clone(), left: true });
+    }
+    Ok(made)
 }
 
 impl OpenLibrary {
@@ -185,12 +242,28 @@ impl OpenLibrary {
             undone,
             error: None,
             settings: Settings::standard(),
+            group: None,
+            sizes: HashMap::new(),
+            sized: None,
         })
     }
 
     /// Takes the person's choices from other settings than the standard ones.
     pub fn use_settings(&mut self, settings: Settings) {
         self.settings = settings;
+    }
+
+    /// Does something that belongs together with what was done before under the same number: one drop of
+    /// many files is one step of undo.
+    pub fn together<T>(&mut self, group: Option<u64>, act: impl FnOnce(&mut OpenLibrary) -> T) -> T {
+        if group.is_none() || group != self.sized {
+            self.sizes.clear();
+        }
+        (self.group, self.sized) = (group, group);
+        let made = act(self);
+        // What the person does next by hand is a step of its own.
+        self.group = None;
+        made
     }
 
     /// How the keys are made here, as the person chose last.
@@ -349,13 +422,23 @@ impl OpenLibrary {
     }
 
     /// Writes a changed text and remembers how to undo it.
-    fn save(&mut self, name: &'static str, text: String) -> Result<(), String> {
+    fn save(&mut self, name: &'static str, text: String, moved: Vec<Moved>) -> Result<(), String> {
         if text == self.text {
             return Ok(());
         }
-        let step = Step::between(name, &self.text, &text);
+        let mut step = Step { moved, group: self.group, ..Step::between(name, &self.text, &text) };
+        // The last step is one with this one when both are of what is done together.
+        let last = self.done.last().filter(|last| last.group.is_some() && last.group == step.group);
+        let joined = last.and_then(|last| {
+            let moved = last.moved.iter().chain(&step.moved).cloned().collect();
+            Some(Step { moved, group: last.group, ..Step::between(last.name, &last.undone_in(&self.text)?, &text) })
+        });
         self.write(text)?;
         self.undone.clear();
+        if let Some(joined) = joined {
+            self.done.pop();
+            step = joined;
+        }
         self.done.push(step);
         if self.done.len() > STEPS {
             self.done.remove(0);
@@ -381,6 +464,17 @@ impl OpenLibrary {
     /// A sentence: the change is not acceptable, or the file cannot be read or written. The
     /// file is then as it was.
     pub fn change_bib_entries(&mut self, change: BibChange) -> Result<BibEntriesChanged, String> {
+        self.change_with(change, Vec::new())
+    }
+
+    /// Changes the entries, for which files were given another place: they go back when the change
+    /// cannot be made, or is undone.
+    fn change_with(&mut self, change: BibChange, moved: Vec<Moved>) -> Result<BibEntriesChanged, String> {
+        self.change_entries(change, moved.clone()).inspect_err(|_| put_back(&moved))
+    }
+
+    /// Changes the entries, and keeps with the step the files that `moved`.
+    fn change_entries(&mut self, change: BibChange, moved: Vec<Moved>) -> Result<BibEntriesChanged, String> {
         self.fresh()?;
         let name = self.name();
         let Content::Bibliography(source) = &self.content else {
@@ -390,7 +484,7 @@ impl OpenLibrary {
         let cited = source.entries().map(|entry| entry.key.clone()).collect();
         let context = BibContext { library: None, cited, keys: self.keys() };
         let applied: Applied = apply(&mut source, change, &context).map_err(|error| error.to_string())?;
-        self.save(applied.name, source.text())?;
+        self.save(applied.name, source.text(), moved)?;
         let done = Done { revision: self.revision, caret: None };
         Ok(applied.told(done, name))
     }
@@ -408,7 +502,7 @@ impl OpenLibrary {
         let mut source = library.source.clone();
         let applied: AppliedNotations =
             apply_notations(&mut source, change, &NotationContext::default()).map_err(|error| error.to_string())?;
-        self.save(applied.name, source.text().to_string())?;
+        self.save(applied.name, source.text().to_string(), Vec::new())?;
         Ok(applied.told(Done { revision: self.revision, caret: None }))
     }
 
@@ -428,7 +522,8 @@ impl OpenLibrary {
             return Err("Could not undo: another program has changed the file since.".to_string());
         }
         let text = format!("{}{then}{}", &self.text[..step.at], &self.text[end..]);
-        self.write(text)?;
+        let moved = moved_again(&step.moved, back)?;
+        self.write(text).inspect_err(|_| put_back(&moved))?;
         if back {
             self.done.pop();
             self.undone.push(step);

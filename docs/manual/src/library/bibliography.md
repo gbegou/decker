@@ -57,13 +57,19 @@ document you choose).
 ## Adding entries
 
 - **Paste** BibTeX or RIS anywhere in the window, or a DOI.
-- **Drop** files on the window: `.bib`, `.ris`, or the PDF of a paper.
+- **Drop** files on the window: `.bib`, `.ris`, or the PDF of a paper, one or two hundred.
 - **Import…** does the same with a box to paste in and a button to choose files.
 - **New entry** opens an empty form. What a type of entry needs has a star.
 
 A PDF gives an entry with the title and the authors written in the file, if any, and the DOI found in its first pages.
 It is marked **Incomplete**: with a DOI, **Complete from DOI** does the rest.
 If the DOI is one you have, the PDF is attached to that entry instead.
+
+Several PDFs dropped together are added one after the other. You can go on working, or **Cancel**: what was added stays. At the
+end decker says how many were added, attached to entries you had, already there, without a DOI, or not readable. The new
+entries are selected: **Complete from DOI** fills in what they lack, and never replaces a value. One **Undo** takes the whole drop back.
+
+You can drop a folder: decker takes the PDFs in it, not those of the folders inside.
 
 An entry you already have is not added twice.
 
@@ -75,7 +81,7 @@ value of yours is replaced only if you tick it.
 
 This uses the internet, which decker otherwise does not. So it is off until you allow it, the first time you ask, and:
 
-- it happens only when you ask, for one identifier at a time;
+- it happens only when you ask, for the entries you selected;
 - what is sent is the DOI (or the arXiv number) and the word "decker", to `doi.org`, which passes the request on
   to the registry of the publisher (Crossref or DataCite);
 - your name, your library and your documents are never sent.
@@ -106,7 +112,57 @@ An assistant can write a first version for you: see [With an assistant](#with-an
 - **Duplicates**: select two entries, **Merge…**, and choose field by field. The documents' citations do not change:
   keep the key they use.
 - **Keys**: a new entry gets its key by the pattern in **Options**: see [Keys](#keys).
-- **PDF**: **Attach PDF…**, then **Open PDF**. The path is written in the field `file`, as JabRef and Zotero do.
+- **Files**: see [Files](#files).
+
+## Files
+
+An entry can have any number of files: the paper, its supplement, your notes, a table of data. **Attach file…**, or drop a
+file on the entry. To attach a PDF to an entry you choose, drop it on its **Files**; elsewhere a PDF finds its entry by itself.
+
+For each file:
+
+- **Open** opens it with your program for it, and **Show in folder** shows where it is. A program, a script or an archive is only shown in its
+  folder: a library may come from someone else.
+- The pencil gives it a description, such as "Supplement".
+- The cross removes it from the entry. The file itself is never deleted.
+- **Missing** means the file is not where it was. **Locate…** says where it is now.
+
+**Open link** opens the page of the entry in your browser: its address, its DOI, or its page on arXiv or HAL.
+
+The files are written in the field `file`, as JabRef and Zotero do. A document never gets it.
+
+### Keeping files in one folder
+
+If you keep your papers in one folder, decker can put them there. In **Options**, under **Attached files**, tick **Keep in folder**.
+Every file you drop or attach is then copied to the folder `papers` beside your library, or to one you choose, and named from
+its entry:
+
+| Pattern | Gives |
+|---|---|
+| `[key]` | `roe1981approximate.pdf` |
+| `[year]_[auth:ascii]_[title:snake:ascii]` | `1981_Roe_Approximate_Riemann_solvers_parameter_vectors_and_difference_schemes.pdf` |
+| `[auth] [year] - [title:truncate80]` | `Roe 1981 - Approximate Riemann solvers, parameter vectors, and difference schemes.pdf` |
+
+Between the brackets is what to take from the entry; after `:`, how to write it:
+
+| | |
+|---|---|
+| `:snake` | `_` between the words |
+| `:ascii` | only letters without accents and digits: "Müller" gives `Muller` |
+| `:lower`, `:upper` | small letters, capitals |
+| `:truncate40` | 40 characters at most, cut after a word |
+
+What an entry lacks is named so: `undated_anonymous_…`. **Subfolder pattern** sorts the files in folders: `[year]`, or
+`[journal]/[year]`.
+
+- If the name is taken by another file, the new one gets `-2`. No file is ever replaced.
+- **Copying** leaves the original where it is. **Moving** does not, and **Undo** moves it back.
+- **Undo** does not remove a copied file from the folder.
+- For files you attached before, select the entries and choose **Store in folder**.
+- When an entry is completed or its key changes, its file keeps its name. **Rename by pattern** gives it the new one.
+
+This works for any `.bib` file, also the one in the folder of a document. The entries of a document kept in one file
+(`.dkw`, `.dks`) have no files: they would go to everyone you send it to.
 
 ## Keys
 
@@ -135,6 +191,8 @@ choose:
 - **Change uncited only**.
 - **Cancel**.
 
+decker asks the same when you type another key over one that is cited.
+
 decker cannot check documents that are closed. They have their own copy of the entries, so their citations keep working
 with the old keys.
 
@@ -151,7 +209,7 @@ content, decker asks which to keep: the one of the document, yours, or both, you
 ## Exporting
 
 **Export…** writes the entries selected, or listed, or all, to a new `.bib` file, or copies them. Abbreviations are
-written out, so the file stands alone. Your summaries and the paths of your PDF files are left out unless you tick
+written out, so the file stands alone. Your summaries and the paths of your files are left out unless you tick
 the box.
 
 ## What happens to your file

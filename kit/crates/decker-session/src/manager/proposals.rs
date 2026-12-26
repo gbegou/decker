@@ -12,7 +12,7 @@ use decker_science::bib::is_private;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Added, OpenLibrary};
+use super::{Added, OpenLibrary, Taking};
 use crate::bib_entries::BibEntryEdit;
 use crate::notations::{EntryEdit, NotationChange};
 use crate::settings::{write_atomic, Settings};
@@ -251,7 +251,7 @@ impl OpenLibrary {
             }
             (ProposalKind::Notation { old, .. }, ProposalAnswer::Notation(entry)) => {
                 let name = self.change_notations(NotationChange::Put { old, entry, was: None })?.name;
-                name.map(|key| Added { key, new: false, taken: None })
+                name.map(|key| Added { key, how: Taking::Joined, taken: None, identified: true })
             }
             _ => return Err("This answer does not match the proposal.".to_string()),
         };
@@ -305,6 +305,7 @@ impl OpenLibrary {
         let key = entry.key.clone();
         let entry = BibEntryEdit::of(&entry);
         self.change_bib_entries(BibChange::Put { old: old.map(str::to_string), entry })?;
-        Ok(Added { key, new: old.is_none(), taken })
+        let how = if old.is_none() { Taking::New } else { Taking::Joined };
+        Ok(Added { key, how, taken, identified: true })
     }
 }

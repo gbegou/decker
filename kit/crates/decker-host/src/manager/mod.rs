@@ -6,6 +6,7 @@
 //! | `mod.rs` | the libraries that are open, and their part of the calls a document's manager makes |
 //! | `messages.rs` | [`ManagerCall`], [`ManagerReply`] |
 //! | `answers.rs` | the answers to them |
+//! | `attached.rs` | those about files: dropped, attached, stored in one folder |
 //! | `citing.rs` | where the entries are cited, and the documents that follow a new key |
 //! | `errands.rs` | what the programs of a person do for each other |
 //! | `watch.rs` | the thread that notices what other programs write |
@@ -15,6 +16,7 @@
 //! for the entries again.
 
 mod answers;
+mod attached;
 mod citing;
 mod errands;
 mod messages;

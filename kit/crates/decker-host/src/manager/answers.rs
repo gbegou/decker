@@ -9,9 +9,12 @@ use std::sync::OnceLock;
 
 use decker_papers::identifier;
 use decker_papers::lookup::{self, Registry};
-use decker_science::bib::{key_by, BibEntry, BibSource, KeyRule, KEY_PARTS, KEY_PATTERNS};
+use decker_science::bib::{
+    file_name_by, file_parts, is_file_pattern, is_folder_pattern, key_by, BibEntry, BibSource, KeyRule, FILE_PATTERNS,
+    KEY_PARTS, KEY_PATTERNS,
+};
 use decker_science::csl::STYLES;
-use decker_session::{Added, BibEntryEdit, ExportForm, LibraryKind, OnClash, OpenLibrary};
+use decker_session::{Added, BibEntryEdit, ExportForm, FileRule, LibraryKind, OnClash, OpenLibrary};
 
 use super::errands::{Done, Errand, Gift, Shown};
 use super::messages::{ManagerCall, ManagerOptions, ManagerReply};
@@ -22,16 +25,13 @@ use crate::messages::{Call, Reply, SessionId};
 /// The variable of the tests, which names a registry on this computer (`decker-papers`).
 const REGISTRY: &str = "DECKER_DOI_REGISTRY";
 
-/// The folder beside a library for the PDF files that come without a place of their own.
-const PAPERS: &str = "papers";
-
 /// A reply of a library's window.
-fn said(reply: ManagerReply) -> Reply {
+pub(super) fn said(reply: ManagerReply) -> Reply {
     Reply::Manager(Box::new(reply))
 }
 
 /// `Done`, or the sentence that says why not.
-fn done(result: Result<(), String>) -> Reply {
+pub(super) fn done(result: Result<(), String>) -> Reply {
     result.map_or_else(Reply::Failed, |()| Reply::Done)
 }
 
@@ -54,13 +54,39 @@ fn record(text: &str) -> Result<BibEntryEdit, String> {
     Ok(BibEntryEdit::of(entry))
 }
 
-/// The patterns offered ready made, each with the key it gives a paper many have read.
-fn patterns_shown() -> Vec<(String, String)> {
+/// A paper many have read, for the examples of the patterns.
+fn known_paper() -> BibEntry {
     let mut paper = BibEntry::default();
     paper.set("author", "Roe, P. L.");
     paper.set("title", "Approximate Riemann solvers, parameter vectors, and difference schemes");
     paper.set("year", "1981");
+    paper.key = key_by(KEY_PATTERNS[0], &paper);
+    paper
+}
+
+/// The patterns of keys offered ready made, each with the key it gives that paper.
+fn patterns_shown() -> Vec<(String, String)> {
+    let paper = known_paper();
     KEY_PATTERNS.iter().map(|pattern| ((*pattern).to_string(), key_by(pattern, &paper))).collect()
+}
+
+/// The patterns of file names offered ready made, each with the name it gives that paper.
+fn file_patterns_shown() -> Vec<(String, String)> {
+    let paper = known_paper();
+    FILE_PATTERNS
+        .iter()
+        .map(|pattern| ((*pattern).to_string(), format!("{}.pdf", file_name_by(pattern, &paper))))
+        .collect()
+}
+
+/// Why files cannot be kept as somebody asks.
+fn refused_rule(rule: &FileRule) -> Option<String> {
+    let example = FILE_PATTERNS[1];
+    if !is_file_pattern(&rule.name) {
+        return Some(format!("“{}” is not a file name pattern. Example: {example}.", rule.name));
+    }
+    let bad = !is_folder_pattern(&rule.subfolder);
+    bad.then(|| format!("“{}” is not a subfolder pattern. Example: [year].", rule.subfolder))
 }
 
 /// What was put in a library, for its window.
@@ -90,7 +116,7 @@ impl Host {
             }
             ManagerCall::LookUp { text } => self.look_up(&text),
             ManagerCall::AllowLookUp { allowed } => self.choose_option(|settings| settings.allow_look_up(allowed)),
-            ManagerCall::Options => said(ManagerReply::Options(self.manager_options())),
+            ManagerCall::Options => said(ManagerReply::Options(Box::new(self.manager_options()))),
             ManagerCall::SetProfile(profile) => self.choose_option(|settings| settings.set_profile(&profile)),
             ManagerCall::SetKeyRule(rule) => {
                 if !decker_science::bib::is_key_pattern(&rule.pattern) {
@@ -99,6 +125,10 @@ impl Host {
                 }
                 self.choose_option(|settings| settings.set_key_rule(&rule))
             }
+            ManagerCall::SetFileRule(rule) => match refused_rule(&rule) {
+                Some(why) => Reply::Failed(why),
+                None => self.choose_option(|settings| settings.set_file_rule(&rule)),
+            },
             ManagerCall::FollowKeys { place, renamed } => {
                 let place = PathBuf::from(place);
                 used(&place, self.send_out(Errand::Follow(place.clone(), renamed)))
@@ -139,9 +169,6 @@ impl Host {
                     None => unknown(session),
                 }
             }
-            ManagerCall::OpenPaper { session, key } => {
-                with(session, &|open| done(open.pdf_of(&key).and_then(|path| crate::address::open_file(&path))))
-            }
             ManagerCall::Proposals { session } => {
                 with(session, &|open| said(ManagerReply::Proposals(open.proposals(&self.library_settings()))))
             }
@@ -165,24 +192,11 @@ impl Host {
 
     /// Answers a call that changes a library.
     fn library_change(&self, call: ManagerCall) -> Reply {
-        let taken = |result: Result<Added, String>| match result {
-            Ok(Added { key, new, taken }) => said(ManagerReply::PaperTaken { key, new, taken }),
-            Err(why) => Reply::Failed(why),
-        };
         match call {
-            ManagerCall::TakePaper { session, path } => {
-                self.change_library_of(session, |open| taken(open.take_pdf(Path::new(&path))))
-            }
-            ManagerCall::TakePaperData { session, name, data } => {
-                self.change_library_of(session, |open| taken(kept_paper(open, &name, &data)))
-            }
-            ManagerCall::AttachPaper { session, key, path } => {
-                self.change_library_of(session, |open| done(open.attach(&key, Path::new(&path))))
-            }
-            ManagerCall::TakeFields { session, old, kind, key, fields } => {
-                self.change_library_of(session, |open| match open.take_fields(old.as_deref(), kind, key, fields) {
-                    Ok(added) => told(Some(added)),
-                    Err(why) => Reply::Failed(why),
+            ManagerCall::TakeFields { session, old, kind, key, fields, group } => {
+                self.change_library_of(session, |open| {
+                    let take = |open: &mut OpenLibrary| open.take_fields(old.as_deref(), kind, key, fields);
+                    open.together(group, take).map_or_else(Reply::Failed, |added| told(Some(added)))
                 })
             }
             ManagerCall::AnswerProposal { session, id, answer } => {
@@ -192,7 +206,7 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 })
             }
-            _ => Reply::Failed("This call is not about a library.".to_string()),
+            other => self.files_answer(other),
         }
     }
 
@@ -221,6 +235,9 @@ impl Host {
             key_rule: settings.key_rule(),
             key_patterns: patterns_shown(),
             key_parts: KEY_PARTS.iter().map(ToString::to_string).collect(),
+            file_rule: settings.file_rule(),
+            file_patterns: file_patterns_shown(),
+            file_parts: file_parts().map(ToString::to_string).collect(),
             styles: STYLES.iter().map(|(name, shown)| ((*name).to_string(), (*shown).to_string())).collect(),
             bibliography: place(LibraryKind::Bibliography),
             notations: place(LibraryKind::Notations),
@@ -233,7 +250,7 @@ impl Host {
         choose: impl FnOnce(&decker_session::Settings) -> Result<(), decker_session::SettingsError>,
     ) -> Reply {
         match choose(&self.library_settings()) {
-            Ok(()) => said(ManagerReply::Options(self.manager_options())),
+            Ok(()) => said(ManagerReply::Options(Box::new(self.manager_options()))),
             Err(error) => Reply::Failed(error.to_string()),
         }
     }
@@ -315,34 +332,4 @@ fn texts_of(library: &Shared, keys: &[String]) -> String {
     let open = locked(library);
     let source = open.bibliography();
     keys.iter().filter_map(|key| source?.public_text(key)).collect::<Vec<_>>().join("\n")
-}
-
-/// Keeps a PDF that came as bytes beside the library, and takes it.
-fn kept_paper(open: &mut OpenLibrary, name: &str, data: &str) -> Result<Added, String> {
-    use base64::Engine as _;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(data)
-        .map_err(|error| format!("Could not read the file: {error}"))?;
-    // The last part of the name alone: a name cannot lead out of the folder.
-    let name = Path::new(name).file_name().ok_or("The file has no name.")?;
-    let folder = open.path().parent().unwrap_or(Path::new(".")).join(PAPERS);
-    std::fs::create_dir_all(&folder).map_err(|error| decker_disk::not_saved(&folder, &error))?;
-    let mut place = folder.join(name);
-    let mut rank = 2;
-    // A file of the same name with the same bytes is the same file.
-    while place.exists() && std::fs::read(&place).is_ok_and(|there| there != bytes) {
-        let stem = Path::new(name).file_stem().unwrap_or(name).to_string_lossy().into_owned();
-        place = folder.join(format!("{stem}-{rank}.pdf"));
-        rank += 1;
-    }
-    let new = !place.exists();
-    if new {
-        std::fs::write(&place, &bytes).map_err(|error| decker_disk::not_saved(&place, &error))?;
-    }
-    open.take_pdf(&place).inspect_err(|_| {
-        // Not a PDF: nothing is left behind.
-        if new {
-            let _ = std::fs::remove_file(&place);
-        }
-    })
 }

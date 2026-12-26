@@ -67,17 +67,70 @@ pub(crate) fn open(address: &str) -> Result<(), String> {
         .map_err(|error| format!("Could not open {target}: {}.", decker_disk::why("the opener", &error)))
 }
 
+/// Opens a page of the web, and nothing else: an address an entry of a library has.
+///
+/// # Errors
+///
+/// A sentence for the person when the address is not one of the web, or the browser cannot be started.
+pub(crate) fn open_page(address: &str) -> Result<(), String> {
+    open(page_to_open(address)?)
+}
+
+/// The address of a page of the web, or why it is not opened.
+fn page_to_open(address: &str) -> Result<&str, String> {
+    let lower = address.trim().to_ascii_lowercase();
+    if lower.starts_with("https://") || lower.starts_with("http://") {
+        Ok(address)
+    } else {
+        Err(format!("Could not open {address}: decker opens only web addresses, which start with https:// or http://."))
+    }
+}
+
 /// Opens a file with the program the person reads such files with.
 ///
 /// # Errors
 ///
-/// A sentence for the person when the file is no PDF or the opener cannot be started.
+/// A sentence for the person when the file is no document ([`decker_session::is_opened`]) or the opener
+/// cannot be started.
 pub(crate) fn open_file(file: &std::path::Path) -> Result<(), String> {
-    // A library comes from anyone: what it names is opened when it is a PDF, never run.
-    if !file.extension().is_some_and(|end| end.eq_ignore_ascii_case("pdf")) {
-        return Err(format!("{} is not a PDF file.", file.display()));
+    // A library comes from anyone: what it names is opened when it is a document, never run.
+    if !decker_session::is_opened(file) {
+        return Err(format!("decker does not open files such as {}. Choose Show in folder.", file.display()));
     }
     open_folder(file)
+}
+
+/// Shows a file in its folder, in the file manager of the computer. The file is chosen there, except on
+/// Linux, where only the folder opens: its file managers agree on no way to say it.
+///
+/// # Errors
+///
+/// A sentence for the person when the file manager cannot be started.
+pub(crate) fn show_file(file: &std::path::Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        // Not `arg`: Explorer reads its own line, and wants the quotes around the path alone.
+        use std::os::windows::process::CommandExt as _;
+        let mut command = std::process::Command::new("explorer");
+        command.raw_arg(format!("/select,\"{}\"", file.display()));
+        command
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut command = std::process::Command::new("open");
+        command.arg("-R").arg(file);
+        command
+    };
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut command = {
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(file.parent().unwrap_or(file));
+        command
+    };
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not show {}: {}.", file.display(), decker_disk::why("the opener", &error)))
 }
 
 /// Shows a folder of the person's in the file manager of the computer.
@@ -102,6 +155,14 @@ pub(crate) fn open_folder(folder: &std::path::Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_link_of_an_entry_is_a_page_of_the_web() {
+        assert!(page_to_open("https://doi.org/10.1/x").is_ok() && page_to_open("HTTP://a.org").is_ok());
+        for refused in ["file:///etc/passwd", "mailto:ana@a.org", "a.org", "javascript:alert(1)", "\\\\server\\x"] {
+            assert!(page_to_open(refused).is_err(), "{refused}");
+        }
+    }
 
     #[test]
     fn web_and_mail_addresses_are_completed_and_others_refused() {

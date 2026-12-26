@@ -7,8 +7,8 @@
 
 use decker_science::bib::KeyRule;
 use decker_session::{
-    BibEntryEdit, BibEntryField, ExportForm, LibraryKind, LibraryProposal, LibraryState, OnClash, Profile,
-    ProposalAnswer,
+    BibEntryEdit, BibEntryField, EntryFiles, ExportForm, FilePlan, FileRule, FilesFiled, Filing, LibraryKind,
+    LibraryProposal, LibraryState, OnClash, Profile, ProposalAnswer, Taking,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -99,6 +99,8 @@ pub enum ManagerCall {
         session: SessionId,
         /// The path of the file.
         path: String,
+        /// The number of the drop it is of: files of one drop are one step of undo.
+        group: Option<u64>,
     },
     /// The same with a file dropped in a browser, which has no path: it is kept in the folder
     /// `papers` beside the library. Answered by [`ManagerReply::PaperTaken`].
@@ -109,15 +111,92 @@ pub enum ManagerCall {
         name: String,
         /// Its bytes, in base64.
         data: String,
+        /// The number of the drop it is of.
+        group: Option<u64>,
     },
-    /// Attach a file to an entry. Answered by [`crate::Reply::Done`].
-    AttachPaper {
+    /// Attach a file to an entry, any file. Answered by [`ManagerReply::PaperTaken`].
+    AttachFile {
         /// The library.
         session: SessionId,
         /// The key of the entry.
         key: String,
         /// The path of the file.
         path: String,
+        /// The number of what it is attached together with.
+        group: Option<u64>,
+    },
+    /// The same with a file dropped in a browser. Answered by [`ManagerReply::PaperTaken`].
+    AttachFileData {
+        /// The library.
+        session: SessionId,
+        /// The key of the entry.
+        key: String,
+        /// The name of the file.
+        name: String,
+        /// Its bytes, in base64.
+        data: String,
+        /// The number of what it is attached together with.
+        group: Option<u64>,
+    },
+    /// The files to take of what was dropped: of a folder, the PDF files in it. Answered by
+    /// [`ManagerReply::Dropped`].
+    Dropped {
+        /// The paths of the files and the folders.
+        paths: Vec<String>,
+    },
+    /// The files of an entry and its pages on the web. Answered by [`ManagerReply::Files`].
+    Files {
+        /// The library.
+        session: SessionId,
+        /// The key of the entry.
+        key: String,
+    },
+    /// Open a file of an entry in the person's program for it, or show it in its folder. Answered by
+    /// [`crate::Reply::Done`].
+    OpenAttached {
+        /// The library.
+        session: SessionId,
+        /// The key of the entry.
+        key: String,
+        /// The path of the file, as the entry has it.
+        path: String,
+        /// Whether to show it in its folder.
+        folder: bool,
+    },
+    /// Say where a file that is missing is now. Answered by [`crate::Reply::Done`].
+    LocateFile {
+        /// The library.
+        session: SessionId,
+        /// The key of the entry.
+        key: String,
+        /// The path of the file, as the entry has it.
+        path: String,
+        /// Where it is.
+        found: String,
+    },
+    /// Open a page of the web an entry leads to. Answered by [`crate::Reply::Done`].
+    OpenPage {
+        /// Its address, `https://` or `http://`.
+        address: String,
+    },
+    /// What [`ManagerCall::FileAway`] would do. Answered by [`ManagerReply::FilePlan`].
+    FilePlan {
+        /// The library.
+        session: SessionId,
+        /// The keys of the entries.
+        keys: Vec<String>,
+        /// What is asked for their files.
+        what: Filing,
+    },
+    /// Store the files of entries in the person's folder, or name them by the pattern. Answered by
+    /// [`ManagerReply::Filed`].
+    FileAway {
+        /// The library.
+        session: SessionId,
+        /// The keys of the entries.
+        keys: Vec<String>,
+        /// What is asked for their files.
+        what: Filing,
     },
     /// Open the PDF of an entry in the person's reader. Answered by [`crate::Reply::Done`].
     OpenPaper {
@@ -151,6 +230,8 @@ pub enum ManagerCall {
         key: Option<String>,
         /// The fields that are taken.
         fields: Vec<BibEntryField>,
+        /// The number of what they are taken together with.
+        group: Option<u64>,
     },
     /// What assistants propose for the library. Answered by [`ManagerReply::Proposals`].
     Proposals {
@@ -172,6 +253,8 @@ pub enum ManagerCall {
     SetProfile(Profile),
     /// Choose how citation keys are made. Answered by [`ManagerReply::Options`].
     SetKeyRule(KeyRule),
+    /// Choose how attached files are kept. Answered by [`ManagerReply::Options`].
+    SetFileRule(FileRule),
     /// The keys entries would get if they were made again. Answered by [`ManagerReply::NewKeys`].
     NewKeys {
         /// The library.
@@ -246,6 +329,12 @@ pub struct ManagerOptions {
     pub key_patterns: Vec<(String, String)>,
     /// The names a pattern may use.
     pub key_parts: Vec<String>,
+    /// How attached files are kept.
+    pub file_rule: FileRule,
+    /// Patterns of file names to choose from, each with the name it gives that paper.
+    pub file_patterns: Vec<(String, String)>,
+    /// The names a pattern of file names may use.
+    pub file_parts: Vec<String>,
     /// The citation styles an entry can be shown in: name, and how a menu shows it.
     pub styles: Vec<(String, String)>,
     /// The path of the person's `.bib` library.
@@ -273,15 +362,30 @@ pub enum ManagerReply {
     Text(String),
     /// Entries as a style prints them: key and HTML, those that could be read.
     Formatted(Vec<(String, String)>),
-    /// A PDF was taken.
+    /// A file was taken.
     PaperTaken {
         /// The key of its entry.
         key: String,
-        /// Whether the entry is new; else the file was attached to one there was.
-        new: bool,
+        /// What became of it.
+        how: Taking,
         /// The key a new entry would have, which another entry has.
         taken: Option<String>,
+        /// Whether a DOI or an arXiv ID is known of a new entry.
+        identified: bool,
     },
+    /// The files to take of what was dropped.
+    Dropped {
+        /// Their paths.
+        files: Vec<String>,
+        /// How many folders there were.
+        folders: usize,
+    },
+    /// The files of an entry, and its pages on the web.
+    Files(EntryFiles),
+    /// What storing or renaming files would do.
+    FilePlan(FilePlan),
+    /// What storing or renaming files did.
+    Filed(FilesFiled),
     /// The record of an entry.
     Found(BibEntryEdit),
     /// The person has not allowed looking up DOIs. The window asks them.
@@ -296,7 +400,7 @@ pub enum ManagerReply {
     /// What assistants propose.
     Proposals(Vec<LibraryProposal>),
     /// The choices about libraries.
-    Options(ManagerOptions),
+    Options(Box<ManagerOptions>),
     /// The documents and presentations that are open.
     Places(Vec<OpenPlace>),
     /// Keys, or names of notations.

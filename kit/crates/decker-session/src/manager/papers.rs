@@ -5,10 +5,10 @@
 //! title guessed from the largest letters of a page would be wrong one time in five, and wrong
 //! entries are worse than incomplete ones.
 //!
-//! The entry names the file from the folder of the library when it is in it, so that the folder
-//! can be moved or shared, and by its full path otherwise. The file itself is never moved.
+//! A person drops one PDF or two hundred. Each is taken by itself (the window shows how far it is, and
+//! can stop), and [`OpenLibrary::together`] makes one step of undo of them.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use decker_papers::identifier::{self, Identifier};
 use decker_papers::pdf::Paper;
@@ -16,7 +16,8 @@ use decker_science::bib::{plain, BibEntry, KeyRule, Known};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Added, OpenLibrary};
+use super::files::same_bytes;
+use super::{Added, OpenLibrary, Taking};
 use crate::bib_entries::BibEntryEdit;
 use crate::{BibChange, BibEntryField};
 
@@ -104,112 +105,81 @@ fn identified(paper: &Identifier) -> Vec<BibEntryField> {
     }
 }
 
-/// A path without its `.` and `..`, as far as the text of it tells.
-fn tidy(path: &Path) -> PathBuf {
-    let mut tidy = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir if tidy.file_name().is_some() => {
-                tidy.pop();
-            }
-            other => tidy.push(other),
-        }
-    }
-    tidy
-}
-
 impl OpenLibrary {
-    /// How the library writes the path of a file.
-    fn written(&self, file: &Path) -> String {
-        let full = crate::full_path(file);
-        let inside = self.path.parent().and_then(|folder| full.strip_prefix(folder).ok());
-        match inside {
-            // Slashes, so that the library reads the same on every system.
-            Some(inside) => inside.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/"),
-            None => file.display().to_string(),
-        }
-    }
-
-    /// What the field `file` of an entry would be with one more file; of a new entry for `None`.
-    #[must_use]
-    pub fn with_file(&self, key: Option<&str>, file: &Path) -> String {
-        let there = key.and_then(|key| self.bibliography()?.entry(key).cloned());
-        let mut entry = there.unwrap_or_default();
-        let path = self.written(file);
-        if !entry.files().contains(&path) {
-            entry.attach(&path);
-        }
-        entry.get("file").unwrap_or_default().to_string()
-    }
-
-    /// Where a file named in an entry is.
-    #[must_use]
-    pub fn place_of(&self, written: &str) -> PathBuf {
-        let path = Path::new(written);
-        match self.path.parent() {
-            Some(folder) if path.is_relative() => tidy(&folder.join(path)),
-            _ => path.to_path_buf(),
-        }
-    }
-
-    /// The first attached PDF of an entry that is there.
-    ///
-    /// # Errors
-    ///
-    /// A sentence: no such entry, no PDF attached, or the file is gone.
-    pub fn pdf_of(&self, key: &str) -> Result<PathBuf, String> {
-        let source = self.bibliography().ok_or("This library holds notations, not entries.")?;
-        let entry = source.entry(key).ok_or_else(|| format!("There is no entry with the key {key}."))?;
-        let places: Vec<PathBuf> = entry.files().iter().map(|written| self.place_of(written)).collect();
-        match (places.iter().find(|place| place.is_file()), places.first()) {
-            (Some(found), _) => Ok(found.clone()),
-            (None, Some(gone)) => Err(format!("Could not find {}. It was moved or deleted.", gone.display())),
-            (None, None) => Err(format!("{key} has no PDF.")),
-        }
-    }
-
-    /// Attaches a file to an entry.
-    ///
-    /// # Errors
-    ///
-    /// A sentence when the file is not there or the library cannot be written.
-    pub fn attach(&mut self, key: &str, file: &Path) -> Result<(), String> {
-        if !file.is_file() {
-            return Err(format!("There is no file {}.", file.display()));
-        }
-        let path = self.written(file);
-        self.change_bib_entries(BibChange::Attach { key: key.to_string(), path }).map(|_| ())
-    }
-
     /// Makes an entry from a PDF file, or attaches the file to the entry the library has of the
     /// same work.
     ///
     /// # Errors
     ///
-    /// A sentence when the file is no PDF or the library cannot be written.
+    /// A sentence when the file is no PDF, or cannot be stored, or the library cannot be written.
     pub fn take_pdf(&mut self, file: &Path) -> Result<Added, String> {
-        let paper = open(file)?;
         self.look();
+        if let Some(key) = self.entry_with(file) {
+            return Ok(Added { key, how: Taking::Same, taken: None, identified: true });
+        }
+        let paper = open(file)?;
         let about = paper.about();
         let first = paper.text(0..FIRST_PAGES.min(paper.pages())).join("\n");
         let mut fields = vec![field("title", title(&about.title)), field("author", authors(&about.author))];
-        fields.extend(identifier::find(&first).iter().flat_map(identified));
+        let known = identifier::find(&first);
+        fields.extend(known.iter().flat_map(identified));
         fields.retain(|field| !field.value.is_empty());
         let mut entry = BibEntryEdit { kind: "article".to_string(), key: String::new(), fields };
         let source = self.bibliography().ok_or("This library holds notations. Drop the PDF on a bibliography.")?;
         if let Some((key, _)) = Known::of(source).same_as(&entry.entry(), None) {
-            self.attach(&key, file)?;
-            return Ok(Added { key, new: false, taken: None });
+            let how = self.attach(&key, file)?;
+            return Ok(Added { key, how, taken: None, identified: true });
         }
         let work = entry.entry();
         let base = draft_key(&self.keys(), &work, file);
         entry.key = source.free_key(&self.keys(), &base, &work);
         let taken = (entry.key != base).then_some(base);
-        entry.fields.push(field("file", self.with_file(None, file)));
+        // Named once the key is known: the pattern may use it.
+        let (place, moved) = self.stored(&entry.entry(), file)?;
+        entry.fields.push(field("file", self.with_file(None, &place)));
         let key = entry.key.clone();
-        self.change_bib_entries(BibChange::Put { old: None, entry })?;
-        Ok(Added { key, new: true, taken })
+        self.change_with(BibChange::Put { old: None, entry }, moved.into_iter().collect())?;
+        Ok(Added { key, how: Taking::New, taken, identified: known.is_some() })
+    }
+
+    /// The entry that has a file with these bytes. A PDF without a DOI is known by nothing else.
+    fn entry_with(&mut self, file: &Path) -> Option<String> {
+        let size = std::fs::metadata(file).ok()?.len();
+        let source = self.bibliography()?;
+        let files: Vec<(String, String)> = source
+            .entries()
+            .flat_map(|entry| entry.files().into_iter().map(|file| (entry.key.clone(), file.path)))
+            .collect();
+        for (key, written) in files {
+            // A shared folder far away is not asked for two hundred papers: it answers slowly, or not.
+            if written.contains("://") || written.starts_with("\\\\") {
+                continue;
+            }
+            if !self.sizes.contains_key(&written) {
+                let place = self.place_of(&written);
+                let known = std::fs::metadata(&place).ok().map(|about| about.len());
+                self.sizes.insert(written.clone(), (place, known));
+            }
+            let (place, known) = &self.sizes[&written];
+            if *known == Some(size) && same_bytes(place, file) {
+                return Some(key);
+            }
+        }
+        None
+    }
+
+    /// The PDF files of a folder, in the order of their names: those in it, not those of the folders in it.
+    ///
+    /// # Errors
+    ///
+    /// A sentence when the folder cannot be read.
+    pub fn pdfs_in(folder: &Path) -> Result<Vec<PathBuf>, String> {
+        let read = std::fs::read_dir(folder).map_err(|error| decker_disk::refused(folder, &error))?;
+        let is_pdf = |path: &PathBuf| path.extension().is_some_and(|end| end.eq_ignore_ascii_case("pdf"));
+        let mut found: Vec<PathBuf> =
+            read.filter_map(|one| Some(one.ok()?.path())).filter(|path| is_pdf(path) && path.is_file()).collect();
+        found.sort();
+        Ok(found)
     }
 }
 

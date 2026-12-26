@@ -3,13 +3,14 @@
 //! summary answers this person and not anybody.
 //!
 //! It is kept in the settings file with the other choices about libraries: how the citation keys
-//! are made, and whether DOIs may be looked up. decker sends it nowhere; the assistant the person
+//! are made, where attached files are kept, and whether DOIs may be looked up. decker sends it nowhere; the assistant the person
 //! connected asks for it.
 
-use decker_science::bib::{is_key_pattern, KeyClash, KeyRule};
+use decker_science::bib::{is_file_pattern, is_folder_pattern, is_key_pattern, KeyClash, KeyRule};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::storing::FileRule;
 use crate::settings::{Settings, SettingsError};
 
 /// The table of the settings file with the profile.
@@ -20,6 +21,8 @@ const LOOKUP: &str = "doi_lookup";
 const PATTERN: &str = "key_pattern";
 /// The setting that says what tells two equal keys apart: `letter`, or nothing for a word of the title.
 const CLASH: &str = "key_clash";
+/// The table with how the attached files are kept.
+const FILES: &str = "attached_files";
 /// What it holds for a letter.
 const LETTER: &str = "letter";
 
@@ -102,6 +105,38 @@ impl Settings {
     }
 }
 
+impl Settings {
+    /// How attached files are kept. What cannot be used has its standard value.
+    #[must_use]
+    pub fn file_rule(&self) -> FileRule {
+        let table = self.table().unwrap_or_default();
+        let standard = FileRule::default();
+        let Some(mut rule) = table.get(FILES).cloned().and_then(|value| value.try_into::<FileRule>().ok()) else {
+            return standard;
+        };
+        if rule.folder.trim().is_empty() {
+            rule.folder = standard.folder;
+        }
+        if !is_file_pattern(&rule.name) {
+            rule.name = standard.name;
+        }
+        if !is_folder_pattern(&rule.subfolder) {
+            rule.subfolder = standard.subfolder;
+        }
+        rule
+    }
+
+    /// Chooses how attached files are kept.
+    ///
+    /// # Errors
+    ///
+    /// [`SettingsError`] when the settings cannot be written.
+    pub fn set_file_rule(&self, rule: &FileRule) -> Result<(), SettingsError> {
+        let own = *rule != FileRule::default();
+        self.set(FILES, if own { toml::Value::try_from(rule).ok() } else { None })
+    }
+}
+
 /// The profile as the settings file has it.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Kept {
@@ -137,6 +172,11 @@ mod tests {
         let nonsense = KeyRule { pattern: "nonsense".into(), clash: KeyClash::TitleWord };
         settings.set_key_rule(&nonsense).expect("cleared");
         assert_eq!(settings.key_rule(), KeyRule::default());
+        let files = FileRule { kept: true, subfolder: "[year]".into(), ..FileRule::default() };
+        settings.set_file_rule(&files).expect("kept");
+        assert_eq!(settings.file_rule(), files);
+        settings.set_file_rule(&FileRule { name: "[nothing]".into(), ..files.clone() }).expect("kept");
+        assert_eq!(settings.file_rule(), files, "a pattern that cannot be used is the standard one");
         let text = std::fs::read_to_string(place.path().join(crate::SETTINGS_FILE)).expect("read");
         assert!(text.contains("theme"), "{text}");
     }

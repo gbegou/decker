@@ -13,6 +13,8 @@ export interface Regeneration {
   changes: [string, string][];
   /** Where the old ones are cited. */
   citing: Citing[];
+  /** Writes the entry whose key the person typed, and gives the keys that changed; without it the keys are made by the pattern. */
+  write?: () => Promise<[string, string][]>;
 }
 
 /** Entries that got another key than theirs, because it was taken. */
@@ -59,20 +61,41 @@ export class NewKeys {
     });
   }
 
+  /** Writes an entry whose key the person typed over `from`; asks first when that one is cited. */
+  async typed(from: string, to: string, write: () => Promise<[string, string][]>): Promise<string | null> {
+    const citing = await this.window.library.citedIn([from], null);
+    if (citing.length > 0) this.asked = { changes: [[from, to]], citing, write };
+    else await write();
+    return null;
+  }
+
   /** Changes what the person was asked about, and has these documents follow. */
   answer(keys: string[], places: Citing[]): void {
+    const write = this.asked?.write;
     this.asked = null;
-    void this.window.tools.run(() => this.write(keys, places));
+    void this.window.tools.run(async () => {
+      if (!write) return this.write(keys, places);
+      const renamed = await write();
+      return this.followed(renamed, renamed.length, places);
+    });
   }
 
   /** Gives entries their new keys, in the library and in these documents. */
   private async write(keys: string[], places: Citing[]): Promise<string> {
     const { library, onrenamed } = this.window;
     const done = await library.changeBibEntries({ type: "MakeKeys", value: { keys } });
-    const { names, why } = await this.follow(places, done.renamed);
-    await this.told(done.told_apart);
-    onrenamed(done.renamed);
-    const said = names.length > 0 ? say("manager.keysFollowed", { count: done.count, names: names.join(", ") }) : say("manager.keysMade", { count: done.count });
+    try {
+      return await this.followed(done.renamed, done.count, places);
+    } finally {
+      await this.told(done.told_apart);
+      onrenamed(done.renamed);
+    }
+  }
+
+  /** Has these documents take the keys that changed, and says which did. */
+  private async followed(renamed: [string, string][], count: number, places: Citing[]): Promise<string> {
+    const { names, why } = await this.follow(places, renamed);
+    const said = names.length > 0 ? say("manager.keysFollowed", { count, names: names.join(", ") }) : say("manager.keysMade", { count });
     if (why.length > 0) throw new Error([said, ...why].join(". "));
     return said;
   }

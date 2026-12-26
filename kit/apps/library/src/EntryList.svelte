@@ -17,12 +17,14 @@
     chosen: Chosen;
     /** What the list says when it holds nothing. */
     empty: string;
+    /** The entry files are held over; `null` for none. */
+    over: string | null;
     onchoose: (chosen: Chosen) => void;
     /** A double click, Enter. */
     onedit: () => void;
     ondelete: () => void;
   }
-  let { entries, chosen, empty, onchoose, onedit, ondelete }: Props = $props();
+  let { entries, chosen, empty, over, onchoose, onedit, ondelete }: Props = $props();
 
   /** The height of a row; the style below makes them all this high. */
   const ROW = 56;
@@ -82,6 +84,8 @@
         id="entry-{place}"
         class="row"
         class:at={chosen.at === entry.key}
+        class:over={over === entry.key}
+        data-entry={entry.key}
         role="option"
         tabindex="-1"
         aria-selected={held.has(entry.key)}
@@ -96,7 +100,7 @@
           <span class="year">{entry.year}</span>
           {#if entry.missing.length > 0}<span class="badge warn">{say("manager.incomplete")}</span>{/if}
           {#if entry.summary}<span class="mark" data-tip={say("manager.summary")}><Icon name="note" size={13} /></span>{/if}
-          {#if entry.attached.length > 0}<span class="mark" data-tip={say("manager.field.file")}><Icon name="file" size={13} /></span>{/if}
+          {#if entry.attached.length > 0}<span class="mark" data-tip={say("manager.files")}><Icon name="file" size={13} /></span>{/if}
         </span>
         <span class="title" data-tip={entry.title}>{entry.title || kindLabel(entry.kind)}</span>
         <span class="where">{entry.container}</span>
@@ -139,6 +143,10 @@
   }
   .row[aria-selected="true"] {
     background: var(--accent-soft);
+  }
+  .row.over {
+    outline: 2px dashed var(--accent);
+    outline-offset: -3px;
   }
   .entries:focus-visible .row.at {
     box-shadow: inset 3px 0 0 var(--accent);

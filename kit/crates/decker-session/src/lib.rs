@@ -100,8 +100,9 @@ pub use library::{KeywordCount, Library, LibraryChange, LibraryChanged, LibraryE
 pub use library_file::{LibraryFile, LibraryText, Presence};
 pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
 pub use manager::{
-    read_paper, read_references, Added, ExportForm, FieldProposal, Focus, LibraryProposal, LibraryState, OpenLibrary,
-    PaperText, Profile, ProposalAnswer, ProposalKind, Proposals,
+    is_opened, read_paper, read_references, Added, EntryFiles, EntryLink, ExportForm, FieldProposal, FilePlan, FileRow,
+    FileRule, FileState, FilesFiled, Filing, Focus, LibraryProposal, LibraryState, OpenLibrary, PaperText, Profile,
+    ProposalAnswer, ProposalKind, Proposals, Taking,
 };
 pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
 pub use notations::{

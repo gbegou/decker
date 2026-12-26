@@ -41,7 +41,7 @@ const IMPORTED: [&str; 4] = ["bib", "ris", "json", "txt"];
 pub fn read_references(path: &Path) -> Result<String, String> {
     let ending = path.extension().map(|ending| ending.to_string_lossy().to_lowercase()).unwrap_or_default();
     if !IMPORTED.contains(&ending.as_str()) {
-        return Err(format!("Could not export to {}. Use a name that ends in .bib, .ris or .json.", path.display()));
+        return Err(format!("Could not import {}. Choose a file that ends in .bib, .ris or .json.", path.display()));
     }
     kept_text::read(path).map(|(text, _)| text)
 }

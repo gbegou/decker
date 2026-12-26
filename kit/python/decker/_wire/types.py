@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "cb14379ae573d63b"
+SCHEMA_FINGERPRINT = "1fa7a3103e21c338"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -53,6 +53,12 @@ class AssistantState(_AssistantState_Optional):
     last: str
     name: str
     standing: "AssistantStanding"
+
+
+class AttachedFile(t.TypedDict):
+    kind: str
+    name: str
+    path: str
 
 
 class Author(t.TypedDict):
@@ -224,8 +230,8 @@ class BibChange_SetSummary(t.TypedDict):
 
 
 class BibChange_Attach_Value(t.TypedDict):
+    file: "AttachedFile"
     key: str
-    path: str
 
 
 class BibChange_Attach(t.TypedDict):
@@ -233,7 +239,38 @@ class BibChange_Attach(t.TypedDict):
     value: "BibChange_Attach_Value"
 
 
-BibChange = t.Union["BibChange_Put", "BibChange_Remove", "BibChange_RemoveMany", "BibChange_AddKeyword", "BibChange_Duplicate", "BibChange_Rename", "BibChange_Import", "BibChange_RenameKeyword", "BibChange_DeleteKeyword", "BibChange_FromLibrary", "BibChange_RemoveUncited", "BibChange_Take", "BibChange_Merge", "BibChange_MakeKeys", "BibChange_TellApart", "BibChange_RenameMany", "BibChange_SetSummary", "BibChange_Attach"]
+class BibChange_Detach_Value(t.TypedDict):
+    key: str
+    path: str
+
+
+class BibChange_Detach(t.TypedDict):
+    type: t.Literal["Detach"]
+    value: "BibChange_Detach_Value"
+
+
+class BibChange_ChangeFile_Value(t.TypedDict):
+    file: "AttachedFile"
+    key: str
+    path: str
+
+
+class BibChange_ChangeFile(t.TypedDict):
+    type: t.Literal["ChangeFile"]
+    value: "BibChange_ChangeFile_Value"
+
+
+class BibChange_MoveFiles_Value(t.TypedDict):
+    files: t.List[t.Tuple[str, str, str]]
+    stored: bool
+
+
+class BibChange_MoveFiles(t.TypedDict):
+    type: t.Literal["MoveFiles"]
+    value: "BibChange_MoveFiles_Value"
+
+
+BibChange = t.Union["BibChange_Put", "BibChange_Remove", "BibChange_RemoveMany", "BibChange_AddKeyword", "BibChange_Duplicate", "BibChange_Rename", "BibChange_Import", "BibChange_RenameKeyword", "BibChange_DeleteKeyword", "BibChange_FromLibrary", "BibChange_RemoveUncited", "BibChange_Take", "BibChange_Merge", "BibChange_MakeKeys", "BibChange_TellApart", "BibChange_RenameMany", "BibChange_SetSummary", "BibChange_Attach", "BibChange_Detach", "BibChange_ChangeFile", "BibChange_MoveFiles"]
 
 
 class BibEntries(t.TypedDict):
@@ -2688,7 +2725,17 @@ class EntryEdit(t.TypedDict):
     units: t.List["Words"]
 
 
+class EntryFiles(t.TypedDict):
+    files: t.List["FileRow"]
+    links: t.List["EntryLink"]
+
+
 EntryKind = t.Literal["Notation", "Acronym", "Abbreviation"]
+
+
+class EntryLink(t.TypedDict):
+    address: str
+    field: str
 
 
 class EntrySummary(t.TypedDict):
@@ -2900,6 +2947,36 @@ class _FileMetadata_Optional(t.TypedDict, total=False):
 
 class FileMetadata(_FileMetadata_Optional):
     pass
+
+
+class FilePlan(t.TypedDict):
+    missing: int
+    moves: t.List[t.Tuple[str, str]]
+
+
+class FileRow(t.TypedDict):
+    file: "AttachedFile"
+    place: str
+    state: "FileState"
+
+
+class FileRule(t.TypedDict):
+    folder: str
+    kept: bool
+    moves: bool
+    name: str
+    subfolder: str
+
+
+FileState = t.Literal["Opens", "Shown", "Missing", "Web"]
+
+
+class FilesFiled(t.TypedDict):
+    count: int
+    failed: t.List[str]
+
+
+Filing = t.Literal["Store", "Rename"]
 
 
 class Focus(t.TypedDict):
@@ -3691,7 +3768,11 @@ class ManagerCall_Formatted(t.TypedDict):
     value: "ManagerCall_Formatted_Value"
 
 
-class ManagerCall_TakePaper_Value(t.TypedDict):
+class _ManagerCall_TakePaper_Value_Optional(t.TypedDict, total=False):
+    group: t.Optional[int]
+
+
+class ManagerCall_TakePaper_Value(_ManagerCall_TakePaper_Value_Optional):
     path: str
     session: "SessionId"
 
@@ -3701,7 +3782,11 @@ class ManagerCall_TakePaper(t.TypedDict):
     value: "ManagerCall_TakePaper_Value"
 
 
-class ManagerCall_TakePaperData_Value(t.TypedDict):
+class _ManagerCall_TakePaperData_Value_Optional(t.TypedDict, total=False):
+    group: t.Optional[int]
+
+
+class ManagerCall_TakePaperData_Value(_ManagerCall_TakePaperData_Value_Optional):
     data: str
     name: str
     session: "SessionId"
@@ -3712,15 +3797,109 @@ class ManagerCall_TakePaperData(t.TypedDict):
     value: "ManagerCall_TakePaperData_Value"
 
 
-class ManagerCall_AttachPaper_Value(t.TypedDict):
+class _ManagerCall_AttachFile_Value_Optional(t.TypedDict, total=False):
+    group: t.Optional[int]
+
+
+class ManagerCall_AttachFile_Value(_ManagerCall_AttachFile_Value_Optional):
     key: str
     path: str
     session: "SessionId"
 
 
-class ManagerCall_AttachPaper(t.TypedDict):
-    type: t.Literal["AttachPaper"]
-    value: "ManagerCall_AttachPaper_Value"
+class ManagerCall_AttachFile(t.TypedDict):
+    type: t.Literal["AttachFile"]
+    value: "ManagerCall_AttachFile_Value"
+
+
+class _ManagerCall_AttachFileData_Value_Optional(t.TypedDict, total=False):
+    group: t.Optional[int]
+
+
+class ManagerCall_AttachFileData_Value(_ManagerCall_AttachFileData_Value_Optional):
+    data: str
+    key: str
+    name: str
+    session: "SessionId"
+
+
+class ManagerCall_AttachFileData(t.TypedDict):
+    type: t.Literal["AttachFileData"]
+    value: "ManagerCall_AttachFileData_Value"
+
+
+class ManagerCall_Dropped_Value(t.TypedDict):
+    paths: t.List[str]
+
+
+class ManagerCall_Dropped(t.TypedDict):
+    type: t.Literal["Dropped"]
+    value: "ManagerCall_Dropped_Value"
+
+
+class ManagerCall_Files_Value(t.TypedDict):
+    key: str
+    session: "SessionId"
+
+
+class ManagerCall_Files(t.TypedDict):
+    type: t.Literal["Files"]
+    value: "ManagerCall_Files_Value"
+
+
+class ManagerCall_OpenAttached_Value(t.TypedDict):
+    folder: bool
+    key: str
+    path: str
+    session: "SessionId"
+
+
+class ManagerCall_OpenAttached(t.TypedDict):
+    type: t.Literal["OpenAttached"]
+    value: "ManagerCall_OpenAttached_Value"
+
+
+class ManagerCall_LocateFile_Value(t.TypedDict):
+    found: str
+    key: str
+    path: str
+    session: "SessionId"
+
+
+class ManagerCall_LocateFile(t.TypedDict):
+    type: t.Literal["LocateFile"]
+    value: "ManagerCall_LocateFile_Value"
+
+
+class ManagerCall_OpenPage_Value(t.TypedDict):
+    address: str
+
+
+class ManagerCall_OpenPage(t.TypedDict):
+    type: t.Literal["OpenPage"]
+    value: "ManagerCall_OpenPage_Value"
+
+
+class ManagerCall_FilePlan_Value(t.TypedDict):
+    keys: t.List[str]
+    session: "SessionId"
+    what: "Filing"
+
+
+class ManagerCall_FilePlan(t.TypedDict):
+    type: t.Literal["FilePlan"]
+    value: "ManagerCall_FilePlan_Value"
+
+
+class ManagerCall_FileAway_Value(t.TypedDict):
+    keys: t.List[str]
+    session: "SessionId"
+    what: "Filing"
+
+
+class ManagerCall_FileAway(t.TypedDict):
+    type: t.Literal["FileAway"]
+    value: "ManagerCall_FileAway_Value"
 
 
 class ManagerCall_OpenPaper_Value(t.TypedDict):
@@ -3752,6 +3931,7 @@ class ManagerCall_AllowLookUp(t.TypedDict):
 
 
 class _ManagerCall_TakeFields_Value_Optional(t.TypedDict, total=False):
+    group: t.Optional[int]
     key: t.Optional[str]
     kind: t.Optional[str]
     old: t.Optional[str]
@@ -3799,6 +3979,11 @@ class ManagerCall_SetProfile(t.TypedDict):
 class ManagerCall_SetKeyRule(t.TypedDict):
     type: t.Literal["SetKeyRule"]
     value: "KeyRule"
+
+
+class ManagerCall_SetFileRule(t.TypedDict):
+    type: t.Literal["SetFileRule"]
+    value: "FileRule"
 
 
 class ManagerCall_NewKeys_Value(t.TypedDict):
@@ -3874,7 +4059,7 @@ class ManagerCall_Show(t.TypedDict):
     value: "ManagerCall_Show_Value"
 
 
-ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachPaper", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
+ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
 
 
 class _ManagerOptions_Optional(t.TypedDict, total=False):
@@ -3883,6 +4068,9 @@ class _ManagerOptions_Optional(t.TypedDict, total=False):
 
 
 class ManagerOptions(_ManagerOptions_Optional):
+    file_parts: t.List[str]
+    file_patterns: t.List[t.Tuple[str, str]]
+    file_rule: "FileRule"
     key_parts: t.List[str]
     key_patterns: t.List[t.Tuple[str, str]]
     key_rule: "KeyRule"
@@ -3925,13 +4113,39 @@ class _ManagerReply_PaperTaken_Value_Optional(t.TypedDict, total=False):
 
 
 class ManagerReply_PaperTaken_Value(_ManagerReply_PaperTaken_Value_Optional):
+    how: "Taking"
+    identified: bool
     key: str
-    new: bool
 
 
 class ManagerReply_PaperTaken(t.TypedDict):
     type: t.Literal["PaperTaken"]
     value: "ManagerReply_PaperTaken_Value"
+
+
+class ManagerReply_Dropped_Value(t.TypedDict):
+    files: t.List[str]
+    folders: int
+
+
+class ManagerReply_Dropped(t.TypedDict):
+    type: t.Literal["Dropped"]
+    value: "ManagerReply_Dropped_Value"
+
+
+class ManagerReply_Files(t.TypedDict):
+    type: t.Literal["Files"]
+    value: "EntryFiles"
+
+
+class ManagerReply_FilePlan(t.TypedDict):
+    type: t.Literal["FilePlan"]
+    value: "FilePlan"
+
+
+class ManagerReply_Filed(t.TypedDict):
+    type: t.Literal["Filed"]
+    value: "FilesFiled"
 
 
 class ManagerReply_Found(t.TypedDict):
@@ -3997,7 +4211,7 @@ class ManagerReply_Cited(t.TypedDict):
     value: t.List["Citing"]
 
 
-ManagerReply = t.Union["ManagerReply_Opened", "ManagerReply_NoLibrary", "ManagerReply_State", "ManagerReply_Text", "ManagerReply_Formatted", "ManagerReply_PaperTaken", "ManagerReply_Found", "ManagerReply_MayNotLookUp", "ManagerReply_Taken", "ManagerReply_Proposals", "ManagerReply_Options", "ManagerReply_Places", "ManagerReply_Names", "ManagerReply_Used", "ManagerReply_NewKeys", "ManagerReply_Cited"]
+ManagerReply = t.Union["ManagerReply_Opened", "ManagerReply_NoLibrary", "ManagerReply_State", "ManagerReply_Text", "ManagerReply_Formatted", "ManagerReply_PaperTaken", "ManagerReply_Dropped", "ManagerReply_Files", "ManagerReply_FilePlan", "ManagerReply_Filed", "ManagerReply_Found", "ManagerReply_MayNotLookUp", "ManagerReply_Taken", "ManagerReply_Proposals", "ManagerReply_Options", "ManagerReply_Places", "ManagerReply_Names", "ManagerReply_Used", "ManagerReply_NewKeys", "ManagerReply_Cited"]
 
 
 class _Margins_Optional(t.TypedDict, total=False):
@@ -6818,6 +7032,9 @@ class _Tables_Optional(t.TypedDict, total=False):
 
 class Tables(_Tables_Optional):
     pass
+
+
+Taking = t.Literal["New", "Joined", "Same"]
 
 
 Text = t.List["Inline"]

@@ -25,13 +25,15 @@
 //! | `mod.rs` (this file) | the types, the entry types BibTeX knows |
 //! | `parse.rs` | [`BibFile::parse`] |
 //! | `rules.rs` | what a key and a value may hold, [`BibEntry::missing`] |
+//! | `attached.rs` | [`AttachedFile`]: the files of an entry, as JabRef and Zotero write them |
 //! | `classic.rs` | [`BibSource::for_bibtex`]: a file for BibLaTeX as BibTeX reads it |
 //! | `keys.rs` | [`bib_keys`]: the keys of a bibliography file, BibTeX or Hayagriva |
 //! | `source.rs`, `render.rs`, `import.rs` | [`BibSource`]: a file edited without touching what is not edited, and importing into it |
 //! | `keywords.rs` | [`Keywords`]: the `keywords` field, near-duplicates, [`BibSource::change_keyword`] |
 //! | `identity.rs` | [`Known`], [`duplicates`]: records of the same work |
 //! | `patterns.rs` | [`KeyRule`]: citation keys made by a pattern, and what tells two apart |
-//! | `personal.rs` | the person's summary and files of an entry, which a document does not get |
+//! | `file_names.rs` | [`file_name_by`]: names of files made by a pattern |
+//! | `personal.rs` | what the person keeps in an entry for themselves, which a document does not get |
 //! | `ris.rs` | reading RIS |
 //! | `strings.rs` | the abbreviations of a file, written out in an entry that leaves it |
 //! | `verbatim.rs` | entries copied between files as text, [`same_entry`] |
@@ -53,7 +55,9 @@
 //! assert_eq!(source.text(), "% mine\n");
 //! ```
 
+mod attached;
 mod classic;
+mod file_names;
 mod identity;
 mod import;
 mod keys;
@@ -74,6 +78,10 @@ mod tests;
 mod typst;
 mod verbatim;
 
+pub use attached::AttachedFile;
+pub use file_names::{
+    file_name_by, file_parts, folders_by, is_file_pattern, is_folder_pattern, safe_name, FILE_PATTERNS,
+};
 pub use identity::{duplicates, Known};
 pub use import::{Duplicate, DuplicateReason, ImportReport};
 pub use keys::bib_keys;
@@ -205,8 +213,13 @@ fn family_name(first: &str) -> String {
         None if first.ends_with('}') && (first.starts_with('{') || first.contains(" {")) => {
             first[first.rfind(" {").unwrap_or(0)..].trim()
         }
-        // "Given Family".
-        None => first.rsplit(' ').next().unwrap_or(""),
+        // "Given Family", "Given van der Family": a word in small letters starts the family name.
+        None => {
+            let starts = first.match_indices(' ').map(|(at, _)| at + 1);
+            let small = |at: &usize| first[*at..].chars().next().is_some_and(char::is_lowercase);
+            let last = first.rfind(' ').map_or(0, |at| at + 1);
+            &first[starts.clone().find(small).unwrap_or(last)..]
+        }
     };
     plain(family)
 }

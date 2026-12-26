@@ -11,7 +11,11 @@
 import { CallFailed, type Backend } from "../backend/backend";
 import type { BibChange } from "../wire/BibChange";
 import type { Citing } from "../wire/Citing";
+import type { EntryFiles } from "../wire/EntryFiles";
 import type { ExportForm } from "../wire/ExportForm";
+import type { FilePlan } from "../wire/FilePlan";
+import type { FilesFiled } from "../wire/FilesFiled";
+import type { Filing } from "../wire/Filing";
 import type { LibraryProposal } from "../wire/LibraryProposal";
 import type { LibraryState } from "../wire/LibraryState";
 import type { MacroReview } from "../wire/MacroReview";
@@ -27,6 +31,7 @@ import type { OpenPlace } from "../wire/OpenPlace";
 import type { ProposalAnswer } from "../wire/ProposalAnswer";
 import type { SessionId } from "../wire/SessionId";
 import type { Spelled } from "../wire/Spelled";
+import type { Taking } from "../wire/Taking";
 import type { BibEntriesChanged } from "../wire/BibEntriesChanged";
 import type { BibEntryEdit } from "../wire/BibEntryEdit";
 import type { BibEntryField } from "../wire/BibEntryField";
@@ -58,6 +63,16 @@ export interface TakenEntry {
   key: string | null;
   /** The key a new entry would have, which another entry has. */
   taken: string | null;
+}
+
+/** What became of a file that was given to a library. */
+export interface TakenFile extends TakenEntry {
+  /** The key of the entry that has it. */
+  key: string;
+  /** Whether the entry is new, got the file, or had it. */
+  how: Taking;
+  /** Whether a DOI or an arXiv ID is known of a new entry. */
+  identified: boolean;
 }
 
 /** What became of entries in a document. */
@@ -190,21 +205,73 @@ export class OpenLibrary {
     return reply?.type === "Formatted" ? (reply.value[0]?.[1] ?? "") : "";
   }
 
-  /** Makes an entry from a PDF, or attaches it to the entry of the same work. */
-  async takePaper(paper: string | File): Promise<{ key: string; new: boolean; taken: string | null }> {
+  /**
+   * Makes an entry from a PDF, or attaches it to the entry it is of. Those with the same `group` are one
+   * step of undo.
+   */
+  async takePaper(paper: string | File, group: number | null = null): Promise<TakenFile> {
     const session = this.session;
-    const call: ManagerCall =
+    return this.taken(
       typeof paper === "string"
-        ? { type: "TakePaper", value: { session, path: paper } }
-        : { type: "TakePaperData", value: { session, name: paper.name, data: await base64(paper) } };
+        ? { type: "TakePaper", value: { session, path: paper, group } }
+        : { type: "TakePaperData", value: { session, name: paper.name, data: await base64(paper), group } },
+    );
+  }
+
+  /** Attaches a file to an entry, any file. */
+  async attach(key: string, file: string | File, group: number | null = null): Promise<TakenFile> {
+    const session = this.session;
+    return this.taken(
+      typeof file === "string"
+        ? { type: "AttachFile", value: { session, key, path: file, group } }
+        : { type: "AttachFileData", value: { session, key, name: file.name, data: await base64(file), group } },
+    );
+  }
+
+  /** Gives the library a file: what became of it. */
+  private async taken(call: ManagerCall): Promise<TakenFile> {
     const reply = await this.ask(call);
     if (reply?.type !== "PaperTaken") throw new CallFailed("unexpected answer");
     return reply.value;
   }
 
-  /** Attaches a file to an entry. */
-  async attach(key: string, path: string): Promise<void> {
-    await this.ask({ type: "AttachPaper", value: { session: this.session, key, path } });
+  /** The files to take of what was dropped: of a folder, the PDF files in it. */
+  async dropped(paths: string[]): Promise<{ files: string[]; folders: number }> {
+    const reply = await this.ask({ type: "Dropped", value: { paths } });
+    return reply?.type === "Dropped" ? reply.value : { files: paths, folders: 0 };
+  }
+
+  /** The files of an entry, and its pages on the web. */
+  async files(key: string): Promise<EntryFiles> {
+    const reply = await this.ask({ type: "Files", value: { session: this.session, key } });
+    return reply?.type === "Files" ? reply.value : { files: [], links: [] };
+  }
+
+  /** Opens a file of an entry in the person's program for it, or shows it in its `folder`. */
+  async openAttached(key: string, path: string, folder: boolean): Promise<void> {
+    await this.ask({ type: "OpenAttached", value: { session: this.session, key, path, folder } });
+  }
+
+  /** Says where a file that is missing is now. */
+  async locate(key: string, path: string, found: string): Promise<void> {
+    await this.ask({ type: "LocateFile", value: { session: this.session, key, path, found } });
+  }
+
+  /** Opens a page of the web in the person's browser. */
+  async openPage(address: string): Promise<void> {
+    await this.ask({ type: "OpenPage", value: { address } });
+  }
+
+  /** What storing or renaming the files of entries would do. */
+  async filePlan(keys: string[], what: Filing): Promise<FilePlan> {
+    const reply = await this.ask({ type: "FilePlan", value: { session: this.session, keys, what } });
+    return reply?.type === "FilePlan" ? reply.value : { moves: [], missing: 0 };
+  }
+
+  /** Stores the files of entries in the person's folder, or names them by the pattern, as one step of undo. */
+  async fileAway(keys: string[], what: Filing): Promise<FilesFiled> {
+    const reply = await this.ask({ type: "FileAway", value: { session: this.session, keys, what } });
+    return reply?.type === "Filed" ? reply.value : { count: 0, failed: [] };
   }
 
   /** Opens the PDF of an entry in the person's reader. */
@@ -219,8 +286,8 @@ export class OpenLibrary {
   }
 
   /** Writes the fields the person took, in an entry or a new one. */
-  async takeFields(old: string | null, kind: string | null, key: string | null, fields: BibEntryField[]): Promise<TakenEntry> {
-    const reply = await this.ask({ type: "TakeFields", value: { session: this.session, old, kind, key, fields } });
+  async takeFields(old: string | null, kind: string | null, key: string | null, fields: BibEntryField[], group: number | null = null): Promise<TakenEntry> {
+    const reply = await this.ask({ type: "TakeFields", value: { session: this.session, old, kind, key, fields, group } });
     return reply?.type === "Taken" ? reply.value : { key: null, taken: null };
   }
 

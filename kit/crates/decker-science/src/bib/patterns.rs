@@ -32,11 +32,16 @@ const SMALL_WORDS: [&str; 24] = [
     "des", "du", "de", "sur", "et", "der",
 ];
 
-/// The letters and digits of a text that a key can hold: accents are taken off.
+/// The letters and digits of a BibTeX text that a key can hold: accents are taken off.
 fn ascii(text: &str) -> String {
+    spelled(&plain(text))
+}
+
+/// The letters and digits of a text in the letters of ASCII: "Müller" is "Muller", "Groß" is "Gross".
+pub(super) fn spelled(text: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
     // The letters that are not one of ASCII with an accent: "Sørensen" is not "Srensen".
-    let spelled = plain(text).chars().fold(String::new(), |mut spelled, letter| {
+    let spelled = text.chars().fold(String::new(), |mut spelled, letter| {
         match letter {
             'ß' => spelled.push_str("ss"),
             'æ' => spelled.push_str("ae"),
@@ -73,7 +78,7 @@ fn title_words(entry: &BibEntry) -> Vec<String> {
 }
 
 /// What one name of a pattern stands for; `None` for a name that is not known.
-fn part(entry: &BibEntry, name: &str) -> Option<String> {
+pub(super) fn value_of(entry: &BibEntry, name: &str) -> Option<String> {
     let year = entry.year();
     Some(match name {
         "auth" => ascii(&entry.first_author()),
@@ -94,6 +99,29 @@ fn part(entry: &BibEntry, name: &str) -> Option<String> {
     })
 }
 
+/// A pattern with each of its brackets replaced by what `value` gives for the name in it and the
+/// changes that follow the name (`title:lower`).
+pub(super) fn filled(pattern: &str, value: impl Fn(&str, &[&str]) -> String) -> String {
+    let mut text = String::new();
+    let mut rest = pattern;
+    while let Some(open) = rest.find('[') {
+        text.push_str(&rest[..open]);
+        let Some(close) = rest[open..].find(']').map(|at| at + open) else { return text };
+        let words: Vec<&str> = rest[open + 1..close].split(':').map(str::trim).collect();
+        text.push_str(&value(words[0], &words[1..]));
+        rest = &rest[close + 1..];
+    }
+    text + rest
+}
+
+/// The names in the brackets of a pattern; `None` when a bracket is not closed, or closes nothing.
+pub(super) fn names_in(pattern: &str) -> Option<Vec<&str>> {
+    let names: Vec<&str> =
+        pattern.split('[').skip(1).filter_map(|one| one.split_once(']')).map(|(name, _)| name).collect();
+    let balanced = pattern.matches('[').count() == names.len() && pattern.matches(']').count() == names.len();
+    balanced.then(|| names.iter().map(|name| name.split(':').next().unwrap_or("").trim()).collect())
+}
+
 /// The key a pattern gives an entry: what it cannot fill is left out, and a pattern that gives
 /// nothing gives `entry`.
 ///
@@ -109,23 +137,14 @@ fn part(entry: &BibEntry, name: &str) -> Option<String> {
 /// ```
 #[must_use]
 pub fn key_by(pattern: &str, entry: &BibEntry) -> String {
-    let mut key = String::new();
-    let mut rest = pattern;
-    while let Some(open) = rest.find('[') {
-        key.push_str(&rest[..open]);
-        let Some(close) = rest[open..].find(']').map(|at| at + open) else { break };
-        let mut words = rest[open + 1..close].split(':');
-        let filled = part(entry, words.next().unwrap_or("").trim()).unwrap_or_default();
-        key.push_str(&words.fold(filled, |text, change| match change.trim() {
+    let key = filled(pattern, |name, changes| {
+        let value = value_of(entry, name).unwrap_or_default();
+        changes.iter().fold(value, |text, change| match *change {
             "lower" => text.to_lowercase(),
             "upper" => text.to_uppercase(),
             _ => text,
-        }));
-        rest = &rest[close + 1..];
-    }
-    if !rest.contains('[') {
-        key.push_str(rest);
-    }
+        })
+    });
     let key: String = key.chars().filter(|c| super::rules::is_usable_key(&c.to_string())).collect();
     if key.chars().any(char::is_alphanumeric) {
         key
@@ -138,11 +157,7 @@ pub fn key_by(pattern: &str, entry: &BibEntry) -> String {
 /// something of the entry.
 #[must_use]
 pub fn is_key_pattern(pattern: &str) -> bool {
-    let names: Vec<&str> =
-        pattern.split('[').skip(1).filter_map(|one| one.split_once(']')).map(|(name, _)| name).collect();
-    let known = |name: &&str| KEY_PARTS.contains(&name.split(':').next().unwrap_or("").trim());
-    let balanced = pattern.matches('[').count() == names.len() && pattern.matches(']').count() == names.len();
-    balanced && !names.is_empty() && names.iter().all(known)
+    names_in(pattern).is_some_and(|names| !names.is_empty() && names.iter().all(|name| KEY_PARTS.contains(name)))
 }
 
 /// What is put after a key that another entry has.

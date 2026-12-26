@@ -111,6 +111,9 @@ export async function start(config = {}) {
     async library(kind, name) {
       const folder = await this.copy("library");
       const path = join(folder, name);
+      // An entry of the sample names a paper: only whether it is there shows.
+      await mkdir(join(folder, "papers"), { recursive: true });
+      await writeFile(join(folder, "papers", "marsh2021.pdf"), "%PDF-1.4\n");
       const page = await this.open("library", null, { query: `&kind=${kind}&path=${encodeURIComponent(path)}` });
       await page.getByRole("button", { name: "Use as my library" }).click();
       await page.getByText("My library", { exact: true }).waitFor();

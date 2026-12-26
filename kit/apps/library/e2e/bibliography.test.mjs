@@ -299,7 +299,7 @@ test("a part of the library is exported, without the person's notes unless asked
   for (const personal of [false, true]) {
     await button(page, "Export…").click();
     const box = page.getByRole("dialog", { name: "Export" });
-    if (personal) await box.getByLabel("Summaries and PDF paths").check();
+    if (personal) await box.getByLabel("Summaries and file paths").check();
     await box.getByRole("button", { name: "Export", exact: true }).click();
     await box.waitFor({ state: "detached" });
   }

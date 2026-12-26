@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use decker_science::bib::{KeyClash, KeyRule};
 use decker_session::{
     Added, BibChange, BibEntryEdit, BibEntryField, ExportForm, FieldProposal, LibraryKind, NotationChange, OpenLibrary,
-    ProposalAnswer, ProposalKind, Proposals, Settings,
+    ProposalAnswer, ProposalKind, Proposals, Settings, Taking,
 };
 
 /// A library as another program left it.
@@ -15,7 +15,7 @@ journal = jmu, year = 2001, comment = {Good.}}\n\n@article{poe, title = {Waves},
 journal = {B}, year = 2002, crossref = {roe}}\n";
 
 /// A library file with this text, in a folder of its own.
-fn library(text: impl AsRef<[u8]>) -> (OpenLibrary, tempfile::TempDir, PathBuf) {
+pub(crate) fn library(text: impl AsRef<[u8]>) -> (OpenLibrary, tempfile::TempDir, PathBuf) {
     let place = tempfile::tempdir().expect("a folder");
     let path = place.path().join("all.bib");
     std::fs::write(&path, text).expect("written");
@@ -26,7 +26,7 @@ fn library(text: impl AsRef<[u8]>) -> (OpenLibrary, tempfile::TempDir, PathBuf) 
 }
 
 /// What a file holds.
-fn read(path: &Path) -> String {
+pub(crate) fn read(path: &Path) -> String {
     std::fs::read_to_string(path).expect("read")
 }
 
@@ -36,7 +36,7 @@ fn summary(key: &str, text: &str) -> BibChange {
 }
 
 /// A PDF of one page with these lines, and a title and an author of its own.
-fn pdf(title: &str, author: &str, lines: &[&str]) -> Vec<u8> {
+pub(crate) fn pdf(title: &str, author: &str, lines: &[&str]) -> Vec<u8> {
     let shown: String = lines.iter().map(|line| format!("({line}) Tj T* ")).collect();
     let content = format!("BT /F1 12 Tf 72 700 Td 14 TL {shown}ET");
     let objects = [
@@ -164,7 +164,10 @@ fn the_one_that_comes_is_told_apart_and_both_can_be() {
     assert_eq!(done.told_apart, [pair(("roe1981", "roe1981riemann"))]);
     // The same through the fields of a record looked up.
     let added = open.take_fields(None, None, None, entry("Shocks").fields).expect("added");
-    assert_eq!(added, Added { key: "roe1981shocks".into(), new: true, taken: Some("roe1981".into()) });
+    assert_eq!(
+        added,
+        Added { key: "roe1981shocks".into(), how: Taking::New, taken: Some("roe1981".into()), identified: true }
+    );
     let done = open.change_bib_entries(BibChange::TellApart { keys: vec!["roe1981".into()] }).expect("renamed");
     assert_eq!(done.renamed, [pair(("roe1981", "roe1981approximate"))]);
     assert!(read(&path).starts_with("@misc{roe1981approximate,"));
@@ -198,8 +201,8 @@ fn a_pdf_becomes_an_entry_to_complete_or_joins_the_one_there_is() {
     std::fs::create_dir_all(paper.parent().expect("a folder")).expect("made");
     let lines = ["Tides over a ridge", "doi:10.5555/made.up.1", "We measure."];
     std::fs::write(&paper, pdf("Tides over a ridge", "Anna Roe; Bo Poe", &lines)).expect("written");
-    let Added { key, new, taken } = open.take_pdf(&paper).expect("taken");
-    assert!(new && taken.is_none());
+    let Added { key, how, taken, identified } = open.take_pdf(&paper).expect("taken");
+    assert!(how == Taking::New && taken.is_none() && identified);
     let view = open.bib_entries_view();
     let entry = &view.entries[0];
     assert_eq!((entry.key.as_str(), entry.title.as_str()), (key.as_str(), "Tides over a ridge"));
@@ -207,7 +210,10 @@ fn a_pdf_becomes_an_entry_to_complete_or_joins_the_one_there_is() {
     assert!(entry.missing.contains(&"journal".to_string()), "it is to complete: {:?}", entry.missing);
     assert!(entry.fields.iter().any(|field| field.value == "10.5555/made.up.1"), "{:?}", entry.fields);
     assert_eq!(open.pdf_of(&key).expect("there").file_name(), paper.file_name());
-    assert_eq!(open.take_pdf(&paper).expect("known"), Added { key: key.clone(), new: false, taken: None });
+    assert_eq!(
+        open.take_pdf(&paper).expect("known"),
+        Added { key: key.clone(), how: Taking::Same, taken: None, identified: true }
+    );
     assert_eq!(open.bib_entries_view().entries[0].attached.len(), 1);
     let text = decker_session::read_paper(&paper, 1, 5).expect("read");
     assert_eq!((text.pages, text.text.len()), (1, 1));

@@ -6,13 +6,19 @@
   import type { OpenLibrary } from "$ui/library/open.svelte";
   import { fieldLabel, kindLabel } from "$ui/parts/bibliography/bibEntries";
   import SummaryText from "$ui/parts/library/SummaryText.svelte";
+  import type { Filing } from "$ui/wire/Filing";
   import type { LibraryProposal } from "$ui/wire/LibraryProposal";
   import type { BibEntryRow } from "$ui/wire/BibEntryRow";
+  import type { EntryFiles as Attached } from "$ui/wire/EntryFiles";
   import { say } from "$ui/words/words";
+  import type { LibraryBackend } from "./backend";
+  import EntryFiles from "./EntryFiles.svelte";
+  import OpenLink from "./OpenLink.svelte";
   import SummaryEditor from "./SummaryEditor.svelte";
   import type { Tools } from "./tools";
 
   interface Props {
+    backend: LibraryBackend;
     library: OpenLibrary;
     tools: Tools;
     entry: BibEntryRow;
@@ -27,13 +33,17 @@
     onduplicate: () => void;
     ondelete: () => void;
     onattach: () => void;
+    /** Stores its files in the person's folder, or names them by the pattern; not given when there is no such folder. */
+    onfile: ((what: Filing) => void) | null;
+    /** Whether files are held over the entry: over its files (`list`), or elsewhere on it. */
+    over: "list" | "entry" | null;
     oncomplete: () => void;
     onreview: (proposal: LibraryProposal) => void;
     onkeyword: (word: string) => void;
     /** Goes to another entry, cited in the summary. */
     ongo: (key: string) => void;
   }
-  let { library, tools, entry, proposals, writing, onwriting, oncite, onadd, onedit, onduplicate, ondelete, onattach, oncomplete, onreview, onkeyword, ongo }: Props = $props();
+  let { backend, library, tools, entry, proposals, writing, onwriting, oncite, onadd, onedit, onduplicate, ondelete, onattach, onfile, over, oncomplete, onreview, onkeyword, ongo }: Props = $props();
 
   /** What the fields list leaves out: it is shown in its own place, or is not for reading. */
   const ELSEWHERE = ["abstract", "keywords", "comment", "annotation", "annote", "review", "file"];
@@ -58,6 +68,21 @@
   const fields = $derived(entry.fields.filter((field) => !ELSEWHERE.includes(field.name) && field.value.trim() !== ""));
   const identified = $derived(entry.fields.some((field) => ["doi", "eprint", "url"].includes(field.name)));
 
+  /** Its files and its pages on the web: asked for one entry at a time, as each file is looked for on the disk. */
+  let found = $state.raw<{ of: string; files: Attached } | null>(null);
+  const attached = $derived(found?.of === entry.key ? found.files : { files: [], links: [] });
+  $effect(() => {
+    void library.revision;
+    const key = entry.key;
+    let late = false;
+    library.files(key).then(
+      (files) => !late && (found = { of: key, files }),
+      () => !late && (found = null),
+    );
+    return () => (late = true);
+  });
+  const hasPdf = $derived(entry.attached.some((path) => path.toLowerCase().endsWith(".pdf")));
+
   function chooseStyle(next: string): void {
     style = next;
     localStorage.setItem("decker.style", next);
@@ -77,7 +102,7 @@
   }
 </script>
 
-<article aria-label={entry.key}>
+<article aria-label={entry.key} data-entry={entry.key} class:over={over === "entry"}>
   <header>
     <h2>{entry.title || entry.key}</h2>
     <p class="under"><code>{entry.key}</code> · {kindLabel(entry.kind)}</p>
@@ -92,11 +117,8 @@
     <button type="button" class="main" disabled={!tools.target} onclick={oncite}>{say("manager.cite")}</button>
     <button type="button" disabled={!tools.target} onclick={onadd}>{say("manager.add")}</button>
     <button type="button" onclick={onedit}>{say("manager.edit")}</button>
-    {#if entry.attached.length > 0}
-      <button type="button" onclick={() => void tools.run(() => library.openPaper(entry.key))}>{say("manager.openPdf")}</button>
-    {:else}
-      <button type="button" onclick={onattach}>{say("manager.attachPdf")}</button>
-    {/if}
+    {#if hasPdf}<button type="button" onclick={() => void tools.run(() => library.openPaper(entry.key))}>{say("manager.openPdf")}</button>{/if}
+    {#if attached.links.length > 0}<OpenLink {library} {tools} links={attached.links} />{/if}
     {#if identified}<button type="button" onclick={oncomplete}>{say("manager.complete")}</button>{/if}
     <button type="button" onclick={onduplicate}>{say("manager.duplicate")}</button>
     <button type="button" onclick={ondelete}>{say("manager.delete")}</button>
@@ -120,6 +142,14 @@
       <p class="hint">{say("manager.noSummary")}</p>
     {/if}
   </section>
+
+  <EntryFiles {backend} {library} {tools} {entry} files={attached.files} over={over === "list"} {onattach} />
+  {#if onfile && attached.files.length > 0}
+    <div class="tools">
+      <button type="button" onclick={() => onfile("Store")}>{say("manager.storeFiles")}</button>
+      <button type="button" onclick={() => onfile("Rename")}>{say("manager.renameFiles")}</button>
+    </div>
+  {/if}
 
   <section class="formatted">
     <h3>
@@ -167,6 +197,11 @@
   article {
     gap: var(--space-6);
     user-select: text;
+  }
+  .over {
+    outline: 2px dashed var(--accent);
+    outline-offset: 6px;
+    border-radius: var(--radius);
   }
   h2 {
     font-size: 17px;

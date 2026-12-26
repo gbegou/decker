@@ -16,7 +16,7 @@ import type { Call } from "$ui/wire/Call";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
-import { NEW_FILE, type Asked, type Dropped, type LibraryBackend } from "./backend";
+import { NEW_FILE, type Asked, type Dropped, type LibraryBackend, type Point } from "./backend";
 import { say } from "$ui/words/words";
 
 /** The filters of the boxes that ask for a library. */
@@ -56,14 +56,15 @@ export class TauriBackend implements LibraryBackend {
     return () => void stop.then((end) => end());
   }
 
-  onDrop(listener: (files: Dropped[]) => void, over: (held: boolean) => void): () => void {
+  onDrop(listener: (files: Dropped[], at: Point) => void, over: (at: Point | null) => void): () => void {
+    // The system counts the dots of the screen, the page its own pixels.
+    const inPage = ({ x, y }: Point): Point => ({ x: x / window.devicePixelRatio, y: y / window.devicePixelRatio });
     const stop = getCurrentWebview().onDragDropEvent(({ payload }) => {
-      if (payload.type === "enter") over(true);
-      else if (payload.type === "leave") over(false);
+      if (payload.type === "leave") over(null);
       else if (payload.type === "drop") {
-        over(false);
-        listener(payload.paths);
-      }
+        over(null);
+        listener(payload.paths, inPage(payload.position));
+      } else over(inPage(payload.position));
     });
     return () => void stop.then((end) => end());
   }
@@ -76,8 +77,12 @@ export class TauriBackend implements LibraryBackend {
     return (await open({ multiple: true, filters: [fileFilter("file.papers", "pdf", "bib", "ris", "txt", "json")] })) ?? [];
   }
 
-  async choosePdf(): Promise<string | null> {
-    return open({ multiple: false, filters: [fileFilter("file.pdf", "pdf")] });
+  async chooseFiles(): Promise<string[]> {
+    return (await open({ multiple: true })) ?? [];
+  }
+
+  async chooseFile(): Promise<string | null> {
+    return open({ multiple: false });
   }
 
   async chooseLibrary(kind: LibraryKind): Promise<string | null> {
@@ -106,7 +111,7 @@ export class TauriBackend implements LibraryBackend {
   }
 
   chooseImport(): Promise<string | null> {
-    return this.choosePdf();
+    return this.chooseFile();
   }
 
   async chooseWordFile(): Promise<string | null> {

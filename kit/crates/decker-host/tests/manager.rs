@@ -208,7 +208,14 @@ fn an_entry_goes_to_the_document_another_program_has_open() {
     let change = Box::new(BibChange::Remove { key: "poe".into() });
     managers.host.call(Call::ChangeBibEntries { session, file: None, change });
     let fields = vec![decker_session::BibEntryField { name: "title".into(), value: "Tides at sea".into(), raw: false }];
-    managers.asks(ManagerCall::TakeFields { session, old: Some("roe".into()), kind: None, key: None, fields });
+    managers.asks(ManagerCall::TakeFields {
+        session,
+        old: Some("roe".into()),
+        kind: None,
+        key: None,
+        fields,
+        group: None,
+    });
     assert_eq!(give(&["roe"], OnClash::Ask), given(&["roe"]));
     assert_eq!(give(&["roe"], OnClash::Replace), given(&[]));
 }

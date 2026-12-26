@@ -1,7 +1,7 @@
 <!--
   The person's choices about their libraries: what they look for in a paper (their research
-  profile, read by an assistant they connect), how the citation keys are made, and whether DOIs
-  may be looked up.
+  profile, read by an assistant they connect), how the citation keys are made, where attached
+  files are kept, and whether DOIs may be looked up.
 -->
 <script lang="ts">
   import Icon from "$ui/icons/Icon.svelte";
@@ -12,6 +12,7 @@
   import type { LibraryKind } from "$ui/wire/LibraryKind";
   import { say } from "$ui/words/words";
   import type { LibraryBackend } from "./backend";
+  import FileRuleFields from "./FileRuleFields.svelte";
 
   interface Props {
     backend: LibraryBackend;
@@ -28,6 +29,8 @@
   // svelte-ignore state_referenced_locally
   let rule = $state(structuredClone(options.key_rule));
   // svelte-ignore state_referenced_locally
+  let files = $state(structuredClone(options.file_rule));
+  // svelte-ignore state_referenced_locally
   let mayLookUp = $state(options.may_look_up);
   let failed = $state("");
 
@@ -40,6 +43,8 @@
       const focus = profile.focus.filter((one) => one.keyword.trim() !== "" && one.text.trim() !== "");
       await libraryOptions(backend, { type: "SetProfile", value: { text: profile.text, focus: $state.snapshot(focus) } });
       await libraryOptions(backend, { type: "SetKeyRule", value: { ...$state.snapshot(rule), pattern: rule.pattern.trim() } });
+      const { folder, name, subfolder } = files;
+      await libraryOptions(backend, { type: "SetFileRule", value: { ...$state.snapshot(files), folder: folder.trim(), name: name.trim(), subfolder: subfolder.trim() } });
       ondone(await libraryOptions(backend, { type: "AllowLookUp", value: { allowed: mayLookUp } }));
     } catch (error) {
       failed = error instanceof Error ? error.message : String(error);
@@ -82,6 +87,7 @@
         </label>
         <p class="hint">{say("manager.keyClashHint")}</p>
       </section>
+      <FileRuleFields {backend} {options} bind:rule={files} />
       <section>
         <h3>{say("manager.network")}</h3>
         <label class="check"><input type="checkbox" bind:checked={mayLookUp} />{say("manager.networkAllow")}</label>

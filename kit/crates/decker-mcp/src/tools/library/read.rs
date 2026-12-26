@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 
 use decker_science::bib::{fold, keywords_of, plain, BibEntry, BibSource, Known};
-use decker_session::{read_paper, LibraryKind, OpenLibrary};
+use decker_session::{read_paper, FileState, LibraryKind, OpenLibrary};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -145,10 +145,15 @@ fn searched(entry: &BibEntry) -> String {
     fold(&parts.join(" "))
 }
 
+/// Whether a PDF is attached to an entry.
+fn has_pdf(entry: &BibEntry) -> bool {
+    entry.files().iter().any(|file| file.path.to_lowercase().ends_with(".pdf"))
+}
+
 /// What an entry lacks, in words.
 fn lacks(entry: &BibEntry) -> Vec<String> {
     let mut lacks = entry.missing();
-    if !entry.files().is_empty() && entry.summary().is_empty() {
+    if has_pdf(entry) && entry.summary().is_empty() {
         lacks.push("summary".to_string());
     }
     lacks
@@ -168,7 +173,7 @@ fn line(entry: &BibEntry) -> String {
         line.push_str(&format!(" — {}", keywords.join(", ")));
     }
     if !entry.files().is_empty() {
-        line.push_str(" — PDF");
+        line.push_str(if has_pdf(entry) { " — PDF" } else { " — file" });
     }
     if !entry.summary().is_empty() {
         line.push_str(" — summary");
@@ -246,10 +251,17 @@ pub(super) fn whole(library: &OpenLibrary, source: &BibSource, entry: &BibEntry)
     if !lacks.is_empty() {
         text.push_str(&format!("\nMissing: {}.", lacks.join(", ")));
     }
-    match library.pdf_of(&entry.key) {
-        Ok(_) => text.push_str("\nA PDF is attached: `read_paper` reads it."),
-        Err(_) if !entry.files().is_empty() => text.push_str("\nThe attached file is not there any more."),
-        Err(_) => {}
+    if library.pdf_of(&entry.key).is_ok() {
+        text.push_str("\nA PDF is attached: `read_paper` reads it.");
+    }
+    let files = library.files_of(&entry.key).unwrap_or_default().files;
+    if !files.is_empty() {
+        text.push_str("\nAttached files:");
+    }
+    for one in files {
+        let name = if one.file.name.is_empty() { String::new() } else { format!(" ({})", one.file.name) };
+        let gone = if one.state == FileState::Missing { ", which is not there any more" } else { "" };
+        text.push_str(&format!("\n- {}{name}{gone}", one.file.path));
     }
     if let Some((same, _)) = Known::of(source).same_as(entry, Some(&entry.key)) {
         text.push_str(&format!("\nThe library has this entry a second time, as @{same}."));

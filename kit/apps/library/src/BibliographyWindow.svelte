@@ -12,7 +12,6 @@
   import { identifierIn, isSame, NOTHING, only, reduced, type Chosen, type Comparison, type Filter } from "$ui/library/browse";
   import type { OpenLibrary } from "$ui/library/open.svelte";
   import KeywordsView from "$ui/parts/bibliography/KeywordsView.svelte";
-  import PasteImport from "$ui/parts/bibliography/PasteImport.svelte";
   import BibEntryForm from "$ui/parts/bibliography/BibEntryForm.svelte";
   import { editOf, emptyBibEntry, filterBibEntries, importLine, sortBibEntries, type SortBy } from "$ui/parts/bibliography/bibEntries";
   import FieldReview from "$ui/parts/library/FieldReview.svelte";
@@ -21,15 +20,22 @@
   import type { BibEntryRow } from "$ui/wire/BibEntryRow";
   import type { BibEntryEdit } from "$ui/wire/BibEntryEdit";
   import type { BibEntries } from "$ui/wire/BibEntries";
+  import type { Filing } from "$ui/wire/Filing";
   import { say } from "$ui/words/words";
-  import type { Dropped, LibraryBackend } from "./backend";
+  import type { LibraryBackend } from "./backend";
+  import { identifierOf } from "./batch.svelte";
+  import BatchBox from "./BatchBox.svelte";
   import EntryDetail from "./EntryDetail.svelte";
   import EntryList from "./EntryList.svelte";
+  import { Files, targetAt } from "./files.svelte";
+  import FilingBox from "./FilingBox.svelte";
   import ExportBox from "./ExportBox.svelte";
   import Filters from "./Filters.svelte";
+  import ImportSide from "./ImportSide.svelte";
   import KeysBox from "./KeysBox.svelte";
   import LookUp from "./LookUp.svelte";
   import { NewKeys } from "./newKeys.svelte";
+  import ProposedEntries from "./ProposedEntries.svelte";
   import SeveralEntries from "./SeveralEntries.svelte";
   import ToldApart from "./ToldApart.svelte";
   import { mergeOffer, proposalOffer, recordOffer, type Offer } from "./offers";
@@ -75,19 +81,12 @@
       chosen = { keys: chosen.keys.map((key) => now(key) ?? key), at: now(chosen.at), from: now(chosen.from) };
     },
   });
-  /** Whether files are held over the window. */
-  let held = $state(false);
   /** What the right side holds that something can be typed in: each says whether something was. */
   let form: BibEntryForm | undefined = $state();
-  let paste: PasteImport | undefined = $state();
+  let paste: ImportSide | undefined = $state();
   let detail: EntryDetail | undefined = $state();
   let list: EntryList | undefined = $state();
   let search: HTMLInputElement | undefined = $state();
-
-  $effect(() => {
-    void library.revision;
-    void library.entries().then((found) => (entries = found));
-  });
 
   const all = $derived(entries?.entries ?? []);
   const listed = $derived.by(() => {
@@ -98,8 +97,6 @@
   });
   const picked = $derived(all.filter((entry) => chosen.keys.includes(entry.key)));
   const one = $derived(picked.length === 1 ? (picked[0] ?? null) : null);
-  /** The entries proposed that the library does not have. */
-  const proposedNew = $derived(library.proposals.filter((proposal) => proposal.what.type === "Entry" && proposal.what.value.key === null));
 
   /** Whether something was typed at the right that is not saved. */
   function typedIn(): boolean {
@@ -163,12 +160,18 @@
   /** Writes what the form holds. */
   async function save(entry: BibEntryEdit, old: string | null): Promise<void> {
     const from = side;
-    await tools.run(async () => {
+    const write = async (): Promise<[string, string][]> => {
       // A new entry without a key is given one by the pattern of the person's options.
       const done = await library.changeBibEntries({ type: "Put", value: { old, entry } });
       leaving = null;
       await written(from, done.key);
       await newKeys.told(done.told_apart);
+      return done.key && old && done.key !== old ? [[old, done.key]] : [];
+    };
+    await tools.run(async () => {
+      if (old && entry.key !== old) return newKeys.typed(old, entry.key, write);
+      await write();
+      return null;
     });
   }
 
@@ -190,31 +193,39 @@
     });
   }
 
-  /** Takes files dropped or chosen: a PDF becomes an entry, the others are read. */
-  async function takeFiles(files: Dropped[]): Promise<void> {
-    for (const file of files) {
-      const name = typeof file === "string" ? file : file.name;
-      const ending = name.split(".").pop()?.toLowerCase() ?? "";
-      if (ending === "pdf") {
-        await tools.run(async () => {
-          const taken = await library.takePaper(file);
-          entries = await library.entries();
-          go(taken.key);
-          await newKeys.told(taken.taken ? [[taken.taken, taken.key]] : []);
-          return say(taken.new ? "manager.paperNew" : "manager.paperJoined", { key: taken.key });
-        });
-      } else if (["bib", "ris", "json", "txt"].includes(ending)) {
-        await importText(typeof file === "string" ? await library.readFile(file) : await file.text());
-      } else {
-        await tools.run(() => Promise.reject(new Error(say("manager.notTaken", { name }))));
-      }
-    }
+  /** The files given to the window. */
+  // svelte-ignore state_referenced_locally
+  const files = new Files({
+    backend,
+    library,
+    tools,
+    importText,
+    show: async (key) => {
+      entries = await library.entries();
+      go(key);
+    },
+    ontaken: async (taken) => {
+      entries = await library.entries();
+      // The new entries are chosen, ready to be completed; not over something the person does meanwhile.
+      if (side.type === "entry" && taken.added.length > 0) select(taken.added);
+      if (taken.apart.length > 0) await newKeys.told(taken.apart);
+    },
+    told: (pairs) => newKeys.told(pairs),
+  });
+  const batch = files.batch;
+
+  /** Chooses entries in the list, which then holds them all. */
+  function select(keys: string[]): void {
+    leave(() => {
+      filter = { type: "all" };
+      query = "";
+      chosen = { keys, at: keys[0] ?? null, from: keys[0] ?? null };
+      side = { type: "entry" };
+    });
   }
 
-  async function attach(entry: BibEntryRow): Promise<void> {
-    const path = await backend.choosePdf();
-    if (path) await tools.run(() => library.attach(entry.key, path));
-  }
+  /** Stores or renames the files of the entries chosen, when they are kept in a folder. */
+  const onfile = $derived(files.kept ? (what: Filing) => files.file(chosen.keys, what) : null);
 
   /** Deletes the entries chosen, in one step of undo. */
   function remove(): void {
@@ -297,9 +308,23 @@
     void tools.run(async () => say("keywords.changed", { count: (await library.changeBibEntries(change)).count }));
   }
 
+  /** When the entries were last read, while many are added. */
+  let readAt = 0;
+  $effect(() => {
+    void library.revision;
+    // Reading them after each of two hundred papers would take longer than the papers. The last time
+    // is when nothing is being done any more.
+    if (batch.progress && Date.now() - readAt < 1000) return;
+    readAt = Date.now();
+    void library.entries().then((found) => (entries = found));
+  });
+
+  /** Whether a box is open over the window: its keys are not for the list. */
+  const covered = $derived(tools.covered || exporting || newKeys.asked !== null || files.asked !== null);
+
   const mac = onMac();
   function keyDown(event: KeyboardEvent): void {
-    if (tools.covered || exporting || newKeys.asked) return;
+    if (covered) return;
     const mod = mac ? event.metaKey : event.ctrlKey;
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
     const key = event.key.toLowerCase();
@@ -326,7 +351,7 @@
   function pasted(event: ClipboardEvent): void {
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea") !== null;
     const text = event.clipboardData?.getData("text/plain") ?? "";
-    if (typing || tools.covered || exporting || newKeys.asked || text.trim() === "") return;
+    if (typing || covered || text.trim() === "") return;
     event.preventDefault();
     leave(() => void importText(text));
   }
@@ -345,7 +370,7 @@
   // a keyword changed. The list takes it, or the keywords while they are gone through one by one;
   // else the next key would do nothing.
   $effect(() => {
-    void [side, entries, chosen, leaving, exporting, newKeys.asked, newKeys.apart];
+    void [side, entries, chosen, leaving, exporting, newKeys.asked, newKeys.apart, files.asked, batch.progress, batch.result];
     if (!started) return;
     void tick().then(() => {
       if (!nobodyHasKeyboard()) return;
@@ -357,8 +382,13 @@
 
   onMount(() => {
     return backend.onDrop(
-      (files) => leave(() => void takeFiles(files)),
-      (over) => (held = over),
+      (given, at) => {
+        const target = targetAt(at);
+        // What is typed for the entry shown stays when a file is only attached.
+        if (files.onlyAttached(given, target)) void files.take(given, target);
+        else leave(() => void files.take(given, target));
+      },
+      (at) => (files.held = at && targetAt(at)),
     );
   });
 </script>
@@ -368,14 +398,7 @@
 {#if entries}
   <div class="columns">
     <div class="filters">
-      {#if proposedNew.length > 0}
-        <div class="proposed">
-          <h3>{say("manager.proposals")}</h3>
-          {#each proposedNew as proposal (proposal.id)}
-            <button type="button" class="row-button" onclick={() => review(proposal)}>{proposal.what.type === "Entry" ? (proposal.what.value.fields.find((field) => field.name === "title")?.value ?? proposal.by) : ""}</button>
-          {/each}
-        </div>
-      {/if}
+      <ProposedEntries proposals={library.proposals} onreview={review} />
       <Filters
         {entries}
         {filter}
@@ -400,7 +423,7 @@
         </select>
       </div>
       <div class="list">
-        <EntryList bind:this={list} entries={listed} {chosen} empty={say(all.length === 0 ? "manager.empty" : "manager.nothing")} onchoose={choose} onedit={edit} ondelete={remove} />
+        <EntryList bind:this={list} entries={listed} {chosen} over={files.held?.key ?? null} empty={say(all.length === 0 ? "manager.empty" : "manager.nothing")} onchoose={choose} onedit={edit} ondelete={remove} />
       </div>
       <p class="status hint">
         {say("manager.shown", { shown: listed.length, count: all.length })}{chosen.keys.length > 1 ? ` · ${say("manager.chosen", { count: chosen.keys.length })}` : ""}
@@ -419,6 +442,7 @@
           }}
         />
       {/if}
+      <BatchBox {batch} onselect={batch.result && batch.result.added.every((key) => chosen.keys.includes(key)) ? null : select} />
       {#if newKeys.apart}
         <ToldApart apart={newKeys.apart} onrename={() => newKeys.renameBoth()} onclose={() => (newKeys.apart = null)} />
       {/if}
@@ -442,12 +466,12 @@
           />
         {/key}
       {:else if side.type === "paste"}
-        <h2>{say("manager.importTitle")}</h2>
-        <div class="files">
-          <button type="button" class="main" onclick={() => void backend.choosePapers().then(takeFiles)}>{say("manager.importFiles")}</button>
-          <span class="hint">{say("manager.importFilesHint")}</span>
-        </div>
-        <PasteImport bind:this={paste} onimport={(text) => void importText(text)} oncancel={() => (side = { type: "entry" })} />
+        <ImportSide
+          bind:this={paste}
+          onfiles={() => void backend.choosePapers().then((chosen) => files.take(chosen))}
+          onimport={(text) => void importText(text)}
+          oncancel={() => (side = { type: "entry" })}
+        />
       {:else if side.type === "keywords"}
         <KeywordsView
           rows={entries.keywords}
@@ -481,6 +505,7 @@
         {@const entry = one}
         <EntryDetail
           bind:this={detail}
+          {backend}
           {library}
           {tools}
           {entry}
@@ -492,7 +517,9 @@
           onedit={edit}
           onduplicate={() => duplicate(entry)}
           ondelete={remove}
-          onattach={() => void attach(entry)}
+          onattach={() => void files.attach(entry)}
+          {onfile}
+          over={files.held?.key === entry.key ? (files.held.files ? "list" : "entry") : null}
           oncomplete={() => (side = { type: "lookUp", text: identifierOf(entry), for: entry.key })}
           onreview={review}
           onkeyword={(value) => (filter = { type: "keyword", value })}
@@ -500,12 +527,15 @@
         />
       {:else if picked.length > 1}
         <SeveralEntries
+          {backend}
           {library}
           {tools}
           entries={picked}
           known={entries.keywords}
           onmerge={merge}
           onkeys={makeKeys}
+          oncomplete={() => void files.complete(picked)}
+          {onfile}
           onexport={() => (exporting = true)}
           ondelete={remove}
         />
@@ -515,21 +545,16 @@
     </div>
   </div>
 {/if}
-{#if held}<div class="drop" role="status">{say("manager.drop")}</div>{/if}
+{#if files.held}<div class="drop" role="status"><p>{say("manager.drop")}</p></div>{/if}
 {#if newKeys.asked}
   <KeysBox what={newKeys.asked} onclose={() => (newKeys.asked = null)} onchange={(keys, places) => newKeys.answer(keys, places)} />
+{/if}
+{#if files.asked}
+  <FilingBox what={files.asked.what} plan={files.asked.plan} moves={tools.options?.file_rule.moves ?? false} onfile={() => files.fileAsked()} onclose={() => (files.asked = null)} />
 {/if}
 {#if exporting}
   <ExportBox {backend} {library} {tools} chosen={chosen.keys} shown={listed.map((entry) => entry.key)} all={all.map((entry) => entry.key)} onclose={() => (exporting = false)} />
 {/if}
-
-<script lang="ts" module>
-  /** What an entry is identified by: its DOI, its arXiv id, or an address that may hold one. */
-  function identifierOf(entry: BibEntryRow): string {
-    const value = (name: string): string => entry.fields.find((field) => field.name === name)?.value ?? "";
-    return value("doi") || (value("eprint") && `arXiv:${value("eprint")}`) || value("url");
-  }
-</script>
 
 <style>
   .columns {
@@ -543,15 +568,6 @@
     flex-direction: column;
     min-height: 0;
     border-right: 1px solid var(--line);
-  }
-  .proposed {
-    margin: var(--space-4) var(--space-3) 0;
-    padding: var(--space-3) var(--space-2);
-    border-radius: var(--radius);
-    background: var(--accent-soft);
-  }
-  .proposed h3 {
-    padding: 0 var(--space-4);
   }
   .bar {
     display: flex;
@@ -577,31 +593,24 @@
     overflow-y: auto;
     padding: var(--space-6);
   }
-  .side h2 {
-    margin-bottom: var(--space-5);
-    font-size: 17px;
-  }
-  .files button {
-    flex: none;
-  }
-  .files {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    margin-bottom: var(--space-6);
-  }
   .drop {
     position: fixed;
     inset: 12px;
     z-index: 20;
     display: grid;
-    place-items: center;
+    place-items: end center;
     border: 2px dashed var(--accent);
     border-radius: var(--radius-large);
     background: var(--veil);
-    color: var(--accent-ink);
-    font-size: var(--text-large);
     pointer-events: none;
+  }
+  /* The entries stay readable: one of them may be where the file goes. */
+  .drop p {
+    margin: var(--space-6);
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: var(--text-large);
   }
   /* A narrow window leaves out the filters, then stacks the entry under the list. */
   @media (max-width: 900px) {
