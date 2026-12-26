@@ -1,8 +1,10 @@
 // What is known of a picture wherever it is used (its caption, its credit), as the panels of
 // decker Write and decker Stage read and change it. The session keeps it (`Metadata.pictures`).
 
+import type { Figure } from "../wire/Figure";
 import type { PictureChange } from "../wire/PictureChange";
 import type { PictureInfo } from "../wire/PictureInfo";
+import type { Text } from "../wire/Text";
 
 /** What is known of the picture of a file; empty when nothing is. */
 export function infoOf(pictures: PictureInfo[] | null, file: string): PictureInfo {
@@ -16,4 +18,39 @@ export function infoOf(pictures: PictureInfo[] | null, file: string): PictureInf
  */
 export function changeOf(file: string, change: Partial<PictureChange>): PictureChange {
   return { file, caption: null, author: null, license: null, link: null, ...change };
+}
+
+// A window shows a change at once and sends the next one from what it shows. A figure is sent whole: were
+// its captions still those from before, a box ticked right after a caption was typed would undo the caption.
+
+/** Where the words under a picture of a figure are: the figure itself when it has one picture, else the panel. */
+const wordsOf = (figure: Figure, rank: number): { caption: Text } | undefined =>
+  figure.pictures.length === 1 ? figure : figure.pictures[rank];
+
+/** Has the words of a figure follow a change of what is known of a picture, as the session will: see `set_picture_info`. */
+export function followCaption(figure: Figure, known: PictureInfo[] | null, change: PictureChange): void {
+  const old = infoOf(known, change.file).caption;
+  if (change.caption === null || old.length === 0) return;
+  for (const [rank, picture] of figure.pictures.entries()) {
+    const words = wordsOf(figure, rank);
+    if (picture.source !== change.file || !words || JSON.stringify(words.caption) !== JSON.stringify(old)) continue;
+    words.caption = change.caption;
+  }
+}
+
+/** Shows the caption of a picture under it, or not, as the session will: see `show_picture_caption`. */
+export function showCaption(figure: Figure, known: PictureInfo[] | null, rank: number, shown: boolean): void {
+  const words = wordsOf(figure, rank);
+  const file = figure.pictures[rank]?.source;
+  if (!words || file === undefined || shown !== (words.caption.length === 0)) return;
+  words.caption = shown ? infoOf(known, file).caption : [];
+}
+
+/** What is known of the pictures once a change is made. */
+export function withChange(known: PictureInfo[], change: PictureChange): PictureInfo[] {
+  const old = infoOf(known, change.file);
+  const { author, license, link } = old.credit;
+  const credit = { author: change.author ?? author, license: change.license ?? license, link: change.link ?? link };
+  const info = { file: change.file, caption: change.caption ?? old.caption, credit };
+  return [...known.filter((other) => other.file !== change.file), info];
 }

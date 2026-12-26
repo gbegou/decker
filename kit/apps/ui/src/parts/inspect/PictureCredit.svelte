@@ -9,7 +9,9 @@
   import type { CreditPlace } from "../../wire/CreditPlace";
   import type { PictureChange } from "../../wire/PictureChange";
   import type { PictureInfo } from "../../wire/PictureInfo";
+  import type { Unsent } from "../../document/unsent";
   import { say } from "../../words/words";
+  import KeptField from "./KeptField.svelte";
 
   interface Props {
     /** The file, as the figure or the slide names it. */
@@ -22,6 +24,8 @@
     credit: CreditPlace;
     /** Whether the credit can go elsewhere than under the picture: on a slide. */
     onSlide?: boolean;
+    /** The fields of the window that hold something back until the person leaves them. */
+    unsent: Unsent;
     /** Called with a change of what is known of the picture. */
     onchange: (change: PictureChange) => void;
     /** Shows the caption here, or not. */
@@ -29,11 +33,15 @@
     /** Shows the credit at a place, or not. */
     oncredit: (place: CreditPlace) => void;
   }
-  let { file, pictures, captioned, credit, onSlide = false, onchange, oncaption, oncredit }: Props = $props();
+  let { file, pictures, captioned, credit, onSlide = false, unsent, onchange, oncaption, oncredit }: Props = $props();
 
   const info = $derived(infoOf(pictures, file));
   const caption = $derived(plainOf(info.caption));
-  const known = $derived(info.credit.author + info.credit.license + info.credit.link !== "");
+
+  /** The characters in the fields now: a box can be ticked as soon as there is something to show. */
+  const typed: Record<"caption" | "author" | "license" | "link", string> = $state({ caption: "", author: "", license: "", link: "" });
+  const known = $derived((typed.author + typed.license + typed.link).trim() !== "");
+  const worded = $derived(caption === null || typed.caption.trim() !== "");
 
   /** The fields of the credit, in order. */
   const FIELDS = [
@@ -56,12 +64,15 @@
     {#if caption === null}
       <span class="empty">{say("picture.captionInSource")}</span>
     {:else}
-      <textarea
+      <KeptField
         data-picture-caption
-        rows={Math.min(4, Math.ceil((caption.length + 1) / 34))}
+        rows={Math.min(4, Math.ceil((typed.caption.length + 1) / 34))}
+        of={file}
         value={caption}
-        onchange={(event) => onchange(changeOf(file, { caption: textOf(event.currentTarget.value.replace(/\s*\n\s*/g, " ").trim()) }))}
-      ></textarea>
+        bind:text={typed.caption}
+        {unsent}
+        onsend={(of, text) => onchange(changeOf(of, { caption: textOf(text.replace(/\s*\n\s*/g, " ").trim()) }))}
+      />
     {/if}
   </label>
   <label class="keep check">
@@ -69,21 +80,28 @@
       type="checkbox"
       data-show-caption
       checked={captioned}
-      disabled={!captioned && info.caption.length === 0}
-      onchange={(event) => oncaption(event.currentTarget.checked)}
+      disabled={!captioned && !worded}
+      onchange={(event) => {
+        // What the fields hold goes first: it is what the box shows.
+        unsent.send();
+        oncaption(event.currentTarget.checked);
+      }}
     />
     <span>{say("picture.showCaption")}</span>
   </label>
   {#each FIELDS as [field, words, example]}
     <label>
       <span>{say(words)}</span>
-      <input
+      <KeptField
         data-picture-field={field}
+        of={file}
         value={info.credit[field]}
+        bind:text={typed[field]}
+        {unsent}
         placeholder={say(example)}
         autocomplete="off"
         spellcheck="false"
-        onchange={(event) => onchange(changeOf(file, { [field]: event.currentTarget.value.trim() }))}
+        onsend={(of, text) => onchange(changeOf(of, { [field]: text.trim() }))}
       />
     </label>
   {/each}
@@ -93,7 +111,10 @@
       data-show-credit
       checked={credit !== "Hidden"}
       disabled={credit === "Hidden" && !known}
-      onchange={(event) => oncredit(event.currentTarget.checked ? "Under" : "Hidden")}
+      onchange={(event) => {
+        unsent.send();
+        oncredit(event.currentTarget.checked ? "Under" : "Hidden");
+      }}
     />
     <span>{say("picture.showCredit")}</span>
   </label>
@@ -123,9 +144,6 @@
   .known > label:not(.keep) > span:first-child {
     color: var(--ink-soft);
     font-size: var(--text-small);
-  }
-  textarea {
-    resize: vertical;
   }
   .keep {
     display: flex;

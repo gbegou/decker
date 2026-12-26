@@ -46,6 +46,7 @@
           spoken={(source) => drawing.sayFormula(source)}
           cell={cellOf(drawing.selection)}
           pictures={drawing.model?.meta.pictures ?? []}
+          unsent={drawing.unsent}
           measure={(source) => drawing.pictureSize(source)}
           onundo={() => drawing.undo()}
           onredo={() => drawing.redo()}

@@ -109,6 +109,8 @@ export abstract class OpenFile {
 
   /** What its fields hold back until a pause in the typing. */
   readonly unsent = new Unsent((holds) => {
+    // Known at once, so that "Save" is offered before what is typed is sent.
+    if (holds) this.modified = true;
     void this.backend.call({ type: "FieldHolds", value: { session: this.session, holds } });
   });
   /**

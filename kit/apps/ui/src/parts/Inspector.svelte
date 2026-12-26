@@ -11,8 +11,11 @@
   import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
   import { FIELD_PATIENCE } from "../document/order";
+  import { followCaption, showCaption, withChange } from "../document/pictureInfo";
   import type { Block } from "../wire/Block";
+  import type { Figure } from "../wire/Figure";
   import type { LabelHints } from "../wire/LabelHints";
+  import type { PictureChange } from "../wire/PictureChange";
   import type { PictureInfo } from "../wire/PictureInfo";
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
@@ -84,11 +87,18 @@
 
   /** What is known of the pictures of the document, read while a figure is selected; `null` until then. */
   let pictures: PictureInfo[] | null = $state(null);
+  /** The changes of them made in this panel, in order. */
+  const pictureChanges: PictureChange[] = [];
   const inFigure = $derived((block as Block | null)?.kind.type === "Figure");
   $effect(() => {
     void document.revision;
     void document.refused;
-    if (inFigure) void document.whole().then((whole) => (pictures = whole?.meta.pictures ?? []));
+    if (!inFigure) return;
+    // The changes made here after this was asked are not in the answer: they are made on it.
+    const asked = pictureChanges.length;
+    void document.whole().then((whole) => {
+      pictures = pictureChanges.slice(asked).reduce(withChange, whole?.meta.pictures ?? []);
+    });
   });
 
   /** How many changes of a block were made in this panel. */
@@ -218,6 +228,31 @@
     if (JSON.stringify(copy.attrs) !== JSON.stringify(before.attrs)) {
       document.run({ type: "ChangeAttrs", value: { block: copy.id, attrs: copy.attrs } });
     }
+  }
+
+  /** Shows the figure at once as the session will have it: the next change sends it whole. */
+  function figureNow(change: (figure: Figure) => void): void {
+    const copy = structuredClone($state.snapshot(block)) as Block | null;
+    if (copy?.kind.type !== "Figure") return;
+    change(copy.kind.value);
+    block = copy;
+    changes += 1;
+  }
+
+  /** Changes what is known of a picture: its caption, its credit. */
+  function changeInfo(change: PictureChange): void {
+    figureNow((figure) => followCaption(figure, pictures, change));
+    pictures = withChange(pictures ?? [], change);
+    pictureChanges.push(change);
+    document.run({ type: "SetPictureInfo", value: change });
+  }
+
+  /** Shows the caption of a picture of the figure, or not. */
+  function showCaptionOf(picture: number, shown: boolean): void {
+    if (!block) return;
+    const id = block.id;
+    figureNow((figure) => showCaption(figure, pictures, picture, shown));
+    document.run({ type: "ShowPictureCaption", value: { block: id, picture, shown } });
   }
 
   /** Changes the label of the block, or of a panel of a figure (`picture`, its rank). */
@@ -388,8 +423,9 @@
       {hints}
       onlabel={setLabel}
       {pictures}
-      oninfo={(info) => document.run({ type: "SetPictureInfo", value: info })}
-      oncaption={(picture, shown) => document.run({ type: "ShowPictureCaption", value: { block: block!.id, picture, shown } })}
+      unsent={document.unsent}
+      oninfo={changeInfo}
+      oncaption={showCaptionOf}
       {ondrawing}
       {onaddpicture}
     >

@@ -97,6 +97,7 @@ comes later.
 | the two commands, `SetPictureInfo` (a change of some fields) and `ShowPictureCaption` | `decker-doc/src/edit/pictures.rs`, `decker-slides/src/edit/pictures.rs` |
 | the pages | `decker-typeset/src/write/credits.rs`, `slides/credits.rs`; `credited`, `captioned`, `foot-credits` in `template/` |
 | the panel, the same in both apps | `ui/src/parts/inspect/PictureCredit.svelte` |
+| a field that loses nothing typed in it: a late answer does not write over it, and saving sends it first | `ui/src/parts/inspect/KeptField.svelte` |
 
 ## To come
 

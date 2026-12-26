@@ -17,6 +17,7 @@
   import type { ElementAttrs } from "../../wire/ElementAttrs";
   import type { Element } from "../../wire/Element";
   import type { ElementKind } from "../../wire/ElementKind";
+  import type { Unsent } from "../../document/unsent";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import type { Rect } from "../../wire/Rect";
   import type { Size } from "../../wire/Size";
@@ -53,6 +54,8 @@
     rank?: number;
     /** What is known of the pictures of the presentation: captions and credits. */
     pictures: PictureInfo[];
+    /** The fields of the window that hold something back until the person leaves them. */
+    unsent: Unsent;
     /** Asks for the natural size of a picture. */
     measure: (source: string) => Promise<Size | null>;
     /** What can complete a name in a formula. */
@@ -67,7 +70,7 @@
     onundo: () => void;
     onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, unsent, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -207,6 +210,7 @@
     <PictureCredit
       file={picture.picture.source}
       {pictures}
+      {unsent}
       captioned={picture.picture.caption.length > 0}
       credit={picture.picture.credit}
       onSlide={clicks !== null}

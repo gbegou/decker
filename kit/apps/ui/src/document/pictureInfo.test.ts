@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { changeOf, infoOf } from "./pictureInfo";
+import type { Figure } from "../wire/Figure";
+import { changeOf, followCaption, infoOf, showCaption, withChange } from "./pictureInfo";
 import { textOf } from "./plain";
 
 test("a picture nothing is known of has empty fields, and one field is sent alone", () => {
@@ -7,4 +8,43 @@ test("a picture nothing is known of has empty fields, and one field is sent alon
   expect(infoOf([tank], "tank.png")).toBe(tank);
   expect(infoOf(null, "wave.png")).toEqual({ file: "wave.png", caption: [], credit: { author: "", license: "", link: "" } });
   expect(changeOf("tank.png", { license: "CC0" })).toEqual({ file: "tank.png", caption: null, author: null, license: "CC0", link: null });
+});
+
+/** A figure of files, each with a caption, and one under them all. */
+function figureOf(caption: string, ...panels: [string, string][]): Figure {
+  const pictures = panels.map(([source, words]) => ({ source, caption: textOf(words) }) as Figure["pictures"][number]);
+  return { pictures, caption: textOf(caption), width: null };
+}
+const tank = { file: "tank.png", caption: textOf("A tank."), credit: { author: "Ana", license: "", link: "" } };
+
+test("the words of a figure follow the caption of the picture while they are the same", () => {
+  const change = changeOf("tank.png", { caption: textOf("The big tank.") });
+  const [same, own, panels] = [
+    figureOf("A tank.", ["tank.png", ""]),
+    figureOf("The tank of 1932.", ["tank.png", ""]),
+    figureOf("A tank.", ["wave.png", "A tank."], ["tank.png", "A tank."]),
+  ];
+  for (const figure of [same, own, panels]) followCaption(figure, [tank], change);
+  expect(same.caption).toEqual(textOf("The big tank."));
+  expect(own.caption).toEqual(textOf("The tank of 1932."));
+  expect(panels).toEqual(figureOf("A tank.", ["wave.png", "A tank."], ["tank.png", "The big tank."]));
+  followCaption(same, [tank], changeOf("tank.png", { license: "CC0" }));
+  expect(same.caption).toEqual(textOf("The big tank."));
+});
+
+test("a caption shown is that of the picture, and words of the figure's own stay", () => {
+  const figure = figureOf("", ["tank.png", ""]);
+  showCaption(figure, [tank], 0, true);
+  expect(figure.caption).toEqual(tank.caption);
+  showCaption(figure, [{ ...tank, caption: textOf("Another.") }], 0, true);
+  expect(figure.caption).toEqual(tank.caption);
+  showCaption(figure, [tank], 0, false);
+  expect(figure.caption).toEqual([]);
+});
+
+test("what is known of a picture keeps the fields a change does not name", () => {
+  expect(withChange([tank], changeOf("tank.png", { license: "CC0" }))).toEqual([
+    { ...tank, credit: { author: "Ana", license: "CC0", link: "" } },
+  ]);
+  expect(withChange([], changeOf("wave.png", { link: "x" }))).toHaveLength(1);
 });

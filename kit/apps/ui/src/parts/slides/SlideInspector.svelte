@@ -108,6 +108,7 @@
           cell={cellOf(presentation.selection)}
           rank={paragraphOf(presentation.selection)}
           pictures={presentation.model?.meta.pictures ?? []}
+          unsent={presentation.unsent}
           measure={(source) => presentation.pictureSize(source)}
           onundo={() => presentation.undo()}
           onredo={() => presentation.redo()}
