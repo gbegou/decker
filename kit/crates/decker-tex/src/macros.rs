@@ -22,7 +22,7 @@
 //! assert!(formula.body.iter().any(|node| node.is_command("mathbb")));
 //! ```
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::problem::Span;
 use crate::token::{tokenize, Token};
@@ -79,6 +79,8 @@ pub struct MacroTable {
     /// Macros by name. A `BTreeMap` is a map kept sorted by its keys, so that listing the
     /// macros gives them in a stable order.
     macros: BTreeMap<String, Macro>,
+    /// The commands whose definitions in the source are not taken.
+    unchanged: BTreeSet<String>,
     /// Environments by name.
     environments: BTreeMap<String, EnvironmentDefinition>,
 }
@@ -104,8 +106,26 @@ impl MacroTable {
         self.insert(definition);
     }
 
-    /// Adds a macro, or replaces the one of the same name.
+    /// Keeps the meaning of a command whatever the source defines it to be: a program that knows what
+    /// `\section` is reads a document that changes its looks (`\renewcommand{\section}{\@startsection…}`).
+    ///
+    /// ```
+    /// let mut reader = decker_tex::Reader::new();
+    /// reader.macros.keep("section");
+    /// let parsed = reader.read(r"\renewcommand{\section}{\bf}\section{Tides}");
+    /// assert!(parsed.nodes.iter().any(|node| node.is_command("section")));
+    /// ```
+    pub fn keep(&mut self, name: &str) {
+        self.macros.remove(name);
+        self.unchanged.insert(name.to_string());
+    }
+
+    /// Adds a macro, or replaces the one of the same name; nothing for a command that keeps its meaning
+    /// ([`MacroTable::keep`]).
     pub fn insert(&mut self, definition: Macro) {
+        if self.unchanged.contains(&definition.name) {
+            return;
+        }
         self.macros.insert(definition.name.clone(), definition);
     }
 

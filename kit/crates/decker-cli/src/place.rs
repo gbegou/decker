@@ -113,23 +113,34 @@ impl Named {
 pub fn working(path: &Path) -> Result<Working, String> {
     let working = Working::open(&Area::standard(), path).map_err(|error| error.to_string())?;
     if working.has_earlier_work() {
-        return Err(format!(
-            "{} has unsaved changes from last time. Open it in decker, save or discard them, then try again.",
-            path.display()
-        ));
+        return Err(unsaved(path));
     }
     Ok(working)
+}
+
+/// What is said of a document with unsaved work, which a command leaves to the person.
+fn unsaved(path: &Path) -> String {
+    format!("{} has unsaved changes. Open it in decker, save or discard them, then try again.", path.display())
 }
 
 /// Changes a document or a presentation, a file or a folder: `work` is given its folder. A file is
 /// saved after it; when anything fails it stays as it was, and nothing half done is kept for the
 /// person to be asked about.
 ///
+/// A folder has no lock. One with unsaved work kept on this computer, by an app that has it open or
+/// by an earlier run, is refused; one that an app has open without such work changes under it, and
+/// the app takes the change in, or asks when something was typed in the last seconds.
+///
 /// # Errors
 ///
 /// The message of `work`, or one that says why the file cannot be opened or saved.
 pub fn change<T>(path: &Path, work: impl FnOnce(&Path) -> Result<T, String>) -> Result<T, String> {
-    let Home::File { path, .. } = Home::of(path) else { return work(path) };
+    let Home::File { path, .. } = Home::of(path) else {
+        if decker_session::has_unsaved_work(path, &Area::standard()) {
+            return Err(unsaved(path));
+        }
+        return work(path);
+    };
     let mut working = working(&path)?;
     let done = work(working.folder()).and_then(|made| match working.save() {
         Ok(_) => Ok(made),

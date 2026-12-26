@@ -4,13 +4,14 @@
 //! numbers things itself: a co-author can go on with the file. Words that a tracked change removed
 //! are left out.
 
-use decker_doc::{BlockId, Diagnostic, Place};
+use decker_doc::{BlockId, BlockKind, Diagnostic, Place};
 use decker_science::notations::flat_name;
 use decker_text::{
     Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, CitationItem, InlineKind, Reference,
     ReferenceForm, Script, Text,
 };
 
+use super::blocks::bookmark;
 use super::formula::formula;
 use super::{escape, Writer};
 
@@ -39,7 +40,7 @@ impl Writer<'_> {
                     out.push_str(&format!("\\footnote{{{content}}}"));
                 }
                 InlineKind::Citation(citation) => out.push_str(&self.citation(citation)),
-                InlineKind::Reference(reference) => out.push_str(&reference_command(reference)),
+                InlineKind::Reference(reference) => out.push_str(&self.reference(reference)),
                 InlineKind::IndexMark(mark) => {
                     self.packages.insert("makeidx");
                     out.push_str(&format!("\\index{{{}}}", index_entry(&mark.entry)));
@@ -194,6 +195,25 @@ impl Writer<'_> {
             AcronymForm::Plural => "acp",
         };
         format!("\\{command}{{{}}}", flat_name(&acronym.key))
+    }
+}
+
+impl Writer<'_> {
+    /// A cross-reference. A class that numbers no heading has only the title of one to say.
+    fn reference(&self, reference: &Reference) -> String {
+        if reference.form == ReferenceForm::Page || self.layout.latex_class.journal().latex.bare_headings == 0 {
+            return reference_command(reference);
+        }
+        let (label, document) = (&reference.label, self.document);
+        let title = document.blocks().iter().find_map(|found| match &found.kind {
+            BlockKind::Heading(heading) if found.attrs.label.as_ref() == Some(label) => Some(&heading.text),
+            _ => None,
+        });
+        // The words of the title are enough: it may itself hold a cross-reference.
+        title.map_or_else(
+            || reference_command(reference),
+            |title| format!("\\hyperref[{label}]{{{}}}", escape(&bookmark(title))),
+        )
     }
 }
 

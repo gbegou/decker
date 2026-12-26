@@ -96,8 +96,8 @@ pub use tree::{find_all, text_of, Argument, Command, Environment, Math, MathDeli
 /// `#[error("…")]` line; `{letters}` in a message is replaced by the field of that name.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TexError {
-    /// A signature holds a letter other than `s` (first), `o` and `m`.
-    #[error("the signature `{letters}` holds `{letter}`; only `s` (first), `o` and `m` are known")]
+    /// A signature holds a letter other than `s` (first), `o`, `m` and `g`.
+    #[error("the signature `{letters}` holds `{letter}`; only `s` (first), `o`, `m` and `g` are known")]
     Signature {
         /// The whole signature.
         letters: String,

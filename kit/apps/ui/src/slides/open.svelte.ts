@@ -92,6 +92,8 @@ export class OpenPresentation extends OpenFile implements SlideSource {
 
   /** How many times the model was asked for. */
   private asks = 0;
+  /** How many times it had been asked for when someone else's version was read. */
+  private asksAtReading = $state(-1);
   /** Which of these times gave the model held: one asked for after a change was sent has it. */
   modelAsk = $state.raw(0);
   /** Whether the model is being asked for now. */
@@ -444,6 +446,14 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     this.select({ type: "Elements", value: { container, elements: element === null ? [] : [element] } });
   }
 
+  /**
+   * Whether someone else's version was read and is still on its way here: the slides held are those of before,
+   * and what would be typed in one of them could go to another.
+   */
+  get isArriving(): boolean {
+    return this.modelAsk <= this.asksAtReading;
+  }
+
   /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
   async close(): Promise<void> {
     this.flush();
@@ -507,6 +517,10 @@ export class OpenPresentation extends OpenFile implements SlideSource {
         this.selecting = Math.max(0, this.selecting - 1);
         if (this.selecting === 0 && event.value.revision >= this.revision) this.shown = event.value;
         this.described();
+        break;
+      case "Outside":
+        if (event.value === "Reloaded") this.asksAtReading = this.asks;
+        super.receive(event);
         break;
       case "Saved":
         super.receive(event);

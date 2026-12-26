@@ -112,7 +112,17 @@ impl Writer<'_> {
             AuthorsForm::Each => (self.each_author(shape), String::new()),
             AuthorsForm::Listed => self.listed_authors(shape),
         };
-        without_blank_lines(&fill(&shape.people, &[&authors, &affiliations]))
+        without_blank_lines(&fill(&shape.people, &[&authors, &affiliations, &self.running_authors()]))
+    }
+
+    /// The names of the authors as the top of a page has them.
+    fn running_authors(&self) -> String {
+        match self.document.meta.authors.as_slice() {
+            [] => String::new(),
+            [one] => escape(&one.name),
+            [one, two] => format!("{} and {}", escape(&one.name), escape(&two.name)),
+            [first, ..] => format!("{} \\emph{{et al.}}", escape(&first.name)),
+        }
     }
 
     /// The form `each`: every author, followed by their institutions.

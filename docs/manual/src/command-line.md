@@ -66,7 +66,8 @@ decker copy lab.dkl talk.dks --layouts        the layouts and themes only
 
 The second presentation is changed, the first is only read. It is
 [Reuse slides…](stage/reuse.md) of decker Stage: the pictures, the notations and the entries of the slides come too, and
-the slides take the layouts of the same names unless you ask to keep theirs. Close the presentation in decker Stage before.
+the slides take the layouts of the same names unless you ask to keep theirs. Save the presentation in decker Stage first: decker
+does not change a presentation that has unsaved work.
 
 ## A file or a folder
 

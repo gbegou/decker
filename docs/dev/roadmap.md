@@ -37,8 +37,8 @@ is written, for the owner to send or not.
   text runs over the next row. A row should be as high as its text needs (`table-box` of `template/slides.typ`).
 - Figures at the top of a column, in a document where another spans the columns: they stay where
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
-- `epl2` was written from the journal's template, not tried with the class, which is not
-  in TeX Live.
+- `eplbib`, the BibTeX style of EPL, was not at hand: the class `epl2` was tried, the list of references of a paper
+  that uses it was not.
 
 ### Later, by decision
 

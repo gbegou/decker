@@ -205,10 +205,7 @@ impl KeptPlace {
     /// Brings here the work of this text from when its folder had another path, if there is some;
     /// the latest, if there are several. Meant for when nothing waits here. Says whether it did.
     pub fn take_moved(&self) -> bool {
-        let others = folders(&self.root).into_iter().filter(|other| *other != self.path);
-        let mine = others.filter(|other| Note::read(other).is_some_and(|theirs| theirs.became(&self.note)));
-        let latest = mine.filter_map(|other| Some((latest_copy(&other)?, other))).max();
-        let Some((_, from)) = latest else { return false };
+        let Some(from) = self.moved() else { return false };
         if !copies(&self.path).is_empty() {
             return false;
         }
@@ -221,6 +218,13 @@ impl KeptPlace {
         // Were this to fail, the work is found by its place all the same.
         let _ = self.note.write(&self.path);
         true
+    }
+
+    /// The latest work of this text from when its folder had another path. Nothing is moved.
+    pub fn moved(&self) -> Option<PathBuf> {
+        let others = folders(&self.root).into_iter().filter(|other| *other != self.path);
+        let mine = others.filter(|other| Note::read(other).is_some_and(|theirs| theirs.became(&self.note)));
+        mine.filter_map(|other| Some((latest_copy(&other)?, other))).max().map(|(_, place)| place)
     }
 
     /// Removes the folder when no copy is left in it.

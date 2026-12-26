@@ -106,7 +106,9 @@ export abstract class OpenFile {
   chaptersChanged = $state<string[]>([]);
 
   /** What its fields hold back until a pause in the typing. */
-  readonly unsent = new Unsent();
+  readonly unsent = new Unsent((holds) => {
+    void this.backend.call({ type: "FieldHolds", value: { session: this.session, holds } });
+  });
   /**
    * How many times it was read again from its files here: a version restored, a file read again. The
    * fields of the panels are made anew each time. A field changes only when the value it is given does,
@@ -442,6 +444,8 @@ export abstract class OpenFile {
         break;
       case "Outside":
         this.outside = event.value;
+        // The fields showed what was read before.
+        if (event.value === "Reloaded" || event.value === "Chapters") this.readings += 1;
         break;
       case "MadeAgain":
         this.told = say("outside.madeAgain", { path: event.value });

@@ -60,6 +60,9 @@ not_loaded = ["natbib"]          # packages the class loads itself, or clashes w
 loads_babel = true               # the class loads babel: the languages are said before it
 package_lines = { acro = '\usepackage{acro}\acsetup{patch/longtable=false}' }
 defines = ["theorem"]            # environments the class already defines
+bare_headings = 2                # a class that numbers no heading, and has neither starred ones nor an
+                                 # appendix: how many levels it has
+preamble = '\newcommand{\x}{}'     # lines after the packages, for what they expect of the class
 
 [title_block]
 form = "listed"                  # "article", "each" or "listed"
@@ -84,6 +87,9 @@ nameless = true                  # the BibTeX style does not tell natbib the nam
 
 Write the templates as TOML *literal* strings, between single quotes (`'\inst{#1}'`, or
 `'''…'''` over several lines): a backslash is then a backslash.
+
+`epl2` was tried with the journal's class, which is in no TeX distribution. Its BibTeX style, `eplbib`, was not at
+hand: the export names it, as the journal's template does, and nobody has seen the entries it writes.
 
 ### The class, and its options
 
@@ -122,7 +128,7 @@ The **templates** have holes `#1`, `#2`, `#3`, as LaTeX's own commands do:
 | `authors` | the authors, joined by `author_separator` | | |
 | `affiliation` | the institution | its mark (`listed` only) | |
 | `affiliations` | the institutions, joined by `affiliation_separator` | | |
-| `people` | `authors` filled | `affiliations` filled | |
+| `people` | `authors` filled | `affiliations` filled | the names, for the top of the pages |
 | `date` | the date | | |
 | `abstract` | the abstract | the keywords, if `keywords_in_abstract` | |
 | `keywords` | the keywords, joined by `keyword_separator` | | |

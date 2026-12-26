@@ -13,14 +13,29 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_container::{KeptPlace, KeptWork};
+use decker_container::{Area, KeptPlace, KeptWork};
 
 mod held;
 
 pub(crate) use held::Held;
 
-use crate::folder::{Folder, FolderError};
+use crate::folder::{is_presentation, Folder, FolderError};
 use crate::put_whole::put_whole;
+
+/// Whether this computer keeps unsaved work of the document or the presentation in a folder (or of
+/// its text file): that of an app that has it open now, or what an earlier run left. For a program
+/// that is about to change the files without an app, and must leave that to the person. Nothing is
+/// taken nor removed.
+///
+/// An app writes its copy every 15 seconds. What was typed since the last one is not known here; the
+/// app then sees that the files changed, and asks.
+#[must_use]
+pub fn has_unsaved_work(path: &Path, area: &Area) -> bool {
+    let folder = if is_presentation(path) { Folder::of_presentation(path) } else { Folder::at(path) };
+    let copies = Copies::of(&folder, Some(&KeptWork::beside(area)));
+    let saved = folder.read_text().unwrap_or_default();
+    copies.have_other_than(&saved) || copies.kept.as_ref().is_some_and(|kept| kept.moved().is_some())
+}
 
 /// The copies of one text, and the one this run writes.
 #[derive(Debug)]
@@ -225,7 +240,6 @@ fn refused(path: &Path, source: std::io::Error) -> FolderError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use decker_container::Area;
 
     /// A folder with a saved text, and the place of the work of this computer, in `computer/`.
     fn saved(home: &tempfile::TempDir, text: &str) -> (Folder, KeptWork) {

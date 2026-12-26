@@ -460,6 +460,7 @@ impl Parser<'_> {
             let argument = match kind {
                 ArgumentKind::Optional => self.optional(end),
                 ArgumentKind::Mandatory => self.mandatory(name, end),
+                ArgumentKind::Braced => self.braced(end),
             };
             if argument.value.is_some() {
                 end = argument.span.end;
@@ -482,6 +483,20 @@ impl Parser<'_> {
         };
         let span = Span::new(open.start, end_of(&nodes, closer, open));
         Argument { kind: ArgumentKind::Optional, value: Some(nodes), span }
+    }
+
+    /// A group, if one comes next: after spaces, never after a blank line.
+    fn braced(&mut self, at: usize) -> Argument {
+        let start = self.position;
+        while self.current().is_some_and(|token| token.kind == TokenKind::Space) {
+            self.position += 1;
+        }
+        let given = self.current().is_some_and(|token| token.kind == TokenKind::BeginGroup);
+        if let Some((nodes, span)) = given.then(|| self.unit(Unit::Alone)).flatten() {
+            return Argument { kind: ArgumentKind::Braced, value: Some(nodes), span };
+        }
+        self.position = start;
+        Argument { kind: ArgumentKind::Braced, value: None, span: Span::new(at, at) }
     }
 
     /// A mandatory argument; reported when missing.

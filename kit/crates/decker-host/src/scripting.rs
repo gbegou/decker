@@ -116,6 +116,7 @@ impl Host {
             }
             Call::Settle { session } => self.settle(session),
             Call::LookOutside { session } => self.look_outside(session),
+            Call::FieldHolds { session, holds } => self.field_holds(session, holds),
             Call::InsertMarkdown { session, after, markdown } => {
                 self.step_call(session, move |open| match open.insert_markdown(after, &markdown) {
                     Ok((done, blocks)) => (Reply::Inserted(blocks), Some(done)),
@@ -219,6 +220,15 @@ impl Host {
             document.or_else(|| self.presentations().get(&session).and_then(|opened| opened.session().look_later()));
         // The lists of what is open are free again before the wait.
         looked.and_then(|looked| looked.recv().ok()).map_or_else(|| unknown(session), |()| Reply::Done)
+    }
+
+    /// Notes whether a field of the window holds something that was not sent ([`Call::FieldHolds`]).
+    fn field_holds(&self, session: SessionId, holds: bool) -> Reply {
+        let document = self.change_for(session, move |open| (open.held_in_window(holds), None));
+        // Of a presentation it is enough that the note goes before what is sent next.
+        let noted =
+            document.or_else(|| self.ask_slides_later(session, move |open| open.held_in_window(holds)).map(|_| ()));
+        noted.map_or_else(|| unknown(session), |()| Reply::Done)
     }
 
     /// Waits until the typesetter has caught up with a document or a presentation.

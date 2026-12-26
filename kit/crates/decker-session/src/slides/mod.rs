@@ -329,10 +329,19 @@ impl OpenPresentation {
         self.saving.starts_from(&[]);
     }
 
+    /// Notes whether a field of a window (the speaker notes, the source) holds something typed that it
+    /// sends after a pause: until then, the files are not read again.
+    pub fn held_in_window(&mut self, holds: bool) {
+        self.saving.held_in_window(holds);
+    }
+
     /// Looks whether the files changed outside decker, and reads again what can be
     /// read without losing work. Meant to be called now and then. As a document's (see
     /// [`crate::OpenDocument::look_outside`]).
     pub fn look_outside(&mut self) -> Outside {
+        if self.saving.is_look_put_off() {
+            return Outside::Nothing;
+        }
         self.saving.before_look(self.revision);
         if !self.folder.path().exists() {
             // Renamed or moved away while it is open: what was read is still good.

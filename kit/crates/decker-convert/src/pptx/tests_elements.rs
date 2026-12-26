@@ -234,6 +234,26 @@ fn a_video_is_its_poster_or_a_stand_in_and_reported() {
 }
 
 #[test]
+fn a_webm_video_is_the_mp4_beside_it_or_says_what_to_do() {
+    let place = tempfile::tempdir().expect("a folder");
+    std::fs::create_dir(place.path().join("media")).expect("made");
+    std::fs::write(place.path().join("media/tide.webm"), b"webm").expect("written");
+    let video = Video { source: "media/tide.webm".into(), ..Video::default() };
+    let attrs = at(0.0, 0.0, 100.0, 100.0);
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    presentation.push_element(&Container::Slide(slide), attrs, ElementKind::Video(video));
+    let diagnostics = write(&presentation, None, place.path()).expect("written").diagnostics;
+    assert_eq!(codes(&diagnostics), ["pptx.video"]);
+    let said = &diagnostics[0].message;
+    assert!(said.contains("Convert it to MP4") && said.contains("media/tide.mp4"), "{said}");
+    std::fs::write(place.path().join("media/tide.mp4"), b"mp4").expect("written");
+    let written = write(&presentation, None, place.path()).expect("written");
+    assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+    assert!(parts(&written.bytes).iter().any(|(name, bytes)| name.ends_with(".mp4") && bytes == b"mp4"));
+}
+
+#[test]
 fn transitions_are_powerpoint_s_with_their_length() {
     let slide = |effect, duration| SlideAttrs { transition: Transition { effect, duration }, ..SlideAttrs::default() };
     let (fade, _) = on_slide(slide(Effect::Fade, 0.8), at(0.0, 0.0, 1.0, 1.0), ElementKind::Shape(Shape::default()));

@@ -4307,6 +4307,34 @@
         {
           "properties": {
             "type": {
+              "const": "FieldHolds",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "holds": {
+                  "type": "boolean"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "holds"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "InsertMarkdown",
               "type": "string"
             },

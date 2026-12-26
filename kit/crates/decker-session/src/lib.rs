@@ -118,6 +118,7 @@ pub use pdf_check::{check_pdf, check_slides_pdf};
 pub use decker_slides::SlidesPdf;
 pub use pdf_choices::{pages_of, slides_of, GivenMetadata, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
+pub use recovery::has_unsaved_work;
 pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
     create_drawing, create_presentation, create_presentation_with, drawing_folder, ElementFrame, LayerPicture,

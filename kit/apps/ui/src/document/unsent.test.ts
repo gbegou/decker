@@ -20,3 +20,26 @@ test("a field that holds something is known until it has sent it or is gone", ()
   release();
   expect(unsent.any).toBe(false);
 });
+
+test("the session is told once that something is held, and once that it was sent or the field is gone", () => {
+  const told: boolean[] = [];
+  const unsent = new Unsent((holds) => told.push(holds));
+  let typed = "";
+  const release = unsent.hold(
+    () => (typed = ""),
+    () => typed !== "",
+  );
+  for (const letter of "Say") {
+    typed += letter;
+    unsent.noted();
+  }
+  expect(told).toEqual([true]);
+  unsent.send();
+  unsent.noted();
+  unsent.noted();
+  expect(told).toEqual([true, false]);
+  typed = "Again.";
+  unsent.noted();
+  release();
+  expect(told).toEqual([true, false, true, false]);
+});

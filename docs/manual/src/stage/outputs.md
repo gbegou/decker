@@ -33,7 +33,9 @@ before exporting.
 In a PowerPoint file:
 
 - citations and the list of references are written as text, by number or by author and year as in your style;
-- MP4 videos are in the file and play. A WebM video is replaced by its poster frame;
+- MP4 videos are in the file and play. PowerPoint plays no WebM: when the same video is beside it as an MP4
+  (`media/tide.mp4` for `media/tide.webm`), that one is in the file; if not, the poster frame takes its place and Problems
+  says what to do;
 - a footer that shows the section or the title of the slide is written on each slide, since PowerPoint cannot fill it in;
 - a Typst drawing is replaced by a frame, and a message says on which slide.
 

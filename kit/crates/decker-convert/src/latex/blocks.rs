@@ -122,7 +122,10 @@ impl Writer<'_> {
         const COMMANDS: [&str; 6] = ["chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"];
         // Without chapters, the first level is the section.
         let rank = usize::from(heading.level.max(1)) - usize::from(self.layout.headings.chapters);
-        let command = COMMANDS[rank.min(COMMANDS.len() - 1)];
+        // Some classes number no heading, and stop at a star, at a deeper level, at an appendix.
+        let bare = self.layout.latex_class.journal().latex.bare_headings;
+        let deepest = if bare > 0 { bare } else { COMMANDS.len() - 1 };
+        let command = COMMANDS[rank.min(deepest)];
         let mut out = String::new();
         if self.front && block.kind.starts_main_matter() {
             self.front = false;
@@ -131,7 +134,7 @@ impl Writer<'_> {
             let page = if right { "cleardoublepage" } else { "clearpage" };
             out.push_str(&format!("\\{page}\n\\pagenumbering{{arabic}}\n\n"));
         }
-        if heading.appendix && !self.appendix {
+        if heading.appendix && !self.appendix && bare == 0 {
             // From here on LaTeX numbers the headings with letters.
             self.appendix = true;
             out.push_str("\\appendix\n\n");
@@ -139,7 +142,7 @@ impl Writer<'_> {
         if self.opener.is_empty() {
             self.opener.clone_from(&out);
         }
-        let star = if heading.numbered { "" } else { "*" };
+        let star = if heading.numbered || bare > 0 { "" } else { "*" };
         let mut title = self.text(&heading.text, block.id);
         if heading.text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Math(_))) {
             // The bookmarks of the PDF are plain letters: some commands of a formula (`\bm`) stop LaTeX there.
@@ -339,7 +342,7 @@ pub(super) fn environment_name(kind: &str, defined: &[String]) -> String {
 }
 
 /// The words of a heading for the bookmarks of the PDF: a formula as it is typed.
-fn bookmark(text: &Text) -> String {
+pub(super) fn bookmark(text: &Text) -> String {
     let words = text.inlines().iter().map(|inline| match &inline.kind {
         InlineKind::Run(run) => run.text.as_str(),
         InlineKind::Math(math) => math.source.as_str(),

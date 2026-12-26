@@ -386,7 +386,11 @@ fn name_into(nodes: &[Node], out: &mut String) {
 
 /// The commands the importer knows the arguments of, besides those `decker-tex`
 /// knows: without this, their arguments would be read as words of the text.
-const SIGNATURES: [(&str, &str); 50] = [
+const SIGNATURES: [(&str, &str); 55] = [
+    ("abstract", "mgggg"),
+    ("shorttitle", "m"),
+    ("shortauthor", "m"),
+    ("shortauthors", "m"),
     ("texorpdfstring", "mm"),
     ("rotatebox", "omm"),
     ("raisebox", "moom"),
@@ -399,6 +403,7 @@ const SIGNATURES: [(&str, &str); 50] = [
     ("onlinecite", "m"),
     ("newcite", "m"),
     ("hyperlink", "mm"),
+    ("hyperref", "om"),
     ("correspondingauthor", "m"),
     ("authorrunning", "m"),
     ("titlerunning", "m"),
@@ -464,6 +469,10 @@ fn reader() -> Reader {
     // The commands of the journals' title blocks (`\ead`), as their records give them.
     for (name, letters) in front::journal_signatures() {
         let _ = reader.signatures.add_command(name, letters);
+    }
+    // A preamble that changes the looks of the headings does not make them something else.
+    for name in ["part", "chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"] {
+        reader.macros.keep(name);
     }
     for name in ["otherlanguage", "otherlanguage*"] {
         let _ = reader.signatures.add_environment(name, "m");

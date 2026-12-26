@@ -1,13 +1,29 @@
 # EPL (Europhysics Letters), with `epl2`: one `\author` with the marks of the institutions,
 # one `\institute` that lists them after their marks, and the abstract in a command before
-# `\maketitle`. The class has no keywords. It is not in the usual LaTeX distributions: this
-# record follows the template the journal gives with it.
+# `\maketitle`. The class is not in the usual LaTeX distributions: the journal gives it, with
+# its BibTeX style `eplbib`. This record was tried with the class of 2006 (version 1.1), not with the style,
+# which was not at hand.
 name = "EPL"
 base = "A4 article"
 
 [latex]
 classes = ["epl2", "epl"]
 two_columns = ["doublecol"]
+# Sections and subsections, no number, no star: a star would be printed as the title.
+bare_headings = 2
+
+# The packages of the references, the index and the notations write their titles with a star. The dots and
+# dashes the class ends a title with do not survive a table of contents unless they are protected, and its
+# `\vect` and `\tens` are names that notations have.
+preamble = '''
+\makeatletter
+\let\eplsection\section
+\renewcommand{\section}{\@ifstar\eplsection\eplsection}
+\protected\def\godot{\gdef\epl@dot{.}}
+\protected\def\dash{\gdef\epl@dash{--}}
+\let\vect\relax
+\let\tens\relax
+\makeatother'''
 
 [title_block]
 form = "listed"
@@ -21,7 +37,16 @@ affiliations = '\institute{#1}'
 affiliation_separator = '''
  \\
 '''
-abstract = '\abstract{#1}'
+# The top of the pages has the names, without their marks.
+people = '''
+#1
+\shortauthor{#3}
+#2'''
+# The class has no keywords, and prints apart what is written before the title.
+abstract = '\abstract{#1#2}'
+keywords = ' \textbf{Keywords:} #1'
+keywords_in_abstract = true
+date = ''
 abstract_first = true
 
 [reading]

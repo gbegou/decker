@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use decker_container::{Area, KeptWork};
-use decker_session::{OpenDocument, OpenPresentation, Outside};
+use decker_session::{has_unsaved_work, OpenDocument, OpenPresentation, Outside};
 
 /// A computer: its data folder and the folder of a document, all in a temporary folder.
 struct Computer {
@@ -188,6 +188,51 @@ fn the_work_of_a_presentation_stays_on_its_computer_too() {
     again.save_over().expect("saved");
     assert!(std::fs::read_to_string(renamed.join("presentation.toml")).expect("read").contains("Another title"));
     assert_eq!((files(&renamed).len(), ana.kept_works()), (before.len(), 0));
+}
+
+#[test]
+fn files_are_not_read_again_while_a_field_holds_what_was_typed() {
+    let ana = Computer::new();
+    let file = ana.paper().join("document.md");
+    let (mut open, _) = ana.open(&ana.paper());
+    open.held_in_window(true);
+    std::fs::write(&file, "By Ben.\n").expect("written");
+    assert_eq!(open.look_outside(), Outside::Nothing);
+    // The field sends what it held: there is unsaved work now, and the person is asked.
+    open.set_source("Saved, and by Ana.\n").expect("read");
+    open.held_in_window(false);
+    assert_eq!(open.look_outside(), Outside::Conflict);
+    assert!(open.save().is_err());
+    // A field that had nothing new to send leaves nothing to ask.
+    let talk = ana.home.path().join("talk");
+    decker_session::create_presentation(&talk, "Title", "").expect("made");
+    let (mut open, _) = OpenPresentation::open_keeping(&talk, "Ana", ana.kept()).expect("it opens");
+    open.held_in_window(true);
+    let file = talk.join("presentation.toml");
+    let theirs = std::fs::read_to_string(&file).expect("read").replace("Title", "Their title");
+    std::fs::write(&file, theirs).expect("written");
+    assert_eq!(open.look_outside(), Outside::Nothing);
+    open.held_in_window(false);
+    assert_eq!(open.look_outside(), Outside::Reloaded);
+}
+
+#[test]
+fn a_program_can_ask_whether_there_is_unsaved_work_without_touching_it() {
+    let ana = Computer::new();
+    let area = Area::at(&ana.home.path().join("data/open"));
+    assert!(!has_unsaved_work(&ana.paper(), &area));
+    ana.stopped_with(&ana.paper(), "Saved.\n\nBy Ana.\n");
+    let kept = files(&ana.home.path().join("data/kept"));
+    assert!(has_unsaved_work(&ana.paper(), &area) && has_unsaved_work(&ana.paper().join("document.md"), &area));
+    // The work follows a folder that has another name now.
+    let renamed = ana.home.path().join("renamed");
+    std::fs::rename(ana.paper(), &renamed).expect("renamed");
+    assert!(has_unsaved_work(&renamed, &area));
+    assert_eq!(files(&ana.home.path().join("data/kept")), kept);
+    let (mut open, offered) = ana.open(&renamed);
+    assert!(offered.is_some());
+    open.forget_recovery();
+    assert!(!has_unsaved_work(&renamed, &area));
 }
 
 #[test]

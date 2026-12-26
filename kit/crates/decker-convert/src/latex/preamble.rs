@@ -91,6 +91,9 @@ impl Writer<'_> {
         if wanted("hyperref") {
             out.push_str("\\usepackage{hyperref}\n");
         }
+        if !journal.latex.preamble.is_empty() {
+            let _ = writeln!(out, "{}", journal.latex.preamble);
+        }
         out.push_str(&self.declarations());
         out.push_str(&self.properties());
         if !class.preamble.is_empty() {

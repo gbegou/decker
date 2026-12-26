@@ -2,7 +2,9 @@
 //!
 //! A video is a picture (its still) that names a film twice: `a:videoFile`, as every version reads, and
 //! `p14:media`, which says the film is in the file. When it plays is in the timing tree of the slide
-//! (`builds.rs`). PowerPoint plays neither WebM nor a file that is not there: the still takes its place.
+//! (`builds.rs`). PowerPoint plays neither WebM nor a file that is not there: the still takes its place,
+//! unless the same video is beside it as an MP4 (`tide.mp4` beside `tide.webm`), which is then the one added.
+//! decker converts no video itself: that takes an encoder as large as decker.
 
 use decker_slides::{Element, PictureBox, Play, Video};
 
@@ -55,7 +57,7 @@ impl Writer<'_> {
             Ok(name) => self.film(part, placed, video, &name),
             Err(why) => {
                 let message = format!(
-                    "The video {} was not added to the PowerPoint file: {why}. Its poster frame takes its place.",
+                    "The video {} was not added to the PowerPoint file, and its poster frame takes its place: {why}.",
                     video.source
                 );
                 self.warn(&part.place.clone(), "pptx.video", &message);
@@ -103,9 +105,18 @@ impl Writer<'_> {
 
     /// The name in `ppt/media/` of a film, put there the first time; or why it is not.
     fn film_of(&mut self, source: &str) -> Result<String, String> {
-        let extension = source.rsplit_once('.').map(|(_, extension)| extension.to_lowercase()).unwrap_or_default();
+        let (stem, extension) = source.rsplit_once('.').unwrap_or((source, ""));
+        let mut extension = extension.to_lowercase();
+        let twin = format!("{stem}.mp4");
+        let mut source = source;
         if !matches!(extension.as_str(), "mp4" | "m4v") {
-            return Err(format!("PowerPoint does not play .{extension} videos, only MP4"));
+            if self.read_beside(&twin).is_err() {
+                return Err(format!(
+                    "PowerPoint does not play .{extension} videos. Convert it to MP4 with another program (HandBrake, \
+                     VLC, ffmpeg), then insert the MP4 in its place or save it beside it as {twin}"
+                ));
+            }
+            (source, extension) = (&twin, String::from("mp4"));
         }
         if let Some(media) = self.media.iter().find(|media| media.source == source) {
             return Ok(media.name.clone());

@@ -100,7 +100,29 @@ fn the_aas_follows_each_author_and_epl_lists_the_institutions_after_their_marks(
         "\\author{Ana Le Gall\\inst{1,2}\\thanks{E-mail: \\email{ana@example.org}} \\and Ben O'Neil\\inst{2}}";
     assert!(tex.contains(authors), "{tex}");
     assert!(tex.contains("\\institute{\\inst{1} University of Brest \\\\\n\\inst{2} Ifremer}"), "{tex}");
-    assert!(tex.contains("\\abstract{We measure waves.}"), "{tex}");
+    assert!(tex.contains("\\shortauthor{Ana Le Gall and Ben O'Neil}"), "{tex}");
+    assert!(tex.contains("\\abstract{We measure waves. \\textbf{Keywords:} waves, tanks}"), "{tex}");
+}
+
+#[test]
+fn a_class_that_numbers_no_heading_gets_neither_stars_nor_an_appendix_nor_their_numbers() {
+    let headings = "# Tank\n\n### Depth\n\n# Data {#sec:data .appendix}\n\n## Runs {.unnumbered}\n\nSee @sec:data.\n";
+    let paper = read(&format!("+++\n[layout.output.latex_class]\nname = \"epl2\"\n+++\n\n{headings}"));
+    let tex = super::write(&paper, None).tex;
+    let body = tex.split("\\begin{document}").nth(1).unwrap_or_default();
+    assert!(body.contains("\\section{Tank}") && body.contains("\\subsection{Depth}"), "{tex}");
+    assert!(body.contains("\\section{Data}\\label{sec:data}") && body.contains("\\subsection{Runs}"), "{tex}");
+    assert!(!body.contains("\\appendix") && !body.contains("section*"), "{tex}");
+    assert!(body.contains("See \\hyperref[sec:data]{Data}."), "{tex}");
+    // decker reads its own export again, whose preamble changes `\section`.
+    let again = crate::from_latex::read(&tex, "main.tex").document;
+    let headings = again.blocks().iter().filter(|block| matches!(&block.kind, decker_doc::BlockKind::Heading(_)));
+    assert_eq!(headings.count(), 4);
+    let last = again.blocks().last().and_then(|block| match &block.kind {
+        decker_doc::BlockKind::Paragraph(paragraph) => Some(paragraph.text.to_plain()),
+        _ => None,
+    });
+    assert_eq!(last.as_deref(), Some("See Data."));
 }
 
 /// Whether LaTeX has a file (a class, a style), as `kpsewhich` finds it.
@@ -141,6 +163,12 @@ fn typesets(class: &str, options: &[&str]) {
     let passed = run("pdflatex", "main.tex", &to);
     let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
     assert!(passed, "{class}:\n{}\n{log}", written.tex);
+    // The journal of `epl2` gives its style apart from the class.
+    let style = decker_layout::journal(class, &[]).bibliography.latex.clone();
+    if class == "epl2" && !installed(&format!("{style}.bst")) {
+        eprintln!("skipped: the BibTeX style {style} is not installed here");
+        return;
+    }
     // The entries are listed with the journal's style: BibTeX must find it.
     let bibtex = Command::new("bibtex").arg("main").current_dir(&to).output().expect("bibtex runs");
     assert!(bibtex.status.success(), "{class}: {}", String::from_utf8_lossy(&bibtex.stdout));
@@ -160,6 +188,7 @@ fn latex_typesets_the_journals_of_physics() {
     typesets("revtex4-2", &["aps", "reprint"]);
     typesets("revtex4-1", &["aps", "prl", "reprint"]);
     typesets("revtex4-2", &["aip", "reprint"]);
+    typesets("epl2", &["doublecol"]);
 }
 
 #[test]

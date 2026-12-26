@@ -8,7 +8,8 @@
 //! - `s`, first if present: the command may be followed by a star (`\section*`);
 //! - `o`: an optional argument in brackets (`[…]`);
 //! - `m`: a mandatory argument, a group or else a single character or command (as in
-//!   `\frac12`).
+//!   `\frac12`);
+//! - `g`: a group in braces that may be left out, right after what comes before it.
 //!
 //! ```
 //! use decker_tex::{ArgumentKind, Signature, Signatures};
@@ -36,6 +37,8 @@ pub enum ArgumentKind {
     Optional,
     /// A group, or else one character or one command.
     Mandatory,
+    /// A group that may be left out: `\abstract` takes one or five, by the class.
+    Braced,
 }
 
 /// The arguments a command or an environment takes.
@@ -48,7 +51,7 @@ pub struct Signature {
 }
 
 impl Signature {
-    /// Reads a signature from its letters: `s` (first), `o` and `m`.
+    /// Reads a signature from its letters: `s` (first), `o`, `m` and `g`.
     ///
     /// # Errors
     ///
@@ -61,6 +64,7 @@ impl Signature {
                 's' if index == 0 => signature.star = true,
                 'o' => signature.arguments.push(ArgumentKind::Optional),
                 'm' => signature.arguments.push(ArgumentKind::Mandatory),
+                'g' => signature.arguments.push(ArgumentKind::Braced),
                 _ => return Err(TexError::Signature { letters: letters.to_string(), letter }),
             }
         }

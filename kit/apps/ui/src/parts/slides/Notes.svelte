@@ -109,6 +109,8 @@
    * by then may not have them. `Infinity` while they wait to be sent.
    */
   let sentAt = 0;
+  /** Which reading of the file the field shows the notes of. */
+  let read = 0;
 
   /** Sends the notes typed, if some were typed since they were last sent. */
   function send(): void {
@@ -121,15 +123,22 @@
     const before = findSlide(presentation.model, typedFor)?.notes ?? [];
     sentAt = Infinity;
     presentation.run({ type: "SetNotes", value: notesEdited(before, field.value) }, (asks) => (sentAt = asks));
+    presentation.unsent.noted();
   }
 
   /**
    * Has the field show the notes of the slide, unless the person is typing in it, or the presentation held is
-   * from before what was typed in it.
+   * from before what was typed in it. When someone else's version was read, the notes typed next are about that
+   * one, and the field shows it under the caret too.
    */
   function show(): void {
+    const isOthers = presentation.readings !== read;
+    if (isOthers && presentation.isArriving) return look();
     const awaited = slide?.id === typedFor && (waiting !== undefined || presentation.modelAsk <= sentAt);
-    if (field && document.activeElement !== field && !awaited) field.value = plain;
+    if (field && !awaited && (isOthers || document.activeElement !== field)) {
+      if (field.value !== plain) field.value = plain;
+      read = presentation.readings;
+    }
     look();
   }
 
@@ -157,6 +166,7 @@
       data-notes
       placeholder={say("notes.hint")}
       disabled={!slide}
+      readonly={presentation.isArriving}
       spellcheck="false"
       oninput={() => {
         typedFor = presentation.slide;
@@ -165,6 +175,7 @@
         look();
         clearTimeout(waiting);
         waiting = setTimeout(send, PAUSE);
+        presentation.unsent.noted();
       }}
       onkeyup={look}
       onclick={look}

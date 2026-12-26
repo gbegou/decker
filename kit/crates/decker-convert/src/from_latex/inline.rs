@@ -155,7 +155,7 @@ impl Importer<'_> {
             | "rlap" | "smash" | "texorpdfstring" | "makecell" => self.inlines(argument, style, out),
             // The words are the last argument of these.
             "multirow" | "rotatebox" | "raisebox" | "parbox" | "makebox" | "resizebox" | "scalebox" | "hyperlink"
-            | "adjustbox" | "diagbox" => {
+            | "hyperref" | "adjustbox" | "diagbox" => {
                 let last = command.arguments.iter().rev().find_map(|argument| argument.value.as_deref());
                 self.inlines(last.unwrap_or_default(), style, out);
             }
@@ -338,6 +338,10 @@ const SILENT: &[&str] = &[
     "acrodef",
     "authorrunning",
     "titlerunning",
+    "shorttitle",
+    "shortauthor",
+    "shortauthors",
+    "pacs",
     "lstset",
     "qed",
     "qedhere",

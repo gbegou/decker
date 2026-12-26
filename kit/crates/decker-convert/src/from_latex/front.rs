@@ -9,7 +9,7 @@
 //! commands of the title block name an institution, an e-mail address or keywords.
 
 use decker_layout::{default_journal, journal_of_package, journals, Journal, LatexClass};
-use decker_tex::{find_all, Command, Document, Node};
+use decker_tex::{find_all, Command, Document, Node, NodeKind};
 
 use super::authors::Places;
 use super::preamble::Preamble;
@@ -110,7 +110,17 @@ impl Importer<'_> {
             "title" => self.document.meta.title = self.text(argument),
             "date" => self.document.meta.date = self.text(argument).to_plain(),
             "author" => self.authors(command, places),
-            "abstract" => self.document.meta.summary = self.text(argument),
+            // Some classes have it in a command; Astronomy & Astrophysics in five parts, one after the other.
+            "abstract" => {
+                let mut nodes: Vec<Node> = Vec::new();
+                for part in command.arguments.iter().filter_map(|part| part.value.as_deref()) {
+                    if !nodes.is_empty() && !part.is_empty() {
+                        nodes.push(Node::new(NodeKind::Text(String::from(" ")), part[0].span));
+                    }
+                    nodes.extend_from_slice(part);
+                }
+                self.document.meta.summary = self.text(&nodes);
+            }
             "bibliography" | "addbibresource" => {
                 for name in trimmed(argument).split(',').map(str::trim).filter(|name| !name.is_empty()) {
                     // BibTeX names the files without `.bib`.
@@ -146,7 +156,8 @@ pub(super) fn journal_signatures() -> Vec<(&'static str, &'static str)> {
 
 /// The commands [`Importer::front`] looks for in every class; the journal's record adds
 /// its own (see [`is_front_command`]).
-const FRONT_COMMANDS: [&str; 6] = ["title", "date", "author", "bibliography", "addbibresource", "newtheorem"];
+const FRONT_COMMANDS: [&str; 7] =
+    ["title", "date", "author", "abstract", "bibliography", "addbibresource", "newtheorem"];
 
 /// Whether `name` is in a list of names of commands.
 pub(super) fn listed(names: &[String], name: &str) -> bool {
@@ -249,6 +260,33 @@ mod tests {
         let meta = read(source, "a.tex").document.meta;
         let emails: Vec<&str> = meta.authors.iter().map(|author| author.email.as_str()).collect();
         assert_eq!(emails, ["ana@brest.fr", ""]);
+    }
+
+    #[test]
+    fn an_abstract_in_a_command_is_read_in_the_preamble_and_in_its_parts() {
+        let source =
+            "\\documentclass{epl2}\n\\title{T}\n\\shortauthor{A.}\n\\abstract{We \\emph{measure} h.}\n\\begin{document}\n\
+                      \\shorttitle{S}\n\\maketitle\n\\section{Tank}\nText.\n\\end{document}\n";
+        let imported = read(source, "a.tex");
+        assert_eq!(imported.document.meta.summary.to_plain(), "We measure h.");
+        assert_eq!(imported.document.blocks().len(), 2, "{:?}", imported.document.blocks());
+        assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+        let source =
+            "\\documentclass{aa}\n\\begin{document}\n\\title{T}\n\\abstract\n{Context.}\n{Aims.}\n{Methods.}\n\
+                      {Results.}{}\n\\keywords{waves}\n\\maketitle\nText.\n\\end{document}\n";
+        let document = read(source, "a.tex").document;
+        assert_eq!(document.meta.summary.to_plain(), "Context. Aims. Methods. Results.");
+        assert_eq!(document.blocks().len(), 1, "{:?}", document.blocks());
+    }
+
+    #[test]
+    fn a_heading_stays_one_when_the_preamble_changes_its_looks() {
+        let source = "\\documentclass{article}\n\\makeatletter\n\\renewcommand{\\section}{\\@startsection{section}{1}{0pt}\
+                      {-2ex}{1ex}{\\bfseries}}\n\\makeatother\n\\begin{document}\n\\section{Tank}\nText.\n\\end{document}\n";
+        let document = read(source, "a.tex").document;
+        assert!(
+            matches!(&document.blocks()[0].kind, decker_doc::BlockKind::Heading(heading) if heading.text.to_plain() == "Tank")
+        );
     }
 
     #[test]

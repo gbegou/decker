@@ -133,6 +133,12 @@ pub struct JournalClass {
     /// The environments the class defines itself (`theorem`, `lemma`): the export does
     /// not declare them again.
     pub defines: Vec<String>,
+    /// How many levels of headings a class has that numbers none: it knows neither a starred heading nor a
+    /// deeper level, and has no appendix; a cross-reference to a heading is its title. 0 for the usual classes.
+    pub bare_headings: usize,
+    /// Lines the export writes after the packages, for what they expect of a class and this one has not;
+    /// empty for none.
+    pub preamble: String,
 }
 
 /// How the export writes the authors and their institutions.
@@ -189,7 +195,8 @@ pub struct TitleBlock {
     pub affiliation_separator: String,
     /// The authors and the institutions together: `#1` the authors (template
     /// `authors`), `#2` the institutions (template `affiliations`; empty in the form
-    /// `each`).
+    /// `each`), `#3` the names alone, for the top of the pages: "Ana Le Gall and Ben O'Neil", or the
+    /// first with "et al." when they are more than two.
     pub people: String,
     /// The date: `#1` the date. Empty when the class has none.
     pub date: String,

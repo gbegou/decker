@@ -53,13 +53,8 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 /// Copies what is asked into the presentation in `folder` and saves it. Gives what was done in a few
 /// words, and what did not come along.
 fn add(arguments: &Arguments, from: &OpenPresentation, folder: &Path) -> Result<(String, Carried), String> {
-    let (mut open, unsaved) = OpenPresentation::open(folder, "").map_err(|error| error.to_string())?;
-    if unsaved.is_some() {
-        return Err(format!(
-            "{} has unsaved changes from last time. Open it in decker, save or discard them, then try again.",
-            arguments.to.display()
-        ));
-    }
+    // `place::change` made sure that no unsaved work waits.
+    let (mut open, _) = OpenPresentation::open(folder, "").map_err(|error| error.to_string())?;
     let done = if arguments.layouts {
         let carried = open.apply_layouts(from).map_err(|error| error.to_string())?;
         let layouts = counted(from.presentation().layouts().len(), "layout");
@@ -101,8 +96,8 @@ fn said(carried: &Carried) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use decker_container::Kind;
-    use decker_session::create_presentation;
+    use decker_container::{KeptWork, Kind};
+    use decker_session::{create_presentation, Outside};
 
     /// The arguments of a copy of `slides`, after the slide `after`.
     fn asked(from: &Path, to: &Path, slides: Option<&str>, after: Option<usize>) -> Arguments {
@@ -160,6 +155,26 @@ mod tests {
         let open = place::working(&file).unwrap();
         assert!(run(&asked(&sample, &file, None, None)).unwrap_err().contains("already open"));
         drop(open);
+    }
+
+    #[test]
+    fn a_folder_with_unsaved_work_is_left_to_the_person() {
+        let (_place, sample, folder, _) = places();
+        let kept = || Some(KeptWork::beside(&Area::standard()));
+        let (mut app, _) = OpenPresentation::open_keeping(&folder, "Ana", kept()).unwrap();
+        let typed = app.text().unwrap().replace("Mine", "Typed and not saved");
+        app.use_recovery(&typed).unwrap();
+        let before = std::fs::read(folder.join("presentation.toml")).unwrap();
+        for to in [folder.clone(), folder.join("presentation.toml")] {
+            let why = run(&asked(&sample, &to, None, None)).unwrap_err();
+            assert!(why.contains("has unsaved changes"), "{why}");
+        }
+        assert_eq!(std::fs::read(folder.join("presentation.toml")).unwrap(), before);
+        app.save().unwrap();
+        run(&asked(&sample, &folder, Some("2"), None)).unwrap();
+        // The app has it open with nothing unsaved: it takes the slide in.
+        assert_eq!(app.look_outside(), Outside::Reloaded);
+        assert_eq!(app.presentation().slides().len(), 2);
     }
 
     #[test]

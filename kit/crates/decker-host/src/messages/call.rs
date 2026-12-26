@@ -937,6 +937,15 @@ pub enum Call {
         /// The session of the document or the presentation.
         session: SessionId,
     },
+    /// A field of the window (the speaker notes, the source) holds something typed that it sends after a
+    /// pause (`true`), or has sent it (`false`). Meanwhile the files are not read again: what is held would
+    /// be put in another text than the one it was typed in. Answered by [`Reply::Done`].
+    FieldHolds {
+        /// The session of the document or the presentation.
+        session: SessionId,
+        /// Whether it holds something.
+        holds: bool,
+    },
     /// Read Markdown as blocks, as `document.md` is read, and put them after a block, or at
     /// the start, as one step of undo. Answered by [`Reply::Inserted`].
     InsertMarkdown {

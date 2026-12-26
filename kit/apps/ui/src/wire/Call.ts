@@ -878,7 +878,15 @@ session: SessionId, } } | { "type": "LookOutside", "value": {
 /**
  * The session of the document or the presentation.
  */
-session: SessionId, } } | { "type": "InsertMarkdown", "value": { 
+session: SessionId, } } | { "type": "FieldHolds", "value": { 
+/**
+ * The session of the document or the presentation.
+ */
+session: SessionId, 
+/**
+ * Whether it holds something.
+ */
+holds: boolean, } } | { "type": "InsertMarkdown", "value": { 
 /**
  * The session of the document.
  */

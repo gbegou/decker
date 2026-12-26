@@ -41,6 +41,8 @@
     modified: boolean;
     /** The number of its state: the text is read again when it moves. */
     revision: number;
+    /** How many times it was read again from its files. */
+    readings: number;
     /** One of its sources as it is now; `null` while there is none. */
     sourceView(form: SourceForm): Promise<SourceView | null>;
     /** Makes it what this source describes. */
@@ -97,6 +99,8 @@
   let places: SourcePlace[] = [];
   /** The files the text is kept in, and where everything was when it was read. */
   let kept: Pick<SourceView, "files" | "places"> = { files: [], places: [] };
+  /** Which reading of the file the text is of. */
+  let read = 0;
   /** What was just clicked in the text: the pages go there, and the text stays where it is. */
   let went: SourceThing | null = null;
 
@@ -157,6 +161,7 @@
     clearTimeout(waiting);
     waiting = undefined;
     document.setSource(view.state.doc.toString());
+    document.unsent.noted();
   }
 
   /** Puts the text of the session in the editor, unless it is the same already. */
@@ -167,7 +172,10 @@
     onfile?.(fileOf(kept, followed));
     const changes = difference(view.state.doc.toString(), found.text);
     // Never under the fingers: the places of a text being typed move with it instead.
-    if (changes && editable && (view.hasFocus || waiting !== undefined)) return;
+    // Someone else's version is shown all the same: what is typed next would undo it.
+    const isOthers = document.readings !== read;
+    if (changes && editable && (waiting !== undefined || (view.hasFocus && !isOthers))) return;
+    read = document.readings;
     if (changes) {
       filling = true;
       view.dispatch({ changes });
@@ -203,6 +211,7 @@
             waiting = setTimeout(send, PAUSE);
             // Known at once, so that "Save" is offered before the text is sent.
             document.modified = true;
+            document.unsent.noted();
           }
           // The keyboard left: what was typed is sent, and the text is read again.
           if (update.focusChanged && !update.view.hasFocus) {

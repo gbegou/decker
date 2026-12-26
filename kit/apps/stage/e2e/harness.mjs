@@ -20,9 +20,10 @@ import { freePort, launch, servePage } from "../../ui/e2e/page.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const app = join(here, "..");
-const decker = process.env.DECKER ?? join(app, "../../target/debug/decker");
+/** The program under test. */
+export const decker = process.env.DECKER ?? join(app, "../../target/debug/decker");
 /** The sample presentation: three slides, a theme, a picture, notations, a bibliography. */
-const sample = join(app, "../../crates/decker-typeset/tests/samples/talk");
+export const sample = join(app, "../../crates/decker-typeset/tests/samples/talk");
 
 /** Starts everything. Returns what the tests need, and `stop` to end it all. */
 export async function start() {

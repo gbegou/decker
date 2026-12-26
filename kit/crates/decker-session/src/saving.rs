@@ -6,12 +6,16 @@
 //! state (its revision) and its text, and [`Saving`] decides what is written.
 
 use std::path::PathBuf;
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 use decker_container::KeptWork;
 
 use crate::folder::{Folder, FolderError};
 use crate::recovery::{Copies, Held};
+
+/// How long the word of a window that a field holds something is believed. A field sends after a pause in
+/// the typing; a window that went away without a word must not keep the session from its files.
+const HELD_AT_MOST: Duration = Duration::from_secs(60);
 
 /// A function called now and then, before the folder is looked at, with whether there is unsaved
 /// work: the host brings the folder up to date with the `.dkw` file it was unpacked from.
@@ -39,6 +43,8 @@ pub(crate) struct Saving {
     told: Vec<(String, Option<SystemTime>)>,
     /// See [`Watch`].
     watch: Option<Watch>,
+    /// Since when a field of a window holds something typed that the session was not sent.
+    held_in_window: Option<Instant>,
 }
 
 // Written by hand: a function cannot be printed.
@@ -77,6 +83,7 @@ impl Saving {
             elsewhere: None,
             told: Vec::new(),
             watch: None,
+            held_in_window: None,
         }
     }
 
@@ -163,6 +170,18 @@ impl Saving {
         // A copy has no recovery copy: there is nothing to offer.
         *self = Saving::fresh(folder, self.place.take());
         self.was_read(revision);
+    }
+
+    /// Notes whether a field of a window holds something typed that was not sent.
+    pub fn held_in_window(&mut self, holds: bool) {
+        self.held_in_window = holds.then(Instant::now);
+    }
+
+    /// Whether the files are not to be looked at now: what a field holds is about what was read, and the
+    /// session does not know yet that there is unsaved work. Read again now, the files would give what is
+    /// typed another text, or another slide, to go to.
+    pub fn is_look_put_off(&self) -> bool {
+        self.held_in_window.is_some_and(|since| since.elapsed() < HELD_AT_MOST)
     }
 
     /// Sets what is called before each look at the folder.

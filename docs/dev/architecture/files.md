@@ -112,6 +112,13 @@ is a bug, not a choice.
   days** after decker first found it gone (it looks once per run), then removed.
 - For a `.dkw` or `.dks` file, pictures and notations added and not saved are kept and offered too.
 
+- A command that changes a folder without an app (`decker copy`, `decker notations --import`) refuses when such work is
+  kept for it (`has_unsaved_work`), as it does for a `.dkw` with work in its working folder. What was typed in the last 15 seconds is not
+  kept yet: the app sees that the file changed, and asks. When nothing is unsaved, the app reads the file again.
+- The notes of a slide and the source are sent after a pause in the typing. While one of them holds something, the window has
+  told the session (`Call::FieldHolds`), which does not read the files again: slides that come or go would give the words to
+  another slide. A field with the cursor in it shows someone else's version as soon as it is read, before the next key.
+
 **The file renamed or moved outside decker**
 
 - After a crash or a closing: a `.dkw`, a `.dks` or a folder opened under its new name offers its unsaved work, as long as
