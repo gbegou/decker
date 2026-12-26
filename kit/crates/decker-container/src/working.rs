@@ -15,8 +15,9 @@
 //!   file, from this program or another, is refused instead of making two copies that
 //!   would overwrite each other.
 //! - **A file changed by someone else is not overwritten.** The size and date of the file
-//!   are noted when it is read and when it is written. If they are not the same at the next
-//!   save, someone else wrote it (a synchronized folder, a co-author): [`Working::save`]
+//!   are noted when it is read and when it is written, and the list of what is in it, with the
+//!   checksum of each file: a clock goes by steps, and two versions may have the same size. If they
+//!   are not the same at the next save, someone else wrote it (a synchronized folder, a co-author): [`Working::save`]
 //!   says [`ContainerError::Changed`] and the person chooses what to do. A person who says
 //!   "replace it" uses [`Working::save_over`]; one who wants theirs, [`Working::reread`].
 //!
@@ -36,7 +37,7 @@ use crate::full_path::existing_path;
 use crate::kind::Kind;
 use crate::mark::Mark;
 use crate::stamp::{content_stamp, quick_stamp};
-use crate::zipped::{pack, peek, unpack};
+use crate::zipped::{members_stamp, pack, peek, unpack};
 
 /// The name of the note kept beside a working folder.
 pub(crate) const NOTE_FILE: &str = "work.json";
@@ -69,6 +70,10 @@ pub(crate) struct Note {
     pub tree: String,
     /// The stamp of the file when it was last read or written here.
     pub opened: Option<Stamp>,
+    /// The number of the list of what was in the file then (see `members_stamp` in `zipped.rs`).
+    /// Not in the notes of older versions of decker.
+    #[serde(default)]
+    pub members: Option<u64>,
     /// What tells the file from a copy of it, as it was when it was last read or written here.
     /// Empty in the notes of older versions of decker.
     #[serde(default)]
@@ -275,11 +280,17 @@ impl Working {
         content_stamp(&self.tree).map_or(true, |now| now != self.note.content)
     }
 
-    /// Whether someone else wrote the file since it was read or written here. A file that is
-    /// gone is not a file someone wrote.
+    /// Whether someone else wrote the file since it was read or written here, as its size and its
+    /// date tell: this is asked at every look. A file that is gone is not a file someone wrote.
     pub fn is_changed_outside(&self) -> bool {
         let now = Stamp::of(&self.source);
         now.is_some() && now != self.note.opened
+    }
+
+    /// Whether what is in the file is not what was read or written here, whatever its size and its
+    /// date say. The list at its end is read, not the pictures.
+    fn holds_other(&self) -> bool {
+        matches!((members_stamp(&self.source), self.note.members), (Some(now), Some(then)) if now != then)
     }
 
     /// What the working folder holds, as a number to give back to [`Working::kept_elsewhere`]
@@ -312,7 +323,7 @@ impl Working {
         gone(&fresh)?;
         gone(&old)?;
         // Before the file is read: what comes later is someone else's again.
-        let opened = Stamp::of(&self.source);
+        let (opened, members) = (Stamp::of(&self.source), members_stamp(&self.source));
         unpack(&self.source, &fresh)?;
         for (copy, _) in recovery_copies(&self.tree) {
             let to = fresh.join(&copy);
@@ -320,7 +331,7 @@ impl Working {
             to.parent().map_or(Ok(()), std::fs::create_dir_all).map_err(|error| ContainerError::io(&to, error))?;
             std::fs::copy(self.tree.join(&copy), &to).map_err(|error| ContainerError::io(&to, error))?;
         }
-        let note = Note { opened, ..Note::of(&self.source, &fresh)? };
+        let note = Note { opened, members, ..Note::of(&self.source, &fresh)? };
         let moved = |from: &Path, to: &Path| std::fs::rename(from, to).map_err(|error| ContainerError::io(from, error));
         moved(&self.tree, &old)?;
         moved(&fresh, &self.tree).inspect_err(|_| {
@@ -358,7 +369,7 @@ impl Working {
     /// [`ContainerError::ReadOnly`] for a file opened to look at, [`ContainerError::Io`]
     /// when the disk refuses; the file is then as it was.
     pub fn save(&mut self) -> Result<Saved, ContainerError> {
-        if self.is_changed_outside() {
+        if self.is_changed_outside() || self.holds_other() {
             let now = Stamp::of(&self.source);
             log::warn!("not saved: someone else changed the file ({:?}, now {now:?})", self.note.opened);
             return Err(ContainerError::Changed { path: self.source.display().to_string() });
@@ -389,13 +400,14 @@ impl Working {
         // in it meanwhile may not be in the file, and must count as unsaved. The other way
         // round, closing would remove a folder that holds the only copy of that work.
         let before = Note::of(&self.source, &self.tree)?;
-        crate::zipped::pack_through(&self.tree, &self.source, self.kind, &[], |file| {
+        let members = crate::zipped::pack_through(&self.tree, &self.source, self.kind, &[], |file| {
             meanwhile();
             file
         })?;
         self.note = Note {
             tree: self.note.tree.clone(),
             opened: Stamp::of(&self.source),
+            members,
             mark: Mark::of(&self.source),
             ..before
         };
@@ -447,6 +459,7 @@ impl Note {
             source: source.display().to_string(),
             tree: String::new(),
             opened: Stamp::of(source),
+            members: members_stamp(source),
             mark: Mark::of(source),
             quick: quick_stamp(tree)?,
             content: content_stamp(tree)?,

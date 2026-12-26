@@ -352,8 +352,10 @@ impl OpenDocument {
     ///
     /// # Errors
     ///
-    /// See [`History::undo`].
+    /// See [`History::undo`]; [`EditError::File`] when someone else changed a file the step would
+    /// write.
     pub fn undo(&mut self, caret: Option<Position>) -> Result<Option<Done>, EditError> {
+        self.may_step(true)?;
         let selected = self.selected_at(caret);
         let stepped = self.history.undo(&mut self.document, selected)?;
         self.stepped(stepped)
@@ -363,8 +365,9 @@ impl OpenDocument {
     ///
     /// # Errors
     ///
-    /// See [`History::redo`].
+    /// As [`OpenDocument::undo`].
     pub fn redo(&mut self, caret: Option<Position>) -> Result<Option<Done>, EditError> {
+        self.may_step(false)?;
         let selected = self.selected_at(caret);
         let stepped = self.history.redo(&mut self.document, selected)?;
         self.stepped(stepped)

@@ -292,6 +292,20 @@ impl OpenDocument {
         Ok(())
     }
 
+    /// Refuses an undo or a redo that would write over what someone else wrote in the bibliography
+    /// or the notations since: these are written at once, not at the next save, and the step only
+    /// knows the whole of what they held.
+    pub(super) fn may_step(&self, undoing: bool) -> Result<(), EditError> {
+        for (name, held) in self.history.files_to_step(undoing) {
+            let there = self.folder.read_beside(name).map_err(|error| EditError::File(error.to_string()))?;
+            if there.as_deref() != held {
+                let what = if undoing { "undo" } else { "redo" };
+                return Err(EditError::File(format!("Could not {what}: another program has changed {name} since.")));
+            }
+        }
+        Ok(())
+    }
+
     /// After an undo or a redo: the files the step changed are written as they were, and read
     /// again.
     pub(super) fn after_step(&mut self, stepped: &Stepped) -> Result<(), EditError> {

@@ -89,7 +89,8 @@ test("Beamer's notes on the second screen: the audience sees the left half", asy
   await followed(page, audience);
   const ratio = async (where, name) => {
     const box = await where.locator(`[data-screen=${name}] img`).first().boundingBox();
-    return box.width / box.height;
+    // The picture may not be on the page yet: it has no box then, and is asked for again.
+    return box ? box.width / box.height : 0;
   };
   // The page is twice as wide as a slide; the audience sees a slide (4:3).
   await until(async () => Math.abs((await ratio(audience, "audience")) - 4 / 3) < 0.05, "the left half");

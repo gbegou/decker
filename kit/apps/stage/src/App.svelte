@@ -70,7 +70,7 @@
     } catch (error) {
       failure = reason(error);
       // A presentation that is gone is not offered again.
-      forget(localStorage, path);
+      forget(localStorage, path, failure);
     }
     lately = recent(localStorage);
   }

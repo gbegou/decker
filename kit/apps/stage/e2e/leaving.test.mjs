@@ -46,6 +46,24 @@ test("Close asks about unsaved changes, and what is dropped is not offered again
   await page.close();
 });
 
+test("a presentation that is open in another window stays among the recent ones", async () => {
+  const { page, folder } = await rig.open();
+  await page.keyboard.press("Control+w");
+  const recent = page.locator("button.recent", { hasText: folder.split("/").at(-1) });
+  await recent.waitFor();
+  const other = await rig.openAt(folder);
+  await recent.click();
+  await page.getByText("is already open in another decker window").waitFor();
+  assert.equal(await recent.count(), 1, "it is only open elsewhere");
+  // Closed there, it opens here.
+  await other.keyboard.press("Control+w");
+  await other.getByRole("button", { name: "New presentation…" }).waitFor();
+  await recent.click();
+  await page.waitForSelector(".sheet img");
+  await other.close();
+  await page.close();
+});
+
 test("a new presentation asks what becomes of the one that is open", async () => {
   const { page, file } = await rig.open();
   await addSlide(page, 4);

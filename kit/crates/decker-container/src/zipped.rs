@@ -19,7 +19,7 @@
 //!   crash or a full disk leaves the old file whole.
 
 use std::fs::File;
-use std::io::{Read, Seek, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use zip::write::SimpleFileOptions;
@@ -31,6 +31,7 @@ use crate::kind::{
 };
 use crate::listing::{listing_with, CopiedText, Entry};
 use crate::recover::starts_as_ours;
+use crate::stamp::bytes_stamp;
 
 /// The endings of files that are compressed already: stored as they are.
 const STORED: [&str; 24] = [
@@ -86,7 +87,7 @@ fn beside(target: &Path) -> PathBuf {
 /// [`ContainerError::Io`] when the folder cannot be read or the file cannot be written; the
 /// file that was there is then left as it was.
 pub fn pack(folder: &Path, target: &Path, kind: Kind) -> Result<(), ContainerError> {
-    pack_through(folder, target, kind, &[], |file| file)
+    pack_through(folder, target, kind, &[], |file| file).map(|_| ())
 }
 
 /// [`pack`], with the texts of the person in the place of those in the folder: "Save as".
@@ -95,18 +96,18 @@ pub fn pack(folder: &Path, target: &Path, kind: Kind) -> Result<(), ContainerErr
 ///
 /// As [`pack`].
 pub fn pack_with(folder: &Path, target: &Path, kind: Kind, texts: &[CopiedText]) -> Result<(), ContainerError> {
-    pack_through(folder, target, kind, texts, |file| file)
+    pack_through(folder, target, kind, texts, |file| file).map(|_| ())
 }
 
 /// [`pack`], with the written bytes passing through `wrap` on their way to the file: the
-/// tests use it to make the disk fail half way.
+/// tests use it to make the disk fail half way. Gives the [`members_stamp`] of what was written.
 pub(crate) fn pack_through<W: Write + Seek>(
     folder: &Path,
     target: &Path,
     kind: Kind,
     texts: &[CopiedText],
     wrap: impl FnOnce(File) -> W,
-) -> Result<(), ContainerError> {
+) -> Result<Option<u64>, ContainerError> {
     let temporary = beside(target);
     let started = std::time::Instant::now();
     let done =
@@ -129,7 +130,7 @@ fn write_and_replace<W: Write + Seek>(
     temporary: &Path,
     kind: Kind,
     wrap: impl FnOnce(File) -> W,
-) -> Result<(), ContainerError> {
+) -> Result<Option<u64>, ContainerError> {
     let rights = std::fs::metadata(target).ok().map(|there| there.permissions());
     if rights.as_ref().is_some_and(std::fs::Permissions::readonly) {
         // Putting another file in its place would go round what the person (or whoever
@@ -165,7 +166,23 @@ fn write_and_replace<W: Write + Seek>(
         // that knows no such rights is no reason not to save.
         let _ = std::fs::set_permissions(temporary, rights);
     }
-    replace(target, || std::fs::rename(temporary, target))
+    // Before it has its name: from then on, someone else may put another in its place.
+    let members = members_stamp(temporary);
+    replace(target, || std::fs::rename(temporary, target))?;
+    Ok(members)
+}
+
+/// The number of the list at the end of a decker file: the name, the size and the checksum of each
+/// file in it. Another content gives another number, and the pictures need not be read to know it.
+/// `None` when the file cannot be opened, `Some(0)` when it is no such file.
+pub(crate) fn members_stamp(file: &Path) -> Option<u64> {
+    let source = File::open(file).ok()?;
+    let Ok(archive) = ZipArchive::new(source) else { return Some(0) };
+    let start = archive.central_directory_start();
+    let (mut source, mut list) = (archive.into_inner(), Vec::new());
+    source.seek(SeekFrom::Start(start)).ok()?;
+    source.read_to_end(&mut list).ok()?;
+    Some(bytes_stamp(&list))
 }
 
 /// Puts the new file in the place of the old one, trying again a few times: a program that watches

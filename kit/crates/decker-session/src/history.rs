@@ -137,6 +137,15 @@ impl History {
         self.redo.last().map(|step| step.transaction.name.as_str())
     }
 
+    /// The files the next undo (or redo) writes, each with what it holds if nobody else wrote it
+    /// since; `None` is "no file".
+    pub(crate) fn files_to_step(&self, undoing: bool) -> impl Iterator<Item = (&str, Option<&str>)> {
+        let step = if undoing { self.undo.last() } else { self.redo.last() };
+        step.into_iter()
+            .flat_map(|step| &step.files)
+            .map(move |edit| (edit.name.as_str(), if undoing { edit.after.as_deref() } else { edit.before.as_deref() }))
+    }
+
     /// Undoes the last command. `selection` is what is selected now: redoing selects it
     /// again. `None` when there is nothing to undo.
     ///

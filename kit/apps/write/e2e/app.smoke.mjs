@@ -362,7 +362,10 @@ async function writeThesis(folder) {
 
 /** Opens the last chapter of that document in a window of its own, from the outline. */
 async function openTank(app) {
-  await app.run("[...document.querySelectorAll('nav.outline button')].at(-1).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))");
+  // The outline comes after the page.
+  const last = "[...document.querySelectorAll('nav.outline button')].at(-1)";
+  await app.until(`return ${last}?.innerText.includes('Tank') ?? false`, "the chapter in the outline");
+  await app.run(`${last}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
   await app.until("return document.querySelector('[role=menu] [role=menuitem]') !== null", "the menu of the chapter");
   await app.run("[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((line) => line.innerText.includes('Open chapter alone')).click()");
 }

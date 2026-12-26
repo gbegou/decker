@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use decker_container::{Area, KeptWork};
-use decker_session::{has_unsaved_work, OpenDocument, OpenPresentation, Outside};
+use decker_session::{has_unsaved_work, FolderError, OpenDocument, OpenPresentation, Outside};
 
 /// A computer: its data folder and the folder of a document, all in a temporary folder.
 struct Computer {
@@ -268,6 +268,34 @@ fn a_change_with_the_same_date_and_the_same_length_is_seen_and_not_written_over(
     open.use_recovery(&text.replace("Ana's", "Both")).expect("changed");
     assert!(open.save().is_err());
     assert_eq!(open.look_outside(), Outside::Conflict);
+}
+
+#[test]
+fn nor_is_a_chapter_or_the_text_that_names_it() {
+    let ana = Computer::new();
+    let paper = ana.paper();
+    std::fs::create_dir(paper.join("chapters")).expect("made");
+    let main = "Intro one.\n\n::: {.chapter file=\"chapters/one.md\"}\n:::\n";
+    std::fs::write(paper.join("document.md"), main).expect("written");
+    std::fs::write(paper.join("chapters/one.md"), "# One\n\nWords one.\n").expect("written");
+    let (mut document, _) = ana.open(&paper);
+    // A version that was there when the file was read, then one that comes after our own save.
+    for (name, ours, next) in [
+        ("chapters/one.md", "Words one", "Words two"),
+        ("chapters/one.md", "Words two", "Words three"),
+        ("document.md", "Intro one", "Intro two"),
+        ("document.md", "Intro two", "Intro three"),
+    ] {
+        let (file, theirs) = (paper.join(name), ours.to_uppercase());
+        document.set_source(&document.text().expect("written").replace(ours, next)).expect("read");
+        written_in_the_same_tick(&file, ours, &theirs);
+        assert!(matches!(document.save(), Err(FolderError::Changed { .. })), "{name} is not written over");
+        assert!(std::fs::read_to_string(&file).expect("read").contains(&theirs));
+        assert_eq!(document.changed_outside().map(PathBuf::from), Some(file.clone()));
+        document.save_over().expect("the person said so");
+        assert!(std::fs::read_to_string(&file).expect("read").contains(next));
+        assert!(document.changed_outside().is_none());
+    }
 }
 
 #[test]

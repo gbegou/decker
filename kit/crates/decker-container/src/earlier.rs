@@ -18,7 +18,7 @@ use crate::area::Area;
 use crate::error::ContainerError;
 use crate::stamp::content_stamp;
 use crate::working::{has_recovery, lock, read_note, unsaved, write_note, Note, Stamp};
-use crate::zipped::unpack;
+use crate::zipped::{members_stamp, unpack};
 
 /// The folder, beside the working folder, where a file is unpacked before it takes its place.
 pub(crate) const FRESH: &str = ".fresh";
@@ -57,7 +57,8 @@ pub(crate) fn start(area: &Area, root: &Path, tree: &Path, source: &Path) -> Res
         return Ok(Started { note, earlier: false });
     };
     log::info!("{} was elsewhere when it was last open: its unsaved work is taken from there", source.display());
-    let note = Note { source: note.source, tree: note.tree, opened: note.opened, mark: note.mark, ..orphan.note };
+    let Note { source, tree: name, opened, members, mark, .. } = note;
+    let note = Note { source, tree: name, opened, members, mark, ..orphan.note };
     adopt(root, tree, &orphan.root, &orphan.tree, &note)?;
     Ok(Started { note, earlier: true })
 }
@@ -70,9 +71,9 @@ fn fresh(root: &Path, tree: &Path, source: &Path) -> Result<Note, ContainerError
         std::fs::remove_dir_all(tree).map_err(|error| ContainerError::io(tree, error))?;
     }
     // Before the file is read: what someone writes from now on is not what is shown.
-    let opened = Stamp::of(source);
+    let (opened, members) = (Stamp::of(source), members_stamp(source));
     unpack(source, tree)?;
-    Ok(Note { tree: name_of(tree), opened, ..Note::of(source, tree)? })
+    Ok(Note { tree: name_of(tree), opened, members, ..Note::of(source, tree)? })
 }
 
 /// Whether the file holds what the folder holds although the note says otherwise: the last run

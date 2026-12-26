@@ -112,6 +112,29 @@ fn a_file_changed_by_someone_else_is_not_overwritten_unless_the_person_says_so()
 }
 
 #[test]
+fn a_version_of_the_same_date_and_the_same_size_is_not_overwritten() {
+    let (home, area) = place();
+    let file = made(home.path(), &area, "Mine.\n");
+    let mut open = Working::open(&area, &file).expect("opened");
+    // Once over what was read, once over what was written here.
+    for text in ["His.\n\n", "Hers.\n"] {
+        let theirs = made(&home.path().join(text.trim()), &area, text);
+        let (ours, other) = (std::fs::metadata(&file).expect("there"), std::fs::metadata(&theirs).expect("there"));
+        assert_eq!(ours.len(), other.len(), "the test is about files of one size");
+        let date = ours.modified().expect("dated");
+        std::fs::File::options().write(true).open(&theirs).and_then(|it| it.set_modified(date)).expect("dated");
+        std::fs::rename(&theirs, &file).expect("arrived");
+
+        write(&open, "Us...\n");
+        let refused = open.save().expect_err("the file changed");
+        assert!(matches!(refused, ContainerError::Changed { .. }), "{refused}");
+        open.save_over().expect("the person said so");
+        open.save().expect("and now the file is ours again");
+    }
+    open.finish();
+}
+
+#[test]
 fn after_a_crash_the_work_that_was_not_saved_is_found_again() {
     let (home, area) = place();
     let file = made(home.path(), &area, "Saved.\n");

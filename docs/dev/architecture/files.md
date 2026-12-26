@@ -146,7 +146,10 @@ is a bug, not a choice.
 
 - With nothing unsaved here, it is read again within a second, and the window says so.
 - A file of a folder is told by its date, its size and what it holds (`decker-session/src/written.rs`). A look now and then
-  reads it only while its date is new, a save always does.
+  reads it only while its date is new, a save always does. A `.dkw` or `.dks` file is told by its date and its size, and before a
+  save by the list at its end too, which has the checksum of each file in it (`members_stamp` in `decker-container/src/zipped.rs`): the
+  pictures need not be read.
+- An undo that would write the bibliography or the notations back as they were is refused when someone else changed them since.
 - A presentation someone else left unreadable is not read, nor written over without the question.
 - With unsaved work here, nothing is read and nothing is written. The window asks once for each version that
   arrives, and again at each save: replace their version, save a copy, read the file again (dropping what is unsaved
@@ -187,7 +190,7 @@ is a bug, not a choice.
 - A file or a folder on a disk that is unplugged looks like one that is gone. A copy of it opened meanwhile can be offered
   its unsaved work, and when the disk stays away for 180 days, the unsaved work of a folder on it is removed.
 - What someone else writes in a `.dkw` or `.dks` file within the same step of the clock of the disk as a save here (some milliseconds;
-  2 seconds on a USB stick), and with the same number of bytes, is not noticed. In a folder it is.
+  2 seconds on a USB stick), and with the same number of bytes, is not shown by itself. It is never written over: the save asks.
 - Two new documents with the same title and nothing else in them hold the same text. If the first is removed with unsaved
   work, the second can be offered it.
 

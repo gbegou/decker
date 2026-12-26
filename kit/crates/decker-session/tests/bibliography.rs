@@ -59,6 +59,26 @@ fn the_first_entry_makes_the_file_and_names_it_and_one_undo_takes_both_back() {
 }
 
 #[test]
+fn undo_does_not_write_over_what_someone_else_added_to_the_file() {
+    let place = folder("Deep water.\n");
+    let mut open = open(place.path());
+    open.change_bibliography(None, BibChange::Put { old: None, entry: book("knuth1984", "The book") }).expect("added");
+    let ours = on_disk(place.path(), "references.bib");
+    let theirs = format!("{ours}\n@book{{roe, title = {{Waves}}}}\n");
+    std::fs::write(place.path().join("references.bib"), &theirs).expect("written");
+    let refused = open.undo(None).expect_err("their entry would be lost").to_string();
+    assert_eq!(refused, "Could not undo: another program has changed references.bib since.");
+    assert_eq!(on_disk(place.path(), "references.bib"), theirs);
+    assert_eq!(open.document().meta.bibliography, ["references.bib"], "nothing is half undone");
+    // Without theirs, the step is there still, and so is the one that does it again.
+    std::fs::write(place.path().join("references.bib"), &ours).expect("written");
+    open.undo(None).expect("undone").expect("a step");
+    std::fs::write(place.path().join("references.bib"), &theirs).expect("written");
+    open.redo(None).expect_err("their file would be lost");
+    assert_eq!(on_disk(place.path(), "references.bib"), theirs);
+}
+
+#[test]
 fn renaming_a_key_changes_the_file_and_every_citation_in_one_step() {
     let place = folder("+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@old] and [@old, p. 3] and [@other].\n");
     let original = "% mine\n@book{old, title = {T}, year = 1984}\n\n@book{other, title = {U}}\n";
