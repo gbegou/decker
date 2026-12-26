@@ -17,8 +17,9 @@
 //! answer to the call that made it happen (a session pushes its pages as soon as it has
 //! them), so a client must keep what it hears until it asks. When standard input is
 //! closed, the script has ended: the sessions are closed, and what was not saved stays as a
-//! recovery copy on this computer, which the next opening offers. The program ends once everything it said
-//! was read, or when nobody has read anything for a while: a script may forget the output it holds.
+//! recovery copy on this computer, which the next opening offers. The program ends once
+//! everything it said was read, or when nobody has read anything for a while ([`PATIENCE`]): a
+//! script may forget the output it holds.
 
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -46,11 +47,11 @@ pub fn run(_: &Arguments) -> Result<(), String> {
 /// line, to `output`, until `input` ends. The pushes come from the threads of the
 /// sessions, the answers from this one, and a thread of its own writes them, in order: a
 /// script that is slow to read makes nobody wait, least of all the session that is to write
-/// its recovery copy. What it has not read is kept in memory until it does, or until `patience` after the
-/// end of `input` without a line read.
+/// its recovery copy. What it has not read is kept in memory until it does. After the end of
+/// `input`, that lasts as long as a line is read every `patience`.
 fn serve(input: impl BufRead, output: impl Write + Send + 'static, patience: Duration) -> Result<(), String> {
     let (sender, lines) = channel::<String>();
-    let (read, (done, written)) = (Arc::new(AtomicU64::new(0)), channel());
+    let (read, (done, ended)) = (Arc::new(AtomicU64::new(0)), channel());
     let counted = Arc::clone(&read);
     thread::spawn(move || {
         // Nobody listens any more when the program has ended without it.
@@ -62,12 +63,12 @@ fn serve(input: impl BufRead, output: impl Write + Send + 'static, patience: Dur
         let _ = line(&Told { push: &push }).map(|text| pushes.send(text));
     });
     let mut heard = Heard::default();
-    let mut heard_out = Ok(());
+    let mut outcome = Ok(());
     for text in input.lines() {
         let text = match text {
             Ok(text) => text,
             Err(error) => {
-                heard_out = Err(error.to_string());
+                outcome = Err(error.to_string());
                 break;
             }
         };
@@ -82,7 +83,7 @@ fn serve(input: impl BufRead, output: impl Write + Send + 'static, patience: Dur
                 }
             }
             Err(message) => {
-                heard_out = Err(message);
+                outcome = Err(message);
                 break;
             }
         }
@@ -90,7 +91,7 @@ fn serve(input: impl BufRead, output: impl Write + Send + 'static, patience: Dur
     // What was not saved is on the disk before the last lines are waited for.
     heard.close_all(&host);
     drop((host, sender));
-    heard_out.and(last_lines(&written, &read, patience))
+    outcome.and(last_lines(&ended, &read, patience))
 }
 
 /// Waits until the last lines are written, and gives how that went; no longer than `patience` without a line

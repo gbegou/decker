@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use decker_container::KeptWork;
 
 use crate::folder::{Folder, FolderError, Written};
-use crate::recovery::{Copies, Held};
+use crate::recovery::{Copies, StartedFrom};
 
 /// How long the word of a window that a field holds something is believed. A field sends after a pause in
 /// the typing; a window that went away without a word must not keep the session from its files.
@@ -35,7 +35,7 @@ pub(crate) struct Saving {
     /// The recovery copy an earlier run left, until the person says what to do with it.
     offered: Option<PathBuf>,
     /// What the files held when that work started.
-    held: Option<Held>,
+    offered_from: Option<StartedFrom>,
     /// The revision a copy was made of elsewhere ("Save as"): it needs no recovery copy.
     elsewhere: Option<u64>,
     /// The files someone else wrote that were reported already, with their dates, not to say it
@@ -65,7 +65,7 @@ impl Saving {
     ) -> (Saving, Option<String>) {
         let mut saving = Saving::fresh(folder, place);
         let (offered, text) = saving.copies.latest(is_saved).unzip();
-        saving.held = offered.as_deref().and_then(Held::of);
+        saving.offered_from = offered.as_deref().and_then(StartedFrom::of);
         saving.offered = offered;
         (saving, text)
     }
@@ -79,7 +79,7 @@ impl Saving {
             copies,
             place,
             offered: None,
-            held: None,
+            offered_from: None,
             elsewhere: None,
             told: Vec::new(),
             watch: None,
@@ -145,7 +145,7 @@ impl Saving {
         text: &str,
         says_it: impl Fn(&str) -> bool,
     ) -> Result<Vec<String>, FolderError> {
-        let changed = self.held.take().map(|held| self.copies.goes_on_from(held, says_it)).unwrap_or_default();
+        let changed = self.offered_from.take().map(|then| self.copies.goes_on_from(then, says_it)).unwrap_or_default();
         // The copy is written before the one it comes from goes.
         self.keep(revision, text)?;
         self.dropped();

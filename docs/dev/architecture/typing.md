@@ -230,6 +230,9 @@ holds every call after it. Nothing may fail in silence, then:
 | File | What it holds |
 |---|---|
 | `folder.rs` | The files: reading, saving without ever leaving half a file |
+| `folder/pictures.rs` | How a picture becomes part of the folder |
+| `on_disk.rs` | Which files the text is in, and what each held |
+| `saving.rs` | Which state is saved, which is kept aside |
 | `recovery.rs` | The recovery copies, on this computer and not in the folder |
 | `companions.rs` | The notations and bibliography files of the document |
 | `history.rs` | Undo and redo |
@@ -237,7 +240,9 @@ holds every call after it. Nothing may fail in silence, then:
 | `whole.rs`, `typesetting.rs` | Typesetting the whole away from the thread; when |
 | `check.rs` | The checks of the document |
 | `count.rs`, `complete.rs` | Word counts; completion after `@` and in formulas |
-| `open/mod.rs` | `OpenDocument`: all of the above put together, as plain calls |
+| `open/mod.rs` | `OpenDocument`: all of the above put together, as plain calls: its opening, its commands, their undoing |
+| `open/save.rs`, `open/outside.rs` | Saving; what someone else does to the files |
+| `open/pdf.rs` | The document as a PDF |
 | `open/pages.rs` | The pages of an `OpenDocument`: whole, echoed, looked at |
 | `open/stretch.rs` | The few pages shown while a long document opens |
 | `open/input.rs`, `input/keys.rs`, `input/mouse.rs` | The selection, and what each key and click does |

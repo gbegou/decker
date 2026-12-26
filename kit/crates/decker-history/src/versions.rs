@@ -13,7 +13,7 @@ use ts_rs::TS;
 use crate::trouble::Doing;
 
 /// The files of decker that are no part of a document: the copy written while saving, the recovery
-/// copy (see `decker-session`, `folder.rs`) and the pages of the last build (`places.rs` there), on
+/// copy (see `decker-session`, `recovery.rs`) and the pages of the last build (`places.rs` there), on
 /// which two people would not agree. They are named in the `.gitignore` of a folder when its versions
 /// are started, for who uses git on it.
 const IGNORED: &str = "# Written by decker: its working copies are not part of the document.\n\

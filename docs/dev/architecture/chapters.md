@@ -113,7 +113,8 @@ pub fn join(main: &str, read: impl FnMut(&str) -> Result<String, ChapterFault>) 
 
 ## Saving, and the promises
 
-[What is promised](files.md#what-is-promised) holds for the set of files. What changes in `saving.rs` and `folder.rs`:
+[What is promised](files.md#what-is-promised) holds for the set of files. What changes for a save (`on_disk/save.rs`) and for a file someone else
+wrote (`open/outside.rs`):
 
 | Moment | What is done |
 |---|---|

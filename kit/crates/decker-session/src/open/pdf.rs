@@ -1,0 +1,82 @@
+//! An open document as a PDF: the file that is exported, and what can be asked of it before.
+
+use decker_doc::Document;
+use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest};
+
+use super::OpenDocument;
+use crate::companions::read_template;
+use crate::pdf_choices::PdfChoices;
+
+/// The pages a chapter kept in a file is on, counted from 0. `name` is one a person gives it, as
+/// [`Document::chapter_file_named`] takes them.
+fn pages_of_chapter(document: &Document, geometry: &Geometry, name: &str) -> Result<Vec<usize>, String> {
+    let file = document.chapter_file_named(name);
+    let found = document.chapter_files().into_iter().find(|one| !one.unread && Some(one.file) == file);
+    let found = found.ok_or_else(|| format!("{name} is not a chapter of this document."))?;
+    let spots = document.blocks()[found.blocks].iter().filter_map(|block| geometry.block(block.id));
+    let pages: Vec<usize> = spots.flat_map(|spot| spot.boxes.iter().map(|spot| spot.page)).collect();
+    match (pages.iter().min(), pages.iter().max()) {
+        (Some(first), Some(last)) => Ok((*first..=*last).collect()),
+        _ => Err(format!("The chapter in {name} is on no page.")),
+    }
+}
+
+impl OpenDocument {
+    /// The document as PDF, from the pages as last typeset (so call
+    /// [`OpenDocument::refresh`] first), as the document says and `choices` changes.
+    /// `None` when there are no pages: nothing was typeset yet, or Typst refused the
+    /// document.
+    ///
+    /// Pages typeset a chapter at a time give the same file. Only when a link in them leads
+    /// nowhere is the document typeset again as one, which takes some seconds when it is long.
+    ///
+    /// Nor are the pages those shown when the authors are hidden for this file only.
+    pub fn pdf(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<Vec<u8>, String>> {
+        let (compiled, shown) = (self.view.compiled()?, self.view.document()?);
+        let changed = choices.applied_to(&self.document.meta);
+        let same_pages = changed.as_ref().is_none_or(|meta| meta.hide_authors == self.document.meta.hide_authors);
+        let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
+        let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
+        let write = |compiled: &Compiled, geometry: Option<&Geometry>| {
+            let pages = match (&choices.chapter, geometry) {
+                (Some(file), Some(geometry)) => Some(pages_of_chapter(&self.document, geometry, file)?),
+                _ => choices.ranks(compiled.page_count())?,
+            };
+            let (pages, metadata, now) = (pages.as_deref(), Some(&metadata), Moment::now());
+            let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now };
+            Ok(compiled.pdf_as(&asked))
+        };
+        // Numbers that wait are not exported.
+        if same_pages && !self.view.has_waiting_numbers() {
+            match write(compiled, self.view.geometry()) {
+                Ok(Err(PdfError::Unlinked)) => {}
+                done => return Some(done.and_then(|pdf| pdf.map_err(|error| error.to_string()))),
+            }
+        }
+        let mut document = shown.clone();
+        let files = self.companions.files(&self.folder);
+        let mut options = self.companions.options(&self.document.meta.language);
+        options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
+        options.alone = self.alone_for_pages();
+        document.meta = changed.unwrap_or(document.meta);
+        let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
+        let geometry = Geometry::read(&whole.compiled, &whole.written);
+        Some(write(&whole.compiled, Some(&geometry)).and_then(|pdf| pdf.map_err(|error| error.to_string())))
+    }
+
+    /// On how many pages the chapter kept in `file` is, as last typeset.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when it is not a chapter of the document or is on no page.
+    pub fn pages_of_chapter(&self, file: &str) -> Result<usize, String> {
+        let geometry = self.view.geometry().ok_or("The document has no pages.")?;
+        Ok(pages_of_chapter(&self.document, geometry, file)?.len())
+    }
+
+    /// The words a PDF would give to a displayed formula of this document; `None` for one that
+    /// Typst refuses.
+    pub fn say_formula(&self, engine: &Engine, source: &str) -> Option<String> {
+        self.companions.say_formula(engine, &self.folder, &self.document.meta.language, source)
+    }
+}

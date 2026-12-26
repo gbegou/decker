@@ -150,7 +150,7 @@ dictionary on the typing path: a block whose dictionary is still loading is chec
 it is ready. A word's answer is also cached (the old `known` map).
 
 **How results reach the window.** Not as diagnostics: there are hundreds of them and the
-diagnostics list is sent whole each time. The `Delta` (`decker-session/src/open/mod.rs`)
+diagnostics list is sent whole each time. The `Delta` (`decker-session/src/open/pages.rs`)
 gets a lighter field, `misspelt: Option<Vec<Misspelt>>` (`None` = unchanged), each one
 `{ block, part, start, end }` in the offsets of `Position`. The window draws a red wavy
 line under each range from the same geometry it uses for the selection. The word that

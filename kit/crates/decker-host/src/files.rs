@@ -17,7 +17,9 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_container::{recover, recovered_name, ContainerError, Held, Home, KeptWork, Kind, LeftPlaces, Working};
+use decker_container::{
+    recover, recovered_name, ContainerError, Home, KeptWork, Kind, LeftPlaces, OnlyWindow, Working,
+};
 use decker_history::Access;
 use decker_session::{create_presentation_with, Folder};
 
@@ -138,12 +140,12 @@ impl Host {
 
     /// Makes the caller the only one with a text that is in a folder, as long as it keeps what is given.
     /// An app that only looks at files does not ask, and stops nobody.
-    pub(crate) fn held_text(&self, text: &Path, shown: &Path) -> Result<Option<Held>, ContainerError> {
+    pub(crate) fn held_text(&self, text: &Path, shown: &Path) -> Result<Option<OnlyWindow>, ContainerError> {
         self.kept_work().map_or(Ok(None), |kept| kept.hold(text, shown))
     }
 
     /// Notes what a session holds from now on; what it held before is let go.
-    pub(crate) fn note_held(&self, session: SessionId, held: Option<Held>) {
+    pub(crate) fn note_held(&self, session: SessionId, held: Option<OnlyWindow>) {
         let mut all = locked(&self.held);
         match held {
             Some(held) => all.insert(session, held),

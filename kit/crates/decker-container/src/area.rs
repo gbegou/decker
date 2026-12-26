@@ -16,8 +16,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::note::{read_note, unsaved};
 use crate::stamp::bytes_stamp;
-use crate::working::{read_note, unsaved};
 
 /// The name of the folder of the working folders, in the data folder of decker.
 const FOLDER: &str = "open";
@@ -117,7 +117,7 @@ pub(crate) fn is_view_or_scratch(root: &Path) -> bool {
 fn forget_if_idle(root: &Path) -> bool {
     let Ok(lock) = std::fs::File::options().write(true).open(root.join(LOCK_FILE)) else {
         // No lock file: a folder that was never finished being made.
-        return !root.join(crate::working::NOTE_FILE).exists() && std::fs::remove_dir_all(root).is_ok();
+        return !root.join(crate::note::NOTE_FILE).exists() && std::fs::remove_dir_all(root).is_ok();
     };
     if lock.try_lock().is_err() {
         return false;
@@ -134,7 +134,7 @@ fn forget_if_idle(root: &Path) -> bool {
             None => true,
         }
     };
-    // Given back, and not only closed: see `Lock` in `working.rs`.
+    // Given back, and not only closed: see `Lock` in `lock.rs`.
     let _ = lock.unlock();
     // A folder cannot be removed on Windows while a file in it is open.
     drop(lock);

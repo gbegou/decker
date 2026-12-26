@@ -42,6 +42,7 @@ mod messages;
 mod notations;
 pub mod pipes;
 mod project;
+mod questions;
 mod reuse;
 mod saving;
 mod scripting;

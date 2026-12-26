@@ -10,24 +10,20 @@
 //!   next opening of the file finds it, keeps it (it holds unsaved work), and the session
 //!   offers the recovery copy as it always has. A file that was renamed or moved meanwhile
 //!   is known by what it holds (`earlier.rs`).
-//! - **A lock.** While a file is open, its working folder's lock file is locked with the
-//!   system's file locks, which a crash releases by itself. A second opening of the same
+//! - **A lock.** While a file is open, its working folder's lock file is locked (`lock.rs`). A second opening of the same
 //!   file, from this program or another, is refused instead of making two copies that
 //!   would overwrite each other.
-//! - **A file changed by someone else is not overwritten.** The size and date of the file
-//!   are noted when it is read and when it is written, and the list of what is in it, with the
-//!   checksum of each file: a clock goes by steps, and two versions may have the same size. If they
-//!   are not the same at the next save, someone else wrote it (a synchronized folder, a co-author): [`Working::save`]
-//!   says [`ContainerError::Changed`] and the person chooses what to do. A person who says
-//!   "replace it" uses [`Working::save_over`]; one who wants theirs, [`Working::reread`].
+//! - **A file changed by someone else is not overwritten.** Its size and its date are noted when it is
+//!   read and when it is written, and so is the list of what is in it, with the checksum of each file:
+//!   two versions may have the same size, and the same date too (`settled.rs`). When they differ at the
+//!   next save, someone else wrote it (a synchronized folder, a co-author): [`Working::save`] says
+//!   [`ContainerError::Changed`] and the person chooses what to do. A person who says "replace it" uses
+//!   [`Working::save_over`]; one who wants theirs, [`Working::reread`].
 //!
 //! What is promised to a person of all this is in `docs/dev/architecture/files.md`.
 
-use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::time::{Instant, UNIX_EPOCH};
-
-use serde::{Deserialize, Serialize};
+use std::time::Instant;
 
 use crate::area::{Area, LOCK_FILE};
 use crate::copy::make_folder_of;
@@ -35,110 +31,12 @@ use crate::earlier::{start, Started, FRESH, OLD};
 use crate::error::ContainerError;
 use crate::full_path::existing_path;
 use crate::kind::Kind;
+use crate::lock::{lock, Lock};
 use crate::mark::Mark;
+use crate::note::{has_recovery, recovery_copies, unsaved, write_note, Note, Stamp, NOTE_FILE};
 use crate::settled::Settling;
-use crate::stamp::{content_stamp, quick_stamp};
+use crate::stamp::content_stamp;
 use crate::zipped::{members_stamp, pack, peek, unpack};
-
-/// The name of the note kept beside a working folder.
-pub(crate) const NOTE_FILE: &str = "work.json";
-
-/// The size and the date of a file: what tells that someone else wrote it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Stamp {
-    /// The size in bytes.
-    len: u64,
-    /// When it was last written, in nanoseconds since 1970; `0` when the system does not say.
-    modified: u128,
-}
-
-impl Stamp {
-    /// The stamp of a file; `None` when it is not there.
-    pub(crate) fn of(path: &Path) -> Option<Stamp> {
-        let data = std::fs::metadata(path).ok()?;
-        let modified = data.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok());
-        Some(Stamp { len: data.len(), modified: modified.map_or(0, |duration| duration.as_nanos()) })
-    }
-}
-
-/// What is kept in `work.json`, beside the working folder: what it held when the file was
-/// last read or written.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct Note {
-    /// The file, as a text for the person who finds the folder.
-    pub source: String,
-    /// The name of the working folder inside this one.
-    pub tree: String,
-    /// The stamp of the file when it was last read or written here.
-    pub opened: Option<Stamp>,
-    /// The number of the list of what was in the file then (see `members_stamp` in `zipped.rs`).
-    /// Not in the notes of older versions of decker.
-    #[serde(default)]
-    pub members: Option<u64>,
-    /// What tells the file from a copy of it, as it was when it was last read or written here.
-    /// Empty in the notes of older versions of decker.
-    #[serde(default)]
-    pub mark: Mark,
-    /// The quick stamp of the working folder then (see `zipped.rs`).
-    pub quick: u64,
-    /// The content stamp of the working folder then.
-    pub content: u64,
-}
-
-/// Reads the note of a folder of the area; `None` when there is none or it is not readable.
-pub(crate) fn read_note(root: &Path) -> Option<Note> {
-    serde_json::from_slice(&std::fs::read(root.join(NOTE_FILE)).ok()?).ok()
-}
-
-/// Whether the working folder holds something the file does not: a recovery copy that
-/// differs from the text it belongs to, or a change since the file was last read or written.
-pub(crate) fn unsaved(tree: &Path, note: &Note) -> Result<bool, ContainerError> {
-    if has_recovery(tree) {
-        return Ok(true);
-    }
-    // The quick stamp says "nothing changed" for sure; only when it does not is the
-    // content read, which tells a file written again with the same bytes from a change.
-    if quick_stamp(tree)? == note.quick {
-        return Ok(false);
-    }
-    Ok(content_stamp(tree)? != note.content)
-}
-
-/// The recovery copies of a folder and of those in it (a chapter open alone has its own beside it),
-/// each with the file it is the copy of, from the folder: `.document.md.recovery`, and `.document.md.2.recovery` for one that was found by an earlier
-/// opening and not answered for (see `folder.rs` of decker-session).
-fn recovery_copies(tree: &Path) -> Vec<(PathBuf, PathBuf)> {
-    let (mut found, mut folders) = (Vec::new(), vec![PathBuf::new()]);
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(tree.join(&folder)).into_iter().flatten().flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            // The history has thousands of files, and none of them is ours. A link is not followed.
-            if entry.file_type().is_ok_and(|kind| kind.is_dir()) && name != ".git" {
-                folders.push(folder.join(&name));
-                continue;
-            }
-            let Some(of) = name.strip_prefix('.').and_then(|name| name.strip_suffix(".recovery")) else { continue };
-            let numbered = of.rsplit_once('.').filter(|(_, end)| end.bytes().all(|byte| byte.is_ascii_digit()));
-            let of = numbered.map_or(of, |(of, _)| of);
-            found.push((folder.join(&name), folder.join(of)));
-        }
-    }
-    found
-}
-
-/// Whether the folder has a recovery copy that differs from the file it is the copy of: work
-/// the last run did not save. The copy of a document with chapters in files of their own has the
-/// chapters in it, and always differs: the folder is then kept once too often, and never lost,
-/// and the session, which knows such files, tells whether there is work to offer.
-pub(crate) fn has_recovery(tree: &Path) -> bool {
-    recovery_copies(tree).into_iter().any(|(copy, of)| {
-        match (std::fs::read(tree.join(copy)), std::fs::read(tree.join(of))) {
-            (Ok(copy), Ok(saved)) => copy != saved,
-            (Ok(_), Err(_)) => true,
-            (Err(_), _) => false,
-        }
-    })
-}
 
 /// What became of a working folder when its file was closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -484,21 +382,6 @@ impl Drop for Working {
     }
 }
 
-impl Note {
-    /// The note for a file and its working folder as they are now.
-    pub(crate) fn of(source: &Path, tree: &Path) -> Result<Note, ContainerError> {
-        Ok(Note {
-            source: source.display().to_string(),
-            tree: String::new(),
-            opened: Stamp::of(source),
-            members: members_stamp(source),
-            mark: Mark::of(source),
-            quick: quick_stamp(tree)?,
-            content: content_stamp(tree)?,
-        })
-    }
-}
-
 /// The name of the working folder inside the folder of a file: the name of the file without
 /// its ending, so that what shows the person a name (a window title made from the folder)
 /// shows theirs. A name that would meet the lock file or the note gets a dash.
@@ -511,75 +394,9 @@ fn tree_name(file: &Path) -> String {
     }
 }
 
-/// The lock of a working folder, held until this value is dropped.
-#[derive(Debug)]
-pub(crate) struct Lock(File);
-
-impl Lock {
-    /// Dates the lock file of today, for who removes those nobody used for long.
-    pub(crate) fn touch(&self) {
-        // Without the date, the file goes sooner, and is made again.
-        let _ = self.0.set_modified(std::time::SystemTime::now());
-    }
-}
-
-impl Drop for Lock {
-    /// The lock is given back, not left to the closing of the file: a program that decker is starting at
-    /// this very moment (a macro) has the file open too for an instant, and the lock with it.
-    fn drop(&mut self) {
-        // A disk without locks refuses, and has nothing to give back.
-        let _ = self.0.unlock();
-    }
-}
-
-/// Locks the file of a folder of the area.
-pub(crate) fn lock(root: &Path, source: &Path) -> Result<Lock, ContainerError> {
-    lock_file(&root.join(LOCK_FILE), source)
-}
-
-/// Locks a file, which is made when it is not there. `source` is what is open meanwhile.
-pub(crate) fn lock_file(path: &Path, source: &Path) -> Result<Lock, ContainerError> {
-    let file = File::options().create(true).write(true).truncate(false).open(path);
-    let file = file.map_err(|error| ContainerError::io(path, error))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Lock(file)),
-        Err(std::fs::TryLockError::WouldBlock) => {
-            log::warn!("refused: another program holds the lock {}", path.display());
-            Err(ContainerError::Busy { path: source.display().to_string() })
-        }
-        // A file system that cannot lock (some network shares): the work goes on without.
-        Err(std::fs::TryLockError::Error(error)) if error.kind() == std::io::ErrorKind::Unsupported => {
-            log::warn!("the disk cannot lock {}: the file is opened without a lock", path.display());
-            Ok(Lock(file))
-        }
-        Err(std::fs::TryLockError::Error(error)) => Err(ContainerError::io(path, error)),
-    }
-}
-
-/// Writes the note, never leaving half of it.
-pub(crate) fn write_note(root: &Path, note: &Note) -> Result<(), ContainerError> {
-    let (path, beside) = (root.join(NOTE_FILE), root.join("work.json.new"));
-    let text = serde_json::to_vec_pretty(note).unwrap_or_default();
-    std::fs::write(&beside, text).map_err(|error| ContainerError::io(&beside, error))?;
-    std::fs::rename(&beside, &path).map_err(|error| ContainerError::io(&path, error))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_file_that_is_closed_can_be_opened_at_once_also_while_a_program_is_started() {
-        let home = tempfile::tempdir().expect("a folder");
-        let source = home.path().join("paper.dkw");
-        let held = lock(home.path(), &source).expect("locked");
-        assert!(lock(home.path(), &source).is_err());
-        // What a program that is being started has until it runs: the same open file.
-        let started = held.0.try_clone().expect("the same file");
-        drop(held);
-        assert!(lock(home.path(), &source).is_ok());
-        drop(started);
-    }
 
     #[test]
     fn work_written_while_the_file_is_being_packed_counts_as_unsaved() {

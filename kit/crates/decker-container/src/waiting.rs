@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 use crate::area::{is_view_or_scratch, Area};
 use crate::kept::KeptWork;
-use crate::working::{lock, read_note, unsaved};
+use crate::lock::lock;
+use crate::note::{read_note, unsaved};
 
 /// Work kept for one document.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

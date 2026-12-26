@@ -135,6 +135,6 @@ mod tests {
         assert!(!dated.is_same_file(dated));
         // The note of an earlier decker has no mark, and is still read.
         let note = r#"{"source": "a.dkw", "tree": "a", "opened": null, "born": 12, "quick": 1, "content": 2}"#;
-        assert!(!serde_json::from_str::<crate::working::Note>(note).unwrap().mark.is_same_file(dated));
+        assert!(!serde_json::from_str::<crate::note::Note>(note).unwrap().mark.is_same_file(dated));
     }
 }

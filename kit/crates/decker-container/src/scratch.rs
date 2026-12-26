@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::area::Area;
 use crate::error::ContainerError;
-use crate::working::{lock, Lock};
+use crate::lock::{lock, Lock};
 
 /// An empty folder of the [`Area`], removed with all it holds when this is dropped. The area is
 /// the person's own, where the system's temporary folder can be read by others.

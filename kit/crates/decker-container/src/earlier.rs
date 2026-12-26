@@ -16,8 +16,9 @@ use std::path::{Path, PathBuf};
 
 use crate::area::Area;
 use crate::error::ContainerError;
+use crate::lock::lock;
+use crate::note::{has_recovery, read_note, unsaved, write_note, Note, Stamp, NOTE_FILE};
 use crate::stamp::content_stamp;
-use crate::working::{has_recovery, lock, read_note, unsaved, write_note, Note, Stamp};
 use crate::zipped::{members_stamp, unpack};
 
 /// The folder, beside the working folder, where a file is unpacked before it takes its place.
@@ -66,7 +67,7 @@ pub(crate) fn start(area: &Area, root: &Path, tree: &Path, source: &Path) -> Res
 /// Unpacks the file as the working folder, in the place of whatever is there. The note is not
 /// written yet: a crash meanwhile leaves a folder without one, which nobody takes for work.
 fn fresh(root: &Path, tree: &Path, source: &Path) -> Result<Note, ContainerError> {
-    let _ = std::fs::remove_file(root.join(crate::working::NOTE_FILE));
+    let _ = std::fs::remove_file(root.join(NOTE_FILE));
     if tree.exists() {
         std::fs::remove_dir_all(tree).map_err(|error| ContainerError::io(tree, error))?;
     }

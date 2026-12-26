@@ -290,7 +290,7 @@ What an app can ask of an open document.
   `session.ask(|open| …)` runs a function on the open document and gives its answer.
 - **Something that changes the document** is an editing command (above).
 - **Anything else** (a new thing to do with the files, say):
-  1. a method of `OpenDocument` in `kit/crates/decker-session/src/open/mod.rs`, with a test
+  1. a method of `OpenDocument` in the file of its subject in `kit/crates/decker-session/src/open/`, with a test
      in `tests/open.rs`: the logic is there, without threads;
   2. a variant of `Request` in `src/requests.rs` and its arm in `Worker::handle` (`src/worker.rs`), which
      calls the method and sets `self.stale = true` if the pages must be shown again;
@@ -298,7 +298,7 @@ What an app can ask of an open document.
 
 To let a window use it: a variant of `Call` in
 `kit/crates/decker-host/src/messages/call.rs` (and of `Reply`, in `reply.rs`, if it answers with something
-new), its arm in `Host::call` or `Host::ask` (`src/host.rs`), then
+new), its arm in `Host::call_here` (`src/host.rs`) or, for a question, in `Host::ask` (`src/questions.rs`), then
 [write the types again](#change-a-type-that-travels-to-a-window).
 
 For a presentation it is the same in `kit/crates/decker-session/src/slides/`: a method

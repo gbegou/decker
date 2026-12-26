@@ -30,7 +30,7 @@ use crate::area::{name_for, Area};
 use crate::error::ContainerError;
 use crate::full_path::existing_path;
 use crate::mark::Mark;
-use crate::one_window::{self, Held};
+use crate::one_window::{self, OnlyWindow};
 use crate::stamp::bytes_stamp;
 use crate::waiting::Waiting;
 
@@ -137,7 +137,7 @@ impl KeptWork {
     /// # Errors
     ///
     /// [`ContainerError::Busy`] when a window has it.
-    pub fn hold(&self, file: &Path, shown: &Path) -> Result<Option<Held>, ContainerError> {
+    pub fn hold(&self, file: &Path, shown: &Path) -> Result<Option<OnlyWindow>, ContainerError> {
         self.place_of(file).map(|place| one_window::hold(&place.path, shown)).transpose()
     }
 

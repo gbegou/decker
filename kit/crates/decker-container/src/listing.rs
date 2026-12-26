@@ -51,7 +51,7 @@ fn left_out(name: &str) -> bool {
     let copy = last.strip_suffix(".held").unwrap_or(last);
     let recovery = copy.starts_with('.') && copy.ends_with(".recovery");
     // `.document.md.saving` is the text on its way to `document.md`: one stays when the
-    // program was stopped between the two (see `folder.rs` of decker-session).
+    // program was stopped between the two (see `put_whole.rs` of decker-session).
     let saving = last.starts_with('.') && last.ends_with(".saving");
     let beside = saving || last.ends_with(".decker-new") || last.ends_with(".decker-tmp");
     let litter = matches!(last, ".DS_Store" | "Thumbs.db" | "desktop.ini");

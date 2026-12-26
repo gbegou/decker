@@ -2,14 +2,14 @@
 //!
 //! A document is a folder (see `docs/dev/architecture/files.md`): `document.md`, and beside it
 //! what the text uses, the notations, the bibliography files, the pictures. A
-//! presentation is the same with `presentation.toml`. This module is the only place of
-//! the session that touches the disk; what it does with text (saving, the pictures)
-//! serves both.
+//! presentation is the same with `presentation.toml`. This module names those files, reads and
+//! writes them, for both; the pictures are in `folder/pictures.rs`. A document with chapters in
+//! files of their own is written by `on_disk.rs`, which knows what each held.
 //!
 //! Two rules protect a person's work:
 //!
 //! - **A save never leaves half a file.** The text is written to a file beside the
-//!   document, which then takes its place in one step of the system (a *rename*). A crash
+//!   document, which then takes its place in one step of the system (`put_whole.rs`). A crash
 //!   or a full disk leaves the old file whole.
 //! - **Work that is not saved yet is not lost in a crash.** While a document has changes,
 //!   a recovery copy is written now and then, on this computer; it is removed by a save. A
@@ -28,12 +28,9 @@ use crate::put_whole::put_whole;
 use crate::recovery::Copies;
 pub(crate) use crate::written::Written;
 
-/// The folder, in the folder of a document, where the pictures the person adds are
-/// copied.
-pub const PICTURES_FOLDER: &str = "figures";
+mod pictures;
 
-/// The endings of the names of pictures the typesetter reads, small letters.
-const PICTURE_EXTENSIONS: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf"];
+pub use pictures::PICTURES_FOLDER;
 
 /// The name of the file of a document in its folder.
 pub const DOCUMENT_FILE: &str = "document.md";
@@ -251,8 +248,8 @@ impl Folder {
         &self.file
     }
 
-    /// Reads the document, with the chapters that are in files of their own. `acronyms` are the names of the acronyms of its notations:
-    /// they tell `@dns` the acronym from `@dns` the work cited.
+    /// Reads the document, with the chapters that are in files of their own. `acronyms` are the names
+    /// of the acronyms of its notations: they tell `@dns` the acronym from `@dns` the work cited.
     ///
     /// # Errors
     ///
@@ -273,8 +270,8 @@ impl Folder {
             .map_err(|source| FolderError::Format { path: self.file.display().to_string(), source })
     }
 
-    /// Writes a new document. A file
-    /// that is in the folder is not written over, but for the text of the document.
+    /// Writes a new document. A file that is in the folder is not written over, but for the text of
+    /// the document.
     ///
     /// # Errors
     ///
@@ -298,7 +295,8 @@ impl Folder {
         std::fs::read_to_string(&self.file).map_err(|source| self.io(&self.file, source))
     }
 
-    /// Saves a text as the file, never leaving half of it (see the top of this module). What a document and a presentation share.
+    /// Saves a text as the file, never leaving half of it (see the top of this module): that of a
+    /// presentation, which is one file.
     ///
     /// # Errors
     ///
@@ -327,10 +325,9 @@ impl Folder {
         Written::of(&self.folder.join(name))
     }
 
-    /// When each file a document or a presentation reads was last written, as the
-    /// system says: its own file, the notations, then the bibliography files named,
-    /// the Typst definitions, the font files of `fonts/`
-    /// (`None` for a file that is not there). Two of these lists that differ tell that
+    /// The version of each file a document or a presentation reads, for a look now and then: its own
+    /// file, the notations, the bibliography files named, the Typst definitions, the font files of
+    /// `fonts/` (`None` for a file that is not there). Two of these lists that differ tell that
     /// something changed outside decker.
     pub(crate) fn stamps(&self, bibliography: &[String]) -> Vec<Option<Written>> {
         let written = |name: &str| self.seen(name);
@@ -392,126 +389,10 @@ impl Folder {
         Ok(self.folder.join(relative))
     }
 
-    /// Makes a picture part of the document, and gives its path as the document writes
-    /// it: relative to the folder, with `/` between the names.
-    ///
-    /// A picture that is already in the folder is left where it is. One from elsewhere
-    /// is copied into `figures/`: the folder of a document then holds all it needs, and
-    /// can be moved or sent as it is. A copy never replaces another picture: if the
-    /// name is taken by a different file, a number is added (`tank-2.png`).
-    ///
-    /// # Errors
-    ///
-    /// [`FolderError::Io`] when the picture cannot be read or the copy written.
-    pub fn take_in(&self, picture: &Path) -> Result<String, FolderError> {
-        // `canonicalize` gives the full path of both, so that one can be compared with
-        // the other however they were written (`./x`, `../paper/x`).
-        let full = picture.canonicalize().map_err(|source| self.io(picture, source))?;
-        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
-        if let Ok(inside) = full.strip_prefix(&folder) {
-            return Ok(written(inside));
-        }
-        let bytes = std::fs::read(&full).map_err(|source| self.io(picture, source))?;
-        let stem = full.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-        let extension = full.extension().map(|end| format!(".{}", end.to_string_lossy())).unwrap_or_default();
-        self.store(&folder, &stem, &extension, &bytes)
-    }
-
-    /// [`Folder::take_in`], for a file that is to be a figure: one that is no picture is refused
-    /// before it is copied, and not left in the document for the page to say so.
-    ///
-    /// # Errors
-    ///
-    /// [`FolderError::NotPicture`] when its name does not end as a picture does; those of
-    /// [`Folder::take_in`].
-    pub fn take_in_picture(&self, picture: &Path) -> Result<String, FolderError> {
-        picture_name(&picture.to_string_lossy())?;
-        self.take_in(picture)
-    }
-
-    /// Makes a picture part of the document from its bytes: a picture dropped from a
-    /// browser or pasted from the clipboard has no file of its own. It is written into
-    /// `figures/` under its name (only the last part of it: a name cannot lead out of
-    /// the folder), as [`Folder::take_in`] writes a copy. Gives its path as the
-    /// document writes it.
-    ///
-    /// # Errors
-    ///
-    /// [`FolderError::NotPicture`] when the name does not end as a picture does;
-    /// [`FolderError::Io`] when the copy cannot be written.
-    pub fn take_in_bytes(&self, name: &str, bytes: &[u8]) -> Result<String, FolderError> {
-        let (stem, extension) = picture_name(name)?;
-        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
-        self.store(&folder, &stem, &extension, bytes)
-    }
-
-    /// Writes a picture into `figures/` under exactly this name, replacing the picture of
-    /// that name if there is one: a script that draws a figure again each time it runs
-    /// wants the same file, not a new one next to the old. Otherwise as
-    /// [`Folder::take_in_bytes`]; gives the path as the document writes it.
-    ///
-    /// # Errors
-    ///
-    /// [`FolderError::NotPicture`] when the name does not end as a picture does;
-    /// [`FolderError::Io`] when the file cannot be written.
-    pub fn put_in_bytes(&self, name: &str, bytes: &[u8]) -> Result<String, FolderError> {
-        let (stem, extension) = picture_name(name)?;
-        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
-        let pictures = folder.join(PICTURES_FOLDER);
-        std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
-        let target = pictures.join(decker_disk::portable(&format!("{stem}{extension}")));
-        put_whole(&target, bytes, true).map_err(|source| self.io(&target, source))?;
-        Ok(written(target.strip_prefix(&folder).unwrap_or(&target)))
-    }
-
-    /// Writes a picture into `figures/` under the first name that is free (`tank.png`,
-    /// `tank-2.png`…), or gives the one that holds these very bytes already.
-    fn store(&self, folder: &Path, stem: &str, extension: &str, bytes: &[u8]) -> Result<String, FolderError> {
-        let pictures = folder.join(PICTURES_FOLDER);
-        std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
-        // A picture from this computer may have a name that another system refuses.
-        let whole = decker_disk::portable(&format!("{stem}{extension}"));
-        let stem = whole.strip_suffix(extension).unwrap_or(&whole);
-        // The first name that is free, or that holds this very picture already.
-        let mut number = 1;
-        let target = loop {
-            let name = if number == 1 { format!("{stem}{extension}") } else { format!("{stem}-{number}{extension}") };
-            let target = pictures.join(name);
-            match std::fs::read(&target) {
-                Ok(there) if there != bytes => number += 1,
-                Ok(_) => return Ok(written(target.strip_prefix(folder).unwrap_or(&target))),
-                Err(_) => break target,
-            }
-        };
-        put_whole(&target, bytes, true).map_err(|source| self.io(&target, source))?;
-        Ok(written(target.strip_prefix(folder).unwrap_or(&target)))
-    }
-
     /// An error of the system about a file.
     pub(crate) fn io(&self, path: &Path, source: std::io::Error) -> FolderError {
         FolderError::Io { path: path.display().to_string(), source }
     }
-}
-
-/// The stem and the extension (with its dot) a picture sent as bytes is written under: only
-/// the last part of its name, whatever separator the system that sent it uses, and only
-/// the endings of pictures.
-fn picture_name(name: &str) -> Result<(String, String), FolderError> {
-    let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
-    let (stem, extension) = last.rsplit_once('.').unwrap_or((last, ""));
-    let extension = extension.to_lowercase();
-    if !PICTURE_EXTENSIONS.contains(&extension.as_str()) {
-        return Err(FolderError::NotPicture(last.to_string()));
-    }
-    let stem = if stem.is_empty() || stem.starts_with('.') { "picture" } else { stem };
-    Ok((stem.to_string(), format!(".{extension}")))
-}
-
-/// A path inside the folder as a document writes it: with `/` on every system, so that
-/// a document written on Windows is read on Linux.
-fn written(inside: &Path) -> String {
-    let names: Vec<_> = inside.iter().map(|name| name.to_string_lossy()).collect();
-    names.join("/")
 }
 
 #[cfg(test)]
@@ -555,16 +436,6 @@ mod tests {
     }
 
     #[test]
-    fn a_picture_is_copied_under_a_name_every_system_takes() {
-        let place = tempfile::tempdir().expect("a folder to write in");
-        let folder = Folder::at(place.path());
-        assert_eq!(folder.take_in_bytes("a:b?.png", b"one").expect("written"), "figures/a-b-.png");
-        assert_eq!(folder.take_in_bytes("CON.png", b"two").expect("written"), "figures/_CON.png");
-        assert_eq!(folder.take_in_bytes("CON.png", b"three").expect("written"), "figures/_CON-2.png");
-        assert_eq!(folder.put_in_bytes("a|b.png", b"four").expect("written"), "figures/a-b.png");
-    }
-
-    #[test]
     fn a_missing_or_unreadable_document_is_an_error_that_names_the_file() {
         let place = tempfile::tempdir().expect("a folder to write in");
         let folder = Folder::at(place.path());
@@ -584,45 +455,5 @@ mod tests {
         assert_eq!(folder.read(&BTreeSet::new()).unwrap().blocks().len(), 1);
         assert!(matches!(Folder::create(&path, "Second"), Err(FolderError::Taken { .. })));
         assert_eq!(folder.read(&BTreeSet::new()).unwrap().meta.title.to_plain(), "First");
-    }
-
-    #[test]
-    fn a_picture_from_elsewhere_is_copied_in_and_never_replaces_another() {
-        let (home, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let folder = Folder::at(home.path());
-        let picture = elsewhere.path().join("tank.png");
-        std::fs::write(&picture, b"one").unwrap();
-
-        assert_eq!(folder.take_in(&picture).unwrap(), "figures/tank.png");
-        assert_eq!(std::fs::read(home.path().join("figures/tank.png")).unwrap(), b"one");
-        // The same picture again is the same file; another of the same name gets a number.
-        assert_eq!(folder.take_in(&picture).unwrap(), "figures/tank.png");
-        std::fs::write(&picture, b"two").unwrap();
-        assert_eq!(folder.take_in(&picture).unwrap(), "figures/tank-2.png");
-        assert_eq!(std::fs::read(home.path().join("figures/tank.png")).unwrap(), b"one");
-
-        // What is no picture is not taken as one, and nothing of it is left in the folder.
-        let table = elsewhere.path().join("data.csv");
-        std::fs::write(&table, "1,2").unwrap();
-        assert!(matches!(folder.take_in_picture(&table), Err(FolderError::NotPicture(_))));
-        assert!(!home.path().join("figures/data.csv").exists());
-
-        // A picture of the folder stays where it is.
-        std::fs::create_dir(home.path().join("plots")).unwrap();
-        std::fs::write(home.path().join("plots/a.svg"), "<svg/>").unwrap();
-        assert_eq!(folder.take_in(&home.path().join("plots/a.svg")).unwrap(), "plots/a.svg");
-        assert!(folder.take_in(&elsewhere.path().join("missing.png")).is_err());
-    }
-
-    #[test]
-    fn a_picture_given_as_bytes_is_written_in_the_folder_under_its_last_name() {
-        let home = tempfile::tempdir().unwrap();
-        let folder = Folder::at(home.path());
-        assert_eq!(folder.take_in_bytes("../../etc/tank.PNG", b"one").unwrap(), "figures/tank.png");
-        assert_eq!(folder.take_in_bytes("C:\\x\\tank.png", b"one").unwrap(), "figures/tank.png");
-        assert_eq!(folder.take_in_bytes("tank.png", b"two").unwrap(), "figures/tank-2.png");
-        assert_eq!(folder.take_in_bytes(".png", b"three").unwrap(), "figures/picture.png");
-        assert!(matches!(folder.take_in_bytes("notes.txt", b"x"), Err(FolderError::NotPicture(_))));
-        assert_eq!(std::fs::read(home.path().join("figures/tank-2.png")).unwrap(), b"two");
     }
 }
