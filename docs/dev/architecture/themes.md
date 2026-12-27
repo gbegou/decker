@@ -17,7 +17,7 @@ In short:
 
 **Built** (step 1). In **Layouts and themes** each layout shows its page, and the theme its colors; **Layout** in the panel
 of a slide opens the same pictures, and so does **New slide** in the menu of a slide. They are in
-[the manual](../../manual/src/stage/layouts.md#the-layout-of-a-slide); how they are made is in
+[the manual](../../manual/src/stage/layouts.md#choosing-a-layout-for-a-slide); how they are made is in
 [Slides](stage.md#slides-and-layouts-from-another-presentation).
 
 - **What a picture shows**: the page of a slide that uses the layout, with "Title", "First point"… in its places, in

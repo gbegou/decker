@@ -1,25 +1,28 @@
 # Pen, pointer and covers
 
-Move the mouse over the slide: a small bar comes up.
+Move the mouse over the slide, and a small toolbar appears.
 
 ![Drawing on a slide](../images/talk-pen.png)
 
+You can also use these keys:
+
 | Key | |
 |---|---|
-| **L** | laser: a red dot that follows the mouse |
+| **L** | laser pointer: a red dot that follows the mouse |
 | **P** | pen |
 | **H** | highlighter |
 | **E** | eraser |
-| **Ctrl+Z** | takes back the last stroke |
-| **C** | clears the slide |
-| **Escape** | puts the tool down |
+| **Ctrl+Z** | undo the last stroke |
+| **C** | clear the slide |
+| **Escape** | put the tool away |
 
-The audience sees what you draw as you draw it. The ink stays on its slide until the end of the talk. It is never
-written into the presentation.
+Your audience sees you draw. What you draw stays on its slide until your talk ends, and never gets saved in the
+presentation.
 
-## Covers
+## Covering the slides
 
-- **B** (or the full stop) makes the audience's screen black, **W** white. The same key brings the slide back.
-- **F** freezes what the audience sees, while you look for another slide.
+- Press **B** (or the period key) to turn your audience's screen black, or **W** to turn it white. Press the same key again to
+  bring the slide back.
+- Press **F** to freeze what your audience sees while you look for another slide.
 
-Your view says so at the top, so that you do not talk to a black screen.
+A message at the top of the presenter view reminds you, so you don't end up talking to a black screen.

@@ -1,41 +1,43 @@
 # Your notation library
 
-**decker Notations** is the window of a file with all the symbols and acronyms you use, from which each document takes
-its own. It needs no document.
+**decker Notations** keeps all the symbols and acronyms you use in one file. Each document takes the ones it needs
+from there. You don't need to have a document open.
 
 ![A notation library](../images/library-notations.png)
 
-Open it like the [bibliography](bibliography.md#opening-it): **decker Notations** in the menu of the system,
-**Insert, Notation library** in decker Write and decker Stage, or `decker notations` in a terminal.
+You open it the same way as the [bibliography](bibliography.md#opening-it): from **decker Notations** in the system
+menu, with **Insert, Notation library** in decker Write or decker Stage, or by running `decker notations` in a
+terminal.
 
-What a notation is, its form and its languages are explained in
-[Notations and acronyms](../write/notations.md): the form is the same here.
+You fill in a notation here just as you do in a document. [Notations and acronyms](../write/notations.md) explains the
+form.
 
-## What it does
+## Keeping it in order
 
-- **Search** looks in the names, the symbols and the descriptions, in every language.
-- **Groups** put together the symbols of a subject; the list and the exports follow their order.
-- **Languages** adds a language to the whole library. A text left empty takes that of the first language.
-- **Same symbol, different meanings** at the top names the entries printed alike. It is for you to judge: two of them
-  may never meet in one paper.
-- **Import from LaTeX…** reads the `\newcommand` and `\newacronym` of a preamble. Tick what you want.
-- **Used in**, on an entry, shows that the open document uses it.
+- **Search** looks through names, symbols and descriptions in every language.
+- **Groups** keep related symbols together. The list and the exports follow their order.
+- **Languages** adds a language to the whole library. If you leave a text empty, decker uses the first
+  language's.
+- **Import from LaTeX…** finds the `\newcommand` and `\newacronym` lines in a preamble. Check the ones you want.
+- **Same symbol, different meanings**, at the top, warns you about symbols that print alike. That may be fine, if you never use
+  both in the same paper.
+- **Used in** marks the entries that the open document uses.
 
 ## With a document
 
-**Insert** puts the symbol or the acronym where the cursor is in the document named at the top, and copies the entry
-into it, with what it needs.
+When a document is open, its name is at the top. Click **Insert** to put a symbol or an acronym at the document's
+cursor. decker copies the entry into the document, along with anything it depends on.
 
 ## Exporting
 
-**Export…** writes all the entries, or a group:
+**Export…** writes the whole library, or one group, as:
 
 | | |
 |---|---|
-| decker notations | another library, or the `notations.toml` of a document |
-| LaTeX preamble | `\newcommand` for each symbol, `\newacronym` for each acronym |
+| decker notations | another library, or a document's `notations.toml` |
+| LaTeX preamble | a `\newcommand` for each symbol and a `\newacronym` for each acronym |
 | Typst definitions | a `#let` for each |
-| LaTeX table, Typst table | symbol, description, unit: a nomenclature to put in a paper |
+| LaTeX table, Typst table | symbol, description and unit, ready to use as a nomenclature in a paper |
 
-**Copy** puts the text on the clipboard instead of in a file. [The command line](../command-line.md#your-libraries) does the
-same for many files.
+To paste the result somewhere instead of saving a file, click **Copy**. If you have many files to export, use
+[the command line](../command-line.md#your-libraries).

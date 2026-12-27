@@ -1,32 +1,33 @@
 # Your bibliography library
 
-Most people keep one `.bib` file with everything they have read, and each paper cites a few entries of it. **decker
-Bibliography** is the window of that file. It needs no document.
+Most people keep one `.bib` file with everything they've read, and cite a few entries from it in each paper. **decker
+Bibliography** is where you look after that file. You don't need to have a document open.
 
 ![A bibliography library](../images/library-bibliography.png)
 
-On the left, filters; in the middle, the entries; on the right, the one selected.
+Filters are on the left, your entries in the middle, and the selected entry on the right.
 
 ## Opening it
 
-- From the menu of the system: **decker Bibliography**. On a Mac: **decker Library**, then **Bibliography**.
-- From decker Write or decker Stage: **Insert, Bibliography library**, the button of the toolbar, or the start screen.
-- From a terminal: `decker bibliography`, or `decker bibliography other.bib` for another file.
-- From the file manager: "Open with" on a `.bib` file. decker does not change which program opens these files when you
-  double-click them.
+- From the system menu, choose **decker Bibliography**. On a Mac, open **decker Library**, then **Bibliography**.
+- In decker Write or decker Stage, choose **Insert, Bibliography library**, or use the button in the toolbar or on the start
+  screen.
+- In a terminal, run `decker bibliography`, or `decker bibliography other.bib` for a different file.
+- In your file manager, right-click a `.bib` file and look under "Open with". decker doesn't change which program opens
+  `.bib` files when you double-click them.
 
-The first time, choose your `.bib` file or make a new one. It is then **your library**, for every document.
+The first time, choose your `.bib` file or make a new one. That becomes **your library** for all your documents.
 
-At the top of the window, **Notations** shows the [library of notations](notations.md), and **Open file…** another file.
+You can open other `.bib` files too, with **Open file…** at the top. They say **Other file** next to their name; click
+**Use as my library** to switch to one. Each file has a single window, so if you open a file again, its window comes to
+the front.
 
-Each file has one window. Asked for a second time, from anywhere, the window comes to the front.
-
-A file you opened that is not your library says **Other file** beside its name. **Use as my library** makes it yours.
+**Notations**, also at the top, takes you to your [notation library](notations.md).
 
 ## Finding
 
-Type in the search box. Every word must be found, in any field, and in your summaries; accents do not matter. To look
-in one place:
+Type in the search box. decker finds the entries that contain every word you type, in any field or in your summaries,
+and ignores accents. To search in one field only:
 
 | | |
 |---|---|
@@ -34,108 +35,116 @@ in one place:
 | `year:2001` | the year |
 | `title:bore` | the title |
 | `keyword:tides` | a keyword |
-| `type:book` | the kind of entry |
+| `type:book` | the entry type |
 | `key:roe2001` | the citation key |
 
-The filters on the left do the same with a click: a keyword, a type, the entries **Incomplete**, those **No summary**, the **Duplicates**, and under **Cited in** the entries that an open document cites (or any other
-document you choose).
+You can also click a filter on the left: a keyword, a type, **Incomplete** entries, entries with **No summary**, or
+**Duplicates**. Under **Cited in**, you'll find the entries cited in an open document, or in any other document you
+choose.
 
 ## Keyboard
 
 | | |
 |---|---|
 | `/` or Ctrl+F | search |
-| ↓ ↑ | next, previous entry; Shift extends the selection |
+| ↓ ↑ | next, previous entry; add Shift to select several |
 | Enter | edit |
 | Ctrl+Enter | cite in the document |
 | Ctrl+N | new entry |
 | Ctrl+O | open another file |
 | Delete | delete |
 | Ctrl+Z, Ctrl+Y | undo, redo |
-| F1 | all the keys |
+| F1 | show every shortcut |
 
 ## Adding entries
 
-- **Paste** BibTeX or RIS anywhere in the window, or a DOI.
-- **Drop** files on the window: `.bib`, `.ris`, or the PDF of a paper, one or two hundred.
-- **Import…** does the same with a box to paste in and a button to choose files.
-- **New entry** opens an empty form. What a type of entry needs has a star.
+- **Paste** BibTeX, RIS or a DOI anywhere in the window.
+- **Drop** files on the window: `.bib`, `.ris`, or PDFs of papers, even a hundred or two at once.
+- **Import…** gives you a box to paste into and a button to choose files.
+- **New entry** opens an empty form. Required fields have a star.
 
-A PDF gives an entry with the title and the authors written in the file, if any, and the DOI found in its first pages.
-It is marked **Incomplete**: with a DOI, **Complete from DOI** does the rest.
-If the DOI is one you have, the PDF is attached to that entry instead.
+decker won't add an entry you already have a second time.
 
-Several PDFs dropped together are added one after the other. You can go on working, or **Cancel**: what was added stays. At the
-end decker says how many were added, attached to entries you had, already there, without a DOI, or not readable. The new
-entries are selected: **Complete from DOI** fills in what they lack, and never replaces a value. One **Undo** takes the whole drop back.
+### From PDFs
 
-You can drop a folder: decker takes the PDFs in it, not those of the folders inside.
+When you drop a PDF, decker makes an entry from the title and authors stored in the file, if there are any, and from the
+DOI it finds in the first pages. It marks the entry **Incomplete**. If it found a DOI, click **Complete from DOI** to fill in
+the rest. If you already have an entry with that DOI, decker attaches the PDF to it instead.
 
-An entry you already have is not added twice.
+You can also drop a folder. decker takes the PDFs in it, but doesn't look in the folders inside.
+
+If you drop many PDFs, you can keep working while decker goes through them. **Cancel** stops it and keeps what it's added
+so far. At the end, decker tells you how many PDFs it added, attached to entries you had, already knew, found no DOI in, or
+couldn't read. The new entries are selected, so you can click **Complete from DOI** right away: it fills in missing
+fields and never replaces a value. A single **Undo** reverses the whole drop.
 
 ## Looking up a DOI
 
-**Look up DOI…** asks for a DOI or an arXiv number, fetches the record and shows it: tick what you want, correct a
-value, **Add entry**. **Complete from DOI** does it for an entry you have, with what you have beside what was found; a
-value of yours is replaced only if you tick it.
+Click **Look up DOI…** and type a DOI or an arXiv number. decker fetches the record and shows it to you. Check the fields you
+want, correct any mistakes, and click **Add entry**.
 
-This uses the internet, which decker otherwise does not. So it is off until you allow it, the first time you ask, and:
+For an entry you already have, click **Complete from DOI**. You'll see your values next to the ones decker found, and it
+only replaces yours where you check the box.
 
-- it happens only when you ask, for the entries you selected;
-- what is sent is the DOI (or the arXiv number) and the word "decker", to `doi.org`, which passes the request on
-  to the registry of the publisher (Crossref or DataCite);
-- your name, your library and your documents are never sent.
+This needs the internet, so the first time, decker asks whether you want to allow it. If you do:
 
-**Options** turns it off again.
+- decker only looks things up when you ask, for the entries you've selected;
+- it sends the DOI or arXiv number and the word "decker" to `doi.org`, which passes the request on to the publisher's
+  registry (Crossref or DataCite);
+- it never sends your name, your library or your documents.
+
+You can turn this off again in **Options**.
 
 ## Summaries
 
-The abstract says what the authors want to tell everyone. A **summary** is what the paper is for you: what it answers,
-what to compare with, what to distrust. Click **Write summary** on an entry.
+An abstract says what the authors want everyone to know. A **summary** is what the paper means to you: what question it
+answers, what to compare it with, what you don't trust. To add one, click **Write summary** on the entry.
 
-![A summary being written](../images/library-summary.png)
+![Writing a summary](../images/library-summary.png)
 
-It is written in Markdown: `*emphasis*`, lists with `-`, formulas between `$`, and `[@key]` for another entry of the
-library, which becomes a link.
+You write it in Markdown: `*emphasis*`, lists with `-`, formulas between `$` signs. `[@key]` makes a link to another
+entry in the library.
 
-When you put the cursor on a citation in decker Write, the panel on the right shows your summary of it.
+You'll see your summary again in decker Write, in the panel on the right, whenever the cursor is on a citation of
+that paper.
 
-The summary stays in your library, in the field `comment` (JabRef shows it under Comments, Zotero imports it as a
-note). It is **not** copied to a document nor exported, unless you ask.
+Summaries are private. They stay in your library, and decker **doesn't** copy them to documents or export them unless you
+ask. They're stored in the `comment` field, which JabRef shows under Comments and Zotero imports as a note.
 
-An assistant can write a first version for you: see [With an assistant](#with-an-assistant).
+An assistant can write a first draft for you: see [With an assistant](#with-an-assistant).
 
 ## Keeping it in order
 
-- **Keywords**: **Edit keywords** lists them all, renames one everywhere, and shows those that look like the same
-  ("wave", "waves") to merge.
-- **Duplicates**: select two entries, **Merge…**, and choose field by field. The first one selected keeps its key; when an
-  open document cites the other, decker asks before merging, and can update the document.
-- **Keys**: a new entry gets its key by the pattern in **Options**: see [Keys](#keys).
-- **Files**: see [Files](#files).
+**Edit keywords** lists all your keywords. You can rename one everywhere, and decker shows you the ones that look alike,
+such as "wave" and "waves", so you can merge them.
+
+To merge **duplicates**, select both entries, click **Merge…**, and choose field by field. The entry you selected first
+keeps its key. If an open document cites the other one, decker asks before it merges and can update the document
+for you.
 
 ## Files
 
-An entry can have any number of files: the paper, its supplement, your notes, a table of data. **Attach file…**, or drop a
-file on the entry. To attach a PDF to an entry you choose, drop it on its **Files**; elsewhere a PDF finds its entry by itself.
+You can attach any number of files to an entry: the paper, its supplement, your notes, some data. Click **Attach
+file…**, or drop a file on the entry. A PDF you drop elsewhere finds its own entry; to choose the entry yourself, drop it on
+that entry's **Files**.
 
 For each file:
 
-- **Open** opens it with your program for it, and **Show in folder** shows where it is. A program, a script or an archive is only shown in its
-  folder: a library may come from someone else.
-- The pencil gives it a description, such as "Supplement".
-- The cross removes it from the entry. The file itself is never deleted.
-- **Missing** means the file is not where it was. **Locate…** says where it is now.
+- **Open** opens it in its usual program, and **Show in folder** shows you where it is. For programs, scripts and archives,
+  decker only shows the folder, because a library may come from someone else.
+- The pencil lets you add a description, such as "Supplement".
+- The cross detaches it from the entry. decker never deletes the file itself.
+- **Missing** means decker can't find the file anymore. Click **Locate…** to show where it is now.
 
-**Open link** opens the page of the entry in your browser: its address, its DOI, or its page on arXiv or HAL.
+**Open link** opens the paper's web page in your browser, from the entry's web address or DOI, or on arXiv or HAL.
 
-The files are written in the field `file`, as JabRef and Zotero do. A document never gets it.
+decker stores the file paths in the `file` field, as JabRef and Zotero do. They're never copied to a document.
 
 ### Keeping files in one folder
 
-If you keep your papers in one folder, decker can put them there. In **Options**, under **Attached files**, tick **Keep in folder**.
-Every file you drop, attach or accept from an assistant is then copied to the folder `papers` beside your library, or to one you choose, and named from
-its entry:
+decker can keep all your papers in one folder and name them for you. In **Options**, under **Attached files**, check
+**Keep in folder**. From then on, every file you drop, attach or accept from an assistant is copied to a `papers` folder next
+to your library, or to a folder you choose. Its name comes from the entry:
 
 | Pattern | Gives |
 |---|---|
@@ -143,31 +152,32 @@ its entry:
 | `[year]_[auth:ascii]_[title:snake:ascii]` | `1981_Roe_Approximate_Riemann_solvers_parameter_vectors_and_difference_schemes.pdf` |
 | `[auth] [year] - [title:truncate80]` | `Roe 1981 - Approximate Riemann solvers, parameter vectors, and difference schemes.pdf` |
 
-Between the brackets is what to take from the entry; after `:`, how to write it:
+The word in brackets says what to take from the entry. After a `:`, you say how to write it:
 
 | | |
 |---|---|
-| `:snake` | `_` between the words |
-| `:ascii` | only letters without accents and digits: "Müller" gives `Muller` |
-| `:lower`, `:upper` | small letters, capitals |
-| `:truncate40` | 40 characters at most, cut after a word |
+| `:snake` | puts `_` between words |
+| `:ascii` | keeps only digits and letters without accents: "Müller" becomes `Muller` |
+| `:lower`, `:upper` | lowercase, uppercase |
+| `:truncate40` | at most 40 characters, cut after a word |
 
-What an entry lacks is named so: `undated_anonymous_…`. **Subfolder pattern** sorts the files in folders: `[year]`, or
-`[journal]/[year]`.
+If the entry has no year or author, you get a name like `undated_anonymous_…`. To sort files into folders, set a
+**Subfolder pattern** such as `[year]` or `[journal]/[year]`.
 
-- If the name is taken by another file, the new one gets `-2`. No file is ever replaced.
-- **Copying** leaves the original where it is. **Moving** does not, and **Undo** moves it back.
-- **Undo** does not remove a copied file from the folder.
-- For files you attached before, select the entries and choose **Store in folder**.
-- When an entry is completed or its key changes, its file keeps its name. **Rename by pattern** gives it the new one.
+- decker never replaces a file. If the name is taken, the new file gets `-2` at the end.
+- **Copying** leaves the original where it is. **Moving** doesn't, but **Undo** moves it back.
+- If you undo an attachment, the copy stays in the folder.
+- To bring in files you attached earlier, select their entries and choose **Store in folder**.
+- When you complete an entry or change its key, its files keep their names. Choose **Rename by pattern** to update
+  them.
 
-This works for any `.bib` file, also the one in the folder of a document. The entries of a document kept in one file
-(`.dkw`, `.dks`) have no files: they would go to everyone you send it to.
+This works for any `.bib` file, including one in a document folder. It doesn't work for a document kept in a single file
+(`.dkw`, `.dks`), because your papers would go to everyone you send it to.
 
 ## Keys
 
-A key is made of the first author, the year and a word of the title: the paper of Roe in 1981, "Approximate Riemann
-solvers…", is `roe1981approximate`. **Options** has other patterns ready, and you can write yours:
+decker makes keys from the first author, the year and a word from the title. Roe's 1981 paper "Approximate Riemann
+solvers…" becomes `roe1981approximate`. You can choose another pattern in **Options**, or write your own:
 
 | Pattern | Gives |
 |---|---|
@@ -176,79 +186,84 @@ solvers…", is `roe1981approximate`. **Options** has other patterns ready, and 
 | `[auth][year][shorttitle]` | `Roe1981ApproximateRiemannSolvers` |
 | `[auth:lower]_[veryshorttitle:lower]_[year]` | `roe_approximate_1981` |
 
-With a title word in the pattern, two entries almost never get the same key. When they do, the entry you have keeps its
-key and the new one gets one more word of its title: `roe1981` is taken, so `roe1981riemann`. There is no `a` or `b`,
-which would mean nothing in a document that cites only one of the two; if you prefer letters, choose **Add letter** in
-**Options**. decker says which key was taken, and **Rename both** gives a title word to the other entry too, when no open
+If your pattern has a title word, two entries almost never get the same key. When it does happen, the entry you already
+have keeps its key, and the new one gets another word from its title: `roe1981` is taken, so you get `roe1981riemann`.
+decker tells you which key was taken. **Rename both** adds a title word to the older entry too, as long as no open
 document cites it.
 
-A key you have never changes by itself. To change some, select the entries and **Regenerate keys**. If one is cited in a
-document that is open, or in the one chosen under **Cited in**, decker first shows where and how many times, and you
-choose:
+decker doesn't add `a` or `b`, because those mean nothing in a document that cites only one of the two. If you like
+them better, choose **Add letter** in **Options**.
 
-- **Change all**. With **Update open documents**, the citations and the document's own entries get the new keys too, in
-  one step that you can undo there. Without it, and in a presentation, the old keys stay, and still work.
+### Changing keys
+
+Your existing keys never change by themselves. To update some, select the entries and choose **Regenerate keys**. If an
+open document cites one of them, or the document you chose under **Cited in** does, decker shows you where and how often, and
+you choose:
+
+- **Change all**. If you also check **Update open documents**, the citations and the document's own entries get the new
+  keys too, and you can undo that there in one step. If you don't, or if it's a presentation, the old keys stay and still
+  work.
 - **Change uncited only**.
 - **Cancel**.
 
-decker asks the same when you type another key over one that is cited.
+You get the same question when you edit a cited key by hand.
 
-decker cannot check documents that are closed. They have their own copy of the entries, so their citations keep working
-with the old keys.
+decker can't check closed documents, but you won't break them: they have their own copies of the entries, so their
+citations still work with the old keys.
 
 ## With a document
 
 When a document is open in decker Write or decker Stage, its name is at the top of the window.
 
-- **Cite** puts the citation where the cursor is and copies the entry into the document.
-- **Add to document** only copies it.
+- **Cite** puts a citation at the document's cursor and copies the entry into the document.
+- **Add to document** only copies the entry.
 
-The document has its own copy, so your co-authors have what they need. If it already has that key with another
-content, decker asks which to keep: the one of the document, yours, or both, yours then under a new key. What you then change in your library does not change the document.
+Because the document has its own copy, your co-authors get everything they need, and later changes in your library
+don't affect it. If the document already uses that key for something different, decker asks whether to keep the document's
+entry, yours, or both. If you keep both, yours gets a new key.
 
 ## Exporting
 
-**Export…** writes the entries selected, or listed, or all, to a new `.bib` file, or copies them. Abbreviations are
-written out, so the file stands alone. Your summaries and the paths of your files are left out unless you tick
-the box.
+**Export…** saves entries to a new `.bib` file, or copies them. You can export the selected ones, the ones in the list,
+or all of them. decker writes abbreviations out in full, so the file works by itself. It leaves out your summaries and
+file paths unless you check the box.
 
 ## What happens to your file
 
-decker changes only what you change. The rest of the file stays letter for letter: comments, `@string`, the order of
-the entries and of their fields, fields and types it does not know, line ends, even an old encoding.
+decker only touches what you change. Everything else in the file stays exactly as it was: comments, `@string` lines, the order
+of entries and fields, fields and types decker doesn't know, line endings, even an old encoding.
 
-In an entry that you edit, the fields you did not touch stay as written. In a value you change, an abbreviation or
-a `#` between two parts becomes plain text.
+If you edit an entry, the fields you didn't touch stay as they were. In a field you did change, abbreviations and parts
+joined with `#` become plain text.
 
-An entry that decker cannot read (a brace that never closes, a comment inside the entry) stays in the file as it is, but
-is not in the list: a line at the top names it.
+If decker can't read an entry, because of a missing brace or a comment inside it for example, it leaves the entry in the file
+but can't list it. A line at the top tells you which one.
 
-If another program changes the file while the window is open, the window follows. If it does so while you fill in a
-form, your form stays, and is applied to the new file.
+If another program changes the file while you have it open, the window updates. If you're filling in a form at that moment,
+you don't lose what you've typed: decker applies it to the new file.
 
 ## With an assistant
 
-A program with an AI assistant, connected to decker as explained in
-[Working with an AI assistant](../assistant.md), can read your papers and fill in your library. You accept or reject all of
-it. An example:
+If you've [connected an AI assistant](../assistant.md) to decker, it can read your papers and fill in your library. Nothing
+is saved until you accept it. For example:
 
-1. In **Options**, write your **Research profile** in a few sentences: "I model tidal bores in shallow channels. In a
-   paper I look for the friction law, the range of Froude numbers, and whether the data can be downloaded." Under
-   **Focus**, add what matters for one keyword: for `numerics`, "the order of the scheme and the test cases".
-2. **Drop the PDF** of a paper on the window. An entry appears, **Incomplete**.
-3. In the program of your assistant, choose the request **Summarize paper** of decker and give the key; or say: "Complete
-   and summarize roe2001 in my library".
+1. In **Options**, describe your work in a few sentences under **Research profile**: "I model tidal bores in shallow
+   channels. In a paper I look for the friction law, the range of Froude numbers, and whether the data can be
+   downloaded." Under **Focus**, add what matters for a particular keyword: for `numerics`, "the scheme's order and the test
+   cases".
+2. Drop a paper's PDF on the window. You get an entry marked **Incomplete**.
+3. In your assistant's program, choose decker's **Summarize paper** request and give it the key. Or ask in your own words:
+   "Complete and summarize roe2001 in my library".
 4. The entry now says **Your assistant proposes changes**. Click **Review**.
 
-   ![A proposal of an assistant](../images/library-proposal.png)
+   ![An assistant's proposal](../images/library-proposal.png)
 
-5. Each value is beside yours. Untick what you do not want, correct the summary, **Apply**. Until then
-   nothing is written.
+5. You'll see each proposed value next to yours. Uncheck the ones you don't want, correct the summary, and click **Apply**.
 
-Read the paper too: an assistant can misread a formula, or miss the point. The numbers in a summary are to be checked
-on the page it names.
+Read the paper yourself too. An assistant can misread a formula or miss the point. The summary gives page numbers, so check
+its figures there.
 
-**What leaves your computer.** decker sends nothing. The program of your assistant does: the text of the paper, your
-profile, the entries it reads and the keywords of your library go to the company that runs its model, unless the model
-runs on your computer. Do not give it a paper you review, or one your publisher or your co-authors would not want
-there.
+**What leaves your computer.** decker itself sends nothing, but your assistant's program does. The paper's text, your
+profile, the entries it reads and your library's keywords go to the company that runs the model, unless the model runs on your
+own computer. Don't give it a paper you're reviewing, or anything your publisher or co-authors wouldn't want
+shared.

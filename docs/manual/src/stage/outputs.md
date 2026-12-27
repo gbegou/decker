@@ -1,47 +1,49 @@
 # Handouts and other outputs
 
-In the File menu:
+These are in the File menu:
 
 | Export | What you get |
 |---|---|
-| **Export as PDF…** (Ctrl+Shift+E) | A PDF of the slides you choose, below. |
+| **Export as PDF…** (Ctrl+Shift+E) | A PDF, for printing, reading or presenting. |
 | **Export as PowerPoint…** | A `.pptx` you can edit, with builds and transitions. |
-| **Export slides (PNG)…**, **Export slides (SVG)…** | A folder with one picture for each slide. |
-| **Export as Typst project…** | A folder that Typst alone can typeset. |
+| **Export slides (PNG)…**, **Export slides (SVG)…** | A folder with one picture per slide. |
+| **Export as Typst project…** | A folder that Typst can typeset without decker. |
 
-The box of the PDF asks which slides:
+## PDF
+
+First, choose which slides you want:
 
 | Slides | What you get |
 |---|---|
-| **Handout** | One page for each slide, all builds shown. Slides marked "talk only" and drafts are left out. |
-| **Talk** | One page for each click. For a computer without decker. |
-| **All slides** | To read through. |
-| **Speaker notes** | Each slide of the talk with its notes under it, on A4. |
+| **Handout** | One page per slide, with all builds showing. Slides marked "Talk only" and drafts are left out. |
+| **Talk** | One page per click, for presenting on a computer without decker. |
+| **All slides** | Everything, to read through. |
+| **Speaker notes** | The slides in your talk, each with its notes underneath, on A4. |
 
-The presentation keeps your choice for the next time. The standard, the tags and the metadata are those of decker
-Write: see
-[PDF options](../write/export.md#pdf-options).
+decker remembers your choice for this presentation. The standard, the tags and the metadata work as in decker
+Write: see [PDF options](../write/export.md#pdf-options).
 
-**Anonymous file** in the PDF box also holds for PowerPoint and for slides saved as pictures: no title, author or date, and
-the pictures and videos without what the camera wrote.
+If you check **Anonymous file**, that also applies to PowerPoint and to slides you save as pictures. The files then have no
+title, author or date, and decker removes the camera data from pictures and videos.
 
-A PDF carries its fonts and looks the same everywhere. A PowerPoint file only names them: on a computer without
-Fira Sans, PowerPoint shows another font (usually Calibri or Arial), and lines may break elsewhere. Fira Sans is free, at
-[fonts.google.com](https://fonts.google.com/specimen/Fira+Sans); install it there, or choose Arial as the font of the theme
-before exporting.
+A PDF can't play videos, so it shows the poster frame instead. To give a talk with videos, use
+[decker Talk](../talk/presenting.md).
 
-In a PowerPoint file:
+## PowerPoint
 
-- citations and the list of references are written as text, by number or by author and year as in your style;
-- MP4 videos are in the file and play. PowerPoint plays no WebM: when the same video is beside it as an MP4
-  (`media/tide.mp4` for `media/tide.webm`), that one is in the file; if not, the poster frame takes its place and Problems
-  says what to do;
-- a footer that shows the section or the title of the slide is written on each slide, since PowerPoint cannot fill it in;
-- a chart, made here or imported, is a chart of PowerPoint: **Edit Data** there opens its numbers. If you wrote in its Typst source
-  more than its names, colors and numbers, or turned it, it is a picture;
-- a plot or another Typst drawing is a picture, sharp at any size. Import the file in decker and you can edit it again.
+Look through the file before you send it. In particular:
 
-Look at the file before you send it.
-
-A PDF does not play videos: it shows the poster frame. To give a talk with videos,
-use [decker Talk](../talk/presenting.md).
+- **Fonts.** A PDF contains its fonts, but a PowerPoint file only names them. On a computer without Fira Sans, PowerPoint uses
+  another font, usually Calibri or Arial, and lines may break in different places. You can install Fira Sans there for free
+  from [fonts.google.com](https://fonts.google.com/specimen/Fira+Sans), or set your theme to Arial before you
+  export.
+- **Citations** and the bibliography become ordinary text, in your citation style.
+- **Videos** play if they're MP4. PowerPoint can't play WebM, so if there's an MP4 copy next to the WebM file
+  (`media/tide.mp4` for `media/tide.webm`), decker uses that. Otherwise you get the poster frame, and **Problems** tells
+  you what to do.
+- **Footers** that show the section or the slide title become ordinary text on each slide, because PowerPoint can't
+  fill them in.
+- **Charts** are real PowerPoint charts: use **Edit Data** to change the numbers. If you've rotated a chart, or changed more
+  in its Typst source than names, colors and numbers, it becomes a picture instead.
+- **Plots** and other Typst drawings become pictures that stay sharp at any size. If you import the file into decker again, you
+  can still edit them.

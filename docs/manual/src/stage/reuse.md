@@ -1,27 +1,33 @@
 # Reusing slides
 
-**Slide, Reuse slides…** asks for a presentation (`.dks`, or a PowerPoint `.pptx`) and shows
-its slides. Click those you want.
+To bring in slides from another talk, choose **Slide, Reuse slides…** and pick a presentation (`.dks`, or a PowerPoint
+`.pptx`). decker shows its slides; click the ones you want.
 
-![Choosing slides of another talk](../images/stage-slides-from.png)
+![Choosing slides from another talk](../images/stage-slides-from.png)
 
-**Formatting** says how they come:
+Under **Formatting**, choose how they should look:
 
-- **Use current layouts**: they take the layouts of this talk that have the same names.
-- **Keep source formatting**: they keep their formatting and their own layouts.
+- **Use current layouts** gives them this talk's layouts, matched by name.
+- **Keep source formatting** leaves them as they are and brings their layouts along.
 
-The pictures, the notations and the entries they cite come too.
+Their pictures, notations and cited entries come with them.
 
 ## From PowerPoint
 
-**Import PowerPoint…**, on the start screen or in the File menu, makes a new presentation from a `.pptx`, with its
-layouts, notes, builds and transitions. A message lists what could not be imported.
+To turn a whole `.pptx` into a new presentation, choose **Import PowerPoint…** on the start screen or in the File menu.
+Layouts, notes, builds and transitions come too. decker then lists anything it couldn't import.
 
-decker does not use the fonts of your computer, so that the talk looks the same everywhere. For Calibri, Arial or another
-font it does not come with, it uses the nearest it has, and the message names it. Letters can then be wider than in PowerPoint: turn on
-**Shrink to fit** where a text runs out of its box, or [add the font](layouts.md#the-font) to the presentation.
+Check these after an import:
 
-A chart becomes a Typst element: its numbers are in a [table in the panel](elements.md#charts). SmartArt becomes a group of
-shapes, each with its text. A table keeps the colors of its style, as shades of the theme: they change when you change
-the theme. A picture behind the slides is on the [theme or the layout](layouts.md), at the back, unless the
-slide has a background of its own. Gradients and transparency stay as they are. An object of another program becomes its picture.
+- **Fonts.** So that your talk looks the same everywhere, decker doesn't use the fonts on your computer. It replaces Calibri,
+  Arial and any other font it doesn't have with the closest one it does, and tells you which. If the new letters are
+  wider and a text runs out of its box, turn on **Shrink to fit**, or [add the original font](layouts.md#changing-the-font) to the
+  presentation.
+- **Charts** become Typst elements, with their numbers in a [table in the panel](elements.md#charts).
+- **SmartArt** becomes a group of shapes, each with its text.
+- **Tables** keep the colors from their table style, as shades of the theme, so they change if you change the theme.
+- **Background pictures** go on the [theme or the layout](layouts.md), behind everything else. If a slide had its own
+  background, it keeps it.
+- **Objects from other programs** become pictures.
+
+Gradients and transparency stay as they are.

@@ -1,19 +1,18 @@
 # Python
 
-The package `decker` opens, changes and exports documents from a Python program: to put the numbers of
-a run into a paper, or to make a report each night.
+With the `decker` package, your Python programs can open, change and export documents. Use it to put your latest results in a
+paper, for example, or to write a report every night.
 
-It comes with the apps for [macros](macros.md). For your own programs, install it from the folder `kit/python` of
-the source code (it is not on PyPI yet):
+You already have it for [macros](macros.md). To use it in your own programs, install it from the source code's `kit/python`
+folder (it isn't on PyPI yet):
 
 ```text
 pip install ./kit/python
 ```
 
-It uses the `decker` program, which must be [installed](install.md).
+You also need to have [decker installed](install.md), because the package runs it.
 
-The examples below work on the sample paper of this manual, in the folder `kit/apps/manual/samples` of the source
-code. They are run by the tests of decker.
+You can try the examples below on this manual's sample paper, in the source code's `kit/apps/manual/samples` folder.
 
 ## Reading
 
@@ -28,7 +27,7 @@ with decker.open("pendulum") as doc:
         print(problem)
 ```
 
-A path can be a `.dkw` file, a folder, or its `document.md`.
+You can open a `.dkw` file, a folder, or the `document.md` inside it.
 
 ## Changing
 
@@ -48,12 +47,14 @@ with decker.open("pendulum") as doc:
     doc.export_pdf("pendulum.pdf")
 ```
 
-What is inside a `step` is one Undo in decker Write. If something in it fails, nothing of it is done.
+Everything inside a `step` counts as one change: a single Undo reverses it in decker Write, and if any part fails, none of it
+happens.
 
-Nothing is written to the document before `save()`.
+Your file only changes when you call `save()`. To write to another file or folder instead, use
+`doc.save_copy("draft-2.dkw")`.
 
-`doc.import_notations(open("macros.tex").read())` adds the `\newcommand` and `\newacronym` of a LaTeX preamble to the
-notations, and gives what it left out with the reason. `doc.save_copy("draft-2.dkw")` writes another file, or a folder.
+`doc.import_notations(open("macros.tex").read())` adds the `\newcommand` and `\newacronym` lines from a LaTeX preamble to your
+notations. It returns the ones it left out, and why.
 
 ## Numbers from your results
 
@@ -72,8 +73,8 @@ with decker.open("pendulum") as doc:
 
 ## Figures
 
-`decker.plot` makes matplotlib figures as wide as your text, with its font, so that the letters in the figure have
-the size of the text around it. It needs matplotlib: `pip install matplotlib`.
+`decker.plot` makes matplotlib figures that fit your document: they have the right width and use the text font at its real
+size. Install matplotlib first, with `pip install matplotlib`.
 
 ```python
 import decker
@@ -88,15 +89,16 @@ with decker.open("pendulum") as doc:
     doc.save()
 ```
 
-## Numbers that wait
+## Numbering on demand
 
-In a document whose [numbers wait](write/references.md#if-numbering-slows-you-down), `doc.update_numbers()` does what **F9** does.
-`doc.set_metadata(numbers_on_demand=True)` makes the choice, and `doc.settle()["old_numbers"]` says whether some are out
-of date. `doc.export_pdf` and `doc.export` update them first.
+If you've turned on [Number on demand](write/references.md#if-numbering-slows-you-down) for a document, `doc.update_numbers()`
+updates the numbers, like **F9**. You can turn it on from Python with `doc.set_metadata(numbers_on_demand=True)`, and
+`doc.settle()["old_numbers"]` tells you whether any numbers are out of date. `doc.export_pdf` and `doc.export` always
+update them first.
 
-## Captions and credits of pictures
+## Picture captions and credits
 
-What is known of a picture belongs to its file, wherever it is used:
+A picture's caption, credit and license stay with it wherever you use it:
 
 ```python
 import decker
@@ -110,13 +112,13 @@ with decker.open("pendulum") as doc:
     print(picture.file, picture.caption)
 ```
 
-`doc.picture("figures/tank.jpg")` gives one by its file. On a slide, a picture element has `element.picture`, and
-`element.credit_place` is `"under"`, `"corner"`, `"footer"` or `None`.
+To find a picture by its file, use `doc.picture("figures/tank.jpg")`. On a slide, use `element.picture`, and set
+`element.credit_place` to `"under"`, `"corner"`, `"footer"` or `None`.
 
 ## PDF options
 
-`export_pdf` takes the [options of the box](write/export.md#pdf-options), for that file only. What you leave out is
-as the document says.
+`export_pdf` takes the same [PDF options](write/export.md#pdf-options) as the export box. They only apply to that file; for
+anything you leave out, decker uses what the document says.
 
 ```python
 import decker
@@ -128,12 +130,12 @@ with decker.open("pendulum") as doc:
         print(problem)
 ```
 
-`doc.set_metadata(file={"anonymous": True})` keeps a choice in the document. Presentations have the same options.
+To save a choice in the document, use `doc.set_metadata(file={"anonymous": True})`. Presentations have the same options.
 
 ## Chapters in files
 
-In a thesis with its [chapters in files](write/chapters.md), a script can open one chapter alone. It has the numbers of the
-whole, and `save()` writes its file only.
+If your thesis has its [chapters in files](write/chapters.md), you can open a single chapter. Its sections and figures keep
+the numbers they have in the thesis, and `save()` only writes that chapter's file.
 
 ```python
 import decker
@@ -151,7 +153,7 @@ with decker.open("pendulum", chapter=names[0]) as chapter:
     chapter.save()
 ```
 
-A chapter is named by its file (`chapters/tank.md`), the name of that file (`tank`), or the label of its heading.
+You can name a chapter by its file (`chapters/tank.md`), by the file name alone (`tank`), or by its heading's label.
 
 ## Slides
 
@@ -168,6 +170,7 @@ with decker.open("pendulum-talk") as talk:
     talk.export_pdf("handout.pdf", of="handout")
 ```
 
-`talk.insert_from("old-talk.dks", [2, 5])` inserts slides of another talk, and `talk.apply_layouts("lab.dkl")` applies its layouts.
+To bring in slides from another talk, use `talk.insert_from("old-talk.dks", [2, 5])`. To apply its layouts, use
+`talk.apply_layouts("lab.dkl")`.
 
-The README of the package, `kit/python/README.md`, lists everything.
+For everything else the package can do, see its README, `kit/python/README.md`.
