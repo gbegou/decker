@@ -225,10 +225,10 @@ fn prefixed_names_are_namespaces() {
         |name: &str| files.iter().find(|(n, _)| n == name).map(|(_, t)| t.as_str()).unwrap_or_else(|| panic!("{name}"));
     assert_eq!(files[0].0, NOTATIONS_MODULE);
     assert!(get("notations.typ").contains(
-        "#import \"notations-defs.typ\": *\n#import \"notations-blq.typ\" as blq\n#import \"notations-jet.typ\" as jet"
+        "#import \"notations-one-word.typ\": *\n#import \"notations-blq.typ\" as blq\n#import \"notations-jet.typ\" as jet"
     ));
     assert!(get("notations-blq.typ").contains("blqthickness as thickness, blqre as re, blqbl as bl"));
-    let defs = get("notations-defs.typ");
+    let defs = get("notations-one-word.typ");
     assert!(defs.contains("#let blqthickness = $delta$") && defs.contains("#let blqre = (arg1) => $R_(#(arg1))$"));
     assert!(defs.contains("#let ratio = $#blqthickness / #jetthickness + blqre(x)$"), "{defs}");
 
@@ -236,6 +236,11 @@ fn prefixed_names_are_namespaces() {
     assert!(tex.contains(r"\newcommand{\blqthickness}{\ensuremath{\delta}}"), "{tex}");
     assert!(tex.contains(r"\newcommand{\ratio}{\ensuremath{{\blqthickness} / {\jetthickness} + \blqre(x)}}"));
     assert!(tex.contains(r"\DeclareAcronym{blqbl}"));
+
+    // Two prefixes that differ by capitals only are two files, on every system.
+    let alike = NotationSet::from_toml("[notations.re.xx]\nsymbol = 'x'\n[notations.Re.yy]\nsymbol = 'y'\n").unwrap();
+    let names: Vec<String> = alike.to_typst_files("").into_iter().map(|(name, _)| name.to_lowercase()).collect();
+    assert_eq!(names.iter().collect::<std::collections::BTreeSet<_>>().len(), 4, "{names:?}");
 
     // Without prefixes: one file, as before.
     assert_eq!(NotationSet::from_toml("[notations.speed]\nsymbol = 'u'\n").unwrap().to_typst_files("").len(), 1);

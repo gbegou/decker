@@ -99,8 +99,12 @@ pub(crate) fn can_be_cut(document: &Document, options: &Options) -> bool {
     let raw = document.blocks().iter().any(|block| matches!(&block.kind, BlockKind::Raw(raw) if reaches(&raw.typst)));
     // What a function of a module does to the pages is done where it is called.
     let modules = [&options.definitions, &options.notations];
-    let counts =
-        modules.into_iter().flatten().any(|text| ["counter(page)", ASKS].iter().any(|word| text.contains(word)));
+    let notation_files = options.notation_files.iter().map(|(_, text)| text);
+    let counts = modules
+        .into_iter()
+        .flatten()
+        .chain(notation_files)
+        .any(|text| ["counter(page)", ASKS].iter().any(|word| text.contains(word)));
     options.template.is_none() && !raw && !counts
 }
 

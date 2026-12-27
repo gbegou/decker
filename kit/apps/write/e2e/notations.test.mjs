@@ -71,6 +71,32 @@ test("a notation is added, used in a formula, renamed everywhere, and the rename
   await page.close();
 });
 
+test("a notation with a prefix, made and inserted in the panel, is printed", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  const panel = page.getByRole("region", { name: "Notations" });
+  const before = await glyphs(page);
+  await menu(page, "View", "toggleNotations");
+  await panel.getByRole("button", { name: "New notation" }).click();
+  const form = panel.getByRole("form", { name: "New notation" });
+  await form.getByLabel("Name", { exact: true }).fill("layer.thickness");
+  await form.getByLabel("Typst symbol").fill("delta");
+  await form.getByLabel("LaTeX symbol").fill("\\delta");
+  await form.getByRole("button", { name: "Save" }).click();
+  const entry = panel.getByRole("article", { name: "layer.thickness" });
+  await entry.waitFor();
+  await until(async () => (await read(folder, "notations.toml")).includes("[notations.layer.thickness]"), "the notation in the file");
+
+  await atEndOfSecondParagraph(page);
+  await entry.getByRole("button", { name: "Insert" }).click();
+  await until(async () => (await entry.innerText()).includes("1 use"), "the use to be counted");
+  // One sign more, the symbol. A name that Typst refuses is printed letter by letter instead.
+  await until(async () => (await glyphs(page)) > before, "the formula on the page");
+  assert.equal(await glyphs(page), before + 1);
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\$layer\.thickness\$/);
+  await page.close();
+});
+
 test("the macros of a LaTeX preamble are reviewed and the chosen ones are added", async () => {
   const kept = "# my notations\nversion = 1\nlanguages = [\"en\"]\n\n[notations.pressure]\nsymbol = 'p'\n";
   const { page, folder } = await rig.open(`# Method\n\nText.\n`, { "notations.toml": kept });

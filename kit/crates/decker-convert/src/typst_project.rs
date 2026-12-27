@@ -97,6 +97,7 @@ fn write(
     written.extend(templates.iter().map(|(name, text)| ((*name).to_string(), text.as_bytes().to_vec())));
     if let (Some(notations), false) = (&options.notations, without_notations) {
         written.push((NOTATIONS_MODULE.to_string(), notations.clone().into_bytes()));
+        written.extend(options.notation_files.iter().map(|(name, text)| (name.clone(), text.clone().into_bytes())));
     }
     let refused = |name: &str| file_problems.iter().any(|problem| problem.file == name);
     if let Some(definitions) = options.definitions.as_ref().filter(|_| !refused(DEFINITIONS_FILE)) {
@@ -187,6 +188,37 @@ mod tests {
         let (written, _) = crate::latex::export(&document, None, &from, &place.path().join("tex")).expect("exported");
         let codes: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
         assert_eq!(codes.iter().filter(|code| **code == "latex.definitions").count(), 1, "{codes:?}");
+    }
+
+    #[test]
+    fn a_notation_with_a_prefix_is_in_every_export() {
+        let place = tempfile::tempdir().expect("a folder");
+        let set = decker_science::NotationSet::from_toml(
+            "[notations.blq.thickness]\nsymbol = 'delta'\n[notations.blq.re]\nsymbol = 'R_(#1)'\narguments = 1\n",
+        )
+        .expect("a valid set");
+        let text = "Deep $blq.thickness + blq.re(x)$.\n";
+        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+        let (engine, to) = (Engine::new(), place.path().join("typst"));
+        let options = Options::default().with_notations(&set, "en");
+        let (files, _) = export(&engine, &document, &Files::none(), &options, &to).expect("exported");
+        let modules = ["notations.typ", "notations-one-word.typ", "notations-blq.typ"];
+        assert_eq!(files, [&["main.typ", "decker.typ"], &modules[..]].concat());
+        let main = std::fs::read_to_string(to.join("main.typ")).expect("read");
+        assert!(main.contains("$blq.thickness + blq.re(x)$"), "{main}");
+        engine.compile(&main, &Files::folder(&to)).expect("typeset from the export alone");
+
+        let (written, _) =
+            crate::latex::export(&document, Some(&set), place.path(), &place.path().join("tex")).expect("exported");
+        assert!(written.tex.contains(r"\blqthickness") && written.tex.contains(r"\blqre{x}"), "{}", written.tex);
+        let markdown = crate::pandoc::write(&document, Some(&set)).markdown;
+        assert!(markdown.contains(r"\newcommand{\blqthickness}") && markdown.contains(r"\blqre{x}"), "{markdown}");
+        let word = crate::docx::write(&document, Some(&set), place.path()).expect("written");
+        let body = crate::docx::tests::part(&crate::docx::tests::parts(&word.bytes), "word/document.xml");
+        assert!(body.contains('δ') && body.contains("<m:sSub>") && !body.contains("blq"), "{body}");
+        for diagnostics in [&written.diagnostics, &word.diagnostics] {
+            assert!(diagnostics.iter().all(|one| one.severity != decker_doc::Severity::Error), "{diagnostics:?}");
+        }
     }
 
     #[test]

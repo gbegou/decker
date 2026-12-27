@@ -6,6 +6,15 @@ symbol = 'u'
 description = 'Velocity'
 units = 'm/s'
 
+[notations.layer.thickness]
+symbol = 'delta'
+description = 'Thickness of the layer'
+
+[notations.layer.reynolds]
+symbol = 'R_(#1)'
+arguments = 1
+description = 'Reynolds number of the layer'
+
 [acronyms.cfd]
 short = 'CFD'
 long = 'computational fluid dynamics'

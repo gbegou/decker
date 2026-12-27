@@ -1,2 +1,2 @@
 // The notations of prefix jet.
-#import "notations-defs.typ": jetthickness as thickness
+#import "notations-one-word.typ": jetthickness as thickness

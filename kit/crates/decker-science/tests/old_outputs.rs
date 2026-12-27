@@ -9,7 +9,9 @@
 //! One change was made on purpose: the Typst modules (`*.typ`) now let a symbol or an
 //! acronym that differs between languages follow the language of the passage where it is
 //! printed (`notation-in-language`), so they were written again by
-//! `regenerate_the_typst_goldens`. The LaTeX and TOML files are still the first decker's.
+//! `regenerate_the_typst_goldens`. The module of all definitions is also named
+//! `notations-one-word.typ` where it was `notations-defs.typ`, a name a prefix could take. The
+//! LaTeX and TOML files are still the first decker's.
 
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -63,7 +65,7 @@ fn the_typst_files_of_prefixed_names_are_those_the_old_code_wrote() {
     let files = read(PREFIXED).to_typst_files("");
     let expected = [
         ("notations.typ", include_str!("golden/prefixed.notations.typ")),
-        ("notations-defs.typ", include_str!("golden/prefixed.notations-defs.typ")),
+        ("notations-one-word.typ", include_str!("golden/prefixed.notations-one-word.typ")),
         ("notations-blq.typ", include_str!("golden/prefixed.notations-blq.typ")),
         ("notations-jet.typ", include_str!("golden/prefixed.notations-jet.typ")),
     ];

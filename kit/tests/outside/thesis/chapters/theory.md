@@ -8,6 +8,7 @@ $$ c = sqrt(g h) $$ {#eq:speed}
 
 ::: {#thm:speed .theorem name="Lagrange"}
 Long waves travel at $sqrt(g h)$.
+Their layer is $layer.thickness$ thick, at $layer.reynolds(x)$.
 :::
 
 ```python

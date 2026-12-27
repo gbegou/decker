@@ -35,4 +35,7 @@ test("the name before the caret of a formula is what a notation can complete", (
   expect(nameBefore("x", 1)).toBe("");
   expect(nameBefore("a_re2", 5)).toBe("re2");
   expect(nameBefore("alpha + ", 8)).toBe("");
+  expect(nameBefore("2 blq.th", 8)).toBe("blq.th");
+  expect(nameBefore("2 blq.", 6)).toBe("blq.");
+  expect(nameBefore("2.5", 3)).toBe("");
 });

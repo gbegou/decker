@@ -47,9 +47,11 @@ export function nextChoice(chosen: number, key: "ArrowUp" | "ArrowDown", count: 
 
 /**
  * The name being typed just before the caret in a formula: letters and digits, starting
- * with a letter; empty when there is none, or only one letter (every letter is a symbol).
+ * with a letter, after one prefix and its dot if there is one (`blq.th`); empty when there
+ * is none, or only one letter (every letter is a symbol). The dot is of the name, since the
+ * offer that takes its place has the prefix too.
  */
 export function nameBefore(source: string, caret: number): string {
-  const name = /\p{L}[\p{L}\p{N}]*$/u.exec(source.slice(0, caret))?.[0] ?? "";
+  const name = /\p{L}[\p{L}\p{N}]*(?:\.[\p{L}\p{N}]*)?$/u.exec(source.slice(0, caret))?.[0] ?? "";
   return name.length > 1 ? name : "";
 }

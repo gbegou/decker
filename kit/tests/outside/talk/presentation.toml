@@ -150,7 +150,7 @@ rect = [660.0, 129.6, 260.0, 200.0]
 type = "formula"
 alt = "The <depth> & the width"
 rect = [660.0, 360.0, 260.0, 100.0]
-source = "F = G (m_1 m_2) / r^2"
+source = "layer.reynolds(x) = (m_1 m_2) / layer.thickness^2"
 
 [[slides.elements.steps]]
 opacity = 0.0

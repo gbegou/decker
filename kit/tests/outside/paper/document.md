@@ -86,7 +86,7 @@ Des mots [en français : « oui »]{lang="fr"}, 日本語, العربية, emoji
 
 $$ c = sqrt(g h) $$ {#eq:speed}
 
-$$ a + b $$ {.unnumbered}
+$$ layer.thickness + layer.reynolds(x) $$ {.unnumbered}
 
 $$ mat(a, b; c, d) vec(x, y) = cases(1 "if" x > 0, 0 "otherwise") $$ {#eq:mat}
 

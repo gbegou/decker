@@ -15,6 +15,7 @@ use crate::{Options, DEFINITIONS_FILE, MAIN_FILE, TEMPLATE_FILE};
 /// The names, without their ending, no chapter can have: those of the other files of the export.
 pub(crate) fn own_names(options: &Options) -> Vec<&str> {
     let mut names = vec![MAIN_FILE, TEMPLATE_FILE, NOTATIONS_MODULE, DEFINITIONS_FILE];
+    names.extend(options.notation_files.iter().map(|(name, _)| name.as_str()));
     names.extend(options.template.as_ref().map(|template| template.file.as_str()));
     names.into_iter().map(|name| name.strip_suffix(".typ").unwrap_or(name)).collect()
 }

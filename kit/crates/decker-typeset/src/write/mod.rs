@@ -99,10 +99,13 @@ pub struct Options {
     pub authors: Arc<BTreeMap<String, BibEntry>>,
     /// The acronyms that can be used, by key.
     pub acronyms: BTreeMap<String, AcronymForms>,
-    /// The Typst module of the document's notations (what
-    /// `decker_science::NotationSet::to_typst` writes): formulas can then use their
+    /// The Typst module of the document's notations (the first file of
+    /// `decker_science::NotationSet::to_typst_files`): formulas can then use their
     /// names. `None` for a document without notations.
     pub notations: Option<String>,
+    /// The files that module imports, by name: the definitions and a module for each prefix, when
+    /// some names have one (`blq.thickness`). They count only when `notations` is there.
+    pub notation_files: Vec<(String, String)>,
     /// The text of the file of Typst definitions of the document ([`DEFINITIONS_FILE`]):
     /// its functions and `#let`s are usable in formulas and Typst blocks, and a function
     /// named like a paragraph style or a character style is that style. `None` for a
@@ -180,7 +183,10 @@ impl Options {
                 .collect();
             self.acronyms.insert(acronym.name.clone(), AcronymForms { short, long, languages });
         }
-        self.notations = Some(set.to_typst(language));
+        // The first file is the module the source imports; there is always one.
+        let mut files = set.to_typst_files(language).into_iter();
+        self.notations = files.next().map(|(_, text)| text);
+        self.notation_files = files.collect();
         self
     }
 
@@ -423,6 +429,7 @@ pub(crate) fn modules(options: &Options) -> Vec<(&str, &str)> {
     let mut found = Vec::new();
     if let Some(text) = &options.notations {
         found.push((NOTATIONS_MODULE, text.as_str()));
+        found.extend(options.notation_files.iter().map(|(name, text)| (name.as_str(), text.as_str())));
     }
     if let Some(text) = &options.definitions {
         found.push((DEFINITIONS_FILE, text.as_str()));

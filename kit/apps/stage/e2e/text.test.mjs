@@ -60,6 +60,29 @@ test("a formula is put in a text of a slide and written in its panel", async () 
   await page.close();
 });
 
+test("a notation with a prefix is completed after its dot and printed on the slide", async () => {
+  // The notations are read when the presentation opens: they are there before the page.
+  const { page, folder } = await rig.open();
+  await page.close();
+  const notations = join(folder, "notations.toml");
+  await writeFile(notations, `${await readFile(notations, "utf8")}\n[notations.layer.thickness]\nsymbol = 'delta'\n`);
+  const again = await rig.openAt(folder);
+  await typeOnSecond(again);
+  await again.keyboard.type(" Here ");
+  await again.keyboard.press("Control+m");
+  const field = again.getByLabel("Typst math");
+  await until(async () => await field.evaluate((one) => one === document.activeElement).catch(() => false), "the field of the formula");
+  await again.keyboard.type("layer.th");
+  await again.getByRole("listbox", { name: "Notations" }).getByRole("option").first().waitFor();
+  await again.keyboard.press("Tab");
+  assert.equal(await field.inputValue(), "layer.thickness");
+  await again.keyboard.press("Enter");
+  assert.match(await saved(again, join(folder, "presentation.toml")), /Here \$layer\.thickness\$/);
+  // The problems open by themselves when Typst refuses a formula.
+  assert.equal(await again.locator(".problems .error, [data-problem=Error]").count(), 0, "the formula is typeset");
+  await again.close();
+});
+
 test("an at sign in a text of a slide offers entries and acronyms", async () => {
   const { page, file } = await typingIn();
   await page.keyboard.type(" @knu");
