@@ -105,16 +105,7 @@ const NOT_READ_FOR_OF = {
 
 /** Pages still to be rewritten. Take a page off once it is done; the list goes when it is empty. */
 const NOT_REWRITTEN = [
-  "write/review.md",
-  "write/chapters.md",
   "write/layout.md",
-  "write/export.md",
-  "write/import.md",
-  "write/typst.md",
-  "stage/slides.md",
-  "stage/elements.md",
-  "stage/arranging.md",
-  "stage/builds.md",
   "stage/layouts.md",
   "stage/reuse.md",
   "stage/outputs.md",

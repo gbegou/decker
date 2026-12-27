@@ -1,36 +1,38 @@
 # Builds
 
-A build is what happens on a slide when you click: something appears, moves, changes.
+A build is something that happens on a slide when you click: an element appears, moves or changes.
 
 ![A slide with two builds](../images/stage-builds.png)
 
 ## Making one
 
-Select an element, or several that come together, and choose **Arrange, Appear on next click** (Ctrl+Shift+A).
-The panel has the rest, under **Builds**:
+To make something appear, select it and choose **Arrange, Appear on next click** (Ctrl+Shift+A). If you select several
+elements, they appear together.
 
-- **Appear on next click**, **Disappear**, **Move**, **Rotate**, **Change text color** each add a click.
-- For a text, the list **Reveal** can be **By paragraph**; for a table, one row or one column.
+You'll find more under **Builds** in the panel:
 
-The builds of the element are listed there. Click one to change when it happens (on a click, with the one
-before, or after it), how long it takes, and its easing. **Remove** takes it away.
+- **Appear on next click**, **Disappear**, **Move**, **Rotate** and **Change text color** each add a click.
+- For text, set **Reveal** to **By paragraph** to show it a paragraph at a time. Tables can appear by row or by column.
 
-## Seeing them
+The panel also lists the element's builds. Click one to change its timing (on a click, with the previous
+build or after it), its duration and its easing. **Remove** deletes it.
 
-Under the slide, a bar shows the clicks: **All**, then 0, 1, 2… Choose a number to see the slide as it
-is after that click. **▶** beside a click in the panel plays it.
-**View, Show next click** (Ctrl+Shift+Page Down) goes from click to click and plays each.
+**To move something across the slide**, choose a click in the bar under the slide, then drag the element to where you want it to
+be after that click. If you drag it while **All** is chosen, you change where it starts instead.
 
-**To make something move**: choose the click in the bar and drag the element. Where you drop it is where it
-goes at that click. With **All** chosen, dragging changes where it is from the start.
+## Trying them out
 
-Slides with builds have a star in the strip.
+The bar under the slide shows your clicks: **All**, then 0, 1, 2… Choose a number to see the slide after that
+click. To play one click, press the **▶** next to it in the panel, or go through them one by one with **View, Show next
+click** (Ctrl+Shift+Page Down).
 
-## From slide to slide
+In the strip, slides with builds have a star.
 
-**Transition**, in the panel of a slide: none, **Fade** or **Push**, with a time in seconds.
+## Transitions between slides
 
-## In print
+In the slide's panel, set the **Transition** to **Fade** or **Push** and choose how many seconds it takes.
 
-The handout has one page for each slide, with everything on it. **File, Export as PDF…**, Slides: Talk, has one page for
-each click, for a computer where decker is not installed. See [Outputs](outputs.md).
+## In a PDF
+
+The handout has one page per slide, with everything showing. If you need to present on a computer without decker, choose
+**File, Export as PDF…** and set **Slides** to **Talk**: you get one page per click. See [Outputs](outputs.md).

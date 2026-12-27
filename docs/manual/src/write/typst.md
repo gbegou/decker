@@ -1,47 +1,49 @@
 # Typst inside decker
 
-You never need Typst to use decker, apart from formulas. If you know it, or want something decker has no
-button for, here is how far you can go.
+Apart from formulas, you never need to know Typst to use decker. If you do know it, or you want something
+decker has no button for, here's what you can do.
 
-## A piece of Typst in the text
+## Typst code in your text
 
-**Insert, Raw Typst** puts a block that is printed as Typst says. Write it in the panel. For example, a gray
-box:
+Choose **Insert, Raw Typst** and type your code in the panel. decker runs it and prints the result on the page. For
+example, this makes a gray box:
 
 ```typst
 #rect(fill: luma(230), inset: 8pt)[A box made by *Typst*.]
 ```
 
-In the second field you can write what the LaTeX export puts there instead; empty, it is left out.
+The second field is for LaTeX code to use instead when you export to LaTeX. If you leave it empty, the
+LaTeX export leaves the block out.
 
-The drawing packages CeTZ and cetz-plot come with decker and work without a network.
+You can use the CeTZ and cetz-plot drawing packages, which come with decker and work offline.
 
 ## Your own definitions
 
-Put a file `definitions.typ` in the [folder of the document](../files.md) with `#let` definitions: formulas
-and raw blocks can use them, and a function of that file can be applied to words with **Format, Character
-style…**. With a `.dkw` file, use **File, Save as folder…** first.
+If you use the same code often, put it in a file called `definitions.typ` in the [document folder](../files.md), as `#let`
+definitions. You can then use them in formulas and in raw Typst. You can also apply your own functions to selected text
+with **Format, Character style…**.
+
+If your document is a `.dkw` file, choose **File, Save as folder…** first.
 
 ## The source
 
-**View, Source** (Ctrl+Alt+S) shows the text of the document beside the pages. It is Markdown, with a header
-for the title, the authors and the layout. Both sides can be edited, and each follows the other.
+**View, Source** (Ctrl+Alt+S) shows your document's text next to the pages. It's Markdown, with a header for the title,
+the authors and the layout. You can edit either side, and the other one follows. This is also how you do
+things decker has no button for yet: [Writing in the source](../source.md) shows what to type.
 
 ![The source beside the pages](../images/write-source.png)
 
-This is where to do what has no button yet.
+decker marks the paragraph, equation or figure the cursor is in. Click in the source and the pages move to that
+place. To go the other way, right-click on a page and choose **Show in source**.
 
-The text of the paragraph, equation or figure with the cursor is marked. A click in the text takes the pages there.
-**Show in source**, in the menu of the right mouse button on a page, opens the panel at that place.
+To see what your document looks like in other formats, click **Typst** or **LaTeX** at the top of the panel. They show
+what [the Typst export](export.md#typst-projects) and [the LaTeX export](export.md) would contain, updated a moment after
+each change. You can't edit these two, but **Copy** copies the whole text.
 
-**Typst** and **LaTeX**, at the top of the panel, show what [the Typst export](export.md#typst-projects) and
-[the LaTeX export](export.md) write, a moment after each change. They follow the cursor in the same way. They can
-be read but not edited: decker writes them from the document. **Copy** copies the whole text.
-
-![The Typst of the document, at the equation with the cursor](../images/write-source-typst.png)
+![The document in Typst, at the equation with the cursor](../images/write-source-typst.png)
 
 ## A project in Typst
 
-decker Write also opens a `.typ` file, or a folder with a `main.typ`. You then edit the source, with the pages
-beside it. The menus are short, since the text is no decker document; to make it one,
-[import it](import.md).
+decker Write can also open a `.typ` file, or a folder with a `main.typ`. You edit the code with the pages next to
+it. Most menu commands need a decker document, so the menus are short here. To turn your project into a decker
+document, [import it](import.md).
