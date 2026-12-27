@@ -20,6 +20,10 @@ const LETTERS: (f64, f64) = (0.1, 4_000.0);
 const FAR: f64 = 1e6;
 /// The width of a line, in points.
 const LINE: (f64, f64) = (0.0, 1_000.0);
+/// The space above or under a paragraph, in points.
+const SPACE: (f64, f64) = (0.0, 1_000.0);
+/// How far lines are from one another, 1 for the usual distance.
+const LINES: (f64, f64) = (0.1, 10.0);
 /// A time, in seconds.
 const TIME: (f64, f64) = (0.0, 3_600.0);
 /// The last click a slide may have: each is a page of the talk.
@@ -125,6 +129,9 @@ impl Limits {
     pub(super) fn placeholder(&mut self, record: &mut PlaceholderRecord) {
         self.rect(&mut record.rect, "rectangle of a placeholder");
         self.optional(&mut record.size, LETTERS, "text size of a placeholder");
+        self.optional(&mut record.space_before, SPACE, "space before the paragraphs of a placeholder");
+        self.optional(&mut record.space_after, SPACE, "space after the paragraphs of a placeholder");
+        self.optional(&mut record.line_spacing, LINES, "line spacing of a placeholder");
         for LevelRecord { size, .. } in &mut record.levels {
             self.optional(size, LETTERS, "text size of a list level");
         }
@@ -191,6 +198,9 @@ impl Limits {
         }
         for paragraph in &mut record.paragraphs {
             self.optional(&mut paragraph.size, LETTERS, "text size of a paragraph");
+            self.optional(&mut paragraph.space_before, SPACE, "space before a paragraph");
+            self.optional(&mut paragraph.space_after, SPACE, "space after a paragraph");
+            self.optional(&mut paragraph.line_spacing, LINES, "line spacing of a paragraph");
         }
         self.path(&mut record.path);
         record.steps.iter_mut().for_each(|step| self.step(step));

@@ -85,7 +85,7 @@ fn node(node: NodeRecord) -> PathNode {
 fn stroke(record: Option<StrokeRecord>) -> Result<Option<Stroke>, FormatError> {
     let Some(record) = record else { return Ok(None) };
     let color = Paint::parse(&record.color).ok_or(FormatError::Color(record.color))?;
-    Ok(Some(Stroke { color, width: record.width }))
+    Ok(Some(Stroke { color, width: record.width, dash: record.dash }))
 }
 
 /// An author from what is written.
@@ -130,6 +130,9 @@ fn placeholder(record: PlaceholderRecord) -> Result<Placeholder, FormatError> {
         align: record.align,
         bullets: record.bullets,
         vertical: record.vertical,
+        space_before: record.space_before,
+        space_after: record.space_after,
+        line_spacing: record.line_spacing,
         mark: record.mark,
         levels: record.levels.into_iter().map(level).collect::<Result<_, _>>()?,
     };
@@ -224,6 +227,7 @@ impl<'a> Reader<'a> {
             citation_style: record.citation_style,
             pdf_standard: record.pdf_standard,
             pdf_slides: SlidesPdf::of_word(&record.pdf_slides),
+            slide_numbers: record.slide_numbers,
         };
         for theme in record.themes {
             let theme = self.theme(theme)?;
@@ -373,6 +377,9 @@ impl<'a> Reader<'a> {
             rtl: paragraph.rtl,
             size: paragraph.size,
             font: paragraph.font,
+            space_before: paragraph.space_before,
+            space_after: paragraph.space_after,
+            line_spacing: paragraph.line_spacing,
         };
         let paragraphs = std::mem::take(&mut record.paragraphs).into_iter().map(paragraph).collect();
         TextBody { paragraphs, align: record.vertical, shrink: record.shrink }

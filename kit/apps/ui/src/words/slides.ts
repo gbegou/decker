@@ -97,7 +97,7 @@ export const slides = {
   "picker.none": command("Select none"),
   "picker.formatting": label("Formatting"),
   "picker.ours": option("Use current layouts"),
-  "picker.oursHint": hint("The slides take this presentation's layouts, matched by name."),
+  "picker.oursHint": hint("The slides take this presentation's layouts, matched by name. A slide with no match keeps its own."),
   "picker.theirs": option("Keep source formatting"),
   "picker.theirsHint": hint("decker adds the slides' own layouts and themes to this presentation."),
   "picker.cancel": command("Cancel"),
@@ -106,6 +106,7 @@ export const slides = {
   "reuse.missing": status("Not found in the other presentation: {names}"),
   "reuse.notations": status("Defined differently here, your notations kept: {names}"),
   "reuse.definitions": status("Typst definitions used on these slides, missing here: {names}"),
+  "reuse.kept": status("{count} {count|slide|slides} kept the source formatting, no layout here is named {names}"),
   // Files of layouts, layouts and themes.
   "stage.newFromLayouts": command("New from layouts…"),
   "newFromLayouts": command("New from layouts…"),

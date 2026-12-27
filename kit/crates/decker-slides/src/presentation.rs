@@ -18,6 +18,7 @@ use crate::geometry::{Rect, Size};
 use crate::review::Review;
 use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
+use crate::visibility::SlideNumbers;
 
 /// What applies to the whole presentation, apart from its title block.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -36,6 +37,9 @@ pub struct Settings {
     /// The slides its PDF was last made of: they are proposed for the next one.
     #[serde(default)]
     pub pdf_slides: SlidesPdf,
+    /// Whether the handout has the numbers of the talk.
+    #[serde(default)]
+    pub slide_numbers: SlideNumbers,
 }
 
 /// Which PDF of a presentation is made.
@@ -190,6 +194,13 @@ impl Presentation {
     /// A theme by its name.
     pub fn theme(&self, name: &str) -> Option<&Theme> {
         self.themes.iter().find(|theme| theme.name == name)
+    }
+
+    /// The layout here, else the theme, that has a name, whatever its capitals: how slides brought from
+    /// another presentation find ours.
+    pub fn own_name(&self, name: &str) -> Option<String> {
+        let mut own = self.layouts.iter().map(|one| &one.name).chain(self.themes.iter().map(|one| &one.name));
+        own.find(|own| own.to_lowercase() == name.to_lowercase()).cloned()
     }
 
     /// The layout a slide uses, put together with its theme (see [`Layout::resolved`]);

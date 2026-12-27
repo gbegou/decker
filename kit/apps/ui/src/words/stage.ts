@@ -209,6 +209,7 @@ export const stage = {
   "slideStatus.shown": status("Slide {number} of {count}"),
   "slideStatus.shownBoth": status("Slide {number} (handout {handout}) of {count}"),
   "slideStatus.shownHandout": status("Handout slide {number} of {count}"),
+  "slideStatus.shownBetween": status("Handout slide {number}"),
   "slideStatus.shownDraft": status("Draft slide"),
   "slideShape.rectangle": option("Rectangle"),
   "slideShape.ellipse": option("Ellipse"),

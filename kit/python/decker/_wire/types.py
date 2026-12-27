@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "6366efabb078f8ee"
+SCHEMA_FINGERPRINT = "4e11659138d21fcd"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1865,6 +1865,8 @@ class Caret(t.TypedDict):
 
 class Carried(t.TypedDict):
     definitions: t.List[str]
+    kept: int
+    layouts: t.List[str]
     missing: t.List[str]
     notations: t.List[str]
 
@@ -2482,6 +2484,9 @@ class Crop(t.TypedDict):
     left: float
     right: float
     top: float
+
+
+Dash = t.Literal["solid", "dashed", "dotted", "dash-dotted"]
 
 
 Decision = t.Literal["Accept", "Reject"]
@@ -4871,6 +4876,21 @@ class ParagraphChange_Direction(t.TypedDict):
     value: t.Optional[bool]
 
 
+class ParagraphChange_SpaceBefore(t.TypedDict):
+    type: t.Literal["SpaceBefore"]
+    value: t.Optional[float]
+
+
+class ParagraphChange_SpaceAfter(t.TypedDict):
+    type: t.Literal["SpaceAfter"]
+    value: t.Optional[float]
+
+
+class ParagraphChange_LineSpacing(t.TypedDict):
+    type: t.Literal["LineSpacing"]
+    value: t.Optional[float]
+
+
 class ParagraphChange_Size(t.TypedDict):
     type: t.Literal["Size"]
     value: t.Optional[float]
@@ -4881,7 +4901,7 @@ class ParagraphChange_Font(t.TypedDict):
     value: t.Optional[str]
 
 
-ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Numbers", "ParagraphChange_Start", "ParagraphChange_Mark", "ParagraphChange_Direction", "ParagraphChange_Size", "ParagraphChange_Font"]
+ParagraphChange = t.Union["ParagraphChange_Align", "ParagraphChange_Bullet", "ParagraphChange_Numbers", "ParagraphChange_Start", "ParagraphChange_Mark", "ParagraphChange_Direction", "ParagraphChange_SpaceBefore", "ParagraphChange_SpaceAfter", "ParagraphChange_LineSpacing", "ParagraphChange_Size", "ParagraphChange_Font"]
 
 
 class Part_Body(t.TypedDict):
@@ -5097,8 +5117,11 @@ class _PlaceholderStyle_Optional(t.TypedDict, total=False):
     color: t.Optional["Paint"]
     font: t.Optional[str]
     levels: t.List["LevelStyle"]
+    line_spacing: t.Optional[float]
     mark: t.Optional[str]
     size: t.Optional[float]
+    space_after: t.Optional[float]
+    space_before: t.Optional[float]
     vertical: t.Optional["VerticalAlign"]
 
 
@@ -5967,6 +5990,7 @@ SessionId = int
 class _Settings_Optional(t.TypedDict, total=False):
     pdf_slides: "SlidesPdf"
     pdf_standard: str
+    slide_numbers: "SlideNumbers"
 
 
 class Settings(_Settings_Optional):
@@ -6748,6 +6772,9 @@ class SlideMisspelt(t.TypedDict):
     start: int
 
 
+SlideNumbers = t.Literal["talk", "each"]
+
+
 class SlidePage(t.TypedDict):
     page: "PageView"
     slide: "SlideId"
@@ -6757,10 +6784,13 @@ class _SlideParagraph_Optional(t.TypedDict, total=False):
     align: t.Optional["Align"]
     bullet: t.Optional[int]
     font: t.Optional[str]
+    line_spacing: t.Optional[float]
     mark: t.Optional[str]
     numbers: t.Optional[str]
     rtl: t.Optional[bool]
     size: t.Optional[float]
+    space_after: t.Optional[float]
+    space_before: t.Optional[float]
     start: t.Optional[int]
 
 
@@ -6992,7 +7022,11 @@ class Step(t.TypedDict):
     trigger: "Trigger"
 
 
-class Stroke(t.TypedDict):
+class _Stroke_Optional(t.TypedDict, total=False):
+    dash: "Dash"
+
+
+class Stroke(_Stroke_Optional):
     color: "Paint"
     width: float
 

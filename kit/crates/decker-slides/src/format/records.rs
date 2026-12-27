@@ -28,7 +28,9 @@ use crate::kinds::Play;
 use crate::reveal::{Reveal, RevealBy};
 use crate::shape::{Arrowheads, ShapeKind};
 use crate::slide::Effect;
+use crate::style::Dash;
 use crate::text::VerticalAlign;
+use crate::visibility::SlideNumbers;
 use crate::visibility::Visibility;
 
 /// Whether a value is the default of its type: what is not written.
@@ -91,6 +93,9 @@ pub(super) struct FileRecord {
     /// The slides its PDF is made of: `talk`, `everything`, `notes`; nothing for the handout.
     #[serde(skip_serializing_if = "is_default")]
     pub pdf_slides: String,
+    /// How the slides are numbered: `each` when the handout counts its own; nothing for the numbers of the talk.
+    #[serde(skip_serializing_if = "is_default")]
+    pub slide_numbers: SlideNumbers,
     /// The metadata of its PDFs; what is left out is as the title block.
     #[serde(skip_serializing_if = "is_default")]
     pub file: FileMetadataEntry,
@@ -191,6 +196,15 @@ pub(super) struct PlaceholderRecord {
     /// Where its text sits.
     #[serde(skip_serializing_if = "is_default")]
     pub vertical: Option<VerticalAlign>,
+    /// The space above each paragraph, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_before: Option<f64>,
+    /// The space under each paragraph, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_after: Option<f64>,
+    /// How far its lines are from one another, 1 for the usual distance.
+    #[serde(skip_serializing_if = "is_default")]
+    pub line_spacing: Option<f64>,
     /// The sign before a point of the first level.
     #[serde(skip_serializing_if = "is_default")]
     pub mark: Option<String>,
@@ -366,6 +380,15 @@ pub(super) struct ParagraphRecord {
     /// Whether it is written from right to left.
     #[serde(skip_serializing_if = "is_default")]
     pub rtl: Option<bool>,
+    /// The space above it, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_before: Option<f64>,
+    /// The space under it, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_after: Option<f64>,
+    /// How far its lines are from one another, 1 for the usual distance.
+    #[serde(skip_serializing_if = "is_default")]
+    pub line_spacing: Option<f64>,
     /// Its size.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,
@@ -382,6 +405,9 @@ pub(super) struct StrokeRecord {
     pub color: String,
     /// Its width.
     pub width: f64,
+    /// Whether it is dashed or dotted; nothing for a line in one piece.
+    #[serde(skip_serializing_if = "is_default")]
+    pub dash: Dash,
 }
 
 /// A build step, as written.

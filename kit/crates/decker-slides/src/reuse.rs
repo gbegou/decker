@@ -25,7 +25,9 @@ use crate::theme::{Layout, Placeholder, Theme};
 /// Which look slides brought from another presentation have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum BroughtFormatting {
-    /// The formatting of this presentation: its layouts of the same names, its theme.
+    /// The formatting of this presentation: its layouts of the same names. A slide whose layout has
+    /// no namesake here keeps its own formatting: in another theme its colors would mean something
+    /// else, and what its layout repeats would be drawn over what ours does.
     #[default]
     Ours,
     /// The formatting they had: their layouts and themes come along.
@@ -65,6 +67,29 @@ impl Brought {
         let themes = presentation.themes().iter().filter(needed).cloned().collect();
         Brought { themes, size: presentation.settings.size, layouts, slides, bibliography: None, pictures: Vec::new() }
             .knowing(presentation)
+    }
+
+    /// The part that keeps its formatting when the slides go to `presentation` and take its layouts:
+    /// the layouts and themes the slides use that have no namesake there, and the themes of those
+    /// layouts. No slide is in it.
+    pub fn unmatched(&self, presentation: &Presentation) -> Brought {
+        let has = |name: &str| presentation.own_name(name).is_some();
+        let used = |name: &str| self.slides.iter().any(|slide| slide.attrs.layout.as_deref() == Some(name));
+        let layouts: Vec<Layout> = self.layouts.iter().filter(|layout| !has(&layout.name)).cloned().collect();
+        let of_layouts = |name: &str| layouts.iter().any(|layout| layout.theme.as_deref() == Some(name));
+        let kept = |theme: &&Theme| of_layouts(&theme.name) || (used(&theme.name) && !has(&theme.name));
+        let themes = self.themes.iter().filter(kept).cloned().collect();
+        Brought { slides: Vec::new(), layouts, themes, bibliography: None, pictures: Vec::new(), ..self.clone() }
+    }
+
+    /// How many of the slides keep their formatting then.
+    pub fn count_unmatched(&self, presentation: &Presentation) -> usize {
+        let unmatched = |name: &String| {
+            let known = self.layouts.iter().any(|layout| layout.name == *name)
+                || self.themes.iter().any(|theme| theme.name == *name);
+            known && presentation.own_name(name).is_none()
+        };
+        self.slides.iter().filter(|slide| slide.attrs.layout.as_ref().is_some_and(unmatched)).count()
     }
 
     /// The design of a presentation: every layout and theme, no slide.

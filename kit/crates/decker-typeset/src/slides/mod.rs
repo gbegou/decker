@@ -57,13 +57,15 @@ mod tests_colors;
 mod tests_credits;
 #[cfg(test)]
 mod tests_outputs;
+#[cfg(test)]
+mod tests_spacing;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 
 use decker_doc::{BlockId, Document};
 use decker_science::notations::NOTATIONS_MODULE;
-use decker_slides::{ElementId, Output, Part, Presentation, Slide, SlideId, Stroke};
+use decker_slides::{Dash, ElementId, Output, Part, Presentation, Slide, SlideId, Stroke};
 use decker_text::{Paint, Way};
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
@@ -296,7 +298,21 @@ fn maybe_color(maybe: Option<impl Into<Paint>>) -> Value {
 /// A line as a Typst stroke, `(paint: rgb(..), thickness: 2pt)`; `none` for none.
 fn stroke(stroke: Option<Stroke>) -> Value {
     stroke.map_or(Value::None, |stroke| {
-        Value::dict([("paint", color(stroke.color)), ("thickness", Value::Pt(stroke.width))])
+        let mut line = vec![("paint", color(stroke.color)), ("thickness", Value::Pt(stroke.width))];
+        // Dashes and gaps, in widths of the line: those of PowerPoint. A dot is a dash of no length with round ends.
+        let dashes: &[f64] = match stroke.dash {
+            Dash::Solid => &[],
+            Dash::Dashed => &[4.0, 3.0],
+            Dash::Dotted => &[0.0, 2.0],
+            Dash::DashDotted => &[4.0, 3.0, 1.0, 3.0],
+        };
+        if !dashes.is_empty() {
+            line.push(("dash", Value::Array(dashes.iter().map(|long| Value::Pt(long * stroke.width)).collect())));
+        }
+        if stroke.dash == Dash::Dotted {
+            line.push(("cap", Value::string("round")));
+        }
+        Value::dict(line)
     })
 }
 

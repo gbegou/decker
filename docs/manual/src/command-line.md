@@ -67,7 +67,8 @@ decker copy lab.dkl talk.dks --layouts        only the layouts and themes
 
 The first file stays as it is, and the second one gets the slides. This does the same as
 [Reuse slides…](stage/reuse.md) in decker Stage: pictures, notations and cited entries come too, and the slides take the
-layouts with the same names, unless you add `--keep-formatting`.
+layouts with the same names, unless you add `--keep-formatting`. If `talk.dks` has no layout
+with that name, the slide keeps its own, and decker tells you.
 
 If `talk.dks` has unsaved work in decker Stage, save it there first. decker won't change it otherwise.
 

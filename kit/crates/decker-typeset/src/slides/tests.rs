@@ -148,7 +148,7 @@ fn a_text_with_a_note_a_formula_and_a_missing_citation_is_written_as_in_a_docume
 
 #[test]
 fn shapes_of_every_kind_are_drawn() {
-    let black = Some(Stroke { color: Color { red: 0, green: 0, blue: 0 }.into(), width: 2.0 });
+    let black = Some(Stroke::new(Color { red: 0, green: 0, blue: 0 }, 2.0));
     for kind in [ShapeKind::Rectangle, ShapeKind::Ellipse, ShapeKind::Line, ShapeKind::Arrow] {
         let shape = Shape { kind, stroke: black, body: TextBody::plain(&["Inside"]), flip: true, ..Shape::default() };
         let source = source_of(ElementKind::Shape(shape));
@@ -486,7 +486,7 @@ fn a_preamble_defines_names_formulas_use() {
 
 #[test]
 fn the_variables_of_a_text_are_filled_run_by_run() {
-    let variables = super::Variables { slide: 4, section: "Tides".into(), ..super::Variables::default() };
+    let variables = super::Variables { slide: "4".into(), section: "Tides".into(), ..super::Variables::default() };
     let text = Text::from_inlines(vec![Inline::run("{{section}} — {{slide}}", decker_text::CharStyle::default())]);
     assert_eq!(variables.text(&text).to_plain(), "Tides — 4");
     // Inside an element that is not a layout's, nothing is filled.

@@ -90,12 +90,13 @@ pub(super) const BOX_INDENTS: (f64, f64) = (27.0, 36.0);
 
 /// The properties of a paragraph (`a:pPr`): its alignment, always written so that the
 /// placeholder's does not take over, and for a point of a list its level and what is before it.
-/// `indents` are the room of the sign and that of a level, in points.
+/// `indents` are the room of the sign and that of a level, in points; `spaces` is what [`super::markup::spacing`] says.
 pub(super) fn paragraph_properties(
     align: Option<Align>,
     rtl: Option<bool>,
     point: Option<(u8, String)>,
     indents: (f64, f64),
+    spaces: &str,
 ) -> String {
     let align = match align.unwrap_or(if rtl == Some(true) { Align::Right } else { Align::Left }) {
         Align::Left => "l",
@@ -111,11 +112,11 @@ pub(super) fn paragraph_properties(
         Some((level, sign)) => {
             let margin = emu(indents.0 + indents.1 * f64::from(level));
             format!(
-                "<a:pPr lvl=\"{level}\" marL=\"{margin}\" indent=\"{}\" algn=\"{align}\">{sign}</a:pPr>",
+                "<a:pPr lvl=\"{level}\" marL=\"{margin}\" indent=\"{}\" algn=\"{align}\">{spaces}{sign}</a:pPr>",
                 -emu(indents.0)
             )
         }
-        None => format!("<a:pPr marL=\"0\" indent=\"0\" algn=\"{align}\"><a:buNone/></a:pPr>"),
+        None => format!("<a:pPr marL=\"0\" indent=\"0\" algn=\"{align}\">{spaces}<a:buNone/></a:pPr>"),
     }
 }
 

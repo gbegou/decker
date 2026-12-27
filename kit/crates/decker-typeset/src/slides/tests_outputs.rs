@@ -29,16 +29,16 @@ fn four_visibilities() -> Presentation {
 }
 
 #[test]
-fn numbers_count_the_slides_of_the_output_made() {
+fn the_handout_has_the_numbers_of_the_talk() {
     let presentation = four_visibilities();
     let numbers = |output| -> Vec<String> {
         let of = |index| super::Variables::of(&presentation, index, output).fill("{{slide}}/{{slides}}");
         (0..4).map(of).collect()
     };
     assert_eq!(numbers(Some(Output::Talk)), ["1/2", "/2", "/2", "2/2"]);
-    assert_eq!(numbers(Some(Output::Handout)), ["/2", "1/2", "/2", "2/2"]);
-    // The editor: the talk number, else the handout number; none for a draft.
-    assert_eq!(numbers(None), ["1/2", "1/2", "/2", "2/2"]);
+    // The numbers of the talk on paper too: the slide that is only there comes between two of them.
+    assert_eq!(numbers(Some(Output::Handout)), ["/2", "1.1/2", "/2", "2/2"]);
+    assert_eq!(numbers(None), ["1/2", "1.1/2", "/2", "2/2"]);
 }
 
 #[test]

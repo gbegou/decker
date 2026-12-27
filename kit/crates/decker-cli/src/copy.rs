@@ -33,7 +33,8 @@ pub struct Arguments {
     /// Insert them after this slide number [default: the last]
     #[arg(long)]
     after: Option<NonZeroUsize>,
-    /// Keep the slides' own formatting and layouts, instead of using the layouts with the same names
+    /// Keep the slides' own formatting and layouts, instead of using the layouts with the same names. A slide
+    /// with no match keeps its own anyway
     #[arg(long)]
     keep_formatting: bool,
     /// Copy only the layouts and themes, replacing any with the same names
@@ -90,7 +91,15 @@ fn said(carried: &Carried) -> Vec<String> {
         (&carried.definitions, "Typst definitions to add by hand"),
     ];
     let said = lists.iter().filter(|(names, _)| !names.is_empty());
-    said.map(|(names, what)| format!("warning: {what}: {}.", names.join(", "))).collect()
+    let mut said: Vec<String> = said.map(|(names, what)| format!("warning: {what}: {}.", names.join(", "))).collect();
+    if carried.kept > 0 {
+        said.push(format!(
+            "note: {} kept the original formatting, because the presentation has no layout named {}.",
+            counted(carried.kept, "slide"),
+            carried.layouts.join(", ")
+        ));
+    }
+    said
 }
 
 #[cfg(test)]
@@ -140,6 +149,26 @@ mod tests {
         }
         // The file is free again, and nothing is left to ask about.
         assert!(place::working(&file).is_ok_and(|mut open| open.finish() == decker_container::Finished::Removed));
+    }
+
+    #[test]
+    fn a_slide_whose_layout_is_not_there_keeps_its_own_and_it_is_said() {
+        let (_place, sample, folder, _) = places();
+        // One of the two layouts the sample's slides use has another name here.
+        let text = std::fs::read_to_string(folder.join("presentation.toml")).unwrap();
+        let text = text.replace("\"Title and content\"", "\"My own\"");
+        std::fs::write(folder.join("presentation.toml"), text).unwrap();
+        let from = OtherPresentation::read(&Area::standard(), &sample).unwrap();
+        let theirs = from.open.presentation();
+        let (_, carried) = add(&asked(&sample, &folder, None, None), &from.open, &folder).unwrap();
+        let mine = OtherPresentation::read(&Area::standard(), &folder).unwrap();
+        assert!(mine.open.presentation().layout("Title and content").is_some(), "it came along");
+        let uses = |slide: &&decker_slides::Slide| slide.attrs.layout.as_deref() == Some("Title and content");
+        assert_eq!(carried.kept, theirs.slides().iter().filter(uses).count());
+        let line =
+            "note: 2 slides kept the original formatting, because the presentation has no layout named Title and \
+                    content.";
+        assert_eq!(said(&carried).last().map(String::as_str), Some(line));
     }
 
     #[test]

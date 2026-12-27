@@ -17,4 +17,13 @@ notations: Array<string>,
  * The Typst definitions that are used and could not be brought, since this presentation
  * has definitions of its own.
  */
-definitions: Array<string>, };
+definitions: Array<string>, 
+/**
+ * The layouts this presentation has none of, when the slides were to take its own: the slides
+ * that use them kept their formatting.
+ */
+layouts: Array<string>, 
+/**
+ * How many slides kept their formatting for that reason.
+ */
+kept: number, };

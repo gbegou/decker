@@ -77,6 +77,22 @@
   // The fonts of a drawing in a document: those of its text.
   set text(font: fonts) if fonts.len() > 0
   set par(justify: false, spacing: 0.6em)
+  // Typst lets a formula in a line use most of the space around the line: two tall ones, one above the
+  // other, would touch. In a box, whose lines have less space for it to use, a tall one keeps the rest
+  // clear. A long one stays as it is, since a box is never broken at the end of a line.
+  show math.equation.where(block: false): it => context {
+    let size = measure(it)
+    if size.height > 1.2em.to-absolute() and size.width < 20em.to-absolute() {
+      let tight(before) = {
+        set par(leading: 0.25em)
+        before
+        it
+      }
+      // How far it goes below the line: what it adds to something high that stands on the line.
+      let post = 100em.to-absolute()
+      box(baseline: measure(tight(box(height: post))).height - post, tight(none))
+    } else { it }
+  }
   // Sections and titles are headings so that the PDF has bookmarks; they print nothing.
   show heading: none
   show link: set text(fill: rgb("#0b57d0"))
@@ -233,7 +249,9 @@
 
 // One paragraph of a text box: its alignment, its bullet level (`none` for none), the sign or
 // the number before it (`mark`, `none` for the usual sign of the level; `numbered` for a number),
-// and the size, font and color it sets for itself (`none` for those of the box).
+// and the size, font and color it sets for itself (`none` for those of the box). `lines` is how far
+// its lines are from one another, 1 for the usual distance; `above` and `below` the space to the
+// paragraphs around it besides that between two lines, `none` for the usual one.
 #let paragraph(
   align: left,
   bullet: none,
@@ -243,6 +261,9 @@
   font: none,
   color: none,
   rtl: false,
+  lines: none,
+  above: none,
+  below: none,
   body,
 ) = {
   // All the letters of a line from the right are said to be as high: those of Arabic are higher than the sign of
@@ -254,7 +275,24 @@
     let sign = if mark == none { bullets.at(calc.rem(bullet, bullets.len())) } else { mark }
     list(marker: if numbered { point-number(sign) } else { [#sign] }, indent: bullet * 1.2em, body)
   }
-  std.align(align, in-font(font, shown))
+  // From one line to the next there are the capitals, and the space above them.
+  let apart(usual) = if lines == none { usual } else {
+    let capitals = measure([H]).height
+    (usual + capitals) * lines - capitals
+  }
+  let set-out = std.align(align, in-font(font, if lines == none { shown } else {
+    context {
+      set par(leading: apart(par.leading))
+      shown
+    }
+  }))
+  // Without `return`, which would lose the size and the color set above.
+  if above == none and below == none { set-out } else {
+    context {
+      let gap(space) = if space == none { par.spacing } else { apart(par.leading) + space }
+      block(width: 100%, above: gap(above), below: gap(below), set-out)
+    }
+  }
 }
 
 // A box of text. `paragraphs` are contents (see `paragraph`); `vertical` is where they sit

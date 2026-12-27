@@ -123,30 +123,17 @@ fn keeping_theirs(presentation: &mut Presentation, brought: &Brought) -> Arrived
     arrived
 }
 
-/// The layouts brought matched with those of this presentation: by name (whatever the
-/// capitals); one there is none of comes along, in the theme of this presentation.
+/// The layouts and themes the slides use matched with those of this presentation, by name (whatever
+/// the capitals); those there are none of come along as they are.
 fn taking_ours(presentation: &mut Presentation, brought: &Brought) -> Arrived {
-    let mut arrived = Arrived::default();
-    let main = main_theme(presentation);
-    let same = |own: &str, name: &str| own.to_lowercase() == name.to_lowercase();
-    let own_theme = |presentation: &Presentation, name: &str| {
-        presentation.themes().iter().map(|own| own.name.clone()).find(|own| same(own, name))
-    };
-    for theme in &brought.themes {
-        // A theme used as a layout becomes the theme of this presentation.
-        match own_theme(presentation, &theme.name).or_else(|| main.clone()) {
-            Some(own) => drop(arrived.names.insert(theme.name.clone(), own)),
-            None => arrived.add_theme(presentation, theme.clone()),
+    let mut arrived = keeping_theirs(presentation, &brought.unmatched(presentation));
+    let layouts = brought.layouts.iter().map(|layout| &layout.name);
+    // After the others: a theme may come for a layout there is none of, and the slides drawn with the
+    // theme itself still take ours.
+    for name in layouts.chain(brought.themes.iter().map(|theme| &theme.name)) {
+        if let Some(own) = presentation.own_name(name) {
+            arrived.names.insert(name.clone(), own);
         }
-    }
-    for layout in &brought.layouts {
-        let own = presentation.layouts().iter().map(|own| own.name.clone()).find(|own| same(own, &layout.name));
-        if let Some(own) = own {
-            arrived.names.insert(layout.name.clone(), own);
-            continue;
-        }
-        let theme = layout.theme.as_ref().and_then(|theme| arrived.names.get(theme).cloned());
-        arrived.add_layout(presentation, Layout { theme: theme.or_else(|| main.clone()), ..layout.clone() });
     }
     arrived
 }
@@ -160,15 +147,6 @@ fn follow_in(element: &mut Element, old: &Layout, new: &Layout) {
             _ => {}
         }
     }
-}
-
-/// The theme most layouts of a presentation belong to, else its first theme.
-fn main_theme(presentation: &Presentation) -> Option<String> {
-    let layouts = |theme: &Theme| {
-        presentation.layouts().iter().filter(|layout| layout.theme.as_deref() == Some(theme.name.as_str())).count()
-    };
-    // `rev`: of several with as many, `max_by_key` gives the last, which is then the first.
-    presentation.themes().iter().rev().max_by_key(|theme| layouts(theme)).map(|theme| theme.name.clone())
 }
 
 impl Editor<'_> {

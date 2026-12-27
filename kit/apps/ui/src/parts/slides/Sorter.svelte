@@ -46,7 +46,7 @@
     $props();
   provideUnsent(() => presentation.unsent);
   const kept = keptFields();
-  const numbers = $derived(slideNumbers(presentation.model?.slides ?? []));
+  const numbers = $derived(slideNumbers(presentation.model?.slides ?? [], presentation.model?.settings.slide_numbers ?? "talk"));
 
   /** The sections, by the slide that starts them, and those folded in this strip. */
   const sections = $derived(sectionsOf(presentation.model?.slides ?? []));

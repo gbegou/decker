@@ -115,6 +115,27 @@ test("slides brought with this presentation's formatting use its layouts, and Es
   await until(async () => (await count(page)) === 4, "the slide brought");
   const toml = await saved(page, file);
   assert.doesNotMatch(toml, /Desert/);
+  assert.equal(await page.locator("[data-reuse-carried]").count(), 0, "nothing to say");
+  await page.close();
+});
+
+test("a slide whose layout isn't in this presentation keeps its own formatting, and the person is told", async () => {
+  const { page, file, folder } = await rig.open();
+  const { other } = await another(folder);
+  const theirs = join(other, "presentation.toml");
+  const text = await readFile(theirs, "utf8");
+  const [, name] = text.match(/layout = "([^"]+)"/);
+  await writeFile(theirs, text.replaceAll(`"${name}"`, '"Results"'));
+  answer(page, other);
+  await menu(page, "Slide", "slidesFrom");
+  await page.locator('[data-pick="0"]').click();
+  await page.locator("[data-pick-bring]").click();
+  await until(async () => (await count(page)) === 4, "the slide brought");
+  const told = page.locator("[data-reuse-carried]");
+  await told.getByText("1 slide kept the source formatting, no layout here is named Results").waitFor();
+  await shoot(page, "reuse-kept");
+  const toml = await saved(page, file);
+  assert.match(toml, /name = "Results"[^[]*theme = "Desert"/);
   await page.close();
 });
 

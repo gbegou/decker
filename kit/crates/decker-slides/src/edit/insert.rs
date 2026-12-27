@@ -98,7 +98,7 @@ fn shape(kind: ShapeKind, size: Size) -> (Rect, ElementKind) {
         ShapeKind::Rectangle => (part_of(size, 0.35, 0.35, 0.3, 0.3), filled),
         ShapeKind::Ellipse => (part_of(size, 0.4, 0.35, 0.2, 0.3), Shape { area: Some(ellipse_area()), ..filled }),
         ShapeKind::Line | ShapeKind::Arrow => {
-            let line = Shape { kind, stroke: Some(Stroke { color: ACCENT, width: 3.0 }), ..Shape::default() };
+            let line = Shape { kind, stroke: Some(Stroke::new(ACCENT, 3.0)), ..Shape::default() };
             (part_of(size, 0.35, 0.5, 0.3, 0.0), line)
         }
         ShapeKind::Path => {

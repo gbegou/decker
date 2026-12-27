@@ -227,6 +227,6 @@ fn rule(properties: Node<'_, '_>, sheet: &Sheet) -> Option<Stroke> {
     SIDES.iter().find_map(|side| {
         let line = child(properties, A, side)?;
         let color = sheet.scheme.softened(child(line, A, "solidFill")?)?;
-        Some(Stroke { color, width: number(line, "w").map_or(0.75, points) })
+        Some(Stroke::new(color, number(line, "w").map_or(0.75, points)))
     })
 }

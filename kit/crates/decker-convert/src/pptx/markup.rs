@@ -8,7 +8,7 @@
 //! Shapes, text and colors are DrawingML (`a:`), shared with Word's pictures; slides,
 //! layouts and placeholders are PresentationML (`p:`).
 
-use decker_slides::{Rect, Stroke};
+use decker_slides::{Dash, Rect, Stroke};
 use decker_text::{Color, Paint, Role, Shade, Tone, Way};
 
 pub(super) use crate::docx::markup::{emu, HEAD};
@@ -136,11 +136,31 @@ pub(super) fn fill(color: Option<Paint>) -> String {
     color.map_or_else(|| String::from("<a:noFill/>"), solid)
 }
 
+/// The dashes of a line (`a:prstDash`), after its color; nothing for a line in one piece.
+pub(super) fn dash(dash: Dash) -> &'static str {
+    match dash {
+        Dash::Solid => "",
+        Dash::Dashed => "<a:prstDash val=\"dash\"/>",
+        Dash::Dotted => "<a:prstDash val=\"sysDot\"/>",
+        Dash::DashDotted => "<a:prstDash val=\"dashDot\"/>",
+    }
+}
+
+/// The space above, under and between the lines of a paragraph, as the first children of its properties.
+pub(super) fn spacing(lines: Option<f64>, before: Option<f64>, after: Option<f64>) -> String {
+    let lines = lines.map(|lines| format!("<a:lnSpc><a:spcPct val=\"{}\"/></a:lnSpc>", (lines * 100_000.0).round()));
+    let space = |tag: &str, points: f64| format!("<a:{tag}><a:spcPts val=\"{}\"/></a:{tag}>", hundredths(points));
+    let (before, after) = (before.map(|one| space("spcBef", one)), after.map(|one| space("spcAft", one)));
+    [lines, before, after].into_iter().flatten().collect()
+}
+
 /// The outline of a shape (`a:ln`), with the arrowheads `ends` (empty for none) after its
 /// color, as the schema orders them.
 pub(super) fn outline(stroke: Option<Stroke>, ends: &str) -> String {
     match stroke {
-        Some(stroke) => format!("<a:ln w=\"{}\">{}{ends}</a:ln>", emu(stroke.width), solid(stroke.color)),
+        Some(stroke) => {
+            format!("<a:ln w=\"{}\">{}{}{ends}</a:ln>", emu(stroke.width), solid(stroke.color), dash(stroke.dash))
+        }
         None => format!("<a:ln><a:noFill/>{ends}</a:ln>"),
     }
 }

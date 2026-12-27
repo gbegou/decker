@@ -127,7 +127,7 @@
         <SlidePanel {slide} {presentation} run={(command) => presentation.run(command)} />
       {/key}
       {#if presentation.model}
-        <PresentationFields meta={presentation.model.meta} run={(command) => presentation.run(command)} />
+        <PresentationFields meta={presentation.model.meta} settings={presentation.model.settings} run={(command) => presentation.run(command)} />
       {/if}
     {:else}
       <p>{say("inspect.noSlide")}</p>

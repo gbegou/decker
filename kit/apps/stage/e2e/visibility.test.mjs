@@ -63,7 +63,7 @@ test("each visibility is set from the menu, marked, saved, and decides what each
   const numbers = await page.locator("[data-slide-item] .rank").allInnerTexts();
   assert.deepEqual(numbers, ["1", "", "2", ""]);
   // The mark of a slide only in the handout carries its number in the handout.
-  assert.equal((await page.locator("[data-visibility-mark=HandoutOnly]").innerText()).trim(), "H 2");
+  assert.equal((await page.locator("[data-visibility-mark=HandoutOnly]").innerText()).trim(), "H 1.1");
   assert.equal((await page.locator("[data-visibility-mark=TalkOnly]").innerText()).trim(), "T");
   // The menu shows which visibility the slide has.
   await page.locator(`[data-slide-item="${third}"]`).click({ button: "right" });
@@ -79,15 +79,21 @@ test("each visibility is set from the menu, marked, saved, and decides what each
     await page.locator(`[data-slide-item="${id}"]`).click();
     return page.locator("[data-status=shown]").innerText();
   };
-  await until(async () => (await shown(second)) === "Handout slide 2 of 2", "the handout number of the second");
+  await until(async () => (await shown(second)) === "Handout slide 1.1", "the number of the second, between two of the talk");
   await until(async () => (await shown(third)) === "Slide 2 of 2", "the talk number of the third");
   await until(async () => (await shown(fourth)) === "Draft slide", "no number for the draft");
+
+  // Or the handout counts its own slides.
+  const numbered = page.getByRole("combobox", { name: "Handout slide numbers" });
+  await numbered.selectOption("Own numbers");
+  await until(async () => (await page.locator("[data-visibility-mark=HandoutOnly]").innerText()).trim() === "H 2", "its own number");
+  await until(async () => (await shown(second)) === "Handout slide 2 of 2", "the count of the handout");
 
   await page.keyboard.press("Control+s");
   await until(async () => {
     const toml = await readFile(file, "utf8");
-    return ['visibility = "talk"', 'visibility = "handout"', 'visibility = "draft"'].every((key) => toml.includes(key));
-  }, "the three keys saved");
+    return ['visibility = "talk"', 'visibility = "handout"', 'visibility = "draft"', 'slide_numbers = "each"'].every((key) => toml.includes(key));
+  }, "the keys saved");
 
   const out = await mkdtemp(join(tmpdir(), "decker-stage-visibility-"));
   for (const [command, name, slides] of [

@@ -48,7 +48,7 @@ export type Field =
   | (Common & { kind: "color"; own?: boolean; blends?: boolean; clears?: boolean })
   /** The palette of a theme: a few colors, added and taken away at the end. */
   | (Common & { kind: "palette" })
-  /** A line (`Stroke`: a color and a width), or none (`null`). */
+  /** A line (`Stroke`: a color, a width, how it is dashed), or none (`null`). */
   | (Common & { kind: "stroke" });
 
 /** Fields under a title. */

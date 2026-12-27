@@ -39,6 +39,7 @@
       {#if reuse.carried.missing.length > 0}<p>{say("reuse.missing", { names: reuse.carried.missing.join(", ") })}</p>{/if}
       {#if reuse.carried.notations.length > 0}<p>{say("reuse.notations", { names: reuse.carried.notations.join(", ") })}</p>{/if}
       {#if reuse.carried.definitions.length > 0}<p>{say("reuse.definitions", { names: reuse.carried.definitions.join(", ") })}</p>{/if}
+      {#if reuse.carried.kept > 0}<p>{say("reuse.kept", { count: reuse.carried.kept, names: reuse.carried.layouts.join(", ") })}</p>{/if}
     </div>
     <button type="button" onclick={() => (reuse.carried = null)}>{say("news.close")}</button>
   </div>

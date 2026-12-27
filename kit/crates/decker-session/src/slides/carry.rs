@@ -36,6 +36,11 @@ pub struct Carried {
     /// The Typst definitions that are used and could not be brought, since this presentation
     /// has definitions of its own.
     pub definitions: Vec<String>,
+    /// The layouts this presentation has none of, when the slides were to take its own: the slides
+    /// that use them kept their formatting.
+    pub layouts: Vec<String>,
+    /// How many slides kept their formatting for that reason.
+    pub kept: usize,
 }
 
 /// Carries `needs`, those of `brought`, from the folder of `from` to the folder `to` of the

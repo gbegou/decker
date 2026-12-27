@@ -355,7 +355,7 @@
     const slides = say(talk === count ? "slideStatus.slides" : "slideStatus.slidesTalk", { count, talk });
     const all = [{ name: "slides", text: slides }];
     // The talk's number, and the handout's when it differs (see `shownNumber`).
-    const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.slide);
+    const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.model?.settings.slide_numbers ?? "talk", presentation.slide);
     if (shown) all.push({ name: "shown", text: say(shown.words, shown.values) });
     // A talk just imported takes seconds before its first page: a white slide alone would look like a failure.
     if (presentation.slide !== null && !presentation.page) all.push({ name: "laying", text: say("status.laying") });

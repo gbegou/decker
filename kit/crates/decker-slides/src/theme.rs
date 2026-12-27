@@ -43,6 +43,15 @@ pub struct PlaceholderStyle {
     pub bullets: Option<bool>,
     /// Where the text sits in the box.
     pub vertical: Option<VerticalAlign>,
+    /// The space above each paragraph, in points (see [`crate::Paragraph::space_before`]).
+    #[serde(default)]
+    pub space_before: Option<f64>,
+    /// The space under each paragraph, in points.
+    #[serde(default)]
+    pub space_after: Option<f64>,
+    /// How far the lines are from one another, 1 for the usual distance.
+    #[serde(default)]
+    pub line_spacing: Option<f64>,
     /// The sign before a point of the first level, `None` for the usual one (`•`).
     #[serde(default)]
     pub mark: Option<String>,
@@ -109,6 +118,9 @@ impl PlaceholderStyle {
             align: self.align.or(fallback.align),
             bullets: self.bullets.or(fallback.bullets),
             vertical: self.vertical.or(fallback.vertical),
+            space_before: self.space_before.or(fallback.space_before),
+            space_after: self.space_after.or(fallback.space_after),
+            line_spacing: self.line_spacing.or(fallback.line_spacing),
             mark: self.mark.clone().or_else(|| fallback.mark.clone()),
             levels: levels_over(&self.levels, &fallback.levels),
         }
@@ -125,6 +137,9 @@ impl PlaceholderStyle {
             align: self.align.filter(|align| *align != fallback.align.unwrap_or_default()),
             bullets: self.bullets.filter(|bullets| *bullets != fallback.bullets.unwrap_or_default()),
             vertical: self.vertical.filter(|vertical| *vertical != fallback.vertical.unwrap_or_default()),
+            space_before: self.space_before.filter(|space| Some(*space) != fallback.space_before),
+            space_after: self.space_after.filter(|space| Some(*space) != fallback.space_after),
+            line_spacing: self.line_spacing.filter(|spacing| Some(*spacing) != fallback.line_spacing),
             mark: self.mark.clone().filter(|mark| Some(mark) != fallback.mark.as_ref()),
             levels: levels_without(&self.levels, &fallback.levels),
         }

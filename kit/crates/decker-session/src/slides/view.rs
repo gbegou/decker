@@ -32,7 +32,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use decker_doc::Diagnostic;
-use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId, SlidesPdf};
+use decker_slides::{slides_in, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId, SlidesPdf};
 use decker_typeset::slides::{
     geometry, stands_alone, typeset, typeset_after, Options, Pages, SlideGeometry, Typeset, LAYER_MARGIN,
 };
@@ -304,12 +304,12 @@ impl SlideView {
         let (pages, output) = typesetting(of);
         // An output of no slide would still be one empty page: Typst always makes one.
         match output {
-            Some(Output::Talk) if slide_count(presentation.slides(), Output::Talk) == 0 => {
+            Some(Output::Talk) if slides_in(presentation.slides(), Output::Talk) == 0 => {
                 return Err(String::from(
                     "No slide is in the talk. Set the visibility of a slide to Talk and handout, or Talk only.",
                 ));
             }
-            Some(Output::Handout) if slide_count(presentation.slides(), Output::Handout) == 0 => {
+            Some(Output::Handout) if slides_in(presentation.slides(), Output::Handout) == 0 => {
                 return Err(String::from(
                     "No slide is in the handout. Set the visibility of a slide to Talk and handout, or Handout only.",
                 ));

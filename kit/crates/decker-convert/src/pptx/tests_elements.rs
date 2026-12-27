@@ -3,7 +3,7 @@
 
 use decker_doc::{Align, Diagnostic, Merge, Picture, Table};
 use decker_slides::{
-    Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Mask, Outline, Paragraph,
+    Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Mask, Outline, Paragraph,
     PictureBox, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox, TextBody, TextBox,
     Transition, Trigger, TypstBox, Video,
 };
@@ -112,21 +112,37 @@ fn shapes_have_their_geometry_fill_and_outline() {
     let shape = Shape {
         kind: ShapeKind::Rectangle,
         fill: Some(color(0xff, 0, 0).into()),
-        stroke: Some(Stroke { color: color(0, 0, 0xff).into(), width: 3.0 }),
+        stroke: Some(Stroke::new(color(0, 0, 0xff), 3.0)),
         ..Shape::default()
     };
     let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(shape));
     assert!(slide.contains("<a:prstGeom prst=\"rect\">"), "{slide}");
     assert!(slide.contains("<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>"), "{slide}");
     assert!(slide.contains("<a:ln w=\"38100\"><a:solidFill><a:srgbClr val=\"0000FF\"/>"), "{slide}");
-    let line = Shape {
-        kind: ShapeKind::Line,
-        stroke: Some(Stroke { color: color(0, 0, 0).into(), width: 1.0 }),
-        ..Shape::default()
-    };
+    let stroke = Some(Stroke { dash: Dash::Dotted, ..Stroke::new(color(0, 0, 0), 1.0) });
+    let dotted = Shape { kind: ShapeKind::Arrow, stroke, ..Shape::default() };
+    let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(dotted));
+    assert!(slide.contains("</a:solidFill><a:prstDash val=\"sysDot\"/><a:tailEnd"), "the schema orders them: {slide}");
+    let line = Shape { kind: ShapeKind::Line, stroke: Some(Stroke::new(color(0, 0, 0), 1.0)), ..Shape::default() };
     let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(line));
     assert!(slide.contains("prst=\"line\""), "{slide}");
     assert!(!slide.contains("tailEnd"), "a line has no arrowhead: {slide}");
+}
+
+#[test]
+fn a_paragraph_has_its_spaces_before_its_sign() {
+    let spaced = Paragraph {
+        bullet: Some(0),
+        space_before: Some(6.0),
+        space_after: Some(12.5),
+        line_spacing: Some(1.5),
+        ..Paragraph::plain("Tide")
+    };
+    let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), text_box(vec![spaced, Paragraph::plain("Wave")]));
+    let spaces = "<a:lnSpc><a:spcPct val=\"150000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"600\"/></a:spcBef>\
+                  <a:spcAft><a:spcPts val=\"1250\"/></a:spcAft><a:bu";
+    assert!(slide.contains(spaces), "{slide}");
+    assert_eq!(slide.matches("spcPts").count(), 2, "the other says none: {slide}");
 }
 
 #[test]

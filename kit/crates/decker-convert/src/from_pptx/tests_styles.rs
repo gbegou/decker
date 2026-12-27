@@ -115,7 +115,7 @@ fn a_new_table_of_powerpoint_has_its_colors() {
     assert_eq!(found.fill(1, 0), paler(75));
     assert_eq!(found.fill(2, 0), paler(85));
     assert_eq!(found.fill(2, 1), Some(Paint::Fixed(color(255, 0, 0))), "a color of its own");
-    assert_eq!(found.stroke, Some(Stroke { color: Paint::Theme(Role::Background), width: 1.0 }));
+    assert_eq!(found.stroke, Some(Stroke::new(Paint::Theme(Role::Background), 1.0)));
     assert_eq!(look(&found.table, 1, 0), (None, false));
     assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
 }
@@ -404,7 +404,7 @@ fn a_shape_has_the_fill_and_the_line_of_the_style_of_its_theme() {
     let imported = changed(&styled, "", None, theme);
     let shape = shape(&imported);
     assert_eq!(shape.fill, Paint::parse("accent to accent-25 at 90"));
-    assert_eq!(shape.stroke, Some(Stroke { color: Paint::Theme(Role::Accent), width: 2.0 }));
+    assert_eq!(shape.stroke, Some(Stroke::new(Paint::Theme(Role::Accent), 2.0)));
 }
 
 #[test]

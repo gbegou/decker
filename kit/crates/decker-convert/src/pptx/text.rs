@@ -23,7 +23,7 @@ use decker_slides::{Paragraph, TextBody, VerticalAlign};
 use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Paint, Script, Text};
 
 use super::lists::{automatic_numbers, bullet, paragraph_properties, usual_mark, BOX_INDENTS};
-use super::markup::{hundredths, solid, xml};
+use super::markup::{hundredths, solid, spacing, xml};
 use super::{Part, Writer};
 use crate::languages::{office, NO_PROOFING};
 
@@ -84,10 +84,11 @@ impl Writer<'_> {
         let mark = |level| part.list.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
         let rtl = direction(paragraph);
         let own = paragraph.mark.clone();
+        let spaces = spacing(paragraph.line_spacing, paragraph.space_before, paragraph.space_after);
         let sign = numbers.or_else(|| paragraph.bullet.map(|level| bullet(&own.unwrap_or_else(|| mark(level)))));
         format!(
             "<a:p>{}{runs}{end}</a:p>",
-            paragraph_properties(paragraph.align, rtl, paragraph.bullet.zip(sign), BOX_INDENTS)
+            paragraph_properties(paragraph.align, rtl, paragraph.bullet.zip(sign), BOX_INDENTS, &spaces)
         )
     }
 

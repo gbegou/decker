@@ -2,20 +2,24 @@
   What the whole presentation says of itself, under the panel of a slide: its title and its
   date, which the footers and the title slide show (`{{presentation}}`, `{{date}}`) and which go
   in the exported PDF. A new one is called by the name of its file, which is seldom its title.
+  Then how its slides are numbered.
 -->
 <script lang="ts">
   import { keptFields } from "../../document/kept.svelte";
   import { plainOf, textOf } from "../../document/plain";
   import type { Metadata } from "../../wire/Metadata";
+  import type { Settings } from "../../wire/Settings";
+  import type { SlideNumbers } from "../../wire/SlideNumbers";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import { say } from "../../words/words";
 
   interface Props {
     meta: Metadata;
+    settings: Settings;
     /** Runs a command on the presentation. */
     run: (command: SlideCommand) => void;
   }
-  let { meta, run }: Props = $props();
+  let { meta, settings, run }: Props = $props();
   const kept = keptFields();
 
   /**
@@ -43,6 +47,17 @@
   <label>
     <span>{say("whole.date")}</span>
     <input {@attach kept(() => now.date, (typed) => change({ date: typed.trim() }))} />
+  </label>
+  <label data-tip={say("whole.slideNumbersHint")}>
+    <span>{say("whole.slideNumbers")}</span>
+    <select
+      data-slide-numbers
+      value={settings.slide_numbers}
+      onchange={(event) => run({ type: "SetSettings", value: { ...settings, slide_numbers: event.currentTarget.value as SlideNumbers } })}
+    >
+      <option value="talk">{say("whole.numbersTalk")}</option>
+      <option value="each">{say("whole.numbersEach")}</option>
+    </select>
   </label>
 </section>
 

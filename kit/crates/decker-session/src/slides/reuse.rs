@@ -123,18 +123,18 @@ impl OpenPresentation {
         if brought.slides.is_empty() {
             return Err(ReuseError::Nothing);
         }
-        let mut needed = brought.clone();
+        let (mut needed, mut count, mut names) = (brought.clone(), 0, Vec::new());
         if formatting == BroughtFormatting::Ours {
-            // Only what comes needs its files: a layout there is one of already stays there,
-            // and so do the themes when there is one here.
-            let known = |name: &str| self.presentation.layouts().iter().any(|own| same_name(&own.name, name));
-            needed.layouts.retain(|layout| !known(&layout.name));
-            needed.themes.retain(|_| self.presentation.themes().is_empty());
+            // Only what comes needs its files: a layout there is one of already stays there.
+            let Brought { layouts, themes, .. } = brought.unmatched(&self.presentation);
+            needed = Brought { layouts, themes, ..needed };
+            (count, names) = (brought.count_unmatched(&self.presentation), used_names(&needed));
         }
         let needs = needed.needs();
-        self.bring(from, brought, &needs, |editor, selected, brought| {
+        let carried = self.bring(from, brought, &needs, |editor, selected, brought| {
             editor.bring_slides(place.as_ref().unwrap_or(selected), brought, formatting)
-        })
+        })?;
+        Ok(Carried { layouts: names, kept: count, ..carried })
     }
 
     /// Gives this presentation the layouts and themes of another, or of a file of layouts.
@@ -192,9 +192,11 @@ impl OpenPresentation {
     }
 }
 
-/// Whether two names are the same, whatever the capitals: as the commands match layouts.
-fn same_name(one: &str, other: &str) -> bool {
-    one.to_lowercase() == other.to_lowercase()
+/// The names of the layouts brought that the slides use, and of the themes they are drawn with directly.
+fn used_names(brought: &Brought) -> Vec<String> {
+    let used = |name: &&String| brought.slides.iter().any(|slide| slide.attrs.layout.as_ref() == Some(*name));
+    let layouts = brought.layouts.iter().map(|layout| &layout.name);
+    layouts.chain(brought.themes.iter().map(|theme| &theme.name)).filter(used).cloned().collect()
 }
 
 /// Makes a new presentation in a folder, with the layouts and themes of another (or of a

@@ -145,6 +145,15 @@ impl Compiled {
         typst_render::render(page, pixels).encode_png().ok()
     }
 
+    /// Whether each row of pixels of a page, white or see-through, has something dark on it, two rows to a point: for the tests that
+    /// look at the space between things.
+    #[cfg(test)]
+    pub(crate) fn inked_rows(&self, page: usize) -> Vec<bool> {
+        let picture = typst_render::render(&self.document.pages[page], 2.0);
+        let rows = picture.pixels().chunks(picture.width() as usize);
+        rows.map(|row| row.iter().any(|pixel| pixel.alpha() - pixel.red() > 55)).collect()
+    }
+
     /// The document as a PDF.
     ///
     /// `standard` is the standard the PDF must meet (`a-2b`, `ua-1`…), empty for none;

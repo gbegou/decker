@@ -7,7 +7,8 @@ To bring in slides from another talk, choose **Slide, Reuse slides…** and pick
 
 Under **Formatting**, choose how they should look:
 
-- **Use current layouts** gives them this talk's layouts, matched by name.
+- **Use current layouts** gives them this talk's layouts, matched by name. If this talk has no layout with that
+  name, the slide keeps its own, and decker tells you.
 - **Keep source formatting** leaves them as they are and brings their layouts along.
 
 Their pictures, notations and cited entries come with them.

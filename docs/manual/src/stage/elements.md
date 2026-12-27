@@ -42,6 +42,12 @@ For a gradient, check **Gradient** and choose a second color:
 **Add color** adds a color in between, up to six in all. The **Position** next to each color says how far along it
 comes. Slide backgrounds can have gradients as well.
 
+### Dashed lines
+
+Check **Outline** to draw a line around a shape, a text box or a table's cells, or to change a line or an arrow. Under
+its colors, you set its width in points and its style: solid, dashed, dotted or dash-dotted. Wider lines get
+longer dashes.
+
 ### Pictures on a dark slide
 
 On a dark slide, decker puts a white background behind each picture, so that you can still read a plot's black axes. If

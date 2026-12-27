@@ -18,10 +18,10 @@ use crate::presentation::{Container, Presentation, Settings, SlidesPdf};
 use crate::reveal::{Reveal, RevealBy};
 use crate::shape::{Arrowheads, PathNode, Shape, ShapeKind};
 use crate::slide::{Effect, SlideAttrs, Transition};
-use crate::style::{Stroke, Style};
+use crate::style::{Dash, Stroke, Style};
 use crate::text::{Paragraph, TextBody, VerticalAlign};
 use crate::theme::{Layout, PlaceholderStyle, Preset, Theme};
-use crate::visibility::Visibility;
+use crate::visibility::{SlideNumbers, Visibility};
 
 /// A text from its Markdown.
 fn text(source: &str) -> Text {
@@ -118,6 +118,7 @@ fn the_title_block_and_settings_come_back() {
         citation_style: "apa".into(),
         pdf_standard: "a-2b".into(),
         pdf_slides: SlidesPdf::Talk,
+        slide_numbers: SlideNumbers::Each,
     };
     check(&presentation, None);
 }
@@ -142,6 +143,9 @@ fn themes_and_layouts_come_back() {
         color: Some(color("#333333").into()),
         vertical: Some(VerticalAlign::Middle),
         align: Some(Align::Right),
+        space_before: Some(4.0),
+        space_after: Some(2.5),
+        line_spacing: Some(0.9),
         ..PlaceholderStyle::default()
     };
     presentation.push_layout(layout);
@@ -156,7 +160,7 @@ fn table_box() -> TableBox {
     table.columns[1].width = Some(0.25);
     table.merges.push(Merge { row: 1, column: 0, rows: 1, columns: 2 });
     table.caption = text("The runs");
-    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
+    let stroke = Some(Stroke::new(color("#000000"), 0.75));
     let fills = vec![CellFill { row: 0, column: 1, color: color("#eeeeee").into() }];
     TableBox { table, fills, stroke, size: Some(14.0), heights: vec![0.25, 0.75], rtl: true }
 }
@@ -173,6 +177,9 @@ fn body() -> TextBody {
         start: Some(3),
         mark: Some("→".into()),
         rtl: Some(true),
+        space_before: Some(6.0),
+        space_after: Some(0.0),
+        line_spacing: Some(1.5),
     };
     TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: Some(VerticalAlign::Bottom), shrink: true }
 }
@@ -191,7 +198,7 @@ fn picture() -> Picture {
 
 /// One element of each kind but groups, with most of their fields set.
 fn every_kind() -> Vec<ElementKind> {
-    let stroke = Some(Stroke { color: color("#000000").into(), width: 0.75 });
+    let stroke = Some(Stroke { dash: Dash::DashDotted, ..Stroke::new(color("#000000"), 0.75) });
     let body = body();
     let node = PathNode { point: Point { x: 0.0, y: 1.0 }, before: None, after: Some(Point { x: 0.2, y: -0.1 }) };
     vec![
@@ -417,6 +424,20 @@ fn a_presentation_painted_with_its_theme_says_its_format_first() {
     let body = TextBody { paragraphs, ..TextBody::default() };
     numbered.push_element(&slide, ElementAttrs::default(), ElementKind::Text(TextBox { body, ..TextBox::default() }));
     assert_eq!(first(&numbered), "format = 4");
+    let mut dashed = presentation.clone();
+    let stroke = Some(Stroke { dash: Dash::Dashed, ..Stroke::new(color("#000000"), 1.0) });
+    dashed.push_element(&slide, ElementAttrs::default(), ElementKind::Shape(Shape { stroke, ..Shape::default() }));
+    assert_eq!(first(&dashed), "format = 5");
+    let mut spaced = presentation.clone();
+    let body = TextBody {
+        paragraphs: vec![Paragraph { space_after: Some(6.0), ..Paragraph::plain("x") }],
+        ..TextBody::default()
+    };
+    spaced.push_element(&slide, ElementAttrs::default(), ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    assert_eq!(first(&spaced), "format = 5");
+    let mut counted = presentation.clone();
+    counted.settings.slide_numbers = SlideNumbers::Each;
+    assert_eq!(first(&counted), "format = 5");
     let mut plated = presentation.clone();
     let picture = PictureBox { plate: Some(false), ..PictureBox::default() };
     plated.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
@@ -429,9 +450,9 @@ fn a_presentation_painted_with_its_theme_says_its_format_first() {
 #[test]
 fn a_file_of_a_newer_decker_is_refused_with_what_to_do() {
     for more in ["", "sparkle = true\n"] {
-        let source = format!("# A talk\nformat = 5\n{more}width = 960.0\nheight = 540.0\n");
+        let source = format!("# A talk\nformat = 6\n{more}width = 960.0\nheight = 540.0\n");
         let said = read(&source, &BTreeSet::new()).expect_err("too new").to_string();
-        assert!(said.contains("newer version of decker (format 5). Update decker"), "{said}");
+        assert!(said.contains("newer version of decker (format 6). Update decker"), "{said}");
     }
     let said = read("format = 3\nsparkle = true\n", &BTreeSet::new()).expect_err("a wrong name").to_string();
     assert!(said.contains("sparkle"), "{said}");

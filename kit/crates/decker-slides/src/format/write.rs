@@ -21,9 +21,10 @@ use crate::presentation::Presentation;
 use crate::review::{Proposal, Proposed};
 use crate::shape::{Arrowheads, Shape};
 use crate::slide::Slide;
-use crate::style::{Stroke, Style};
+use crate::style::{Dash, Stroke, Style};
 use crate::text::{Paragraph, TextBody};
 use crate::theme::{Layout, LevelStyle, Placeholder, Theme};
+use crate::visibility::SlideNumbers;
 
 /// The whole presentation as written.
 pub(super) fn file(presentation: &Presentation) -> FileRecord {
@@ -47,6 +48,7 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         citation_style: settings.citation_style.clone(),
         pdf_standard: settings.pdf_standard.clone(),
         pdf_slides: settings.pdf_slides.word(),
+        slide_numbers: settings.slide_numbers,
         file: (&meta.file).into(),
         authors: meta.authors.iter().map(author).collect(),
         themes: presentation.themes().iter().map(theme).collect(),
@@ -61,16 +63,20 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
 /// proposal about its design or its title block.
 const THEMED: u32 = 3;
 
+/// The format of gradients, of what is seen through, of numbered lists, of lists whose levels or points have their
+/// own look, and of rows with a height.
+const LISTED: u32 = 4;
+
 /// The lowest number of the format that has all a presentation has, on its slides and on those proposed; `None` for
-/// the first, so that every decker reads the file. The highest number ([`super::FORMAT`]) is that of gradients, of
-/// what is seen through, of numbered lists, of lists whose levels or points have their own look, and of rows with
-/// a height.
+/// the first, so that every decker reads the file. The highest number ([`super::FORMAT`]) is that of dashed
+/// lines, of the space around paragraphs, of the distance between lines, and of a handout with numbers of its own.
 fn format_needed(presentation: &Presentation) -> Option<u32> {
     let slides = presentation.slides().iter().map(of_slide);
     let themes = presentation.themes().iter().map(of_theme);
     let layouts = presentation.layouts().iter().map(of_layout);
     let proposals = presentation.review.proposals.iter().map(of_proposal);
-    slides.chain(themes).chain(layouts).chain(proposals).max().flatten()
+    let numbers = (presentation.settings.slide_numbers != SlideNumbers::default()).then_some(super::FORMAT);
+    slides.chain(themes).chain(layouts).chain(proposals).chain([numbers]).max().flatten()
 }
 
 /// The format a theme needs.
@@ -89,8 +95,12 @@ fn of_layout(layout: &Layout) -> Option<u32> {
 
 /// The format a placeholder needs.
 fn of_placeholder(own: &Placeholder) -> Option<u32> {
+    let style = &own.style;
+    if style.space_before.or(style.space_after).or(style.line_spacing).is_some() {
+        return Some(super::FORMAT);
+    }
     let listed = own.style.mark.is_some() || !own.style.levels.is_empty();
-    listed.then_some(super::FORMAT).or(own.style.color.and_then(of_paint))
+    listed.then_some(LISTED).or(own.style.color.and_then(of_paint))
 }
 
 /// The format a slide needs.
@@ -111,32 +121,48 @@ fn of_proposal(proposal: &Proposal) -> Option<u32> {
 /// The format a paint needs.
 fn of_paint(paint: Paint) -> Option<u32> {
     match paint {
-        Paint::Blend(_) | Paint::Clear(_) => Some(super::FORMAT),
+        Paint::Blend(_) | Paint::Clear(_) => Some(LISTED),
         plain => plain.role().map(|_| THEMED),
     }
 }
 
+/// Whether an element has a dashed line or a paragraph with a spacing of its own.
+fn is_spaced(kind: &ElementKind) -> bool {
+    let (body, stroke) = match kind {
+        ElementKind::Text(text_box) => (Some(&text_box.body), text_box.stroke),
+        ElementKind::Shape(shape) => (Some(&shape.body), shape.stroke),
+        ElementKind::Table(table) => (None, table.stroke),
+        _ => (None, None),
+    };
+    let spaced = |own: &Paragraph| own.space_before.or(own.space_after).or(own.line_spacing).is_some();
+    stroke.is_some_and(|stroke| stroke.dash != Dash::Solid)
+        || body.is_some_and(|body| body.paragraphs.iter().any(spaced))
+}
+
 /// The format an element needs, with all it holds.
 fn of_element(element: &Element) -> Option<u32> {
+    if is_spaced(&element.kind) {
+        return Some(super::FORMAT);
+    }
     let numbered = |body: &TextBody| {
         let numbered = body
             .paragraphs
             .iter()
             .any(|own| own.numbers.is_some() || own.start.is_some() || own.mark.is_some() || own.rtl.is_some());
-        numbered.then_some(super::FORMAT)
+        numbered.then_some(LISTED)
     };
     let mut needed = match &element.kind {
-        ElementKind::Picture(one) if one.opacity.is_some() || matches!(one.mask, Mask::Path(_)) => Some(super::FORMAT),
+        ElementKind::Picture(one) if one.opacity.is_some() || matches!(one.mask, Mask::Path(_)) => Some(LISTED),
         ElementKind::Picture(one) => one.plate.map(|_| THEMED),
-        ElementKind::Shape(shape) if shape.area.is_some() || shape.heads != Arrowheads::None => Some(super::FORMAT),
+        ElementKind::Shape(shape) if shape.area.is_some() || shape.heads != Arrowheads::None => Some(LISTED),
         ElementKind::Text(text_box) => numbered(&text_box.body),
         ElementKind::Shape(shape) => numbered(&shape.body),
-        ElementKind::Table(table) => (table.rtl || !table.heights.is_empty()).then_some(super::FORMAT),
+        ElementKind::Table(table) => (table.rtl || !table.heights.is_empty()).then_some(LISTED),
         ElementKind::Group(group) => group.elements.iter().map(of_element).max().flatten(),
         _ => None,
     };
     // On a copy: the walk is the one that changes colors.
-    if needed < Some(super::FORMAT) {
+    if needed < Some(LISTED) {
         element.clone().each_paint(&mut |paint| needed = needed.max(of_paint(*paint)));
     }
     needed
@@ -159,7 +185,7 @@ fn point(point: Point) -> [f64; 2] {
 
 /// A line as written.
 fn stroke(stroke: &Option<Stroke>) -> Option<StrokeRecord> {
-    stroke.map(|stroke| StrokeRecord { color: stroke.color.to_string(), width: stroke.width })
+    stroke.map(|stroke| StrokeRecord { color: stroke.color.to_string(), width: stroke.width, dash: stroke.dash })
 }
 
 /// An author as written.
@@ -204,6 +230,9 @@ fn placeholder(placeholder: &Placeholder) -> PlaceholderRecord {
         align: style.align,
         bullets: style.bullets,
         vertical: style.vertical,
+        space_before: style.space_before,
+        space_after: style.space_after,
+        line_spacing: style.line_spacing,
         mark: style.mark.clone(),
         levels: style.levels.iter().map(level).collect(),
         prefix: placeholder.prefix.clone(),
@@ -322,6 +351,9 @@ fn paragraphs(body: &TextBody) -> Vec<ParagraphRecord> {
         rtl: paragraph.rtl,
         size: paragraph.size,
         font: paragraph.font.clone(),
+        space_before: paragraph.space_before,
+        space_after: paragraph.space_after,
+        line_spacing: paragraph.line_spacing,
     };
     body.paragraphs.iter().map(paragraph).collect()
 }

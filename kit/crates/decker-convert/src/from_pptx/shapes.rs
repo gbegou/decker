@@ -498,10 +498,10 @@ impl Reader<'_> {
             let fill = child(line, A, "solidFill").and_then(|fill| sheet.scheme.softened(fill));
             let fill = fill.or_else(|| super::backgrounds::gradient(child(line, A, "gradFill")?, sheet));
             if let Some(color) = fill {
-                return Some(Stroke { color: sheet.drawn(color), width });
+                return Some(Stroke::new(sheet.drawn(color), width));
             }
         }
-        sheet.scheme.softened(reference?).map(|color| Stroke { color: sheet.drawn(color), width })
+        sheet.scheme.softened(reference?).map(|color| Stroke::new(sheet.drawn(color), width))
     }
 
     /// The width of the line of the theme part a reference means (`a:lnStyleLst`, counted from 1).

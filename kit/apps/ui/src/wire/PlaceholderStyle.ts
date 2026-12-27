@@ -38,6 +38,18 @@ bullets: boolean | null,
  */
 vertical: VerticalAlign | null, 
 /**
+ * The space above each paragraph, in points (see [`crate::Paragraph::space_before`]).
+ */
+space_before: number | null, 
+/**
+ * The space under each paragraph, in points.
+ */
+space_after: number | null, 
+/**
+ * How far the lines are from one another, 1 for the usual distance.
+ */
+line_spacing: number | null, 
+/**
  * The sign before a point of the first level, `None` for the usual one (`•`).
  */
 mark: string | null, 

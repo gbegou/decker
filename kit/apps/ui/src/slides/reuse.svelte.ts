@@ -14,7 +14,7 @@ import type { OpenPresentation } from "./open.svelte";
 
 /** Whether something did not come along, that the person should know of. */
 export function incomplete(carried: Carried): boolean {
-  return carried.missing.length + carried.notations.length + carried.definitions.length > 0;
+  return carried.missing.length + carried.notations.length + carried.definitions.length + carried.kept > 0;
 }
 
 /**

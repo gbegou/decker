@@ -5443,6 +5443,17 @@
           },
           "type": "array"
         },
+        "kept": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layouts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "missing": {
           "items": {
             "type": "string"
@@ -5459,7 +5470,9 @@
       "required": [
         "missing",
         "notations",
-        "definitions"
+        "definitions",
+        "layouts",
+        "kept"
       ],
       "type": "object"
     },
@@ -7354,6 +7367,26 @@
         "top"
       ],
       "type": "object"
+    },
+    "Dash": {
+      "oneOf": [
+        {
+          "const": "solid",
+          "type": "string"
+        },
+        {
+          "const": "dashed",
+          "type": "string"
+        },
+        {
+          "const": "dotted",
+          "type": "string"
+        },
+        {
+          "const": "dash-dotted",
+          "type": "string"
+        }
+      ]
     },
     "Decision": {
       "oneOf": [
@@ -15235,6 +15268,66 @@
         {
           "properties": {
             "type": {
+              "const": "SpaceBefore",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SpaceAfter",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LineSpacing",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Size",
               "type": "string"
             },
@@ -15978,6 +16071,14 @@
           },
           "type": "array"
         },
+        "line_spacing": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "mark": {
           "default": null,
           "type": [
@@ -15986,6 +16087,22 @@
           ]
         },
         "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_after": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_before": {
+          "default": null,
           "format": "double",
           "type": [
             "number",
@@ -18902,6 +19019,10 @@
         },
         "size": {
           "$ref": "#/$defs/Size"
+        },
+        "slide_numbers": {
+          "$ref": "#/$defs/SlideNumbers",
+          "default": "talk"
         }
       },
       "required": [
@@ -21424,6 +21545,18 @@
       ],
       "type": "object"
     },
+    "SlideNumbers": {
+      "oneOf": [
+        {
+          "const": "talk",
+          "type": "string"
+        },
+        {
+          "const": "each",
+          "type": "string"
+        }
+      ]
+    },
     "SlidePage": {
       "properties": {
         "page": {
@@ -21466,6 +21599,14 @@
             "null"
           ]
         },
+        "line_spacing": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "mark": {
           "default": null,
           "type": [
@@ -21487,6 +21628,22 @@
           ]
         },
         "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_after": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_before": {
+          "default": null,
           "format": "double",
           "type": [
             "number",
@@ -22326,6 +22483,10 @@
       "properties": {
         "color": {
           "$ref": "#/$defs/Paint"
+        },
+        "dash": {
+          "$ref": "#/$defs/Dash",
+          "default": "solid"
         },
         "width": {
           "format": "double",

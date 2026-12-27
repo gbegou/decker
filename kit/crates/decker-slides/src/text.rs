@@ -52,6 +52,18 @@ pub struct Paragraph {
     /// Whether it is written from the right to the left; `None` for as its first letter says
     /// ([`Text::is_rtl`]).
     pub rtl: Option<bool>,
+    /// The space above it, in points, besides that between two lines; `None` as the placeholder says. Nothing is
+    /// left above the first paragraph of a box. The space between two paragraphs is the one after the first and
+    /// the one before the second, together; the usual one when neither is said.
+    #[serde(default)]
+    pub space_before: Option<f64>,
+    /// The space under it, in the same way.
+    #[serde(default)]
+    pub space_after: Option<f64>,
+    /// How far its lines are from one another, 1 for the usual distance, 1.5 for half as much again; `None` as the
+    /// placeholder says.
+    #[serde(default)]
+    pub line_spacing: Option<f64>,
     /// The size of its characters, in points; `None` for the size of the theme.
     pub size: Option<f64>,
     /// The font of its characters; `None` for the font of the theme.

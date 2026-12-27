@@ -49,6 +49,9 @@ async function showSecond(page) {
 /** The picture of the slide shown, as SVG text. */
 const shownSlide = (page) => firstSheet(page.locator("main"));
 
+/** How long a plot may take on a busy machine, in milliseconds. */
+const SLOW = 90_000;
+
 test("the Insert menu puts a star, a plot and the references on the slide, each typeset", async () => {
   const { page, file } = await rig.open();
   await showSecond(page);
@@ -56,21 +59,24 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   await menu(page, "Insert", "insertStar");
   await until(async () => (await elements(page)).length === before + 1, "the star on the slide");
   await page.locator("[data-element-panel]").waitFor();
+  const starred = await shownSlide(page);
   await menu(page, "Insert", "insertPlot");
-  await until(async () => (await elements(page)).length === before + 2, "the plot on the slide");
+  // The first plot is slow: its package is read, and its code is tried in a second process first.
+  await until(async () => (await elements(page)).length === before + 2, "the plot on the slide", SLOW);
+  await until(async () => (await shownSlide(page)) !== starred, "the picture of the plot", SLOW);
   // The plot's panel shows its Typst code in a box of code.
   const code = page.locator('textarea[data-field="source"]');
   await until(async () => (await code.inputValue()).includes("cetz-plot"), "the code of the plot");
   const pictured = await shownSlide(page);
   await menu(page, "Insert", "insertReferences");
-  await until(async () => (await elements(page)).length === before + 3, "the references on the slide");
+  await until(async () => (await elements(page)).length === before + 3, "the references on the slide", SLOW);
   const toml = await saved(page, file);
   assert.match(toml, /shape = "Path"/);
   assert.match(toml, /cetz-plot:0\.1\.4/);
   assert.match(toml, /type = "references"/);
   // Nothing was refused by Typst: no problem of an error (the panel of problems opens by itself on one).
   // What Typst refuses comes with the picture of the slide.
-  await until(async () => (await shownSlide(page)) !== pictured, "the slide with the references");
+  await until(async () => (await shownSlide(page)) !== pictured, "the slide with the references", SLOW);
   assert.equal(await page.locator("aside.right button.error").count(), 0);
 });
 
