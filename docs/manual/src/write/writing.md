@@ -57,8 +57,8 @@ copy it and choose **Edit, Paste as Markdown**.
 - **Insert, Footnote** (Ctrl+Alt+F) adds a footnote at the cursor and moves you into it. When you've typed it,
   **Enter** or **Escape** takes you back to your sentence. If you'd rather have the notes together at the end, just
   before the bibliography, turn on **Endnotes** in the layout.
-- **Insert, Table of contents** adds one that keeps itself up to date. So does **List of figures**, or
-  **List of tables**.
+- **Insert, Table of contents** adds a table that keeps itself up to date. In the same menu, **List of tables**
+  does this for tables, and **List of figures** for figures.
 - **Insert, Index entry** (Ctrl+Alt+X) marks a word for the index, and **Insert, Index** prints the index. The
   mark itself never prints; to see your marks in the margin, choose [**View, Show labels**](references.md#labels).
 
