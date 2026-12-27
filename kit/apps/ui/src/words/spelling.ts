@@ -7,11 +7,11 @@ export const spelling = {
   // The menu bar.
   // Spelling and language.
   "languageSelection": command("Selection language…"),
-  "languageSelection.help": explain("Set the language of the selected text, for its spelling and hyphenation."),
+  "languageSelection.help": explain("Set the language for the selected text, for its spelling and hyphenation."),
   "languageParagraph": command("Paragraph language…"),
-  "languageParagraph.help": explain("Set the language of the paragraph, when it differs from that of the document."),
+  "languageParagraph.help": explain("Set the paragraph's language, if it differs from the document's."),
   "toggleSpelling": command("Check spelling"),
-  "toggleSpelling.help": help("Turn on or off the red underlining of misspelled words."),
+  "toggleSpelling.help": help("Turn the red underlining under misspelled words on or off."),
   "language.title": label("Language"),
   "language.same": option("Same as document"),
   "language.none": option("No spell check"),
@@ -39,9 +39,9 @@ export const spelling = {
   // Spelling and language in presentations (decker Stage).
   "spell.ignorePresentation": command("Ignore in presentation"),
   "languageTextBox": command("Text box language…"),
-  "languageTextBox.help": explain("Set the language of the selected box, when it differs from that of the presentation."),
+  "languageTextBox.help": explain("Set the selected box's language, if it differs from the presentation's."),
   "languagePresentation": command("Presentation language…"),
-  "languagePresentation.help": help("Set the language of the presentation, for its spelling, hyphenation and quotation marks."),
+  "languagePresentation.help": help("Set the language for the presentation: its spelling, hyphenation and quotation marks."),
   "nextMisspelt": command("Next misspelled word"),
   "nextMisspelt.help": help("Go to the next misspelled word."),
   "previousMisspelt": command("Previous misspelled word"),

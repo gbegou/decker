@@ -507,7 +507,7 @@ test("two people share a document: one joins, edits and sends, the other receive
   const ana = await rig.open(TEXT);
   await menu(ana.page, "View", "toggleVersions");
   const hers = ana.page.getByRole("region", { name: "Sharing" });
-  await hers.getByPlaceholder("Shared folder or URL").fill(shared);
+  await hers.getByPlaceholder("Folder or web address").fill(shared);
   await hers.getByRole("button", { name: "Share", exact: true }).click();
   await hers.getByText("Shared at").waitFor();
   await hers.getByRole("button", { name: "Send" }).click();
@@ -519,7 +519,7 @@ test("two people share a document: one joins, edits and sends, the other receive
   await ben.page.getByLabel("Your name", { exact: true }).fill("Ben");
   await ben.page.getByLabel("Your name", { exact: true }).press("Tab");
   await ben.page.getByRole("button", { name: "Join shared document…" }).click();
-  await ben.page.getByPlaceholder("Shared folder or URL").fill(shared);
+  await ben.page.getByPlaceholder("Folder or web address").fill(shared);
   const copy = join(await mkdtemp(join(tmpdir(), "decker-ben-")), "paper.dkw");
   ben.page.once("dialog", (dialog) => dialog.accept(copy));
   await ben.page.getByRole("button", { name: "Download copy…" }).click();
@@ -562,8 +562,8 @@ test("the address a document came with is shown, and used only once agreed to", 
   });
   await menu(stranger.page, "View", "toggleVersions");
   const box = stranger.page.getByRole("region", { name: "Sharing" });
-  await box.getByText("This document came with this address.").waitFor();
-  assert.equal(await box.getByPlaceholder("Shared folder or URL").inputValue(), place);
+  await box.getByText("This document came with this folder or web address.").waitFor();
+  assert.equal(await box.getByPlaceholder("Folder or web address").inputValue(), place);
   assert.equal(await box.getByRole("button", { name: "Receive changes" }).count(), 0);
   await box.getByRole("button", { name: "Use address" }).click();
   await box.getByText("Shared at").waitFor();

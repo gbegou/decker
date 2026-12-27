@@ -98,11 +98,6 @@ const ACCEPTED_OF = {
   "instead of": "a preposition, not a chain",
 };
 
-/** Pages the check does not read. */
-const NOT_READ_FOR_OF = {
-  "keys.md": "made by a program (npm run manual:keys) from the texts of the interface",
-};
-
 /** Pages still to be rewritten. Take a page off once it is done; the list goes when it is empty. */
 const NOT_REWRITTEN = [
   "write/layout.md",
@@ -174,7 +169,7 @@ for (const picture of readdirSync(join(manual, "images"))) {
 
 for (const page of pages(manual)) {
   const name = relative(manual, page).replaceAll("\\", "/");
-  if (name in NOT_READ_FOR_OF || NOT_REWRITTEN.includes(name)) continue;
+  if (NOT_REWRITTEN.includes(name)) continue;
   for (const chain of ofChains(page)) wrong.push(`docs/manual/src/${name}:${chain}: say it without "of" (docs/dev/wording.md, section 11)`);
 }
 

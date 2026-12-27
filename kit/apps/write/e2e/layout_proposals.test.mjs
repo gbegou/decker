@@ -43,7 +43,7 @@ test("a layout that is proposed shows its options and a page, and is made or ref
   assert.match(await columns.locator("[data-proposed-fields]").innerText(), /Columns: 1 → 2/);
   // The size was changed since: that one can only be refused.
   const size = page.locator("[data-layout-proposal='2']");
-  assert.match(await size.innerText(), /can only be rejected/);
+  assert.match(await size.innerText(), /only reject this proposal/);
   assert.ok(await size.locator("[data-decide=Accept]").isDisabled());
   if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "layout-proposal.png") });
 
