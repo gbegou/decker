@@ -38,9 +38,9 @@ pub(super) fn drafted(
 
 /// A draft with what is needed to read texts into it.
 struct Drafting {
-    /// The draft.
+    /// What the edits are made on; the presentation changes only when all of them are right.
     draft: Draft,
-    /// The names of the acronyms, which tell `@dns` the acronym from `@dns` the work.
+    /// The names of the acronyms, which tell `@dns` the acronym from `@dns` the entry.
     acronyms: BTreeSet<String>,
 }
 

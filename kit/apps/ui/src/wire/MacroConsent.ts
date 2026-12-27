@@ -9,7 +9,7 @@ export type MacroConsent = {
  */
 path: string, 
 /**
- * Its name.
+ * What the menu calls it: see [`MacroEntry::name`].
  */
 name: string, 
 /**

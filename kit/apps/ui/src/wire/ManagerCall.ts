@@ -19,7 +19,7 @@ export type ManagerCall = { "type": "Open", "value": {
  */
 kind: LibraryKind, 
 /**
- * Its path.
+ * The library file; `None` for the person's own.
  */
 path: string | null, } } | { "type": "Create", "value": { 
 /**
@@ -79,7 +79,7 @@ names: Array<string>,
  */
 form: ExportForm, } } | { "type": "ReadFile", "value": { 
 /**
- * Its path.
+ * The file the person chose.
  */
 path: string, } } | { "type": "Formatted", "value": { 
 /**
@@ -283,7 +283,7 @@ session: SessionId,
  */
 id: number, 
 /**
- * The answer.
+ * What the person decided about it.
  */
 answer: ProposalAnswer, } } | { "type": "Options" } | { "type": "SetProfile", "value": Profile } | { "type": "SetKeyRule", "value": KeyRule } | { "type": "SetFileRule", "value": FileRule } | { "type": "NewKeys", "value": { 
 /**

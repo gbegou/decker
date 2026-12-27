@@ -26,7 +26,7 @@ pub enum ManagerCall {
     Open {
         /// What it holds.
         kind: LibraryKind,
-        /// Its path.
+        /// The library file; `None` for the person's own.
         path: Option<String>,
     },
     /// Make an empty library file. Answered by [`crate::Reply::Done`].
@@ -80,7 +80,7 @@ pub enum ManagerCall {
     /// The text of a file to import (`.bib`, `.ris`, `.json`, `.txt`), whatever its encoding.
     /// Answered by [`ManagerReply::Text`].
     ReadFile {
-        /// Its path.
+        /// The file the person chose.
         path: String,
     },
     /// Entries as a citation style prints them. Answered by [`ManagerReply::Formatted`].
@@ -244,7 +244,7 @@ pub enum ManagerCall {
         session: SessionId,
         /// The number of the proposal.
         id: u64,
-        /// The answer.
+        /// What the person decided about it.
         answer: ProposalAnswer,
     },
     /// The choices about libraries. Answered by [`ManagerReply::Options`].
@@ -358,7 +358,7 @@ pub enum ManagerReply {
     NoLibrary,
     /// Where the library is and what can be undone.
     State(LibraryState),
-    /// A text.
+    /// What was asked for as a text: a file to import, or entries in another form.
     Text(String),
     /// Entries as a style prints them: key and HTML, those that could be read.
     Formatted(Vec<(String, String)>),

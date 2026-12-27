@@ -46,7 +46,7 @@ pub enum Message {
 /// Why something cannot be answered: the code and the words of an error.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Failure {
-    /// The code.
+    /// The number JSON-RPC gives this kind of failure: [`INVALID_PARAMS`] and the like.
     pub code: i64,
     /// What is wrong, in words.
     pub message: String,

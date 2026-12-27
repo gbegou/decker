@@ -7,7 +7,7 @@ import type { SessionId } from "./SessionId";
  */
 export type Push = { 
 /**
- * The session.
+ * Which open document, presentation or other session it is about.
  */
 session: SessionId, 
 /**

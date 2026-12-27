@@ -1,4 +1,7 @@
 //! The answers to the calls about the files of a library: those a person drops, those entries have.
+//!
+//! What is done with a file is decided in `decker-session`. Here are the questions about paths and
+//! the programs of the system that open a file, a folder or an address.
 
 use std::path::{Path, PathBuf};
 

@@ -2,7 +2,8 @@
 //!
 //! It is long because it is a list, not because it is difficult: look for the call you need.
 //! The calls are grouped by subject, with a comment at the head of each group that names the
-//! file that answers them.
+//! file that answers them. The groups are not enums of their own in other files: each call would then
+//! be one inside another in the messages, for the windows and for the Python package alike.
 
 use super::{DrawingsAsked, ExportFormat, SessionId};
 use crate::diagnosis::DiagnosisCall;
@@ -40,7 +41,7 @@ pub enum Call {
     /// that holds a `presentation.toml` (or that file), opens a presentation. A file is
     /// unpacked into a working folder and locked: opened twice, it is refused.
     Open {
-        /// The path.
+        /// The file or the folder, as the person or the system names it.
         path: String,
         /// The name that signs tracked changes and comments.
         author: String,
@@ -60,7 +61,7 @@ pub enum Call {
     Create {
         /// The file or the folder of the new document.
         path: String,
-        /// Its title.
+        /// What its title block starts with; it may be empty.
         title: String,
         /// The locale of the person's system (`fr-CA`, `en_US.UTF-8`), which gives the new
         /// document its language and its paper; empty or missing when it is not known.
@@ -73,32 +74,32 @@ pub enum Call {
     /// The fonts a text of a document or a presentation can be set in: decker's, and those of
     /// its `fonts` folder. Answered by [`Reply::Fonts`].
     Fonts {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Sign the tracked changes and the comments made from now on with another name:
     /// the person changed it in the settings.
     SetAuthor {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The name.
         author: String,
     },
     /// Close a session. Unsaved work is kept in a recovery copy.
     Close {
-        /// The session.
+        /// What to close: a document, a presentation, a library, a Typst project or a PDF.
         session: SessionId,
     },
     /// The person pressed a key or used the mouse.
     Input {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// What they did.
         input: Input,
     },
     /// Run an editing command directly: what a panel does.
     Run {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The command. Boxed because a command is large.
         command: Box<Command>,
@@ -107,31 +108,31 @@ pub enum Call {
     },
     /// Save the document.
     Save {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Read the document again from its file, dropping unsaved changes.
     Reload {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Read again the chapters in files of their own that someone else changed while they had
     /// unsaved changes here (the names of `Event::FileChanged`), dropping the unsaved changes of
     /// those chapters only.
     ReloadChapters {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// Take the recovery copy as the document (`true`), or drop the copy.
     Recover {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// Whether the copy is used.
         take: bool,
     },
     /// Send every page again: the window (re)draws from nothing.
     ShowAll {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// The window shows these pages of a document, first and last (from 0): from now on their
@@ -139,11 +140,11 @@ pub enum Call {
     /// as an `Event::Pages`. A window that never says so gets every picture. Nothing happens
     /// for a presentation or a Typst project.
     Look {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The first page shown.
         first: usize,
-        /// The last.
+        /// The last page shown; the same as `first` when there is one.
         last: usize,
     },
     /// What is selected and what can be undone at this moment, once everything asked before
@@ -151,40 +152,40 @@ pub enum Call {
     /// before a command that depends on the selection, when keys are still on their way: a
     /// comment asked right after Shift+End is on the words Shift+End selected.
     Now {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Where the document was left the last time it was open on this computer, to offer to go on
     /// from there. Answered by [`Reply::LeftAt`]. Asked again when the person takes the offer: the
     /// blocks have other ids once the document was read again.
     LeftAt {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// The headings of the document, for an outline. Answered by [`Reply::Outline`].
     Outline {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// A block as it is now, for its panel. Answered by [`Reply::Block`].
     Block {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
-        /// The block.
+        /// The block the panel is about.
         block: BlockId,
     },
     /// The labels decker would give to a block that has none, to show in gray in the field.
     /// Answered by [`Reply::LabelHints`].
     LabelHints {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
-        /// The block.
+        /// The block the panel is about.
         block: BlockId,
     },
     /// Where the labels and the index entries are on some pages, to write them in the margin.
     /// Answered by [`Reply::LabelMarks`].
     LabelMarks {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The first page, from 0.
         first: usize,
@@ -194,12 +195,12 @@ pub enum Call {
     /// The title block and the layout, for their panels. Answered by
     /// [`Reply::Whole`].
     Whole {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// What can complete a name being typed. Answered by [`Reply::Offers`].
     Complete {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// What was typed so far.
         typed: String,
@@ -210,20 +211,20 @@ pub enum Call {
     /// What the person wrote about entries that are cited, in a document or on a slide. Answered
     /// by [`Reply::Summaries`].
     Summaries {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The keys of the entries.
         keys: Vec<String>,
     },
     /// The document as source: its Markdown. Answered by [`Reply::Source`].
     Source {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// The document or presentation as source, in one form, with where each block or element is in
     /// it: what the Source panel shows. Answered by [`Reply::SourceView`].
     SourceView {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// Which source.
         form: SourceForm,
@@ -231,7 +232,7 @@ pub enum Call {
     /// Make the document the one this source describes: what the source editor sends
     /// after the person typed in it.
     SetSource {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The whole source.
         text: String,
@@ -239,7 +240,7 @@ pub enum Call {
     /// Every place where some words are in the document or the presentation. Answered by
     /// [`Reply::Found`], or [`Reply::FoundInSlides`].
     Find {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// What is looked for.
         query: Query,
@@ -248,7 +249,7 @@ pub enum Call {
     /// `last`: the find bar marks them. Answered by [`Reply::FoundBoxes`], or
     /// [`Reply::FoundOnSlides`].
     FoundBoxes {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// What is looked for.
         query: Query,
@@ -260,20 +261,20 @@ pub enum Call {
     /// The selection as source, to put on the clipboard. Answered by
     /// [`Reply::Copied`].
     Copy {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// The selection as source and as HTML, to put on the clipboard of the system (see
     /// `clipboard.rs`). Answered by [`Reply::CopiedRich`].
     CopyRich {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// Paste the HTML another program put on the clipboard, read as blocks (headings,
     /// lists, tables…) in the place of the selection, as one step to undo. Answered by
     /// [`Reply::Done`]; the pages follow as pushes.
     PasteHtml {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The HTML of the clipboard, a fragment or a whole page.
         html: String,
@@ -287,13 +288,13 @@ pub enum Call {
     /// The tracked changes and the comments of the document, for the panel that lists
     /// them. Answered by [`Reply::Review`].
     Review {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// The tracked change after the selection (`forward`) or before it. The session does not
     /// select it: the window does. Answered by [`Reply::NextChange`].
     NextChange {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The next one (`true`) or the one before.
         forward: bool,
@@ -302,7 +303,7 @@ pub enum Call {
     /// unless it is there already. Answered by [`Reply::Path`], the path to name in a
     /// figure.
     AddPicture {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The file the person chose.
         path: String,
@@ -310,7 +311,7 @@ pub enum Call {
     /// What the file of a picture of the document says of whose it is and of what it shows, as cameras
     /// and agencies write it. Answered by [`Reply::PictureSays`].
     PictureSays {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The file, as figures and slides name it.
         file: String,
@@ -347,7 +348,7 @@ pub enum Call {
     /// in a browser or pasted from the clipboard, which has no file of its own. It is
     /// written into the folder's `figures/`. Answered by [`Reply::Path`].
     AddPictureData {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The name of the picture, such as `tank.png`: its ending says its kind.
         name: String,
@@ -356,14 +357,14 @@ pub enum Call {
     },
     /// The versions of the document. Answered by [`Reply::Versions`].
     Versions {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Save the document, then keep it as it is as a version. Answered by
     /// [`Reply::Versions`], the list with the new version first; refused when nothing
     /// changed since the last version.
     SaveVersion {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// What the person says about this version.
         note: String,
@@ -373,7 +374,7 @@ pub enum Call {
     /// Bring a version back as the document. The document as it is now is kept as a
     /// version first, so nothing is lost. Answered by [`Reply::Versions`].
     RestoreVersion {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The version to bring back.
         version: VersionId,
@@ -383,7 +384,7 @@ pub enum Call {
     /// Show what changed since a version: the document gets tracked changes that the
     /// person reviews like any other, and that one undo takes away.
     CompareVersion {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The version to compare with.
         version: VersionId,
@@ -391,16 +392,16 @@ pub enum Call {
     /// Say where the document is shared: an address on a git host, or a folder the
     /// co-authors all reach. Answered by [`Reply::Versions`].
     ShareWith {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
-        /// The place.
+        /// The address of a repository, or the path of a folder.
         place: String,
     },
     /// Send the versions of the document to the place it is shared with. The document
     /// is saved, and kept as a version if it changed since the last one. Answered by
     /// [`Reply::Versions`], or [`Reply::NeedsKey`].
     Send {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// What opens the shared place, if it asks.
         key: Access,
@@ -411,7 +412,7 @@ pub enum Call {
     /// the document as tracked changes under their name. Answered by
     /// [`Reply::Received`], or [`Reply::NeedsKey`].
     Receive {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// What opens the shared place, if it asks.
         key: Access,
@@ -444,7 +445,7 @@ pub enum Call {
     /// Merge a Word file a co-author sent back into the document: what they changed
     /// shows as tracked changes under their name. Answered by [`Reply::Merged`].
     MergeWord {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The Word file.
         path: String,
@@ -452,9 +453,9 @@ pub enum Call {
     /// Write the document in another format. Answered by [`Reply::Exported`]. Each
     /// format says whether it is for documents, for presentations or for both.
     Export {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
-        /// The format.
+        /// What to write; it says what `path` is.
         format: ExportFormat,
         /// Where to write: a folder for a format made of several files, a file
         /// otherwise.
@@ -475,7 +476,7 @@ pub enum Call {
     /// Ask what keeps a document or a presentation from being the PDF chosen, and the metadata
     /// it would have. Nothing is written or typeset. Answered by [`Reply::PdfCheck`].
     PdfCheck {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// What is chosen.
         #[serde(default)]
@@ -483,7 +484,7 @@ pub enum Call {
     },
     /// Write the document as PDF at a path.
     ExportPdf {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// Where to write the file.
         path: String,
@@ -497,7 +498,7 @@ pub enum Call {
     /// a folder to a file and back. Answered by [`Reply::Done`], or, when the session goes on
     /// with the copy, by [`Reply::Path`] with the folder its files are in from now on.
     SaveAs {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The file or the folder of the copy.
         path: String,
@@ -511,7 +512,7 @@ pub enum Call {
     /// `Event::FileChanged` (of `decker-session`)): the person chose to
     /// replace their version. Answered by [`Reply::Done`].
     SaveOver {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Open the address of a link in the browser or the mail program of the computer.
@@ -547,7 +548,7 @@ pub enum Call {
     /// Run an editing command of slides on what is selected in a presentation. The
     /// pages and the selection follow as a push ([`Event::SlideDelta`]).
     SlidesRun {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// The command. Boxed because a command is large.
         command: Box<SlideCommand>,
@@ -556,7 +557,7 @@ pub enum Call {
     /// canvas, a caret in a text. Answered at once; what to draw of it follows as a
     /// push ([`Event::SlideShown`]).
     SlidesSelect {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// What is selected now.
         selection: SlideSelection,
@@ -565,41 +566,41 @@ pub enum Call {
     /// session moves the caret, types, deletes. Answered at once; what to draw follows
     /// as a push ([`Event::SlideShown`]), then the pages if the text changed.
     SlidesInput {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// What the person did.
         input: SlideInput,
     },
     /// Undo the last command of a presentation.
     SlidesUndo {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
     },
     /// Do again the last command undone in a presentation.
     SlidesRedo {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
     },
     /// The presentation as it is now, whole: for the inspectors and the sorter, when
     /// it is opened and when a delta says it changed. Answered by
     /// [`Reply::SlidesModel`].
     SlidesModel {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
     },
     /// What is selected in a presentation, to put on the clipboard. Answered by
     /// [`Reply::SlidesCopied`]; refused when nothing is selected. To cut, copy, then
     /// run [`decker_slides::edit::Command::Cut`].
     SlidesCopy {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
     },
     /// The page of a slide at a click, to present it. Answered by
     /// [`Reply::SlidesPage`].
     SlidesPresent {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
-        /// The slide.
+        /// The slide to show.
         slide: SlideId,
         /// The click: 0 is the slide as it first appears.
         click: u32,
@@ -607,9 +608,9 @@ pub enum Call {
     /// The layers of a slide with builds, to play its clicks. Answered by
     /// [`Reply::SlidesLayers`].
     SlidesLayers {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
-        /// The slide.
+        /// The slide to play.
         slide: SlideId,
     },
     // ---- Slides and layouts from another presentation (see `reuse.rs`). `path` is a
@@ -624,7 +625,7 @@ pub enum Call {
     /// The slides that changed from a version of the presentation to another, or since a version:
     /// each with its page before and after. Answered by [`Reply::SlidesCompared`].
     CompareSlides {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// The version compared.
         version: VersionId,
@@ -634,7 +635,7 @@ pub enum Call {
     /// Bring slides of another presentation after those selected, with their pictures,
     /// notations and entries. Answered by [`Reply::SlidesBrought`].
     SlidesBring {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// The other presentation.
         path: String,
@@ -646,7 +647,7 @@ pub enum Call {
     /// The pictures of the layouts and themes of a presentation, to choose one: each a slide that
     /// uses it, with these words in its places. Answered by [`Reply::LayoutPictures`].
     LayoutPictures {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// What the places say.
         words: SampleWords,
@@ -654,7 +655,7 @@ pub enum Call {
     /// The natural size of a picture of a presentation, by its path in the folder: what a crop
     /// is measured in. Answered by [`Reply::PictureSize`].
     SlidesPictureSize {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// The picture, as the presentation names it.
         source: String,
@@ -662,7 +663,7 @@ pub enum Call {
     /// Give a presentation the layouts and themes of another. Answered by
     /// [`Reply::SlidesBrought`].
     LayoutsApply {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// The other presentation, or the file of layouts.
         path: String,
@@ -670,7 +671,7 @@ pub enum Call {
     /// Write the layouts and themes of a presentation as a file of layouts. Answered by
     /// [`Reply::Done`].
     LayoutsSave {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// The file, whose name ends in `.dkl`; a file of layouts there already is replaced.
         path: String,
@@ -687,7 +688,7 @@ pub enum Call {
     },
     /// Write a PDF of a presentation at a path: the talk, the handout, or everything.
     SlidesExportPdf {
-        /// The session.
+        /// The session of the presentation.
         session: SessionId,
         /// Where to write the file.
         path: String,
@@ -709,7 +710,7 @@ pub enum Call {
     /// put a panel back (see [`WindowRequest`]). Answered by [`Reply::Done`]; the other
     /// windows hear it as [`Event::Window`], after the edits sent before it.
     Tell {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// What is asked.
         request: WindowRequest,
@@ -718,15 +719,15 @@ pub enum Call {
     /// The entries of the document's bibliography files, with where each is cited and what
     /// it lacks. Answered by [`Reply::BibEntries`].
     BibEntries {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// Adds, changes, deletes, duplicates, renames or imports entries. One step of undo.
     /// Answered by [`Reply::BibEntriesChanged`]; the pages follow as pushes.
     ChangeBibEntries {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
-        /// The bibliography file; `None` for the file the work is in, or the first, or a
+        /// The bibliography file; `None` for the file the entry is in, or the first, or a
         /// new `references.bib` for a document that names none.
         file: Option<String>,
         /// What to do. Boxed because it is large.
@@ -745,7 +746,7 @@ pub enum Call {
     /// The person's library, for the panel: summaries of its entries. `reload` reads
     /// the file again. Answered by [`Reply::Library`].
     Library {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// Whether to read the file again rather than use what was read.
         reload: bool,
@@ -754,7 +755,7 @@ pub enum Call {
     /// setting that names it, and reads it. Answered by [`Reply::LibraryChanged`], or
     /// [`Reply::Failed`].
     ChooseLibrary {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// Which library file.
         kind: LibraryKind,
@@ -764,7 +765,7 @@ pub enum Call {
     /// The person's notation library, for the panel: summaries of its entries.
     /// `reload` reads the file again. Answered by [`Reply::NotationLibrary`].
     NotationLibrary {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// Whether to read the file again rather than use what was read.
         reload: bool,
@@ -772,7 +773,7 @@ pub enum Call {
     /// Changes the notation library (sends entries of the document to it). Not a step
     /// of undo. Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
     ChangeNotationLibrary {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// What to do.
         change: Box<NotationLibraryChange>,
@@ -780,7 +781,7 @@ pub enum Call {
     /// Changes the library of entries: its keywords, and the entries sent to it. Not a step
     /// of undo. Answered by [`Reply::LibraryChanged`], or [`Reply::Failed`].
     ChangeLibrary {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// What to do.
         change: Box<LibraryChange>,
@@ -789,14 +790,14 @@ pub enum Call {
     /// The notations and acronyms of the document, with where each is used. Answered by
     /// [`Reply::Notations`].
     Notations {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
     },
     /// Adds, changes, deletes, duplicates, moves, groups or imports notations and
     /// acronyms; a new name renames, and the formulas and text follow. One step of undo.
     /// Answered by [`Reply::NotationsChanged`]; the pages follow as pushes.
     ChangeNotations {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// What to do. Boxed because it is large.
         change: Box<NotationChange>,
@@ -811,7 +812,7 @@ pub enum Call {
     /// `.sty` file) and says what accepting each would do. Answered by
     /// [`Reply::PreambleRead`]. Nothing is changed: accepting is `ChangeNotations`.
     ReadPreamble {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// The text of the preamble.
         text: String,
@@ -821,7 +822,7 @@ pub enum Call {
     /// The word at a place, with up to six suggestions. Answered by
     /// [`Reply::Suggestions`].
     Suggest {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// Where: a place in or next to the word.
         at: SpellPlace,
@@ -830,7 +831,7 @@ pub enum Call {
     /// (Shift+F7), going round at the ends. Answered by [`Reply::NextMisspelt`]; the window
     /// then selects it.
     NextMisspelt {
-        /// The session.
+        /// The session of the document.
         session: SessionId,
         /// After the selection (true) or before it.
         forward: bool,
@@ -838,7 +839,7 @@ pub enum Call {
     /// Replaces the word at a place by another: one edit, undone by Undo. Answered by
     /// [`Reply::Done`]; the pages follow as pushes.
     ReplaceWord {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// Where: a place in or next to the word.
         at: SpellPlace,
@@ -848,31 +849,31 @@ pub enum Call {
     /// Accepts a word until the document is closed. Answered by [`Reply::Done`]; the
     /// next delta no longer lists it.
     IgnoreWordOnce {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
-        /// The word.
+        /// The word as it is written, without what surrounds it.
         word: String,
     },
     /// Accepts a word in this document for good: it is added to `spelling.txt` in the
     /// document's folder. Answered by [`Reply::Done`].
     IgnoreWordInDocument {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
-        /// The word.
+        /// The word as it is written, without what surrounds it.
         word: String,
     },
     /// Accepts a word in every document: it is added to `words.txt` in the person's
     /// settings folder. Answered by [`Reply::Done`].
     AddWordToDictionary {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
-        /// The word.
+        /// The word as it is written, without what surrounds it.
         word: String,
     },
     /// Turns spell checking on or off in this session (on when opened). Off, the next
     /// delta tells the window to draw nothing. Answered by [`Reply::Done`].
     SetSpelling {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// Whether to check.
         on: bool,
@@ -881,7 +882,7 @@ pub enum Call {
     /// [`Reply::Languages`]. The language of a selection or of a block is set with
     /// [`Call::Run`]: `Restyle` with `StyleChange::Language`, `SetBlockLanguage`.
     Languages {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// The boxes of the misspelled words on the pages `first` to `last`, for the red
@@ -889,7 +890,7 @@ pub enum Call {
     /// key. For a presentation the pages are its slides, by rank: answered by
     /// [`Reply::SlideSquiggles`]. For a document, by [`Reply::Squiggles`].
     Squiggles {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The first page asked for (from 0).
         first: usize,
@@ -899,7 +900,7 @@ pub enum Call {
     /// The folder where the person can put a dictionary. Answered by [`Reply::Path`], or
     /// [`Reply::Failed`] when the settings folder is not known.
     DictionaryFolder {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     // The calls of scripts (see `scripting.rs` and `docs/dev/python.md`).
@@ -915,7 +916,7 @@ pub enum Call {
     /// answer of each, and no more after the first [`Reply::Failed`]. A [`Call::Run`] in a
     /// batch is done on the spot, so that a command that does not apply is a failure.
     Batch {
-        /// The calls.
+        /// What to do, the first to be done first.
         calls: Vec<Call>,
     },
     /// Begin a step of undo: the commands run until [`Call::EndStep`] are undone together.
@@ -948,7 +949,7 @@ pub enum Call {
     /// Wait until the pages are typeset as the document is now. Answered by
     /// [`Reply::Settled`] (for a document or a presentation).
     Settle {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Look at the files now, and read again what someone else wrote when no unsaved work is lost by
@@ -975,7 +976,7 @@ pub enum Call {
         session: SessionId,
         /// The block they go after; `None` for the start of the document.
         after: Option<BlockId>,
-        /// The Markdown.
+        /// The text to read as blocks, in the format of `document.md`.
         markdown: String,
     },
     /// Put blocks after a block, or at the start, as one step of undo. The blocks are
@@ -986,7 +987,7 @@ pub enum Call {
         session: SessionId,
         /// The block they go after; `None` for the start of the document.
         after: Option<BlockId>,
-        /// The blocks.
+        /// What to insert, in the order of the document.
         blocks: Vec<Block>,
     },
     /// A page of the document as a PNG picture, from the pages as last typeset (settle
@@ -1003,7 +1004,7 @@ pub enum Call {
     SlidesPng {
         /// The session of the presentation.
         session: SessionId,
-        /// The slide.
+        /// The slide to draw.
         slide: SlideId,
         /// The click: 0 is the slide as it first appears.
         click: u32,
@@ -1037,14 +1038,14 @@ pub enum Call {
     /// The macros of a document or presentation: its own and the person's. Answered by
     /// [`Reply::MacroList`].
     MacroList {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Which Python would run a macro, and whether it can. Answered by
     /// [`Reply::MacroInterpreter`]. It starts Python, so it takes a moment: asked when the
     /// person opens the macros panel or runs a macro, not for every redraw.
     MacroInterpreter {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Sets the Python macros run on (a path), or `None` to let decker look for one. A setting
@@ -1057,7 +1058,7 @@ pub enum Call {
     /// pushes of [`decker_session::MacroEvent`]), by [`Reply::MacroNeedsConsent`] the first
     /// time a macro that came with the document is run, or by [`Reply::Failed`] with why not.
     RunMacro {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// The path of the macro's file, as [`Call::MacroList`] gave it.
         path: String,
@@ -1067,13 +1068,13 @@ pub enum Call {
     /// Stops the macro that runs on a session: the document is put back as it was. Answered by
     /// [`Reply::Done`]; the end comes as a push.
     StopMacro {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
     },
     /// Writes a new macro (a commented starter, or a copy of an example) and answers with
     /// its path in [`Reply::Path`].
     NewMacro {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// Its name: it is the first line of the script and makes the name of the file.
         name: String,
@@ -1085,7 +1086,7 @@ pub enum Call {
     /// Makes the macros folder of a scope if needed and shows it in the file manager. Answered
     /// by [`Reply::Path`], the folder.
     OpenMacroFolder {
-        /// The session.
+        /// The session of the document or presentation.
         session: SessionId,
         /// Whose folder.
         scope: MacroScope,
@@ -1112,7 +1113,7 @@ pub enum Call {
     SlidesProposed {
         /// The session of the presentation.
         session: SessionId,
-        /// The slide.
+        /// The slide to show.
         slide: SlideId,
     },
     /// A page of a document as it would be with a change proposed for its layout
@@ -1120,7 +1121,7 @@ pub enum Call {
     LayoutProposed {
         /// The session of the document.
         session: SessionId,
-        /// The proposal.
+        /// The number of the proposal in the document.
         proposal: u64,
     },
     // decker Talk (see `talk.rs`): what the audience sees, the ink over it, and PDFs.
@@ -1138,7 +1139,7 @@ pub enum Call {
     TalkInk {
         /// The session: a presentation or a PDF.
         session: SessionId,
-        /// The change.
+        /// What the presenter did to the ink.
         change: InkChange,
     },
     /// The pages (sizes, links) and the speaker's notes of a PDF opened to be presented.

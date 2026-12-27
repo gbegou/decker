@@ -1,4 +1,6 @@
 //! `decker doctor`: checks an installation, one line for each thing decker needs.
+//!
+//! The checks are those of `decker_host::diagnosis`, which also go in the report of a problem.
 
 use decker_container::{Area, Waiting};
 use decker_host::diagnosis::{doctor, Check, Health};

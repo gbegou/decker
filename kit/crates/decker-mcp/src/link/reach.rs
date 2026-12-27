@@ -1,5 +1,9 @@
 //! The side of `decker mcp`: finding the app that has a document open, and running the tools
 //! there.
+//!
+//! A document open in an app is changed there and nowhere else: the person sees each change as it
+//! comes, and can undo it. Every app that runs is asked, and has a few seconds to answer: one that is
+//! stuck must not hold up the work on other documents.
 
 use std::collections::HashMap;
 use std::io::{BufReader, Write};

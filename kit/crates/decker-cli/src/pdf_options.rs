@@ -1,4 +1,7 @@
 //! The options of a PDF at the command line: the choices of the dialog of the apps, for one file.
+//!
+//! What is not given is as the document says. What is given changes the file that is written, never
+//! the document.
 
 use decker_doc::{FileDate, Metadata};
 use decker_session::{GivenMetadata, PdfChoices};

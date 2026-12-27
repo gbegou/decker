@@ -28,7 +28,7 @@ use crate::messages::{Call, ExportFormat, Now, OpenedKind, Push, Reply, SessionI
 
 /// A presentation's session and what is kept beside it.
 pub(crate) struct OpenedSlides {
-    /// The session.
+    /// The thread that holds the presentation and answers about it.
     session: SlideSession,
     /// The text of the recovery copy found when it was opened, until the person has
     /// said what to do with it.

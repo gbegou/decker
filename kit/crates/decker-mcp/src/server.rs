@@ -129,7 +129,7 @@ pub fn serve<W: Write + Send + 'static>(input: impl BufRead, output: W, host: Ho
 
 /// The thread that reads.
 struct Reader<W: Write> {
-    /// The tools.
+    /// What a program can call: listed for it, and looked up when it calls one.
     tools: Arc<Vec<Tool>>,
     /// See [`Shared`].
     shared: Arc<Shared<W>>,
@@ -276,7 +276,7 @@ struct Worker<W: Write> {
     desk: Desk,
     /// How the server was started.
     setup: Setup,
-    /// The tools.
+    /// What a program can call: the worker runs them.
     tools: Arc<Vec<Tool>>,
     /// See [`Shared`].
     shared: Arc<Shared<W>>,

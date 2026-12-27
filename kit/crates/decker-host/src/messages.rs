@@ -97,7 +97,7 @@ pub struct OutlineEntry {
 /// What a session tells its window without being asked.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
 pub struct Push {
-    /// The session.
+    /// Which open document, presentation or other session it is about.
     pub session: SessionId,
     /// What it has to say.
     pub event: Event,

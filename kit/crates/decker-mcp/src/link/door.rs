@@ -1,4 +1,9 @@
 //! The side of an app: assistants come in here and work on what its windows have open.
+//!
+//! An assistant's program (`decker mcp`) or another app knocks at a socket of the system. The first
+//! line it sends must hold a word that the app wrote in a file only the person can read: another
+//! person's program on the same computer cannot come in. Each one that comes in has its own threads,
+//! so that one that is slow, or waits for the person, does not hold up the others.
 
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -118,7 +123,7 @@ fn welcome(host: &Host, stream: Stream, address: &Address, tools: &[Tool]) {
 struct Guest<'a> {
     /// The host of the app.
     host: &'a Host,
-    /// The tools.
+    /// What it can be asked to run: the same as in `decker mcp`.
     tools: &'a [Tool],
     /// What tells it from the others.
     id: String,

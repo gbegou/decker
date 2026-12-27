@@ -63,7 +63,7 @@ pub(crate) const RECORDING: &str = "recording.log";
 struct Journal {
     /// The program, without `decker-`, and the number of this run: `write#1a2b`.
     run: String,
-    /// The files.
+    /// Where it writes. Behind a lock: every thread of the program logs.
     files: Mutex<Files>,
 }
 

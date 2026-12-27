@@ -85,7 +85,7 @@ pub enum DiagnosisCall {
     },
     /// Open the web inspector of a window. Answered by [`Reply::Done`].
     Inspect {
-        /// The window.
+        /// The window, by its name in the app: `main`, `audience`, `panel-notations-3`.
         window: String,
     },
     /// The person has seen that the last run did not end properly.

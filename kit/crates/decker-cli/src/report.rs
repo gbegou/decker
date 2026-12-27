@@ -1,4 +1,5 @@
-//! Diagnostics written for a person at a terminal.
+//! Diagnostics written for a person at a terminal: a line for each, with the place it is about in
+//! words (the block and how it starts, the slide), since a terminal has no page to show it on.
 
 use decker_doc::{Diagnostic, Document, Place, Severity};
 use decker_session::describe_block;
@@ -7,7 +8,7 @@ use decker_slides::{ElementId, Presentation, SlideId};
 /// One diagnostic as a line: what it says, then where.
 ///
 /// ```text
-/// error: The work "lost" is not in the bibliography. (Add it…) [block 3, Paragraph: See…]
+/// error: The entry "lost" is not in the bibliography. (Add it…) [block 3, Paragraph: See…]
 /// ```
 pub fn line(document: &Document, diagnostic: &Diagnostic) -> String {
     match place(document, &diagnostic.place) {

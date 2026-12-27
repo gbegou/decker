@@ -19,15 +19,15 @@
 //! | `rpc` | one message: a line of JSON |
 //! | [`consent`] | what must be asked of the person, and the answers they gave |
 //! | [`access`] | which files may be touched |
-//! | [`desk`] | the documents that are open, by the path the person gave them |
+//! | `desk` | the documents that are open, by the path the person gave them |
 //! | [`link`] | the connection with the apps that are running |
-//! | [`tools`] | the tools: what each is called, takes, does and answers |
+//! | `tools` | the tools: what each is called, takes, does and answers |
 //! | [`outcome`] | what a tool answers |
 //! | `schema`, `words_of_fields` | the description of the arguments, and the words for the fields of a slide |
 
 pub mod access;
 pub mod consent;
-pub mod desk;
+mod desk;
 pub mod link;
 pub mod outcome;
 mod prompts;
@@ -35,7 +35,7 @@ mod protocol;
 mod rpc;
 mod schema;
 mod server;
-pub mod tools;
+mod tools;
 mod words_of_fields;
 
 pub use server::{serve, Setup};

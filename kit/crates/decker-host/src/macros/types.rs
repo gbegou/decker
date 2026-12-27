@@ -1,5 +1,7 @@
 //! The values the macro calls exchange with a window: the list of macros, the interpreter, the
 //! question about a macro that came with the document.
+//!
+//! They are part of the messages: their comments go to the TypeScript types and to the Python package.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -81,7 +83,7 @@ pub struct Interpreter {
 pub struct MacroConsent {
     /// The path of the macro.
     pub path: String,
-    /// Its name.
+    /// What the menu calls it: see [`MacroEntry::name`].
     pub name: String,
     /// The document's folder: what agreeing is remembered for.
     pub folder: String,

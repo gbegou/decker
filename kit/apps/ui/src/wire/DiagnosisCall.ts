@@ -38,6 +38,6 @@ page: string,
  */
 pictures: boolean, } } | { "type": "Inspect", "value": { 
 /**
- * The window.
+ * The window, by its name in the app: `main`, `audience`, `panel-notations-3`.
  */
 window: string, } } | { "type": "Seen" };

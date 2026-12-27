@@ -20,7 +20,7 @@ use crate::messages::{OpenedKind, SessionId};
 /// A document or a presentation that is open, and where the person keeps it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpenedPlace {
-    /// Its session.
+    /// The number the calls about it name it by.
     pub session: SessionId,
     /// Its `.dkw` or `.dks` file, or its folder, as a full path; for a chapter open alone, the path
     /// that opens it, `thesis/chapters/tank.md` or `thesis.dkw/chapters/tank.md`.

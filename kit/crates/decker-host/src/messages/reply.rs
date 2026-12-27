@@ -78,7 +78,7 @@ pub enum Reply {
     Whole {
         /// The title block.
         meta: Box<Metadata>,
-        /// The layout.
+        /// How the document looks, as its header says it.
         layout: Box<Layout>,
     },
     /// What can complete the name being typed.

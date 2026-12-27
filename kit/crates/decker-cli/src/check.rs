@@ -1,4 +1,7 @@
 //! `decker check`: what is wrong with a document or a presentation.
+//!
+//! It is typeset first, since some mistakes are only found by Typst. The command fails when there is
+//! an error, so that a script can stop on it; a warning is printed and does not make it fail.
 
 use std::path::{Path, PathBuf};
 

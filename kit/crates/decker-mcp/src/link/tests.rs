@@ -1,5 +1,8 @@
 //! The two sides of the link, in one process: an app with a presentation open, and an
 //! assistant that comes in by its door.
+//!
+//! Both sides are the real ones, and so is the socket between them. Only the window is missing: the
+//! tests look at what the host pushes to it.
 
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver};

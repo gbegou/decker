@@ -93,14 +93,14 @@ enum Change {
     },
     /// Removes an entry from the bibliography.
     RemoveEntry {
-        /// Its key.
+        /// The key of the entry, without `@`.
         key: String,
     },
     /// Adds a notation or an acronym, or changes the one of that name. Documents only.
     SetNotation(Box<Notation>),
     /// Removes a notation or an acronym. Documents only.
     RemoveNotation {
-        /// Its name.
+        /// The name formulas use, or the key of the acronym.
         name: String,
     },
 }

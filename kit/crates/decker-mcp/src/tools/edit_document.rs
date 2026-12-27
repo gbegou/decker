@@ -253,9 +253,9 @@ fn compared(before: &Document, after: &Document) -> Edited {
 struct Drafting<'a> {
     /// The document the draft is of.
     open: &'a OpenDocument,
-    /// The draft.
+    /// What the edits are made on; the document changes only when all of them are right.
     draft: Draft,
-    /// The names of the acronyms, which tell `@dns` the acronym from `@dns` the work.
+    /// The names of the acronyms, which tell `@dns` the acronym from `@dns` the entry.
     acronyms: BTreeSet<String>,
 }
 

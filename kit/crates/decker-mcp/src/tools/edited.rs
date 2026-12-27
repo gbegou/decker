@@ -1,4 +1,7 @@
 //! What the editing tools answer: what changed, and what to do next.
+//!
+//! The answer names what was added by its id, and says at once what is wrong with the pages, so that
+//! an assistant can go on without reading the document again.
 
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -15,7 +18,7 @@ const ERRORS: usize = 8;
 /// Something that was added or changed.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub(super) struct Touched {
-    /// Its id.
+    /// The id the other tools name it by.
     pub id: u64,
     /// What it is, or how it starts.
     pub what: String,

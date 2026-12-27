@@ -85,7 +85,7 @@ enum Asked {
     Run {
         /// Its name.
         tool: String,
-        /// Its arguments.
+        /// What the assistant gave, checked by the app as it would check its own.
         arguments: Value,
         /// Who asks, and what the person allowed when they started `decker mcp`.
         caller: Caller,

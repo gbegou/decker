@@ -2,7 +2,7 @@
 //! follow such a change.
 //!
 //! A document has its own copy of what it cites, under its own key: when a key of the library
-//! changes, nothing is lost in it, but the two no longer have the same word for the work. So the
+//! changes, nothing is lost in it, but the two no longer have the same word for the entry. So the
 //! person is told first where the key is cited. An open document can then take the new key, in its
 //! text and in its copy, as one step of undo. A presentation cannot yet: its bibliography file is not
 //! part of its undo. Documents that are closed are not known, which the window says.

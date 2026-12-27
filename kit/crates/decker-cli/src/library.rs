@@ -1,4 +1,7 @@
 //! `decker bibliography` and `decker notations`: a library in a window of decker Library.
+//!
+//! The command starts the app and ends. When decker Library runs already, it is asked to show the
+//! file, and no second one starts.
 
 use std::path::{Path, PathBuf};
 

@@ -126,7 +126,7 @@ impl PdfAsked {
 /// What a PDF is written with.
 #[derive(Default)]
 struct PdfPlan {
-    /// The choices.
+    /// What the dialog of the apps would give for the same export.
     choices: Box<PdfChoices>,
     /// What the document has that the standard refuses, a line for each: Typst says less of it.
     problems: Vec<String>,

@@ -1,5 +1,9 @@
 //! The calls of the windows and the events of the sessions, watched as they pass: counted,
 //! timed, logged, and a panic in the middle of one caught.
+//!
+//! Every call and every event comes through here, so the rest of the host has nothing to do for the
+//! log. The log may be sent to others with a report: it gets names, times and counts, and what a
+//! sentence quotes from the document is taken out first (see `private.rs`).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::{Duration, Instant};

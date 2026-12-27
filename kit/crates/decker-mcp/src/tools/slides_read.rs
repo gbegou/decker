@@ -1,4 +1,8 @@
 //! Reading a presentation: its slides in a list, the elements of some of them as fields.
+//!
+//! A presentation is not given whole: the list has a line for each slide, and the elements are read
+//! for the slides asked for. What is read can be the presentation as it is, or as it would be with
+//! the changes proposed.
 
 use std::borrow::Cow;
 

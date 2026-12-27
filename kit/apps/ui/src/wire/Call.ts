@@ -45,7 +45,7 @@ import type { WindowRequest } from "./WindowRequest";
  */
 export type Call = { "type": "Open", "value": { 
 /**
- * The path.
+ * The file or the folder, as the person or the system names it.
  */
 path: string, 
 /**
@@ -66,7 +66,7 @@ chapter: string, } } | { "type": "Create", "value": {
  */
 path: string, 
 /**
- * Its title.
+ * What its title block starts with; it may be empty.
  */
 title: string, 
 /**
@@ -75,11 +75,11 @@ title: string,
  */
 locale: string, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "SetAuthor", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -87,11 +87,11 @@ session: SessionId,
  */
 author: string, } } | { "type": "Close", "value": { 
 /**
- * The session.
+ * What to close: a document, a presentation, a library, a Typst project or a PDF.
  */
 session: SessionId, } } | { "type": "Input", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -99,7 +99,7 @@ session: SessionId,
  */
 input: Input, } } | { "type": "Run", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -111,19 +111,19 @@ command: Command,
  */
 before: Position | null, } } | { "type": "Save", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "Reload", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "ReloadChapters", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "Recover", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -131,11 +131,11 @@ session: SessionId,
  */
 take: boolean, } } | { "type": "ShowAll", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "Look", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -143,39 +143,39 @@ session: SessionId,
  */
 first: number, 
 /**
- * The last.
+ * The last page shown; the same as `first` when there is one.
  */
 last: number, } } | { "type": "Now", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "LeftAt", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "Outline", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "Block", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
- * The block.
+ * The block the panel is about.
  */
 block: BlockId, } } | { "type": "LabelHints", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
- * The block.
+ * The block the panel is about.
  */
 block: BlockId, } } | { "type": "LabelMarks", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -187,11 +187,11 @@ first: number,
  */
 last: number, } } | { "type": "Whole", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "Complete", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -204,7 +204,7 @@ typed: string,
  */
 formula: boolean, } } | { "type": "Summaries", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -212,11 +212,11 @@ session: SessionId,
  */
 keys: Array<string>, } } | { "type": "Source", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "SourceView", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -224,7 +224,7 @@ session: SessionId,
  */
 form: SourceForm, } } | { "type": "SetSource", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -232,7 +232,7 @@ session: SessionId,
  */
 text: string, } } | { "type": "Find", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -240,7 +240,7 @@ session: SessionId,
  */
 query: Query, } } | { "type": "FoundBoxes", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -256,15 +256,15 @@ first: number,
  */
 last: number, } } | { "type": "Copy", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "CopyRich", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "PasteHtml", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -276,11 +276,11 @@ html: string, } } | { "type": "ReadLatexFormula", "value": {
  */
 latex: string, } } | { "type": "Review", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "NextChange", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -288,7 +288,7 @@ session: SessionId,
  */
 forward: boolean, } } | { "type": "AddPicture", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -296,7 +296,7 @@ session: SessionId,
  */
 path: string, } } | { "type": "PictureSays", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -328,7 +328,7 @@ session: SessionId, } } | { "type": "UpdateNumbers", "value": {
  */
 session: SessionId, } } | { "type": "AddPictureData", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -340,11 +340,11 @@ name: string,
  */
 data: string, } } | { "type": "Versions", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "SaveVersion", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -356,7 +356,7 @@ note: string,
  */
 signer: Signer, } } | { "type": "RestoreVersion", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -368,7 +368,7 @@ version: VersionId,
  */
 signer: Signer, } } | { "type": "CompareVersion", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -376,15 +376,15 @@ session: SessionId,
  */
 version: VersionId, } } | { "type": "ShareWith", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
- * The place.
+ * The address of a repository, or the path of a folder.
  */
 place: string, } } | { "type": "Send", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -396,7 +396,7 @@ key: Access,
  */
 signer: Signer, } } | { "type": "Receive", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -430,7 +430,7 @@ source: string,
  */
 path: string, } } | { "type": "MergeWord", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -438,11 +438,11 @@ session: SessionId,
  */
 path: string, } } | { "type": "Export", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
- * The format.
+ * What to write; it says what `path` is.
  */
 format: ExportFormat, 
 /**
@@ -463,7 +463,7 @@ session: SessionId,
  */
 formula: string, } } | { "type": "PdfCheck", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -471,7 +471,7 @@ session: SessionId,
  */
 choices: PdfChoices, } } | { "type": "ExportPdf", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -483,7 +483,7 @@ path: string,
  */
 choices: PdfChoices, } } | { "type": "SaveAs", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -497,7 +497,7 @@ path: string,
  */
 go_on: boolean, } } | { "type": "SaveOver", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "OpenAddress", "value": { 
 /**
@@ -521,7 +521,7 @@ theme: string,
  */
 locale: string, } } | { "type": "SlidesRun", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -529,7 +529,7 @@ session: SessionId,
  */
 command: SlideCommand, } } | { "type": "SlidesSelect", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -537,7 +537,7 @@ session: SessionId,
  */
 selection: SlideSelection, } } | { "type": "SlidesInput", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -545,27 +545,27 @@ session: SessionId,
  */
 input: SlideInput, } } | { "type": "SlidesUndo", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, } } | { "type": "SlidesRedo", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, } } | { "type": "SlidesModel", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, } } | { "type": "SlidesCopy", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, } } | { "type": "SlidesPresent", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
- * The slide.
+ * The slide to show.
  */
 slide: SlideId, 
 /**
@@ -573,11 +573,11 @@ slide: SlideId,
  */
 click: number, } } | { "type": "SlidesLayers", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
- * The slide.
+ * The slide to play.
  */
 slide: SlideId, } } | { "type": "SlidesOverview", "value": { 
 /**
@@ -585,7 +585,7 @@ slide: SlideId, } } | { "type": "SlidesOverview", "value": {
  */
 path: string, } } | { "type": "CompareSlides", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -597,7 +597,7 @@ version: VersionId,
  */
 later: VersionId | null, } } | { "type": "SlidesBring", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -613,7 +613,7 @@ slides: Array<number>,
  */
 formatting: BroughtFormatting, } } | { "type": "LayoutPictures", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -621,7 +621,7 @@ session: SessionId,
  */
 words: SampleWords, } } | { "type": "SlidesPictureSize", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -629,7 +629,7 @@ session: SessionId,
  */
 source: string, } } | { "type": "LayoutsApply", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -637,7 +637,7 @@ session: SessionId,
  */
 path: string, } } | { "type": "LayoutsSave", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -657,7 +657,7 @@ title: string,
  */
 layouts: string, } } | { "type": "SlidesExportPdf", "value": { 
 /**
- * The session.
+ * The session of the presentation.
  */
 session: SessionId, 
 /**
@@ -677,7 +677,7 @@ choices: PdfChoices, } } | { "type": "Follow", "value": {
  */
 session: SessionId, } } | { "type": "Tell", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -685,15 +685,15 @@ session: SessionId,
  */
 request: WindowRequest, } } | { "type": "BibEntries", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "ChangeBibEntries", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
- * The bibliography file; `None` for the file the work is in, or the first, or a
+ * The bibliography file; `None` for the file the entry is in, or the first, or a
  * new `references.bib` for a document that names none.
  */
 file: string | null, 
@@ -714,7 +714,7 @@ entry: BibEntryEdit,
  */
 old: string | null, } } | { "type": "Library", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -722,7 +722,7 @@ session: SessionId,
  */
 reload: boolean, } } | { "type": "ChooseLibrary", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -734,7 +734,7 @@ kind: LibraryKind,
  */
 path: string | null, } } | { "type": "NotationLibrary", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -742,7 +742,7 @@ session: SessionId,
  */
 reload: boolean, } } | { "type": "ChangeNotationLibrary", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -750,7 +750,7 @@ session: SessionId,
  */
 change: NotationLibraryChange, } } | { "type": "ChangeLibrary", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -758,11 +758,11 @@ session: SessionId,
  */
 change: LibraryChange, } } | { "type": "Notations", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, } } | { "type": "ChangeNotations", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -774,7 +774,7 @@ change: NotationChange, } } | { "type": "DrawSymbols", "value": {
  */
 symbols: Array<Spelled>, } } | { "type": "ReadPreamble", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -782,7 +782,7 @@ session: SessionId,
  */
 text: string, } } | { "type": "Suggest", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -790,7 +790,7 @@ session: SessionId,
  */
 at: SpellPlace, } } | { "type": "NextMisspelt", "value": { 
 /**
- * The session.
+ * The session of the document.
  */
 session: SessionId, 
 /**
@@ -798,7 +798,7 @@ session: SessionId,
  */
 forward: boolean, } } | { "type": "ReplaceWord", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -810,31 +810,31 @@ at: SpellPlace,
  */
 with: string, } } | { "type": "IgnoreWordOnce", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
- * The word.
+ * The word as it is written, without what surrounds it.
  */
 word: string, } } | { "type": "IgnoreWordInDocument", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
- * The word.
+ * The word as it is written, without what surrounds it.
  */
 word: string, } } | { "type": "AddWordToDictionary", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
- * The word.
+ * The word as it is written, without what surrounds it.
  */
 word: string, } } | { "type": "SetSpelling", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -842,11 +842,11 @@ session: SessionId,
  */
 on: boolean, } } | { "type": "Languages", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "Squiggles", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -858,7 +858,7 @@ first: number,
  */
 last: number, } } | { "type": "DictionaryFolder", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "Hello", "value": { 
 /**
@@ -870,7 +870,7 @@ protocol: number,
  */
 client: string, } } | { "type": "Batch", "value": { 
 /**
- * The calls.
+ * What to do, the first to be done first.
  */
 calls: Array<Call>, } } | { "type": "BeginStep", "value": { 
 /**
@@ -898,7 +898,7 @@ session: SessionId, } } | { "type": "Selection", "value": {
  */
 session: SessionId, } } | { "type": "Settle", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "LookOutside", "value": { 
 /**
@@ -922,7 +922,7 @@ session: SessionId,
  */
 after: BlockId | null, 
 /**
- * The Markdown.
+ * The text to read as blocks, in the format of `document.md`.
  */
 markdown: string, } } | { "type": "InsertBlocks", "value": { 
 /**
@@ -934,7 +934,7 @@ session: SessionId,
  */
 after: BlockId | null, 
 /**
- * The blocks.
+ * What to insert, in the order of the document.
  */
 blocks: Array<Block>, } } | { "type": "PagePng", "value": { 
 /**
@@ -954,7 +954,7 @@ pixels: number, } } | { "type": "SlidesPng", "value": {
  */
 session: SessionId, 
 /**
- * The slide.
+ * The slide to draw.
  */
 slide: SlideId, 
 /**
@@ -986,11 +986,11 @@ session: SessionId, } } | { "type": "SlidesSelection", "value": {
  */
 session: SessionId, } } | { "type": "MacroList", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "MacroInterpreter", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "SetMacroInterpreter", "value": { 
 /**
@@ -998,7 +998,7 @@ session: SessionId, } } | { "type": "SetMacroInterpreter", "value": {
  */
 path: string | null, } } | { "type": "RunMacro", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -1010,11 +1010,11 @@ path: string,
  */
 consent: boolean, } } | { "type": "StopMacro", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, } } | { "type": "NewMacro", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -1030,7 +1030,7 @@ scope: MacroScope,
  */
 from: string | null, } } | { "type": "OpenMacroFolder", "value": { 
 /**
- * The session.
+ * The session of the document or presentation.
  */
 session: SessionId, 
 /**
@@ -1062,7 +1062,7 @@ stop: boolean, } } | { "type": "SlidesProposed", "value": {
  */
 session: SessionId, 
 /**
- * The slide.
+ * The slide to show.
  */
 slide: SlideId, } } | { "type": "LayoutProposed", "value": { 
 /**
@@ -1070,7 +1070,7 @@ slide: SlideId, } } | { "type": "LayoutProposed", "value": {
  */
 session: SessionId, 
 /**
- * The proposal.
+ * The number of the proposal in the document.
  */
 proposal: number, } } | { "type": "TalkShow", "value": { 
 /**
@@ -1086,7 +1086,7 @@ presenting: Presenting, } } | { "type": "TalkInk", "value": {
  */
 session: SessionId, 
 /**
- * The change.
+ * What the presenter did to the ink.
  */
 change: InkChange, } } | { "type": "PdfTalk", "value": { 
 /**

@@ -21,13 +21,13 @@ const PATIENCE: Duration = Duration::from_secs(3);
 pub struct Frame {
     /// The window's name in the app: `main`.
     pub window: String,
-    /// Its left edge.
+    /// Its left edge; below 0 on a screen to the left of the main one.
     pub x: i32,
-    /// Its top edge.
+    /// Its top edge; below 0 on a screen above the main one.
     pub y: i32,
-    /// Its width.
+    /// How wide it is, with its borders.
     pub width: u32,
-    /// Its height.
+    /// How high it is, with its title bar.
     pub height: u32,
 }
 
