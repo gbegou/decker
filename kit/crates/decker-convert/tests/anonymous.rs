@@ -159,7 +159,8 @@ fn a_co_author_s_changes_come_back_into_an_anonymous_document() {
     let bytes = docx::write(&document, None, folder.path()).expect("written").bytes;
     let back = decker_convert::from_docx::back(&bytes, None, folder.path()).expect("read");
     let read = |text: &str| decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
-    let merged = decker_doc::merge(&read(&back.base.expect("a base")), &document, &read(&back.theirs));
+    let merged =
+        decker_doc::merge(&read(&back.base.expect("a base")), &document, &read(&back.theirs), &Default::default());
     assert_eq!(merged.document.meta, document.meta, "nothing was changed, so the authors are still there");
 }
 

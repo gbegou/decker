@@ -208,7 +208,10 @@ fn two_people_revise_one_document_and_their_work_is_merged() {
     let receive = |session: u32, name: &str| {
         call(&host, json!({"type": "Receive", "value": {"session": session, "key": key, "signer": signer(name)}}))
     };
-    assert_eq!(receive(1, "Ana")["value"], json!({"from": "Ben", "conflicts": 0, "conflict_files": [], "kept": []}));
+    assert_eq!(
+        receive(1, "Ana")["value"],
+        json!({"from": "Ben", "conflicts": 0, "conflict_files": [], "same_sentence": 0, "moved": [], "kept": []})
+    );
 
     // Ben's change is a tracked change under his name; Ana accepts it and sends.
     let review = call(&host, json!({"type": "Review", "value": {"session": 1}}));

@@ -39,6 +39,10 @@ a font of your computer, and a note names it: put the file of that font in the `
 get the same pages everywhere. A warning lists the characters that no font has, and those of Arabic when there is only the font
 of code for them, whose letters are all as wide.
 
+Write a **number format** the way you want the first number to look: `1.1`, `1.1.`, `I.A.1`, `(a)`. A lone 1, a, A, i or
+I counts, and everything else is printed as it is. So `Exercise 1` gives "Exercise 1", "Exercise 2", and
+`Annexe A` gives "Annexe A", "Annexe B". References then say "Exercise 2" instead of "Section 2".
+
 Useful ones:
 
 - **Line numbers**.

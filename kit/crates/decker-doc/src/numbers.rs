@@ -17,7 +17,7 @@
 //!
 //! A cross-reference is a lookup in [`Numbers::labels`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
 use decker_text::{InlineKind, Text};
@@ -138,6 +138,8 @@ pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
 pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &ResolvedLayout) -> Numbers {
     let mut numbers = Numbers::default();
     let mut counters = Counters::default();
+    // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
+    let mut struck: HashSet<String> = HashSet::new();
     for block in blocks {
         let found = match &block.kind {
             BlockKind::Heading(heading) => {
@@ -151,7 +153,7 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
                         let text = format!("{}{}", number.text, panel_letter(rank));
                         let panel = Number::new(Counted::Panel, text, number.count, number.word.clone());
                         let target = Target { block: block.id, panel: Some(rank), number: panel };
-                        numbers.labels.entry(label.clone()).or_insert(target);
+                        stands_for(&mut numbers, &mut struck, label, target, block.is_struck());
                     }
                 }
                 Some(number)
@@ -177,8 +179,7 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
         if let Some(number) = found {
             if let Some(label) = &block.attrs.label {
                 let target = Target { block: block.id, panel: None, number: number.clone() };
-                // The first block with a label keeps it, as Typst does.
-                numbers.labels.entry(label.clone()).or_insert(target);
+                stands_for(&mut numbers, &mut struck, label, target, block.is_struck());
             }
             numbers.blocks.insert(block.id, number);
         }
@@ -189,6 +190,18 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
         }
     }
     numbers
+}
+
+/// Notes what a label stands for. The first block that has it keeps it, unless that one is struck and this one is
+/// not. `struck` has the labels of struck blocks alone.
+fn stands_for(numbers: &mut Numbers, struck: &mut HashSet<String>, label: &str, target: Target, is_struck: bool) {
+    if numbers.labels.contains_key(label) && (is_struck || !struck.remove(label)) {
+        return;
+    }
+    if is_struck {
+        struck.insert(label.to_string());
+    }
+    numbers.labels.insert(label.to_string(), target);
 }
 
 /// The number of a heading, and the counters moved on. A heading without a number keeps
@@ -230,9 +243,10 @@ fn heading_number(
     let listed = pattern.format(&counters.sections[..depth]);
     let alone = layout.headings.own_number_only && !counters.appendix;
     let over = if alone { pattern.own(depth - 1).format(&[own]) } else { listed.clone() };
-    // "Section 2" and not "Section 2.": what the pattern prints after the last number is
-    // for the heading, not for a reference to it.
-    let text = listed.trim_end_matches(['.', ' ', ':', ')']).to_string();
+    // "Section 2" and not "Section 2.": what the pattern prints around the numbers is for the heading, not for
+    // a reference to it. A word of its own takes the place of "Section".
+    let text = pattern.reference(&counters.sections[..depth]);
+    let word = pattern.word().map_or(word, String::from);
     Number { kind, text, over, listed, count: own, word }
 }
 
@@ -317,6 +331,14 @@ mod tests {
     /// The printed number of a label.
     fn text(numbers: &Numbers, label: &str) -> String {
         numbers.labels.get(label).map(|target| target.number.text.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn the_label_of_a_replaced_figure_goes_to_the_new_one() {
+        let removed = "::: {.deletion author=\"Ben\" date=\"2026-12-01T10:00:00Z\"}\n![Old.](a.png){#fig:a}\n:::\n";
+        let numbers = numbered(&format!("{removed}\n![New.](b.png){{#fig:a}}\n"));
+        assert_eq!(text(&numbers, "fig:a"), "2");
+        assert_eq!(text(&numbered(removed), "fig:a"), "1", "alone, it still has it");
     }
 
     #[test]

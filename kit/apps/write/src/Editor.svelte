@@ -62,6 +62,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
   import Told from "$ui/parts/Told.svelte";
+  import { told } from "$ui/parts/merged";
   import Drawing from "./Drawing.svelte";
   import { Drawings } from "./drawings.svelte";
   import { chapterMenus, documentMenus, PROJECT_MENUS } from "./menus";
@@ -374,7 +375,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   });
 
   /** What was just merged from a Word file, until the person has seen it. */
-  let merged = $state<{ from: string; conflicts: number; problems: string[] } | null>(null);
+  let merged = $state<{ from: string; told: string[]; problems: string[] } | null>(null);
 
   /** Shows the whole document, from a chapter that is open alone: its window, or this one. */
   async function openMain(): Promise<void> {
@@ -396,7 +397,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     if (!path) return;
     await work.attempt(async () => {
       const done = await document.mergeWord(path);
-      merged = { from: done.from, conflicts: done.conflicts, problems: done.problems.map((problem) => problem.message) };
+      merged = { from: done.from, told: told(done), problems: done.problems.map((problem) => problem.message) };
       // Their changes are there to accept or reject: the panel that lists them opens.
       view.review = true;
     });
@@ -495,7 +496,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   <input bind:this={bibFileField} type="file" accept=".bib,.json" hidden data-bib-file onchange={() => void bibFileChosen()} />
   {#if merged}
     <Told
-      text={[say("merge.done", { name: merged.from }), merged.conflicts > 0 ? say("sharing.conflicts", { count: merged.conflicts }) : ""].join(" ").trim()}
+      text={[say("merge.done", { name: merged.from }), ...merged.told].join(" ")}
       problems={merged.problems}
       label={say("merge.problems")}
       onclose={() => (merged = null)}

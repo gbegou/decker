@@ -50,6 +50,7 @@ use crate::document::Document;
 use crate::edit::Stamp;
 use crate::operation::Operation;
 
+use align::align_by_worth;
 pub(crate) use align::{align, Step};
 pub use merge::{merge, Merged};
 

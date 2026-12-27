@@ -18,6 +18,14 @@ fn document(text: &str) -> Document {
     decker_doc::format::read(text, &BTreeSet::new()).expect("a document")
 }
 
+/// Ours with the changes of a co-author, all accepted.
+fn accepted(base: &Document, ours: &Document, theirs: &Document) -> decker_doc::Merged {
+    use decker_doc::edit::{Decision, Editor, Scope, Stamp};
+    let mut merged = decker_doc::merge(base, ours, theirs, &Stamp { author: "Ben".into(), date: String::new() });
+    Editor::new(&mut merged.document, Stamp::default()).decide(&Scope::All, Decision::Accept).expect("accepted");
+    merged
+}
+
 /// A Word file with some words of its text replaced, and its last author named: what a
 /// co-author's Word does, in small.
 fn edited(file: &[u8], from: &str, to: &str, by: &str) -> Vec<u8> {
@@ -59,7 +67,7 @@ fn only_what_the_co_author_changed_differs_from_the_base() {
 
     // Merged into ours, their paragraph is taken and everything else is ours, whole:
     // the code keeps its language and the layout its page.
-    let merged = decker_doc::merge(&base, &ours, &theirs);
+    let merged = accepted(&base, &ours, &theirs);
     assert_eq!(merged.conflicts, 0);
     let text = decker_doc::format::write(&merged.document).expect("written");
     assert_eq!(text, TEXT.replace("The last paragraph.", "The last paragraph, made longer."));
@@ -98,7 +106,7 @@ fn chapters_stay_in_their_files_when_the_word_file_comes_back() {
     // A title of a chapter, and a paragraph of the other.
     let file = edited(&edited(&file, "Tides", "Tides at sea", "Ben"), "They rise.", "They rise and break.", "Ben");
     let back = back(&file, None, place.path()).expect("read");
-    let merged = decker_doc::merge(&document(&back.base.expect("a base")), &ours, &document(&back.theirs));
+    let merged = accepted(&document(&back.base.expect("a base")), &ours, &document(&back.theirs));
     assert_eq!(merged.conflicts, 0);
     let wanted = text.replace("# Tides", "# Tides at sea").replace("They rise.", "They rise and break.");
     assert_eq!(decker_doc::format::write(&merged.document).expect("written"), wanted);

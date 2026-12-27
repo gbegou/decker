@@ -49,7 +49,7 @@ impl Writer<'_> {
         let tag = self.tag(block.id);
         let number = self.text_number(block.id, Part::Body);
         let mut text = self.in_language(block, |writer| writer.text_or_anchor(&item.text, number));
-        if let Some(label) = block.attrs.label.as_ref().filter(|label| self.labelled.insert((*label).clone())) {
+        if let Some(label) = block.attrs.label.as_ref().filter(|label| self.takes_label(block, label)) {
             text.label(label);
         }
         if let Some(call) = block.attrs.language.as_deref().and_then(language_call) {

@@ -166,9 +166,11 @@ impl Document {
     }
 
     /// The block that has a label, or that has a panel with it, and the rank of that panel.
-    /// The first one when several have it, as a cross-reference does.
+    /// The first one when several have it, as a cross-reference does; one that a tracked change removes only when no
+    /// other has it. (A figure replaced is there twice until somebody decides, both with its label.)
     pub fn labeled(&self, label: &str) -> Option<(BlockId, Option<usize>)> {
-        self.blocks().iter().find_map(|block| {
+        let kept = self.blocks().iter().filter(|block| !block.is_struck());
+        kept.chain(self.blocks().iter().filter(|block| block.is_struck())).find_map(|block| {
             if block.attrs.label.as_deref() == Some(label) {
                 return Some((block.id, None));
             }

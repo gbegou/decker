@@ -72,7 +72,7 @@ Each of you has a copy of the whole thesis and writes in your own chapter.
 
 - **With Send and Receive changes** ([working with others](versions.md#working-with-others)): share the thesis like any
   other document. Your co-authors' edits arrive as tracked changes, whichever chapter they're in. If you both changed
-  the same passage, decker counts those places and tells you which chapter files they're in.
+  the same words, decker counts those places and tells you which chapter files they're in.
 - **With git, or another editor**: each chapter is a Markdown file ([how to write one](../source.md)). Give picture paths
   from the thesis folder (`figures/tank.png`), not from `chapters/`.
 

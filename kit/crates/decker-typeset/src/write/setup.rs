@@ -6,7 +6,7 @@
 //! line in [`layout`] and its use in the template; a test of the page is what shows that both agree.
 
 use decker_doc::Part;
-use decker_layout::{HeadPiece, ResolvedHeads, HEADING_LEVELS};
+use decker_layout::{HeadPiece, Pattern, ResolvedHeads, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Value};
@@ -92,15 +92,16 @@ fn layout(writer: &Writer) -> Value {
     // One pattern for each level that prints its own number only; none when all are printed.
     let own = headings.numbering.as_ref().filter(|_| headings.own_number_only);
     let own =
-        own.map_or(Vec::new(), |pattern| (0..HEADING_LEVELS).map(|level| pattern.own(level).to_string()).collect());
+        own.map_or(Vec::new(), |pattern| (0..HEADING_LEVELS).map(|level| numbers_by(&pattern.own(level))).collect());
     let headings = Value::dict([
         ("fonts", strings(&headings.fonts)),
         ("sizes", Value::Array(headings.sizes.iter().map(|size| Value::Pt(*size)).collect())),
         ("bold", headings.bold.into()),
         ("above", Value::Pt(headings.above)),
         ("below", Value::Pt(headings.below)),
-        ("numbering", headings.numbering.as_ref().map_or(Value::None, |pattern| pattern.to_string().into())),
-        ("own-numbers", strings(&own)),
+        ("numbering", headings.numbering.as_ref().map_or(Value::None, numbers_by)),
+        ("word", headings.numbering.as_ref().and_then(Pattern::word).map_or(Value::None, Value::string)),
+        ("own-numbers", Value::Array(own)),
         ("chapters", headings.chapters.into()),
     ]);
     let numbering = Value::dict([
@@ -124,7 +125,7 @@ fn layout(writer: &Writer) -> Value {
         ("text", text),
         ("headings", headings),
         ("numbering", numbering),
-        ("list-numbering", layout.list_numbering.to_string().into()),
+        ("list-numbering", numbers_by(&layout.list_numbering)),
         ("captions", captions),
         ("table-grid", layout.table_grid.into()),
         ("spanned", writer.spanned.into()),
@@ -266,5 +267,21 @@ fn meta(writer: &mut Writer) -> Value {
         ("date", Value::string(&meta.date)),
         ("language", Value::string(&language(&meta.language))),
         ("region", region(&meta.language)),
+    ])
+}
+
+/// A numbering pattern for the template: the pattern as text where Typst reads it the same, else taken apart
+/// (`numbers-by` in `decker.typ`).
+fn numbers_by(pattern: &Pattern) -> Value {
+    if pattern.typst_reads() {
+        return pattern.to_string().into();
+    }
+    let level = |(before, numeral): &(String, decker_layout::Numeral)| {
+        Value::Array(vec![Value::string(before), Value::string(&numeral.to_char().to_string())])
+    };
+    Value::dict([
+        ("levels", Value::Array(pattern.levels.iter().map(level).collect())),
+        ("joint", Value::string(pattern.joint())),
+        ("suffix", Value::string(&pattern.suffix)),
     ])
 }

@@ -133,7 +133,8 @@ fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 fn labels_used_twice(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let elsewhere = checked.others.labels();
     let mut first: BTreeMap<&str, BlockId> = BTreeMap::new();
-    for block in checked.document.blocks() {
+    // A block that a tracked change removes may leave its label to the one that replaces it.
+    for block in checked.document.blocks().iter().filter(|block| !block.is_struck()) {
         // The label of the block, then those of the pictures of a figure.
         let mut labels: Vec<&str> = block.attrs.label.as_deref().into_iter().collect();
         if let BlockKind::Figure(figure) = &block.kind {

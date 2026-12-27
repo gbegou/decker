@@ -41,8 +41,30 @@ From then on, you both use two buttons:
 - **Receive changes** brings theirs in, as tracked changes with their names. Accept or reject
   them, then send.
 
-There's no need to take turns. If two of you changed the same passage, decker tells you, and shows
-your co-author's wording as a tracked change: accept it, or reject it to keep yours.
+Before it receives, decker saves what you have as a version. If the result isn't what you wanted, use
+Undo, or **Restore** that version.
+
+## When you both changed the same thing
+
+There's no need to take turns. Say a paragraph has three sentences. You correct the first while Ben
+rewrites the last: you get both. The same goes for two rows of a table, and for a caption you reword under a picture Ben replaced.
+
+After **Receive changes**, the panel tells you what to look at:
+
+- **You both changed the same words.** You wrote "0.52 of the chord" and Ben wrote "48 % of the chord". The page shows
+  yours struck out and Ben's inserted. Accept to take Ben's, or reject to keep yours. When both of you change
+  a number, decker always asks.
+- **You both changed a sentence, in different words.** Both changes are in. Read the sentence again, as
+  it may need a third touch.
+- **Ben moved a section.** The panel says so ("Section 3.2 moved after Section 4.1"), and it's
+  already moved in your copy, with your edits in it. Nothing marks it on the page, so use Undo if you disagree.
+- **You both changed a file**, such as a picture. Yours stays as it was, and the panel names it.
+
+If one of you deletes a paragraph that the other edits or comments on, it stays until you choose.
+
+Comments travel too, with their replies. Once one of you resolves a comment, it's resolved for both.
+
+## Signing in, and addresses
 
 If the repository asks you to sign in, enter your user name and an access token in the panel, then
 click **Try again**.

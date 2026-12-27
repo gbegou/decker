@@ -334,7 +334,7 @@ fn what_a_co_author_changed_is_received_as_tracked_changes_under_their_name() {
     // Ours edited the first paragraph since the base.
     let place = folder("The first paragraph of all, ours.\n\nThe second paragraph of all.\n");
     let mut open = open(place.path());
-    assert_eq!(open.with_theirs(base, theirs).expect("read").conflicts, 0);
+    assert_eq!(open.with_theirs(base, theirs, "Ben").expect("read").conflicts, 0);
 
     open.receive(base, theirs, "Ben").expect("read").expect("they changed something");
     let review = decker_doc::review(open.document());

@@ -19,6 +19,7 @@ mod long;
 mod nesting;
 mod notation_languages;
 mod notation_prefixes;
+mod number_patterns;
 mod packages_refuse;
 mod print;
 mod readable;

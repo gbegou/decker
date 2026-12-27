@@ -21,17 +21,23 @@ use crate::host::{unknown, Host};
 use crate::messages::{Reply, SessionId};
 use crate::versions;
 
-/// What receiving brought.
+/// What receiving brought. What we had before is a version: the host saves it first.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
 pub struct Received {
     /// The name of who saved the latest version received; `None` when the others had
     /// nothing new.
     pub from: Option<String>,
-    /// How many places both sides had changed: their wording shows there as a change,
-    /// and rejecting it keeps ours.
+    /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
+    /// change to ours. Accepting takes theirs, rejecting keeps ours.
     pub conflicts: usize,
     /// The files of the chapters those places are in, for a document that has some.
     pub conflict_files: Vec<String>,
+    /// How many sentences both sides changed, each in other words: both changes are there, and
+    /// the sentence is worth reading again.
+    pub same_sentence: usize,
+    /// What they moved, each in a sentence without its full stop: "Section 3.2 moved after Section 4.1". It is
+    /// moved here too, and nothing marks it in the text.
+    pub moved: Vec<String>,
     /// The files, other than the text, that both sides changed: ours were kept.
     pub kept: Vec<String>,
 }
@@ -165,7 +171,8 @@ fn found(open: &OpenDocument) -> Result<Option<Found>, String> {
     }
     // Their text is read before any file is touched: one that cannot be read is
     // refused whole.
-    let merged = open.with_theirs(&base.text, &theirs.text).map_err(|error| error.to_string())?;
+    let merged =
+        open.with_theirs(&base.text, &theirs.text, &incoming.version.author).map_err(|error| error.to_string())?;
     // The files of the text, on either side: what is in them is in the texts just merged.
     let ours = open.texts().map_err(|error| error.to_string())?.chapters.into_iter().map(|(name, _)| name);
     let mut texts: BTreeSet<String> = ours.chain(open.chapters_gone()).chain([file]).collect();
@@ -173,7 +180,8 @@ fn found(open: &OpenDocument) -> Result<Option<Found>, String> {
     texts.extend(theirs.chapters);
     let kept = versions.take_files(&incoming, &texts).map_err(said)?;
     let (from, conflicts) = (Some(incoming.version.author.clone()), merged.conflicts);
-    let received = Received { from, conflicts, conflict_files: merged.conflict_files, kept };
+    let decker_doc::Merged { conflict_files, same_sentence, moved, .. } = merged;
+    let received = Received { from, conflicts, conflict_files, same_sentence, moved, kept };
     Ok(Some(Found { version: incoming.version, base: base.text, theirs: theirs.text, received }))
 }
 

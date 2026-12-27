@@ -21,15 +21,92 @@ Two things are worth knowing before changing any of it:
   document with what differs marked; `Editor::rewrite` turns the open document into
   it as one command. The person accepts and rejects in the panel of changes, and one
   undo removes the marks.
-- **git never merges `document.md`.** When both sides changed the document,
-  `decker_doc::merge` (`diff/merge.rs`) brings their changes into ours block by block;
-  where both changed the same paragraph, theirs is shown as a change to ours. Other
-  files (pictures) are copied from them unless we changed the same file. A document with
+- **git never merges `document.md`.** decker does it, by the rules of the next section. A document with
   [chapters in files of their own](chapters.md#versions-and-sharing) is compared and merged as
   one text, the files of the version joined.
 
 Talking to the shared place is done on the thread of the call, around questions put
 to the session: the session itself never waits for the network.
+
+## Receive: two copies made one
+
+The rule everything below serves: **no word, entry, notation, comment, reply or mark that either person wrote is
+gone unless one of them was asked.** Where `git merge` would join the two files without a conflict, Receive must
+do at least as well. `decker-doc/tests/merge_laws.rs` tests both on documents made at random, the second beside
+the `git` program itself; `decker-doc/tests/merge.rs` has the cases below, one by one, and
+`decker-host/tests/two_people.rs` two people who send and receive.
+
+Not done yet: the second table below (but for the title block and the captions of pictures), and the refusal to
+send while received changes wait.
+
+`decker_doc::merge` (`diff/merge/`) reads three documents: the last version both had (the *base*), *ours*, open
+here, and *theirs*, received. Ours is the spine. Each change they made since the base is made in ours as a tracked
+change with their name; what they had tracked keeps its author and its date. So rejecting all their changes gives
+ours back, and nothing is compared a second time. (decker first merged, then compared the result with ours. Our
+words were struck under their name, and words with a tracked change of their own came out twice.)
+
+Blocks are matched by their label, then their content, then how alike they are, wherever they stand. Inside a
+block the words are compared, and sentences say how far a change reaches.
+
+| Case | Result |
+|---|---|
+| Changes in different sentences | Both apply. |
+| The same sentence, words apart from each other | Both apply, and the answer counts a sentence to read again. |
+| The same words, or words next to each other | A choice: ours struck, theirs inserted. Accept takes theirs, reject keeps ours. |
+| A number, or a number and its unit | A choice when both changed it. Never half of each. |
+| A table | Rows and columns are matched by content. Their new row is put in our order of columns. A cell both changed is a choice, that cell alone. |
+| A section they moved | Moved at once, with what we changed in it. The answer says "Section 3.2 moved after Section 4.1", and one Undo takes it back. |
+| They replaced a picture, we changed its caption | The old figure struck, the new one inserted with our caption. |
+| One deleted, the other changed or commented | Kept, as a choice. The comment keeps its place. |
+| One renamed a label, the other wrote a new reference to it | The reference follows. |
+| A tracked change one of us accepted or rejected | Decided for both, unless we decided the opposite: then a choice. |
+
+"Next to each other" means with one word or none between them, in one sentence: `The wave is high` changed to
+`The waves are high` here and `The wave was high` there would give "The waves was high". When in doubt, decker asks.
+
+Comments: the replies of both are kept; "resolved" is as whoever changed it left it; a comment one deleted and the
+other answered comes back.
+
+What has no words to mark a change in:
+
+| What | Merged by |
+|---|---|
+| Title block | field; the title and the abstract by words |
+| Layout | option |
+| Captions and credits of pictures | picture, then field |
+| Bibliography | entry, found by its key |
+| Notations and acronyms | name |
+| Chapters in files of their own | with the text |
+| `definitions.typ`, macros, other text files | line, as git does |
+| Pictures and other files | the whole file |
+
+When both changed the same one of these, ours stays in use and theirs is kept as a *difference*, in the header of
+the document beside `[[proposals]]`. The Review panel and `decker check` show it until somebody chooses "Keep
+mine", "Take theirs" or, for an entry or a notation, "Keep both".
+
+Three more rules:
+
+- **What you had is saved as a version before each Receive**, as before going back to a version, and the answer says so.
+- **Send is refused while received changes wait**, as they would reach the others as if you had written them. Your own
+  tracked changes can be sent.
+- **Track changes is a setting of each person.** It does not travel.
+
+Presentations cannot be shared yet.
+
+Each kind of thing merged has its file:
+
+| File of `decker-doc/src/diff/merge/` | What it does |
+|---|---|
+| `mod.rs` | the merge as a whole, and its answer |
+| `pairs.rs` | which block of one copy is which of another |
+| `order.rs` | one order out of two, for blocks, rows and columns |
+| `blocks.rs`, `fields.rs` | one block that both have: what is not text, field by field |
+| `words.rs`, `tokens.rs`, `spots.rs` | a text, word by word: what is a word or a sentence, and which changes touch |
+| `table.rs` | a table |
+| `comments.rs` | comments and their replies |
+| `title.rs` | the title block |
+| `renamed.rs` | labels that changed name |
+| `moved.rs` | what moved, in a sentence |
 
 ## The address of the shared place
 

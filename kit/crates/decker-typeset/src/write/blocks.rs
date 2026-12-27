@@ -11,9 +11,10 @@ use decker_doc::{
 };
 use decker_text::language::has_decimal_comma;
 use decker_text::nesting::brackets;
+use decker_text::Change;
 
 use super::inline::{with_change, wrap};
-use super::{credit_line, language_call, math, Writer, DEFINITIONS_NAME};
+use super::{credit_line, language_call, math, Changes, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
 
 /// How many brackets inside one another raw Typst may have.
@@ -83,7 +84,7 @@ impl Writer<'_> {
         let mut content = self.in_language(block, |writer| writer.kind(block, inside));
         // The label is on the block itself, inside what may wrap it.
         // A label used twice is kept on the first block that has it.
-        if let Some(label) = block.attrs.label.as_ref().filter(|label| self.labelled.insert((*label).clone())) {
+        if let Some(label) = block.attrs.label.as_ref().filter(|label| self.takes_label(block, label)) {
             content.label(label);
         }
         // Inside another block there is no page to turn.
@@ -109,6 +110,21 @@ impl Writer<'_> {
         } else {
             out.append(rules);
         }
+    }
+
+    /// Whether a block, or a panel of it, is the one its label stands for on these pages: the first that is printed
+    /// and, where changes are marked, one that is not struck if there is one.
+    pub(super) fn takes_label(&mut self, block: &Block, label: &str) -> bool {
+        let printed = match block.attrs.revision.as_ref().map(|revision| revision.change) {
+            Some(Change::Deleted) => match self.options.changes {
+                Changes::Marked => self.document.labeled(label).is_none_or(|(holder, _)| holder == block.id),
+                Changes::Final => false,
+                Changes::Original => true,
+            },
+            Some(Change::Inserted) => self.options.changes != Changes::Original,
+            None => true,
+        };
+        printed && self.labelled.insert(label.to_string())
     }
 
     /// Writes what a block is.
@@ -273,7 +289,7 @@ impl Writer<'_> {
             if several {
                 let number = self.text_number(block.id, Part::Picture(index));
                 let caption = Value::Content(self.text(&picture.caption, number));
-                let label = picture.label.as_ref().filter(|label| self.labelled.insert((*label).clone()));
+                let label = picture.label.as_ref().filter(|label| self.takes_label(block, label));
                 let label = label.map_or(Value::None, |label| Value::Label(label.clone()));
                 let mut panel = vec![("caption", caption)];
                 if label != Value::None {

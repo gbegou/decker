@@ -143,9 +143,13 @@ pub enum Reply {
     Merged {
         /// Who saved the file last: their name signs the changes.
         from: String,
-        /// How many places both sides had changed: their wording shows there as a
-        /// change, and rejecting it keeps ours.
+        /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
+        /// change to ours. Accepting takes theirs, rejecting keeps ours.
         conflicts: usize,
+        /// How many sentences both sides changed, each in other words.
+        same_sentence: usize,
+        /// What they moved, each in a sentence without its full stop.
+        moved: Vec<String>,
         /// What was not understood in the file, and what was done instead.
         problems: Vec<Diagnostic>,
     },

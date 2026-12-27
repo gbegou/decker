@@ -24,7 +24,10 @@ function fake() {
   return { closing, told, ask };
 }
 
-const later = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Lets all that waits be done. Counted in turns, not in time: a busy computer may be long over each. */
+async function later() {
+  for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve));
+}
 
 test("a window says that it holds unsaved work once it can ask, in order", async () => {
   const { closing, told } = fake();

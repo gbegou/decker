@@ -183,6 +183,27 @@
 // (`write/held.rs`). `over` is what is printed over a heading, where it differs.
 #let held(number, over: auto) = (..count) => if over != auto and count.pos().len() == 0 { over } else { number }
 
+// Numbers written as the document says (`Pattern` in `decker-layout`): a pattern of Typst as it is, or
+// one taken apart where Typst would read it otherwise, as the i of "Exercise 1". `trimmed` leaves out what
+// is printed around the numbers, which a reference does not say.
+#let numbers-by(pattern, trimmed: false, ..count) = {
+  if type(pattern) != dictionary { return numbering(pattern, ..count) }
+  let levels = pattern.levels
+  let written = count.pos().enumerate().map(((depth, number)) => {
+    let (before, numeral) = levels.at(depth, default: levels.last())
+    let before = if depth >= levels.len() { pattern.joint } else if depth == 0 { "" } else { before }
+    before + numbering(numeral, number)
+  }).join()
+  if trimmed { written } else { levels.first().first() + written + pattern.suffix }
+}
+
+// The same for an item of a list, whose number is printed without those above it.
+#let item-number-by(pattern) = (..count) => {
+  let depth = count.pos().len() - 1
+  let numeral = pattern.levels.at(depth, default: pattern.levels.last()).last()
+  pattern.levels.first().first() + numbering(numeral, count.pos().last()) + pattern.suffix
+}
+
 // The argument that gives a figure such a number; nothing when Typst counts.
 #let held-number(number) = if number == none { (:) } else { (numbering: held(number)) }
 
@@ -732,19 +753,20 @@
   set par.line(numbering: if lines-before == 0 { "1" } else { number => str(lines-before + number) }) if words-of-text.line-numbers
 
   // Headings. A reference to one says what it is with the words of the Word file.
+  let counted = if type(headings.numbering) == dictionary { (..count) => numbers-by(headings.numbering, ..count) } else { headings.numbering }
   set heading(
-    numbering: headings.numbering,
+    numbering: counted,
     // `heading(level: 1)` has its level here already, `= Theory` its depth only. The titles of
     // lists, which nothing refers to, may have neither yet.
     supplement: it => {
       let level = it.at("level", default: auto)
       if level == auto { level = it.at("depth", default: 0) }
-      if headings.chapters and level == 1 { words.chapter } else { words.section }
+      if headings.word != none { headings.word } else if headings.chapters and level == 1 { words.chapter } else { words.section }
     },
   )
   // The number over a heading: all its levels, or its own only (`A.` in section II).
-  let heading-number(it) = if type(it.numbering) == function { (it.numbering)() } else if headings.own-numbers.len() > 0 and not in-appendix.get() {
-    numbering(headings.own-numbers.at(it.level - 1, default: headings.own-numbers.last()), counter(heading).get().last())
+  let heading-number(it) = if type(it.numbering) == function and it.numbering != counted { (it.numbering)() } else if headings.own-numbers.len() > 0 and not in-appendix.get() {
+    numbers-by(headings.own-numbers.at(it.level - 1, default: headings.own-numbers.last()), counter(heading).get().last())
   } else { counter(heading).display(it.numbering) }
   show heading: it => {
     let size = headings.sizes.at(calc.min(it.level, headings.sizes.len()) - 1)
@@ -755,13 +777,23 @@
     // The page a chapter starts on is asked for in the source, before the chapter
     // (`write/mod.rs`): Typst refuses a page that starts inside a box.
     if headings.chapters and it.level == 1 and it.numbering != none {
-      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() { words.appendix } else { words.chapter } #heading-number(it)]))
+      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() { words.appendix + " " } else if headings.word == none { words.chapter + " " }#heading-number(it)]))
       block(it.body)
     } else if it.numbering != none {
       // The number stands clear of the title, whose next lines start under its first.
       let number = [#heading-number(it)#h(0.6em)]
       block(par(justify: false, first-line-indent: 0pt, hanging-indent: measure(number).width, number + it.body))
     } else { it }
+  }
+
+  // A reference says the number alone, which Typst can only do with a pattern of its own.
+  show ref: it => {
+    let section = it.element
+    if type(counted) != function or section == none or section.func() != heading or section.numbering != counted or it.form == "page" { return it }
+    let place = section.location()
+    let number = numbers-by(headings.numbering, trimmed: true, ..counter(heading).at(place))
+    let word = if it.supplement == auto { section.supplement } else { it.supplement }
+    link(place, if word == none or word == [] { number } else [#word~#number])
   }
 
   // Numbers that start again in each section: `1.3` is the third of section 1, `A.3` that of
@@ -855,7 +887,8 @@
   show quote.where(block: true): set pad(x: 2em)
   show quote.where(block: true): set block(above: 1.2em, below: 1.2em)
 
-  set enum(numbering: layout.list-numbering)
+  set enum(numbering: layout.list-numbering) if type(layout.list-numbering) != dictionary
+  set enum(numbering: item-number-by(layout.list-numbering), full: true) if type(layout.list-numbering) == dictionary
   set footnote(numbering: layout.notes.numeral)
   show raw: set text(font: mono)
   // Code stands on a pale ground, which holds its lines together.

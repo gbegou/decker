@@ -26,6 +26,7 @@ mod slides;
 mod talk;
 mod thesis;
 mod together;
+mod two_people;
 mod wire;
 mod word;
 

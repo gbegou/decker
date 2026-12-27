@@ -16824,11 +16824,24 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "moved": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "same_sentence": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "conflicts",
         "conflict_files",
+        "same_sentence",
+        "moved",
         "kept"
       ],
       "type": "object"
@@ -17614,16 +17627,29 @@
                 "from": {
                   "type": "string"
                 },
+                "moved": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "problems": {
                   "items": {
                     "$ref": "#/$defs/Diagnostic"
                   },
                   "type": "array"
+                },
+                "same_sentence": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "required": [
                 "from",
                 "conflicts",
+                "same_sentence",
+                "moved",
                 "problems"
               ],
               "type": "object"

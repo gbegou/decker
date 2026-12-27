@@ -2,7 +2,7 @@
   Working with others on the document: where it is shared, "Send" and "Receive
   changes". Shown at the foot of the Versions panel.
 
-  BibEntryRow goes by turns. A person receives what the others sent (it shows as tracked
+  Work goes by turns. A person receives what the others sent (it shows as tracked
   changes under their names), accepts or rejects, and sends the result. The shared
   place is a repository on a git host or a folder everyone reaches; the work is done
   on the Rust side (decker-host, sharing.rs).
@@ -24,6 +24,7 @@
   import { say } from "../words/words";
   import KeyFields from "./KeyFields.svelte";
   import WrappedField from "./WrappedField.svelte";
+  import { told } from "./merged";
 
   interface Props {
     document: OpenDocument;
@@ -147,17 +148,9 @@
     <p class="soft" role="status">{say("sharing.nothingNew")}</p>
   {:else if outcome}
     <p role="status">{say("sharing.received", { name: outcome.from ?? "" })}</p>
-    {#if outcome.conflicts > 0}
-      <p class="soft">
-        {say("sharing.conflicts", { count: outcome.conflicts })}
-        {#if outcome.conflict_files.length > 0}
-          {say("sharing.conflictFiles", { files: outcome.conflict_files.join(", ") })}
-        {/if}
-      </p>
-    {/if}
-    {#if outcome.kept.length > 0}
-      <p class="soft">{say("sharing.kept", { files: outcome.kept.join(", ") })}</p>
-    {/if}
+    {#each told(outcome) as sentence}
+      <p class="soft">{sentence}</p>
+    {/each}
   {/if}
 </section>
 

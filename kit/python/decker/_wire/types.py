@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "d345b430428d45fe"
+SCHEMA_FINGERPRINT = "229d0ed64225149a"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -5355,6 +5355,8 @@ class Received(_Received_Optional):
     conflict_files: t.List[str]
     conflicts: int
     kept: t.List[str]
+    moved: t.List[str]
+    same_sentence: int
 
 
 class Rect(t.TypedDict):
@@ -5575,7 +5577,7 @@ class Reply_Imported(t.TypedDict):
     value: t.List["Diagnostic"]
 
 
-Reply_Merged_Value = t.TypedDict("Reply_Merged_Value", {"conflicts": int, "from": str, "problems": t.List["Diagnostic"]})
+Reply_Merged_Value = t.TypedDict("Reply_Merged_Value", {"conflicts": int, "from": str, "moved": t.List[str], "problems": t.List["Diagnostic"], "same_sentence": int})
 
 
 class Reply_Merged(t.TypedDict):

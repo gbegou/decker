@@ -34,6 +34,7 @@
 //! A comment on passages of two files is written in both, and is one comment again once they are
 //! joined: who said it, what and when tell it ([`Comment::is_the_same_as`]).
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
@@ -268,7 +269,7 @@ pub fn main_of_chapter(text: &str) -> Option<String> {
 pub fn blocks_of_chapter(text: &str) -> usize {
     let text = text.replace("\r\n", "\n");
     let lines: Vec<&str> = split_header(&text).1.lines().collect();
-    let blocks = read_blocks(&Reader { names: &Names::default(), depth: IN_A_CHAPTER }, &lines, false);
+    let blocks = read_blocks(&Reader::new(&Names::default(), IN_A_CHAPTER, &RefCell::default()), &lines, false);
     let has_title = blocks.first().is_some_and(|(_, kind)| matches!(kind, BlockKind::Heading(one) if one.level == 1));
     blocks.len() + usize::from(!has_title)
 }
@@ -471,10 +472,10 @@ impl Joiner {
         // Only its own labels are known here. A name of another chapter is read as a citation,
         // and written as it was.
         let first = Names::default();
-        let labels = labels_of(&read_blocks(&Reader { names: &first, depth: IN_A_CHAPTER }, &lines, false));
+        let labels = labels_of(&read_blocks(&Reader::new(&first, IN_A_CHAPTER, &RefCell::default()), &lines, false));
         let names = Names { labels, ..Names::default() };
         let mut chapter = Document::new();
-        for (attrs, kind) in read_blocks(&Reader { names: &names, depth: IN_A_CHAPTER }, &lines, false) {
+        for (attrs, kind) in read_blocks(&Reader::new(&names, IN_A_CHAPTER, &RefCell::default()), &lines, false) {
             chapter.insert(usize::MAX, attrs, kind);
         }
         // Also for a mark whose comment is not in the header: it must not become the mark of

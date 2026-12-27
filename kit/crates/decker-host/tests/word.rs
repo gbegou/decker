@@ -58,7 +58,10 @@ fn a_word_file_that_comes_back_is_merged_as_tracked_changes() {
     call(&host, json!({"type": "SetSource", "value": {"session": 1, "text": ours}}));
 
     let merged = call(&host, json!({"type": "MergeWord", "value": {"session": 1, "path": sent}}));
-    assert_eq!(merged, json!({"type": "Merged", "value": {"from": "Word", "conflicts": 0, "problems": []}}));
+    assert_eq!(
+        merged,
+        json!({"type": "Merged", "value": {"from": "Word", "conflicts": 0, "same_sentence": 0, "moved": [], "problems": []}})
+    );
 
     // Ben's change is a tracked change; nothing else is: the code kept its language.
     let review = call(&host, json!({"type": "Review", "value": {"session": 1}}));

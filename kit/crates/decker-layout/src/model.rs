@@ -209,7 +209,8 @@ pub struct Headings {
     /// Headings are numbered.
     pub numbered: bool,
     /// How they are numbered, as a pattern of the numerals of each level: `1.1`, `1.1.`
-    /// (with a last full stop), `I.A.1`, `A.1`.
+    /// (with a last full stop), `I.A.1`, `A.1`. A letter counts only when it stands alone, so words can be
+    /// there too: `Exercise 1`.
     pub numbering: String,
     /// Each heading prints the number of its own level only: `A.` over the first part of section
     /// II, as IEEE and the American Physical Society do. References still say `II.A`.

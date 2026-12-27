@@ -25,8 +25,8 @@ struct Found {
     theirs: String,
     /// Who saved the file last.
     from: String,
-    /// How many places both changed.
-    conflicts: usize,
+    /// What the merge says of itself: the places to choose, the sentences to read again, what moved.
+    merged: decker_doc::Merged,
     /// What was not understood in the file.
     problems: Vec<Diagnostic>,
 }
@@ -41,7 +41,8 @@ impl Host {
             None => return unknown(session),
         };
         self.send(session, Request::Receive { base: found.base, theirs: found.theirs, author: found.from.clone() });
-        Reply::Merged { from: found.from, conflicts: found.conflicts, problems: found.problems }
+        let decker_doc::Merged { conflicts, same_sentence, moved, .. } = found.merged;
+        Reply::Merged { from: found.from, conflicts, same_sentence, moved, problems: found.problems }
     }
 }
 
@@ -58,7 +59,7 @@ fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
         Some(base) => base,
         None => open.source().map_err(|error| error.to_string())?,
     };
-    let merged = open.with_theirs(&base, &back.theirs).map_err(|error| error.to_string())?;
+    let merged = open.with_theirs(&base, &back.theirs, &back.from).map_err(|error| error.to_string())?;
     for file in &back.files {
         // A file that is there is ours, and stays: only what is new is written.
         let target = folder.join(&file.name);
@@ -71,5 +72,5 @@ fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
             .and_then(|()| std::fs::write(&target, &file.content));
         written.map_err(|error| decker_disk::not_saved(&target, &error))?;
     }
-    Ok(Found { base, theirs: back.theirs, from: back.from, conflicts: merged.conflicts, problems: back.diagnostics })
+    Ok(Found { base, theirs: back.theirs, from: back.from, merged, problems: back.diagnostics })
 }

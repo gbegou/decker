@@ -1,127 +1,360 @@
-//! What must hold whatever two people wrote from the same document: bringing their copies
-//! together loses nothing either wrote, and changes nothing where one of them did nothing.
+//! What must hold whatever two people wrote from the same document: nothing either wrote is lost, refusing what is
+//! received gives back what one had, and nothing changes where nobody did anything.
+//!
+//! Each person writes words nobody else has (`own12`, `their7`), among words that come back all the time: what is
+//! lost is then seen, and paragraphs are still often alike or the same, which is where they are taken for one another.
 
-use decker_doc::{merge, BlockAttrs, BlockKind, Document, Paragraph};
-use decker_text::Text;
+use std::collections::BTreeSet;
+
+use decker_doc::edit::{Decision, Editor, Scope, Stamp};
+use decker_doc::{format, merge, review, Document, Merged};
 use proptest::prelude::*;
 
-/// A document of one paragraph for each text.
-fn document(texts: &[String]) -> Document {
-    let mut document = Document::new();
-    for text in texts {
-        document.push(BlockKind::Paragraph(Paragraph { text: Text::plain(text) }));
-    }
-    document
+/// A block of a document of these tests.
+#[derive(Debug, Clone, PartialEq)]
+enum Piece {
+    /// A paragraph: its sentences, each a list of words.
+    Paragraph(Vec<Vec<String>>),
+    /// A table of three columns: its rows after the header.
+    Table(Vec<[String; 3]>),
 }
 
-/// What a document holds, without the ids of its blocks.
-fn content(document: &Document) -> Vec<(&BlockAttrs, &BlockKind)> {
-    document.blocks().iter().map(|block| (&block.attrs, &block.kind)).collect()
-}
-
-/// The texts of the paragraphs.
-fn texts(document: &Document) -> Vec<String> {
-    let text = |kind: &BlockKind| match kind {
-        BlockKind::Paragraph(paragraph) => paragraph.text.to_plain(),
-        _ => String::new(),
-    };
-    document.blocks().iter().map(|block| text(&block.kind)).collect()
-}
-
-/// A paragraph of a few words, from a small set so that two paragraphs are often alike or
-/// the same: that is where blocks are taken for one another.
-fn words() -> impl Strategy<Value = String> {
-    let word = proptest::sample::select(vec!["the", "deep", "cold", "water", "moon", "pulls", "slowly"]);
-    proptest::collection::vec(word, 1..7).prop_map(|words| words.join(" "))
-}
-
-/// What one person does to a copy: at a rank, change, remove or add a paragraph.
+/// What one person does to a copy. The numbers say where, taken around when they are too large.
 #[derive(Debug, Clone)]
 enum Deed {
-    /// Writes the paragraph again.
-    Change(usize, String),
-    /// Takes the paragraph out.
-    Remove(usize),
-    /// Adds a paragraph before it.
-    Add(usize, String),
+    /// Writes a word in the place of another.
+    Word(usize, usize, usize),
+    /// Adds a word before another.
+    Insert(usize, usize, usize),
+    /// Takes a word out.
+    Cut(usize, usize, usize),
+    /// Adds a sentence, or a row.
+    Add(usize, usize),
+    /// Takes a sentence, or a row, out.
+    Drop(usize, usize),
+    /// Adds a paragraph.
+    AddPiece(usize),
+    /// Takes a paragraph or a table out.
+    DropPiece(usize),
+    /// Puts a paragraph or a table somewhere else.
+    Move(usize, usize),
+    /// Comments the first word of a sentence, or of a row.
+    Comment(usize, usize),
+}
+
+/// A word that comes back all the time.
+fn word() -> impl Strategy<Value = String> {
+    proptest::sample::select(vec!["the", "deep", "cold", "water", "moon", "pulls", "slowly", "10", "m"])
+        .prop_map(str::to_string)
+}
+
+/// A paragraph of a few sentences, or a small table.
+fn piece() -> impl Strategy<Value = Piece> {
+    let sentence = proptest::collection::vec(word(), 1..8);
+    prop_oneof![
+        3 => proptest::collection::vec(sentence, 1..4).prop_map(Piece::Paragraph),
+        1 => proptest::collection::vec([word(), word(), word()], 1..5).prop_map(Piece::Table),
+    ]
 }
 
 /// A few deeds.
 fn deeds() -> impl Strategy<Value = Vec<Deed>> {
+    let at = || 0..12_usize;
     let deed = prop_oneof![
-        (0..9_usize, words()).prop_map(|(at, text)| Deed::Change(at, text)),
-        (0..9_usize).prop_map(Deed::Remove),
-        (0..9_usize, words()).prop_map(|(at, text)| Deed::Add(at, text)),
+        3 => (at(), at(), at()).prop_map(|(a, b, c)| Deed::Word(a, b, c)),
+        2 => (at(), at(), at()).prop_map(|(a, b, c)| Deed::Insert(a, b, c)),
+        2 => (at(), at(), at()).prop_map(|(a, b, c)| Deed::Cut(a, b, c)),
+        2 => (at(), at()).prop_map(|(a, b)| Deed::Add(a, b)),
+        1 => (at(), at()).prop_map(|(a, b)| Deed::Drop(a, b)),
+        1 => at().prop_map(Deed::AddPiece),
+        1 => at().prop_map(Deed::DropPiece),
+        1 => (at(), at()).prop_map(|(a, b)| Deed::Move(a, b)),
+        1 => (at(), at()).prop_map(|(a, b)| Deed::Comment(a, b)),
     ];
-    proptest::collection::vec(deed, 0..5)
+    proptest::collection::vec(deed, 0..6)
 }
 
-/// The paragraphs once the deeds are done.
-fn done(base: &[String], deeds: &[Deed]) -> Vec<String> {
-    let mut texts = base.to_vec();
-    for deed in deeds {
-        match deed {
-            Deed::Change(at, text) if *at < texts.len() => texts[*at].clone_from(text),
-            Deed::Remove(at) if *at < texts.len() => drop(texts.remove(*at)),
-            Deed::Add(at, text) => texts.insert((*at).min(texts.len()), text.clone()),
-            _ => {}
-        }
-    }
-    texts
+/// A copy of a document, with who writes in it.
+#[derive(Debug, Clone)]
+struct Copy {
+    /// Its blocks.
+    pieces: Vec<Piece>,
+    /// What each person's words start with.
+    who: &'static str,
+    /// How many words they wrote.
+    written: usize,
+    /// What their comments say.
+    comments: Vec<String>,
 }
 
-/// The texts written since the base: those the base does not have as many times.
-fn written(base: &[String], now: &[String]) -> Vec<String> {
-    let mut left = base.to_vec();
-    let mut new = Vec::new();
-    for text in now {
-        match left.iter().position(|one| one == text) {
-            Some(at) => drop(left.remove(at)),
-            None => new.push(text.clone()),
+impl Copy {
+    /// A word nobody else has.
+    fn new_word(&mut self) -> String {
+        self.written += 1;
+        format!("{}{}", self.who, self.written)
+    }
+
+    /// Does one deed.
+    fn does(&mut self, deed: &Deed) {
+        let count = self.pieces.len();
+        if count == 0 && !matches!(deed, Deed::AddPiece(_)) {
+            return;
+        }
+        let new = self.new_word();
+        match *deed {
+            Deed::Word(piece, line, word) => self.word(piece % count, line, word, |_| Some(new)),
+            Deed::Insert(piece, line, word) => self.word(piece % count, line, word, |old| Some(format!("{new} {old}"))),
+            Deed::Cut(piece, line, word) => self.word(piece % count, line, word, |_| None),
+            Deed::Add(piece, line) => match &mut self.pieces[piece % count] {
+                Piece::Paragraph(sentences) => {
+                    sentences.insert(line % (sentences.len() + 1), vec![new, "falls".into()])
+                }
+                Piece::Table(rows) => rows.insert(line % (rows.len() + 1), [new, "2".into(), "km".into()]),
+            },
+            Deed::Drop(piece, line) => match &mut self.pieces[piece % count] {
+                Piece::Paragraph(sentences) if sentences.len() > 1 => drop(sentences.remove(line % sentences.len())),
+                Piece::Table(rows) if rows.len() > 1 => drop(rows.remove(line % rows.len())),
+                _ => {}
+            },
+            Deed::AddPiece(at) => {
+                self.pieces.insert(at % (count + 1), Piece::Paragraph(vec![vec![new, "rises".into()]]))
+            }
+            Deed::DropPiece(at) => drop(self.pieces.remove(at % count)),
+            Deed::Move(from, to) => {
+                let piece = self.pieces.remove(from % count);
+                self.pieces.insert(to % count, piece);
+            }
+            Deed::Comment(piece, line) => {
+                let id = format!("{}-{}", self.who, self.comments.len() + 1);
+                self.comments.push(new);
+                self.word(piece % count, line, 0, |old| Some(format!("[{old}]{{.comment id=\"{id}\"}}")));
+            }
         }
     }
-    new
+
+    /// Changes one word, or takes it out when `change` gives none. A comment stays on its word.
+    fn word(&mut self, piece: usize, line: usize, word: usize, change: impl FnOnce(&str) -> Option<String>) {
+        match &mut self.pieces[piece] {
+            Piece::Paragraph(sentences) => {
+                let line = line % sentences.len();
+                let word = word % sentences[line].len();
+                if sentences[line][word].contains(".comment") {
+                    return;
+                }
+                match change(&sentences[line][word]) {
+                    Some(new) => sentences[line][word] = new,
+                    None if sentences[line].len() > 1 => drop(sentences[line].remove(word)),
+                    None => {}
+                }
+            }
+            Piece::Table(rows) => {
+                let line = line % rows.len();
+                let cell = &mut rows[line][word % 3];
+                if let Some(new) = Some(&*cell).filter(|cell| !cell.contains(".comment")).and_then(|cell| change(cell))
+                {
+                    *cell = new;
+                }
+            }
+        }
+    }
+
+    /// The document, read from its text.
+    fn document(&self) -> Document {
+        let mut text = String::new();
+        for (at, comment) in self.comments.iter().enumerate() {
+            let head = if at == 0 { "+++\n" } else { "" };
+            text.push_str(&format!("{head}[[comments]]\nid = {}\ntext = \"{comment}\"\n", at + 1));
+        }
+        if !self.comments.is_empty() {
+            text.push_str("+++\n\n");
+        }
+        for piece in &self.pieces {
+            match piece {
+                Piece::Paragraph(sentences) => {
+                    let sentences: Vec<String> =
+                        sentences.iter().map(|words| format!("It {}.", words.join(" "))).collect();
+                    text.push_str(&sentences.join(" "));
+                }
+                Piece::Table(rows) => {
+                    text.push_str("| Name | Size | Unit |\n|---|---|---|\n");
+                    let rows: Vec<String> = rows.iter().map(|row| format!("| {} |", row.join(" | "))).collect();
+                    text.push_str(&rows.join("\n"));
+                }
+            }
+            text.push_str("\n\n");
+        }
+        read(&text.replace(&format!("id=\"{}-", self.who), "id=\""))
+    }
+}
+
+/// A document from its text.
+fn read(text: &str) -> Document {
+    format::read(text, &BTreeSet::new()).expect("a document")
+}
+
+/// A document as a person wrote it from these pieces.
+fn copy(base: &[Piece], who: &'static str, deeds: &[Deed]) -> Document {
+    let mut copy = Copy { pieces: base.to_vec(), who, written: 0, comments: Vec::new() };
+    deeds.iter().for_each(|deed| copy.does(deed));
+    copy.document()
+}
+
+/// The text of a document, without its header.
+fn text(document: &Document) -> String {
+    let text = format::write(document).expect("written");
+    text.strip_prefix("+++\n").and_then(|rest| rest.split_once("+++\n")).map_or(text.clone(), |(_, body)| body.into())
+}
+
+/// The lines of a text, in an order that does not depend on where they stand.
+fn sorted(document: &Document) -> Vec<String> {
+    let mut lines: Vec<String> = text(document).lines().map(str::to_string).collect();
+    lines.sort();
+    lines
+}
+
+/// Blocks no two of which hold the same: where a line is there twice, git and decker may each take another one.
+fn told_apart(mut pieces: Vec<Piece>) -> Vec<Piece> {
+    let mut count = 0;
+    let mut next = || {
+        count += 1;
+        format!("b{count}")
+    };
+    for piece in &mut pieces {
+        match piece {
+            Piece::Paragraph(sentences) => sentences.iter_mut().for_each(|words| words[0] = next()),
+            Piece::Table(rows) => rows.iter_mut().for_each(|row| row[0] = next()),
+        }
+    }
+    pieces
+}
+
+/// The words of a document that somebody has written, comments included.
+fn written(document: &Document, who: &str) -> BTreeSet<String> {
+    let all = format::write(document).expect("written");
+    let words = all.split(|letter: char| !letter.is_alphanumeric());
+    words.filter(|word| word.starts_with(who) && word.len() > who.len()).map(str::to_string).collect()
+}
+
+/// Our copy with theirs received in it.
+fn received(base: &Document, ours: &Document, theirs: &Document) -> Merged {
+    merge(base, ours, theirs, &Stamp { author: "Ben".into(), date: "2026-12-27T10:00:00Z".into() })
+}
+
+/// The document once every change is decided.
+fn decided(merged: &Merged, decision: Decision) -> Document {
+    let mut document = merged.document.clone();
+    Editor::new(&mut document, Stamp::default()).decide(&Scope::All, decision).expect("decided");
+    document
+}
+
+/// The comments that have a passage.
+fn placed(document: &Document) -> BTreeSet<String> {
+    let comments = review(document).comments.into_iter().filter(|comment| comment.span.is_some());
+    comments.map(|comment| comment.comment.note.text).collect()
+}
+
+/// What the `git` program makes of three texts; `None` when it finds a conflict.
+fn as_git(base: &Document, ours: &Document, theirs: &Document) -> Option<Document> {
+    let folder = tempfile::tempdir().expect("a folder");
+    let files = [("ours", ours), ("base", base), ("theirs", theirs)].map(|(name, document)| {
+        let file = folder.path().join(name);
+        std::fs::write(&file, format::write(document).expect("written")).expect("saved");
+        file
+    });
+    let merged = std::process::Command::new("git").args(["merge-file", "-p"]).args(&files).output().expect("git runs");
+    merged.status.success().then(|| read(&String::from_utf8(merged.stdout).expect("a text")))
+}
+
+/// Every word of a document, as many times as it is there.
+fn words(document: &Document) -> Vec<String> {
+    let mut words: Vec<String> = text(document).split_whitespace().map(str::to_string).collect();
+    words.sort();
+    words
+}
+
+/// A document with its comments deleted.
+fn uncommented(document: &Document) -> Document {
+    let mut document = document.clone();
+    for id in document.comments.iter().map(|comment| comment.id).collect::<Vec<_>>() {
+        Editor::new(&mut document, Stamp::default()).remove_comment(id).expect("removed");
+    }
+    document
 }
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(1000))]
 
     #[test]
-    fn where_only_one_side_wrote_its_copy_is_the_answer(
-        base in proptest::collection::vec(words(), 0..8), deeds in deeds()
+    fn where_only_one_wrote_their_copy_is_the_answer(
+        base in proptest::collection::vec(piece(), 0..6), deeds in deeds()
     ) {
-        let (before, after) = (document(&base), document(&done(&base, &deeds)));
+        let (before, after) = (copy(&base, "own", &[]), copy(&base, "own", &deeds));
         for (ours, theirs) in [(&before, &after), (&after, &before), (&after, &after)] {
-            let merged = merge(&before, ours, theirs);
-            prop_assert_eq!(content(&merged.document), content(&after));
+            let merged = received(&before, ours, theirs);
+            prop_assert_eq!(text(&decided(&merged, Decision::Accept)), text(&after));
             prop_assert_eq!(merged.conflicts, 0);
+        }
+        prop_assert!(review(&received(&before, &after, &before).document).changes.is_empty());
+    }
+
+    #[test]
+    fn nothing_either_wrote_is_gone_and_refusing_all_gives_ours_back(
+        base in proptest::collection::vec(piece(), 0..6), ours in deeds(), theirs in deeds()
+    ) {
+        let (before, ours, theirs) = (copy(&base, "", &[]), copy(&base, "own", &ours), copy(&base, "their", &theirs));
+        let merged = received(&before, &ours, &theirs);
+        prop_assert_eq!(written(&merged.document, "own"), written(&ours, "own"));
+        prop_assert_eq!(written(&merged.document, "their"), written(&theirs, "their"));
+        let all: BTreeSet<String> = placed(&ours).union(&placed(&theirs)).cloned().collect();
+        prop_assert_eq!(placed(&merged.document), all);
+        // Their comments stay: they change no word.
+        let (refused, alone) = (uncommented(&decided(&merged, Decision::Reject)), uncommented(&ours));
+        prop_assert_eq!(sorted(&refused), sorted(&alone));
+        if merged.moved.is_empty() {
+            prop_assert_eq!(text(&refused), text(&alone));
+        }
+        if merged.conflicts == 0 {
+            // Accepted, the words of both stay.
+            let accepted = decided(&merged, Decision::Accept);
+            prop_assert_eq!(written(&accepted, "own"), written(&ours, "own"));
+            prop_assert_eq!(written(&accepted, "their"), written(&theirs, "their"));
         }
     }
 
     #[test]
-    fn what_either_wrote_is_there_unless_a_conflict_is_said(
-        base in proptest::collection::vec(words(), 0..8), ours in deeds(), theirs in deeds()
+    fn what_they_tracked_keeps_its_name_and_receiving_again_changes_nothing(
+        base in proptest::collection::vec(piece(), 0..6), ours in deeds(), theirs in deeds()
     ) {
-        let (ours, theirs) = (done(&base, &ours), done(&base, &theirs));
-        let merged = merge(&document(&base), &document(&ours), &document(&theirs));
-        let kept = texts(&merged.document);
-        // Theirs is taken in a conflict: nothing they wrote is ever missing.
-        for text in written(&base, &theirs) {
-            prop_assert!(kept.contains(&text), "theirs lost {:?}: {:?}", text, kept);
-        }
-        if merged.conflicts == 0 {
-            for text in written(&base, &ours) {
-                prop_assert!(kept.contains(&text), "ours lost {:?} and nothing is said: {:?}", text, kept);
-            }
-        }
-        // And what neither took out is still there, as many times. (In a conflict, a paragraph one
-        // of them moved may go; it is then shown as a change to accept or refuse.)
-        let count = |texts: &[String], text: &String| texts.iter().filter(|one| *one == text).count();
-        for text in base.iter().filter(|_| merged.conflicts == 0) {
-            let times = count(&base, text);
-            if count(&ours, text) == times && count(&theirs, text) == times {
-                prop_assert!(kept.contains(text), "{:?} was in the three and is lost: {:?}", text, kept);
-            }
+        let (before, ours, theirs) = (copy(&base, "", &[]), copy(&base, "own", &ours), copy(&base, "their", &theirs));
+        // They worked with the tracking on: their copy shows what they did, under their own name.
+        let tracked = decker_doc::diff(&before, &theirs, &Stamp { author: "Cleo".into(), date: String::new() });
+        let merged = received(&before, &ours, &tracked);
+        prop_assert_eq!(written(&merged.document, "own"), written(&ours, "own"));
+        prop_assert_eq!(written(&merged.document, "their"), written(&theirs, "their"));
+
+        // Their version is now the one both have, and nobody did anything since.
+        let merged = received(&before, &ours, &theirs);
+        let again = received(&theirs, &merged.document, &theirs);
+        prop_assert_eq!(text(&again.document), text(&merged.document));
+        prop_assert_eq!(again.conflicts, 0);
+    }
+
+    #[test]
+    fn what_git_joins_without_a_conflict_is_joined_too(
+        base in proptest::collection::vec(piece(), 1..6).prop_map(told_apart), ours in deeds(), theirs in deeds()
+    ) {
+        // A comment is a mark in the text that git takes for a word changed, and a paragraph moved is for git one
+        // removed and one written: it brings it back when the other removed it.
+        let still = |deeds: &[Deed]| {
+            let deeds = deeds.iter().filter(|deed| !matches!(deed, Deed::Comment(..) | Deed::Move(..)));
+            deeds.cloned().collect::<Vec<_>>()
+        };
+        let (before, ours, theirs) =
+            (copy(&base, "", &[]), copy(&base, "own", &still(&ours)), copy(&base, "their", &still(&theirs)));
+        if let Some(as_git) = as_git(&before, &ours, &theirs) {
+            let merged = received(&before, &ours, &theirs);
+            prop_assert_eq!(merged.conflicts, 0, "{}", format::write(&merged.document).unwrap());
+            prop_assert_eq!(words(&decided(&merged, Decision::Accept)), words(&as_git));
         }
     }
 }

@@ -114,10 +114,18 @@ written: WrittenMetadata, } } | { "type": "Imported", "value": Array<Diagnostic>
  */
 from: string, 
 /**
- * How many places both sides had changed: their wording shows there as a
- * change, and rejecting it keeps ours.
+ * How many places both sides had changed in ways that cannot be joined: their wording shows there as a
+ * change to ours. Accepting takes theirs, rejecting keeps ours.
  */
 conflicts: number, 
+/**
+ * How many sentences both sides changed, each in other words.
+ */
+same_sentence: number, 
+/**
+ * What they moved, each in a sentence without its full stop.
+ */
+moved: Array<string>, 
 /**
  * What was not understood in the file, and what was done instead.
  */

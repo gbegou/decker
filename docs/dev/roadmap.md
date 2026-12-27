@@ -63,6 +63,17 @@ Asked by the owner. Agents that have only the manual and the installed program d
 - The examples hold invented material only. What the owner lent for the trials (their thesis, their course) is never put in the repository.
 - A second round drives the real windows; it needs a small harness first.
 
+### Two people on one document
+
+Found by the trial of a report by two engineers. [How two copies are made one](architecture/sharing.md#receive-two-copies-made-one)
+is written, and done for texts, tables, comments, the title block and what moves. Left, in this order:
+
+1. The bibliography, the notations, the layout and the other files, entry by entry: what both changed is kept beside ours and
+   shown until somebody chooses. Send refused while received changes wait.
+2. Compare as a view that changes nothing; a block that is removed takes no number from those after it; every edit made
+   from Python is tracked when Track changes is on.
+3. Smaller faults of joining and of git folders, a Word file that comes back, and the same calls from the command line, Python and assistants.
+
 ### Exam papers
 
 Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.

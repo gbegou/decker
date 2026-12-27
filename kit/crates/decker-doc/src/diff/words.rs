@@ -19,6 +19,13 @@ struct Token {
     key: String,
 }
 
+impl Token {
+    /// Whether it is more than a space or a sign.
+    fn is_word(&self) -> bool {
+        self.key.chars().any(char::is_alphanumeric)
+    }
+}
+
 /// Cuts a text into tokens: each run of letters and digits is one, anything else is one
 /// by itself.
 fn tokens(text: &Text) -> Vec<Token> {
@@ -93,20 +100,45 @@ pub(super) fn diff_text(old: &Text, new: &Text, author: &str, date: &str) -> Tex
     result
 }
 
-/// How alike two texts are, from 0 (no word in common) to 1 (the same words): the share
-/// of their tokens that line up.
-pub(super) fn likeness(old: &Text, new: &Text) -> f64 {
-    let (old_tokens, new_tokens) = (tokens(old), tokens(new));
-    let total = old_tokens.len() + new_tokens.len();
-    if total == 0 {
+/// The words two texts have in common, in order, and how many words each has. Spaces and signs say nothing: two
+/// sentences of as many words have the same ones. They count only when a text has nothing else.
+fn in_common(old: &Text, new: &Text) -> (usize, usize, usize) {
+    let words = |text: &Text| {
+        let mut words = tokens(text);
+        if words.iter().any(Token::is_word) {
+            words.retain(Token::is_word);
+        }
+        words
+    };
+    let (old, new) = (words(old), words(new));
+    let steps = align(&old, &new, |a, b| a.key == b.key);
+    (steps.iter().filter(|step| matches!(step, Step::Same(..))).count(), old.len(), new.len())
+}
+
+/// The part one count is of another, from 0 to 1; 1 when there is nothing.
+// Counts are small: the conversion to a fraction loses nothing that matters.
+#[allow(clippy::cast_precision_loss)]
+fn share(some: usize, all: usize) -> f64 {
+    if all == 0 {
         return 1.0;
     }
-    let steps = align(&old_tokens, &new_tokens, |a, b| a.key == b.key);
-    let same = steps.iter().filter(|step| matches!(step, Step::Same(..))).count();
-    // Counts are small: the conversion to a fraction loses nothing that matters.
-    #[allow(clippy::cast_precision_loss)]
-    let share = (2 * same) as f64 / total as f64;
-    share
+    some as f64 / all as f64
+}
+
+/// How alike two texts are, from 0 (no word in common) to 1 (the same words): the share
+/// of their words that line up.
+pub(super) fn likeness(old: &Text, new: &Text) -> f64 {
+    let (same, old, new) = in_common(old, new);
+    share(2 * same, old + new)
+}
+
+/// How likely two texts are to be one that somebody changed: how alike they are, or how much of the shorter one is
+/// in the other. A paragraph that lost most of its sentences is still that paragraph.
+pub(super) fn likely_one(old: &Text, new: &Text) -> f64 {
+    /// What a text wholly found in another is worth: less than one that is the same.
+    const FOUND: f64 = 0.8;
+    let (same, old, new) = in_common(old, new);
+    share(2 * same, old + new).max(FOUND * share(same, old.min(new)))
 }
 
 #[cfg(test)]

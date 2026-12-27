@@ -4,6 +4,7 @@
 //! side, `write` and `read`. This file holds what joins them: the order of blocks, the
 //! empty lines between them, and how a block that continues another is nested.
 
+use std::cell::RefCell;
 use std::ops::Range;
 
 use decker_text::markdown::{self, Attrs, Names};
@@ -27,12 +28,28 @@ pub(super) struct Reader<'a> {
     pub names: &'a Names,
     /// How many blocks the lines being read are inside of.
     pub depth: usize,
+    /// Where the paragraphs that swallowed the next item of a list are noted, for the person.
+    pub swallowed: &'a RefCell<Vec<Swallowed>>,
 }
 
-impl Reader<'_> {
+/// A paragraph just after a list, with a line that starts with the number the list expected next: the
+/// person who wrote it most likely meant an item.
+pub(super) struct Swallowed {
+    /// The text of the paragraph, which finds its block.
+    pub text: Text,
+    /// The number the line starts with.
+    pub number: u32,
+}
+
+impl<'a> Reader<'a> {
+    /// The reader of a file, or of the text of a chapter with a `depth` above 0.
+    pub fn new(names: &'a Names, depth: usize, swallowed: &'a RefCell<Vec<Swallowed>>) -> Reader<'a> {
+        Reader { names, depth, swallowed }
+    }
+
     /// The reader for the inside of a block: one level deeper.
     pub fn inside(&self) -> Reader<'_> {
-        Reader { names: self.names, depth: self.depth + 1 }
+        Reader { depth: self.depth + 1, ..*self }
     }
 
     /// Reads inline Markdown as a text.
@@ -171,7 +188,7 @@ fn read_block(
     let line = lines[at];
     if reader.depth >= DEEPEST_TEXT {
         // Nested without end: the signs are text (see `decker_text::nesting`).
-        return read_paragraph(reader, lines, at, drafts);
+        return read_paragraph(reader, lines, at, numbers, drafts);
     }
     // Each kind is known by how its first line starts.
     if heading::starts_heading(line) {
@@ -196,18 +213,29 @@ fn read_block(
     } else if scan::marker(line).is_some() {
         lists::read(reader, lines, at, numbers, drafts)
     } else {
-        read_paragraph(reader, lines, at, drafts)
+        read_paragraph(reader, lines, at, numbers, drafts)
     }
 }
 
 /// Reads a paragraph: the lines up to an empty one, or up to a line that starts a fenced
 /// block.
-fn read_paragraph(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<Draft>) -> usize {
+fn read_paragraph(
+    reader: &Reader,
+    lines: &[&str],
+    at: usize,
+    numbers: &lists::Numbers,
+    drafts: &mut Vec<Draft>,
+) -> usize {
     let ends = |line: &&str| line.trim().is_empty() || scan::opens_fence(line);
     // The first line is taken whatever it is, so that reading always moves on.
     let count = 1 + lines[at + 1..].iter().take_while(|line| !ends(line)).count();
     let source = lines[at..at + count].iter().map(|line| line.trim_start()).collect::<Vec<_>>().join("\n");
-    drafts.push((BlockAttrs::default(), BlockKind::Paragraph(Paragraph { text: reader.text(&source) })));
+    let text = reader.text(&source);
+    let next = lines[at + 1..at + count].iter().filter_map(|line| scan::marker(line)?.number);
+    if let Some(number) = next.into_iter().find(|number| numbers.waits_for(*number)) {
+        reader.swallowed.borrow_mut().push(Swallowed { text: text.clone(), number });
+    }
+    drafts.push((BlockAttrs::default(), BlockKind::Paragraph(Paragraph { text })));
     at + count
 }
 

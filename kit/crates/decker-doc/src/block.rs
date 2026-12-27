@@ -9,7 +9,7 @@
 //! A block with several texts (a figure has a caption, a table its cells) names them with
 //! [`Part`]. To add a kind, follow "Add a kind of block" in `docs/dev/recipes.md`.
 
-use decker_text::{Revision, Text};
+use decker_text::{Change, Revision, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -38,6 +38,13 @@ pub struct Block {
     pub attrs: BlockAttrs,
     /// What the block is, with what belongs to that kind.
     pub kind: BlockKind,
+}
+
+impl Block {
+    /// Whether a tracked change removes the whole block: it is shown struck until somebody decides.
+    pub fn is_struck(&self) -> bool {
+        self.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted)
+    }
 }
 
 /// What any block may have, whatever its kind.
