@@ -1,4 +1,7 @@
 //! Formulas drawn alone, each as a small picture: the symbols in the list of the notations.
+//!
+//! They are typeset together, a page each, which takes hardly longer than one; when one is refused,
+//! they are tried one by one so that the others are still drawn.
 
 use std::fmt::Write as _;
 

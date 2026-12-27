@@ -139,7 +139,7 @@ pub const NOTATIONS_FILE: &str = "notations.toml";
 /// The name of the Typst module generated from it, importable by that name.
 pub const NOTATIONS_MODULE: &str = "notations.typ";
 /// The version of the file format read and written.
-pub const FILE_VERSION: i64 = 1;
+pub(crate) const FILE_VERSION: i64 = 1;
 
 /// What can go wrong with a set of notations: reading or writing its file, or asking for
 /// a change it cannot take.

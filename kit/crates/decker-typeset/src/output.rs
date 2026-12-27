@@ -84,7 +84,7 @@ const NEUTRAL_DATE: Moment = Moment { year: 2000, month: 1, day: 1, hour: 0, min
 /// A date and a time, in UTC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Moment {
-    /// The year.
+    /// The year, as the calendar counts them: 2026.
     pub year: i32,
     /// The month, from 1.
     pub month: u8,
@@ -92,9 +92,9 @@ pub struct Moment {
     pub day: u8,
     /// The hour, from 0 to 23.
     pub hour: u8,
-    /// The minute.
+    /// The minute, from 0 to 59.
     pub minute: u8,
-    /// The second.
+    /// The second, from 0 to 59.
     pub second: u8,
 }
 
@@ -156,16 +156,6 @@ impl Compiled {
     /// [`PdfError::Typst`] when the document does not meet the standard.
     pub fn pdf(&self, standard: &str, created: Option<Moment>) -> Result<Vec<u8>, PdfError> {
         self.pdf_as(&PdfRequest { standard, now: created, ..PdfRequest::default() })
-    }
-
-    /// The document as a PDF of some of its pages only: those whose numbers (from 0)
-    /// are given, in the order of the document. As [`Compiled::pdf`] otherwise.
-    ///
-    /// # Errors
-    ///
-    /// As [`Compiled::pdf`].
-    pub fn pdf_of_pages(&self, standard: &str, created: Option<Moment>, pages: &[usize]) -> Result<Vec<u8>, PdfError> {
-        self.pdf_as(&PdfRequest { standard, now: created, pages: Some(pages), ..PdfRequest::default() })
     }
 
     /// The document as the PDF asked for.
@@ -318,7 +308,10 @@ mod tests {
         assert!(compiled.svg(0).unwrap().starts_with("<svg"));
         assert!(compiled.svg(1).is_none());
         assert!(compiled.pdf("", None).unwrap().starts_with(b"%PDF"));
-        assert!(compiled.pdf_of_pages("", None, &[0]).unwrap().starts_with(b"%PDF"));
+        assert!(compiled
+            .pdf_as(&PdfRequest { pages: Some(&[0]), ..PdfRequest::default() })
+            .unwrap()
+            .starts_with(b"%PDF"));
         assert!(compiled.pdf("a-2b", Moment::from_unix(0)).unwrap().starts_with(b"%PDF"));
         assert_eq!(compiled.pdf("b-52", None), Err(PdfError::UnknownStandard("b-52".into())));
     }

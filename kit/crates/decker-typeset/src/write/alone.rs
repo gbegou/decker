@@ -82,7 +82,7 @@ pub(crate) struct Counted {
     equations: usize,
     /// The figures, tables and listings, and the theorems, by their Typst kind.
     figures: BTreeMap<String, usize>,
-    /// The notes.
+    /// The notes, numbered through the whole document.
     pub(super) notes: usize,
     /// Whether the appendices have started.
     pub(super) appendices: bool,

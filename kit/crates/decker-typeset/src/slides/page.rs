@@ -18,7 +18,7 @@ use crate::write::NumberedNotes;
 /// numbers.
 #[derive(Clone, Copy)]
 pub(super) struct Scene<'s> {
-    /// The slide.
+    /// The slide the element is drawn on.
     pub(super) slide: SlideId,
     /// The rank of the slide, from 0: where an outline is.
     pub(super) index: usize,

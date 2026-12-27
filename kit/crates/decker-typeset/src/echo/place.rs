@@ -48,11 +48,11 @@ impl Column {
 pub(super) struct OldPage {
     /// Its rank.
     pub(super) index: usize,
-    /// Its height.
+    /// Its height, in points.
     pub(super) height: f64,
     /// Where the text ends at the latest.
     pub(super) foot: f64,
-    /// Its columns.
+    /// Its columns of text, from left to right; one when the text is not in columns.
     pub(super) columns: Vec<Column>,
     /// What is drawn on it.
     pub(super) leaves: Vec<Leaf>,
@@ -61,9 +61,9 @@ pub(super) struct OldPage {
 /// Where a part of the blocks lands: in one column of one page.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Landing {
-    /// The page.
+    /// The rank of the page in the document, from 0.
     page: usize,
-    /// The column.
+    /// The column of that page, by its edges.
     column: Column,
     /// The stretch of the tall page that lands here.
     from: (f64, f64),

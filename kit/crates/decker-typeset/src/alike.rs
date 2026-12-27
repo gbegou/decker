@@ -37,7 +37,7 @@ impl Seen {
 impl Compiled {
     /// The first page that is not the same in another document, the first being page 0; `None`
     /// when all are. A page more or less is not the same.
-    pub fn first_difference(&self, other: &Compiled) -> Option<usize> {
+    pub(crate) fn first_difference(&self, other: &Compiled) -> Option<usize> {
         let count = self.page_count().max(other.page_count());
         (0..count).find(|page| {
             let (Some(one), Some(two)) = (self.document.pages.get(*page), other.document.pages.get(*page)) else {

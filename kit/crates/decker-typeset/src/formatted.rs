@@ -1,5 +1,8 @@
 //! One entry of a bibliography as a style prints it, for a manager that shows the person what
 //! readers will see. It is the library Typst itself uses (hayagriva), without a page.
+//!
+//! It also answers what a style does with a citation (names or numbers, which brackets), which the
+//! writer has to know to print the words around one.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};

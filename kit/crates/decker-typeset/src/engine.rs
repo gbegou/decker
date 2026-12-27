@@ -125,7 +125,7 @@ pub struct Compiled {
 pub(crate) enum Origin {
     /// One source.
     Whole {
-        /// The source.
+        /// The text that was compiled, parsed: Typst parses again only what changes in it.
         source: Source,
         /// It was tried by parts, and could not be: it is not tried again at each key.
         only: bool,
@@ -165,7 +165,7 @@ impl Engine {
 
     /// An engine with the fonts decker comes with and others, given as the content of
     /// their files (TrueType or OpenType).
-    pub fn with_fonts(more: Vec<Vec<u8>>) -> Engine {
+    fn with_fonts(more: Vec<Vec<u8>>) -> Engine {
         let mut book = FontBook::new();
         let mut fonts = Vec::new();
         let bundled = crate::bundled::fonts().map(Bytes::new);
@@ -235,7 +235,7 @@ impl Engine {
 
     /// Whether a font family can be used when typesetting with these files: it is one of
     /// the engine's or one of the `fonts/` folder of the document. Case does not count.
-    pub fn has_family(&self, family: &str, files: &Files) -> bool {
+    pub(crate) fn has_family(&self, family: &str, files: &Files) -> bool {
         let wanted = family.to_lowercase();
         let others = files.fonts();
         let mut known = self.book.families().map(|(name, _)| name.to_lowercase());

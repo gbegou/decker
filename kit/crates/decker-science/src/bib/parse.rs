@@ -10,7 +10,7 @@ use super::{BibEntry, BibField, BibFile};
 /// An entry as it was written, with the pieces of its text a rewrite can reuse.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Read {
-    /// The entry.
+    /// What was understood of it: its type, its key, its fields.
     pub entry: BibEntry,
     /// The start of its text, up to the key: `@Article{`.
     pub head: String,

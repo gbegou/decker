@@ -1,4 +1,7 @@
 //! Lists: items that follow each other, each with its level, as lists inside lists.
+//!
+//! The document keeps items flat, which makes Tab, Enter and moving an item simple; Typst wants them
+//! nested. This is the one place that turns one into the other.
 
 use decker_doc::{Block, BlockKind, ListItem, Part};
 

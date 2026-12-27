@@ -23,7 +23,7 @@ use super::table::{number, Laid};
 
 /// The names a part has for elements, and those they have in the whole document.
 struct Names<'a> {
-    /// The part.
+    /// The part whose names are being read.
     part: &'a Laid,
     /// The elements of the part, by the names it gave them.
     own: HashSet<Location>,

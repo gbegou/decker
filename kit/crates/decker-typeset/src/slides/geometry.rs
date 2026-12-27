@@ -44,7 +44,7 @@ pub struct SlideGeometry {
 /// answered by the document's code, among the texts of this element only.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ElementGeometry {
-    /// The element.
+    /// The element the texts belong to.
     element: ElementId,
     /// Its texts that are on the page, in the order they were written.
     parts: Vec<Part>,

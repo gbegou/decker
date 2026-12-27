@@ -42,7 +42,7 @@ const HEADINGS: &str = r"\providecommand{\notationtoplevel}{section}
 ///
 /// LaTeX lists have two levels: the top-level sections, and the subsections of each.
 struct Leaf<'a> {
-    /// The section.
+    /// The section, with the entries to print in it.
     section: &'a Section<'a>,
     /// 1 for a top-level section, 2 for a subsection.
     depth: u8,
@@ -83,7 +83,7 @@ pub type BabelNames<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 /// A set being written for a document in one language, for one target.
 struct Writer<'a> {
-    /// The set.
+    /// The notations and acronyms to write.
     set: &'a NotationSet,
     /// The language of the document (one of the set's): that of the descriptions and
     /// titles of the lists, and of symbols and acronyms where the place has none of its own.

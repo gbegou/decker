@@ -98,12 +98,6 @@ impl Translated {
             None => {}
         }
     }
-
-    /// Whether texts are written for more than one language: the text is then not "the
-    /// same everywhere", and the panel shows one box per language.
-    pub fn is_per_language(&self) -> bool {
-        self.0.iter().filter(|(_, text)| !text.is_empty()).count() > 1
-    }
 }
 
 /// A template applied to symbols, so that all vectors, say, change look in one place.

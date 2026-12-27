@@ -1,4 +1,8 @@
 //! What Typst asks for while it compiles: the source, the files beside it, the fonts.
+//!
+//! Typst reads nothing by itself: it asks a `World`, and this one answers from what it was given
+//! ([`Files`], the fonts of the engine). A document can therefore not read a file outside its folder,
+//! nor anything on the network.
 
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime};

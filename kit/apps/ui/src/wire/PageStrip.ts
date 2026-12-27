@@ -13,11 +13,11 @@ left: number,
  */
 top: number, 
 /**
- * Its width.
+ * How wide it is, in points of the page.
  */
 width: number, 
 /**
- * Its height.
+ * How high it is, in points of the page.
  */
 height: number, 
 /**

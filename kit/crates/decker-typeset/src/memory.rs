@@ -34,7 +34,7 @@ struct Open {
 
 /// An open document, as the memory sees it.
 struct Served {
-    /// Its number.
+    /// The number it was given when it was opened, by which it is taken off the list.
     number: usize,
     /// How many times the memory had been cleaned when it was opened.
     opened: usize,

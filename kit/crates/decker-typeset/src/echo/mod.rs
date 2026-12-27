@@ -73,9 +73,9 @@ pub struct PageStrip {
     pub left: f64,
     /// Where its top edge goes.
     pub top: f64,
-    /// Its width.
+    /// How wide it is, in points of the page.
     pub width: f64,
-    /// Its height.
+    /// How high it is, in points of the page.
     pub height: f64,
     /// The picture, as SVG, with nothing behind the letters.
     pub svg: String,

@@ -62,7 +62,7 @@ pub struct Call {
 pub struct Arg {
     /// Its name, for a named argument (`caption: …`).
     pub name: Option<String>,
-    /// Its value.
+    /// What is given for it.
     pub value: Value,
 }
 

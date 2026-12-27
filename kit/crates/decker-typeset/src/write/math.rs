@@ -1,4 +1,8 @@
 //! Formulas: whether Typst can read one before it is put in the source.
+//!
+//! It promises that a formula with a mistake costs only itself: put in as it is, it could stop the
+//! whole document from being typeset. What reads well and still means nothing is found later, by
+//! compiling (see [`super::Options::refused`]).
 
 use decker_text::nesting::formula_is_too_deep;
 use typst::syntax::{parse_math, SyntaxKind, SyntaxNode};

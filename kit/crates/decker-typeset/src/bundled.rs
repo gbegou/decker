@@ -10,11 +10,8 @@
 //! and a line in `docs/dev/third-party.md`.
 
 /// The font of a new presentation. The template knows its name too: it sets the formulas
-/// of a text in this font in [`SLIDE_MATH_FONT`] (`template/slides.typ`, `math-faces`).
+/// of a text in this font in Fira Math (`template/slides.typ`, `math-faces`).
 pub const SLIDE_FONT: &str = "Fira Sans";
-
-/// The font of the formulas beside [`SLIDE_FONT`].
-pub const SLIDE_MATH_FONT: &str = "Fira Math";
 
 /// The font files decker adds to those of Typst, unmodified, by name.
 ///
@@ -37,7 +34,7 @@ const LICENCES: [(&str, &[u8]); 2] = [
     ("FiraMath-OFL.txt", include_bytes!("../fonts/fira-math/OFL.txt")),
 ];
 
-/// The files of [`SLIDE_FONT`] and [`SLIDE_MATH_FONT`] with their licenses, by name: what a
+/// The files of [`SLIDE_FONT`] and of Fira Math with their licenses, by name: what a
 /// presentation written as a Typst project takes along, for a Typst that does not have them.
 pub fn slide_font_files() -> impl Iterator<Item = (&'static str, &'static [u8])> {
     OWN.into_iter().chain(LICENCES)
@@ -56,7 +53,7 @@ mod tests {
     #[test]
     fn the_fonts_of_slides_are_found_by_their_names() {
         let families = Engine::new().font_families();
-        for name in [super::SLIDE_FONT, super::SLIDE_MATH_FONT, "Libertinus Serif", "New Computer Modern Math"] {
+        for name in [super::SLIDE_FONT, "Fira Math", "Libertinus Serif", "New Computer Modern Math"] {
             assert!(families.iter().any(|family| family == name), "{name} is not in {families:?}");
         }
         // The weights are styles of one family, not families of their own.

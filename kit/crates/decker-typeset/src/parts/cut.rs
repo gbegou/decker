@@ -42,7 +42,7 @@ const RUNNING_TITLE: &str = "(field: \"section\")";
 /// The titles and captions of other parts that a part prints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Titles {
-    /// None.
+    /// It prints none: it need not wait for the others.
     None,
     /// The titles of the chapters, in running heads.
     Chapters,

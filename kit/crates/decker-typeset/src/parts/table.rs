@@ -58,9 +58,9 @@ type Placed = (Content, Position);
 pub(super) struct Laid {
     /// The number it is known by.
     key: u64,
-    /// Its source.
+    /// The source it was laid out from.
     pub(super) source: Source,
-    /// Its pages.
+    /// The pages it was laid out on, the first one new.
     pub(super) pages: Vec<Page>,
     /// The title, the authors and the language the document says it has.
     pub(super) info: DocumentInfo,
@@ -112,7 +112,7 @@ impl Laid {
 
 /// What a layout asked, with what it was answered.
 pub(super) struct Reads {
-    /// Of the table.
+    /// What it asked the table of the elements: the numbers and the pages of other parts.
     table: comemo::Constraint<<Introspector as Track>::Call>,
     /// Of the files: the pictures, the entries, the modules, the fonts.
     files: comemo::Constraint<<dyn World as Track>::Call>,

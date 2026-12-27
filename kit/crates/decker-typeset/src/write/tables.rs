@@ -1,4 +1,7 @@
-//! Tables.
+//! Tables: their cells, and which are long enough to go on from one page to the next.
+//!
+//! A table is kept whole when a page can hold it. Its height has to be guessed from its letters
+//! before it is typeset, since Typst is told of the choice in the source.
 
 use decker_doc::{Align, Block, BlockKind, Document, Part, Table};
 use decker_layout::ResolvedLayout;

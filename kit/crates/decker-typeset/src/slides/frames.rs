@@ -18,7 +18,7 @@ use super::elements::appearance_of;
 /// Where an element is on the page of a slide.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Frame {
-    /// The element.
+    /// The element that stands there.
     pub element: ElementId,
     /// The group it is in; `None` for an element of the slide itself.
     pub group: Option<ElementId>,

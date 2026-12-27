@@ -121,7 +121,7 @@ fn function(name: &str, arguments: u8, body: &str) -> String {
 
 /// A set being written for a document in one language.
 struct Writer<'a> {
-    /// The set.
+    /// The notations and acronyms to write.
     set: &'a NotationSet,
     /// The language of the document (one of the set's): that of the descriptions and
     /// titles of the lists, and of the symbols and acronyms where the place of use has

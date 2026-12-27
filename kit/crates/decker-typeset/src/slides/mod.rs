@@ -55,6 +55,8 @@ mod tests_builds;
 mod tests_colors;
 #[cfg(test)]
 mod tests_credits;
+#[cfg(test)]
+mod tests_outputs;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -132,7 +134,7 @@ pub struct Options {
 /// Which slide a page shows, and at which click.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PageOf {
-    /// The slide.
+    /// The slide the page is of; a slide with builds has several pages.
     pub slide: SlideId,
     /// The click: 0 is the slide as first shown. `None` with [`Pages::Slides`], where no
     /// build is played.
@@ -147,14 +149,14 @@ pub struct PageOf {
 pub struct WrittenElement {
     /// The slide it was written on.
     pub slide: SlideId,
-    /// The element.
+    /// The element that was written.
     pub element: ElementId,
 }
 
 /// A text of an element that was written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SlideText {
-    /// The element it is in.
+    /// The element the text belongs to.
     pub element: ElementId,
     /// Which text of the element; `None` for the text of a note inside one.
     pub part: Option<Part>,
@@ -191,7 +193,7 @@ const PREAMBLE_TAG: usize = usize::MAX;
 
 /// What the functions of this module share while a presentation is written.
 struct Writer<'a> {
-    /// The presentation.
+    /// The presentation being written.
     presentation: &'a Presentation,
     /// What was asked.
     options: &'a Options,

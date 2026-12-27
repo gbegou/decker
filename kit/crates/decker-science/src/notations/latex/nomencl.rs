@@ -1,4 +1,7 @@
 //! The lists for the packages `nomencl` (the nomenclature) and `acro` (the acronyms).
+//!
+//! They are for the journals that take these two. `nomencl` sorts by itself, by a text given with each
+//! entry: decker writes texts that give its own order.
 
 use std::fmt::Write as _;
 

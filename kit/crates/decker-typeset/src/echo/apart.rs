@@ -1,4 +1,8 @@
 //! The blocks that changed, typeset apart from the document.
+//!
+//! They are set on one page as tall as needed, between two words that stand for what is before and
+//! after them, so that the space at both ends is that of the document. `place.rs` then cuts that page
+//! and puts it over the old ones.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

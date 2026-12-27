@@ -1,4 +1,8 @@
 //! The words of the formulas, put in the pages a PDF is made of.
+//!
+//! A reader who cannot see a formula has it read aloud, from words kept in the PDF. Those the author
+//! wrote come first; this gives the others the words `decker` makes of them, when the PDF is made and
+//! not before.
 
 use decker_doc::{BlockKind, Document, Equation};
 use typst::foundations::{Packed, StyleChain};

@@ -1,4 +1,7 @@
 //! What changed between two states of a document, and whether an echo can show it.
+//!
+//! When there is a doubt the answer is no: without an echo the pages come a moment later, and with a
+//! wrong one they would show what is not so.
 
 use std::ops::Range;
 

@@ -56,7 +56,7 @@ mod typeset;
 mod write;
 
 pub use borrowed::LettersApart;
-pub use bundled::{slide_font_files, SLIDE_FONT, SLIDE_MATH_FONT};
+pub use bundled::{slide_font_files, SLIDE_FONT};
 pub use drawing::{typeset_drawing, DrawingTypeset};
 pub use echo::{Echo, EchoPage, Ground, PagePiece, PageStrip};
 pub use engine::{

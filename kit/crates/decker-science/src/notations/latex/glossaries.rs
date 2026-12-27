@@ -1,5 +1,9 @@
 //! The lists for the package `glossaries-extra`: notations and acronyms together, one
 //! glossary per group.
+//!
+//! The package is told to keep the order the entries are written in, which is decker's own: the
+//! lists of the LaTeX file are sorted like those of the pages, and no outside program
+//! (`makeglossaries`) has to be run.
 
 use super::super::lists::Listed;
 use super::super::model::{Acronym, Notation};

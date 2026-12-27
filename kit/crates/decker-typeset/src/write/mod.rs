@@ -14,6 +14,8 @@
 //! - `blocks.rs`: one function per kind of block.
 //! - `inline.rs`: a text, element by element.
 //! - `setup.rs`: the layout and the title block as Typst values.
+//! - `options.rs`: what is said besides the document.
+//! - `text_writer.rs`: the same for the texts of a slide.
 
 mod alone;
 mod blocks;
@@ -24,22 +26,21 @@ mod held;
 mod inline;
 mod lists;
 mod math;
+mod options;
 mod setup;
 mod tables;
+mod text_writer;
 pub use tables::is_long;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
-use std::sync::Arc;
 
 use decker_doc::{Block, BlockId, BlockKind, Document, Part};
 use decker_layout::{resolve, ResolvedLayout};
-use decker_science::bib::BibEntry;
 use decker_science::notations::NOTATIONS_MODULE;
-use decker_science::NotationSet;
 use decker_text::{InlineKind, Text};
 
-use crate::source::{Call, Content, Piece, Placed, Value};
+use crate::source::{Call, Content, Piece, Placed};
 
 pub(crate) use alone::{write_alone, AllPrinted, Counted, Neighbour, Printed, WrittenAlone};
 pub(crate) use blocks::{referable_labels, BLOCK_LABEL};
@@ -49,7 +50,9 @@ pub(crate) use credits::{credit_line, listed};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
+pub use options::{AcronymForms, ByParts, Changes, Options, UserTemplate};
 pub(crate) use setup::{language, language_call, region};
+pub(crate) use text_writer::{NumberedNotes, TextWriter};
 
 /// The name of the file of Typst definitions of a document, beside its text.
 pub const DEFINITIONS_FILE: &str = "definitions.typ";
@@ -60,151 +63,6 @@ pub(crate) const DEFINITIONS_NAME: &str = "definitions";
 
 /// The name the source gives the function of the document's own template.
 const TEMPLATE_NAME: &str = "user-template";
-
-/// How tracked changes are shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Changes {
-    /// What was added is marked, what was removed is struck.
-    #[default]
-    Marked,
-    /// As if every change were accepted.
-    Final,
-    /// As if every change were rejected.
-    Original,
-}
-
-/// Whether each chapter of a document is typeset apart, which makes a long one much quicker to
-/// bring up to date after a key. The pages are the same, and so is a PDF of them
-/// ([`crate::Compiled::is_by_parts`]).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum ByParts {
-    /// Never: for what is typeset once.
-    #[default]
-    Never,
-    /// When the document is long enough to gain by it: for a window.
-    WhenLong,
-    /// Whenever it can be: for the tests.
-    Always,
-}
-
-/// What [`write()`] is told besides the document.
-#[derive(Debug, Clone, Default)]
-pub struct Options {
-    /// How tracked changes are shown.
-    pub changes: Changes,
-    /// The keys of the entries that can be cited: those of the bibliography.
-    pub entries: BTreeSet<String>,
-    /// The entries of the BibTeX files, by key: who their authors are, to name them in a sentence.
-    /// Shared, as these options are copied at each key.
-    pub authors: Arc<BTreeMap<String, BibEntry>>,
-    /// The acronyms that can be used, by key.
-    pub acronyms: BTreeMap<String, AcronymForms>,
-    /// The Typst module of the document's notations (the first file of
-    /// `decker_science::NotationSet::to_typst_files`): formulas can then use their
-    /// names. `None` for a document without notations.
-    pub notations: Option<String>,
-    /// The files that module imports, by name: the definitions and a module for each prefix, when
-    /// some names have one (`blq.thickness`). They count only when `notations` is there.
-    pub notation_files: Vec<(String, String)>,
-    /// The text of the file of Typst definitions of the document ([`DEFINITIONS_FILE`]):
-    /// its functions and `#let`s are usable in formulas and Typst blocks, and a function
-    /// named like a paragraph style or a character style is that style. `None` for a
-    /// document without. Given to Typst as a module of the source.
-    pub definitions: Option<String>,
-    /// The template of the document's own that typesets it, when its layout names one.
-    pub template: Option<UserTemplate>,
-    /// The blocks Typst could not typeset, with what it said: they are written as a box
-    /// that says so, so that the rest of the document is shown.
-    pub failed: BTreeMap<BlockId, String>,
-    /// The formulas inside texts that Typst could not typeset, by their source, with what
-    /// it said: each is printed as its source, in red, and the text around it as usual.
-    /// By source, because the same formula is refused wherever it is.
-    pub refused: BTreeMap<String, String>,
-    /// Whether each chapter is typeset apart.
-    pub by_parts: ByParts,
-    /// The numbers to print, in a document whose numbers wait to be updated; `None` for those the
-    /// document has, which Typst counts.
-    pub held: Option<Held>,
-    /// What the other chapters decide, when the document is one chapter of another typeset alone.
-    /// Shared, as these options are copied at each key.
-    pub alone: Option<Arc<ChapterAlone>>,
-    /// The letters of other scripts, by the font they are printed with: a source to export names it
-    /// for them. What decker typesets itself finds that font again.
-    pub scripts: BTreeMap<String, BTreeSet<char>>,
-}
-
-/// The forms of an acronym: its short and long form in the document's language, and in
-/// each other language of the notations where they read differently. The template picks
-/// the forms of the language where the acronym is printed (a passage in French prints the
-/// French forms).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct AcronymForms {
-    /// The short form.
-    pub short: String,
-    /// The long form; empty for an abbreviation, which is never spelled out.
-    pub long: String,
-    /// The other languages (as the notations name them: `fr`, `pt-BR`), each with its
-    /// short and long form.
-    pub languages: Vec<(String, String, String)>,
-}
-
-/// A Typst template of the document's folder, named by the layout and applied as it is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UserTemplate {
-    /// Its file, as the folder names it: `journal.typ`.
-    pub file: String,
-    /// Its text.
-    pub text: String,
-}
-
-impl Options {
-    /// Adds the notations of a document: its formulas can use their names, its texts
-    /// their acronyms. `language` is that of the document.
-    ///
-    /// `mut self` takes the options, changes them and gives them back, so that calls
-    /// chain: `Options::default().with_notations(&set, "en").with_bibliography(&bib)`.
-    #[must_use]
-    pub fn with_notations(mut self, set: &NotationSet, language: &str) -> Options {
-        let here = set.language_at(None, language);
-        for acronym in &set.acronyms {
-            // The two forms in one language of the set.
-            let forms = |one: &str| {
-                let form = |text| set.text_in(text, one).map(|found| found.typst.clone()).unwrap_or_default();
-                (form(&acronym.short), if acronym.abbreviation { String::new() } else { form(&acronym.long) })
-            };
-            let (short, long) = forms(here);
-            let languages = set
-                .languages
-                .iter()
-                .filter(|one| *one != here)
-                .map(|one| (one, forms(one)))
-                .filter(|(_, other)| *other != (short.clone(), long.clone()))
-                .map(|(one, (short, long))| (one.clone(), short, long))
-                .collect();
-            self.acronyms.insert(acronym.name.clone(), AcronymForms { short, long, languages });
-        }
-        // The first file is the module the source imports; there is always one.
-        let mut files = set.to_typst_files(language).into_iter();
-        self.notations = files.next().map(|(_, text)| text);
-        self.notation_files = files.collect();
-        self
-    }
-
-    /// Adds the entries of a bibliography file, given as its text: they can be cited.
-    #[must_use]
-    pub fn with_bibliography(mut self, bib: &str) -> Options {
-        self.entries.extend(decker_science::bib::bib_keys(bib));
-        let authors = Arc::make_mut(&mut self.authors);
-        for entry in decker_science::BibFile::parse(bib).entries().filter(|entry| !entry.authors().is_empty()) {
-            let mut people = BibEntry::default();
-            for field in ["author", "editor"] {
-                entry.get(field).into_iter().for_each(|names| people.set(field, names));
-            }
-            authors.entry(entry.key.clone()).or_insert(people);
-        }
-        self
-    }
-}
 
 /// The source of a document and the way back from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -249,7 +107,7 @@ pub struct WrittenText {
 /// A formula inside a text that cannot be typeset.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WrongFormula {
-    /// Its source.
+    /// What the person typed, in Typst's math syntax.
     pub source: String,
     /// What is wrong with it.
     pub message: String,
@@ -268,7 +126,7 @@ pub const TITLE_BLOCK: BlockId = BlockId(0);
 
 /// What the functions of this module share while a document is written.
 struct Writer<'a> {
-    /// The document.
+    /// The document being written.
     document: &'a Document,
     /// Its layout, worked out.
     layout: ResolvedLayout,
@@ -485,101 +343,6 @@ impl<'a> Writer<'a> {
             notes: None,
             alone: None,
         }
-    }
-}
-
-/// How the notes of a text are written when it is not Typst that counts them: a slide is
-/// printed several times (once a click, once a layer), and its notes keep their numbers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct NumberedNotes {
-    /// The number of the next note.
-    pub(crate) next: usize,
-    /// Whether the note is printed at the foot of the page, or only its mark is written.
-    pub(crate) printed: bool,
-}
-
-/// The writer of texts, for what is not a block of a document: the texts of the elements
-/// of a presentation (`crate::slides`).
-///
-/// It is the document's own writer, over a document with no blocks (only a title block
-/// and a layout), so that a citation, a note, a formula, an acronym or a tracked change is
-/// printed in a slide exactly as in a document: that code is written once.
-pub(crate) struct TextWriter<'a> {
-    /// The document's writer.
-    writer: Writer<'a>,
-}
-
-impl<'a> TextWriter<'a> {
-    /// A writer of texts for a document that only lends its title block, layout and
-    /// bibliography (its blocks are not looked at).
-    pub(crate) fn new(document: &'a Document, options: &'a Options) -> TextWriter<'a> {
-        TextWriter { writer: Writer::new(document, options) }
-    }
-
-    /// Writes a text, noted as the text `part` of `block`; gives it and its number (a
-    /// rank in [`TextWriter::into_texts`]). An empty text is an anchor the caret can stand in.
-    pub(crate) fn text(&mut self, text: &decker_text::Text, block: BlockId, part: Part) -> (Content, usize) {
-        let number = self.writer.text_number(block, part);
-        (self.writer.text_or_anchor(text, number), number)
-    }
-
-    /// Writes stretches of a text one by one, as [`TextWriter::text`] writes it whole.
-    pub(crate) fn stretches(
-        &mut self,
-        text: &decker_text::Text,
-        ranges: &[std::ops::Range<usize>],
-        block: BlockId,
-        part: Part,
-    ) -> (Vec<Content>, usize) {
-        let number = self.writer.text_number(block, part);
-        self.writer.texts[number].len = text.len();
-        let write = |range: &std::ops::Range<usize>| {
-            let stretch = text.slice(range.clone()).unwrap_or_default();
-            self.writer.stretch(&stretch, number, range.start)
-        };
-        (ranges.iter().map(write).collect(), number)
-    }
-
-    /// Says the numbers of the notes written from now on, and whether they are printed.
-    pub(crate) fn number_notes(&mut self, notes: NumberedNotes) {
-        self.writer.notes = Some(notes);
-    }
-
-    /// Says whether the notes written from now on are printed, or only marked; gives what
-    /// it was, to put it back.
-    pub(crate) fn print_notes(&mut self, printed: bool) -> bool {
-        let Some(notes) = &mut self.writer.notes else { return true };
-        std::mem::replace(&mut notes.printed, printed)
-    }
-
-    /// The call that lists the entries cited, when a text cited one: Typst refuses a
-    /// citation without a bibliography somewhere. `None` when nothing was cited.
-    pub(crate) fn bibliography(&mut self) -> Option<Call> {
-        (self.writer.cited && !self.writer.listed).then(|| self.writer.bibliography())
-    }
-
-    /// The call that lists the entries cited without a title of its own, for a list placed
-    /// where the person wants it (a "References" slide): `None` when the document names no
-    /// bibliography file, or the list was given already (Typst prints it once).
-    pub(crate) fn references(&mut self) -> Option<Call> {
-        if self.writer.listed || self.writer.document.meta.bibliography.is_empty() {
-            return None;
-        }
-        let mut call = self.writer.bibliography();
-        // The title the list would have is replaced by none: the slide has its own.
-        call.args.retain(|arg| arg.name.as_deref() != Some("title"));
-        Some(call.named("title", Value::None))
-    }
-
-    /// The acronyms, as the template's `setup` wants them.
-    pub(crate) fn acronyms(&self) -> Value {
-        setup::acronyms(self.writer.options)
-    }
-
-    /// The texts written so far, by their numbers: those written by
-    /// [`TextWriter::text`] and those inside them (notes).
-    pub(crate) fn into_texts(self) -> Vec<WrittenText> {
-        self.writer.texts
     }
 }
 

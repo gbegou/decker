@@ -140,6 +140,37 @@ test("a key typed over one that is cited is asked about, and the open document f
   await page.close();
 });
 
+test("a key an assistant proposes for a cited entry is asked about, and the open document follows", async () => {
+  const { page: paper, folder } = await rig.document(`+++\nbibliography = ["r.bib"]\n+++\n\nSee [@poe2002].\n`, { "r.bib": "@book{poe2002,\n  title = {Channels},\n}\n" });
+  const { page, file } = await rig.open(LIBRARY);
+  await page.getByText("Use as my library").click();
+  await page.getByText("My library", { exact: true }).waitFor();
+  const assistant = rig.assistant();
+  const said = await assistant.ask("propose_entry", { key: "poe2002", new_key: "poe2002maps", why: "Clearer." });
+  await page.locator(".entries [role=option]").filter({ hasText: "Channels of Made-Up" }).click();
+  await button(page, "Review").click().catch((error) => assert.fail(`${said}\n${error}`));
+  const review = page.getByRole("form", { name: "Proposed changes to poe2002" });
+  await review.getByLabel("Use Key").check();
+  await review.getByRole("button", { name: "Apply" }).click();
+  const box = page.getByRole("dialog", { name: "Change key" });
+  await box.getByText(/^poe2002 → poe2002maps: cited 1 time in decker-e2e-paper/).waitFor();
+  assert.equal(await readFile(file, "utf8"), LIBRARY, "nothing yet");
+  // Cancel leaves the proposal as the person had it.
+  await box.getByRole("button", { name: "Cancel" }).click();
+  await box.waitFor({ state: "detached" });
+  assert.ok(await review.getByLabel("Use Key").isChecked());
+  await review.getByRole("button", { name: "Apply" }).click();
+  await box.getByRole("button", { name: "Change key" }).click();
+  await page.getByRole("article", { name: "poe2002maps" }).waitFor();
+  await until(async () => (await readFile(join(folder, "r.bib"), "utf8")).includes("@book{poe2002maps,"), "the document's copy");
+  await saved(paper);
+  assert.match(await readFile(join(folder, "document.md"), "utf8"), /\[@poe2002maps\]/);
+  assert.ok((await readFile(file, "utf8")).includes("@book{poe2002maps,"));
+  assistant.stop();
+  await paper.close();
+  await page.close();
+});
+
 test("a merge asks about the citations of the entry that goes, and the open document follows", async () => {
   const { page: paper, folder } = await rig.document(`+++\nbibliography = ["r.bib"]\n+++\n\nSee [@roe-copy].\n`, { "r.bib": "@article{roe-copy,\n  title = {Tidal Bores},\n}\n" });
   const { page, file } = await rig.open(LIBRARY);

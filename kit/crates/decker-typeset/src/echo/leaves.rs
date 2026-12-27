@@ -1,4 +1,8 @@
 //! What is drawn on a page, thing by thing, and whether the blocks that changed drew it.
+//!
+//! Typst keeps with each thing drawn the place in the source it comes from; that is what tells the
+//! letters of a paragraph from those of the next. What has no such place (a rule, a running head) is
+//! said to be of unknown origin, and stays where it is.
 
 use std::collections::HashMap;
 use std::ops::Range;

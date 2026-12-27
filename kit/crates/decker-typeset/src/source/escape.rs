@@ -1,4 +1,8 @@
 //! What must be escaped, in markup and in strings.
+//!
+//! It is what keeps the words of a person words: nothing typed in a text, a caption or a name can
+//! become a command of Typst. Only `source/` calls it; the rest of the crate gives texts and never
+//! writes a backslash.
 
 /// The characters that always mean something in Typst markup.
 const ALWAYS: &str = "\\#*_`$<>@[]~";

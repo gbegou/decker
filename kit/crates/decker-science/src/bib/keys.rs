@@ -1,4 +1,7 @@
 //! The keys of a bibliography file: what `@key` in a text may cite.
+//!
+//! It is asked at each opening and each change of the file, before anything is typeset, so that a key
+//! that is nowhere is pointed at in the text rather than refused by Typst.
 
 use super::BibFile;
 
