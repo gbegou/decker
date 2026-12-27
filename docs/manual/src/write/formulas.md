@@ -36,9 +36,9 @@ any formulas that still need fixing; click one to go there.
 ## Decimal commas
 
 If you write in French, German or another language that uses a decimal comma, type numbers the usual way: `$x = 0,5$`.
-decker looks at the language of the passage, or at your document's language if the passage doesn't have one.
+If the words around the formula have a language of their own, decker goes by that one, otherwise by your document's.
 
-A comma can also separate the items of a list, so put a space after it there:
+A comma can also separate items in a list, so put a space after it there:
 
 | You type | You get |
 |---|---|
