@@ -106,9 +106,6 @@ const NOT_READ_FOR_OF = {
 /** Pages still to be rewritten. Take a page off once it is done; the list goes when it is empty. */
 const NOT_REWRITTEN = [
   "write/layout.md",
-  "command-line.md",
-  "assistant.md",
-  "trouble.md",
 ];
 
 /** A word, and the patterns: "the [one to three words] of the/a/its… word", and "of [one to three words] of". */

@@ -2,53 +2,53 @@
 
 ## Common questions
 
-**A red message is in my page.** A formula or a piece of Typst cannot be read. Click it and correct it: the message
-says what is not understood. **View, Problems** lists all of them.
+**There's a red message on my page.** decker can't read a formula or a piece of Typst. Click the message to
+fix it: it tells you what decker didn't understand. **View, Problems** lists them all.
 
-**A citation or a cross-reference shows no number.** Its key or its label does not exist: see **View, Problems**.
+**A citation or a cross-reference has no number.** Its key or label doesn't exist. Look in **View, Problems**.
 
-**"Click to add a title" is on my slide.** It marks an empty place for text, and shows only while you work: it is neither
-in the talk nor in the PDF. Type there, or delete the box.
+**My slide says "Click to add a title".** That's an empty placeholder. You only see it while you edit, not in the talk or the PDF.
+Type something in it, or delete it.
 
-**The page has not the size written in the file.** A size no page can be made with (0, negative, larger than a PDF can
-be) is not used when a file written by hand is read: **View, Problems** says which, and what is used instead. Saving
-writes what is used.
+**My page isn't the size I wrote in the file.** decker can't make a page with a size that's zero, negative or too large for a
+PDF, so it uses another one. **View, Problems** tells you which value it couldn't use and what it used instead. When you
+save, that replaces your value in the file.
 
-**The macros do not find Python.** Open the **Macros panel**: it says which Python it uses and lets you choose another.
+**Macros can't find Python.** Open the **Macros panel**. It shows which Python decker uses, and you can choose another one
+there.
 
-**I made a mistake.** **Ctrl+Z**, as many times as you need. For something older, go back to a
+**I made a mistake.** Press **Ctrl+Z** as often as you need. To go back further, restore a
 [version](write/versions.md).
 
-**A double-click on a file opens nothing.** Run `decker doctor` in a terminal: it checks the installation, and says
-what to do for each thing that is missing.
+**Nothing happens when I double-click a file.** Run `decker doctor` in a terminal. It checks the installation and tells you how to
+fix whatever is missing.
 
-## Something went wrong: what to send us
+## Reporting a problem
 
-1. **You can make it happen again.** Choose **Help, Record problem**. The status bar says that it records. Make the
-   problem happen, then click **Stop and save** and send the file.
+Tell us what you did, what you expected and what happened instead, and send one of these files:
+
+1. **If you can make it happen again**, choose **Help, Record problem**. The status bar shows that decker is recording. Make the
+   problem happen, click **Stop and save**, and send us the file.
 
    ![Recording a problem](images/write-recording.png)
 
-2. **You cannot, or once was enough.** Choose **Help, Save diagnostics…** and send that file. Or **Copy
-   diagnostics**, and paste into your message.
+2. **If you can't**, choose **Help, Save diagnostics…** and send us that file. Or choose **Copy diagnostics** and
+   paste the result into your message.
 
    ![Diagnostics in the Help menu](images/write-diagnostics.png)
 
-3. **The app does not start.** In a terminal, type `decker diagnose -o problem.zip` and send that file.
+3. **If the app doesn't start**, run `decker diagnose -o problem.zip` in a terminal and send us `problem.zip`.
 
-On the start screens, the same commands are under "Report problem". In decker Talk they are with the keys, under
-**F1**.
+You'll also find these commands on the start screens, under "Report problem". In decker Talk, press **F1**: they're with the
+keyboard shortcuts.
 
-Say also what you did, what you expected and what you saw.
-
-**What is in the file?** Versions, your system, what decker did and when, and the names of your files. Not your
-text, and not your name. A recording can also hold pictures of the window, which show your document: decker
-puts them in only if you choose **Save with screenshots…**.
+**What's in the file?** Version numbers, details about your system, what decker did and when, and your files' names. Your text and
+your name aren't in it. A recording can also contain pictures of the window, which do show your document, but only if you choose
+**Save with screenshots…**.
 
 decker never sends anything by itself.
 
 ## Debug mode
 
-If we ask for more, choose **Help, Debug mode**. decker then writes all it does in a log, whose place is shown in the
-status bar, until you switch it off. **F8** shows a panel with the last keys and calls; it does nothing outside debug
-mode.
+If we ask you for more details, choose **Help, Debug mode**. Until you turn it off, decker writes everything it does to a log file,
+and the status bar shows where that file is. In debug mode, **F8** opens a panel with the latest keys and calls.
