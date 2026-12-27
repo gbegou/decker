@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use decker_doc::{
     Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading, Listing, Part, Theorem,
 };
+use decker_text::language::has_decimal_comma;
 use decker_text::nesting::brackets;
 
 use super::inline::{with_change, wrap};
@@ -79,7 +80,7 @@ impl Writer<'_> {
             let odd = self.layout.page.two_sided && self.layout.headings.chapters;
             rules.rule(if odd { rule.named("odd", true) } else { rule });
         }
-        let mut content = self.kind(block, inside);
+        let mut content = self.in_language(block, |writer| writer.kind(block, inside));
         // The label is on the block itself, inside what may wrap it.
         // A label used twice is kept on the first block that has it.
         if let Some(label) = block.attrs.label.as_ref().filter(|label| self.labelled.insert((*label).clone())) {
@@ -125,7 +126,10 @@ impl Writer<'_> {
             }
             // The items of a list are written together (`lists.rs`); one alone is a list.
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
-            BlockKind::Equation(equation) => equation_content(equation, self.held_number(block.id), &mut out),
+            BlockKind::Equation(equation) => {
+                let printed = math::printed(&equation.source, has_decimal_comma(&self.language));
+                equation_content(equation, &printed, self.held_number(block.id), &mut out);
+            }
             BlockKind::Figure(figure) => {
                 let call = self.figure(block, figure);
                 out.value(self.with_held_number(call, block.id));
@@ -289,6 +293,7 @@ impl Writer<'_> {
             .named("width", figure.width.map_or(Value::Auto, |share| Value::Percent(share * 100.0)))
             .named("panels", panels)
             .named("wide", block.attrs.wide)
+            .named("one-column", block.attrs.wide && self.layout.page.columns < 2)
             .named("top", self.layout.figures_top && captioned)
     }
 
@@ -347,19 +352,19 @@ fn heading_call(heading: &Heading) -> Call {
     }
 }
 
-/// A displayed formula; one Typst cannot read is shown as its source. `held` is its number, when it
-/// is not for Typst to count.
-fn equation_content(equation: &Equation, held: Option<Value>, out: &mut Content) {
+/// A displayed formula; one Typst cannot read is shown as its source. `printed` is the formula as it
+/// is written for Typst, `held` its number, when it is not for Typst to count.
+fn equation_content(equation: &Equation, printed: &str, held: Option<Value>, out: &mut Content) {
     if !math::is_sound(&equation.source) {
         out.value(Call::new("decker.broken-math").arg(equation.source.as_str()));
         return;
     }
     if equation.numbered && equation.alt.is_empty() && held.is_none() {
-        out.math(&equation.source, true);
+        out.math(printed, true);
         return;
     }
     let mut formula = Content::new();
-    formula.math(&equation.source, true);
+    formula.math(printed, true);
     let mut call = Call::new("decker.equation");
     if !equation.numbered {
         call = call.named("numbered", false);

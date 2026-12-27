@@ -52,9 +52,11 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use converter::Converter;
+use decker_text::language::has_decimal_comma;
 
 /// The packages every converted formula may need.
 pub const PACKAGES: &[&str] = &["amsmath", "amssymb", "bm"];
@@ -122,6 +124,24 @@ pub fn to_latex(source: &str) -> Result<String, MathError> {
 /// As [`to_latex`].
 pub fn to_latex_with(source: &str, is_notation: &dyn Fn(&str) -> bool) -> Result<String, MathError> {
     run(source, &|name| is_notation(name).then_some(Arity::Any)).map(|converted| converted.latex)
+}
+
+/// A formula as [`convert`] is to be given it when it stands in a text in `language`: where one half is
+/// written `0,5`, such a number is put in quotes, which tells its comma from the one of a list. LaTeX puts a space after the latter.
+///
+/// ```
+/// use decker_convert::math::latex::{convert, of_language};
+///
+/// assert_eq!(convert(&of_language("x = 0,5", "fr"), &|_| None)?.latex, "x = 0{,}5");
+/// assert_eq!(convert(&of_language("x = 0,5", "en"), &|_| None)?.latex, "x = 0,5");
+/// # Ok::<(), decker_convert::math::latex::MathError>(())
+/// ```
+pub fn of_language<'a>(formula: &'a str, language: &str) -> Cow<'a, str> {
+    if has_decimal_comma(language) {
+        decker_typeset::decimal_commas(formula, |number| format!("\"{number}\""))
+    } else {
+        Cow::Borrowed(formula)
+    }
 }
 
 /// As [`to_latex_with`], with the number of arguments of each notation, and what the

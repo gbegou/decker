@@ -144,6 +144,11 @@ pub(super) fn escape_text(text: &str) -> String {
 /// would keep before and after it.
 pub(super) fn text_command(node: &SyntaxNode, before: bool, after: bool) -> String {
     let text = node.cast::<ast::Str>().map(|text| text.get().to_string()).unwrap_or_default();
+    // A number with a decimal comma: in braces, LaTeX does not take the comma for the one of a list.
+    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    if let Some((whole, part)) = text.split_once(',').filter(|(whole, part)| is_number(whole) && is_number(part)) {
+        return format!("{whole}{{,}}{part}");
+    }
     let before = if before && !text.starts_with(' ') { " " } else { "" };
     let after = if after && !text.ends_with(' ') { " " } else { "" };
     format!("\\text{{{before}{}{after}}}", escape_text(&text))

@@ -50,6 +50,7 @@ pub(crate) use credits::{credit_line, listed};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
+pub use math::{decimal_commas, formula_as_typed};
 pub use options::{AcronymForms, ByParts, Changes, Options, UserTemplate};
 pub(crate) use setup::{language, language_call, region};
 pub(crate) use text_writer::{NumberedNotes, TextWriter};
@@ -134,6 +135,8 @@ struct Writer<'a> {
     spanned: bool,
     /// What was asked.
     options: &'a Options,
+    /// The language of the block being written: its own, else that of the document.
+    language: String,
     /// The labels a cross-reference can name: those of numbered things.
     labels: BTreeSet<String>,
     /// The labels already put on a block: a label used twice stays on the first.
@@ -326,6 +329,7 @@ impl<'a> Writer<'a> {
             layout,
             spanned,
             options,
+            language: document.meta.language.clone(),
             labels,
             labelled,
             texts,
@@ -423,6 +427,15 @@ impl Writer<'_> {
         let nested = std::mem::replace(&mut self.nested, true);
         self.write_blocks(blocks, out);
         self.nested = nested;
+    }
+
+    /// Does something in the language of a block, when it has one of its own.
+    fn in_language<T>(&mut self, block: &Block, work: impl FnOnce(&mut Self) -> T) -> T {
+        let own = block.attrs.language.clone().unwrap_or_else(|| self.language.clone());
+        let outer = std::mem::replace(&mut self.language, own);
+        let done = work(self);
+        self.language = outer;
+        done
     }
 
     /// Notes a block as written and gives the tag of its region.

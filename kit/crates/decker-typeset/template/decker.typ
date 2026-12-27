@@ -88,6 +88,13 @@
 // A formula Typst cannot read, shown as it was written.
 #let broken-math(source) = text(fill: problem-color, font: mono, size: 0.9em, source)
 
+// A number of a formula with a decimal comma, "0,2". Typst takes the comma alone for the one of a
+// list, and puts a space after it.
+#let decimal(number) = {
+  let (whole, part) = number.split(",")
+  math.class("normal", whole + math.class("normal", ",") + part)
+}
+
 // The page a label is on.
 #let page-of(target) = context {
   let found = query(target)
@@ -188,6 +195,28 @@
   body
 }
 
+// Prints a numbered formula `it` so that nothing of it is over its number, in a text `room` wide.
+// Typst centers the formula whatever its width. As in LaTeX, one too wide for that leaves the center,
+// and one with no room beside its number at all has it on a line of its own, below.
+#let clear-of-number(it, room) = {
+  let formula = math.equation(block: true, numbering: none, alt: it.alt, it.body)
+  let width = measure(formula).width
+  // Most formulas are far from their number, which is then not worked out.
+  if width < room - 10em.to-absolute() { return it }
+  let number = counter(math.equation).display(it.numbering)
+  // The room Typst leaves between the two.
+  let taken = measure(number).width + 0.5em.to-absolute()
+  if width <= room - 2 * taken { return it }
+  let at-left = it.number-align.x == left
+  if width <= room - taken {
+    // As far from the edge as from the number.
+    let shift = (room - taken - width) / 2
+    return if at-left { pad(right: shift, align(right, it)) } else { pad(left: shift, align(left, it)) }
+  }
+  formula
+  block(width: 100%, above: 0.65em, align(if at-left { left } else { right }, number))
+}
+
 // A picture, with what is cut off its edges (`crop`: left, bottom, right, top, in points
 // of the picture's natural size).
 #let picture(source, width: auto, alt: none, crop: none) = {
@@ -242,7 +271,8 @@
 }
 
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
-// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, and
+// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, but
+// stays in the text on a page of `one-column`, where it would float above the title. It
 // moves to the top of a page or a column when `top`.
 #let figure-block(
   pictures,
@@ -250,6 +280,7 @@
   width: auto,
   panels: (),
   wide: false,
+  one-column: false,
   top: false,
   number: none,
 ) = {
@@ -285,8 +316,8 @@
     body,
     caption: caption,
     kind: image,
-    placement: if wide or top { std.top } else { none },
-    scope: if wide { "parent" } else { "column" },
+    placement: if wide and not one-column or top { std.top } else { none },
+    scope: if wide and not one-column { "parent" } else { "column" },
     ..held-number(number),
   )
 }
@@ -303,9 +334,43 @@
 // What no page may cut unless it is long. It stays with the caption under it, too.
 #let whole-unless(long, body) = if long { body } else { block(breakable: false, sticky: true, body) }
 
+// The smallest the text of a table is made to have it fit in the page.
+#let smallest-in-table = 0.7
+
+// The widths of the columns of a table that may be wider than the text (`room`), and the share of
+// the size of the text it is printed in. Typst alone gives a column less than its longest word, which
+// is then printed over the next column. `words` are the longest words of each column, `gaps` what is
+// left at the sides of a cell. The widths are `none` when the table fits as it is.
+#let fitting(cells, words, columns, gaps, room) = {
+  // How wide each column would be on one line, and the least that holds its words.
+  let (wanted, least) = ((0pt,) * columns, words.map(of => gaps + calc.max(0pt, ..of.map(word => measure(word).width))))
+  // The column of a cell is the next one that no merged cell of the rows above goes down into: `free`
+  // has the first row each column is free in.
+  let (row, column, free) = (0, 0, (0,) * columns)
+  for cell in cells {
+    if cell.row != row { (row, column) = (cell.row, 0) }
+    while column < columns and free.at(column) > row { column += 1 }
+    if column + cell.colspan > columns { continue }
+    if cell.colspan == 1 {
+      wanted.at(column) = calc.max(wanted.at(column), gaps + measure(cell.body).width)
+    }
+    for covered in range(column, column + cell.colspan) { free.at(covered) = row + cell.rowspan }
+    column += cell.colspan
+  }
+  let (all, needed) = (wanted.sum(), least.sum())
+  if all <= room { return (none, 1) }
+  if needed <= room {
+    // Each has its words, and what is left goes to those that would take more.
+    let share = (room - needed) / calc.max(all - needed, 1pt)
+    return (least.zip(wanted).map(((low, high)) => low + calc.max(high - low, 0pt) * share), 1)
+  }
+  (least.map(width => width / needed * 100%), calc.max(smallest-in-table, room / needed))
+}
+
 // A table. `cells` are the cells in reading order, each `(body:, colspan:, rowspan:)`;
 // `aligns` and `widths` are per column (a width is a share of the text's width, or
-// `auto`); the first `header` rows are repeated when the table breaks.
+// `auto`); the first `header` rows are repeated when the table breaks. `words` are given for one that
+// may be wider than the text: see `fitting`.
 #let table-block(
   cells,
   columns: 1,
@@ -314,17 +379,19 @@
   header: 0,
   caption: none,
   wide: false,
+  one-column: false,
   top: false,
   captioned: true,
   grid-lines: false,
   long: false,
+  words: (),
   number: none,
 ) = {
   let cells = cells-of(cells)
   let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
   let head = cells.filter(cell => cell.row < header).map(cell-of)
   let rest = cells.filter(cell => cell.row >= header).map(cell-of)
-  let made = table(
+  let printed(widths) = table(
     inset: (x: 0.7em, y: 0.45em),
     columns: if widths.len() == columns { widths } else { columns },
     align: if aligns.len() == columns { aligns } else { left },
@@ -336,6 +403,13 @@
     ..rest,
     ..if grid-lines { () } else { (table.hline(stroke: 0.8pt),) },
   )
+  let made = if words.len() != columns { printed(widths) } else {
+    std.layout(room => {
+      let (fitted, size) = fitting(cells, words, columns, 1.4em.to-absolute(), room.width)
+      set text(size: size * 1em)
+      printed(if fitted == none { () } else { fitted })
+    })
+  }
   let made = whole-unless(long, made)
   if not captioned { return made }
   figure(
@@ -343,8 +417,8 @@
     caption: caption,
     kind: table,
     // Only what floats can span the columns of a page, and what floats is never cut.
-    placement: if (wide or top) and not long { std.top } else { none },
-    scope: if wide and not long { "parent" } else { "column" },
+    placement: if (wide and not one-column or top) and not long { std.top } else { none },
+    scope: if wide and not one-column and not long { "parent" } else { "column" },
     ..held-number(number),
   )
 }
@@ -726,6 +800,9 @@
   // `\abovedisplayskip` (one size of the text) does. Typst measures from the baseline
   // of the line above, LaTeX from the bottom of its letters: a fifth more above.
   show math.equation.where(block: true): set block(above: 1.2em, below: 1em)
+  show math.equation.where(block: true): it => if it.numbering == none { it } else {
+    std.layout(room => clear-of-number(it, room.width))
+  }
 
   // Figures, tables and listings.
   let table-pattern = if numbers.roman-tables { "I" } else { "1" }

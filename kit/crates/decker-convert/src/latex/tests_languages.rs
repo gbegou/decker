@@ -72,3 +72,14 @@ fn a_language_without_a_name_is_reported() {
     assert!(whole.tex.contains("\\usepackage[english]{babel}"), "{}", whole.tex);
     assert_eq!(whole.diagnostics.len(), 1);
 }
+
+/// In French, a comma between digits is the one of a number, and « » keep their word on their line.
+#[test]
+fn french_numbers_and_quotation_marks_are_written_for_latex() {
+    let written = tex("+++\nlanguage = \"fr\"\n+++\n\nOn dit « ici » : $x = 0,25$ et $1, 2$.\n\n$$ y = 1,5 $$\n");
+    assert!(written.tex.contains("«~ici~» : $x = 0{,}25$ et $1, 2$."), "{}", written.tex);
+    assert!(written.tex.contains("y = 1{,}5"), "{}", written.tex);
+    let english = tex("+++\nlanguage = \"en\"\n+++\n\nHere $0,25$ and [là $0,25$ ici]{lang=\"fr\"}.\n");
+    assert!(english.tex.contains("Here $0,25$"), "{}", english.tex);
+    assert!(english.tex.contains("$0{,}25$"), "{}", english.tex);
+}

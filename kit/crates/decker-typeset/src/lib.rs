@@ -54,6 +54,7 @@ pub mod slides;
 pub mod source;
 mod spoken;
 mod timing;
+mod too_wide;
 mod typeset;
 mod write;
 
@@ -83,8 +84,10 @@ pub use pictures_clean::clean_photograph;
 pub use rehearsal::{Elsewhere, Patience, Rehearsal, Rehearsed};
 pub use spoken::say_formula;
 pub use timing::{timings, typst_version, Timings};
+pub use too_wide::too_wide;
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{
-    is_long, write, write_readable, write_readable_placed, AcronymForms, ByParts, Changes, ChapterAlone, ChapterPlaces,
-    Held, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
+    decimal_commas, formula_as_typed, is_long, write, write_readable, write_readable_placed, AcronymForms, ByParts,
+    Changes, ChapterAlone, ChapterPlaces, Held, Options, UserTemplate, Written, WrittenText, WrongFormula,
+    DEFINITIONS_FILE, TITLE_BLOCK,
 };

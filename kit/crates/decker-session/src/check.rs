@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, Document, Part, Place};
+use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, Document, Part, Place, Theorem};
 use decker_text::{InlineKind, Text};
 
 use crate::companions::Companions;
@@ -32,8 +32,8 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 5] =
-    [unknown_citations, unknown_references, labels_used_twice, unusable_labels, missing_pictures];
+const CHECKS: [Check; 6] =
+    [unknown_citations, unknown_references, labels_used_twice, unusable_labels, missing_pictures, unknown_blocks];
 
 /// Runs every check. The findings are in the order of the document within each check.
 pub fn check(checked: &Checked<'_>) -> Vec<Diagnostic> {
@@ -182,6 +182,24 @@ fn missing_pictures(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     }
 }
 
+/// A `:::` block of a kind decker does not know: it is printed as a theorem of that name, which is
+/// right for a kind the author made up, and not for a slip (`::: {.toc}`).
+fn unknown_blocks(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    for block in checked.document.blocks() {
+        let BlockKind::Theorem(theorem) = &block.kind else { continue };
+        if Theorem::KINDS.contains(&theorem.kind.as_str()) {
+            continue;
+        }
+        let kind = &theorem.kind;
+        let message = format!("decker doesn't know the block `::: {{.{kind}}}` and prints it like a theorem.");
+        let hint = match kind.as_str() {
+            "toc" | "table-of-contents" | "tableofcontents" => "For a table of contents, write `.contents`.",
+            _ => "If you made up this kind of theorem, nothing is wrong. Otherwise check how it is spelled.",
+        };
+        found.push(Diagnostic::warning("block.unknown", Place::Block(block.id), message).with_hint(hint));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +241,14 @@ mod tests {
         assert_eq!(found[0].code, "citation.unknown");
         let block = document.blocks()[0].id;
         assert_eq!(found[0].place, Place::Text { block, part: Part::Body, start: 9, end: 10 });
+    }
+
+    #[test]
+    fn a_block_of_an_unknown_kind_is_reported_and_kept_as_written() {
+        let text = "::: {.toc}\nHere.\n:::\n\n::: {.lemma}\nThere.\n:::\n";
+        assert_eq!(codes(text, &[]), ["block.unknown"]);
+        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+        assert!(decker_doc::format::write(&document).expect("written").contains("::: {.toc}\nHere.\n:::"));
     }
 
     #[test]
