@@ -51,6 +51,7 @@ mod copy;
 mod earlier;
 mod error;
 mod full_path;
+mod gits;
 mod home;
 mod kept;
 mod kind;

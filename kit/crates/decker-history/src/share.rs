@@ -14,7 +14,7 @@
 //! 5. [`Versions::send`] gives the result to the others.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use git2::{AutotagOption, Cred, CredentialType, Delta, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks};
 use git2::{Repository, Tree};
@@ -91,7 +91,7 @@ impl Versions {
     fn fetch_for(&self, doing: Doing, key: &Access) -> Result<(), HistoryError> {
         let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
         let mut options = FetchOptions::new();
-        options.remote_callbacks(self.callbacks(key)).download_tags(AutotagOption::None);
+        options.remote_callbacks(callbacks(key)).download_tags(AutotagOption::None);
         // No names given: what the settings of the shared place say is fetched, that
         // is every line of work of the others.
         remote.fetch(&[] as &[&str], Some(&mut options), None).map_err(|error| refused(doing, error))?;
@@ -145,7 +145,11 @@ impl Versions {
                 kept.push(name);
                 continue;
             }
-            let place = self.folder.join(path);
+            // A co-author's program may name anything: `../notes`, or the settings of git itself.
+            let Some(place) = self.place_of(path) else {
+                log::warn!("a file of the co-authors has a name that leads out of the folder: left out");
+                continue;
+            };
             let io = |source| HistoryError::Io { path: place.display().to_string(), source };
             if change.status() == Delta::Deleted {
                 // Gone already is as good as removed.
@@ -198,7 +202,7 @@ impl Versions {
         let branch = self.branch()?;
         let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
         let mut options = PushOptions::new();
-        let mut callbacks = self.callbacks(key);
+        let mut callbacks = callbacks(key);
         // The server can take the connection and refuse the versions: git then says it here only.
         callbacks.push_update_reference(|_, refusal| refusal.map_or(Ok(()), |why| Err(not_taken(why))));
         options.remote_callbacks(callbacks);
@@ -220,7 +224,7 @@ impl Versions {
     /// reached or the folder is not empty.
     pub fn join(place: &str, folder: &Path, key: &Access) -> Result<Versions, HistoryError> {
         let mut options = FetchOptions::new();
-        options.remote_callbacks(callbacks(None, key));
+        options.remote_callbacks(callbacks(key));
         let mut builder = git2::build::RepoBuilder::new();
         builder.fetch_options(options);
         // The files are written only once the copy keeps their very bytes (see
@@ -230,6 +234,7 @@ impl Versions {
         builder.with_checkout(nothing);
         let repository = builder.clone(place.trim(), folder).map_err(|error| refused(Doing::Joining, error))?;
         crate::versions::exact_bytes(&repository)?;
+        crate::versions::no_links(&repository)?;
         repository.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))?;
         Ok(Versions { repository, folder: folder.to_path_buf() })
     }
@@ -253,10 +258,34 @@ impl Versions {
         Ok(self.repository.find_reference(&name).ok().and_then(|reference| reference.target()))
     }
 
-    /// What git calls back while it talks to the shared place.
-    fn callbacks(&self, key: &Access) -> RemoteCallbacks<'static> {
-        callbacks(self.repository.config().ok(), key)
+    /// Where a file of a version goes in the folder; `None` for a name that leads out of it, through a link
+    /// too, or into git's own files.
+    fn place_of(&self, path: &Path) -> Option<PathBuf> {
+        let mut place = self.folder.clone();
+        for part in path.components() {
+            let Component::Normal(name) = part else { return None };
+            let is_link = |place: &Path| place.symlink_metadata().is_ok_and(|about| about.is_symlink());
+            place.push(name);
+            if is_link(&place) || is_gits(&name.to_string_lossy()) {
+                return None;
+            }
+        }
+        Some(place)
     }
+}
+
+/// Whether a file or folder of this name may be git's own (`.git`), as some computer reads names: without
+/// regard to capitals, to a point or a space at the end, to what follows `:`, or by its short name (`GIT~1`).
+fn is_gits(name: &str) -> bool {
+    // Letters that take no room, which macOS drops.
+    let seen: String = name
+        .chars()
+        .filter(
+            |c| !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'),
+        )
+        .collect();
+    let seen = seen.split(':').next().unwrap_or_default().trim_end_matches(['.', ' ']).to_lowercase();
+    seen == ".git" || seen.starts_with("git~") || name.contains('\\')
 }
 
 /// Whether a place is a folder of this computer rather than an address.
@@ -289,8 +318,7 @@ fn not_taken(why: &str) -> git2::Error {
 }
 
 /// What git calls back while it talks to a shared place: here, only "who are you?".
-/// `settings` are the settings of git, where the keys kept on this computer are named.
-fn callbacks(settings: Option<git2::Config>, key: &Access) -> RemoteCallbacks<'static> {
+fn callbacks(key: &Access) -> RemoteCallbacks<'static> {
     let key = key.clone();
     // git asks again when a key is refused: each key is given once, then it is told no.
     let mut asked = 0;
@@ -303,9 +331,9 @@ fn callbacks(settings: Option<git2::Config>, key: &Access) -> RemoteCallbacks<'s
         if asked == 1 && !key.secret.is_empty() {
             return Cred::userpass_plaintext(&key.name, &key.secret);
         }
-        // The keys git itself keeps (its "credential helper"), if git is set up here.
-        let settings = settings.as_ref().ok_or_else(|| git2::Error::from_str("no settings"))?;
-        Cred::credential_helper(settings, address, user)
+        // The keys git itself keeps (its "credential helper"), if git is set up here. The settings name a program
+        // to start: those of this computer are read, never those of the folder, which came with the document.
+        Cred::credential_helper(&git2::Config::open_default()?, address, user)
             .map_err(|_| git2::Error::new(ErrorCode::Auth, git2::ErrorClass::Http, "no key is kept"))
     });
     callbacks

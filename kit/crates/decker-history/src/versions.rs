@@ -130,6 +130,13 @@ pub(crate) fn exact_bytes(repository: &Repository) -> Result<(), HistoryError> {
     Ok(())
 }
 
+/// Makes a link of a version come back as a small text that says where it leads: the versions of a co-author
+/// could bring one to a private file of this computer, which the next export would copy.
+pub(crate) fn no_links(repository: &Repository) -> Result<(), HistoryError> {
+    repository.config()?.set_bool("core.symlinks", false)?;
+    Ok(())
+}
+
 /// Leaves the files of [`IGNORED`] out for decker itself, whatever the `.gitignore` says: the person
 /// may have one of their own.
 fn leave_ours_out(repository: &Repository) -> Result<(), HistoryError> {
@@ -143,7 +150,9 @@ fn leave_ours_out(repository: &Repository) -> Result<(), HistoryError> {
 pub(crate) fn new_repository(folder: &Path, bare: bool) -> Result<Repository, HistoryError> {
     let mut choices = RepositoryInitOptions::new();
     choices.external_template(false).bare(bare);
-    Ok(Repository::init_opts(folder, &choices)?)
+    let repository = Repository::init_opts(folder, &choices)?;
+    no_links(&repository)?;
+    Ok(repository)
 }
 
 impl Versions {
@@ -158,6 +167,9 @@ impl Versions {
             return Ok(None);
         }
         let repository = Repository::open(folder)?;
+        // The settings, which came with the document, may name another folder: its files would go in the
+        // versions, and a version brought back would be written there.
+        repository.set_workdir(folder, false)?;
         exact_bytes(&repository)?;
         leave_ours_out(&repository)?;
         Ok(Some(Versions { repository, folder: folder.to_path_buf() }))

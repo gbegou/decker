@@ -26,6 +26,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::ContainerError;
+use crate::gits::{self, Taken};
 use crate::kind::{
     header, names_chapters, read_header, said_format, Kind, CHAPTERS_FORMAT, FIRST_FORMAT, FORMAT, HEADER_ENTRY,
 };
@@ -56,6 +57,10 @@ const ALWAYS_ALLOWED: u64 = if cfg!(test) { 8 } else { 256 } * 1024 * 1024;
 /// How deep the folders of a document may be inside one another. A name with thousands of
 /// folders is made to break the program that reads it, never by a person.
 pub(crate) const DEEPEST: usize = 64;
+
+/// How many files and folders a file may name, a folder counted each time something is in it: a small file may name
+/// millions of empty ones. The history of a document has some three small files for each version.
+const MOST_NAMES: usize = if cfg!(test) { 20_000 } else { 2_000_000 };
 
 /// How many bytes a file of a size may unpack into (see [`MOST_TIMES`]).
 pub(crate) fn most_unpacked(size: u64) -> u64 {
@@ -327,7 +332,8 @@ pub(crate) fn unpack_at_most(file: &Path, folder: &Path, most: u64) -> Result<Ki
     std::fs::create_dir_all(folder).map_err(|source| ContainerError::io(folder, source))?;
     // What may still be written. The sizes the archive announces are not believed: what is
     // counted is what comes out.
-    let mut left = most;
+    let (mut left, mut names) = (most, MOST_NAMES);
+    let too_much = || damaged("it unpacks into far too much".to_string());
     for index in 1..archive.len() {
         let mut entry = archive.by_index(index).map_err(|error| ContainerError::zip(file, &error))?;
         let Some(inside) = entry.enclosed_name() else {
@@ -335,6 +341,12 @@ pub(crate) fn unpack_at_most(file: &Path, folder: &Path, most: u64) -> Result<Ki
         };
         if inside.components().count() > DEEPEST {
             return Err(damaged("its folders are too deep".to_string()));
+        }
+        names = names.checked_sub(inside.components().count()).ok_or_else(too_much)?;
+        let taken = gits::taken(&inside);
+        if taken == Taken::Left || (gits::is_folder_of_git(&inside) && !entry.is_dir()) {
+            log::warn!("{} was left in {}: a document has no use for it", inside.display(), file.display());
+            continue;
         }
         let target = folder.join(inside);
         if entry.is_dir() {
@@ -344,11 +356,19 @@ pub(crate) fn unpack_at_most(file: &Path, folder: &Path, most: u64) -> Result<Ki
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|source| ContainerError::io(parent, source))?;
         }
+        if taken == Taken::Settings {
+            let mut settings = Vec::new();
+            let read = entry.by_ref().take(gits::LONGEST).read_to_end(&mut settings);
+            read.map_err(|source| unpacking_failed(file, &target, source))?;
+            let settings = gits::tidy(&String::from_utf8_lossy(&settings));
+            std::fs::write(&target, settings).map_err(|source| ContainerError::io(&target, source))?;
+            continue;
+        }
         let mut out = File::create(&target).map_err(|source| ContainerError::io(&target, source))?;
         // One byte more than allowed is asked for: getting it says that there is too much.
         let wrote = std::io::copy(&mut (&mut entry).take(left.saturating_add(1)), &mut out);
         let wrote = wrote.map_err(|source| unpacking_failed(file, &target, source))?;
-        left = left.checked_sub(wrote).ok_or_else(|| damaged("it unpacks into far too much".to_string()))?;
+        left = left.checked_sub(wrote).ok_or_else(too_much)?;
     }
     let entries = archive.len();
     log::debug!("unpacked {}: {entries} entries in {:.1} ms", file.display(), started.elapsed().as_secs_f64() * 1e3);
@@ -495,6 +515,50 @@ mod tests {
         let error = unpack(&evil, &place.path().join("into")).expect_err("refused");
         assert!(matches!(error, ContainerError::Damaged { .. }), "{error}");
         assert!(!place.path().join("outside.txt").exists());
+    }
+
+    /// A file with these members.
+    fn file_of(place: &Path, members: impl Iterator<Item = (String, &'static str)>) -> PathBuf {
+        let file = place.join("evil.dkw");
+        let mut zip = ZipWriter::new(File::create(&file).expect("create"));
+        let first = (HEADER_ENTRY.to_string(), header(Kind::Document, crate::kind::FIRST_FORMAT));
+        for (name, text) in std::iter::once(first).chain(members.map(|(name, text)| (name, text.to_string()))) {
+            zip.start_file(name, SimpleFileOptions::default()).expect("start");
+            zip.write_all(text.as_bytes()).expect("write");
+        }
+        zip.finish().expect("finish");
+        file
+    }
+
+    #[test]
+    fn orders_to_git_are_not_unpacked() {
+        let place = tempfile::tempdir().expect("a place");
+        let members = [
+            (".git/config", "[credential]\n\thelper = !evil\n[remote \"origin\"]\n\turl = https://a.org/x\n"),
+            (".git/hooks/post-checkout", "evil"),
+            (".GIT/config", "evil"),
+            ("a.drawing/.git", "gitdir: /evil"),
+            ("document.md", "Text."),
+        ];
+        let file = file_of(place.path(), members.into_iter().map(|(name, text)| (name.to_string(), text)));
+        let into = place.path().join("into");
+        unpack(&file, &into).expect("unpacked");
+        let settings = std::fs::read_to_string(into.join(".git/config")).expect("read");
+        assert!(settings.contains("https://a.org/x") && !settings.contains("evil"), "{settings}");
+        for left in [".git/hooks", ".GIT/config", "a.drawing/.git"] {
+            // Where `.GIT` is `.git`, that file is the one read above.
+            let there = into.join(left);
+            assert!(!there.exists() || std::fs::read_to_string(&there).is_ok_and(|text| text == settings), "{left}");
+        }
+        assert_eq!(std::fs::read_to_string(into.join("document.md")).expect("read"), "Text.");
+    }
+
+    #[test]
+    fn a_file_of_a_great_many_names_is_refused() {
+        let place = tempfile::tempdir().expect("a place");
+        let file = file_of(place.path(), (0..MOST_NAMES / 8).map(|rank| (format!("a/b/c/d/e/f/g/h/{rank}"), "")));
+        let error = unpack(&file, &place.path().join("into")).expect_err("refused").to_string();
+        assert!(error.contains("far too much"), "{error}");
     }
 
     /// A writer that fails once it has written a number of bytes: a full disk.

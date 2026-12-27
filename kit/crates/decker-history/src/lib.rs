@@ -54,6 +54,8 @@
 //! conflict marker ever reaches `document.md`.
 
 mod share;
+#[cfg(test)]
+mod tests_hostile;
 mod trouble;
 mod versions;
 
