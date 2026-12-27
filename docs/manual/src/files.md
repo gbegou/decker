@@ -8,39 +8,46 @@
 | `.bib` | a [bibliography library](library/bibliography.md), which other programs read too |
 | `.toml` | a [notation library](library/notations.md) |
 
-Each holds everything it needs: send that one file and nothing is missing.
+Each file holds everything it needs, so you can send that one file and nothing will be missing.
 
-While a file is open, decker keeps a working copy of it on your computer. If the computer stops, that copy is
-offered when you open the file again. If somebody else changed the file meanwhile, decker asks before it writes over
-their version. Unsaved work in a drawing is offered when you open the drawing: **View, Problems** says which. The same file or folder cannot be opened in two windows at once: decker says that it is
-already open.
+## Opening, closing and unsaved work
 
-**File, Close** (**Ctrl+W**) goes back to the start screen. When the file has unsaved changes, decker asks what to do with
-them; it asks too before it opens or makes another file in the same window. With **Don't save** they are lost: they are not
-offered again. **File, Quit** (**Ctrl+Q**, **Cmd+Q** on a Mac) closes all the windows of the document, and asks in each that has
-unsaved changes.
+While a file is open, decker keeps a working copy of it on your computer. If the computer crashes or
+loses power, decker offers to recover your unsaved work the next time you open the file. For a drawing it asks when
+you open the drawing itself; **View, Problems** tells you which drawing has unsaved work.
+
+If somebody else changed the file while you had it open, decker asks before it overwrites their
+version. You can't open the same file or folder in two windows at once: decker tells you it's already open.
+
+**File, Close** (**Ctrl+W**) takes you back to the start screen. If you have unsaved changes, decker
+asks what to do with them, as it does when you open or create another file in the same window. Choose
+**Don't save** and they're gone for good: decker won't offer them again.
+
+**File, Quit** (**Ctrl+Q**, or **Cmd+Q** on a Mac) closes this window and every window you opened from it.
+It asks about unsaved changes first.
 
 ## A folder instead of a file
 
-Any document can also be a folder: **File, Save as folder…**. The apps, the command line and Python
-open both. A folder is handy with git, or to edit the text with another program.
+You can also keep a document as an ordinary folder: choose **File, Save as folder…**. That's handy if you use git,
+or want to edit the text in another program. The apps, the command line and Python open files and folders
+alike.
 
-A `.dkw` file is in fact a zip archive of such a folder. If decker is not at hand, any program that opens
-zip files gets your text and your pictures out.
+A `.dkw` file is in fact a zip archive of such a folder. If you ever need your text and pictures on a
+computer without decker, any program that opens zip files will get them out.
 
 | In the folder | |
 |---|---|
 | `document.md` or `presentation.toml` | the text, or the slides |
-| `chapters/` | the chapters, when they are [kept in files](write/chapters.md) |
+| `chapters/` | the chapters, if you [keep them in separate files](write/chapters.md) |
 | `references.bib` | the bibliography, in BibTeX |
 | `notations.toml` | notations and acronyms |
 | `figures/`, `media/` | pictures, drawings, videos |
-| `definitions.typ` | [Typst definitions](write/typst.md) of your own, if you made some |
-| `macros/` | [macros](macros.md) kept with the document |
+| `definitions.typ` | your own [Typst definitions](write/typst.md), if you have any |
+| `macros/` | the document's own [macros](macros.md) |
 
-## The header of a document
+## The document header
 
-`document.md` is Markdown as pandoc reads it. It starts with a header between two lines of `+++`:
+`document.md` is written in pandoc's Markdown. It starts with a header between two `+++` lines:
 
 ```toml
 +++
@@ -62,7 +69,11 @@ affiliations = [1]
 +++
 ```
 
-A picture with a caption or a credit has a table too, in a presentation as well:
+`affiliations = [1]` under an author means the first institution in the list. To edit the
+header inside decker Write, choose **View, Source**.
+
+When a picture has a caption or a credit, the header has an entry for it. Presentations use the same
+entries:
 
 ```toml
 [[pictures]]
@@ -73,13 +84,12 @@ license = "CC BY 4.0"
 link = "https://example.org/tank"
 ```
 
-In the text, `![The wave tank.](figures/tank.jpg){credit="under"}` prints the credit under the figure, and `::: {.credits}` with
-`:::` on the next line makes the list of all of them.
+To print that credit under the figure, write `![The wave tank.](figures/tank.jpg){credit="under"}` in the text. To list
+every picture credit in one place, write `::: {.credits}`, with `:::` on the next line.
 
-`affiliations = [1]` in an author means the first institution of the list. You can edit this in decker Write
-too, with **View, Source**.
+## The text
 
-The text then looks like this:
+After the header comes the text:
 
 ```markdown
 # The exact period {#sec:theory}
@@ -91,9 +101,11 @@ $$ T_0 = 2 pi sqrt(ell / g) $$ {#eq:small}
 as @eq:small says, and as others measured [@nelson1986].
 ```
 
-Formulas are in Typst's math.
+Formulas use Typst's math syntax; [Formulas](write/formulas.md) shows how to write them.
 
 ## Your settings
+
+decker keeps your settings in a folder:
 
 | | |
 |---|---|
@@ -101,8 +113,9 @@ Formulas are in Typst's math.
 | Linux | `~/.config/decker` |
 | macOS | `~/Library/Application Support/decker` |
 
-Your macros and the logs are there, and `settings.toml` with where your libraries are, your research profile, and
-whether [looking up a DOI](library/bibliography.md#looking-up-a-doi) is allowed.
+Your macros and the logs are in there, along with `settings.toml`. That file says where your libraries are, holds
+your research profile, and records whether decker may [look up DOIs](library/bibliography.md#looking-up-a-doi).
+If you remove decker, the folder stays.
 
-decker uses the internet for two things only, each when you ask for it: looking up a DOI, and
-[sharing a document](write/versions.md) at the address of a git repository that you give. Removing decker leaves this folder.
+decker goes online for two things only, and only when you ask: to look up a DOI, and to
+[share a document](write/versions.md#working-with-others) through a git repository.

@@ -2,41 +2,55 @@
 
 ## Versions
 
-A version is the document as it was at one moment: "sent to the group", "submitted". Versions are kept
-inside the file.
+Save a version when you reach a point you may want to come back to: "sent to the group", "submitted".
+Versions are kept inside the document file, so they travel with it.
 
-**File, Versions** opens the panel. Say what changed, and click **Save version**.
+Open the panel with **File, Versions**, say in a few words what changed if you like, and click
+**Save version**.
 
 ![Two versions](../images/write-versions.png)
 
-- **Compare** shows what changed since that version, as [tracked changes](review.md), and says how many
-  changes there are, or that there are none.
-- **Restore** makes the document as it was then. What you had is saved as a version first.
+Each version in the list has two buttons:
 
-Saving (Ctrl+S) writes the file and makes no version.
+- **Compare** shows what you've changed since then, as [tracked changes](review.md), and tells you how
+  many changes it found.
+- **Restore** puts the document back as it was. decker saves what you have now as a version first,
+  so you can always change your mind.
 
-Stage has the same panel for a presentation, without **Sharing**. Its **Compare** lists the
+Saving with Ctrl+S only writes the file. It doesn't make a version.
+
+Stage has the same panel for presentations, but without **Sharing**. There, **Compare** lists the
 [slides that changed](../stage/slides.md#versions).
 
 ## Working with others
 
-Each person has a copy. The copies meet in a **shared place**: a folder everyone can reach (a network
-drive, a synchronized folder) or the address of a git repository.
+Each of you works on your own copy, and the copies meet in a **shared place**. That can be a folder you
+can all reach, such as a network drive or a synchronized folder, or a git repository.
 
-**To start**: in the same panel, write the place under **Sharing** and click **Share**.
+**To share a document**, open the same panel, enter the folder or the repository's URL under
+**Sharing**, and click **Share**.
 
-**To join**: on the start screen, **Join shared document…**. Give the place, click **Download copy…**, and
-choose where to put your copy.
+**To join one**, choose **Join shared document…** on the start screen. Enter the folder or URL you were given,
+click **Download copy…**, and choose where to save your copy.
 
-Then, both of you:
+From then on, you both use two buttons:
 
-- **Send** gives your changes to the others.
-- **Receive changes** brings theirs. They show as tracked changes, with their names: accept or reject
+- **Send** gives your changes to the others. If you have unsaved changes, decker saves them as a
+  version first.
+- **Receive changes** brings theirs in, as tracked changes with their names. Accept or reject
   them, then send.
 
-A thesis can be [one file per chapter](chapters.md), so that each writes in their own.
+There's no need to take turns. If two of you changed the same passage, decker tells you, and shows
+your co-author's wording as a tracked change: accept it, or reject it to keep yours.
 
-You need not take turns. When two people changed the same words, both changes are shown and you choose.
+If the repository asks you to sign in, enter your user name and an access token in the panel, then
+click **Try again**.
 
-Everyone should give their name first, on the start screen or with **File, Settings…**: it is how the others know
-whose changes they read.
+Sometimes a document you receive already has a sharing address in it. decker shows you the address and
+won't use it until you click **Use address**. Do that only if you know whose it is.
+
+Ask everyone to fill in their name first, on the start screen or under **File, Settings…**. That's
+how you'll know who changed what.
+
+If you're writing a thesis together, you can keep [one file per chapter](chapters.md), so that each of
+you works in your own.

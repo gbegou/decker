@@ -2,6 +2,7 @@
 // file, every `#anchor` to a heading, every picture is there, every page of the manual is in its
 // table of contents, and no picture of the manual is unused. A file of the code named between
 // backquotes (`decker-session/src/worker.rs`) must exist too: pages go stale that way first.
+// Last, the manual's prose has no "the X of the Y" chains (section 11 of docs/dev/wording.md).
 //
 //   node check-docs.mjs        (in kit/; `check.mjs` runs it)
 //
@@ -80,6 +81,86 @@ const checked = [
   ...["README.md", "apps/README.md", "apps/manual/README.md", "python/README.md"].map((page) => join(kit, page)),
 ].filter((path) => existsSync(path));
 
+// ---- "The X of the Y" in the manual ----
+//
+// "The settings of the document" reads as machine-made; a person writes "the document's settings".
+// The check finds two patterns, and lets a phrase through only when it is on the list below.
+
+/** Phrases with "of" that are good English. To accept another, add it here with the reason. */
+const ACCEPTED_OF = {
+  "top of": "a part of something",
+  "bottom of": "a part of something",
+  "middle of": "a part of something",
+  "end of": "a part of something",
+  "start of": "a part of something",
+  "rest of": "a quantity",
+  "one of": "a quantity",
+  "instead of": "a preposition, not a chain",
+};
+
+/** Pages the check does not read. */
+const NOT_READ_FOR_OF = {
+  "keys.md": "made by a program (npm run manual:keys) from the texts of the interface",
+};
+
+/** Pages still to be rewritten. Take a page off once it is done; the list goes when it is empty. */
+const NOT_REWRITTEN = [
+  "index.md",
+  "install.md",
+  "first-talk.md",
+  "write/writing.md",
+  "write/formulas.md",
+  "write/figures.md",
+  "write/references.md",
+  "write/bibliography.md",
+  "write/notations.md",
+  "write/languages.md",
+  "write/review.md",
+  "write/chapters.md",
+  "write/layout.md",
+  "write/export.md",
+  "write/import.md",
+  "write/typst.md",
+  "stage/slides.md",
+  "stage/elements.md",
+  "stage/arranging.md",
+  "stage/builds.md",
+  "stage/layouts.md",
+  "stage/reuse.md",
+  "stage/outputs.md",
+  "talk/presenting.md",
+  "talk/pen.md",
+  "talk/pdf.md",
+  "library/bibliography.md",
+  "library/notations.md",
+  "macros.md",
+  "python.md",
+  "command-line.md",
+  "assistant.md",
+  "trouble.md",
+];
+
+/** A word, and the patterns: "the [one to three words] of the/a/its… word", and "of [one to three words] of". */
+const WORD = String.raw`[\p{L}\d'’-]+`;
+const OF_CHAINS = [
+  new RegExp(String.raw`\bthe(?:\s+${WORD}){1,3}\s+of\s+(?:the|an?|its|their|your|this|that)\s+${WORD}`, "giu"),
+  new RegExp(String.raw`\bof(?:\s+${WORD}){1,3}\s+of\b`, "giu"),
+];
+
+/** The chains of a page, each with its line: `12: "the settings of the document"`. */
+function ofChains(path) {
+  // Blocks of code go, but their line breaks stay, so that the line numbers are right.
+  // Then what Markdown adds around words goes: where links lead, brackets, stars, backquotes.
+  const text = readFileSync(path, "utf8")
+    .replace(/^( *)(```+|~~~+)[^\n]*\n[\s\S]*?^\1\2 *$/gm, (code) => code.replace(/[^\n]/g, ""))
+    .replace(/\]\([^)\n]*\)/g, "]")
+    .replace(/[[\]*`]/g, "");
+  return OF_CHAINS.flatMap((pattern) => [...text.matchAll(pattern)])
+    .map((match) => ({ line: text.slice(0, match.index).split("\n").length, words: match[0].replace(/\s+/g, " ") }))
+    .filter(({ words }) => !Object.keys(ACCEPTED_OF).some((phrase) => ` ${words.toLowerCase()} `.includes(` ${phrase} `)))
+    .map(({ line, words }) => `${line}: "${words}"`);
+}
+
 const wrong = [];
 const known = files(root);
 const reached = new Set();
@@ -121,6 +202,12 @@ for (const page of pages(manual)) {
 for (const picture of readdirSync(join(manual, "images"))) {
   const path = join(manual, "images", picture);
   if (statSync(path).isFile() && !reached.has(path)) wrong.push(`docs/manual/src/images/${picture}: no page shows it`);
+}
+
+for (const page of pages(manual)) {
+  const name = relative(manual, page).replaceAll("\\", "/");
+  if (name in NOT_READ_FOR_OF || NOT_REWRITTEN.includes(name)) continue;
+  for (const chain of ofChains(page)) wrong.push(`docs/manual/src/${name}:${chain}: say it without "of" (docs/dev/wording.md, section 11)`);
 }
 
 if (wrong.length > 0) {
