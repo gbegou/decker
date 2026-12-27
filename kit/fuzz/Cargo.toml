@@ -20,6 +20,7 @@ decker-convert = { path = "../crates/decker-convert" }
 decker-container = { path = "../crates/decker-container" }
 decker-doc = { path = "../crates/decker-doc" }
 decker-slides = { path = "../crates/decker-slides" }
+decker-typeset = { path = "../crates/decker-typeset" }
 decker-science = { path = "../crates/decker-science" }
 roxmltree = "0.21"
 tempfile = "3"
@@ -110,6 +111,13 @@ bench = false
 [[bin]]
 name = "notations"
 path = "targets/notations.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "code"
+path = "targets/code.rs"
 test = false
 doc = false
 bench = false

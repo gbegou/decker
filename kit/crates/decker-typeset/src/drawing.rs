@@ -68,8 +68,12 @@ pub fn typeset_drawing(
     source: &str,
     fonts: &[String],
 ) -> Result<DrawingTypeset, String> {
+    typeset_with(engine, text, folder.map_or_else(Files::none, |folder| Files::folder(&folder.join(source))), fonts)
+}
+
+/// Typesets a drawing, whose own files are given.
+fn typeset_with(engine: &Engine, text: &str, own: Files, fonts: &[String]) -> Result<DrawingTypeset, String> {
     let presentation = decker_slides::format::read(text, &BTreeSet::new()).map_err(|error| error.to_string())?;
-    let own = folder.map_or_else(Files::none, |folder| Files::folder(&folder.join(source)));
     let options = slides::Options { fonts: fonts.to_vec(), ..slides::Options::default() };
     let done = slides::typeset(engine, &presentation, &own, &options).map_err(|error| error.to_string())?;
     if done.compiled.page_count() == 0 {
@@ -123,10 +127,13 @@ fn drawn(engine: &Engine, files: &Files, source: &str, fonts: &[String]) -> Resu
     if let Some(kept) = engine.kept_drawing(print) {
         return Ok(kept);
     }
-    let done = typeset_drawing(engine, text, folder.as_deref(), source, fonts)?;
+    let own = folder.map_or_else(Files::none, |folder| Files::folder(&folder.join(source))).waiting_as(files);
+    let done = typeset_with(engine, text, own, fonts)?;
     let svg = done.compiled.svg(0).ok_or("the drawing has no slide")?;
     let kept = Kept { svg: Bytes::new(svg.into_bytes()), problems: done.problems };
-    engine.keep_drawing(print, kept.clone(), KEPT);
+    if !files.has_stand_ins() {
+        engine.keep_drawing(print, kept.clone(), KEPT);
+    }
     Ok(kept)
 }
 

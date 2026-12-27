@@ -50,13 +50,14 @@ mod whole;
 mod worker;
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 use decker_container::KeptWork;
 use decker_slides::edit::Selection;
 use decker_slides::{format, Container, Presentation};
 use decker_text::CharStyle;
-use decker_typeset::Files;
+use decker_typeset::{Files, Patience};
 
 use crate::companions::Companions;
 use crate::folder::{Folder, FolderError, Written};
@@ -138,6 +139,8 @@ pub struct OpenPresentation {
     library: Library,
     /// The spell checking: what was found in each text, and what the window was told.
     spelling: SlideSpelling,
+    /// How long its own Typst code is waited for, when somebody can be asked.
+    patience: Option<Arc<Patience>>,
 }
 
 impl OpenPresentation {
@@ -193,6 +196,7 @@ impl OpenPresentation {
             step: None,
             library: Library::new(Settings::standard()),
             spelling: SlideSpelling::new(folder_path.as_path()),
+            patience: None,
         };
         open.see(file);
         Ok((open, recovery))
@@ -435,7 +439,16 @@ impl OpenPresentation {
     /// The files Typst may read, and what it is told of the companions.
     fn typesetting(&self) -> (Files, decker_typeset::slides::Options) {
         let texts = self.companions.options(&self.presentation.meta.language);
-        (self.companions.files(&self.folder), decker_typeset::slides::Options { texts, ..Default::default() })
+        let mut files = self.companions.files(&self.folder);
+        if let Some(patience) = &self.patience {
+            files = files.waited_for_by(Arc::clone(patience));
+        }
+        (files, decker_typeset::slides::Options { texts, ..Default::default() })
+    }
+
+    /// Says who is asked when the presentation's own Typst code takes long.
+    pub(crate) fn waited_for_by(&mut self, patience: Arc<Patience>) {
+        self.patience = Some(patience);
     }
 
     /// When each file was last written: the presentation, the notations, the

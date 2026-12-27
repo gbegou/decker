@@ -34,6 +34,7 @@ A word you do not know is probably in the [glossary](glossary.md).
 | know who holds something, or where it is on the disk | [Where things live](architecture/state.md) |
 | measure how fast a key is shown, or find what is slow | [Speed](speed.md): the benchmarks, the budgets |
 | find the cause of a problem | [Finding a problem from afar](diagnosing.md): the logs, the debug mode, how to read them |
+| know what happens with the Typst code of a document | [Typst code that does not end](architecture/own-code.md) |
 | know where something is and why | [Architecture](architecture.md) and [its pages](architecture.md#a-page-for-each-area) |
 | change what an export holds | [Other formats](architecture/formats.md), [PDF](architecture/pdf.md), [labels](architecture/labels.md) |
 | work on a thesis: many pages, chapters in files | [Long documents](architecture/typing.md#a-long-document-in-two-steps), [Chapters in files](architecture/chapters.md) |

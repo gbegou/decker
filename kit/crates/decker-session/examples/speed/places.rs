@@ -11,7 +11,6 @@
 
 use std::error::Error;
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Instant;
 
 use decker_corpus::long::Long;
@@ -19,7 +18,6 @@ use decker_doc::edit::Command;
 use decker_doc::{BlockId, BlockKind, Equation, Heading, Position};
 use decker_session::{Event, Input, Request, Session};
 use decker_text::{Inline, InlineKind, Text};
-use decker_typeset::Engine;
 
 use super::{blocks, cited, median, memory, since, Opened, Watched, PATIENCE, TIMES};
 
@@ -56,7 +54,7 @@ fn chapter(long: &Long) -> Result<Opened, Box<dyn Error>> {
 
 /// Opens the whole document of a folder until its pages are there, for [`chapter`].
 pub(super) fn keep(folder: &Path) -> Result<(), Box<dyn Error>> {
-    let (session, _) = Session::open(folder, "speed", Arc::new(Engine::new()), |_| {})?;
+    let (session, _) = Session::open(folder, "speed", crate::engine(), |_| {})?;
     session.settle().ok_or("closed")?;
     session.close();
     Ok(())

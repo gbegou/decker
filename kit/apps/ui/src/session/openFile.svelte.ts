@@ -104,6 +104,8 @@ export abstract class OpenFile {
   outside = $state<Outside>("Nothing");
   /** Whether someone else changed the file since it was opened here, with unsaved work here: saving does not write it. */
   fileChanged = $state(false);
+  /** Whether its own Typst code takes long: the person is asked whether to go on waiting. */
+  takesLong = $state(false);
   /** The files of the chapters that question is about; none when it is about the whole. */
   chaptersChanged = $state<string[]>([]);
   /** The files of the chapters that were read again since someone else changed them, until the person has seen it. */
@@ -257,6 +259,12 @@ export abstract class OpenFile {
   /** Saves what is open inside it, then itself. Gives whether the files hold the work now. */
   async saveWhole(): Promise<boolean> {
     return (await this.settle()) && this.saveNow();
+  }
+
+  /** The person's answer when its own Typst code takes long: go on waiting for it, or stop it. */
+  answerLong(wait: boolean): void {
+    this.takesLong = false;
+    this.ask({ type: "AnswerLong", value: { session: this.session, wait } });
   }
 
   /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
@@ -482,6 +490,9 @@ export abstract class OpenFile {
         break;
       case "MadeAgain":
         this.told = say("outside.madeAgain", { path: event.value });
+        break;
+      case "TakesLong":
+        this.takesLong = event.value;
         break;
       case "LeftBehind":
         this.told = say("outside.leftBehind", { files: event.value.join(", ") });

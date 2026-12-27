@@ -344,6 +344,14 @@ pub enum Call {
         /// The session of the document.
         session: SessionId,
     },
+    /// The person's answer when the Typst code of the document takes long (`Event::TakesLong`): go on
+    /// waiting for it as long as the document is open, or stop it.
+    AnswerLong {
+        /// The session.
+        session: SessionId,
+        /// Whether to go on waiting.
+        wait: bool,
+    },
     /// Make a picture part of the document or presentation from its bytes: one dropped
     /// in a browser or pasted from the clipboard, which has no file of its own. It is
     /// written into the folder's `figures/`. Answered by [`Reply::Path`].

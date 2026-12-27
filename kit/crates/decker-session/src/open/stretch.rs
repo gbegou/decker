@@ -20,7 +20,7 @@ use super::pages::EchoDelta;
 use super::OpenDocument;
 use crate::companions::read_template;
 use crate::view::{page, PageView};
-use crate::whole::{Before, Job};
+use crate::whole::{Before, Job, Whole};
 use crate::Selection;
 
 /// How much of a long document is typeset first, in letters: some three pages.
@@ -83,7 +83,7 @@ impl OpenDocument {
         let now = self.document.excerpt(shown);
         let mut then = now.clone();
         then.layout = layout;
-        let files = self.companions.files(&self.folder);
+        let files = self.files();
         let pages = |document: &Document| {
             let language = &document.meta.language;
             let named = decker_layout::resolve(&document.layout, language).typst_template;
@@ -101,9 +101,12 @@ impl OpenDocument {
         let blocks = self.document.blocks();
         let ends = (blocks.get(*ranks.start())?.id, blocks.get(*ranks.end())?.id);
         let (files, options) = self.sources();
+        // On the thread of the session: nothing is waited for.
+        let files = files.in_a_hurry();
         let (document, options) = self.cut_stretch(ends, options)?;
         let before = Before { ground: None, ..self.view.before() };
-        let mut laid = Job { number: 0, state: self.state(), document, files, options, before }.run(engine).laid?;
+        let laid = Job { number: 0, state: self.state(), document, files, options, before };
+        let Whole { laid: Some(mut laid), is_to_wait: false, .. } = laid.run(engine) else { return None };
         // The last page is not full: more comes on it with the rest of the document.
         if laid.prints.len() > 1 {
             laid.prints.pop();

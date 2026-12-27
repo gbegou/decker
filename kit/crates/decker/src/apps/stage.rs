@@ -66,7 +66,8 @@ pub fn run(asked: Start) {
             let host = Host::new(move |push: Push| {
                 let _ = handle.emit(PUSH, &push);
                 relaying.send(&push);
-            });
+            })
+            .typesetting_first_elsewhere();
             app.manage(relay);
             // Assistants (`decker mcp`) work on what the window has open through this door. An
             // app that cannot open it works as before, without them.

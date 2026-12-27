@@ -74,12 +74,13 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 fn serve(listener: &TcpListener, assistants: bool) {
     let tabs: Tabs = Arc::default();
     let pushed_to = Arc::clone(&tabs);
-    let host = Arc::new(Host::new(move |push| {
+    let host = Host::new(move |push| {
         let push = Arc::new(push);
         let mut all = pushed_to.lock().unwrap_or_else(PoisonError::into_inner);
         // A tab that left has dropped its end of the channel: it is forgotten.
         all.retain(|tab| tab.send(Arc::clone(&push)).is_ok());
-    }));
+    });
+    let host = Arc::new(host.typesetting_first_elsewhere());
     let _door = assistants.then(|| {
         let door = decker_mcp::link::door::open(&host);
         door.map_err(|error| eprintln!("decker serve: assistants cannot come in: {error}"))

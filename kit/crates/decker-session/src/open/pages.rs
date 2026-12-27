@@ -148,7 +148,7 @@ impl OpenDocument {
 
     /// The files of the document, and what the typesetter is told besides its text.
     pub(super) fn sources(&mut self) -> (Files, Options) {
-        let files = self.companions.files(&self.folder);
+        let files = self.files();
         let mut options = self.companions.options(&self.document.meta.language);
         let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;
         options.template = self.companions.template(&self.folder, &named);
@@ -213,7 +213,7 @@ impl OpenDocument {
     }
 
     /// What the window does not know yet of the pages, the echo included.
-    pub(super) fn echoed(&mut self) -> EchoDelta {
+    pub(crate) fn echoed(&mut self) -> EchoDelta {
         let (pages, blank) = self.view.news();
         EchoDelta {
             revision: self.revision,

@@ -483,6 +483,7 @@ dependencies = [
  "decker-doc",
  "decker-science",
  "decker-slides",
+ "decker-typeset",
  "libfuzzer-sys",
  "roxmltree 0.21.2",
  "tempfile",

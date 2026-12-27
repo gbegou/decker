@@ -54,7 +54,7 @@ impl OpenDocument {
             }
         }
         let mut document = shown.clone();
-        let files = self.companions.files(&self.folder);
+        let files = self.files();
         let mut options = self.companions.options(&self.document.meta.language);
         options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
         options.alone = self.alone_for_pages();

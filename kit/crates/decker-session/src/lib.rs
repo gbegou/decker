@@ -54,6 +54,7 @@ mod labels;
 mod letters;
 mod library;
 mod library_file;
+mod listener;
 mod macros;
 mod manager;
 mod notation_library;

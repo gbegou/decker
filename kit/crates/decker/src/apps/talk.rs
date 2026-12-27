@@ -263,6 +263,7 @@ fn sessions(app: &AppHandle, asked: &Start) -> Sessions {
     let host = Host::new(move |push: Push| {
         let _ = handle.emit(PUSH, &push);
     })
+    .typesetting_first_elsewhere()
     .for_viewing();
     Sessions::Own(host)
 }

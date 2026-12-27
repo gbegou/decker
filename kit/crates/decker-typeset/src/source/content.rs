@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use super::escape;
 use super::value::{Call, Value};
+use crate::own_code::marked;
 
 /// Markup: text, and values among it.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -28,6 +29,8 @@ pub enum Piece {
     },
     /// A value among the text: `#strong[…]`, `#decker.figure(…)`.
     Value(Value),
+    /// Typst that a person wrote: it may do anything (`own_code.rs`).
+    Own(String),
     /// A formula: `$x^2$`. The source is Typst's math syntax, written by the author.
     Math {
         /// The formula, without its dollars.
@@ -269,6 +272,7 @@ impl Content {
                 Piece::Mark => sink.marks.push(out.len()),
                 Piece::Break => out.push_str("\n\n"),
                 Piece::Markup(markup) => out.push_str(markup),
+                Piece::Own(typst) => out.push_str(&marked(typst)),
             }
         }
     }

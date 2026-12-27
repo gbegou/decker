@@ -18,6 +18,15 @@ fn read(text: &str) -> Document {
     decker_doc::format::read(text, &BTreeSet::new()).expect("a document")
 }
 
+/// Where every code comes to its end.
+struct Elsewhere;
+
+impl crate::Elsewhere for Elsewhere {
+    fn rehearse(&self, _: &crate::Rehearsal<'_>, _: &dyn Fn(std::time::Duration) -> bool) -> crate::Rehearsed {
+        crate::Rehearsed::Done
+    }
+}
+
 /// Pages, and what is needed to typeset their document again.
 struct Desk {
     engine: Engine,
@@ -28,7 +37,8 @@ struct Desk {
 
 impl Desk {
     fn new(text: &str, files: Files, options: Options) -> Desk {
-        let engine = Engine::new();
+        // As in the apps: code of the document's own is tried elsewhere first, which an echo cannot wait for.
+        let engine = Engine::new().rehearsed_by(Box::new(Elsewhere));
         let document = read(text);
         let ground = Ground::new(typeset(&engine, &document, &files, &options).expect("pages"), document);
         Desk { engine, files, options, ground }
@@ -205,6 +215,45 @@ fn letters_lines_and_formulas_typed_anywhere_land_where_the_whole_puts_them() {
         }
         assert!(exact * 2 > all, "{name}: {exact} of {all}");
     }
+}
+
+#[test]
+fn a_key_is_shown_next_to_anything_decker_writes() {
+    // Next to a figure, a table, a formula: what stands for it in the echo is known to end.
+    let kinds = "# One\n\nText.\n\n![A.](a.svg){#fig:a}\n\nText.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nTable: B. {#tab:b}\n\n\
+                 Text.\n\n$$ x $$ {#eq:c}\n\nText.\n\n- One.\n\nText.\n\n> Said.\n\nText.\n\n```rust\nlet a;\n```\n\nText.\n";
+    let documents = [(String::from("kinds"), read(kinds))];
+    let (mut blocks, mut shown) = (0, 0);
+    // One of each kind between two others, not all.
+    let mut seen = BTreeSet::new();
+    for (name, document) in crate::geometry::tests::all_documents().into_iter().chain(documents) {
+        let options = Options::default();
+        let source = crate::write(&document, &options).source;
+        // Those with Typst of their own may be waited for.
+        if !crate::own_code::pieces(&typst::syntax::Source::detached(source), &[]).is_empty() {
+            continue;
+        }
+        let kinds: Vec<_> = document.blocks().iter().map(|block| std::mem::discriminant(&block.kind)).collect();
+        let around = |at: usize| format!("{:?}", &kinds[at.saturating_sub(1)..(at + 2).min(kinds.len())]);
+        let is_text = |at: &usize| document.blocks()[*at].kind.text(&Part::Body).is_some();
+        let new: Vec<usize> = (0..kinds.len()).filter(is_text).filter(|at| seen.insert(around(*at))).collect();
+        if new.is_empty() {
+            continue;
+        }
+        let engine = Engine::new().rehearsed_by(Box::new(Elsewhere));
+        let Ok(done) = typeset(&engine, &document, &Files::none(), &options) else { continue };
+        let mut desk = Desk { engine, files: Files::none(), options, ground: Ground::new(done, document) };
+        let known: Vec<(usize, Document)> =
+            new.into_iter().map(|at| (at, desk.with(|blocks| put(&mut blocks[at], 0, "s")))).collect();
+        let echoed: Vec<bool> = known.iter().map(|(_, now)| desk.echo(now).is_some()).collect();
+        desk.engine = Engine::new();
+        for ((at, now), echoed) in known.iter().zip(echoed) {
+            assert_eq!(echoed, desk.echo(now).is_some(), "{name}, block {at}");
+            blocks += 1;
+            shown += usize::from(echoed);
+        }
+    }
+    assert!(blocks > 30 && shown * 3 > blocks * 2, "{shown} of {blocks}");
 }
 
 #[test]

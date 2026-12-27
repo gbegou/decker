@@ -2578,6 +2578,34 @@
         {
           "properties": {
             "type": {
+              "const": "AnswerLong",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "wait": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "session",
+                "wait"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddPictureData",
               "type": "string"
             },
@@ -8739,6 +8767,22 @@
             },
             "value": {
               "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TakesLong",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
             }
           },
           "required": [

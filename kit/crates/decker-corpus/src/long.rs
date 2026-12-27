@@ -30,6 +30,12 @@ pub enum Filling {
     Thesis,
     /// The same thesis, each section of level 1 a chapter that starts a page.
     Chapters,
+    /// [`Filling::Thesis`] with one block of Typst, a drawing, in its middle.
+    ThesisOwn,
+    /// [`Filling::Chapters`] with the same block.
+    ChaptersOwn,
+    /// [`Filling::Chapters`] with a block that asks the document for its headings.
+    ChaptersAsk,
     /// A thesis of ten long chapters, with its own layout, lists and an index (`long/book.rs`).
     Book,
     /// The same, each chapter in a file of its own.
@@ -37,8 +43,8 @@ pub enum Filling {
 }
 
 impl Filling {
-    /// Every filling that is one text, with the name it has on a command line. [`Filling::BookInFiles`]
-    /// is not: it is read from its folder.
+    /// The fillings the tests go through, with the name each has on a command line: those that are one text,
+    /// without [`Filling::BookInFiles`], and not the theses with Typst of their own, which differ by a block.
     pub const ALL: [(&'static str, Filling); 8] = [
         ("plain", Filling::Plain),
         ("formulas", Filling::Formulas),
@@ -52,7 +58,12 @@ impl Filling {
 
     /// The filling of a name.
     pub fn named(name: &str) -> Option<Filling> {
-        let mut every = Filling::ALL.into_iter().chain([("book-files", Filling::BookInFiles)]);
+        let mut every = Filling::ALL.into_iter().chain([
+            ("book-files", Filling::BookInFiles),
+            ("thesis-own", Filling::ThesisOwn),
+            ("chapters-own", Filling::ChaptersOwn),
+            ("chapters-ask", Filling::ChaptersAsk),
+        ]);
         every.find(|(known, _)| *known == name).map(|(_, filling)| filling)
     }
 }
@@ -74,6 +85,13 @@ const WORDS: &str = "wave tank depth speed shallow long measure surface water le
      theory linear energy flux mean crest trough probe signal record sample steep break shoal current wind gauge \
      laboratory amplitude spectrum group phase velocity pressure density stress layer friction viscous turbulent \
      boundary model error estimate value table figure result section method";
+
+/// Typst code as people write it: a drawing with a loop.
+const DRAWING: &str = "```{=typst}\n#align(center, stack(dir: ltr, spacing: 4pt, ..range(12).map(i => \
+     rect(width: 8pt, height: 2pt * (i + 1), fill: blue))))\n```\n\n";
+
+/// Typst code that reads the document it is in.
+const ASKS: &str = "```{=typst}\n#context [There are #query(heading).len() headings.]\n```\n\n";
 
 /// The generator of numbers: the same numbers at every run (a linear congruential generator).
 pub(crate) struct Dice(pub(crate) u64);
@@ -104,7 +122,21 @@ impl Dice {
 impl Long {
     /// Whether it is a thesis, with chapters or without.
     fn is_thesis(&self) -> bool {
-        matches!(self.filling, Filling::Thesis | Filling::Chapters)
+        self.filling == Filling::Thesis || self.filling == Filling::ThesisOwn || self.has_chapters()
+    }
+
+    /// Whether it is a thesis with chapters.
+    fn has_chapters(&self) -> bool {
+        matches!(self.filling, Filling::Chapters | Filling::ChaptersOwn | Filling::ChaptersAsk)
+    }
+
+    /// The block of Typst in the middle of it, if it has one.
+    fn own(&self) -> &'static str {
+        match self.filling {
+            Filling::ThesisOwn | Filling::ChaptersOwn => DRAWING,
+            Filling::ChaptersAsk => ASKS,
+            _ => "",
+        }
     }
 
     /// The text of the document (`document.md`).
@@ -118,7 +150,7 @@ impl Long {
             text.push_str("bibliography = [\"works.bib\"]\n");
         }
         text.push_str("\n[[authors]]\nname = \"Ana Le Gall\"\n");
-        if self.filling == Filling::Chapters {
+        if self.has_chapters() {
             text.push_str("\n[layout.headings]\nchapters = true\n");
         }
         text.push_str("+++\n\n");
@@ -132,6 +164,9 @@ impl Long {
                 let _ = write!(text, "## A part of it {{#sec:s{page}}}\n\n");
             }
             self.page(page, &mut dice, &mut text);
+            if page == self.pages / 2 {
+                text.push_str(self.own());
+            }
         }
         if self.filling == Filling::Citations || self.is_thesis() {
             text.push_str("::: {.bibliography}\n:::\n");
@@ -167,7 +202,7 @@ impl Long {
             }),
             // The book writes its own pages.
             Filling::Book | Filling::BookInFiles => {}
-            Filling::Thesis | Filling::Chapters => {
+            Filling::Thesis | Filling::Chapters | Filling::ThesisOwn | Filling::ChaptersOwn | Filling::ChaptersAsk => {
                 paragraphs(2, 7, dice, text, |dice| match dice.roll(5) {
                     0 => format!("[@work{}]", dice.roll(ENTRIES)),
                     1 => section(page, dice),
@@ -193,7 +228,9 @@ impl Long {
             Filling::Figures => vec![("tank.svg", tank(0))],
             Filling::Citations => vec![("works.bib", entries())],
             Filling::Notations => vec![("notations.toml", NOTATIONS.to_string())],
-            Filling::Thesis | Filling::Chapters => vec![("tank.svg", tank(0)), ("works.bib", entries())],
+            Filling::Thesis | Filling::Chapters | Filling::ThesisOwn | Filling::ChaptersOwn | Filling::ChaptersAsk => {
+                vec![("tank.svg", tank(0)), ("works.bib", entries())]
+            }
             Filling::Book | Filling::BookInFiles => vec![("works.bib", entries())],
         };
         let mut files: Vec<(String, String)> = files.into_iter().map(|(name, text)| (name.to_string(), text)).collect();

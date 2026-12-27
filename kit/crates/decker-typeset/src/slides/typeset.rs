@@ -114,6 +114,9 @@ pub fn typeset_after(
             }
             Err(errors) => errors,
         };
+        if errors.is_to_wait() {
+            return Err(errors);
+        }
         round += 1;
         // A mistake in the definitions file: without it, once.
         let named = [options.texts.definitions.as_ref().map(|_| crate::DEFINITIONS_FILE)];

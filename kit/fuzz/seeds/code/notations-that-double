@@ -1,0 +1,4 @@
+#let a(x) = $#x + #x$
+#let b(x) = $#a(x) + #a(x)$
+#let c(x) = $#b(x) + #b(x)$
+$#c($y$)$

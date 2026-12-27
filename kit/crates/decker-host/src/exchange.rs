@@ -102,7 +102,7 @@ pub(crate) fn export(
     }
     let done = match format {
         ExportFormat::TypstProject => {
-            let files = companions.files(open.folder());
+            let files = open.files();
             let options = companions.options(&document.meta.language);
             decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
                 .map(|(_, problems)| problems)

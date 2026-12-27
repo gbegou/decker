@@ -17,6 +17,11 @@ LaTeX export leaves the block out.
 
 You can use the CeTZ and cetz-plot drawing packages, which come with decker and work offline.
 
+You can open a document from anybody: Typst code in it can't freeze decker. If a piece of code is slow,
+you see your pages without it in the meantime. After ten seconds decker asks whether to keep waiting.
+**Stop** leaves that piece out, and **View, Problems** tells you which one it was. Code that would fill your
+computer's memory is stopped without asking.
+
 ## Your own definitions
 
 If you use the same code often, put it in a file called `definitions.typ` in the [document folder](../files.md), as `#let`

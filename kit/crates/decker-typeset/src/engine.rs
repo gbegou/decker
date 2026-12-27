@@ -28,6 +28,7 @@ use crate::files::Files;
 use crate::geometry::{span_starts, Starts};
 use crate::memory;
 use crate::parts::{self, Cutting, Parts};
+use crate::rehearsal::{Elsewhere, Purpose, Verdicts};
 use crate::timing;
 use crate::write::Written;
 
@@ -83,6 +84,10 @@ pub struct Engine {
     drawings: Mutex<KeptDrawings>,
     /// The fonts of the computer used for the letters decker's do not have.
     borrowed: Mutex<Borrowed>,
+    /// The process where code that may not end is compiled first (`rehearsal.rs`).
+    pub(crate) elsewhere: Option<Box<dyn Elsewhere>>,
+    /// What came out there.
+    pub(crate) verdicts: Mutex<Verdicts>,
 }
 
 /// Something Typst says about the source: an error that stopped it, or a warning.
@@ -151,6 +156,14 @@ pub struct FileProblem {
 #[error("Typst could not typeset the document: {}", .0.first().map_or("no reason given", |first| first.message.as_str()))]
 pub struct CompileError(pub Vec<Diagnostic>);
 
+impl CompileError {
+    /// Whether nothing is wrong: the document's own code must be tried elsewhere first, and the files said that
+    /// nothing can be waited for ([`Files::in_a_hurry`]).
+    pub fn is_to_wait(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 impl Default for Engine {
     fn default() -> Engine {
         Engine::new()
@@ -186,6 +199,8 @@ impl Engine {
             slides_template: Source::new(slides, slides_template().to_string()),
             drawings: Mutex::new(KeptDrawings::new()),
             borrowed: Mutex::default(),
+            elsewhere: None,
+            verdicts: Mutex::default(),
         }
     }
 
@@ -306,7 +321,10 @@ impl Engine {
         modules: &[(&str, &str)],
         before: Option<&Compiled>,
     ) -> Result<Compiled, CompileError> {
-        let compiled = self.compile_aside(source, files, modules, before);
+        if self.elsewhere.is_some() {
+            self.rehearse(&main_source(source), files, modules, Purpose::Whole)?;
+        }
+        let compiled = self.compile_twice(source, files, modules, before);
         // Typst remembers what it worked out, which is why the run after a keystroke is
         // much quicker than the first.
         memory::after_a_run();
@@ -314,8 +332,23 @@ impl Engine {
     }
 
     /// Compiles as [`Engine::compile_after`] does, a source that is not a document: a run that
-    /// does not count when Typst's memory is cleared of what did not serve lately.
+    /// does not count when Typst's memory is cleared of what did not serve lately. It never waits: code
+    /// that must be tried elsewhere first is refused.
     pub(crate) fn compile_aside(
+        &self,
+        source: &str,
+        files: &Files,
+        modules: &[(&str, &str)],
+        before: Option<&Compiled>,
+    ) -> Result<Compiled, CompileError> {
+        if self.elsewhere.is_some() {
+            self.rehearse(&main_source(source), files, modules, Purpose::Echo)?;
+        }
+        self.compile_twice(source, files, modules, before)
+    }
+
+    /// Compiles a source, and once more when it has letters of a font just found.
+    fn compile_twice(
         &self,
         source: &str,
         files: &Files,
@@ -349,7 +382,7 @@ impl Engine {
                 main.replace(source);
                 main
             }
-            None => Source::new(FileId::new(None, VirtualPath::new(MAIN)), source.to_string()),
+            None => main_source(source),
         };
         let desk = self.desk(files, modules);
         let world = desk.world(main.clone());
@@ -387,6 +420,14 @@ impl Engine {
         before: Option<&Compiled>,
         early: Option<parts::Early<'_>>,
     ) -> Option<Result<Compiled, CompileError>> {
+        if self.elsewhere.is_some() {
+            match self.rehearse(&main_source(&written.source), files, modules, Purpose::Parts) {
+                Ok(true) => {}
+                // Its code reads the document: it is typeset as one source.
+                Ok(false) => return None,
+                Err(refused) => return Some(Err(refused)),
+            }
+        }
         let before = before.and_then(|before| match &before.origin {
             Origin::Whole { .. } => None,
             Origin::Parts(parts) => Some(parts.as_ref()),
@@ -403,6 +444,11 @@ impl Engine {
         memory::after_a_run();
         compiled
     }
+}
+
+/// A source, as the main one of a compilation.
+fn main_source(text: &str) -> Source {
+    Source::new(FileId::new(None, VirtualPath::new(MAIN)), text.to_string())
 }
 
 impl Compiled {

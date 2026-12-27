@@ -37,9 +37,10 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use decker_container::KeptWork;
-use decker_typeset::Engine;
+use decker_typeset::{Engine, Patience};
 
 use crate::folder::FolderError;
+use crate::listener::Listener;
 use crate::open::{Done, OpenDocument, Outside};
 use crate::queue::Queue;
 use crate::requests::{Change, Event, Question, Request, Settled};
@@ -62,10 +63,6 @@ pub(crate) const RECOVERY_EVERY: Duration = Duration::from_secs(15);
 pub(crate) const PANICKED: &str = "Could not do this: decker met an internal problem. Choose Help ▸ Copy \
  diagnostics to report it.";
 
-/// The function an app gives to receive the events. `FnMut` because it may keep
-/// something it changes at each call (a counter, a channel).
-type Listener = Box<dyn FnMut(Event) + Send>;
-
 /// An open document on its thread, as the app holds it.
 ///
 /// Dropping the session stops the thread.
@@ -74,6 +71,8 @@ pub struct Session {
     requests: Sender<Request>,
     /// The thread, to wait for when closing. `Option` so that it can be taken out.
     thread: Option<JoinHandle<()>>,
+    /// How long the document's own Typst code is waited for.
+    patience: Arc<Patience>,
 }
 
 impl Session {
@@ -123,11 +122,14 @@ impl Session {
         let settled = Settled { revision: 0, page_count: 0, diagnostics: Vec::new(), old_numbers: false };
         // The first page does not wait for the spell checking.
         open.read_dictionaries_aside();
+        let listener = Listener::new(listener);
+        let patience = listener.patience();
+        open.waited_for_by(Arc::clone(&patience));
         let worker = Worker {
             requests: Queue::new(received),
             open,
             engine,
-            listener: Box::new(listener),
+            listener,
             stale: true,
             typesetting,
             apart: None,
@@ -137,7 +139,13 @@ impl Session {
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
         let thread = crate::room::spawn(move || worker.work());
-        Ok((Session { requests, thread: Some(thread) }, recovery))
+        Ok((Session { requests, thread: Some(thread), patience }, recovery))
+    }
+
+    /// The answer to [`Event::TakesLong`]: go on waiting, or stop what takes long. It does not wait for the
+    /// requests sent before, which may wait for it.
+    pub fn answer_long(&self, wait: bool) {
+        answer(&self.patience, wait);
     }
 
     /// Sends a request. It is done later, on the session's thread; what it did comes
@@ -237,6 +245,7 @@ impl Session {
 
     /// Asks the thread to stop and waits until it has.
     fn stop(&mut self) {
+        self.patience.close();
         let _ = self.requests.send(Request::Close);
         if let Some(thread) = self.thread.take() {
             // `join` waits for the thread. Its error is a panic of the thread, already
@@ -251,6 +260,27 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+/// What came of typesetting a document or a presentation on the thread of its session, which does not wait
+/// until the Typst code of its own was tried elsewhere (`docs/dev/architecture/own-code.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Now {
+    /// The whole is shown.
+    Whole,
+    /// It is shown without the code that has been tried for long.
+    Early,
+    /// Nothing: it is for the other thread to do.
+    Waits,
+}
+
+/// Passes on the answer to [`Event::TakesLong`].
+pub(crate) fn answer(patience: &Patience, wait: bool) {
+    if wait {
+        patience.wait();
+    } else {
+        patience.stop();
     }
 }
 
@@ -507,7 +537,7 @@ impl Worker {
     }
 
     /// Sends an event to the app.
-    fn emit(&mut self, event: Event) {
-        (self.listener)(event);
+    fn emit(&self, event: Event) {
+        self.listener.tell(event);
     }
 }

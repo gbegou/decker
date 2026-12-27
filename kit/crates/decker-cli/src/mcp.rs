@@ -47,6 +47,6 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let setup = Setup { roots, allowed: arguments.allow.iter().copied().collect(), propose: arguments.propose };
     // No window listens: what the sessions push is dropped.
-    let host = Host::new(|_| {});
+    let host = Host::new(|_| {}).typesetting_first_elsewhere();
     decker_mcp::serve(std::io::stdin().lock(), std::io::stdout(), host, setup).map_err(|error| error.to_string())
 }

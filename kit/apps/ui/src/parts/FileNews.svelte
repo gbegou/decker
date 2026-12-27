@@ -1,6 +1,7 @@
 <!--
   The lines over the pages about the file that is open: what was just done with it, and what the
-  person is asked: to recover unsaved work, to choose when someone else changed the file.
+  person is asked: to recover unsaved work, to choose when someone else changed the file, to wait
+  for Typst code that takes long.
 -->
 <script lang="ts">
   import type { FileWork } from "../session/fileWork.svelte";
@@ -25,6 +26,13 @@
     {say("recovery.question")}
     <button type="button" data-answer="take" onclick={() => file.recover(true)}>{say("recovery.take")}</button>
     <button type="button" data-answer="drop" onclick={() => file.recover(false)}>{say("recovery.drop")}</button>
+  </div>
+{/if}
+{#if file.takesLong}
+  <div class="question" role="alert" data-question="takes-long">
+    {say("takesLong.question")}
+    <button type="button" data-answer="wait" onclick={() => file.answerLong(true)}>{say("takesLong.wait")}</button>
+    <button type="button" data-answer="stop" onclick={() => file.answerLong(false)}>{say("takesLong.stop")}</button>
   </div>
 {/if}
 {#if work.exported}

@@ -377,4 +377,4 @@ fn same_line(spot: &Spot, top: f64, bottom: f64) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

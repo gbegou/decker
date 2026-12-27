@@ -23,6 +23,7 @@ In `kit/`, always in a release build (without optimisation, the typesetter is so
 | `… --example speed -- places book-files 300 alone` | The same in one chapter, open alone |
 | `… --example speed -- writing book 300` | Words, a formula, words, a citation, three times: the memory. Also with `on-demand` or `alone` |
 | `… --example speed -- talk 200` | A talk: a letter, an element moved, another slide, a slide added, starting to present |
+| `DECKER=target/release/decker … --example speed -- thesis-own 100` | A thesis with Typst code of its own, tried first in another process as in the apps; also `chapters-own`, `chapters-ask` |
 | `… --example speed -- write thesis 300 folder` | Nothing: writes that document, to open it in the app |
 | `node e2e/speed.mjs` in `apps/write/` | A letter in the browser, from the key to the frame painted with it |
 
@@ -127,6 +128,29 @@ as above on 24 December 2026 (mean of two or three turns; a load of 4 to 9). In 
 
 A PDF of 226 pages takes 380 to 570 ms (two runs) from the pages of the window (`budgets.rs`). It took 2.0 to 3.6 s when the whole
 was typeset again for it, and takes about 0.3 s from one source: what is left is giving each element its own name.
+
+### Typst code tried first
+
+What it costs that the Typst code of a document [runs first in another process](architecture/own-code.md): the same documents
+with (`DECKER=target/release/decker` before the command) and without, two turns of each, 27 December 2026, a load of 5 to 8. *shown / settled*, in
+milliseconds.
+
+| Document (pages) | | First page / all | Letter, middle | In a heading | Formula | MB |
+|---|---|---|---|---|---|---|
+| `thesis-own` (64): a drawing in Typst | here only | 270 / 1670 | 17 / 207 | 12 / 664 | 17 / 615 | 850 |
+| | tried first | 250 / 1760 | 18 / 211 | 13 / 688 | 17 / 616 | 900 |
+| `chapters-own` (72): the same, by parts | here only | 280 / 1830 | 20 / 121 | 10 / 233 | 17 / 174 | 320 |
+| | tried first | 280 / 2130 | 16 / 130 | 16 / 278 | 13 / 204 | 335 |
+| `chapters-ask` (72): a block that counts the headings | here only | 320 / 1770 | 14 / 199 | 12 / 812 | 20 / 648 | 710 |
+| | tried first | 270 / 3390 | 15 / 394 | 14 / 1411 | 16 / 1167 | 755 |
+
+- **A key is shown as soon** in every case.
+- **Code that stands alone costs nothing that can be told** from the noise of the measure, once it was tried: a key in the text does not try it again.
+  A key in the code itself tries that piece alone: under 1 ms for a drawing in plain Typst, some 20 ms for one in CeTZ
+  (the first one 50 and 130 ms, as the process starts).
+- **Code that reads the document costs the whole a second time**, at each pause in the typing and at the opening.
+- The other process holds 80 MB for a piece alone (not in the table), and as much as the document where the code reads it.
+- A document without Typst code of its own has no other process.
 
 ## The budgets
 

@@ -19,10 +19,11 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use decker_doc::{ChaptersKept, Diagnostic, Metadata, Place};
-use decker_typeset::{Compiled, Engine, Files, Moment, PdfRequest};
+use decker_typeset::{Compiled, Engine, Files, Moment, Patience, PdfRequest};
 
 use crate::count::Counts;
 use crate::folder::FolderError;
+use crate::listener::Listener;
 use crate::open::Delta;
 use crate::pdf_choices::PdfChoices;
 use crate::requests::Event;
@@ -230,6 +231,8 @@ pub struct ProjectSession {
     requests: Sender<ProjectRequest>,
     /// The thread, to wait for when closing.
     thread: Option<JoinHandle<()>>,
+    /// How long its code is waited for.
+    patience: Arc<Patience>,
 }
 
 impl ProjectSession {
@@ -244,10 +247,18 @@ impl ProjectSession {
         engine: Arc<Engine>,
         listener: impl FnMut(Event) + Send + 'static,
     ) -> Result<ProjectSession, FolderError> {
-        let project = OpenProject::open(file)?;
+        let mut project = OpenProject::open(file)?;
+        let listener = Listener::new(listener);
+        let patience = listener.patience();
+        project.files = std::mem::take(&mut project.files).waited_for_by(Arc::clone(&patience));
         let (requests, received) = channel();
-        let thread = crate::room::spawn(move || work(project, &engine, listener, &received));
-        Ok(ProjectSession { requests, thread: Some(thread) })
+        let thread = crate::room::spawn(move || work(project, &engine, &listener, &received));
+        Ok(ProjectSession { requests, thread: Some(thread), patience })
+    }
+
+    /// The answer to [`Event::TakesLong`]: see [`crate::Session::answer_long`].
+    pub fn answer_long(&self, wait: bool) {
+        crate::worker::answer(&self.patience, wait);
     }
 
     /// Sends a request; what it did comes back as events.
@@ -271,6 +282,7 @@ impl ProjectSession {
 // A session nobody holds any more does not leave its thread behind.
 impl Drop for ProjectSession {
     fn drop(&mut self) {
+        self.patience.close();
         let _ = self.requests.send(ProjectRequest::Close);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -279,12 +291,7 @@ impl Drop for ProjectSession {
 }
 
 /// The life of the thread: do what is asked; when nothing more is, typeset if needed.
-fn work(
-    mut project: OpenProject,
-    engine: &Engine,
-    mut listener: impl FnMut(Event),
-    received: &Receiver<ProjectRequest>,
-) {
+fn work(mut project: OpenProject, engine: &Engine, listener: &Listener, received: &Receiver<ProjectRequest>) {
     // Whether the source changed since it was last typeset.
     let mut stale = true;
     loop {
@@ -293,22 +300,22 @@ fn work(
         let next = if stale { received.try_recv().ok() } else { received.recv().ok().or(Some(ProjectRequest::Close)) };
         match next {
             None => {
-                listener(Event::Delta(project.refresh(engine)));
+                listener.tell(Event::Delta(project.refresh(engine)));
                 stale = false;
             }
             Some(ProjectRequest::Close) => break,
             Some(ProjectRequest::SetSource(text)) => stale |= project.set_source(text),
             Some(ProjectRequest::Save) => match project.save() {
                 Ok(()) => {
-                    listener(Event::Saved);
+                    listener.tell(Event::Saved);
                     // The delta says whether the source is modified.
                     stale = true;
                 }
-                Err(error) => listener(Event::Refused(error.to_string())),
+                Err(error) => listener.tell(Event::Refused(error.to_string())),
             },
             Some(ProjectRequest::Reload) => match project.reload() {
                 Ok(()) => stale = true,
-                Err(error) => listener(Event::Refused(error.to_string())),
+                Err(error) => listener.tell(Event::Refused(error.to_string())),
             },
             Some(ProjectRequest::ShowAll) => {
                 project.forget_reported();

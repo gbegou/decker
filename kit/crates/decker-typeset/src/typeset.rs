@@ -148,6 +148,9 @@ pub fn typeset_showing(
             Ok(compiled) => return Ok(done(from_the_chapter(compiled, &options))),
             Err(errors) => errors,
         };
+        if errors.is_to_wait() {
+            return Err(errors);
+        }
         round += 1;
         log::debug!("typesetting again: round {round} had {} errors", errors.0.len());
         if let Some(problem) = without_wrong_file(&errors, &written, &mut options) {

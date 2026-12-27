@@ -88,6 +88,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | Page | What it explains |
 |---|---|
 | [From a key to the page](architecture/typing.md) | the road of an edit, the messages, the session, the typesetting; long documents, numbers that wait, borrowed fonts |
+| [Typst code that does not end](architecture/own-code.md) | code of a document that takes all the time or the memory: which code runs first in another process, the limits, the question |
 | [Labels, and what is under the hood](architecture/labels.md) | the labels a person sets, the names decker proposes, the exports shown in the window |
 | [Pictures: their caption and their credit](architecture/pictures.md) | what is kept with a picture wherever it is used, and what a figure or a slide prints of it |
 | [Where things live](architecture/state.md) | who holds the document, the selection, the settings; saving in short; how each app starts |

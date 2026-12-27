@@ -145,7 +145,7 @@ fn the_caret_of_an_empty_caption_is_where_the_caption_will_be() {
 
 /// Every document there is to try: the samples, the texts of the corpus, and one of the
 /// benchmark of each kind.
-fn all_documents() -> Vec<(String, Document)> {
+pub(crate) fn all_documents() -> Vec<(String, Document)> {
     let read = |text: &str| decker_doc::format::read(text, &BTreeSet::new()).ok();
     let mut found = Vec::new();
     let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/samples");
