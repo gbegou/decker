@@ -75,7 +75,7 @@ pub use alone::stands_alone;
 pub use credits::credits_away;
 pub use drawn::{draw_element, DRAWN_MARGIN};
 pub use frames::{design_frames, frames, hit, Frame};
-pub use geometry::{geometry, goes_past, sizes_of_words, ElementGeometry, SlideGeometry};
+pub use geometry::{geometry, goes_past, scales, sizes_of_words, ElementGeometry, SlideGeometry};
 pub use layers::{LayerOf, LAYER_MARGIN};
 pub use typeset::{typeset, typeset_after, Typeset};
 pub use variables::Variables;
@@ -131,6 +131,9 @@ pub struct Options {
     /// placeholder or of their theme), tried in order; empty for decker's own. A drawing
     /// in a document is given the fonts of the document's text.
     pub fonts: Vec<String>,
+    /// How far apart the lines of each font are ([`crate::Leadings`]): the fonts it does not hold are spaced as
+    /// Fira Sans. [`typeset()`] fills it when it is empty.
+    pub leadings: crate::Leadings,
 }
 
 /// Which slide a page shows, and at which click.
@@ -484,6 +487,7 @@ impl Writer<'_> {
             .named("height", Value::Pt(size.height))
             .named("meta", meta)
             .named("acronyms", self.texts.acronyms());
+        let call = self.options.leadings.unnamed.map_or(call.clone(), |own| call.named("leading", Value::Em(own)));
         if self.options.fonts.is_empty() {
             return call;
         }

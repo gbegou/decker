@@ -94,16 +94,10 @@ impl Writer<'_> {
         if let Some(known) = self.media.iter().find(|media| media.source == source).and_then(names) {
             return Ok(known);
         }
-        let texts = self.drawing_texts.get_or_insert_with(|| {
-            let options = self
-                .notations
-                .map(|set| decker_typeset::Options::default().with_notations(set, &self.presentation.meta.language));
-            let definitions = std::fs::read_to_string(self.folder.join(DEFINITIONS_FILE)).ok();
-            decker_typeset::Options { definitions, ..options.unwrap_or_default() }
-        });
+        let texts = self.texts_drawn().clone();
         let engine = self.engine.get_or_insert_with(Engine::new);
         let page =
-            draw_element(engine, (self.presentation, on), kind, (size, margin), &Files::folder(self.folder), texts)?;
+            draw_element(engine, (self.presentation, on), kind, (size, margin), &Files::folder(self.folder), &texts)?;
         let bytes = crate::painted::page_painted(&page)?;
         let svg = page.svg(0).ok_or("it could not be drawn")?;
         let name = if matches!(kind, ElementKind::Typst(_)) {
@@ -115,5 +109,16 @@ impl Writer<'_> {
         let known = names(&media);
         self.media.push(media);
         known.ok_or_else(|| String::from("it could not be drawn"))
+    }
+
+    /// What texts are typeset with, besides themselves.
+    pub(super) fn texts_drawn(&mut self) -> &decker_typeset::Options {
+        self.drawing_texts.get_or_insert_with(|| {
+            let options = self
+                .notations
+                .map(|set| decker_typeset::Options::default().with_notations(set, &self.presentation.meta.language));
+            let definitions = std::fs::read_to_string(self.folder.join(DEFINITIONS_FILE)).ok();
+            decker_typeset::Options { definitions, ..options.unwrap_or_default() }
+        })
     }
 }

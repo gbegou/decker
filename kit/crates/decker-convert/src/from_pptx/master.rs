@@ -304,7 +304,9 @@ impl Reader<'_> {
         let spots: Vec<Spot> = own.iter().map(|spot| over_master(spot, &master.spots, master.size)).collect();
         for (spot, whole) in own.iter_mut().zip(&spots) {
             let base = master.spots.iter().find(|base| base.kind == spot.kind).map(|base| base.style.clone());
-            spaced(&mut spot.style, &whole.style, &base.unwrap_or_default());
+            // What the layout says again of the master is kept, as a size is.
+            let base = spot.spaces.unsaid(base.unwrap_or_default());
+            spaced(&mut spot.style, &whole.style, &base);
         }
         // The theme has the colors of the master's names: under others, the layout says them itself.
         if names.is_some() {

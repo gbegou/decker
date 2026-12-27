@@ -104,7 +104,9 @@ impl Writer<'_> {
         if let Some(language) = &placed.element.attrs.language {
             self.element_language = Some(language.clone());
         }
+        self.scale = self.scales.get(&placed.element.id).copied();
         let shape = self.shape_of(part, placed, layout);
+        self.scale = None;
         self.element_language = outer;
         shape
     }

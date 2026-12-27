@@ -107,6 +107,17 @@ impl Levels {
         Levels(std::array::from_fn(|rank| self.0[rank].over(base.0[rank])))
     }
 
+    /// A style without the room that the first level says itself.
+    pub fn unsaid(self, style: PlaceholderStyle) -> PlaceholderStyle {
+        let [first, ..] = self.0;
+        PlaceholderStyle {
+            space_before: style.space_before.filter(|_| first.before.is_none()),
+            space_after: style.space_after.filter(|_| first.after.is_none()),
+            line_spacing: style.line_spacing.filter(|_| first.lines.is_none()),
+            ..style
+        }
+    }
+
     /// Gives the style of a placeholder the room of its first level.
     pub fn settle(self, style: &mut PlaceholderStyle, usual: Option<f64>) {
         let size = style.size.or(usual).unwrap_or(SIZE);

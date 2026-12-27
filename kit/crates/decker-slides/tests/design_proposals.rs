@@ -134,7 +134,7 @@ fn a_proposal_about_the_design_is_written_and_read_back_and_a_second_one_builds_
     let mut presentation = talk();
     propose(&mut presentation);
     let text = format::write(&presentation).unwrap();
-    assert!(text.starts_with("format = 3\n"), "an older decker does not know it: {text}");
+    assert!(text.starts_with("format = 5\n"), "an older decker does not know it: {text}");
     let mut read = format::read(&text, &BTreeSet::new()).unwrap();
     assert_eq!(read, presentation.renumbered());
     // The same request again: the design is as proposed, and its proposal is the one that waits.

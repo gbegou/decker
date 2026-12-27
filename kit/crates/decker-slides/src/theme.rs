@@ -322,6 +322,9 @@ pub enum Preset {
     Blank,
 }
 
+/// The space above each point of a list in the usual layouts, in points: a third of the size of its letters.
+pub const BETWEEN_POINTS: f64 = 8.0;
+
 /// A placeholder placed by fractions of the slide, with a style.
 fn placed(name: &str, size: Size, fractions: [f64; 4], style: PlaceholderStyle) -> Placeholder {
     let [x, y, width, height] = fractions;
@@ -336,6 +339,7 @@ fn style(size: f64, bold: bool, centred: bool, bullets: bool) -> PlaceholderStyl
         bold: Some(bold),
         align: centred.then_some(Align::Center),
         bullets: bullets.then_some(true),
+        space_before: bullets.then_some(BETWEEN_POINTS),
         ..PlaceholderStyle::default()
     }
 }

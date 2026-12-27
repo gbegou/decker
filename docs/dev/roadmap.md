@@ -40,8 +40,20 @@ is written, for the owner to send or not.
   turns a block, not a section: its figures and tables are turned, and it is said). In EMF and WMF pictures: files with the newer calls only (EMF+), and Chinese and
   Japanese words of WMF, both said. In PowerPoint: pattern fills drawn as coarse checks, the texture of a theme's background (a picture in
   two colors) and its capitals (`cap="all"`) missing; the
-  other heads of a line than a triangle, and their sizes; words of two sizes in one paragraph (one size is taken); the lines of decker are farther apart than those of PowerPoint (1.3 to 1.45 times the size of the letters, 1.15 to 1.22 there), so a long imported text goes a little lower. A connector holds to its shapes in the exported file, not in decker. To check in PowerPoint: the size of
+  other heads of a line than a triangle, and their sizes; words of two sizes in one paragraph (see below). A connector holds to its shapes in the exported file, not in decker. To check in PowerPoint: the size of
   the circles of a gradient, which the Open XML text does not say (ours reach the farthest corner).
+- What still sets a deck from PowerPoint apart, after a course of 145 slides (7 look wrong with fonts as wide as its own, 16 without):
+  - *Two sizes in one paragraph* (3 of the 7). A small remark after a formula takes the size of the formula and goes
+    past the slide; small words under a name, in the same paragraph, no longer fit in their box.
+    To do: a size in `CharStyle`, as the color is, with its box in the panel, a new number of the slide format, the
+    writers (Typst, PowerPoint) and the reader. The distance between lines then follows the largest letter of each line.
+  - *A label over a formula.* The writer put a word above a term by eye, and our formulas are not as wide or as high as
+    those in Cambria Math. To do, one of: import the word as part of the formula (`overbrace`, `attach`), when it stands
+    on its term; or typeset an imported formula in a font as wide as Cambria Math, for which there is no free one yet.
+  - *Text over a formula that is lower than in PowerPoint*, the same cause: what is under a tall formula comes a little higher.
+  - *Texts stand a little higher than in PowerPoint*, by a quarter of the size of their letters: it puts the first line
+    at its ascender, decker at its capitals. To do: that room of a font above the first line and under the last, worked
+    out as the distance between lines is (`leadings.rs`), and taken from the insets of an import.
 - Papers with a drawing in TikZ: the pages of decker show it after the first export to LaTeX, which asks and makes its PDF. MNRAS prints no footnote of a title (said at the export).
 - Arabic: none of decker's fonts for reading has it (Hebrew is in Libertinus Serif). It is printed with a font of the computer,
   and where there is none with the letters of code, which is said. To have the same pages everywhere one could come with

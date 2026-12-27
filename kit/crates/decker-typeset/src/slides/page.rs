@@ -69,16 +69,38 @@ pub(super) fn font_value(family: &str) -> Value {
     }
 }
 
-/// The call of a page with the font of its layout, which everything on it that names no
-/// font of its own is set in.
-pub(super) fn in_layout_font(call: Call, layout: &Layout) -> Call {
-    match &layout.style.font {
-        Some(font) => call.named("font", font_value(font)),
-        None => call,
-    }
-}
-
 impl Writer<'_> {
+    /// A call with a font, when there is one, and how far apart its lines are.
+    pub(super) fn in_font(&self, call: Call, font: Option<&String>) -> Call {
+        let Some(font) = font else { return call };
+        let call = call.named("font", font_value(font));
+        match self.options.leadings.of(font) {
+            Some(leading) => call.named("leading", Value::Em(leading)),
+            None => call,
+        }
+    }
+
+    /// The call of a paragraph with the font it chose, when it did, and how much farther apart its lines are than
+    /// those of the box, in another font.
+    pub(super) fn in_own_font(&self, call: Call, font: Option<&String>, of_the_box: Option<&String>) -> Call {
+        let Some(font) = font else { return call };
+        let call = call.named("font", font_value(font));
+        let leadings = &self.options.leadings;
+        let farther = leadings.whole(Some(font)) - leadings.whole(of_the_box);
+        let farther = (farther * 1000.0).round() / 1000.0;
+        if farther == 0.0 {
+            call
+        } else {
+            call.named("farther", Value::Em(farther))
+        }
+    }
+
+    /// The call of a page with the font of its layout, which everything on it that names no
+    /// font of its own is set in.
+    pub(super) fn in_layout_font(&self, call: Call, layout: &Layout) -> Call {
+        self.in_font(call, layout.style.font.as_ref())
+    }
+
     /// Writes the pages of a slide: one, one a click, or its layers (see [`Pages`]).
     pub(super) fn write_slide(&mut self, index: usize, slide: &Slide, out: &mut Content) {
         let look = self.presentation.look_of(slide);
@@ -129,7 +151,7 @@ impl Writer<'_> {
                 Pages::Slides | Pages::Clicks | Pages::Layers | Pages::Elements(_) => Call::new("slides.slide"),
             };
             // What the page holds comes last: see `on_last_page`.
-            let call = in_layout_font(call, &layout);
+            let call = self.in_layout_font(call, &layout);
             out.value(call.named("background", background(&scene, slide)).named("marks", marks).arg(body));
             self.pages.push(PageOf { slide: slide.id, click, layer: None });
         }

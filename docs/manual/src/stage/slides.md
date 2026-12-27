@@ -25,7 +25,7 @@ want the cursor.
 color and links. In a paragraph with a bullet, **Tab** moves it one level in.
 
 You set the bullets, the size and the alignment in the panel. If your text is too long for its box, turn on **Shrink to
-fit** to make it smaller.
+fit** to make it smaller. It goes down in the same steps as in PowerPoint, with the lines a little closer together.
 
 For a numbered list, choose **Numbers** in the panel: 1. 2. 3., a) b) c) and so on. Numbers follow on from the paragraph
 above at the same level. To start from something other than 1, change the **First number**.
@@ -40,7 +40,8 @@ In the panel, under **Paragraphs**:
 
 - **Space before** and **Space after** move a paragraph away from its neighbors, in points. If one paragraph has 6 after it
   and the next one 4 before, they're 10 points apart. Type 0 to bring them as close as two lines.
-- **Line spacing** is 1 for normal lines and 1.5 for lines half as far apart again.
+- **Line spacing** is 1 for normal lines and 1.5 for lines half as far apart again. Every font has its own normal, the
+  same one PowerPoint uses: Calibri sets its lines a little farther apart than Arial.
 
 Leave a field empty to keep what the layout says. To space out every slide in the same way, set these for the
 placeholder [in the layout](layouts.md) instead.

@@ -32,6 +32,8 @@ pub struct Typeset {
     /// The elements Typst could not typeset, with what it said. Each is shown on its
     /// pages as a box that says so.
     pub failed: BTreeMap<ElementId, String>,
+    /// How far apart the lines of its fonts are ([`Options::leadings`]).
+    pub leadings: crate::Leadings,
     /// What Typst said of the notations, when it could not read their module: the
     /// presentation is then typeset without them.
     pub notations_problem: Option<String>,
@@ -100,17 +102,27 @@ pub fn typeset_after(
 ) -> Result<Typeset, CompileError> {
     // A copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
+    if options.leadings.is_empty() {
+        options.leadings = crate::leadings::leadings(engine, files, presentation, &options.fonts);
+    }
     let (mut notations_problem, mut preamble_problem) = (None, None);
     let mut file_problems = Vec::new();
     let mut round = 0;
     loop {
         let written = write(presentation, &options);
         let modules = crate::write::modules(&options.texts);
-        let from = before.map(|before| &before.compiled);
-        let errors = match engine.compile_after(&written.source, files, &modules, from) {
+        let errors = match engine.compile_after(&written.source, files, &modules, before.map(|it| &it.compiled)) {
             Ok(compiled) => {
-                let failed = options.failed;
-                return Ok(Typeset { compiled, written, failed, notations_problem, preamble_problem, file_problems });
+                let Options { failed, leadings, .. } = options;
+                return Ok(Typeset {
+                    compiled,
+                    written,
+                    failed,
+                    leadings,
+                    notations_problem,
+                    preamble_problem,
+                    file_problems,
+                });
             }
             Err(errors) => errors,
         };
@@ -134,21 +146,8 @@ pub fn typeset_after(
         if set_aside_refused_by_packages(engine, presentation, files, &written, before, &errors, &mut options) {
             continue;
         }
-        let first = || errors.0.first().map(|error| error.message.clone());
-        // A mistake that is not in the source and comes with notations is taken to be
-        // theirs: the presentation is typeset without them, once.
-        if options.texts.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
-            notations_problem = first();
-            options.texts.notations = None;
+        if without_what_all_share(&errors, &written, &mut options, &mut notations_problem, &mut preamble_problem) {
             continue;
-        }
-        // A mistake in the preamble: without it, once.
-        if let Some(preamble) = &written.preamble {
-            if errors.0.iter().any(|error| error.source.as_ref().is_some_and(|at| preamble.contains(&at.start))) {
-                preamble_problem = first();
-                options.without_preamble = true;
-                continue;
-            }
         }
         let known = options.failed.len() + options.texts.refused.len();
         set_aside(&errors, &written, &mut options);
@@ -166,6 +165,31 @@ pub fn typeset_after(
             return Err(errors);
         }
     }
+}
+
+/// Does without the notations or the preamble when the mistake is in them, once for each, and keeps what was said.
+/// Gives whether it did.
+fn without_what_all_share(
+    errors: &CompileError,
+    written: &Written,
+    options: &mut Options,
+    notations_problem: &mut Option<String>,
+    preamble_problem: &mut Option<String>,
+) -> bool {
+    let first = || errors.0.first().map(|error| error.message.clone());
+    // A mistake that is not in the source and comes with notations is taken to be theirs.
+    if options.texts.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
+        *notations_problem = first();
+        options.texts.notations = None;
+        return true;
+    }
+    let Some(preamble) = &written.preamble else { return false };
+    let within = errors.0.iter().any(|error| error.source.as_ref().is_some_and(|at| preamble.contains(&at.start)));
+    if within {
+        *preamble_problem = first();
+        options.without_preamble = true;
+    }
+    within
 }
 
 /// Sets aside the elements whose mistake a Typst package found, which Typst gives no place for (see

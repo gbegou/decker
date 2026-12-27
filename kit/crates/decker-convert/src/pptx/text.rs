@@ -62,7 +62,7 @@ impl Writer<'_> {
             VerticalAlign::Middle => "ctr",
             VerticalAlign::Bottom => "b",
         };
-        let fit = if body.shrink { "<a:normAutofit/>" } else { "" };
+        let fit = if body.shrink { self.autofit() } else { String::new() };
         let wrap = if body.no_wrap { "none" } else { "square" };
         self.not_bold = body.not_bold;
         let mut out =

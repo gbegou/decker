@@ -38,6 +38,7 @@ mod formatted;
 mod formulas;
 mod geometry;
 mod included;
+mod leadings;
 mod line_numbers;
 mod memory;
 mod mend;
@@ -74,6 +75,7 @@ pub use fonts::{
 pub use formatted::{citation_brackets, cites_by_author, formatted};
 pub use formulas::draw_formulas;
 pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
+pub use leadings::Leadings;
 pub use memory::InUse;
 pub use mend::{readable_bib, Mended};
 pub use output::{Moment, PdfError, PdfRequest};

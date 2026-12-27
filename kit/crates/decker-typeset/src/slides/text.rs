@@ -19,7 +19,7 @@ use decker_slides::{ElementId, Paragraph, Part, PlaceholderStyle, TextBody, Text
 use decker_text::{InlineKind, Paint};
 
 use super::elements::Shown;
-use super::page::{font_value, Scene};
+use super::page::Scene;
 use super::{maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Value};
 
@@ -136,6 +136,7 @@ impl Writer<'_> {
             };
             content.append(text);
             let call = paragraph_call(scene, paragraph, counts.get(index).copied().flatten(), text_style, shown);
+            let call = self.in_own_font(call, paragraph.font.as_ref(), text_style.font.as_ref());
             self.texts.print_notes(printing);
             let gap = |call: Call, name, rank: Option<usize>| match rank.and_then(|rank| gaps.get(rank).copied()?) {
                 Some(gap) => call.named(name, Value::Pt(gap)),
@@ -168,9 +169,7 @@ impl Writer<'_> {
         if let Some(size) = text_style.size {
             call = call.named("size", Value::Pt(size));
         }
-        if let Some(font) = &text_style.font {
-            call = call.named("font", font_value(font));
-        }
+        call = self.in_font(call, text_style.font.as_ref());
         if let Some(color) = shown.appearance.color.or(text_style.color) {
             call = call.named("color", super::color(color));
         }
@@ -233,9 +232,6 @@ fn paragraph_call(
     }
     if let Some(spacing) = paragraph.line_spacing.or(text_style.placeholder.line_spacing) {
         call = call.named("lines", spacing);
-    }
-    if let Some(font) = &paragraph.font {
-        call = call.named("font", font_value(font));
     }
     call
 }

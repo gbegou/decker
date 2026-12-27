@@ -142,3 +142,41 @@ fn a_tall_formula_stands_on_its_line() {
     let words = Inline::run("ppp ", decker_text::CharStyle::default());
     assert_eq!(rows(vec![words, formula()]), rows(vec![formula()]));
 }
+
+/// The size of a text of some lines in a box that shrinks it, as a share of its own.
+fn share_of(lines: usize) -> Option<f64> {
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let paragraphs =
+        vec![Paragraph { font: Some("Fira Sans".into()), size: Some(20.0), ..Paragraph::plain("tide") }; lines];
+    let body = TextBody { paragraphs, shrink: true, ..TextBody::default() };
+    let attrs = ElementAttrs { rect: RECT, ..ElementAttrs::default() };
+    let kind = ElementKind::Text(TextBox { body, ..TextBox::default() });
+    let id = presentation.push_element(&Container::Slide(slide), attrs, kind).expect("pushed");
+    super::scales(&sound(&presentation, &Options::default())).get(&id).copied()
+}
+
+#[test]
+fn a_text_too_long_takes_the_first_of_the_sizes_of_powerpoint_that_fits() {
+    // The lines are 24 points apart, and the box holds 392.8 points.
+    assert_eq!(share_of(14), None);
+    assert_eq!(share_of(17), Some(0.925));
+    // Lines closer by a fifth, and smaller by two steps.
+    assert_eq!(share_of(26), Some(0.775));
+    let least = share_of(120).expect("smaller");
+    assert!(least < 0.25 && least > 0.1, "{least}");
+}
+
+#[test]
+fn a_font_sets_its_lines_as_far_apart_as_it_wants() {
+    let step = |font: Option<&str>| {
+        let paragraph =
+            Paragraph { text: two_lines(), font: font.map(String::from), size: Some(100.0), ..Paragraph::default() };
+        steps(&mut Presentation::new(), vec![paragraph], &[(0, 0), (0, 5)])[0]
+    };
+    // What the files say: ascender, descender and gap, 935 + 265 + 0 thousandths for Fira Sans.
+    assert!((step(Some("Fira Sans")) - 120.0).abs() < 0.1, "{}", step(Some("Fira Sans")));
+    let serif = step(Some("Libertinus Serif"));
+    assert!((serif - 120.0).abs() > 1.0, "{serif}");
+    assert!((serif - step(None)).abs() < 0.1, "a text without a font is in the same one");
+}

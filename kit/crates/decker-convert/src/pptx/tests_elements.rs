@@ -387,3 +387,21 @@ fn id_of(slide: &str, name: &str) -> String {
     let before = slide.split(&format!("\" name=\"{name}\"")).next().expect("the shape");
     before.rsplit('"').next().unwrap_or_default().to_string()
 }
+
+#[test]
+fn a_text_that_shrinks_says_how_much() {
+    let fit = |lines: usize| {
+        let mut presentation = Presentation::new();
+        let on = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+        let paragraphs =
+            vec![Paragraph { font: Some("Fira Sans".into()), size: Some(20.0), ..Paragraph::plain("tide") }; lines];
+        let body = TextBody { paragraphs, shrink: true, ..TextBody::default() };
+        let text = ElementKind::Text(TextBox { body, ..TextBox::default() });
+        presentation.push_element(&on, at(100.0, 100.0, 400.0, 400.0), text);
+        let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+        let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
+        slide.split("<a:normAutofit").nth(1).and_then(|rest| rest.split("/>").next()).map(String::from)
+    };
+    assert_eq!(fit(2).as_deref(), Some(""));
+    assert_eq!(fit(26).as_deref(), Some(" fontScale=\"77500\" lnSpcReduction=\"20000\""));
+}

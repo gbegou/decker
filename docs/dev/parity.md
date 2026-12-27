@@ -335,7 +335,7 @@ Kit paths are under `kit/`.
 | Selectable, searchable text in the PDF | `export.md`, lines 21–25 | **has**: typeset by Typst, text is text |
 | PowerPoint export: layouts, placeholders, notes, pictures with crop, shapes, tables, groups, rotation, videos, builds, sections | `export.md`, lines 34–60 | **has**: `decker-convert/src/pptx` (transitions too) |
 | PowerPoint export: formulas and figures as pictures with their source kept | `export.md`, lines 44–47 | **has**: `pptx/elements.rs` |
-| PowerPoint export: shrink scale (`normAutofit fontScale`) | `export.md`, line 41 | **partly**: `normAutofit` without the scale |
+| PowerPoint export: shrink scale (`normAutofit fontScale`) | `export.md`, line 41 | **has**: the size reached, in the steps PowerPoint takes |
 | PowerPoint import: masters as themes, placeholders, text, pictures, shapes, tables, groups, videos, notes, sections, builds | `docs/src/import.md` | **has**: `decker-convert/src/from_pptx` (transitions too) |
 | PowerPoint import: table styles baked in; symbol fonts (Wingdings) to Unicode | `import.md`, lines 30–35, 25–28 | **has**: `from_pptx/table_styles.rs` (in colors of the theme), `symbol_fonts.rs` (Word too) |
 | Typst project of a presentation | `export.md`, lines 62–92 | **has**: `exportTypst` in Stage, `decker export talk --to typst` (`decker-convert/src/typst_project.rs`) |

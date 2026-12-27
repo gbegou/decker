@@ -140,7 +140,12 @@ fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
 
 /// The style of a body: what the text of most slides has.
 fn body() -> PlaceholderStyle {
-    PlaceholderStyle { size: Some(TEXT_SIZE), bullets: Some(true), ..PlaceholderStyle::default() }
+    PlaceholderStyle {
+        size: Some(TEXT_SIZE),
+        bullets: Some(true),
+        space_before: Some(decker_slides::BETWEEN_POINTS),
+        ..PlaceholderStyle::default()
+    }
 }
 
 /// One of two bodies side by side, from a height down to the foot.

@@ -96,7 +96,10 @@ fn a_text_box_takes_the_style_of_its_placeholder() {
     );
     let source = sound(&presentation, &Options::default()).written.source;
     // The title of the standard theme: 40 points, bold, the theme's font, its color.
-    assert!(source.contains("size: 40pt, font: \"Libertinus Serif\", color: rgb(\"#003366\")"), "{source}");
+    assert!(
+        source.contains("size: 40pt, font: \"Libertinus Serif\", leading: 0.482em, color: rgb(\"#003366\")"),
+        "{source}"
+    );
     assert!(source.contains("bold: true"), "{source}");
     assert!(source.contains("bullet: 1, size: 18pt"), "{source}");
     // The text is escaped by the source tree.

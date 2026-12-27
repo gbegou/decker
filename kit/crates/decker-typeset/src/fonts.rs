@@ -16,7 +16,7 @@ use decker_slides::ElementKind;
 use crate::{Engine, Files};
 
 /// The font Typst falls back to when none of those named can be found.
-const DEFAULT_FONT: &str = "Libertinus Serif";
+pub(crate) const DEFAULT_FONT: &str = "Libertinus Serif";
 
 /// The font of code, whose letters are all as wide.
 pub(crate) const CODE_FONT: &str = "DejaVu Sans Mono";
@@ -175,7 +175,7 @@ pub fn missing_document_fonts(engine: &Engine, files: &Files, document: &decker_
 
 /// The fonts named in a presentation: by its themes and layouts, their placeholders, and the paragraphs
 /// of its slides.
-fn fonts_named(presentation: &decker_slides::Presentation) -> impl Iterator<Item = &String> {
+pub(crate) fn fonts_named(presentation: &decker_slides::Presentation) -> impl Iterator<Item = &String> {
     let themes = presentation.themes().iter().flat_map(|theme| {
         std::iter::once(&theme.style.font).chain(theme.placeholders.iter().map(|place| &place.style.font))
     });

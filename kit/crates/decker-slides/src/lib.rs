@@ -106,6 +106,6 @@ pub use site::{SiteText, SlideSite};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Dash, Stroke, Style};
 pub use text::{Paragraph, TextBody, VerticalAlign};
-pub use theme::{Layout, LevelStyle, Placeholder, PlaceholderStyle, Preset, Theme};
+pub use theme::{Layout, LevelStyle, Placeholder, PlaceholderStyle, Preset, Theme, BETWEEN_POINTS};
 pub use tone::{from_hsl, to_hsl, toned};
 pub use visibility::{slide_count, slide_label, slides_in, Output, SlideNumbers, Visibility};

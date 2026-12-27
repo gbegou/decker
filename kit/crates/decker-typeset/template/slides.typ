@@ -53,11 +53,16 @@
   (decker.formulas,)
 }
 
-// Content in a font (`none` leaves the one around), with the formulas that go with it, and
-// for Fira Sans, whose small letters are tall, more room between the lines and the paragraphs.
-#let in-font(font, body) = if font == none { body } else {
+// The space above the capitals of a line in Fira Sans. With the capitals it makes 1.2 times the size of the
+// letters, the distance between lines that the font wants, and that PowerPoint gives.
+#let usual-leading = 0.511em
+
+// Content in a font (`none` leaves the one around), with the formulas that go with it. `leading` is the
+// space above the capitals of a line that this font wants, `none` for that of the text around. Two paragraphs are
+// as far apart as two lines.
+#let in-font(font, leading: usual-leading, body) = if font == none { body } else {
   show math.equation: set text(font: math-faces(font))
-  set par(leading: 0.75em, spacing: 0.85em) if is-fira(font)
+  set par(leading: leading, spacing: leading) if leading != none
   text(font: font, body)
 }
 
@@ -67,7 +72,7 @@
 
 // Sets up the pages (the size of a slide, no margins), the text, and what the functions
 // of `decker.typ` look up while texts are printed (the acronyms).
-#let presentation(width: 960pt, height: 540pt, meta: (:), acronyms: (:), fonts: (), body) = {
+#let presentation(width: 960pt, height: 540pt, meta: (:), acronyms: (:), fonts: (), leading: usual-leading, body) = {
   // `decker.typ` reads the numerals of notes and the acronyms from here.
   decker.setup.update((layout: (notes: (numeral: "1")), meta: meta, acronyms: acronyms))
   set std.document(title: meta.at("title", default: none), author: meta.at("authors", default: ()))
@@ -76,7 +81,7 @@
   show math.equation: set text(font: decker.formulas)
   // The fonts of a drawing in a document: those of its text.
   set text(font: fonts) if fonts.len() > 0
-  set par(justify: false, spacing: 0.6em)
+  set par(justify: false, leading: leading, spacing: leading)
   // Typst lets a formula in a line use most of the space around the line: two tall ones, one above the
   // other, would touch. In a box, whose lines have less space for it to use, a tall one keeps the rest
   // clear. A long one stays as it is, since a box is never broken at the end of a line.
@@ -106,7 +111,7 @@
 // its bookmarks: `(level:, title:)`, the section, the subsection, the title of the slide.
 // `font` is the font of its layout: what tables, formulas, outlines and captions are set in,
 // and texts that choose none.
-#let slide(background: none, font: none, marks: (), body) = page(fill: background, in-font(font, {
+#let slide(background: none, font: none, leading: usual-leading, marks: (), body) = page(fill: background, in-font(font, leading: leading, {
   for mark in marks { heading(level: mark.level, mark.title) }
   body
 }))
@@ -114,7 +119,7 @@
 // A page of paper for the speaker: the slide (its size is `width` by `height`) made smaller to
 // the width of the text, the section and the number of the slide above it, the notes under
 // it. Long notes go on to the next page.
-#let notes-page(width: 960pt, height: 540pt, section: "", number: "", notes: none, background: none, font: none, marks: (), body) = {
+#let notes-page(width: 960pt, height: 540pt, section: "", number: "", notes: none, background: none, font: none, leading: usual-leading, marks: (), body) = {
   let margin = 56pt
   let factor = calc.min((595.28pt - 2 * margin) / width, 380pt / height)
   page(
@@ -132,7 +137,7 @@
           width: width,
           height: height,
           fill: background,
-          in-font(font, body),
+          in-font(font, leading: leading, body),
         ))),
       ))
       v(18pt)
@@ -152,11 +157,11 @@
 
 // One layer of a slide played click by click: a picture with nothing behind it, laid by
 // the window over those before.
-#let layer(width: 0pt, height: 0pt, font: none, body) = page(
+#let layer(width: 0pt, height: 0pt, font: none, leading: usual-leading, body) = page(
   width: width,
   height: height,
   fill: none,
-  in-font(font, body),
+  in-font(font, leading: leading, body),
 )
 
 // An element at its place: its left and top edges, its size, rotated clockwise about its
@@ -190,14 +195,24 @@
 // Fitting
 // ---------------------------------------------------------------------------------------
 
-// Text drawn smaller when it is taller than its box (PowerPoint's "shrink text on
-// overflow"). The text is set as if the box were wider, then the whole is scaled down,
-// so that lines break as they will once shrunk.
-#let shrunk(body) = layout(size => {
-  let natural = measure(block(width: size.width, body)).height
-  if natural <= size.height or natural == 0pt { return body }
-  let factor = size.height / natural
-  scale(factor * 100%, origin: top + left, reflow: true, block(width: size.width / factor, body))
+// The sizes a text takes when it is taller than its box, each with how much closer its lines are: the
+// steps of PowerPoint ("shrink text on overflow").
+#let steps-down = ((0.925, 0.1),) + (0.85, 0.775, 0.7, 0.625, 0.55, 0.475, 0.4, 0.325, 0.25).map(size => (size, 0.2))
+
+// Text drawn smaller when it is taller than its box, at the first of the steps that fits. `make` gives the
+// text with its lines closer by a share of 1.2 times the size of the letters. It is set as if the box were wider,
+// then the whole is scaled down, so that lines break as they will once shrunk.
+#let shrunk(make) = layout(box-size => {
+  let set-out(size, closer) = block(width: box-size.width / size, make(closer * 1.2em))
+  let height(size, closer) = measure(set-out(size, closer)).height * size
+  let natural = height(1, 0)
+  if natural <= box-size.height or natural == 0pt { return make(0em) }
+  let fits = steps-down.find(step => height(..step) <= box-size.height)
+  let (size, closer) = if fits != none { fits } else {
+    let (least, closer) = steps-down.last()
+    (least * box-size.height / height(least, closer), closer)
+  }
+  scale(size * 100%, origin: top + left, reflow: true, set-out(size, closer))
 })
 
 // Text whose lines end only where the writer ended them. When the longest is wider than the box, all are set
@@ -263,7 +278,8 @@
 // and the size, font and color it sets for itself (`none` for those of the box). `lines` is how far
 // its lines are from one another, 1 for the usual distance; `above` and `below` the space to the
 // paragraphs around it besides that between two lines, `none` for the usual one. `displayed` is for a
-// paragraph that is one large formula.
+// paragraph that is one large formula. `farther` is how much more space its font wants above the capitals of a line
+// than the font of the box: the difference, so that the lines of a text that shrinks come closer in any font.
 #let paragraph(
   align: left,
   bullet: none,
@@ -271,6 +287,7 @@
   numbered: false,
   size: none,
   font: none,
+  farther: 0em,
   color: none,
   rtl: false,
   lines: none,
@@ -298,16 +315,22 @@
     let capitals = measure([H]).height
     (usual + capitals) * lines - capitals
   }
-  let set-out = std.align(align, in-font(font, if lines == none { shown } else {
+  let set-out = std.align(align, in-font(font, leading: none, if lines == none { shown } else {
     context {
-      set par(leading: apart(par.leading))
+      set par(leading: apart(par.leading), spacing: apart(par.leading))
       shown
     }
   }))
+  let set-out = if farther == 0em { set-out } else {
+    context {
+      set par(leading: par.leading + farther, spacing: par.spacing + farther)
+      set-out
+    }
+  }
   // Without `return`, which would lose the size and the color set above.
   if above == none and below == none { set-out } else {
     context {
-      let gap(space) = if space == none { par.spacing } else { apart(par.leading) + space }
+      let gap(space) = apart(par.leading) + if space == none { 0pt } else { space }
       block(width: 100%, above: gap(above), below: gap(below), set-out)
     }
   }
@@ -326,15 +349,23 @@
   past: none,
   size: text-size,
   font: none,
+  leading: usual-leading,
   color: black,
   bold: false,
 ) = block(width: 100%, height: 100%, fill: fill, stroke: stroke, inset: text-inset, {
   // The bold of Fira Sans is very black in the size of a title: its semibold is enough.
   let heavy = if font != none and is-fira(font) { "semibold" } else { "bold" }
   set text(size: size, fill: color, weight: if bold { heavy } else { "regular" })
-  let body = in-font(font, paragraphs.join(parbreak()))
-  let body = if past == none { body } else { unwrapped(past, body) }
-  align(vertical, if shrink { shrunk(body) } else { body })
+  let make(closer) = {
+    let body = if font != none { in-font(font, leading: leading - closer, paragraphs.join(parbreak())) } else if closer == 0em { paragraphs.join(parbreak()) } else {
+      context {
+        set par(leading: par.leading - closer, spacing: par.spacing - closer)
+        paragraphs.join(parbreak())
+      }
+    }
+    if past == none { body } else { unwrapped(past, body) }
+  }
+  align(vertical, if shrink { shrunk(make) } else { make(0em) })
 })
 
 // ---------------------------------------------------------------------------------------

@@ -16,14 +16,16 @@
 //!
 //! Only the page of one slide is read: the slide shown.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::BlockId;
 use decker_slides::edit::Position;
 use decker_slides::{Element, ElementId, ElementKind, Part, Point, Size, Slide, SlideId, TextBody};
 
+use typst::layout::{Frame, FrameItem};
+
 use super::Typeset;
-use crate::geometry::{read_pages, Traces};
+use crate::geometry::{read_pages, Traces, ELEMENT_LABEL};
 use crate::{Caret, Geometry, Spot, TextGeometry};
 
 /// Where the letters of the elements of one slide are.
@@ -133,6 +135,32 @@ pub fn sizes_of_words(typeset: &Typeset, slide: &Slide) -> Vec<(ElementId, Size)
         Some((element.id, Size { width: all.right - all.left, height: all.bottom - all.top }))
     };
     slide.elements.iter().filter_map(sized).collect()
+}
+
+/// How much smaller the texts are that did not fit in a box that shrinks its text: 0.7 for one at 70 % of its size.
+/// Those that fit are not there.
+pub fn scales(typeset: &Typeset) -> BTreeMap<ElementId, f64> {
+    /// Looks in a frame; `element` is the box it is in, until its scale is found.
+    fn look(frame: &Frame, element: Option<ElementId>, found: &mut BTreeMap<ElementId, f64>) {
+        for (_, item) in frame.items() {
+            let FrameItem::Group(group) = item else { continue };
+            let label = group.label.map(|label| label.resolve());
+            let number = label.and_then(|label| label.as_str().strip_prefix(ELEMENT_LABEL)?.parse().ok());
+            let element = number.map(ElementId).or(element);
+            let scale = group.transform.sx.get();
+            match element {
+                Some(id)
+                    if group.transform.sx == group.transform.sy && group.transform.kx.is_zero() && scale < 0.999 =>
+                {
+                    found.entry(id).or_insert(scale);
+                }
+                _ => look(&group.frame, element, found),
+            }
+        }
+    }
+    let mut found = BTreeMap::new();
+    typeset.compiled.document.pages.iter().for_each(|page| look(&page.frame, None, &mut found));
+    found
 }
 
 /// Whether words of a size go past the box of their element: higher than it, or wider when they do not wrap and its

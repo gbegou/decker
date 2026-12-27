@@ -67,6 +67,7 @@
 //! | `markup.rs` | small pieces of XML, PowerPoint's units, relationships |
 //! | `package.rs` | the parts around the slides: presentation, types, properties |
 //! | `master.rs` | the slide master, the layouts and the theme part |
+//! | `shrunk.rs` | how much smaller the texts are that shrink to fit their box |
 //! | `slides.rs` | slides, their backgrounds and their notes |
 //! | `elements.rs` | elements: text boxes, shapes, formulas, groups and the rest |
 //! | `text.rs` | text bodies: paragraphs, runs, fields, formulas in the text |
@@ -94,6 +95,7 @@ pub(crate) mod markup;
 mod master;
 mod package;
 mod pictures;
+mod shrunk;
 mod slides;
 mod tables;
 mod text;
@@ -109,7 +111,7 @@ mod tests_elements;
 #[cfg(test)]
 mod tests_layouts;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
@@ -178,6 +180,10 @@ struct Writer<'a> {
     math_as_text: bool,
     /// Where the formula being written stands, when it is one displayed alone in its paragraph (`m:jc`).
     alone: Option<&'static str>,
+    /// How much smaller the texts that do not fit in their box are.
+    scales: BTreeMap<ElementId, f64>,
+    /// That of the element being written.
+    scale: Option<f64>,
     /// The elements whose sides hold connectors.
     held: Vec<ElementId>,
     /// Whether the words of the text being written say that they are not bold, against their placeholder.
@@ -297,12 +303,15 @@ pub fn write(
         fields: 0,
         math_as_text: false,
         alone: None,
+        scales: BTreeMap::new(),
+        scale: None,
         held: Vec::new(),
         not_bold: false,
         wrote_math: false,
         said: BTreeSet::new(),
         diagnostics,
     };
+    writer.scales = writer.scales_of_texts();
     let parts = writer.parts();
     let mut diagnostics = writer.diagnostics;
     diagnostics.extend(writer.cleaner.finish());
