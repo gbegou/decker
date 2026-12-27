@@ -183,3 +183,50 @@ A text may be exempted by name, with a reason, in `words/exceptions.ts`; an exem
 is not needed fails too. What a program cannot judge (is this the word of the trade? is
 the hint needed?) is for a reader: `npm run words:check -- --read` lists the hints and the
 messages.
+
+## 11. The manual's prose
+
+Asked by the owner on 27 December 2026: the manual is written for people and has to read
+as if a person wrote it. These rules cover `docs/manual/src` and any other text a user
+reads at length. Rules 1 to 10 still cover what the manual quotes from the interface.
+
+**No "the X of the Y" chains.** English has shorter ways to say it, and a page full of
+"of the" reads as machine-made. Use them:
+
+| Not | But |
+|---|---|
+| the properties of the selection | the selection's properties |
+| the versions of the document | the document's versions, or its versions |
+| the file of the picture | the picture file |
+| the window of the speaker | the speaker window |
+| the list of the credits | the credits list |
+| the words of a comment | a comment's text |
+| open the menu of the system | open the system menu |
+| the settings of git | git's settings |
+
+"Of" stays where English wants it: quantities and parts ("two of the slides", "the top of
+the page", "the end of the line"), and names that are said that way ("table of contents").
+One "of" in a sentence is rarely a problem; two in a row nearly always is.
+
+**Write the way you would explain it to a colleague at their desk.**
+
+- Say "you". Use contractions where they come naturally ("it doesn't", "you can't").
+- Start with what the reader wants to do, then say how. "To cite a paper, press F4", not
+  "The citation command is reached with F4".
+- Use the plain word: "use" not "make use of", "so" not "in order that", "can" not "is able
+  to", "about" not "regarding", "when" not "at the moment when".
+- Use the interface's own names, in bold, exactly as they appear: **Keep in folder**.
+- Prefer a verb to a noun built from one: "decker checks the file", not "a check of the
+  file is made".
+- One idea per sentence, most sentences short, but not all the same length.
+- An example beats a description. Show the file, the command, the result.
+- No filler openings ("It is worth noting that", "Note that", "In this section we"), no
+  summaries that repeat the section, no "simply" or "just" for things that may not be simple.
+- No sentence that only makes sense if you know how decker is built.
+
+**The same holds for messages a person reads in the program** (rule 8), for command-line
+help and for Python docstrings.
+
+A check can find the pattern but not judge the sentence: `node kit/check-docs.mjs` counts
+"the X of the Y" chains in the manual and fails when a page adds one that is not on its
+short list of accepted phrases. Whether a page sounds like a person is for a reader.
