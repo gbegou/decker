@@ -123,7 +123,7 @@ impl Document {
         }
     }
 
-    /// The document with what is printed as plain text (see [`Theorem::is_plain`]) made of paragraphs: what
+    /// The document with what is printed as plain text (see [`crate::Theorem::is_plain`]) made of paragraphs: what
     /// an export writes, so that none has to know of these blocks.
     #[must_use]
     pub fn with_plain_paragraphs(&self) -> Cow<'_, Document> {
