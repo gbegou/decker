@@ -88,7 +88,7 @@ impl Writer<'_> {
         let (mut words, mut found) = (BTreeSet::new(), Vec::new());
         for (row, text) in cells.filter_map(|row| Some((row, table.rows[row].get(column)?))) {
             // A title is never cut inside a word.
-            let is_title = row < usize::from(table.header_rows);
+            let is_title = row < table.header_rows;
             let least = |word: &str| if is_title { word.to_string() } else { cut_once(word) };
             for inline in text.inlines() {
                 match &inline.kind {

@@ -175,13 +175,7 @@ impl Writer<'_> {
             BlockKind::Styled(styled) => {
                 let text = body(self, &styled.text);
                 let whole = self.with_inside(text, inside);
-                let call = Call::new("decker.styled-block").arg(styled.style.as_str());
-                // With definitions of the document, a function of that name is the style.
-                let call = match self.options.definitions {
-                    Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
-                    None => call,
-                };
-                out.value(call.arg(whole));
+                out.value(self.styled_call(&styled.style).arg(whole));
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => {
@@ -200,6 +194,16 @@ impl Writer<'_> {
             BlockKind::Raw(raw) => out.pieces.push(Piece::Own(raw.typst.clone())),
         }
         out
+    }
+
+    /// The call that prints a block in a style of one's own, without its text.
+    fn styled_call(&self, style: &str) -> Call {
+        let call = Call::new("decker.styled-block").arg(style);
+        // With definitions of the document, a function of that name is the style.
+        match self.options.definitions {
+            Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
+            None => call,
+        }
     }
 
     /// The call that prints a list the document builds from itself; `None` when there

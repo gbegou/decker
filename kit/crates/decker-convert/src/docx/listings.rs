@@ -152,11 +152,7 @@ impl Writer<'_> {
                     Err(_) => plain_run("", &symbol_in(set, &notation.symbol, &language).typst),
                 };
                 let description = self.set_text(set, &language, text(&notation.description).trim());
-                let units = text(&notation.units);
-                let units = match units_formula(&units) {
-                    Some(formula) => self.inline_formula(&formula),
-                    None => self.set_text(set, &language, units.trim()),
-                };
+                let units = self.units(set, &language, &text(&notation.units));
                 rows.push_str(&format!(
                     "<w:tr>{}{}{}</w:tr>",
                     cell(&symbol, 1),
@@ -187,6 +183,14 @@ impl Writer<'_> {
 }
 
 impl Writer<'_> {
+    /// Units as runs: a Word formula when they have a power.
+    fn units(&mut self, set: &NotationSet, language: &str, units: &str) -> String {
+        match units_formula(units) {
+            Some(formula) => self.inline_formula(&formula),
+            None => self.set_text(set, language, units.trim()),
+        }
+    }
+
     /// A text of the notations as runs: its formulas as Word formulas, and the entries it names
     /// (`@{depth}`) as they print, a symbol or a short form.
     fn set_text(&mut self, set: &NotationSet, language: &str, text: &str) -> String {

@@ -129,6 +129,33 @@ as above on 24 December 2026 (mean of two or three turns; a load of 4 to 9). In 
 A PDF of 226 pages takes 380 to 570 ms (two runs) from the pages of the window (`budgets.rs`). It took 2.0 to 3.6 s when the whole
 was typeset again for it, and takes about 0.3 s from one source: what is left is giving each element its own name.
 
+### Long equations and the links from symbols
+
+An equation that may reach its number is measured, which takes a millisecond. Most are short: `at-most` in
+`decker.typ` counts their signs first, and only those that come near the number are measured. An equation that did not
+change is not measured again, since Typst keeps what a function gave for the same input.
+
+A document of 900 short equations, typeset whole by the program (a development build, processor time of three turns,
+27 December 2026): 1.7 to 2.1 s when each is measured, 1.5 s when their signs are counted, 1.3 to 1.4 s with no
+care of the number at all.
+
+While typing (medians of four turns of `formulas 100` and three of `thesis 300`, a load of 17 to 23, *shown / settled* in
+milliseconds). Tables with whole column headings are in the second version too:
+
+| Document (pages) | | Letter, middle | In a heading | Formula | Paragraph more |
+|---|---|---|---|---|---|
+| formulas (122) | each measured | 32 / 761 | 17 / 1249 | 35 / 2964 | 37 / 2874 |
+| | signs counted | 36 / 765 | 16 / 1167 | 32 / 2730 | 31 / 2921 |
+| thesis (226) | each measured | 52 / 888 | 22 / 3130 | 31 / 3125 | 43 / 3469 |
+| | signs counted | 56 / 980 | 34 / 3710 | 41 / 3380 | 54 / 3463 |
+
+The turns of one version differ by more than the two versions do: nothing is gained nor surely lost there. The
+processor time of all of `thesis 100` was 33 s (32 to 41) before and 36 s (33 to 42) after, that of `figures 100` the same.
+
+**The links from symbols** cost typing nothing but a mark at the first use of each symbol, since they are put in the PDF only. A thesis of
+63 pages and 135 symbols, with 1250 links to them, is made into a PDF in 4.5 s with them and 4.1 s without (six turns of a
+development build, processor time).
+
 ### Typst code tried first
 
 What it costs that the Typst code of a document [runs first in another process](architecture/own-code.md): the same documents
