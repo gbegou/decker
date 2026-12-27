@@ -1,86 +1,86 @@
 # Cross-references and citations
 
-Type **@** where you want to refer to something. A list opens with everything you can name: the
-equations, figures, tables and sections, your acronyms, and the entries of your bibliography.
+Type **@** where you want to refer to something. A list opens with everything you can point to: equations,
+figures, tables, sections, acronyms, and the entries in your bibliography.
 
 ![The list that opens after @](../images/write-complete.png)
 
-Type a few letters of the label or of the caption, or the number, to shorten the list: `@energy`, `@tank`, `@2`.
-Choose with **↑** and **↓**, and press **Enter**. decker
-writes "Equation (2)", "Figure 1", "[3]", and keeps the numbers right when things move.
+Keep typing to shorten the list: a few letters of the label or the caption, or the number, such as `@energy`, `@tank`
+or `@2`. Choose with **↑** and **↓**, and press **Enter**. decker writes "Equation (2)", "Figure 1" or "[3]", and
+corrects the numbers when things move.
 
 ## Labels
 
-decker refers to a thing by its label, a name that is never printed. You do not have to write one first: what
-has none is offered too, and gets a label when you choose it.
+Everything you refer to has a label: a name that never prints. You don't need to write one first. Things without a
+label are in the **@** list too, and decker gives them one when you choose them.
 
-To choose the name yourself, select the thing (or put the cursor in the heading) and write its **Label** in
-**Properties**. For an equation, press **Tab** in the formula to go there. The field shows in gray the label decker
-would give. Nothing is written until you type a label or refer to the thing.
+To pick the name yourself, select the figure, table or equation (or put the cursor in the heading) and fill in
+**Label** under **Properties**. From an equation's formula field, press **Tab** to get there. The gray text in the
+empty field is the label decker would use.
 
-| | The label decker gives | |
+| What you label | Where decker takes the label from | Example |
 |---|---|---|
-| **Section**, **figure**, **table**, **code**, **theorem** | from its title, caption or name | `fig:wave-tank` |
-| **Figure** without a caption | the name of its picture | `fig:map` |
-| **Equation** of one of your [notations](notations.md) | the name of the notation | `eq:energy` |
-| **Equation** of one symbol, as `E = m c^2` | the symbol | `eq:E` |
-| **Anything else** | from its section | `eq:method`, `eq:method-2` |
+| **Section**, **figure**, **table**, **code**, **theorem** | its title, caption or name | `fig:wave-tank` |
+| **Figure** without a caption | the picture's file name | `fig:map` |
+| **Equation** that defines one of your [notations](notations.md) | the notation's name | `eq:energy` |
+| **Equation** that defines a symbol, such as `E = m c^2` | the symbol | `eq:E` |
+| **Anything else** | its section | `eq:method`, `eq:method-2` |
 
-A label is made of letters, digits and `: . _ -`, and starts and ends with a letter or a digit. It cannot be the
-label of something else, a citation key or an acronym. The habit of LaTeX helps to find them: `eq:energy`,
-`fig:setup`, `tab:results`.
+Labels can contain letters, digits and `: . _ -`, and must start and end with a letter or a digit. Each one must be
+different from every other label, citation key and acronym. If you name them as LaTeX users do, they're easier to
+find: `eq:energy`, `fig:setup`, `tab:results`.
 
-**When you change a label**, every cross-reference to it follows, in captions, tables and notes too. One undo takes
-it all back. Raw Typst is not changed: if it uses the old label, **View, Problems** says where. A label that is
-used cannot be removed.
+**If you change a label**, decker updates every cross-reference to it, including those in captions, tables and
+notes. A single undo reverses it all. decker doesn't touch raw Typst, though: if it still uses the old label, **View,
+Problems** tells you where. You can't remove a label that's in use.
 
-Remarks, examples and proofs have no number, so there is nothing to refer to.
+You can't refer to remarks, examples and proofs, because they have no number.
 
-**To see all the labels**, choose **View, Show labels**. Each is written in the margin beside the thing it names, with the
-[index entries](writing.md#footnotes-contents-index) in italics. A click on one opens its field in **Properties**. They are on the screen only,
-never in a PDF or in print. A thing without a label shows nothing.
+**To see all your labels**, choose **View, Show labels**. Each one appears in the margin beside what it names, with
+[index entries](writing.md#footnotes-contents-index) in italics. Click one to edit it in **Properties**. They only show
+on the screen, never in a PDF or on paper.
 
 ![Labels in the margin](../images/write-labels.png)
 
-The labels are the same in the source (**View, Source**), and in the LaTeX, Typst and Markdown exports.
+You'll find the same labels in the source (**View, Source**) and in LaTeX, Typst and Markdown exports.
 
 ## Changing one
 
-Double-click a cross-reference or a citation to select it. The panel then offers:
+Double-click a cross-reference or a citation to select it. In the panel you can then:
 
-- for a **citation**: other entries to cite with it, and a place in the paper ("p. 12");
-- for a **cross-reference**: its form, for example the number alone.
+- for a **citation**, cite other entries with it, or point to a place in the paper ("p. 12");
+- for a **cross-reference**, change its format, for example to the number alone.
 
-Some numbered styles (APS, Nature, Elsevier) have no room for a place in the paper: decker prints it after the
-number, "[1] (p. 3)". Words before a citation go where the
-style puts them: "(see Smith, 2022)" in most, "see [1]" in that of the IEEE.
+Some numbered styles (APS, Nature, Elsevier) have no way to show a page. There, decker prints it after the
+number: "[1] (p. 3)". Words you add before a citation go where the style wants them: "(see Smith, 2022)" in most
+styles, "see [1]" in IEEE.
 
-## Numbers that wait
+## If numbering slows you down
 
-decker numbers sections, equations, figures and tables as you type, and you have nothing to do. In a document of
-some hundred pages, an equation added at the start then takes a second or two to change all the numbers after it. To
-do that only when you ask, choose **Edit, Number on demand**. The choice is kept in the document.
+decker renumbers sections, equations, figures and tables as you type. In a document with hundreds of pages, that
+can take a second or two when you add an equation near the start. If you'd rather choose when it happens, turn on
+**Edit, Number on demand**. The setting is saved with the document.
 
-- What has a number keeps it. What you add shows **•** in its place, and so does a cross-reference to it.
-- The status bar says **Numbers out of date** as long as some are.
-- **F9** brings them all up to date, and so does a click on those words.
-- An exported file always has the right numbers: the pages are updated first.
+- Existing numbers stay as they are. Anything new shows **•** instead of a number, and so do cross-references to it.
+- The status bar says **Numbers out of date** while some are waiting.
+- Press **F9**, or click that message, to update them all.
+- Exported files always have the right numbers: decker updates the pages first.
 
-The gain depends on the document:
+How much time you save depends on the document:
 
-- [With chapters](layout.md#changing-the-layout), an equation costs little more than a letter. The chapter you write
-  in stays right by itself, and the other chapters wait.
-- **Without chapters the gain is partial.** An equation takes about half the time it took, still more than a letter,
-  because all the pages after it are laid out again. A new citation takes as long as before.
+- [With chapters](layout.md#changing-the-layout), adding an equation is nearly as quick as typing a letter. decker keeps
+  the chapter you're writing up to date, and only the others wait.
+- **Without chapters, you only gain part of the time.** Adding an equation takes about half as long as before, because
+  decker still has to lay out all the pages after it.
+- Adding a citation takes as long as it did.
 
-Page numbers, footnotes and the numbers of cited works are always up to date.
+Page numbers, footnotes and citation numbers are always up to date.
 
-## When it leads nowhere
+## When a reference is missing
 
-When nothing has the name you type after **@**, the list says so: an entry must be in the
-[bibliography](bibliography.md) before it can be cited. Type a space to keep the text as it is, for example a
-user name.
+If the list doesn't find what you type after **@**, it says so. A paper must be in your [bibliography](bibliography.md)
+before you can cite it. If you didn't mean to refer to anything, as with a user name, type a space to keep the text
+as it is.
 
-A cross-reference to a label that does not exist, or a citation of an unknown entry, is marked in the text
-and listed in **View, Problems**. `decker check` lists them too, on
-[the command line](../command-line.md).
+If a cross-reference points to a label that no longer exists, or a citation to an entry you don't have, decker marks it
+in the text and lists it in **View, Problems**. On [the command line](../command-line.md), `decker check` lists them too.

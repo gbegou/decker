@@ -1,53 +1,54 @@
 # Notations and acronyms
 
-A **notation** is a symbol with a name. You write `amplitude` in a formula and *θ₀* is printed. If a
-referee asks for *A*, you change it in one place.
+A **notation** is a symbol with a name. You write `amplitude` in a formula and decker prints *θ₀*. If a
+referee asks for *A* instead, you change it in one place.
 
-An **acronym** prints in full the first time, and short after that.
+An **acronym** prints in full the first time you use it, and short after that.
 
-**View, Notations** opens the manager.
+You'll find both in the manager, under **View, Notations**.
 
 ![The notations manager](../images/write-notations.png)
 
 ## Adding one
 
-**New notation**, then:
+Click **New notation** and fill in:
 
 - **Type**: notation, acronym or abbreviation.
-- **Name**: what you will type. Letters only, without spaces.
-- **Typst symbol**: what is printed, written as [a formula](formulas.md). **LaTeX symbol** is used
-  when you export.
-- **Arguments**: for a notation such as a vector, `#1` stands for what is between the
-  brackets: with the symbol `bold(#1)`, `vect(u)` prints a bold *u*.
-- **Units**, **Meaning**: for the list of symbols.
+- **Name**: what you'll type in your formulas. Use at least two letters, with no digits or spaces. You can
+  put one prefix before a dot, as in `flow.speed`.
+- **Typst symbol**: what prints, written like [a formula](formulas.md). decker uses the **LaTeX symbol** when you
+  export to LaTeX.
+- **Arguments**: how many things the notation takes in parentheses. In the symbol, `#1` stands for the first one. For
+  a vector, write the symbol `bold(#1)`, and `vect(u)` prints a bold *u*.
+- **Units** and **Meaning**: what the list of symbols says about it.
 
 ## Using them
 
-In a formula, type the name. An acronym is put in the text by typing
-**@** and its name, or with **Insert** in the manager.
+In a formula, type the name. For an acronym, type **@** and its name in the text, or click **Insert** in the
+manager.
 
-**Insert, List of symbols** and **Insert, List of acronyms** print them all, with what they stand for.
+To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**.
 
-## Changing one
+## Renaming one
 
-**Rename** changes the name everywhere it is used, in the text and in formulas, with an
-index too: `period_0` becomes `T_0` when `period` becomes `T`.
+**Rename** changes the name everywhere, in your text and your formulas. It handles subscripts too: if you
+rename `period` to `swing`, `period_0` becomes `swing_0`.
 
 ## Several languages
 
-A thesis in French and a paper in English can share their notations. **Languages** adds a language; each
-notation then has a field for each: "Period" and "Période". The language of the document decides which is
-printed, and which the list shows. A text left empty takes that of the first language.
+Say you're writing a thesis in French and a paper in English, with the same notations. Click **Languages** to add a
+language, and each notation gets a field for each one: "Period" and "Période". decker prints the one that matches your
+document's language. If you leave a field empty, it uses the first language's text.
 
 ## From LaTeX
 
-**Import from LaTeX…** reads the `\newcommand` and the `\newacronym` of a preamble. Paste them, click
-**Read preamble**, tick what you want.
+If you already have a LaTeX preamble, click **Import from LaTeX…** and paste it in. **Read preamble** finds the
+`\newcommand` and `\newacronym` lines, and you tick the ones you want.
 
 ![Commands read from a LaTeX preamble](../images/write-notations-latex.png)
 
 ## Your library
 
-As for the bibliography, a library of notations can be shared by all your documents: **Library**, then
-choose a file. Notations you add from it are copied into the document. **Open library** shows it in
+As with the bibliography, you can keep one notation library for all your documents: click **Library** and choose a
+file. When you add a notation from it, decker copies it into the document. **Open library** opens it in
 [its own window](../library/notations.md).

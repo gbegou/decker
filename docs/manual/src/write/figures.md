@@ -2,73 +2,78 @@
 
 ## A figure
 
-**Insert, Figure…** asks for a picture (PNG, JPEG, SVG, PDF). It is copied into your document: you
-can move or delete the first file. You can also paste a picture.
+Choose **Insert, Figure…** and pick a picture (PNG, JPEG, SVG or PDF), or paste one. decker copies it into your
+document, so you can move or delete the original.
 
-The cursor is then in its **caption**, on the page, under the picture: type it. **Enter** goes on with the text.
+The cursor is now in the **caption** under the picture. Type it, then press **Enter** to carry on with your text.
 
-When a document begins with a figure, a table or an equation, **↑** from it makes a paragraph before it; **↓**
-from the last one makes a paragraph after it.
-
-A click on the picture selects the figure again and shows its panel.
+Click the picture whenever you want its panel back.
 
 ![A figure and its panel](../images/write-figure.png)
 
-- **Alt text** is read aloud to people who cannot see it. Many journals ask for it.
-- **Crop** cuts the edges.
-- **Add panel…** puts another picture beside it, as figure (a), (b)…
-- **Width** is in percent of the text.
-- **Landscape page** turns the page; **Span all columns** uses the full width in a layout of two
-  columns.
-- **Label** is the name to [refer to it](references.md).
+- **Alt text** describes the picture for people who can't see it; a screen reader reads it aloud. Many journals ask
+  for it.
+- **Crop** trims the edges.
+- **Add panel…** puts another picture beside this one, as figure (a), (b)…
+- **Width** is a percentage of the text width.
+- **Landscape page** turns the page sideways. **Span all columns** uses the full page width in a two-column layout.
+- **Label** is the name you use to [refer to the figure](references.md).
 
-### Caption and credit of a picture
+As in LaTeX, a figure may not land exactly where you put it: decker finds a good spot nearby when it lays out
+the pages.
 
-A picture has a caption and a credit of its own, wherever you use it and whether you print them or not:
+### Picture captions and credits
 
-- **Picture caption** starts the caption of each figure made of this picture. If you change it, the figures that
-  still have the same words follow. The words you write under a figure on the page are for that figure alone.
-- **Credit**, **License** and **Link** say whose the picture is: `Ana Le Gall, Ifremer`, `CC BY 4.0`.
-- **Show caption** and **Show credit** print them under this figure. The credit is small, at the right.
+You can store a caption and a credit with the picture itself. They stay with it wherever you use it, whether or not
+you print them:
 
-If the file of the picture says who made it, as many photos do, the panel shows it: **Fill from file** copies it in the
-fields that are empty. decker reads it on your computer and sends nothing.
+- **Picture caption** is the caption every figure with this picture starts from. If you change it, the figures that
+  still have the old wording change too. What you type under a figure on the page belongs to that figure only.
+- **Credit**, **License** and **Link** say who made the picture and how you may use it: `Ana Le Gall, Ifremer`,
+  `CC BY 4.0`.
+- **Show caption** and **Show credit** print them under this figure. The credit is small, on the right.
 
-**Insert, List of picture credits** makes the list of all the credits with the figures they are for, those that are
-not printed beside their picture too.
+Many photo files already say who took them. If yours does, the panel shows it, and **Fill from file** copies it into
+the empty fields. decker reads this on your computer and sends nothing.
 
-Where the figure lands on the page is decided when the pages are made, as in LaTeX: near the place
-where you put it.
+To print all the credits in one place, choose **Insert, List of picture credits**. The list says which figures each
+credit is for, and includes the ones you don't show under a figure.
 
 ## A table
 
-**Insert, Table** makes three columns and three rows. Type in the cells: **Tab** goes to the next one,
-and after the last cell makes a new row. **↓** from the last row goes to the caption.
+**Insert, Table** gives you three columns and three rows. Type in the cells and press **Tab** to move to the next one;
+in the last cell, Tab adds a row. Press **↓** in the last row to get to the caption.
 
 ![A table and its panel](../images/write-table.png)
 
-With the cursor in a cell, the panel sets how the **column** is aligned and its width, how many **header
-rows** there are, and merges the cell with its neighbor. The panel and the **Table** menu add and remove rows and
-columns.
+With the cursor in a cell, use the panel to align the **column**, set its width, choose how many **header
+rows** there are, or merge the cell with its neighbor. You can add and delete rows and columns there or in the
+**Table** menu.
 
-You can paste cells copied from a spreadsheet; the table grows if it must.
+You can also paste cells from a spreadsheet. The table grows if it needs to.
 
-A table shorter than half a page is never cut. A longer one goes on the next page, under its header rows again.
+decker keeps a table together if it's shorter than half a page. A longer one can continue on the next page, with its
+header rows repeated.
 
 ## A drawing
 
-**Insert, Drawing** opens a drawing area with the tools of decker Stage: boxes, arrows, text,
-formulas, pictures, charts.
+**Insert, Drawing** opens a drawing area with decker Stage's tools: boxes, arrows, text, formulas, pictures and
+charts.
 
 ![Making a drawing](../images/write-drawing.png)
 
-**Chart** puts a column chart in the drawing: type its numbers in the panel, or paste them from a spreadsheet, as
+**Chart** adds a column chart. Type the numbers in the panel or paste them from a spreadsheet, as you would
 [in decker Stage](../stage/elements.md#charts).
 
-Click **Done** to go back to the text. To change the drawing, double-click it, or select it and choose
+Click **Done** to go back to the text. To change the drawing later, double-click it, or select it and choose
 **Insert, Edit drawing**.
 
 ## Computer code
 
-**Insert, Code listing** makes a listing. Write the code in the panel, and the name of its language (`python`,
-`c`) to have it colored.
+Choose **Insert, Code listing** and type or paste your code in the panel. If you also give the language (`python`,
+`c`), decker colors the code.
+
+## Typing before or after a figure
+
+If your document starts with a figure, a table or an equation, press **↑** in it to add a paragraph above. If it
+ends with one, press **↓** to add a paragraph below.

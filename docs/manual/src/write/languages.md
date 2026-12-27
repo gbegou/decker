@@ -1,33 +1,36 @@
 # Languages and spelling
 
-## The language of the document
+## Setting the document language
 
-The status bar shows the language at the cursor. The language of the whole document is in **View,
-Document and layout**, **Language**. It decides where words are cut at the end of lines, the
-quotation marks, the words decker prints ("Figure", "Contents"), and the dictionary.
+Choose **View, Document and layout** and set the **Language**. decker uses it for hyphenation, quotation marks,
+spell checking and the words it adds itself, such as "Figure" and "Contents".
+
+The status bar always shows the language at the cursor.
 
 ## A passage in another language
 
-Select the words and click the language in the status bar, or choose **Format, Selection language…**. For a whole paragraph, **Paragraph language…**.
+Select the passage and click the language in the status bar, or choose **Format, Selection language…**. For a whole
+paragraph, choose **Paragraph language…**.
 
-![Choosing the language of a passage](../images/write-language.png)
+![Choosing a language for a passage](../images/write-language.png)
 
-**No spell check** is for what is no language: a sample of data, a list of names.
+Use **No spell check** for text that isn't in any language, such as a data sample or a list of names.
 
 ## Spelling
 
-Words that are not in the dictionary have a red line under them. Right-click one, or press **Shift+F10**
-with the cursor in it.
+Words that aren't in the dictionary have a red line under them. Right-click one to see suggestions, or press
+**Shift+F10** with the cursor in it.
 
 ![Suggestions for a word](../images/write-spelling.png)
 
-- **Ignore in document** is kept with the document, so your co-authors do not see it either.
-- **Add to dictionary** is for you, in all your documents.
+- **Ignore in document** saves the word with the document, so your co-authors won't see it marked either.
+- **Add to dictionary** adds it for you only, in all your documents.
 
-**F7** goes to the next one, **Shift+F7** to the one before. **Spelling: on** in the status bar switches
-the lines off and on.
+Press **F7** to go to the next marked word and **Shift+F7** for the previous one. To turn the red lines off or on,
+click **Spelling: on** in the status bar.
 
 ## Dictionaries
 
-English (American, British, Canadian, Australian) and French come with decker. For another language, decker uses the dictionaries
-installed on the computer, such as those of LibreOffice. `decker doctor` says which it found.
+decker comes with English (American, British, Canadian and Australian) and French. For other languages, it uses the
+dictionaries it finds on your computer, such as LibreOffice's. Run `decker doctor` in a terminal to see which
+ones it found.
