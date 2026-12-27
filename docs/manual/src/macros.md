@@ -1,16 +1,16 @@
 # Macros
 
-A macro is a small Python program that works on the open document: number the figures in another way, check that
-the values in the text are those of your results, make one slide for each picture of a folder. The **Macros**
-menu is in decker Write and decker Stage.
+A macro is a small Python program that works on the open document. You could use one to number figures your own way, to
+check that the values in your text match your results, or to make a slide for every picture in a folder. You'll find
+the **Macros** menu in decker Write and decker Stage.
 
-You need Python 3.10 or newer. decker finds it by itself and says in the **Macros panel** which one it uses; you
-can choose another there (for conda: its `python.exe`). Nothing has to be installed in it.
+You need Python 3.10 or newer, but no extra packages. decker looks for Python itself and shows which one it uses in the
+**Macros panel**. You can choose a different one there; for conda, pick its `python.exe`.
 
-## The first one
+## Your first macro
 
-**Macros, New macro…** asks for a name and a starting point: a commented starter, or an example. Then open the file
-in your editor: **Macros, Open macros folder**.
+1. Choose **Macros, New macro…**. Give it a name, and start from the commented starter or from an example.
+2. Choose **Macros, Open macros folder** and open the file in your editor. For example:
 
 ```python
 """List the headings
@@ -24,20 +24,22 @@ for heading in doc.headings():
     print(heading.text)
 ```
 
-The first line is its name in the menu, the lines after it explain it. Choose it in the **Macros** menu, or click **Run**.
-What it prints shows in the panel.
+3. Run it from the **Macros** menu, or click **Run** in the panel. Whatever it prints appears there.
+
+The first line is the name you'll see in the menu, and the lines below it explain what the macro does.
 
 ![A macro that ran](images/write-macros.png)
 
-One **Undo** takes back everything a macro did. If it fails, the document is as it was before, and the panel shows the
-line of the error. **Stop macro** stops one that takes too long.
+If you don't like the result, one **Undo** reverses everything the macro did. If the macro fails, decker leaves the document as
+it was and shows you which line caused the error. If it runs for too long, click **Stop macro**.
 
-What a macro can do is in [Python](python.md): `decker.current()` gives the same object as `decker.open()`.
+[Python](python.md) shows what you can do in a macro. The only difference is that you start with `decker.current()` instead
+of `decker.open()`.
 
-## Where they are kept
+## Where macros are kept
 
-- **For you**: in the macros folder of your settings.
-- **With this document**: in its folder `macros`, so your co-authors have it too.
+- **For you**: in the `macros` folder inside your [settings folder](files.md#your-settings).
+- **With this document**: in the document's own `macros` folder, so your co-authors get them too.
 
-A macro can do anything you can do on your computer. When a document that is not yours comes with macros, decker
-asks before it runs one. Read it first.
+A macro can do anything you can do on your computer. If somebody else's document comes with macros, decker asks before it
+runs one. Read it before you say yes.

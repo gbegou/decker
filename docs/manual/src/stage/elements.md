@@ -31,7 +31,7 @@ and settings for that type of element.
 
 ### Colors and gradients
 
-The colors offered first are [your theme's](layouts.md#the-colors-of-the-theme). **Transparency** goes up to 100 %,
+The colors offered first are [your theme's](layouts.md#theme-colors). **Transparency** goes up to 100 %,
 where the color disappears altogether. Pictures have it too.
 
 For a gradient, check **Gradient** and choose a second color:
