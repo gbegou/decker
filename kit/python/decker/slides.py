@@ -1,8 +1,8 @@
-"""Slides and what is on them, for scripts and macros.
+"""Slides and their elements, for scripts and macros.
 
-A :class:`Slide` and an :class:`Element` are handles on what the program has: they hold an
-identity, and read the presentation as it is *now* each time they are asked. Changing one
-queues one command, as the mouse does in decker Stage (see :class:`decker.Presentation`).
+A :class:`Slide` or an :class:`Element` is a handle, not a copy: each time you read from it, you get the
+presentation as it is *now*. When you change one, you make an edit, as you would with the mouse in decker
+Stage (see :class:`decker.Presentation`).
 """
 
 from __future__ import annotations
@@ -31,12 +31,12 @@ _CREDIT_PLACES = {"under": "Under", "corner": "Corner", "footer": "Footer", None
 
 
 class ElementGone(DeckerError):
-    """The slide or element was removed (or never was in this presentation)."""
+    """The slide or element has been removed, or was never in this presentation."""
 
 
 @dataclass(frozen=True)
 class Rect:
-    """Where an element stands on its slide, in points: from the left and the top."""
+    """An element's position and size on its slide, in points from the left and the top."""
 
     x: float
     y: float
@@ -62,13 +62,13 @@ class Element:
 
     @property
     def kind(self) -> str:
-        """What it is: ``"text"``, ``"picture"``, ``"video"``, ``"shape"``, ``"table"``,
-        ``"formula"``, ``"typst"``, ``"outline"`` or ``"group"``."""
+        """The element type: ``"text"``, ``"picture"``, ``"video"``, ``"shape"``, ``"table"``, ``"formula"``,
+        ``"typst"``, ``"outline"`` or ``"group"``."""
         return str(self._data()["kind"]["type"]).lower()
 
     @property
     def name(self) -> str:
-        """The name the person gave it (empty for none). Settable."""
+        """The name you gave it, or an empty text. You can set it."""
         return str(self._data()["attrs"]["name"])
 
     @name.setter
@@ -79,16 +79,15 @@ class Element:
 
     @property
     def placeholder(self) -> str | None:
-        """The placeholder of the slide's layout this box fills (``"title"``, ``"body"``…),
-        ``None`` for a box of its own or another kind."""
+        """Which of the layout's placeholders this box fills (``"title"``, ``"body"``…), or ``None`` if it doesn't
+        fill one."""
         kind = self._data()["kind"]
         found = kind["value"].get("placeholder") if kind["type"] == "Text" else None
         return None if found is None else str(found)
 
     @property
     def source(self) -> str:
-        """The file of a picture or a video, as the presentation names it
-        (``figures/decay.svg``)."""
+        """The picture or video file, with the path the presentation uses (``figures/decay.svg``)."""
         kind = self._data()["kind"]
         if kind["type"] == "Picture":
             return str(kind["value"]["picture"]["source"])
@@ -98,7 +97,7 @@ class Element:
 
     @property
     def rect(self) -> Rect:
-        """Where it stands. Settable (a ``Rect``)."""
+        """The element's position and size. You can set it, with a ``Rect``."""
         found = self._data()["attrs"]["rect"]
         return Rect(found["x"], found["y"], found["width"], found["height"])
 
@@ -110,8 +109,8 @@ class Element:
 
     @property
     def text(self) -> str:
-        """The words of a text box, a shape or a formula (its source), a paragraph to a line.
-        Settable for a text box (a line to a paragraph) and for a formula."""
+        """The text in a text box or a shape, one line per paragraph, or a formula's source. You can set it for
+        text boxes and formulas."""
         kind = self._data()["kind"]
         value = kind["value"]
         if kind["type"] in ("Text", "Shape"):
@@ -137,8 +136,8 @@ class Element:
 
     @property
     def alt(self) -> str:
-        """What a picture shows, or what a formula says, for people who do not see it. Settable. A
-        formula without any has the words decker makes from it in a PDF."""
+        """The alt text for a picture or a formula, for people who can't see it. You can set it. If a formula has
+        none, decker writes the words itself in a PDF."""
         return str(self._described(self._data()["kind"])["alt"])
 
     @alt.setter
@@ -158,16 +157,16 @@ class Element:
 
     @property
     def picture(self) -> Picture:
-        """What is known of the picture of a picture element wherever it is used: its caption,
-        its credit (see :class:`decker.Picture`)."""
+        """The caption and credit stored with this element's picture, wherever you use it (see
+        :class:`decker.Picture`)."""
         if self.kind != "picture":
             raise TypeError(f"A {self.kind} has no picture.")
         return self._presentation.picture(self.source)
 
     @property
     def credit_place(self) -> str | None:
-        """Where the credit of a picture is printed: ``"under"`` it, in the ``"corner"`` of the
-        slide, in its ``"footer"``, or ``None`` for nowhere. Settable."""
+        """Where the picture credit is printed: ``"under"`` the picture, in the slide's ``"corner"``, in its
+        ``"footer"``, or ``None`` for nowhere. You can set it."""
         place = self._described(self._data()["kind"]).get("credit", "Hidden")
         return None if place == "Hidden" else str(place).lower()
 
@@ -182,20 +181,20 @@ class Element:
         self._act({"type": "ChangeElement", "value": kind})
 
     def remove(self) -> None:
-        """Takes the element off its slide."""
+        """Removes the element from its slide."""
         self._act({"type": "Delete"})
 
     # --- builds ----------------------------------------------------------------------
 
     @property
     def steps(self) -> list[dict[str, Any]]:
-        """Its builds, as the program holds them: ``at`` (the click), ``changes``,
-        ``duration``, ``delay``, ``easing``, ``trigger``, ``order``. Read only; use
-        :meth:`appear`, :meth:`disappear`, :meth:`move_to`, :meth:`color_at`."""
+        """The element's builds, as dicts with ``at`` (the click), ``changes``, ``duration``, ``delay``, ``easing``,
+        ``trigger`` and ``order``. Read only: to add builds, use :meth:`appear`, :meth:`disappear`,
+        :meth:`move_to` and :meth:`color_at`."""
         return copy.deepcopy(self._data()["attrs"]["steps"])  # type: ignore[no-any-return]
 
     def appear(self, at: int, seconds: float = 0.3, after: bool = False, easing: str = "ease") -> None:
-        """Hidden as the slide comes in, it fades in at click ``at`` (from 1)."""
+        """Hides the element at first and fades it in at click ``at`` (from 1)."""
         if not isinstance(at, int) or at < 1:
             raise ValueError(f"{at!r} is not a click. Use 1, 2…")
         show = _builds.step(at, seconds, after, easing, opacity=1.0)
@@ -205,7 +204,7 @@ class Element:
             self._act({"type": "AddStep", "value": show})
 
     def disappear(self, at: int, seconds: float = 0.3, after: bool = False, easing: str = "ease") -> None:
-        """Fades out at click ``at``."""
+        """Fades the element out at click ``at``."""
         self._add_step(_builds.step(at, seconds, after, easing, opacity=0.0))
 
     def move_to(
@@ -220,8 +219,8 @@ class Element:
         after: bool = False,
         easing: str = "ease",
     ) -> None:
-        """Goes, at click ``at``, to a place (what is not given stays as it is then) and,
-        with ``rotation``, to an angle in degrees."""
+        """Moves the element at click ``at``. Anything you leave out stays as it is. ``rotation`` also turns it to
+        that angle, in degrees."""
         if (x, y, width, height, rotation) == (None, None, None, None, None):
             raise ValueError("Give at least one of x, y, width, height or rotation.")
         now = self.rect
@@ -243,11 +242,11 @@ class Element:
         back_at: int | None = None,
         seconds: float = 0.3,
     ) -> None:
-        """Its text (or, with ``fill``, its fill) takes a color at click ``at``, the emphasis
-        of a slide; with ``back_at``, it takes its own color back at that later click.
+        """Changes the text color at click ``at``, to emphasize something. Pass ``fill`` to change the fill instead,
+        and ``back_at`` to return to the original color at a later click.
 
-        ``color`` is ``"#d03030"``, ``(208, 48, 48)``, or a color of the theme by its name:
-        ``"accent"``, ``"quiet"``, ``"text"``, ``"background"``, ``"color1"`` to ``"color5"``."""
+        ``color`` is ``"#d03030"``, ``(208, 48, 48)``, or a theme color by name: ``"accent"``, ``"quiet"``,
+        ``"text"``, ``"background"``, or ``"color1"`` to ``"color5"``."""
         made = _builds.color(color)
         if back_at is not None and back_at <= at:
             raise ValueError("The click where the color ends must come after the click where it starts.")
@@ -260,15 +259,17 @@ class Element:
 
     @property
     def revealed(self) -> dict[str, Any] | None:
-        """How it comes part by part, as the program holds it (``by``, ``from``); ``None``
-        when it comes whole. Read only; use :meth:`reveal`."""
+        """How the element appears part by part, as a dict with ``by`` and ``from``, or ``None`` if it appears all at
+        once. Read only: use :meth:`reveal` to change it."""
         return copy.deepcopy(self._data()["attrs"]["reveal"])  # type: ignore[no-any-return]
 
     def reveal(self, by: str | None, start: int = 1, steps: int | None = None) -> None:
-        """Comes part by part, one part a click, the first at click ``start`` (0: there when
-        the slide comes in): a text by ``"paragraphs"``, a table by ``"rows"`` or
-        ``"columns"``, a Typst figure by ``"steps"`` (how many: ``steps``; its markup reads
-        the step it is at in the variable ``step``). ``None`` makes it come whole."""
+        """Shows the element part by part, one part per click, starting at click ``start``. With 0, the first part is
+        there from the beginning.
+
+        Text appears by ``"paragraphs"``, tables by ``"rows"`` or ``"columns"``, and Typst figures by ``"steps"``.
+        For those, say how many ``steps`` there are; the Typst code finds the current one in the variable
+        ``step``. ``None`` shows everything at once again."""
         if by is None:
             self._act({"type": "SetReveal", "value": None})
             return
@@ -302,7 +303,7 @@ class Element:
 
 
 class Slide:
-    """A slide of the presentation."""
+    """A slide in the presentation."""
 
     def __init__(self, presentation: Presentation, slide: int) -> None:
         self._presentation = presentation
@@ -317,12 +318,12 @@ class Slide:
 
     @property
     def index(self) -> int:
-        """Its rank among the slides, from 0."""
+        """The slide's position, counting from 0."""
         return self._presentation._slide_ids().index(self.id)
 
     @property
     def name(self) -> str:
-        """The name the person gave it (empty for none). Settable."""
+        """The name you gave it, or an empty text. You can set it."""
         return str(self._data()["attrs"]["name"])
 
     @name.setter
@@ -331,7 +332,7 @@ class Slide:
 
     @property
     def title(self) -> str:
-        """Its name when it has one, else the words of its title box, else ``""``."""
+        """The slide's name if it has one, otherwise the text in its title box, or ``""``."""
         if self.name:
             return self.name
         for element in self.elements:
@@ -341,8 +342,9 @@ class Slide:
 
     @property
     def layout(self) -> str | None:
-        """The layout it uses. Settable (a name from ``presentation.layouts``): its boxes go to
-        their new places, except those that were moved; the layout it has, set again, puts them all back."""
+        """The slide's layout. You can set it to any name in ``presentation.layouts``. Its boxes then move to where the
+        new layout wants them, except any you've moved yourself. Setting the same layout again puts them all
+        back."""
         found = self._data()["attrs"]["layout"]
         return None if found is None else str(found)
 
@@ -352,7 +354,7 @@ class Slide:
 
     @property
     def section(self) -> str | None:
-        """The section the slide starts, or ``None``. Settable."""
+        """The section that starts at this slide, or ``None``. You can set it."""
         found = self._data()["attrs"]["section"]
         return None if found is None else str(found)
 
@@ -362,8 +364,7 @@ class Slide:
 
     @property
     def visibility(self) -> str:
-        """Where it is shown: ``"everywhere"``, ``"talk"``, ``"handout"`` or ``"draft"``.
-        Settable."""
+        """Where the slide is shown: ``"everywhere"``, ``"talk"``, ``"handout"`` or ``"draft"``. You can set it."""
         return _VISIBILITY_BACK[self._data()["attrs"]["visibility"]]
 
     @visibility.setter
@@ -374,7 +375,7 @@ class Slide:
 
     @property
     def notes(self) -> str:
-        """The speaker's notes, as plain words. Settable."""
+        """The speaker notes, as plain text. You can set them."""
         return plain(self._data()["notes"])
 
     @notes.setter
@@ -383,12 +384,12 @@ class Slide:
 
     @property
     def elements(self) -> list[Element]:
-        """What is on the slide, the first at the back."""
+        """Everything on the slide, from back to front."""
         return [Element(self._presentation, self.id, found["id"]) for found in self._data()["elements"]]
 
     def placeholder(self, name: str) -> Element:
-        """The text box that fills a placeholder of the slide's layout (``"title"``,
-        ``"body"``…). Raises ``KeyError`` with the placeholders there are when none does."""
+        """The text box that fills one of the layout's placeholders (``"title"``, ``"body"``…). Raises ``KeyError``,
+        with the names you can use, if there isn't one."""
         known = []
         for element in self.elements:
             if element.placeholder == name:
@@ -400,7 +401,7 @@ class Slide:
     # --- editing ---------------------------------------------------------------------
 
     def add_text(self, words: str, x: float = 72, y: float = 72, width: float = 400, height: float = 60) -> Element:
-        """Puts a box of text on the slide (a paragraph to a line of ``words``)."""
+        """Adds a text box. Each line in ``words`` becomes a paragraph."""
         made = self._insert({"type": "Text"}, Rect(x, y, width, height))
         made.text = words
         return made
@@ -414,10 +415,9 @@ class Slide:
         width: float | None = None,
         height: float | None = None,
     ) -> Element:
-        """Puts a picture on the slide: a file (copied into the presentation's folder unless
-        it is there), or bytes with a ``name`` that ends as a picture does (``"decay.svg"``;
-        a picture of that name is replaced). It is placed where the program puts a new
-        picture, unless a place is given."""
+        """Adds a picture: a file, or bytes with a ``name`` that has the right ending (``"decay.svg"``). decker
+        copies a file into the presentation's folder unless it's already there, and replaces a picture that has
+        the same name as your bytes. If you don't give a position, decker chooses one."""
         if isinstance(picture, (bytes, bytearray)):
             if not name or "." not in name:
                 raise ValueError("Give the picture a file name with an extension, such as 'decay.svg'.")
@@ -430,18 +430,17 @@ class Slide:
         return self._insert({"type": "Picture", "value": {"source": source}}, where)
 
     def add_formula(self, source: str, x: float = 72, y: float = 72, width: float = 300, height: float = 80) -> Element:
-        """Puts a formula (Typst math: ``"E = m c^2"``) on the slide."""
+        """Adds a formula in Typst math: ``"E = m c^2"``."""
         return self._insert({"type": "Formula", "value": {"source": source}}, Rect(x, y, width, height))
 
     def add_math(self, source: str, x: float = 72, y: float = 72, width: float = 300, height: float = 80) -> Element:
-        """The same as :meth:`add_formula`: a formula in Typst math."""
+        """The same as :meth:`add_formula`."""
         return self.add_formula(source, x, y, width, height)
 
     def add_shape(self, kind: str, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts a shape on the slide: ``"rectangle"``, ``"ellipse"``, ``"line"``, ``"arrow"``,
-        or a ready-made outline (``"triangle"``, ``"diamond"``, ``"pentagon"``, ``"hexagon"``,
-        ``"star"``, ``"callout"``, ``"block arrow"``). Placed where Stage puts one unless
-        a place is given."""
+        """Adds a shape: ``"rectangle"``, ``"ellipse"``, ``"line"``, ``"arrow"``, ``"triangle"``, ``"diamond"``,
+        ``"pentagon"``, ``"hexagon"``, ``"star"``, ``"callout"`` or ``"block arrow"``. If you don't give a position,
+        decker chooses one."""
         return self._insert(_builds.shape_kind(kind), _place(x, y, width, height))
 
     def add_image(self, picture: str | os.PathLike[str] | bytes, name: str | None = None, **place: float) -> Element:
@@ -449,8 +448,8 @@ class Slide:
         return self.add_picture(picture, name, **place)
 
     def add_video(self, video: str | os.PathLike[str], x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts a video (or an animated GIF) on the slide, copied into the presentation's
-        folder unless it is there. It plays when the slide is shown, in decker Talk."""
+        """Adds a video or an animated GIF. decker copies it into the presentation's folder unless it's already there.
+        In decker Talk, it plays when the slide appears."""
         path = Path(video)
         if not path.is_file():
             raise FileNotFoundError(f"Could not find the video {path}.")
@@ -458,14 +457,13 @@ class Slide:
         return self._insert({"type": "Video", "value": {"source": source}}, _place(x, y, width, height))
 
     def add_figure(self, source: str, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts Typst markup on the slide, as Insert › Typst drawing does: a CeTZ drawing, a
-        plot of cetz-plot, any figure. Its markup can read ``step``, the click shown, and
-        the colors of the theme: ``theme.accent``."""
+        """Adds Typst code, like Insert › Typst drawing: a CeTZ drawing, a cetz-plot plot or any other figure. The
+        code can use ``step``, the current click, and the theme colors, such as ``theme.accent``."""
         return self._insert({"type": "Typst", "value": {"source": source}}, _place(x, y, width, height))
 
     def add_table(self, rows: list[list[str]], header: bool = True, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts a table of texts on the slide: a list of rows, each of as many cells; the
-        first row is a header unless ``header`` is false."""
+        """Adds a table from a list of rows, which must all have the same number of cells. The first row is a header
+        unless you pass ``header=False``."""
         count, columns = _builds.check_rows(rows)
         with self._presentation.step("Table"):
             made = self._insert({"type": "Table", "value": {"rows": count, "columns": columns}}, _place(x, y, width, height))
@@ -473,25 +471,25 @@ class Slide:
         return made
 
     def add_outline(self, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts the outline of the presentation (its sections, the current one marked) on the slide."""
+        """Adds the presentation outline: its sections, with the current one highlighted."""
         return self._insert({"type": "Outline"}, _place(x, y, width, height))
 
     def add_references(self, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
-        """Puts the list of the entries cited in the presentation on the slide."""
+        """Adds a list of all the entries cited in the presentation."""
         return self._insert({"type": "References"}, _place(x, y, width, height))
 
     def duplicate(self) -> Slide:
-        """Copies the slide; the copy follows it. Gives the copy."""
+        """Copies the slide and puts the copy right after it. Returns the copy."""
         before = self._presentation._slide_ids()
         self._act({"type": "Duplicate"})
         return self._presentation._new_slide(before)
 
     def move(self, to: int) -> None:
-        """Moves the slide to a rank (from 0; past the end puts it last)."""
+        """Moves the slide to this position, counting from 0. Any number past the end puts it last."""
         self._act({"type": "MoveSlides", "value": {"to": to}})
 
     def remove(self) -> None:
-        """Takes the slide away. A presentation keeps one slide at least."""
+        """Deletes the slide. A presentation always keeps at least one."""
         self._act({"type": "Delete"})
 
     def _insert(self, what: dict[str, Any], where: Rect | None) -> Element:
@@ -526,5 +524,5 @@ def _place(x: float | None, y: float | None, width: float | None, height: float 
 
 
 def picture_bytes(data: bytes) -> str:
-    """Bytes as the base64 the program takes pictures in."""
+    """Bytes as base64, the form in which the program takes pictures."""
     return base64.b64encode(data).decode("ascii")

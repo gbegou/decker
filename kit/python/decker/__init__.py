@@ -6,9 +6,9 @@
 ...     doc.save()
 ...     doc.export_pdf("report.pdf")
 
-The package is a client of the ``decker`` program, which does the work: a script's change is
-checked, typeset and undone by the same code as a person's in decker Write. The program
-must be installed (see ``DECKER_BIN`` in :func:`decker._transport.find_program`).
+You need the ``decker`` program installed, because it does the work: your changes are checked,
+typeset and undone exactly as if you'd made them in decker Write. To tell the package where the
+program is, set ``DECKER_BIN`` (see :func:`decker._transport.find_program`).
 """
 
 from __future__ import annotations
@@ -63,23 +63,25 @@ __all__ = [
 def open(  # noqa: A001
     path: str | os.PathLike[str], author: str | None = None, recover: bool = False, *, chapter: str | None = None
 ) -> Document | Presentation:
-    """Opens a document (or presentation), kept as one file or as a folder.
+    """Opens a document or a presentation.
 
-    ``path`` is the ``.dkw`` file of a document (``.dks`` for a presentation), or the
-    folder, or the file in it (``document.md``, ``presentation.toml``). A file is unpacked
-    while it is open, and ``save()`` packs it again, the versions with it. What is open in
-    an app is refused (:class:`Refused`) rather than opened twice, a folder too.
-    ``author`` signs tracked changes and comments (default: the person logged in, or
-    ``DECKER_AUTHOR``). A recovery copy left by an earlier run that did not save is
-    dropped, unless ``recover=True`` takes it as the document.
+    ``path`` can be a ``.dkw`` or ``.dks`` file, a folder, or the ``document.md`` or
+    ``presentation.toml`` inside it. If the document is already open in an app, decker raises
+    :class:`Refused` instead of opening it twice.
 
-    ``chapter`` opens one chapter alone, which is quicker in a thesis: by its file
-    (``"chapters/tank.md"``), the name of that file (``"tank"``) or the label of its heading. The
-    chapter has the numbers of the whole, and ``save()`` writes its file only. The path of that file
-    does the same.
+    ``author`` signs your tracked changes and comments. By default it's ``DECKER_AUTHOR``, or your
+    login name.
 
-    Raises :class:`ProgramNotFound` when the ``decker`` program cannot be found, and
-    :class:`Refused` when the path holds nothing decker can open.
+    If an earlier run ended without saving, there may be a recovery copy. decker drops it, unless you
+    pass ``recover=True`` to carry on from it.
+
+    ``chapter`` opens a single chapter, which is faster in a thesis. Name it by its file
+    (``"chapters/tank.md"``), by the file name alone (``"tank"``) or by its heading's label. Giving the
+    chapter file as ``path`` does the same. The chapter keeps the numbers it has in the thesis, and
+    ``save()`` only writes that chapter's file.
+
+    Raises :class:`ProgramNotFound` if it can't find the ``decker`` program, and :class:`Refused` if
+    there is nothing at ``path`` that decker can open.
     """
     host = shared.acquire()
     try:
@@ -115,10 +117,10 @@ def _same_place(one: Path, other: Path) -> bool:
 
 
 def create(path: str | os.PathLike[str], title: str = "", author: str | None = None) -> Document:
-    """Makes a new document and opens it: a ``.dkw`` file when ``path`` ends so, otherwise a
-    folder (made if it is not there).
+    """Makes a new document and opens it. If ``path`` ends in ``.dkw`` you get a file, otherwise a
+    folder, which is created if needed.
 
-    Raises :class:`Refused` when the file or the folder already holds a document.
+    Raises :class:`Refused` if there is already a document there.
     """
     host = shared.acquire()
     try:
@@ -137,9 +139,9 @@ def create_presentation(
     author: str | None = None,
     layouts: str | os.PathLike[str] | None = None,
 ) -> Presentation:
-    """Makes a new presentation and opens it: a ``.dks`` file when ``path`` ends so, otherwise a
-    folder (made if it is not there). ``theme`` is the name of its theme. With
-    ``layouts``, a file of layouts (``.dkl``) or another presentation, it has theirs instead."""
+    """Makes a new presentation and opens it. If ``path`` ends in ``.dks`` you get a file, otherwise a
+    folder, which is created if needed. ``theme`` is a theme name. To start from existing layouts
+    instead, give ``layouts`` a ``.dkl`` file or another presentation."""
     host = shared.acquire()
     try:
         value = {"path": str(Path(path).resolve()), "title": title}
@@ -155,10 +157,10 @@ def create_presentation(
 
 
 def import_file(source: str | os.PathLike[str], folder: str | os.PathLike[str]) -> list[Diagnostic]:
-    """Reads a LaTeX, Markdown, Typst or Word file as a decker document (a PowerPoint
-    file as a presentation) in a new ``.dkw`` file (``.dks``), or a new folder when the
-    place has no such ending. Gives what was not understood, and what was done instead;
-    open the result with :func:`open`."""
+    """Imports a LaTeX, Markdown, Typst or Word file as a decker document, or a PowerPoint file as a
+    presentation. If the target ends in ``.dkw`` or ``.dks`` you get a file, otherwise a new folder.
+    Returns what decker couldn't import and what it did instead. To work on the result, open it with
+    :func:`open`."""
     host = shared.acquire()
     try:
         reply = host.call({"type": "Import", "value": {"source": str(Path(source).resolve()), "path": str(Path(folder).resolve())}})
@@ -168,12 +170,12 @@ def import_file(source: str | os.PathLike[str], folder: str | os.PathLike[str]) 
 
 
 def current() -> Document | Presentation:
-    """The document or presentation a macro was started on: the one open in the window of
-    decker Write or decker Stage, with what is selected in it (``.selection``).
+    """The document or presentation your macro runs on: the one open in decker Write or decker Stage.
+    What the person has selected is in ``.selection``.
 
-    What the macro changes shows in the window as it goes, is one step of Undo, and is taken
-    back if the macro raises an error or is stopped. Outside a macro it raises
-    ``RuntimeError`` (use :func:`open`, or run the script with ``python -m decker run``).
+    Your changes show in the window as the macro makes them. They count as one step of undo, and
+    decker reverses them if the macro fails or is stopped. Outside a macro, this raises
+    ``RuntimeError``: use :func:`open`, or run the script with ``python -m decker run``.
     """
     from ._attach import attach
 

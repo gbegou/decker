@@ -1,12 +1,10 @@
-"""Figures from matplotlib that fit the document.
+"""matplotlib figures that fit your document.
 
-A picture drawn at some size and then shrunk to fit a page prints its labels smaller than
-the text around it. :func:`figure` makes a matplotlib figure that is as wide as the
-document's text (or a share of it) and draws in the document's font at the document's size,
-so that nothing is scaled when printed and the labels match the words.
+If you draw a figure at one size and shrink it to fit the page, its labels end up smaller than the text
+around it. :func:`figure` avoids that: it makes a matplotlib figure as wide as your text, or a fraction of it,
+using the document's font at its real size.
 
-matplotlib is needed only here, and is imported only when a function of this module is
-called: ``pip install decker-kit[plot]``.
+You need matplotlib for this module only: ``pip install decker-kit[plot]``.
 
 >>> fig, ax = plot.figure(doc, width=0.8, aspect=0.6)       # doctest: +SKIP
 >>> ax.plot(t, y)                                          # doctest: +SKIP
@@ -26,15 +24,15 @@ _POINTS = 72.0
 
 
 def figure(document: Document, width: float = 1.0, aspect: float = 0.62, column: bool = False) -> tuple[Any, Any]:
-    """A matplotlib figure and its axes, sized for a document.
+    """Makes a matplotlib figure and its axes, sized for a document.
 
-    ``width`` is the share of the text width the figure will print at (``0.8`` is 80 %);
-    ``aspect`` is height over width; ``column=True`` takes the width of one column of a
-    document in columns instead of the whole text. The figure draws in the document's font
-    (when matplotlib has it) at the document's text size, and keeps text as text in the SVG.
+    ``width`` is how wide the figure prints, as a fraction of the text width (``0.8`` is 80 %). ``aspect`` is
+    height divided by width. In a document with several columns, ``column=True`` measures against one column
+    instead of the whole text. The figure uses the document's font, if matplotlib has it, at the document's text
+    size, and its labels stay text in the SVG.
 
-    Give the figure to :meth:`decker.blocks.Figure.set_picture` or
-    :meth:`decker.Document.append_figure`: they set the figure's width to the same share.
+    Pass the figure to :meth:`decker.blocks.Figure.set_picture` or :meth:`decker.Document.append_figure`. They
+    give it the same width in the document.
     """
     try:
         from matplotlib.figure import Figure
@@ -80,7 +78,7 @@ def _installed(fonts: list[str]) -> list[str]:
 
 
 def svg_of(fig: Any) -> bytes:
-    """A matplotlib figure as SVG bytes, with the settings :func:`figure` kept for it."""
+    """A matplotlib figure as SVG bytes, with the settings that :func:`figure` stored for it."""
     import matplotlib
 
     buffer = io.BytesIO()

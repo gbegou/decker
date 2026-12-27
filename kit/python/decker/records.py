@@ -1,4 +1,4 @@
-"""What a document says about itself when a script asks: small records, only to be read."""
+"""Small read-only records that tell a script about a document."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class Diagnostic:
-    """One thing the program has to say about the document: a missing picture, a label
-    nothing refers to, a block Typst refused."""
+    """A problem decker found in the document: a missing picture, a cross-reference that points to nothing, a
+    block Typst refused."""
 
     severity: str
     """``"error"``, ``"warning"`` or ``"note"``."""
@@ -30,7 +30,7 @@ class Diagnostic:
 
     @staticmethod
     def of(wire: dict[str, Any]) -> Diagnostic:
-        """The diagnostic of the wire's record."""
+        """Makes a diagnostic from the program's record."""
         place = wire["place"]
         block = place.get("value") if place["type"] == "Block" else None
         if place["type"] == "Text":
@@ -40,8 +40,8 @@ class Diagnostic:
 
 @dataclass(frozen=True)
 class Chapter:
-    """A chapter of a document: a heading of level 1 and what follows it, up to the next one. The lists
-    that close the document (its bibliography, its index) are in none."""
+    """A chapter: a level 1 heading and everything up to the next one. The lists at the end of the document, such as
+    the bibliography and the index, don't belong to a chapter."""
 
     title: str
     """Its title, as plain words."""
@@ -54,7 +54,7 @@ class Chapter:
 
 @dataclass(frozen=True)
 class Entry:
-    """An entry of the document's bibliography (read only)."""
+    """An entry in the document's bibliography (read only)."""
 
     key: str
     """The key it is cited by: ``smith2020``."""
@@ -69,8 +69,8 @@ class Entry:
 
 @dataclass(frozen=True)
 class Measures:
-    """The sizes of the page and the text, in points (72 to the inch): what a figure has
-    to fit in. See :func:`decker.plot.figure`."""
+    """The page and text sizes, in points (72 per inch). Use them to make a figure that fits; see
+    :func:`decker.plot.figure`."""
 
     page_width: float
     page_height: float
@@ -104,7 +104,7 @@ class Citation:
 
 @dataclass(frozen=True)
 class Selection:
-    """What is selected in the document (in a macro, what the person selected)."""
+    """What the person has selected in the document, in a macro."""
 
     kind: str
     """``"nothing"``, ``"text"`` (a caret or some words) or ``"block"``."""

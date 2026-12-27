@@ -119,7 +119,7 @@ test("a slide of all the credits is added, and says what to do while there is no
   const { page, file, panel } = await withPicture();
   await page.getByRole("menuitem", { name: "Slide", exact: true }).click();
   await page.getByRole("menuitem", { name: "New credits slide" }).click();
-  await page.getByText("The credits of the pictures are listed here.").waitFor();
+  await page.getByText("Your picture credits show here.").waitFor();
   await says(page, file, /type = "credits"/);
   await page.locator("[data-slide-item]").nth(2).click();
   const frames = page.locator("rect.frame[data-element]");
@@ -130,7 +130,7 @@ test("a slide of all the credits is added, and says what to do while there is no
   await panel.locator("[data-picture-field=author]").press("Tab");
   await says(page, file, /credit = "Ana Le Gall"/);
   await page.locator("[data-slide-item]").nth(3).click();
-  await until(async () => (await page.getByText("The credits of the pictures are listed here.").count()) === 0, "the list");
+  await until(async () => (await page.getByText("Your picture credits show here.").count()) === 0, "the list");
   assert.equal(await page.locator("aside.right button.error").count(), 0);
   await page.close();
 });

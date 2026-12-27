@@ -27,11 +27,11 @@ Stage has the same panel for presentations, but without **Sharing**. There, **Co
 Each of you works on your own copy, and the copies meet in a **shared place**. That can be a folder you
 can all reach, such as a network drive or a synchronized folder, or a git repository.
 
-**To share a document**, open the same panel, enter the folder or the repository's URL under
-**Sharing**, and click **Share**.
+**To share a document**, open the same panel, enter the folder or the repository's web
+address under **Sharing**, and click **Share**.
 
-**To join one**, choose **Join shared document…** on the start screen. Enter the folder or URL you were given,
-click **Download copy…**, and choose where to save your copy.
+**To join one**, choose **Join shared document…** on the start screen. Enter the folder or web address you were
+given, click **Download copy…**, and choose where to save your copy.
 
 From then on, you both use two buttons:
 

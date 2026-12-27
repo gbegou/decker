@@ -30,11 +30,11 @@ use crate::report::{self, counted};
 pub struct Arguments {
     /// File to import: `.tex` (the main file), `.md`, `.typ`, `.docx` or `.pptx`
     source: PathBuf,
-    /// Output file (`.dkw`, or `.dks` for a presentation) or folder [default: a file beside the
-    /// source; for LaTeX, beside the source folder]
+    /// Output file (`.dkw`, or `.dks` for a presentation) or folder [default: a file next to the
+    /// source; for LaTeX, next to the source folder]
     #[arg(short, long)]
     output: Option<PathBuf>,
-    /// Also print the number of problems of each type, one type per line
+    /// Also count the problems by type, one type per line
     #[arg(long)]
     tally: bool,
 }

@@ -1,33 +1,35 @@
 # decker
 
-Four desktop programs for scientists, and what they are made of.
+Four desktop programs for scientists, and the code behind them.
 
 | | |
 |---|---|
-| **decker Write** | papers, reports and theses, typed on the page as it will be printed |
+| **decker Write** | papers, reports and theses, typed straight onto the page you'll print |
 | **decker Stage** | slides, with formulas, citations and builds |
-| **decker Talk** | presenting: the slides on the projector, the notes and the time in front of you |
-| **decker Library** | the bibliography and the notations that your papers and talks share |
+| **decker Talk** | your talk on the projector, with your notes and a timer on your own screen |
+| **decker Library** | one bibliography and one set of notations for all your papers and talks |
 
 ![A paper in decker Write](../docs/manual/src/images/write-window.png)
 
 ![A talk in decker Stage](../docs/manual/src/images/stage-window.png)
 
-![The speaker's view of decker Talk](../docs/manual/src/images/talk-presenter.png)
+![The presenter view in decker Talk](../docs/manual/src/images/talk-presenter.png)
 
-Pages are typeset by [Typst](https://typst.app), inside the programs. Papers go to LaTeX (with the classes of
-the journals), Word and PDF, and come from LaTeX, Word, Markdown and Typst. Bibliography and notations are shared
-by the papers and the talks. Python scripts and AI assistants can work on the documents too.
+[Typst](https://typst.app) does the typesetting, and it's built in. You can import papers from LaTeX, Word,
+Markdown and Typst, and export them to PDF, Word and LaTeX, with the journal's own class. Your papers and talks
+can share one bibliography and one set of notations. Python scripts and AI assistants can work on your documents
+too.
 
 ## Use it
 
-The [manual](../docs/manual/src/index.md) starts with [installing](../docs/manual/src/install.md) and a
-[first document](../docs/manual/src/first-document.md). To read it as a website, with
-[mdBook](https://rust-lang.github.io/mdBook/): `mdbook serve docs/manual --open`, at the root of the repository.
+Start with the [manual](../docs/manual/src/index.md): it covers [installing](../docs/manual/src/install.md) and
+your [first document](../docs/manual/src/first-document.md). If you'd rather read it as a website, get
+[mdBook](https://rust-lang.github.io/mdBook/) and run `mdbook serve docs/manual --open` from the top folder.
 
 ## Build it
 
-With Rust, Node 22 or newer, and the libraries that [building](../docs/dev/building.md) lists for your system:
+You need Rust, Node 22 or newer, and a few libraries, which [building](../docs/dev/building.md) lists for each
+system. Then:
 
 ```text
 cd kit/apps
@@ -35,17 +37,17 @@ npm ci
 npm run installer        # makes kit/target/installer/…
 ```
 
-Before each commit, `node kit/check.mjs` must end with "All green".
+Before you commit, run `node kit/check.mjs`. It should end with "All green".
 
 ## Work on it
 
-Start with the [developer documentation](../docs/dev/README.md). What is in this folder:
+Start with the [developer guide](../docs/dev/README.md). This folder has:
 
 | Folder | What |
 |---|---|
 | `crates/` | everything in Rust: the documents, the typesetting, the conversions, the program itself ([map](../docs/dev/architecture.md#the-crates)) |
-| `apps/` | the windows of the four apps and what they share ([README](apps/README.md)) |
+| `apps/` | the windows for the four apps, and the code they share ([README](apps/README.md)) |
 | `python/` | the Python package, for macros and scripts ([README](python/README.md)) |
-| `tests/` | documents the tests read |
-| `installer/` | what makes the installers |
+| `tests/` | documents used by the tests |
+| `installer/` | builds the installers |
 | `check.mjs`, `check-docs.mjs` | the checks |

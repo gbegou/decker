@@ -1,9 +1,9 @@
 # The command line
 
-The `decker` command does without a window what the apps do: useful for many files, or in a Makefile. A document can
-be given as a `.dkw` or `.dks` file, or as a folder. `decker help` lists the commands, and
-`decker typeset --help` explains one.
+The `decker` command does the apps' work without opening a window. Use it when you have many files, or in a
+Makefile. You can give it a `.dkw` or `.dks` file, or a folder.
 
+`decker help` lists the commands. To see what one of them can do, add `--help`, as in `decker typeset --help`.
 
 ## Open an app
 
@@ -14,60 +14,62 @@ decker talk talk.dks
 decker library bibliography
 ```
 
-The file is optional. `decker report.dkw` alone opens the app of the file.
+You can leave the file out. You can also leave the app out: `decker report.dkw` opens decker Write.
 
 ## PDF
 
 ```text
 decker typeset paper.dkw                      paper.pdf
-decker typeset paper.dkw -o out/final.pdf     another place
-decker typeset talk.dks                       the handout, a page for each slide
-decker typeset talk.dks --of talk             a page for each click
+decker typeset paper.dkw -o out/final.pdf     saved somewhere else
+decker typeset talk.dks                       the handout, one page per slide
+decker typeset talk.dks --of talk             one page per click
 decker typeset talk.dks --of notes            each slide with your notes
 ```
 
-The PDF is as the document says. These options change it for one file, and leave the document alone:
+decker uses the PDF options saved in the document. To change some for this file only, add:
 
 ```text
-decker typeset paper.dkw --pages 1-3,7        some pages
+decker typeset paper.dkw --pages 1-3,7        only these pages
 decker typeset paper.dkw --standard a-2b      PDF/A, for an archive or a thesis deposit
 decker typeset paper.dkw --title "Tides" --author "Ana Le Gall" --keyword waves
 decker typeset paper.dkw --date none          no date in the metadata
 ```
 
-A thesis with its [chapters in files](write/chapters.md) can be typeset one chapter at a time, with the numbers of the
-whole:
+If your thesis has its [chapters in files](write/chapters.md), you can typeset one chapter. It keeps the numbers it has
+in the thesis:
 
 ```text
 decker typeset thesis --chapter tank          the chapter in chapters/tank.md
 decker typeset thesis/chapters/tank.md        the same
 ```
 
-For a blind review, two options go together:
+For a blind review, use these two options together:
 
 ```text
 decker typeset paper.dkw --anonymous --hide-authors
 ```
 
-`--anonymous` writes no title, author, subject, keyword or date in the metadata, and takes out what cameras wrote in
-the pictures (the owner, the place, the time). `--hide-authors` leaves the authors, their institutions and addresses
-out of the title block and the headers. Names in the text stay: check the acknowledgments and phrases such as "our
-earlier work". PDF/A demands a date, so an anonymous PDF/A says 1 January 2000. PDF/UA demands a title, so it cannot
-be anonymous.
+- `--anonymous` leaves the title, author, subject, keywords and date out of the metadata. It also removes what cameras
+  store in pictures: the owner, the place and the time.
+- `--hide-authors` leaves the authors, their institutions and their addresses out of the title block and the headers.
+
+decker doesn't change names in your text, so check the acknowledgments and phrases such as "our earlier work". An anonymous
+PDF/A is dated 1 January 2000, because the standard requires a date. PDF/UA requires a title, so it can't be anonymous.
 
 ## Copy slides
 
 ```text
-decker copy other.dks talk.dks                all the slides of other.dks, at the end of talk.dks
+decker copy other.dks talk.dks                add all the slides from other.dks at the end of talk.dks
 decker copy other.dks talk.dks --slides 2,5-7 --after 3
 decker copy talk.pptx talk.dks --keep-formatting
-decker copy lab.dkl talk.dks --layouts        the layouts and themes only
+decker copy lab.dkl talk.dks --layouts        only the layouts and themes
 ```
 
-The second presentation is changed, the first is only read. It is
-[Reuse slides…](stage/reuse.md) of decker Stage: the pictures, the notations and the entries of the slides come too, and
-the slides take the layouts of the same names unless you ask to keep theirs. Save the presentation in decker Stage first: decker
-does not change a presentation that has unsaved work.
+The first file stays as it is, and the second one gets the slides. This does the same as
+[Reuse slides…](stage/reuse.md) in decker Stage: pictures, notations and cited entries come too, and the slides take the
+layouts with the same names, unless you add `--keep-formatting`.
+
+If `talk.dks` has unsaved work in decker Stage, save it there first. decker won't change it otherwise.
 
 ## A file or a folder
 
@@ -77,8 +79,8 @@ decker pack paper                             paper.dkw
 decker pack paper -o sent/paper.dkw --replace
 ```
 
-A [folder](files.md#a-folder-instead-of-a-file) is handy with git, a file to send. `pack` refuses a folder it cannot read, and
-replaces a file only with `--replace`, never one that is open in an app.
+Use a [folder](files.md#a-folder-instead-of-a-file) with git, and a file when you want to send something. `pack` only
+replaces an existing file if you add `--replace`, and never one that's open in an app. If it can't read the folder, it stops.
 
 ## Recover a damaged file
 
@@ -86,8 +88,8 @@ replaces a file only with `--replace`, never one that is open in an app.
 decker recover paper.dkw                      paper (recovered).dkw
 ```
 
-A download that stopped or a bad disk can damage a `.dkw` or `.dks` file. `recover` writes another file with every
-picture and text that can still be read, and lists what is lost. The apps do the same when you open a damaged file.
+An interrupted download or a failing disk can damage a `.dkw` or `.dks` file. `recover` saves all the text and pictures it can
+still read in a new file, and lists what's lost. The apps do the same when you open a damaged file.
 
 ## Checking
 
@@ -96,9 +98,10 @@ decker check paper.dkw
 decker info talk.dks
 ```
 
-`check` lists the citations and labels that lead nowhere, the missing pictures and the formulas that fail. It fails
-(exit code 1) when a document has errors, so a script can stop there. `info` prints the outline, or the
-list of slides.
+`check` lists missing pictures, formulas that don't work, and citations and cross-references that point to nothing. If there
+are errors, it ends with exit code 1, so your script can stop there.
+
+`info` prints a document's outline, or a presentation's slides.
 
 ## Other formats
 
@@ -108,7 +111,7 @@ decker export paper.dkw --to word             paper.docx
 decker export paper.dkw --to pandoc
 decker export paper.dkw --to typst
 decker export talk.dks --to powerpoint        talk.pptx
-decker export talk.dks --to png               a picture of each slide
+decker export talk.dks --to png               one picture per slide
 decker import thesis.tex                      thesis.dkw
 decker import thesis.docx -o thesis.dkw
 decker import old-talk.pptx                   old-talk.dks
@@ -117,13 +120,16 @@ decker import old-talk.pptx                   old-talk.dks
 ## Your libraries
 
 ```text
-decker bibliography                           your bibliography library, in its window
-decker bibliography other.bib                 another file
-decker notations                              your notation library
+decker bibliography                           open your bibliography library
+decker bibliography other.bib                 open another file
+decker notations                              open your notation library
 ```
 
-`decker notations` also writes your symbols and acronyms for another program, or takes those of a LaTeX preamble, without
-a window. Without a file, it does so with your library.
+For what you can do there, see [Your bibliography library](library/bibliography.md) and
+[Your notation library](library/notations.md).
+
+`decker notations` can also export your symbols and acronyms, or import them from a LaTeX preamble, without opening a window.
+If you don't name a file, it uses your library.
 
 ```text
 decker notations paper.dkw --to latex         paper-notations.tex, a \newcommand for each symbol
@@ -132,19 +138,17 @@ decker notations --to latex-table --group waves -o waves.tex
 decker notations paper.dkw --import macros.tex
 ```
 
-`--to` also takes `typst-table` and `decker` (a file of notations). `--import` lists what cannot be a notation, and leaves a
-name you have already for something else, unless you add `--replace`.
-
-See [Your bibliography library](library/bibliography.md).
+`--to` also accepts `typst-table`, and `decker` for a notation file. `--import` lists the commands it can't turn into notations.
+If you already use a name for something else, decker keeps yours, unless you add `--replace`.
 
 ## When something is wrong
 
 ```text
-decker doctor                                 checks the installation
-decker diagnose -o problem.zip                a file to send with your question
+decker doctor                                 check the installation
+decker diagnose -o problem.zip                make a file to send with your question
 ```
 
-`doctor` also lists the documents whose unsaved work decker keeps, after a crash for example. Open one, and decker offers
-its work.
+`doctor` also lists documents with unsaved work, for example after a crash. Open one in its app, and decker offers to recover
+the work.
 
 See [When something goes wrong](trouble.md).

@@ -13,7 +13,7 @@ use decker_host::diagnosis;
 pub struct Arguments {
     /// Document or presentation with the problem, if any
     document: Option<PathBuf>,
-    /// Output file instead of printing: `.zip` with the logs and crash reports, or `.txt` with the text alone
+    /// Write to a file instead of the screen: `.zip` to include the logs and crash reports, or `.txt` for the text only
     #[arg(short, long)]
     output: Option<PathBuf>,
 }

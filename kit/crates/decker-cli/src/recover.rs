@@ -12,9 +12,9 @@ use decker_container::{recover, recovered_name, Area};
 /// The arguments of `decker recover`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// Damaged `.dkw` or `.dks` file; it is not changed
+    /// Damaged `.dkw` or `.dks` file. It isn't changed
     file: PathBuf,
-    /// Output file [default: beside the damaged one, with ` (recovered)` after its name]
+    /// Output file [default: next to the damaged one, with ` (recovered)` after its name]
     #[arg(short, long)]
     output: Option<PathBuf>,
 }

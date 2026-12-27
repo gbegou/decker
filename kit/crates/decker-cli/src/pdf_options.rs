@@ -11,38 +11,38 @@ use decker_session::{GivenMetadata, PdfChoices};
 #[derive(clap::Args, Debug, Default)]
 #[command(next_help_heading = "PDF")]
 pub struct PdfOptions {
-    /// Standard to meet: `none` (plain PDF), `a-2b` (PDF/A, for archives and thesis deposits; needs
-    /// a date), `ua-1` (PDF/UA, for screen readers; needs a title and a description of
-    /// every picture), or another level of PDF/A (a-1b, a-1a, a-2u, a-2a, a-3b, a-3u,
+    /// PDF standard: `none` (plain PDF), `a-2b` (PDF/A, for archives and thesis deposits; needs
+    /// a date), `ua-1` (PDF/UA, for screen readers; needs a title and alt text for
+    /// every picture), or another PDF/A level (a-1b, a-1a, a-2u, a-2a, a-3b, a-3u,
     /// a-3a, a-4, a-4f, a-4e) [default: the document's]
     #[arg(long)]
     standard: Option<String>,
-    /// Pages to write, counted from the first, such as `1-3,7` or `9-` [default: all]
+    /// Pages to write, counting from 1, such as `1-3,7` or `9-` [default: all]
     #[arg(long)]
     pages: Option<String>,
-    /// Leave out the accessibility tags, which let screen readers follow the text: a smaller file
+    /// Leave out the accessibility tags. The file is smaller, but screen readers can't follow the text
     #[arg(long)]
     no_tags: bool,
-    /// Write no title, author, subject, keyword or date in the metadata, and take out what cameras
-    /// wrote in the pictures: for a blind review. Names on the pages stay (see `--hide-authors`)
+    /// For a blind review: leave the title, author, subject, keywords and date out of the metadata, and
+    /// remove camera data from pictures. Names on the pages stay (see `--hide-authors`)
     #[arg(long, conflicts_with_all = ["title", "authors", "subject", "keywords", "date"])]
     anonymous: bool,
-    /// Leave the authors, their institutions and addresses out of the title block and the headers
+    /// Leave the authors, their institutions and their addresses out of the title block and the headers
     #[arg(long)]
     hide_authors: bool,
-    /// Title in the metadata; "" for none [default: the document's]
+    /// Title in the metadata, or "" for none [default: the document's]
     #[arg(long)]
     title: Option<String>,
-    /// Author in the metadata; repeat it for each, or "" for none [default: the document's]
+    /// Author in the metadata. Repeat it for each one, or give "" for none [default: the document's]
     #[arg(long = "author", value_name = "NAME")]
     authors: Vec<String>,
-    /// Subject in the metadata: a sentence on what the document is about
+    /// Subject in the metadata: one sentence about the document
     #[arg(long)]
     subject: Option<String>,
-    /// Keyword in the metadata; repeat it for each, or "" for none [default: the document's]
+    /// Keyword in the metadata. Repeat it for each one, or give "" for none [default: the document's]
     #[arg(long = "keyword", value_name = "KEYWORD")]
     keywords: Vec<String>,
-    /// Date in the metadata: `2026-12-24`, `automatic` (the time of the export) or `none`
+    /// Date in the metadata: `2026-12-24`, `automatic` (when you export) or `none`
     /// [default: the document's, or automatic]
     #[arg(long, value_parser = date)]
     date: Option<FileDate>,
