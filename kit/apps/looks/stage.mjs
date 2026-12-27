@@ -153,7 +153,7 @@ export const stageScenes = {
     const page = await talk(tools);
     await step("empty", async () => {
       await choose(page, "Slide", "newCreditsSlide");
-      await page.getByText("The credits of the pictures are listed here.").waitFor();
+      await page.getByText("Your picture credits show here.").waitFor();
     });
     // The slide of the credits came after the one shown, the first.
     await slide(page, 4);
