@@ -16,7 +16,8 @@ const SOURCE: &str = "+++\ntitle = \"Tides\"\n[layout.headings]\nchapters = true
     $$ omega^3 $$ {alt=\"the cube\"}\n\n| a | b |\n|---|---|\n| $x_1$ | 2 |\n";
 
 /// What an accessible PDF asks for.
-const ACCESSIBLE: PdfRequest = PdfRequest { standard: "ua-1", tagged: true, pages: None, metadata: None, now: None };
+const ACCESSIBLE: PdfRequest =
+    PdfRequest { standard: "ua-1", tagged: true, pages: None, metadata: None, now: None, symbols: None };
 
 #[test]
 fn every_formula_of_a_document_has_words_and_the_file_is_pdf_ua() {

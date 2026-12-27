@@ -53,6 +53,9 @@ Useful ones:
 - **Floating figures**: each figure and table with a caption moves to the top of its page, or of its column,
   as in most journals, and the text fills the place it left. Unchecked, they stay where you put them. In a document
   of two columns or more where a figure or a table spans the columns, only those that span them move.
+- **Symbol links**: click a symbol in a formula of the PDF, and you go to its line in the
+  [list of symbols](notations.md#using-them). The list also gives the page where each symbol first appears. It's on in
+  the thesis layout, and does nothing if your document doesn't print the list.
 - **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
   chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
   The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,

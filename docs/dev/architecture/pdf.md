@@ -166,6 +166,22 @@ The end of a long piece is said ("fraction a plus b, over c, end fraction"), so 
 formulas do not sound the same. Bold, colors and spaces are not said. Moving through the parts of a
 formula would need the MathML of PDF 2.0 (PDF/UA-2), which Typst 0.14 does not write.
 
+## The links from the symbols
+
+With `[layout.symbols] links = true` (as in the Thesis layout), a symbol in a formula leads to its line in the
+list of symbols, and that line gives the page where the symbol is first used.
+
+- **The links are put on the finished pages** (`symbol_links.rs`), as the words above are. A `#link` in the source
+  would part a symbol from what stands beside it: exponents came out at another height in the trial of a thesis, and
+  each formula took longer.
+- **A letter says where it comes from.** Typst keeps the place in the source that each letter was made by; for a symbol
+  that is its definition, in the module of the notations. A symbol made of two others gives a link for each.
+- The line in the list has a label, and the first use of a symbol a mark (`write/symbols.rs`).
+- A symbol in a running head or foot is no link: PDF/UA refuses one there. It refuses one in the header of a table that
+  is repeated on the next page too: such a file is written without these links.
+- The window shows no such links, and an exported Typst project has none. In LaTeX, `\notationlink` makes them with
+  `hyperref`, without the pages.
+
 ## The same everywhere
 
 | | |
@@ -223,6 +239,7 @@ without the tagging that is still being made for it.
 | `decker-doc/src/properties.rs` | `FileMetadata` (what is asked, kept in the document), `WrittenMetadata` (what is written), `Metadata::written` |
 | `decker-typeset/src/output.rs` | `PdfRequest`, `Compiled::pdf_as`: the options, the refusals |
 | `decker-typeset/src/pictures_clean.rs` | the metadata of photographs, taken out of the finished file |
+| `decker-typeset/src/symbol_links.rs` | the links from the symbols to their list |
 | `decker-typeset/src/spoken` | the words of the formulas; `Call::SayFormula` asks for those of one |
 | `decker-session/src/pdf_choices.rs` | `PdfChoices`: what is chosen for one file, over what the document says |
 | `decker-session/src/pdf_check.rs` | what a standard demands and the document does not give, with places |

@@ -40,6 +40,10 @@ use super::syntax::{read_common, write_common, COMMON_CLASSES};
 pub(super) const PAGE_BREAK: &str = "\\newpage";
 /// The attribute that names the style of a paragraph, as pandoc does for Word.
 const STYLE: &str = "custom-style";
+/// The class of a theorem, and the attribute that says its kind when it is the author's own.
+const THEOREM: &str = "theorem";
+/// See [`THEOREM`].
+const KIND: &str = "kind";
 /// The identifier pandoc gives the block where the bibliography is printed.
 const REFS: &str = "refs";
 /// The class of a chapter kept in a file of its own.
@@ -89,8 +93,13 @@ fn body(text: &Text, inner: Vec<String>) -> Vec<String> {
 /// Writes a theorem.
 pub(super) fn write_theorem(theorem: &Theorem, block: &BlockAttrs, inner: Vec<String>) -> Vec<String> {
     let mut attrs = Attrs::default();
-    attrs.class(&theorem.kind);
+    // A kind of the author's own says that it is one: a class alone would be taken for a slip.
+    let is_class = theorem.undeclared || Theorem::KINDS.contains(&theorem.kind.as_str());
+    attrs.class(if is_class { &theorem.kind } else { THEOREM });
     write_common(block, &mut attrs);
+    if !is_class {
+        attrs.pair(KIND, &theorem.kind);
+    }
     if !theorem.name.is_empty() {
         attrs.pair("name", &theorem.name);
     }
@@ -232,7 +241,10 @@ pub(super) fn read_fenced(
     } else if let Some(kind) = kind_class {
         let (text, inner) = read_body(reader, inside);
         let name = attrs.get("name").unwrap_or_default().to_string();
-        drafts.push((block, BlockKind::Theorem(Theorem { kind: kind.clone(), name, text })));
+        let own = attrs.get(KIND).filter(|own| kind == THEOREM && !own.is_empty());
+        let undeclared = own.is_none() && !Theorem::KINDS.contains(&kind.as_str());
+        let kind = own.map_or_else(|| kind.clone(), String::from);
+        drafts.push((block, BlockKind::Theorem(Theorem { kind, undeclared, name, text })));
         drafts.extend(inner);
     } else {
         read_wrapper(reader, inside, &attrs, numbers, drafts);

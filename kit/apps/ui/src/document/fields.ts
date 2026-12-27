@@ -227,6 +227,7 @@ export const LAYOUT: Group[] = [
     title: "layout.more",
     fields: [
       { kind: "check", path: "notes.endnotes", words: "layout.endnotes" },
+      { kind: "check", path: "symbols.links", words: "layout.symbolLinks" },
       { kind: "text", path: "citations.style", words: "layout.citations", hint: "layout.citationsHint" },
     ],
   },

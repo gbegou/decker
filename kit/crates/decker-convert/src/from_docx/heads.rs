@@ -77,7 +77,7 @@ impl Importer<'_> {
             if head.kind == "proof" {
                 body = without_end_mark(body);
             }
-            let theorem = Theorem { kind: head.kind, name: head.name, text: body };
+            let theorem = Theorem { kind: head.kind, name: head.name, text: body, ..Theorem::default() };
             self.push(attrs, BlockKind::Theorem(theorem), bookmarks);
             return;
         }

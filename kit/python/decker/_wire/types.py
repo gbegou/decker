@@ -3460,6 +3460,7 @@ class _Layout_Optional(t.TypedDict, total=False):
     output: "Output"
     page: "Page"
     running: "Running"
+    symbols: "Symbols"
     tables: "Tables"
     text: "TextOptions"
 
@@ -7136,6 +7137,14 @@ class Suggestion(t.TypedDict):
     word: str
 
 
+class _Symbols_Optional(t.TypedDict, total=False):
+    links: bool
+
+
+class Symbols(_Symbols_Optional):
+    pass
+
+
 class Table(t.TypedDict):
     caption: "Text"
     columns: t.List["Column"]
@@ -7229,7 +7238,11 @@ class Theme(_Theme_Optional):
     style: "Style"
 
 
-class Theorem(t.TypedDict):
+class _Theorem_Optional(t.TypedDict, total=False):
+    undeclared: bool
+
+
+class Theorem(_Theorem_Optional):
     kind: str
     name: str
     text: "Text"

@@ -146,6 +146,20 @@ fn a_thesis_by_parts_is_the_same_whatever_its_layout() {
 }
 
 #[test]
+fn the_symbols_link_to_a_list_in_another_part() {
+    let mut bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
+    let notations = "[notations.speed]\nsymbol = 'u'\n[notations.depth]\nsymbol = 'h'\n";
+    let set = decker_science::NotationSet::from_toml(notations).expect("valid notations");
+    bench.options = bench.options.with_notations(&set, "en");
+    let layout = format!("{CHAPTERS}[layout.symbols]\nlinks = true\n");
+    let more = "With $speed$ here.\n\n# Symbols\n\n::: {.symbols}\n:::\n\nThen $depth$ and $speed$.";
+    let before = bench.same(&thesis(&layout, more), None, "links");
+    // The first page of a symbol follows the text before it, in another part.
+    let (old, new) = (thesis_text(&layout, more), thesis_text(&layout, &format!("$depth$\n\n\\newpage\n\n{more}")));
+    bench.same(&added(&old, &new), Some(&before), "links after an edit");
+}
+
+#[test]
 fn after_each_edit_the_parts_are_those_of_the_whole() {
     let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
     let mut last: Option<Typeset> = None;

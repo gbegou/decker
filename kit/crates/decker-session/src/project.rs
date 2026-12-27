@@ -177,6 +177,7 @@ impl OpenProject {
                 pages: pages.as_deref(),
                 metadata: metadata.as_ref(),
                 now: Moment::now(),
+                symbols: None,
             };
             compiled.pdf_as(&asked).map_err(|error| error.to_string())
         };

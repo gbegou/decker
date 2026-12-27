@@ -40,6 +40,9 @@ author = "Zoë"
 two_sided = true
 title_page = true
 
+[layout.symbols]
+links = true
+
 [layout.headings]
 chapters = true
 

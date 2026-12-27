@@ -100,8 +100,18 @@ The flux equals the circulation.
 ```
 
 `name` is optional. Instead of `.theorem` you can write `.lemma`, `.proposition`, `.corollary`, `.definition`,
-`.remark`, `.example` or `.proof`. A name decker doesn't know is printed as a kind of your own, and **View, Problems**
-mentions it in case it's a typo.
+`.remark`, `.example` or `.proof`. Common ones such as `.conjecture`, `.hypothesis` and `.exercise` work too.
+
+For a kind of your own, add `kind`. This one prints as "Postulate 1.":
+
+```markdown
+::: {.theorem kind="postulate"}
+Two bodies never share a place.
+:::
+```
+
+If decker doesn't know the name after the dot, as in `::: {.toc}`, it prints the text inside as usual and tells you
+in **View, Problems**.
 
 ## Equations
 

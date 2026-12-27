@@ -84,6 +84,30 @@ fn a_table_too_wide_is_made_to_fit_or_said() {
 }
 
 #[test]
+fn a_title_of_a_column_stays_on_one_line_where_the_rest_leaves_room() {
+    let cell = "words that can go on several lines of the cell without harm";
+    let text = format!(
+        "| Longitudinal wall pressure | Case | Other |\n|---|---|---|\n| 1 | {cell} | {cell} |\n\n: C. {{#tab:a}}\n"
+    );
+    let page = made(&text).1.compiled.page_text(0).expect("a page");
+    assert!(page.contains("Longitudinal wall pressure"), "{page}");
+}
+
+#[test]
+fn a_figure_that_floats_on_the_first_page_is_under_the_title() {
+    for top in ["true", "false"] {
+        let table = "| Alpha | b |\n|---|---|\n| 1 | 2 |\n\n: C. {#tab:a}\n";
+        let text = format!("+++\ntitle = \"Omega\"\n[layout.figures]\ntop = {top}\n+++\n\nBefore.\n\n{table}");
+        let page = made(&text).1;
+        let geometry = Geometry::read(&page.compiled, &page.written);
+        let table = geometry.texts().iter().find(|text| matches!(text.part, Part::Cell { .. })).expect("a cell");
+        let words = page.compiled.page_text(0).expect("a page");
+        assert!(words.find("Omega") < words.find("Alpha"), "{words}");
+        assert!(table.spots[0].expect("printed").top > 90.0, "the title is above");
+    }
+}
+
+#[test]
 fn widths_someone_chose_are_kept_and_a_word_over_the_next_column_is_said() {
     let text = "| pressure_at_the_wall | b |\n|---|---|\n| 1 | 2 |\n\n: C. {#tab:a widths=\"5% 20%\"}\n";
     assert_eq!(problems(text), ["table.too-wide"]);
@@ -144,9 +168,24 @@ fn an_accessible_pdf_has_the_words_of_a_number_and_of_an_equation_above_its_numb
     let text =
         format!("+++\ntitle = \"T\"\nlanguage = \"fr\"\n+++\n\nUn $0,25$.\n\n$$ {long} $$ {{#eq:a}}\n\nVoir @eq:a.\n");
     let (document, done, _) = made(&text);
-    let request =
-        PdfRequest { standard: "ua-1", tagged: true, pages: None, metadata: Some(&document.meta.written()), now: None };
+    let request = PdfRequest {
+        standard: "ua-1",
+        tagged: true,
+        pages: None,
+        metadata: Some(&document.meta.written()),
+        now: None,
+        symbols: None,
+    };
     let pdf = everything(&done.compiled.pdf_as(&request).expect("PDF/UA"));
     assert!(pdf.contains("0,25"), "the number is said as one");
     assert!(pdf.contains("M plus M plus"), "the words of the equation");
+}
+
+#[test]
+fn a_block_of_an_unknown_kind_prints_its_text_and_one_of_your_own_its_name() {
+    let page = |text: &str| made(text).1.compiled.page_text(0).expect("a page");
+    let slip = page("::: {.toc}\nHere.\n\nThere.\n:::\n");
+    assert!(slip.starts_with("Here.") && slip.contains("There.") && !slip.contains("Toc"), "{slip}");
+    let own = page("::: {.theorem kind=\"postulate\"}\nHere.\n:::\n");
+    assert!(own.contains("Postulate 1. Here."), "{own}");
 }

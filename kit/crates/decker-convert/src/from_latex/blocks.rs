@@ -315,7 +315,7 @@ impl Importer<'_> {
     /// A theorem, a proof…: `\begin{theorem}[Stokes]`.
     fn theorem(&mut self, environment: &Environment, kind: &str, inside: &mut Inside) {
         let name = environment.optional_text(0).unwrap_or_default().trim().to_string();
-        let theorem = Theorem { kind: kind.to_string(), name, text: Text::new() };
+        let theorem = Theorem { kind: kind.to_string(), name, ..Theorem::default() };
         let before = self.blocks.len();
         // The label of the theorem is its own: read with the body, it would go to the
         // block before the theorem (the heading of its section).

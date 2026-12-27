@@ -84,7 +84,11 @@ fn entry(writer: &Writer<'_>, letter: &str, sort: &str, notation: &Notation) -> 
     if !units.is_empty() {
         let _ = write!(description, "\\nomunit{{{units}}}");
     }
-    format!("  \\nomenclature[{letter}{sort}]{{${}$}}{{{description}}}%", call(notation))
+    let symbol = format!("${}$", call(notation));
+    // What the symbols of the text lead to: the symbol of the list is not a link itself.
+    let symbol =
+        if writer.links { format!("\\notationline{{decker-symbol-{}}}{{{symbol}}}", notation.name) } else { symbol };
+    format!("  \\nomenclature[{letter}{sort}]{{{symbol}}}{{{description}}}%")
 }
 
 /// Writes the acronyms for acro: a declaration each, then `\notationacronyms`, which

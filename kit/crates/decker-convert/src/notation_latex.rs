@@ -15,7 +15,9 @@
 
 use std::collections::BTreeSet;
 
-use decker_science::notations::{flat_name, Notation, NotationSet, Rendered};
+use decker_science::notations::{
+    flat_name, text_pieces, units_formula, Notation, NotationSet, Rendered, TextPiece, Translated,
+};
 use decker_tex::{expand, tokenize, untokenize, Limits, MacroTable, TokenKind};
 
 /// The number of arguments of a notation, as the formula converter asks it: `None` for a
@@ -79,7 +81,7 @@ pub(crate) fn spelled(set: &NotationSet) -> Spelled {
         if given || form.typst.trim().is_empty() || form.typst.contains('\\') {
             return;
         }
-        match converted(set, &form.typst) {
+        match converted(set, &form.typst, false) {
             Ok((latex, packages)) => {
                 form.latex = latex;
                 out.packages.extend(packages);
@@ -95,12 +97,73 @@ pub(crate) fn spelled(set: &NotationSet) -> Spelled {
             told(&notation.name, form);
         }
     }
+    spell_texts(set, &mut out);
     out
 }
 
+/// Gives a LaTeX form to the descriptions, units, titles and long forms written once for both formats:
+/// their formulas are Typst, and their words may hold signs that LaTeX reads as commands.
+fn spell_texts(set: &NotationSet, out: &mut Spelled) {
+    let Spelled { set: told, packages, problems } = out;
+    let mut words = |name: &str, texts: &mut Translated, are_units: bool| {
+        for (_, form) in &mut texts.0 {
+            packages.extend(needed(&form.latex));
+            if form.latex != form.typst || form.typst.contains('\\') {
+                continue;
+            }
+            let units = if are_units { units_formula(&form.typst) } else { None };
+            let pieces = units.map_or_else(|| text_pieces(&form.typst), |units| vec![TextPiece::Formula(units)]);
+            let mut latex = String::new();
+            for piece in pieces {
+                match piece {
+                    TextPiece::Words(words) => latex.push_str(&escaped(&words)),
+                    TextPiece::Formula(formula) => match converted(set, &formula, true) {
+                        Ok((formula, needs)) => {
+                            latex.push_str(&format!("${formula}$"));
+                            packages.extend(needs);
+                        }
+                        Err(why) => {
+                            latex.push_str(&escaped(&formula));
+                            problems.push(format!("Could not convert a formula in the entry {name} to LaTeX: {why}."));
+                        }
+                    },
+                }
+            }
+            form.latex = latex;
+        }
+    };
+    for group in &mut told.groups {
+        words(&group.key, &mut group.title, false);
+    }
+    for notation in &mut told.notations {
+        words(&notation.name, &mut notation.description, false);
+        words(&notation.name, &mut notation.units, true);
+    }
+    for acronym in &mut told.acronyms {
+        for texts in [&mut acronym.short, &mut acronym.long, &mut acronym.description] {
+            words(&acronym.name, texts, false);
+        }
+    }
+}
+
+/// Words with a backslash before the signs LaTeX gives a meaning to. The braces stay: those of a
+/// reference to another entry, `@{delta}`, are read later.
+fn escaped(words: &str) -> String {
+    let mut out = String::new();
+    for sign in words.chars() {
+        if "%&#_$".contains(sign) {
+            out.push('\\');
+        }
+        out.push(sign);
+    }
+    out.replace('^', "\\textasciicircum{}")
+}
+
 /// A symbol written in Typst as LaTeX, with the packages it needs. Its arguments (`#1`) and the
-/// notations it names (`@{delta}`) take the place of plain names while the formula is converted.
-fn converted(set: &NotationSet, typst: &str) -> Result<(String, Vec<&'static str>), String> {
+/// notations it names (`@{delta}`) take the place of plain names while the formula is converted. With
+/// `is_text` it is a formula of a text, where a notation goes by its bare name as in the document. In a
+/// symbol a bare name is Typst's own: the notation `alpha` may well have the symbol `alpha`.
+fn converted(set: &NotationSet, typst: &str, is_text: bool) -> Result<(String, Vec<&'static str>), String> {
     let mut source = typst.to_string();
     for (rank, name) in ARGUMENTS.iter().enumerate() {
         source = source.replace(&format!("#{}", rank + 1), &format!(" {name} "));
@@ -121,7 +184,9 @@ fn converted(set: &NotationSet, typst: &str) -> Result<(String, Vec<&'static str
         if ARGUMENTS.contains(&name) {
             return Some(0);
         }
-        let (_, name) = named.iter().find(|(stand_in, _)| stand_in == name)?;
+        let Some((_, name)) = named.iter().find(|(stand_in, _)| stand_in == name) else {
+            return if is_text { arguments_in(Some(set), name) } else { None };
+        };
         Some(arguments_in(Some(set), name).unwrap_or(0))
     };
     let done = crate::math::latex::convert(&source, &arity).map_err(|error| error.to_string())?;
@@ -216,6 +281,24 @@ mod tests {
         assert_eq!(latex("own"), r"\hat{x}");
         assert_eq!(done.problems.len(), 1, "{:?}", done.problems);
         assert!(done.problems[0].contains("wrong"), "{:?}", done.problems);
+    }
+
+    #[test]
+    fn the_formulas_of_a_description_and_the_units_are_converted() {
+        let set = NotationSet::from_toml(
+            "[notations.depth]\nsymbol = 'h_0'\n\
+             [notations.ratio]\nsymbol = 'r'\ndescription = '50 % of $sqrt(depth) / 2$, see @{depth}'\nunits = 'm^-1'\n\
+             [notations.own]\nsymbol = 'q'\ndescription = 'Uses $\\hat{x}$'\nunits = 'Pa'\n",
+        )
+        .expect("a valid set");
+        let done = spelled(&set);
+        let ratio = notation(&done.set, "ratio");
+        assert_eq!(ratio.description.0[0].1.latex, r"50 \% of $\frac{\sqrt{\depth}}{2}$, see @{depth}");
+        assert_eq!(ratio.units.0[0].1.latex, r"$\text{m}^{-1}$");
+        let own = notation(&done.set, "own");
+        assert_eq!(own.description.0[0].1.latex, r"Uses $\hat{x}$");
+        assert_eq!(own.units.0[0].1.latex, "Pa");
+        assert_eq!(done.problems, [""; 0]);
     }
 
     /// A notation of a set, by name.

@@ -8,9 +8,15 @@ import type { Text } from "./Text";
 export type Theorem = { 
 /**
  * What it is: `theorem`, `lemma`, `proposition`, `corollary`, `definition`, `remark`,
- * `example`, `proof`, or a kind the layout defines.
+ * `example`, `proof`, or a kind of the author's own, which the file writes
+ * `::: {.theorem kind="postulate"}`.
  */
 kind: string, 
+/**
+ * The file has the kind as a class alone, `::: {.toc}`. When it is none of [`Theorem::KINDS`],
+ * it is taken for a slip: the text is printed plainly, and Problems says so.
+ */
+undeclared: boolean, 
 /**
  * Its name, printed in brackets after its number ("Stokes"); empty for none.
  */

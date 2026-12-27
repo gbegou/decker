@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use decker_science::notations::{flat_name, NotationSet, Rendered, Translated};
+use decker_science::notations::{flat_name, references, NotationSet, Rendered, Translated};
 
 use super::Writer;
 use crate::math::omml::{to_omml, Definition};
@@ -33,13 +33,23 @@ fn definitions(set: &NotationSet, language: &str) -> Definitions {
     for notation in &set.notations {
         let definition = Definition {
             arguments: usize::from(notation.arguments),
-            source: symbol_in(set, &notation.symbol, language).typst,
+            source: with_names(symbol_in(set, &notation.symbol, language).typst),
             style: (!notation.style.is_empty()).then(|| notation.style.clone()),
         };
         table.insert(flat_name(&notation.name), definition.clone());
         table.insert(notation.name.clone(), definition);
     }
     Rc::new(table)
+}
+
+/// A symbol with the notations it names (`@{speed} / @{flow.depth}`) as a formula names them
+/// (`speed / flowdepth`).
+fn with_names(mut symbol: String) -> String {
+    for name in references(&symbol) {
+        // The space keeps the name apart from a letter before it.
+        symbol = symbol.replace(&format!("@{{{name}}}"), &format!(" {}", flat_name(&name)));
+    }
+    symbol
 }
 
 /// What the names of the notations stand for at each place of a document or a

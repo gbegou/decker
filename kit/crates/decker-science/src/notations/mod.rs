@@ -119,6 +119,7 @@ mod references;
 mod source;
 #[cfg(test)]
 mod tests;
+mod texts;
 mod transfer;
 mod typst;
 mod uses;
@@ -131,6 +132,7 @@ pub use names::{flat_name, namespace_of, valid_name};
 pub use problems::{Place, Problem};
 pub use references::references;
 pub use source::NotationSource;
+pub use texts::{text_pieces, units_formula, TextPiece};
 pub use transfer::{Adopted, Clash, Closure};
 pub use uses::{formula_words, rename_in_formula, FormulaWord};
 

@@ -5,6 +5,7 @@
 //! itself. A change made any other way could not be undone, nor shown as a tracked change.
 
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::ops::Range;
 use ts_rs::TS;
@@ -12,7 +13,7 @@ use ts_rs::TS;
 use decker_layout::Layout;
 use decker_text::Text;
 
-use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
+use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Paragraph, Part};
 use crate::comment::Comment;
 use crate::diagnostic::Diagnostic;
 use crate::layout_proposal::LayoutProposal;
@@ -120,6 +121,32 @@ impl Document {
             put_right: Vec::new(),
             next_id: self.next_id,
         }
+    }
+
+    /// The document with what is printed as plain text (see [`Theorem::is_plain`]) made of paragraphs: what
+    /// an export writes, so that none has to know of these blocks.
+    #[must_use]
+    pub fn with_plain_paragraphs(&self) -> Cow<'_, Document> {
+        let is_plain = |block: &Block| matches!(&block.kind, BlockKind::Theorem(theorem) if theorem.is_plain());
+        if !self.blocks.iter().any(is_plain) {
+            return Cow::Borrowed(self);
+        }
+        let mut document = self.clone();
+        // Whether what continues the block before is in one that is no more.
+        let mut inside = false;
+        for block in &mut document.blocks {
+            if is_plain(block) {
+                let text = block.kind.text(&Part::Body).cloned().unwrap_or_default();
+                block.kind = BlockKind::Paragraph(Paragraph { text });
+                // One that stood in an item of a list goes on doing so, with all it held.
+                inside = !block.attrs.continues;
+            } else if block.attrs.continues {
+                block.attrs.continues = !inside;
+            } else {
+                inside = false;
+            }
+        }
+        Cow::Owned(document)
     }
 
     /// A block by its id, lent for changing.

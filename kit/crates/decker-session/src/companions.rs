@@ -14,7 +14,7 @@ use std::sync::{Mutex, PoisonError};
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::bib::{bib_keys, BibSource};
-use decker_science::notations::NOTATIONS_FILE;
+use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
 use decker_science::{BibFile, NotationSet};
 use decker_typeset::{readable_bib, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
 
@@ -59,6 +59,9 @@ pub struct Companions {
     /// The Typst definitions of the folder (`definitions.typ`); `None` when there is no
     /// such file, or it cannot be read.
     pub definitions: Option<String>,
+    /// The notations with plain words for what Typst cannot read, when there is some: what is typeset.
+    /// The window of the notations shows the file as it is, to be put right.
+    mended: Option<NotationSet>,
     /// What went wrong reading the notations and the definitions.
     notations_said: Vec<Diagnostic>,
     /// What went wrong reading the bibliography, and what was mended.
@@ -94,8 +97,12 @@ impl Companions {
                 self.notations_said.push(said.with_hint("The document is shown without its definitions."));
             }
         }
-        self.notations = match NotationSet::load(folder.path()) {
-            Ok(notations) => notations,
+        self.mended = None;
+        self.notations = match NotationSet::load_sound(folder.path()) {
+            Ok(found) => found.map(|(set, wrong)| {
+                self.say_broken(folder, &set, wrong);
+                set
+            }),
             Err(error) => {
                 let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
                 self.notations_said.push(
@@ -105,6 +112,30 @@ impl Companions {
                 None
             }
         };
+    }
+
+    /// Says which entries of the notations are left out, being `wrong` in the file, and which are shown as
+    /// plain words because Typst cannot read them.
+    fn say_broken(&mut self, folder: &Folder, set: &NotationSet, wrong: Vec<Problem>) {
+        let text = folder.read_beside(NOTATIONS_FILE).ok().flatten().unwrap_or_default();
+        let mut say = |name: &str, message: String, hint: &str| {
+            let place = Place::File { name: NOTATIONS_FILE.to_string(), line: line_of(&text, name) };
+            self.notations_said.push(Diagnostic::error("notations.entry", place, message).with_hint(hint));
+        };
+        for problem in wrong {
+            let message = format!("Could not read {}: {}.", problem.place, problem.message);
+            say(problem.place.name(), message, "The document is shown without it. The other notations stay.");
+        }
+        let Some((mended, broken)) = decker_typeset::readable_notations(set) else { return };
+        for one in broken {
+            let hint = if one.is_definition {
+                "Its name is printed instead. The other notations stay."
+            } else {
+                "Its text is printed as it is typed."
+            };
+            say(&one.name, format!("Could not typeset the notation {:?}: {}.", one.name, one.message), hint);
+        }
+        self.mended = Some(mended);
     }
 
     /// Reads the bibliography files a document names (`names` is
@@ -200,7 +231,7 @@ impl Companions {
     /// See [`Companions::options`].
     fn worked_out(&self, language: &str) -> Options {
         let mut options = Options { definitions: self.definitions.clone(), ..Options::default() };
-        if let Some(notations) = &self.notations {
+        if let Some(notations) = self.mended.as_ref().or(self.notations.as_ref()) {
             options = options.with_notations(notations, language);
         }
         for bibliography in &self.bibliography {
@@ -258,6 +289,16 @@ pub(crate) fn read_template(folder: &Folder, name: &str) -> Option<UserTemplate>
     Some(UserTemplate { file: name.to_string(), text })
 }
 
+/// The line where an entry of the notation file starts, by its name: that of `[notations.speed]`.
+fn line_of(text: &str, name: &str) -> Option<usize> {
+    let starts = |line: &str| {
+        // The name of a mistake is in one word: `blqspeed` for `[notations.blq.speed]`.
+        let key = line.trim().strip_prefix('[')?.split(']').next()?.split_once('.')?.1;
+        Some(flat_name(key.trim()) == flat_name(name))
+    };
+    text.lines().position(|line| starts(line) == Some(true)).map(|at| at + 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,6 +329,25 @@ mod tests {
         assert!(companions.notations.is_none());
         let said: Vec<&Diagnostic> = companions.diagnostics().collect();
         assert_eq!((said.len(), said[0].code, said[0].severity), (1, "notations.unreadable", Severity::Error));
+    }
+
+    #[test]
+    fn a_notation_that_is_wrong_is_named_with_its_line_and_the_others_stay() {
+        let file =
+            "[notations.speed]\nsymbol = 'u'\n[notations.u2]\nsymbol = 'v'\n[notations.odd]\nsymbol = 'nosuch'\n";
+        let (_place, folder) = folder(&[(NOTATIONS_FILE, file)]);
+        let companions = Companions::of(&folder);
+        let names = |set: &NotationSet| set.notations.iter().map(|one| one.name.clone()).collect::<Vec<_>>();
+        assert_eq!(companions.notations.as_ref().map(names), Some(vec!["speed".into(), "odd".into()]));
+        let line = |one: &Diagnostic| match &one.place {
+            Place::File { line, .. } => *line,
+            _ => None,
+        };
+        let said: Vec<_> = companions.diagnostics().map(|one| (one.code, line(one))).collect();
+        assert_eq!(said, [("notations.entry", Some(3)), ("notations.entry", Some(5))]);
+        // The window shows the file's own text; the pages, the name.
+        assert_eq!(companions.notations.as_ref().expect("read").notations[1].symbol.0[0].1.typst, "nosuch");
+        assert!(companions.options("en").notations.is_some_and(|module| module.contains("$\"odd\"$")));
     }
 
     #[test]

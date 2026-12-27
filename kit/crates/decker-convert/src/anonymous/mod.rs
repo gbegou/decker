@@ -31,9 +31,10 @@ use decker_typeset::{typeset_picture, Engine, PdfRequest};
 const NOBODY: &str = "Author";
 
 /// The document as its files may show it: without its authors when they are hidden, and signed by
-/// nobody when the file is anonymous. The document itself when it asks for neither.
+/// nobody when the file is anonymous. The document itself when it asks for neither. Also with the blocks
+/// that are printed as plain text made of paragraphs: every export starts here.
 pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
-    let mut shown = Cow::Borrowed(document);
+    let mut shown = document.with_plain_paragraphs();
     if document.meta.hide_authors {
         let meta = &mut shown.to_mut().meta;
         // Nor are the credits that say one of their names, which no page prints then.

@@ -196,6 +196,7 @@ impl Writer<'_> {
             Some(String::from("it is empty, or something in it is left open"))
         };
         let Some(message) = message else {
+            self.mark_first_uses(source, out);
             out.math(&math::printed(source, has_decimal_comma(language)), false);
             return;
         };

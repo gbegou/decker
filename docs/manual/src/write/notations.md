@@ -20,14 +20,21 @@ Click **New notation** and fill in:
   export to LaTeX.
 - **Arguments**: how many things the notation takes in parentheses. In the symbol, `#1` stands for the first one. For
   a vector, write the symbol `bold(#1)`, and `vect(u)` prints a bold *u*.
-- **Units** and **Meaning**: what the list of symbols says about it.
+- **Units**: type them as they come, like `kg m^-3`, `m^2/s` or `W/(m^2 K)`. decker raises the powers.
+- **Meaning**: what the list of symbols says about it. A formula goes between dollar signs, as in `Work of $stress$`.
+  LaTeX and Word get the formula too.
+
+If decker can't read one of your notations, it leaves that one out, or prints its name, and keeps the others.
+**View, Problems** tells you which one, and why. This happens when a symbol uses a name that doesn't exist, for example.
 
 ## Using them
 
 In a formula, type the name. For an acronym, type **@** and its name in the text, or click **Insert** in the
 manager.
 
-To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**.
+To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**. With
+**Symbol links** checked in the [layout](layout.md#changing-the-layout), each symbol in your formulas links to its line in the
+list, in the PDF and in LaTeX.
 
 ## Renaming one
 

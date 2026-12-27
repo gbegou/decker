@@ -19,6 +19,9 @@ equations_by_section = true
 figures_by_section = true
 roman_front_matter = true
 
+[symbols]
+links = true
+
 [running]
 # On the outer edge, where a thumb looks for them: left and right change over on even pages.
 header = { right = "{section}" }
