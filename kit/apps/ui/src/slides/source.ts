@@ -45,6 +45,8 @@ export interface SlideSource {
   readonly frames: ElementFrame[];
   /** Whether the presentation names sections, which a box of the outline lists; left out, it does. */
   readonly hasSections?: boolean;
+  /** Whether a picture has a credit, which a list of them prints; left out, one has. */
+  readonly hasCredits?: boolean;
   /** What is selected; `null` before the session has said. */
   readonly selection: SlideSelection | null;
   /** The size of the slides, in points. */

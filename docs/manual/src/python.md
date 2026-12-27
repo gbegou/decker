@@ -94,6 +94,25 @@ In a document whose [numbers wait](write/references.md#numbers-that-wait), `doc.
 `doc.set_metadata(numbers_on_demand=True)` makes the choice, and `doc.settle()["old_numbers"]` says whether some are out
 of date. `doc.export_pdf` and `doc.export` update them first.
 
+## Captions and credits of pictures
+
+What is known of a picture belongs to its file, wherever it is used:
+
+```python
+import decker
+
+with decker.open("pendulum") as doc:
+    figure = doc.figures()[0]
+    picture = figure.picture()
+    picture.credit = "Jonas Weber"
+    picture.license = "CC BY 4.0"
+    figure.shows_credit = True
+    print(picture.file, picture.caption)
+```
+
+`doc.picture("figures/tank.jpg")` gives one by its file. On a slide, a picture element has `element.picture`, and
+`element.credit_place` is `"under"`, `"corner"`, `"footer"` or `None`.
+
 ## PDF options
 
 `export_pdf` takes the [options of the box](write/export.md#pdf-options), for that file only. What you leave out is

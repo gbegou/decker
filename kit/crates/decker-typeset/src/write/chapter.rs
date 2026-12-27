@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{numbers_of, Block, Document};
+use decker_doc::{numbers_of, Block, Document, Numbers};
 use decker_layout::resolve;
 use decker_text::{AcronymForm, InlineKind, ReferenceForm, Text};
 
@@ -63,6 +63,8 @@ pub struct ChapterAlone {
     /// The words of a reference to each label of another chapter: with what it is, and the number
     /// alone.
     outside: BTreeMap<String, (String, String)>,
+    /// The numbers of the whole document.
+    pub(super) numbers: Numbers,
     /// The pages.
     pub(super) places: ChapterPlaces,
 }
@@ -95,7 +97,7 @@ impl ChapterAlone {
             (label.clone(), (words(ReferenceForm::Full), words(ReferenceForm::Number)))
         });
         let earlier = numbers_of(before.iter(), &layout).cited.len();
-        let mut first = numbers.cited;
+        let mut first = numbers.cited.clone();
         // Those of the chapter are cited where they are, before being cited unseen with the others.
         let last = first.split_off(earlier.min(first.len()));
         let roman = chapter.layout.numbering.roman_front_matter;
@@ -107,6 +109,7 @@ impl ChapterAlone {
             cited: (first, last),
             acronyms: spelled_out(before),
             outside: outside.collect(),
+            numbers,
             places,
         }
     }

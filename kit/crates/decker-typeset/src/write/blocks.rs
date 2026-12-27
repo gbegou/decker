@@ -185,6 +185,7 @@ impl Writer<'_> {
             Listing::Figures => Some(Call::new("decker.listing").arg("figures")),
             Listing::Tables => Some(Call::new("decker.listing").arg("tables")),
             Listing::Codes => Some(Call::new("decker.listing").arg("listings")),
+            Listing::Credits => Some(Call::new("decker.picture-credits").arg(Value::Array(self.credits()))),
             Listing::Index => Some(Call::new("decker.listing").arg("index")),
             // The lists of the notations are printed by functions of their module.
             Listing::Symbols => notations.then(|| Call::new("notation-nomenclature")),

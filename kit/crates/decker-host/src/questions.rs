@@ -4,12 +4,11 @@
 //! Each arm says which session is asked, and the function that reads the document there: it runs on the
 //! thread of the session ([`Host::question`]), after what the session was sent before.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use decker_session::Request;
 
-use crate::exchange::{export, export_pdf, outline, pdf_check, picture_from, source_view};
+use crate::exchange::{about_picture, export, export_pdf, outline, pdf_check, source_view};
 use crate::host::{Host, Question};
 use crate::messages::{Call, Now, Reply, SessionId};
 use crate::versions;
@@ -60,15 +59,10 @@ impl Host {
             Call::NextChange { session, forward } => {
                 (session, Box::new(move |open| Reply::NextChange(open.next_change(forward))))
             }
-            Call::AddPicture { session, path } => (
-                session,
-                Box::new(move |open| match open.folder().take_in_picture(Path::new(&path)) {
-                    Ok(inside) => Reply::Path(inside),
-                    Err(error) => Reply::Failed(error.to_string()),
-                }),
-            ),
-            Call::AddPictureData { session, name, data } => {
-                (session, Box::new(move |open| picture_from(open.folder(), &name, &data)))
+            about @ (Call::AddPicture { session, .. }
+            | Call::AddPictureData { session, .. }
+            | Call::PictureSays { session, .. }) => {
+                (session, Box::new(move |open| about_picture(open.folder(), &about)))
             }
             Call::SayFormula { session, formula } => {
                 let engine = Arc::clone(&self.engine);

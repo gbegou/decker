@@ -14,7 +14,7 @@ use super::room::room;
 use super::{transaction, Change, EditError, Editor, Position, Selection};
 use crate::element::{ElementAttrs, ElementKind, Part};
 use crate::geometry::{Point, Rect, Size};
-use crate::kinds::{Formula, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
+use crate::kinds::{Credits, Formula, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
 use crate::shape::{PathNode, Polygon, Shape, ShapeKind};
 use crate::style::Stroke;
@@ -70,6 +70,8 @@ pub enum NewElement {
     Outline,
     /// The list of the entries cited.
     References,
+    /// The list of the credits of the pictures.
+    Credits,
     /// Any content, as given: a path just drawn, an element from a picker. Boxed (kept
     /// behind a pointer) because a content is large and would make every value as large.
     Kind(Box<ElementKind>),
@@ -164,6 +166,7 @@ fn made(what: NewElement, size: Size) -> (Rect, ElementKind) {
         NewElement::References => {
             (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::References(References::default()))
         }
+        NewElement::Credits => (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::Credits(Credits::default())),
         NewElement::Kind(kind) => (part_of(size, 0.25, 0.25, 0.5, 0.5), *kind),
     }
 }

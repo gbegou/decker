@@ -3,6 +3,7 @@
 
 import type { Figure } from "../wire/Figure";
 import type { PictureChange } from "../wire/PictureChange";
+import { plainOf } from "./plain";
 import type { PictureInfo } from "../wire/PictureInfo";
 import type { Text } from "../wire/Text";
 
@@ -10,6 +11,22 @@ import type { Text } from "../wire/Text";
 export function infoOf(pictures: PictureInfo[] | null, file: string): PictureInfo {
   const known = pictures?.find((info) => info.file === file);
   return known ?? { file, caption: [], credit: { author: "", license: "", link: "" } };
+}
+
+/** What the file of a picture says that is not known of it yet: only that is offered; `null` when it is nothing. */
+export function offered(info: PictureInfo, said: PictureInfo | null): Partial<PictureChange> | null {
+  if (!said) return null;
+  const change: Partial<PictureChange> = {};
+  if (info.caption.length === 0 && said.caption.length > 0) change.caption = said.caption;
+  for (const field of ["author", "license", "link"] as const) {
+    if (info.credit[field] === "" && said.credit[field] !== "") change[field] = said.credit[field];
+  }
+  return Object.keys(change).length > 0 ? change : null;
+}
+
+/** An offer in words, on one line. */
+export function offerWords(offer: Partial<PictureChange>): string {
+  return [offer.caption && plainOf(offer.caption), offer.author, offer.license, offer.link].filter(Boolean).join(" · ");
 }
 
 /**

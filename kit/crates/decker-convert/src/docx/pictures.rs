@@ -103,9 +103,13 @@ impl Writer<'_> {
         let id = self.drawings;
         let (cx, cy) = (emu(width), emu(height));
         let alt = if picture.alt.trim().is_empty() { &picture.source } else { picture.alt.trim() };
+        // The caption the picture has wherever it is used: Word shows it nowhere, and keeps it.
+        let known = self.document.meta.picture(&picture.source).map(|info| crate::words::words(&info.caption));
+        let title = known.filter(|words| !words.is_empty()).map(|words| format!(" title=\"{}\"", xml(&words)));
+        let title = title.unwrap_or_default();
         let drawing = format!(
             "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/>\
-             <wp:docPr id=\"{id}\" name=\"Picture {id}\" descr=\"{alt}\"/><wp:cNvGraphicFramePr>\
+             <wp:docPr id=\"{id}\" name=\"Picture {id}\" descr=\"{alt}\"{title}/><wp:cNvGraphicFramePr>\
              <a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic>\
              <a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr>\
              <pic:cNvPr id=\"{id}\" name=\"{source}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>\
@@ -114,6 +118,7 @@ impl Writer<'_> {
              <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>\
              </wp:inline></w:drawing>",
             alt = xml(alt),
+            title = title,
             source = xml(&picture.source),
             blip = crate::painted::blip(
                 &format!("rIdImage{rank}"),

@@ -77,6 +77,7 @@ Ctrl and **⌥** for Alt.
 | Index entry | `Ctrl+Alt+X` | Mark the selected text for the index. |
 | List of symbols |  | Insert the list of the notations used in the document. |
 | List of acronyms |  | Insert the list of acronyms with their long forms. |
+| List of picture credits |  | Insert the list of the credits of the pictures, with the figures each is for. |
 | New entry… |  | Add an entry to the bibliography. |
 | New notation… |  | Add a notation or an acronym to the document. |
 
@@ -260,6 +261,7 @@ Ctrl and **⌥** for Alt.
 | Code listing |  | Insert a code listing with syntax highlighting. |
 | Outline |  | Insert the list of sections, with the current one highlighted. |
 | Bibliography |  | Insert the list of the entries cited in the presentation. |
+| Picture credits |  | Insert the list of the credits of the pictures, with the slides each is on. |
 | Slide number |  | Add the slide number to the layout of the current slide, for every slide with this layout. |
 | Date |  | Add the date of the presentation to the layout of the current slide. |
 | Footer |  | Add a footer with the title of the presentation to the layout of the current slide. |
@@ -297,6 +299,7 @@ Ctrl and **⌥** for Alt.
 | New outline slide |  | Add a slide with the list of sections after the current one. |
 | New section |  | Add a slide that starts a section after the current one. Its title names the section. |
 | New bibliography slide |  | Add a slide with the list of cited entries after the current one. |
+| New credits slide |  | Add a slide with the credits of all the pictures after the current one, shown beside them or not. |
 | Reuse slides… |  | Insert slides from another presentation or a PowerPoint file, with their pictures, notations and citations. |
 | Duplicate slide |  | Add a copy of the current slide after it. |
 | Delete slide |  | Delete the current slide, or the slides selected in the slide list. |

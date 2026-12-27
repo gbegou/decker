@@ -293,7 +293,15 @@ session: SessionId,
 /**
  * The file the person chose.
  */
-path: string, } } | { "type": "AddDrawing", "value": { 
+path: string, } } | { "type": "PictureSays", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The file, as figures and slides name it.
+ */
+file: string, } } | { "type": "AddDrawing", "value": { 
 /**
  * The session of the document.
  */

@@ -307,6 +307,14 @@ pub enum Call {
         /// The file the person chose.
         path: String,
     },
+    /// What the file of a picture of the document says of whose it is and of what it shows, as cameras
+    /// and agencies write it. Answered by [`Reply::PictureSays`].
+    PictureSays {
+        /// The session.
+        session: SessionId,
+        /// The file, as figures and slides name it.
+        file: String,
+    },
     /// Make a new, empty drawing in the document's folder (`figures/drawing-1.drawing`).
     /// Answered by [`Reply::Path`], the path to name in a figure (see `drawing.rs`).
     AddDrawing {

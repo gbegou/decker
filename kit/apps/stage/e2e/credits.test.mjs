@@ -59,6 +59,8 @@ test("a caption taken from the slide is kept with the picture, and comes back", 
   await panel.locator("[data-show-caption]").uncheck();
   await says(page, file, /\[\[pictures\]\]\nfile = "tank\.png"\ncaption = "The wave tank"/);
   assert.equal((await readFile(file, "utf8")).match(/The wave tank/g).length, 1);
+  // The panel has it a moment after the file: what is typed before would be replaced by it.
+  await until(async () => (await panel.locator("[data-picture-caption]").inputValue()) === "The wave tank", "the caption");
   await panel.locator("[data-picture-caption]").fill("The long tank");
   await panel.locator("[data-picture-caption]").press("Tab");
   await panel.locator("[data-show-caption]").check();
@@ -110,5 +112,25 @@ test("a caption is saved while the keyboard is still in its field", async () => 
   await page.keyboard.press("Control+s");
   await until(async () => /caption = "The long tank"/.test(await readFile(file, "utf8")), "the caption in the file");
   assert.equal(await field.inputValue(), "The long tank");
+  await page.close();
+});
+
+test("a slide of all the credits is added, and says what to do while there is none", async () => {
+  const { page, file, panel } = await withPicture();
+  await page.getByRole("menuitem", { name: "Slide", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New credits slide" }).click();
+  await page.getByText("The credits of the pictures are listed here.").waitFor();
+  await says(page, file, /type = "credits"/);
+  await page.locator("[data-slide-item]").nth(2).click();
+  const frames = page.locator("rect.frame[data-element]");
+  await until(async () => (await frames.count()) === 7, "the elements of the slide");
+  const box = await frames.nth(1).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3);
+  await panel.locator("[data-picture-field=author]").fill("Ana Le Gall");
+  await panel.locator("[data-picture-field=author]").press("Tab");
+  await says(page, file, /credit = "Ana Le Gall"/);
+  await page.locator("[data-slide-item]").nth(3).click();
+  await until(async () => (await page.getByText("The credits of the pictures are listed here.").count()) === 0, "the list");
+  assert.equal(await page.locator("aside.right button.error").count(), 0);
   await page.close();
 });

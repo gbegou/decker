@@ -1,6 +1,6 @@
 //! The pictures of a document or a presentation: how one from elsewhere becomes part of the folder.
 
-use std::path::Path;
+use std::path::{Component, Path};
 
 use super::{Folder, FolderError};
 use crate::put_whole::put_whole;
@@ -83,6 +83,15 @@ impl Folder {
         let target = pictures.join(decker_disk::portable(&format!("{stem}{extension}")));
         put_whole(&target, bytes, true).map_err(|source| self.io(&target, source))?;
         Ok(written(target.strip_prefix(&folder).unwrap_or(&target)))
+    }
+
+    /// What the file of a picture says of whose it is and of what it shows, in the fields of a picture (see
+    /// `told.rs`); `None` when it says nothing, or when it is not in the folder.
+    pub fn picture_says(&self, file: &str) -> Option<decker_doc::PictureInfo> {
+        if !Path::new(file).components().all(|part| matches!(part, Component::Normal(_))) {
+            return None;
+        }
+        super::told::picture_says(file, &std::fs::read(self.folder.join(file)).ok()?)
     }
 
     /// Writes a picture into `figures/` under the first name that is free (`tank.png`,

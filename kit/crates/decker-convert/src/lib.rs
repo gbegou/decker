@@ -34,6 +34,7 @@
 mod anonymous;
 mod chapters;
 mod cited;
+mod credits;
 pub mod docx;
 mod drawings;
 mod files;

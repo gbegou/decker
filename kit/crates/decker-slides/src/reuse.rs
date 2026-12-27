@@ -352,6 +352,7 @@ impl Fit {
             ElementKind::Formula(formula) => self.length(&mut formula.size),
             ElementKind::Outline(outline) => self.length(&mut outline.size),
             ElementKind::References(references) => self.length(&mut references.size),
+            ElementKind::Credits(credits) => self.length(&mut credits.size),
             ElementKind::Group(group) => group.elements.iter_mut().for_each(|child| self.texts(&mut child.kind)),
             ElementKind::Picture(_) | ElementKind::Video(_) | ElementKind::Typst(_) => {}
         }

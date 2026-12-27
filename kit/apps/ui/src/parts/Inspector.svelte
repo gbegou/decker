@@ -426,6 +426,7 @@
       unsent={document.unsent}
       oninfo={changeInfo}
       oncaption={showCaptionOf}
+      says={(file) => document.pictureSays(file)}
       {ondrawing}
       {onaddpicture}
     >

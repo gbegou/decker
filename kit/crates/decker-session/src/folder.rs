@@ -29,6 +29,7 @@ use crate::recovery::Copies;
 pub(crate) use crate::written::Written;
 
 mod pictures;
+mod told;
 
 pub use pictures::PICTURES_FOLDER;
 

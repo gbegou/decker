@@ -15,6 +15,7 @@ export const LISTINGS: { id: CommandId; listing: Listing }[] = [
   { id: "insertIndex", listing: "Index" },
   { id: "insertSymbolList", listing: "Symbols" },
   { id: "insertAcronymList", listing: "Acronyms" },
+  { id: "insertCreditList", listing: "Credits" },
 ];
 
 /** The block of a list the document builds from itself. */

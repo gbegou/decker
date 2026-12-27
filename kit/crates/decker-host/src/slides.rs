@@ -22,6 +22,7 @@ use decker_session::{create_presentation_with, is_presentation, OpenPresentation
 use decker_slides::Presentation;
 use decker_typeset::Engine;
 
+use crate::exchange;
 use crate::host::Host;
 use crate::messages::{Call, ExportFormat, Now, OpenedKind, Push, Reply, SessionId};
 
@@ -146,11 +147,12 @@ impl Host {
             }
             Call::SourceView { session, form } => self.slides_source(session, form),
             Call::Now { session } => self.ask_slides(session, Box::new(now)),
-            Call::AddPicture { session, path } => {
-                self.ask_slides(session, Box::new(move |open| taken_in(open.folder(), &path)))
+            // Any file: a video comes in by this call too.
+            Call::AddPicture { session, path } => self
+                .ask_slides(session, Box::new(move |open| exchange::taken_in(open.folder().take_in(Path::new(&path))))),
+            about @ (Call::AddPictureData { session, .. } | Call::PictureSays { session, .. }) => {
+                self.ask_slides(session, Box::new(move |open| exchange::about_picture(open.folder(), &about)))
             }
-            Call::AddPictureData { session, name, data } => self
-                .ask_slides(session, Box::new(move |open| crate::exchange::picture_from(open.folder(), &name, &data))),
             Call::Export { session, format, path } => {
                 let engine = Arc::clone(&self.engine);
                 self.ask_slides(session, Box::new(move |open| exported(open, &engine, format, &path)))
@@ -330,6 +332,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::PdfCheck { session, .. }
         | Call::AddPicture { session, .. }
         | Call::AddPictureData { session, .. }
+        | Call::PictureSays { session, .. }
         | Call::Versions { session }
         | Call::SaveVersion { session, .. }
         | Call::RestoreVersion { session, .. }
@@ -382,14 +385,6 @@ fn pictures(
     let mut cleaner = decker_convert::Cleaner::new(&open.presentation().meta);
     open.pictures(engine, SlidesPdf::Handout, format, to, &mut |name, content| cleaner.file(name, content))?;
     Ok(cleaner.finish())
-}
-
-/// Copies a picture into the folder of a presentation, and gives its name there.
-fn taken_in(folder: &decker_session::Folder, path: &str) -> Reply {
-    match folder.take_in(Path::new(path)) {
-        Ok(inside) => Reply::Path(inside),
-        Err(error) => Reply::Failed(error.to_string()),
-    }
 }
 
 /// What keeps a presentation from being the PDF chosen, and the metadata it would have.

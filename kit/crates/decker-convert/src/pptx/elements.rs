@@ -48,6 +48,11 @@ impl Placed<'_> {
     /// description `description` gives (empty for none), and whether it is hidden until a
     /// build shows it.
     pub(super) fn identity(&self, description: &str) -> String {
+        self.identity_titled(description, "")
+    }
+
+    /// [`Placed::identity`], with a title: what the element is, to those who see it too.
+    pub(super) fn identity_titled(&self, description: &str, title: &str) -> String {
         let attrs = &self.element.attrs;
         let name = if attrs.name.is_empty() {
             format!("{} {}", self.element.kind.word(), self.id)
@@ -56,8 +61,9 @@ impl Placed<'_> {
         };
         let description =
             if description.is_empty() { String::new() } else { format!(" descr=\"{}\"", xml(description)) };
+        let title = if title.is_empty() { String::new() } else { format!(" title=\"{}\"", xml(title)) };
         let hidden = if super::builds::hidden(self.element) { " hidden=\"1\"" } else { "" };
-        format!("<p:cNvPr id=\"{}\" name=\"{}\"{description}{hidden}/>", self.id, xml(&name))
+        format!("<p:cNvPr id=\"{}\" name=\"{}\"{description}{title}{hidden}/>", self.id, xml(&name))
     }
 
     /// The frame of the shape, rotated as the element is.
@@ -115,6 +121,8 @@ impl Writer<'_> {
             ElementKind::Typst(typst) => self.typst(part, placed, typst),
             ElementKind::Outline(outline) => self.outline(part, placed, outline),
             ElementKind::References(references) => self.references(part, placed, references),
+            // Written as a text before: see `credits.rs`.
+            ElementKind::Credits(_) => String::new(),
             ElementKind::Group(group) => self.group(part, placed, group),
         }
     }

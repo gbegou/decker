@@ -45,7 +45,7 @@ pub(crate) use alone::{write_alone, AllPrinted, Counted, Neighbour, Printed, Wri
 pub(crate) use blocks::{referable_labels, BLOCK_LABEL};
 pub(crate) use chapter::STARTS_HERE;
 pub use chapter::{ChapterAlone, ChapterPlaces};
-pub(crate) use credits::credit_line;
+pub(crate) use credits::{credit_line, listed};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;

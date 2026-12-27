@@ -67,6 +67,7 @@ use crate::source::{Arg, Call, Content, Piece, Placed, Value};
 use crate::write::{language, region, TextWriter};
 
 pub use alone::stands_alone;
+pub use credits::credits_away;
 pub use frames::{design_frames, frames, hit, Frame};
 pub use geometry::{geometry, ElementGeometry, SlideGeometry};
 pub use layers::{LayerOf, LAYER_MARGIN};

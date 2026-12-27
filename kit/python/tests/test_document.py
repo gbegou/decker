@@ -81,6 +81,12 @@ def test_equations_figures_and_labels(doc: decker.Document, tmp_path: Path):
     assert doc.figure("fig:tank").label == "fig:tank"
     with pytest.raises(KeyError):
         doc.figure("eq:pythagoras")
+    figure.picture().credit, figure.picture().license = "Ana Le Gall", "CC BY 4.0"
+    figure.picture().caption = "The tank of Brest."
+    figure.shows_credit = True
+    assert figure.shows_credit and doc.picture("figures/tank.svg").credit == "Ana Le Gall"
+    assert 'credit = "Ana Le Gall"\nlicense = "CC BY 4.0"' in doc.source and 'credit="under"' in doc.source
+    assert figure.caption == "The tank.", "words of the figure's own stay"
     assert doc.page_png(0, dpi=36)[:8] == b"\x89PNG\r\n\x1a\n"
 
 

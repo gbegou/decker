@@ -21,6 +21,7 @@ impl Writer<'_> {
             Listing::Figures => self.contents(&words.figures, "TOC \\h \\z \\c \"Figure\"", Some("Figure")),
             Listing::Tables => self.contents(&words.tables, "TOC \\h \\z \\c \"Table\"", Some("Table")),
             Listing::Codes => self.contents(&words.listings, "TOC \\h \\z \\c \"Listing\"", Some("Listing")),
+            Listing::Credits => self.credit_list(),
             Listing::Index => {
                 self.update_fields = true;
                 let title = paragraph(&style("TOCHeading"), &plain_run("", &words.index));
@@ -31,6 +32,16 @@ impl Writer<'_> {
             Listing::Acronyms => self.notation_list(false),
             Listing::Bibliography => self.bibliography(),
         }
+    }
+
+    /// The credits of the pictures, a paragraph each, under their title. Word knows no such list: it
+    /// is text, in a style of its own by which it is found again.
+    fn credit_list(&mut self) -> String {
+        let title = paragraph(&style("TOCHeading"), &plain_run("", &self.layout.words.credits));
+        let lines = decker_doc::picture_credits(self.document, &self.numbers);
+        let line = |line: &decker_doc::Credited| paragraph(&style("PictureCredits"), &self.text(&line.text()));
+        let lines: String = lines.iter().map(line).collect();
+        format!("{title}{lines}")
     }
 
     /// A table of contents (`caption` `None`) or a list of captions of one kind: a `TOC`

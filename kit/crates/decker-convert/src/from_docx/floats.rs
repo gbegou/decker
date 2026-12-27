@@ -10,7 +10,9 @@
 //! when that has one already or is not there, with the next one (a table's caption is
 //! often above it). The words "Figure 2:" are taken off: decker prints them.
 
-use decker_doc::{BlockAttrs, BlockKind, Code, CreditPlace, Crop, Equation, Figure, Paragraph, Picture};
+use decker_doc::{
+    BlockAttrs, BlockKind, Code, Credit, CreditPlace, Crop, Equation, Figure, Metadata, Paragraph, Picture, PictureInfo,
+};
 use decker_text::{Inline, InlineKind, Text};
 use roxmltree::Node;
 
@@ -37,6 +39,8 @@ pub(super) struct Drawing {
     pub width: Option<f64>,
     /// Its description, for who cannot see it.
     pub description: String,
+    /// Its title, which says what it is to anybody.
+    pub title: String,
     /// Its name: the name of its file in decker's export.
     pub name: String,
     /// What is cut off each edge, as shares of the picture: left, top, right, bottom.
@@ -100,6 +104,7 @@ impl Importer<'_> {
             source: Source::Part(part.target.clone()),
             width: width.map(|cx| cx * POINTS_PER_EMU),
             description: properties.and_then(|node| node.attribute("descr")).unwrap_or_default().trim().to_string(),
+            title: properties.and_then(|node| node.attribute("title")).unwrap_or_default().trim().to_string(),
             name: name.and_then(|node| node.attribute("name")).unwrap_or_default().to_string(),
             crop: [share("l"), share("t"), share("r"), share("b")],
         })
@@ -116,6 +121,7 @@ impl Importer<'_> {
             source: Source::Part(part),
             width: None,
             description: title.unwrap_or_default().to_string(),
+            title: String::new(),
             name: String::new(),
             crop: [0.0; 4],
         })
@@ -169,6 +175,11 @@ impl Importer<'_> {
             right: round(right * natural.0),
             top: round(top * natural.1),
         });
+        if !drawing.title.is_empty() {
+            let known = self.document.meta.picture(&source).cloned().unwrap_or_default();
+            let caption = Text::plain(&drawing.title);
+            self.document.meta.set_picture(PictureInfo { file: source.clone(), caption, ..known });
+        }
         // decker's export describes a picture without words of its own by its file.
         let alt = if drawing.description == drawing.name { String::new() } else { drawing.description.clone() };
         let picture = Picture { source, caption: Text::new(), label: None, alt, crop, credit: CreditPlace::Hidden };
@@ -277,6 +288,20 @@ impl Importer<'_> {
         }
     }
 
+    /// A credit under a picture: what is known of the picture of the figure before, and that it is shown. After
+    /// anything else, it is a paragraph.
+    pub(super) fn picture_credit(&mut self, line: &Line, attrs: BlockAttrs) {
+        let figure = self.blocks.last_mut().map(|block| &mut block.kind);
+        if let Some(BlockKind::Figure(Figure { pictures, .. })) = figure {
+            if let [picture] = pictures.as_mut_slice() {
+                credited(picture, &line.text(), &mut self.document.meta);
+                return;
+            }
+        }
+        let text = text::trimmed(line.text());
+        self.push(attrs, BlockKind::Paragraph(Paragraph { text }), line.bookmarks.clone());
+    }
+
     /// Gives a caption to the float at `at`.
     fn give_caption(&mut self, at: usize, caption: Caption) {
         let block = &mut self.blocks[at];
@@ -381,6 +406,20 @@ fn kind_of(kind: &BlockKind) -> Option<&'static str> {
         BlockKind::Table(_) => Some("Table"),
         BlockKind::Code(_) => Some("Listing"),
         _ => None,
+    }
+}
+
+/// Shows the credit of a picture under it, and keeps the credit the words say.
+pub(super) fn credited(picture: &mut Picture, words: &Text, meta: &mut Metadata) {
+    let link = words.inlines().iter().find_map(|inline| match &inline.kind {
+        InlineKind::Run(run) => run.style.link.as_deref(),
+        _ => None,
+    });
+    let credit = Credit::of_line(&words.to_plain(), link);
+    if !credit.is_empty() {
+        picture.credit = CreditPlace::Under;
+        let known = meta.picture(&picture.source).cloned().unwrap_or_default();
+        meta.set_picture(PictureInfo { file: picture.source.clone(), credit, ..known });
     }
 }
 

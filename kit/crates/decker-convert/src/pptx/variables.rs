@@ -23,6 +23,7 @@ impl Writer<'_> {
             section: blank(of_slide.section),
             subsection: blank(of_slide.subsection),
             title: blank(of_slide.title),
+            credits: blank(of_slide.credits),
             keeps_slide: true,
             // PowerPoint numbers the slides it skips too.
             slides: self.presentation.slides().len(),
@@ -78,6 +79,12 @@ fn filled(element: &Element, variables: &Variables) -> Element {
 /// Whether an element says something that changes from slide to slide, besides its number.
 fn varies(element: &Element) -> bool {
     let word = String::from("x");
-    let of_a_slide = Variables { section: word.clone(), subsection: word.clone(), title: word, ..Variables::default() };
+    let of_a_slide = Variables {
+        section: word.clone(),
+        subsection: word.clone(),
+        title: word.clone(),
+        credits: word,
+        ..Variables::default()
+    };
     filled(element, &Variables::default()) != filled(element, &of_a_slide)
 }

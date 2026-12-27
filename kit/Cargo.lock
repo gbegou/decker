@@ -1289,6 +1289,7 @@ dependencies = [
  "decker-typeset",
  "log",
  "proptest",
+ "roxmltree 0.21.2",
  "schemars 1.2.3",
  "serde",
  "serde_json",

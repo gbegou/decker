@@ -218,11 +218,17 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     return colorsUnder(this.model, slide?.layout ?? design, slide?.background);
   }
 
-  /** The size of the slides, in points. */
+  /** Whether the presentation names sections; it does until it is read. */
   get hasSections(): boolean {
     return this.model?.slides.some((slide) => slide.attrs.section !== null || slide.attrs.subsection !== null) ?? true;
   }
 
+  /** Whether a picture has a credit; one has until the presentation is read. */
+  get hasCredits(): boolean {
+    return this.model?.meta.pictures.some(({ credit }) => credit.author + credit.license + credit.link !== "") ?? true;
+  }
+
+  /** The size of the slides, in points. */
   get size(): Size {
     return this.model?.settings.size ?? USUAL_SIZE;
   }

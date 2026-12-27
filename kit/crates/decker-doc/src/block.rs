@@ -257,6 +257,8 @@ pub enum Listing {
     Acronyms,
     /// The entries cited.
     Bibliography,
+    /// The credits of the pictures, shown beside them or not.
+    Credits,
 }
 
 /// Markup the model does not describe, written by hand for each output.

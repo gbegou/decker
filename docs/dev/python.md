@@ -236,7 +236,8 @@ What the scripts imply:
 |---|---|---|
 | `decker` | `open`, `create`, `create_presentation`, `current`, `import_file(src, folder)` | |
 | `Document` | `blocks`, `chapters`, `headings()`, `figures()`, `tables()`, `block(label)`, `figure(label)`, `references()`, `citations()`, `metadata`, `measures()`, `selection`, `find(words, case=, whole_words=)`, `diagnostics()`, `source` | `append_markdown`, `insert_markdown(after=)`, `append_table`, `add_comment`, `replace_all`, `metadata.title = …`, `step(name)`, `undo()`, `keep_in_files()`, `keep_in_main()`, `save()`, `export_pdf` (the options of a PDF: [pdf.md](architecture/pdf.md#the-same-everywhere)), `check_pdf`, `export(path, "latex" \| "word" \| "pandoc" \| "typst")`, `page_png(n, dpi=)` |
-| `Block` and kinds `Paragraph`, `Heading`, `Figure`, `Table`, `Equation`, `Code`… | `id`, `label`, `text`, `kind`, `data` (the generated dict, read-only) | `text =`, `label =`, `remove()`, `move(up/down)`; `Figure.set_picture`, `.caption`, `.width`; `Table.rows`, `.column(i)`, `.header_rows`, `insert_row` |
+| `Block` and kinds `Paragraph`, `Heading`, `Figure`, `Table`, `Equation`, `Code`… | `id`, `label`, `text`, `kind`, `data` (the generated dict, read-only) | `text =`, `label =`, `remove()`, `move(up/down)`; `Figure.set_picture`, `.caption`, `.width`, `.picture()`, `.shows_credit`; `Table.rows`, `.column(i)`, `.header_rows`, `insert_row` |
+| `Picture` (`doc.picture(file)`, `figure.picture()`, `element.picture`) | `file`, `caption`, `credit`, `license`, `link` | each `=` |
 | `Reference`, `Citation` | `label`, `block` it sits in / `keys` | |
 | `Match` (from `find`) | `block`, `text` | `replace(text)`; stale after any other edit (raises) |
 | `Presentation` | `slides`, `layouts`, `themes`, `slide(id)`, `selection` | `add_slide(layout=)`, `save()`, `export_pdf(of=)`, `export(format=)`, `slide_png` |

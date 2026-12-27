@@ -309,10 +309,12 @@ fn every_format_offered_is_written_where_it_was_asked() {
     let word = json!({"document": "paper", "format": "word", "to": "two.docx", "pdf": {"pages": "1"}});
     assert!(server.refusal("export", word).contains("for a PDF"));
     // What is kept in the document, and in the presentation.
-    let head = json!({"op": "set_head", "hide_authors": true, "file": {"anonymous": true, "subject": "Tides"}});
+    let head = json!({"op": "set_head", "hide_authors": true, "file": {"anonymous": true, "subject": "Tides"},
+        "pictures": [{"file": "tank.png", "credit": "Ana"}]});
     server.text("edit_document", json!({"document": "paper", "label": "File", "edits": [head]}));
     server.text("save", json!({"document": "paper"}));
     let source = std::fs::read_to_string(home.path().join("paper/document.md")).expect("the document");
+    assert!(source.contains("file = \"tank.png\"\ncredit = \"Ana\""), "{source}");
     assert!(source.contains("hide_authors = true") && source.contains("subject = \"Tides\""), "{source}");
     let set = json!({"pdf_standard": "a-2b", "pdf_slides": "talk", "file": {"title": "Zebulon"}});
     let edits = json!([{"op": "change_presentation", "set": set}]);

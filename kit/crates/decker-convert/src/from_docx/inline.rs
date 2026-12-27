@@ -40,6 +40,8 @@ pub(super) struct Line {
     pub listing: Option<decker_doc::Listing>,
     /// The tracked change of its mark: the paragraph was inserted or deleted.
     pub mark: Option<Revision>,
+    /// It is the credit of the picture before it, in a cell.
+    pub is_credit: bool,
 }
 
 impl Line {

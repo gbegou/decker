@@ -19,6 +19,7 @@ from ._text import inlines_in, places, plain, runs
 
 if TYPE_CHECKING:
     from .document import Document
+    from .pictures import Picture
 
 #: The words a script may use for the alignment of a column, and what the program calls it.
 _ALIGNS = {"left": "Left", "center": "Center", "centre": "Center", "right": "Right"}
@@ -316,6 +317,23 @@ class Figure(Block):
             picture["alt"] = text
         self._change(self._with(pictures=pictures))
 
+    def picture(self, index: int = 0) -> Picture:
+        """What is known of one of its pictures wherever it is used: its own caption, its
+        credit (see :class:`decker.Picture`)."""
+        return self._document.picture(self.pictures[index])
+
+    @property
+    def shows_credit(self) -> bool:
+        """Whether the credit of its pictures is printed under them. Settable."""
+        return any(picture["credit"] == "Under" for picture in self.data["pictures"])
+
+    @shows_credit.setter
+    def shows_credit(self, shown: bool) -> None:
+        pictures = copy.deepcopy(self.data["pictures"])
+        for picture in pictures:
+            picture["credit"] = "Under" if shown else "Hidden"
+        self._change(self._with(pictures=pictures))
+
     def _words(self) -> str:
         """The caption (the same as :attr:`caption`)."""
         return self.caption
@@ -346,7 +364,7 @@ class Figure(Block):
 
 def new_picture(source: str) -> dict[str, Any]:
     """The data of a picture of a figure, for the file ``source``."""
-    return {"source": source, "caption": [], "alt": "", "crop": None, "label": None}
+    return {"source": source, "caption": [], "alt": "", "crop": None, "label": None, "credit": "Hidden"}
 
 
 class TableColumn:

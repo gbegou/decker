@@ -10,7 +10,7 @@
 //! formula, centered, and its number, at the right. This is how Word's own templates set
 //! them, and it keeps the formula displayed (`m:oMathPara`) while the number is beside it.
 
-use decker_doc::{Block, Code, Counted, Equation, Figure};
+use decker_doc::{Block, Code, Counted, Equation, Figure, Picture};
 use decker_text::Text;
 
 use super::markup::{plain_run, style, twips};
@@ -101,11 +101,19 @@ impl Writer<'_> {
                 content.push_str(&self.text(&picture.caption));
             }
             out.push_str(&self.paragraph(&style("Figure"), &content));
+            out.push_str(&self.credit(picture));
         } else if !figure.pictures.is_empty() {
             out.push_str(&self.panels(figure, width));
         }
         out.push_str(&self.caption(block, &figure.caption));
         out
+    }
+
+    /// The credit printed under a picture, a paragraph of its own; empty for none.
+    fn credit(&mut self, picture: &Picture) -> String {
+        let Some(credit) = crate::credits::shown(&self.document.meta, picture) else { return String::new() };
+        let text = self.text(&credit);
+        self.paragraph(&style("PictureCredit"), &text)
     }
 
     /// The panels of a figure, in a table without borders.
@@ -134,13 +142,14 @@ impl Writer<'_> {
                 let text = self.text(&picture.caption);
                 let space = if text.is_empty() { String::new() } else { plain_run("", " ") };
                 let figure = self.paragraph(&style("Figure"), &drawing);
+                let credit = self.credit(picture);
                 let caption = self.paragraph(
                     &format!("{}<w:jc w:val=\"center\"/>", style("Caption")),
                     &format!("{letter}{space}{text}"),
                 );
                 out.push_str(&format!(
                     "<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/><w:vAlign w:val=\"bottom\"/></w:tcPr>\
-                     {figure}{caption}</w:tc>",
+                     {figure}{credit}{caption}</w:tc>",
                     twips(cell)
                 ));
             }

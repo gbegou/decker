@@ -16,7 +16,7 @@ use crate::animation::{Changes, Step};
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{
-    CellFill, Formula, Group, Mask, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video,
+    CellFill, Credits, Formula, Group, Mask, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video,
 };
 use crate::presentation::{Presentation, Settings, SlidesPdf};
 use crate::shape::{PathNode, Shape};
@@ -277,6 +277,7 @@ impl Reader<'_> {
                 subsections: record.subsections.unwrap_or(true),
             }),
             "references" => ElementKind::References(References { size: record.size }),
+            "credits" => ElementKind::Credits(Credits { size: record.size }),
             "group" => ElementKind::Group(Group { elements: self.elements(record.elements)? }),
             _ => return Err(FormatError::Kind(record.kind)),
         };

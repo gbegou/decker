@@ -47,6 +47,7 @@
           cell={cellOf(drawing.selection)}
           pictures={drawing.model?.meta.pictures ?? []}
           unsent={drawing.unsent}
+          says={(file) => drawing.pictureSays(file)}
           measure={(source) => drawing.pictureSize(source)}
           onundo={() => drawing.undo()}
           onredo={() => drawing.redo()}

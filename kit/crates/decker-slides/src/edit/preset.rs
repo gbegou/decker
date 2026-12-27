@@ -2,7 +2,7 @@
 //! of references. Each is an ordinary slide of a layout, its title filled in and its body
 //! replaced by the element of its purpose, so that it is edited like any other slide.
 
-use decker_science::words::{outline_word, references_word};
+use decker_science::words::{credits_word, outline_word, references_word};
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -10,7 +10,7 @@ use ts_rs::TS;
 use super::{add_slide, EditError};
 use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::Rect;
-use crate::kinds::{Outline, References, TextBox};
+use crate::kinds::{Credits, Outline, References, TextBox};
 use crate::operation::{Operation, Transaction};
 use crate::presentation::Presentation;
 use crate::slide::{Slide, SlideId};
@@ -28,6 +28,8 @@ pub enum NewSlide {
     Section(String),
     /// The list of the entries the presentation cites, titled "References" in the language of the presentation.
     References,
+    /// The list of the credits of the pictures, titled "Picture credits" in that language.
+    Credits,
 }
 
 /// The rectangle of a kind of placeholder (`title`, `body`) on a slide: its layout's,
@@ -61,6 +63,7 @@ fn purpose(slide: &mut Slide, what: &NewSlide, language: &str) -> (String, Optio
         NewSlide::References => {
             (references_word(language).to_string(), Some(ElementKind::References(References::default())))
         }
+        NewSlide::Credits => (credits_word(language).to_string(), Some(ElementKind::Credits(Credits::default()))),
     }
 }
 
@@ -122,6 +125,7 @@ pub fn add_preset_slide(
         NewSlide::Outline => "New outline slide",
         NewSlide::Section(_) => "New section",
         NewSlide::References => "New bibliography slide",
+        NewSlide::Credits => "New credits slide",
     }
     .to_string();
     Ok((adding, id))

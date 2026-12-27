@@ -225,7 +225,21 @@
 }
 
 // A picture with its credit under it, small, at its right end.
-#let credited(picture, credit) = grid(row-gutter: 3pt, picture, align(right, text(size: 0.7em, credit)))
+#let credited(picture, credit) = grid(row-gutter: 3pt, picture, align(right, text(
+  size: 0.7em,
+  top-edge: "ascender",
+  bottom-edge: "descender",
+  {
+    set par(leading: 0.1em)
+    credit
+  },
+)))
+
+// The list of the credits of the pictures: `entries` are lines, one a credit.
+#let picture-credits(entries) = context {
+  heading(level: 1, numbering: none, setup.get().layout.words.credits)
+  for entry in entries { par(hanging-indent: 1.5em, first-line-indent: 0pt, entry) }
+}
 
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
 // panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, and

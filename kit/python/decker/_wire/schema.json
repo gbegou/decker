@@ -2446,6 +2446,34 @@
         {
           "properties": {
             "type": {
+              "const": "PictureSays",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddDrawing",
               "type": "string"
             },
@@ -7250,6 +7278,18 @@
         }
       ]
     },
+    "Credits": {
+      "properties": {
+        "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Crop": {
       "properties": {
         "bottom": {
@@ -8109,6 +8149,22 @@
             },
             "value": {
               "$ref": "#/$defs/References"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Credits",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Credits"
             }
           },
           "required": [
@@ -11099,6 +11155,10 @@
         {
           "const": "Bibliography",
           "type": "string"
+        },
+        {
+          "const": "Credits",
+          "type": "string"
         }
       ]
     },
@@ -13659,6 +13719,18 @@
         {
           "properties": {
             "type": {
+              "const": "Credits",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Kind",
               "type": "string"
             },
@@ -13708,6 +13780,18 @@
           "properties": {
             "type": {
               "const": "References",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Credits",
               "type": "string"
             }
           },
@@ -16721,6 +16805,29 @@
                 "$ref": "#/$defs/OutlineEntry"
               },
               "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PictureSays",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PictureInfo"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [

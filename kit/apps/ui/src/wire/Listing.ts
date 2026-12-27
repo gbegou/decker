@@ -3,4 +3,4 @@
 /**
  * A list the document builds from itself, printed where this block stands.
  */
-export type Listing = "Contents" | "Figures" | "Tables" | "Codes" | "Index" | "Symbols" | "Acronyms" | "Bibliography";
+export type Listing = "Contents" | "Figures" | "Tables" | "Codes" | "Index" | "Symbols" | "Acronyms" | "Bibliography" | "Credits";

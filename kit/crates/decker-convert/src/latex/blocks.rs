@@ -92,7 +92,7 @@ impl Writer<'_> {
                 format!("% style: {}\n{}", styled.style.replace('\n', " "), self.with_inside(text, inside).trim_end())
             }
             BlockKind::PageBreak => String::from("\\newpage"),
-            BlockKind::Listing(listing) => self.listing(*listing),
+            BlockKind::Listing(listing) => self.listing(block, *listing),
             BlockKind::Raw(raw) => {
                 if raw.latex.is_empty() && !raw.typst.is_empty() {
                     let message = "A block of raw Typst has no LaTeX form: it was left out.";
@@ -184,7 +184,7 @@ impl Writer<'_> {
     }
 
     /// One of the lists a document prints.
-    fn listing(&mut self, listing: Listing) -> String {
+    fn listing(&mut self, block: &Block, listing: Listing) -> String {
         match listing {
             Listing::Contents => String::from("\\tableofcontents"),
             Listing::Figures => String::from("\\listoffigures"),
@@ -192,6 +192,13 @@ impl Writer<'_> {
             Listing::Codes => {
                 self.packages.insert("listings");
                 String::from("\\lstlistoflistings")
+            }
+            Listing::Credits => {
+                let text = Text::plain(&self.layout.words.credits);
+                let title = self.heading(block, &Heading { text, numbered: false, ..Heading::default() });
+                let lines = crate::credits::listed(self.document, &self.layout);
+                let lines: String = lines.iter().map(|line| format!("{}\\par\n", self.text(line, block.id))).collect();
+                format!("{title}\n\n{{\\parindent=0pt\\raggedright\n{lines}}}")
             }
             Listing::Index => {
                 self.packages.insert("makeidx");

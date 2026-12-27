@@ -24,6 +24,7 @@ from ._pdf import choices, title_block
 from ._step import Step
 from ._text import plain
 from ._transport import Link, shared
+from .pictures import Picture
 from .records import Diagnostic
 from .errors import DeckerError, Refused
 from .slides import Element, ElementGone, Slide
@@ -148,8 +149,19 @@ class Presentation:
 
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields of the title block: see :meth:`decker.Document.set_metadata`."""
-        command = {"type": "SetMetadata", "value": title_block(self.metadata, fields)}
-        # Nothing need be selected for it, so what is selected stays.
+        self._run_whole({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
+
+    def picture(self, file: str) -> Picture:
+        """What is known of the picture of a file, wherever it is used: its caption, its credit
+        (see :class:`Picture`). ``file`` is as the presentation names it."""
+        return Picture(self, file)
+
+    def _set_picture_info(self, change: dict[str, Any]) -> None:
+        """Queues a change of what is known of a picture."""
+        self._run_whole({"type": "SetPictureInfo", "value": change})
+
+    def _run_whole(self, command: dict[str, Any]) -> None:
+        """Queues a command for which nothing need be selected, so what is selected stays."""
         self._pending.append({"type": "SlidesRun", "value": {"session": self._session, "command": command}})
         self._invalidate()
 

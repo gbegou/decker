@@ -7,8 +7,6 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 - **The second audit of [use](audits/2026-12-use-2.md)**: what it did not correct is listed there.
 - **The third audit of [use](audits/2026-12-use-3.md#left)**: what it left, first the Typst elements of a talk exported to PowerPoint as pictures.
-- **A caption and a credit on a picture**, kept with the picture and shown or not at each place it is
-  used, with a list of all credits. Asked by the owner.
 - **Windows, what CI cannot do**: a real French keyboard with dead keys and
   input methods; screens scaled above 100%; dragging and docking the manager
   windows.

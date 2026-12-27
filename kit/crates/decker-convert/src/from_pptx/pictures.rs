@@ -11,7 +11,7 @@
 //! PowerPoint 2010's `p14:media`). The files are written beside the presentation under
 //! `media/`.
 
-use decker_doc::{Crop, Picture};
+use decker_doc::{Crop, Picture, PictureInfo};
 use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Video};
 use roxmltree::Node;
 
@@ -57,6 +57,12 @@ impl Reader<'_> {
         if let Some(film) = self.film(sheet, node) {
             let video = Video { source: film, poster: Some(source), play: Play::OnClick, ..Video::default() };
             return Some(Read { id, attrs, kind: ElementKind::Video(video) });
+        }
+        let title = super::shapes::title(node);
+        if !title.is_empty() {
+            let known = self.presentation.meta.picture(&source).cloned().unwrap_or_default();
+            let info = PictureInfo { file: source.clone(), caption: decker_text::Text::plain(title), ..known };
+            self.presentation.meta.set_picture(info);
         }
         let natural = self.package.bytes(&part).and_then(size).map(|size| size.points());
         let crop = fill.and_then(|fill| child(fill, A, "srcRect")).and_then(|cut| crop(cut, natural));

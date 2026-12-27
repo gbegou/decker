@@ -149,6 +149,7 @@ impl Writer<'_> {
         };
         self.text_styles(&mut sheet);
         self.heading_styles(&mut sheet);
+        self.float_styles(&mut sheet);
         self.other_styles(&mut sheet);
         for name in &self.own.paragraphs {
             let id = style_id(name);
@@ -254,9 +255,8 @@ impl Writer<'_> {
         sheet.paragraph("TOCHeading", "TOC Heading", "Normal", &spacing, &run);
     }
 
-    /// Captions, figures, equations, code, notes, tables, contents, running heads, and
-    /// the character styles.
-    fn other_styles(&self, sheet: &mut Sheet) {
+    /// Equations, figures, their captions and the credits of their pictures.
+    fn float_styles(&self, sheet: &mut Sheet) {
         let size = self.layout.text.size;
         let around = |before: f64, after: f64| {
             format!("<w:spacing w:before=\"{}\" w:after=\"{}\"/>{CENTRED}", twips(before), twips(after))
@@ -264,6 +264,16 @@ impl Writer<'_> {
         sheet.paragraph("Equation", "Equation", "Normal", &around(0.5 * size, 0.5 * size), "");
         sheet.paragraph("Figure", "Figure", "Caption", &format!("<w:keepNext/>{}", around(size, 0.4 * size)), "");
         sheet.paragraph("Caption", "caption", "Normal", &around(0.4 * size, size), "");
+        let small = format!("<w:sz w:val=\"{}\"/>", half_points(0.85 * size));
+        let credit = format!("<w:keepNext/>{}", around(0.0, 0.4 * size));
+        sheet.paragraph("PictureCredit", "Picture Credit", "Caption", &credit, &small);
+        let credits = "<w:spacing w:after=\"60\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>";
+        sheet.paragraph("PictureCredits", "Picture Credits", "Normal", credits, "");
+    }
+
+    /// Code, notes, tables, contents, running heads, and the character styles.
+    fn other_styles(&self, sheet: &mut Sheet) {
+        let size = self.layout.text.size;
         let small = format!("<w:sz w:val=\"{}\"/>", half_points(0.85 * size));
         sheet.paragraph(
             "SourceCode",

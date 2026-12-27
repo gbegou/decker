@@ -109,6 +109,7 @@
           rank={paragraphOf(presentation.selection)}
           pictures={presentation.model?.meta.pictures ?? []}
           unsent={presentation.unsent}
+          says={(file) => presentation.pictureSays(file)}
           measure={(source) => presentation.pictureSize(source)}
           onundo={() => presentation.undo()}
           onredo={() => presentation.redo()}

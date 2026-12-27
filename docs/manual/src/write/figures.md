@@ -22,6 +22,21 @@ A click on the picture selects the figure again and shows its panel.
   columns.
 - **Label** is the name to [refer to it](references.md).
 
+### Caption and credit of a picture
+
+A picture has a caption and a credit of its own, wherever you use it and whether you print them or not:
+
+- **Picture caption** starts the caption of each figure made of this picture. If you change it, the figures that
+  still have the same words follow. The words you write under a figure on the page are for that figure alone.
+- **Credit**, **License** and **Link** say whose the picture is: `Ana Le Gall, Ifremer`, `CC BY 4.0`.
+- **Show caption** and **Show credit** print them under this figure. The credit is small, at the right.
+
+If the file of the picture says who made it, as many photos do, the panel shows it: **Fill from file** copies it in the
+fields that are empty. decker reads it on your computer and sends nothing.
+
+**Insert, List of picture credits** makes the list of all the credits with the figures they are for, those that are
+not printed beside their picture too.
+
 Where the figure lands on the page is decided when the pages are made, as in LaTeX: near the place
 where you put it.
 

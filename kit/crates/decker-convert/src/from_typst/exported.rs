@@ -9,8 +9,8 @@
 use typst_syntax::ast::{self, AstNode};
 
 use decker_doc::{
-    Author, BlockAttrs, BlockKind, Code, Column, CreditPlace, Crop, Equation, Figure, Listing, Merge, Picture, Quote,
-    Styled, Table, Theorem,
+    Author, BlockAttrs, BlockKind, Code, Column, Credit, CreditPlace, Crop, Equation, Figure, Listing, Merge, Picture,
+    PictureInfo, Quote, Styled, Table, Theorem,
 };
 use decker_text::{Change, Revision, Text};
 
@@ -222,7 +222,14 @@ impl Importer<'_> {
         let panels = named(args, "panels").map(items).unwrap_or_default();
         let mut found = Vec::new();
         for (rank, picture) in items(pictures).into_iter().enumerate() {
-            let (positional, facts) = arguments(call_in(picture)?);
+            let mut call = call_in(picture)?;
+            let mut credit = None;
+            if callee(call) == "decker.credited" {
+                let (inside, _) = arguments(call);
+                credit = inside.get(1).copied().and_then(credit_of);
+                call = call_in(*inside.first()?)?;
+            }
+            let (positional, facts) = arguments(call);
             let source = positional.first().copied().and_then(string)?;
             let alt = named(&facts, "alt").and_then(string).unwrap_or_default();
             let panel = panels.get(rank).map(|panel| pairs(*panel)).unwrap_or_default();
@@ -231,13 +238,17 @@ impl Importer<'_> {
                 _ => None,
             };
             let caption = self.caption(&panel);
+            if let Some(credit) = credit.clone() {
+                let info = PictureInfo { file: source.clone(), credit, ..PictureInfo::default() };
+                self.document.meta.set_picture(info);
+            }
             found.push(Picture {
                 source,
                 alt,
                 label,
                 caption,
                 crop: named(&facts, "crop").map(crop),
-                credit: CreditPlace::Hidden,
+                credit: if credit.is_some() { CreditPlace::Under } else { CreditPlace::Hidden },
             });
         }
         let width = named(args, "width").and_then(share);
@@ -294,6 +305,7 @@ impl Importer<'_> {
                 self.document.meta.bibliography = positional.first().map(|files| strings(*files)).unwrap_or_default();
                 Listing::Bibliography
             }
+            "decker.picture-credits" => Listing::Credits,
             "decker.listing" => match positional.first().copied().and_then(string)?.as_str() {
                 "contents" => Listing::Contents,
                 "figures" => Listing::Figures,
@@ -440,4 +452,11 @@ fn crop(value: ast::Expr) -> Crop {
         _ => 0.0,
     };
     Crop { left: side("left"), bottom: side("bottom"), right: side("right"), top: side("top") }
+}
+
+/// The credit a call of `credit-line` prints.
+fn credit_of(call: ast::Expr) -> Option<Credit> {
+    let (positional, facts) = arguments(call_in(call)?);
+    let line = positional.first().copied().and_then(string)?;
+    Some(Credit::of_line(&line, named(&facts, "address").and_then(string).as_deref()))
 }

@@ -160,6 +160,7 @@ Kit paths are under `kit/`.
 | Raw Typst block, with its LaTeX twin | `papers.md`, line 651 | **has**: `insertRaw`, `RawPanel.svelte` |
 | Page break (Ctrl+Enter) | `papers.md`, lines 221–225 | **has**: `insertPageBreak` |
 | Table of contents, list of figures, list of tables | `papers.md`, lines 215–221 | **has**: `insertContents`, `insertFigureList`, `insertTableList` |
+| List of picture credits | (new) | **has**: `insertCreditList`, `insertCredits`, `newCreditsSlide` |
 | Index (`#decker-index()`) | `papers.md`, lines 226–234 | **has**: `insertIndex` |
 | List of symbols, list of acronyms | `papers.md`, lines 210–215 | **has**: `insertSymbolList`, `insertAcronymList` |
 | Drawing made with the tools of the slides | `papers.md`, lines 712–721 | **has**: `insertDrawing`, `editDrawing`, `apps/write/src/Drawing.svelte` (new format: a `.drawing` folder) |

@@ -90,6 +90,55 @@ pub fn references_word(language: &str) -> &'static str {
     }
 }
 
+/// The title of a slide that lists the credits of the pictures, in a language. English for a
+/// language not listed here.
+///
+/// ```
+/// use decker_science::words::credits_word;
+///
+/// assert_eq!(credits_word("de-AT"), "Bildnachweis");
+/// assert_eq!(credits_word("en"), "Picture credits");
+/// ```
+pub fn credits_word(language: &str) -> &'static str {
+    match language_of(language) {
+        "fr" => "Crédits des illustrations",
+        "de" => "Bildnachweis",
+        "es" => "Créditos de las imágenes",
+        "pt" => "Créditos das imagens",
+        "it" => "Crediti delle immagini",
+        "nl" => "Beeldverantwoording",
+        "sv" => "Bildkällor",
+        "da" => "Billedkilder",
+        "nb" | "nn" | "no" => "Bildekreditering",
+        "pl" => "Źródła ilustracji",
+        "ru" => "Источники иллюстраций",
+        _ => "Picture credits",
+    }
+}
+
+/// The word before the number of a slide, in a language: *Slide 3*. English for a language not
+/// listed here.
+///
+/// ```
+/// use decker_science::words::slide_word;
+///
+/// assert_eq!(slide_word("fr"), "Diapositive");
+/// assert_eq!(slide_word("nl"), "Dia");
+/// ```
+pub fn slide_word(language: &str) -> &'static str {
+    match language_of(language) {
+        "fr" => "Diapositive",
+        "de" => "Folie",
+        "es" | "it" => "Diapositiva",
+        "nl" => "Dia",
+        "sv" => "Bild",
+        "nb" | "nn" | "no" => "Lysbilde",
+        "pl" => "Slajd",
+        "ru" => "Слайд",
+        _ => "Slide",
+    }
+}
+
 /// The title of a slide that lists the sections of a talk, in a language. English for a
 /// language not listed here.
 ///

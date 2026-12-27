@@ -33,7 +33,7 @@ export function menusOf(macros: Macros): Menu[] {
         "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
         "insertFreehand", "insertPath", "|",
         "insertTypstFigure", "insertChart", "insertPlot", "insertCodeListing", "|",
-        "insertOutline", "insertReferences", "|",
+        "insertOutline", "insertReferences", "insertCredits", "|",
         "insertSlideNumber", "insertDateField", "insertFooterField",
       ],
     },
@@ -51,7 +51,7 @@ export function menusOf(macros: Macros): Menu[] {
     {
       title: "menu.slide",
       items: [
-        "newSlide", "newOutlineSlide", "newSectionSlide", "newReferencesSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
+        "newSlide", "newOutlineSlide", "newSectionSlide", "newReferencesSlide", "newCreditsSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
         "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
         "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
       ],

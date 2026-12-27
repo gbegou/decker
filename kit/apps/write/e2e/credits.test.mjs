@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
-import { savedMatching } from "./steps.mjs";
+import { menu, savedMatching } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -30,8 +30,8 @@ caption = "The tank."
 `;
 
 /** Opens the document with its first figure selected. */
-async function withFigure(options) {
-  const opened = await rig.open(TEXT, { "tank.svg": TANK }, options);
+async function withFigure(options, tank = TANK) {
+  const opened = await rig.open(TEXT, { "tank.svg": tank }, options);
   const box = await opened.page.locator(".sheet img").first().boundingBox();
   await opened.page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.13);
   const panel = opened.page.getByRole("region", { name: "Properties" });
@@ -101,5 +101,29 @@ test("a caption is saved while the keyboard is still in its field", async () => 
   await panel.locator("[data-picture-caption]").fill("The wave tank.");
   await page.keyboard.press("Control+s");
   await until(async () => /!\[The wave tank\.\]/.test(await readFile(file, "utf8")), "the caption in the file");
+  await page.close();
+});
+
+test("what the file of a picture says of itself is offered, and taken in one step", async () => {
+  const told = TANK.replace("<rect", `<metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Description><dc:creator>Ana Le Gall</dc:creator>
+    <dc:rights>CC BY 4.0</dc:rights></rdf:Description></rdf:RDF></metadata><rect`);
+  const { page, file, panel } = await withFigure({}, told);
+  const offer = panel.locator("[data-picture-offer]");
+  await offer.getByText("Ana Le Gall").waitFor();
+  assert.doesNotMatch(await readFile(file, "utf8"), /Le Gall/, "nothing is taken without being asked");
+  await offer.getByRole("button", { name: "Fill from file" }).click();
+  assert.match(await savedMatching(page, file, /Ana Le Gall/), /caption = "The tank\."\ncredit = "Ana Le Gall"/);
+  await until(async () => (await offer.count()) === 0, "nothing more is offered");
+  await page.close();
+});
+
+test("the list of the credits is put in from the menu, with the figures of each", async () => {
+  const { page, file, panel } = await withFigure();
+  await panel.locator("[data-picture-field=author]").fill("Ana Le Gall");
+  await panel.locator("[data-picture-field=author]").press("Tab");
+  await savedMatching(page, file, /credit = "Ana Le Gall"/);
+  await menu(page, "Insert", "insertCreditList");
+  await savedMatching(page, file, /\{\.credits\}/);
   await page.close();
 });

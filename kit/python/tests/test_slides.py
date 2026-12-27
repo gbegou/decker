@@ -33,6 +33,20 @@ def test_a_slide_is_added_with_its_text_and_the_layouts_are_listed(pres: decker.
         slide.placeholder("nonsense")
 
 
+def test_the_credit_of_a_picture_is_kept_with_it_and_printed_where_asked(pres: decker.Presentation):
+    first = pres.slides[0].add_picture(SVG, "tank.svg")
+    again = pres.add_slide().add_picture(SVG, "tank.svg")
+    first.picture.credit = "Ana Le Gall"
+    first.picture.caption = "The tank."
+    first.credit_place = "corner"
+    assert (again.picture.credit, again.picture.caption, again.credit_place) == ("Ana Le Gall", "The tank.", None)
+    assert pres.picture(first.source).license == "" and first.credit_place == "corner"
+    with pytest.raises(ValueError, match="corner"):
+        first.credit_place = "top"
+    with pytest.raises(TypeError, match="picture"):
+        pres.slides[0].placeholder("title").picture
+
+
 def test_slides_are_duplicated_moved_removed_and_given_attributes(pres: decker.Presentation):
     first = pres.slides[0]
     second = first.duplicate()

@@ -50,7 +50,7 @@ const FILE: &str = "file";
 pub(super) const NOTHING: &str = "[]{}";
 
 /// The class of each list a document builds from itself.
-const LISTINGS: [(Listing, &str); 8] = [
+const LISTINGS: [(Listing, &str); 9] = [
     (Listing::Contents, "contents"),
     (Listing::Figures, "figures"),
     (Listing::Tables, "tables"),
@@ -59,6 +59,7 @@ const LISTINGS: [(Listing, &str); 8] = [
     (Listing::Symbols, "symbols"),
     (Listing::Acronyms, "acronyms"),
     (Listing::Bibliography, "bibliography"),
+    (Listing::Credits, "credits"),
 ];
 
 /// Lines between `::: {attributes}` and `:::`.

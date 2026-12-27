@@ -15,7 +15,7 @@ use crate::sharing::Received;
 use crate::talk::PdfTalk;
 use crate::versions::VersionList;
 use decker_doc::edit::Span;
-use decker_doc::{Block, BlockId, Diagnostic, Metadata, Review, WrittenMetadata};
+use decker_doc::{Block, BlockId, Diagnostic, Metadata, PictureInfo, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
     BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
@@ -66,6 +66,8 @@ pub enum Reply {
     LeftAt(Option<FoundAgain>),
     /// The headings of the document, in order.
     Outline(Vec<OutlineEntry>),
+    /// What the file of a picture says of itself; `None` when it says nothing.
+    PictureSays(Option<Box<PictureInfo>>),
     /// A block; `None` when the document has no such block (any more).
     Block(Option<Box<Block>>),
     /// The labels decker would give to a block and to its panels.

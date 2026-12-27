@@ -154,6 +154,7 @@ impl Writer<'_> {
             ElementKind::Typst(typst) => self.typst(scene, typst, shown),
             ElementKind::Outline(outline) => self.outline(scene, outline),
             ElementKind::References(references) => self.references(scene, references),
+            ElementKind::Credits(credits) => self.credits_list(scene, credits),
             ElementKind::Group(group) => {
                 // The elements of a group are placed in the group's box, which is rotated
                 // with them.

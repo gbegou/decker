@@ -182,6 +182,14 @@ export const REFERENCES: Group[] = [
   },
 ];
 
+/** The list of the credits of the pictures: fields of `Credits`. */
+export const CREDITS: Group[] = [
+  {
+    title: "inspect.credits",
+    fields: [{ kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true }],
+  },
+];
+
 /** The paragraphs of a text: fields of `SlideParagraph` (all paragraphs are set at once). */
 export const PARAGRAPHS: Group[] = [
   {

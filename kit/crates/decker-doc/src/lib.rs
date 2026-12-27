@@ -26,6 +26,7 @@ mod chapter_files;
 mod citations;
 mod comment;
 mod comment_ids;
+mod credits;
 mod diagnostic;
 mod diff;
 mod document;
@@ -54,6 +55,7 @@ pub use block::{
 pub use chapter_files::{is_chapter_file_name, same_file_key, ChapterFile, ChaptersKept, CutOut};
 pub use citations::CitationUse;
 pub use comment::{Comment, CommentId, Message};
+pub use credits::{picture_credits, CreditList, Credited};
 pub use diagnostic::{Diagnostic, Place, Severity};
 pub use diff::{diff, merge, Merged};
 pub use document::{Document, Position};

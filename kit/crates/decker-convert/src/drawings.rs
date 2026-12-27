@@ -17,7 +17,9 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use decker_doc::{drawing_file, drawing_picture, BlockKind, Diagnostic, Document, Operation, Picture, Place};
+use decker_doc::{
+    drawing_file, drawing_picture, BlockKind, Diagnostic, Document, Operation, Picture, PictureInfo, Place,
+};
 use decker_typeset::{typeset_drawing, typeset_picture, Engine};
 
 use crate::anonymous::picture_as_pdf;
@@ -67,6 +69,7 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
     let mut pictured = Pictured { document: Cow::Borrowed(document), pictures: Vec::new(), diagnostics: Vec::new() };
     // The engine loads its fonts when made: only when there is a drawing.
     let mut engine: Option<Engine> = None;
+    let mut renamed = Vec::new();
     for block in document.blocks() {
         let BlockKind::Figure(figure) = &block.kind else { continue };
         if !figure.pictures.iter().any(|picture| kind.converts(picture)) {
@@ -84,7 +87,7 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
                 Ok(bytes) => {
                     let name = drawing_picture(&picture.source, extension(kind));
                     pictured.pictures.push((name.clone(), bytes));
-                    picture.source = name;
+                    renamed.push((std::mem::replace(&mut picture.source, name.clone()), name));
                 }
                 Err(why) => {
                     let message = if picture.is_drawing() {
@@ -100,7 +103,17 @@ pub(crate) fn as_pictures<'a>(document: &'a Document, from: &Path, kind: Kind, c
         // The block is in the document: setting its content cannot fail.
         let _ = pictured.document.to_mut().apply(set);
     }
+    known_as(&mut pictured.document, renamed);
     pictured
+}
+
+/// Says of pictures under their new names what is known of them under the old ones: their credits.
+fn known_as(document: &mut Cow<'_, Document>, renamed: Vec<(String, String)>) {
+    for (old, file) in renamed {
+        if let Some(info) = document.meta.picture(&old).cloned() {
+            document.to_mut().meta.set_picture(PictureInfo { file, ..info });
+        }
+    }
 }
 
 /// The document as [`as_pictures`] gives it, without making the pictures: for a text that names them and is
@@ -125,12 +138,13 @@ pub(crate) fn by_postscript<'a>(document: &'a Document, from: &Path) -> Cow<'a, 
 /// A document whose pictures have the names `name` gives them; `None` for one that keeps its own.
 fn renamed(document: &Document, name: impl Fn(&Picture) -> Option<String>) -> Cow<'_, Document> {
     let mut renamed = Cow::Borrowed(document);
+    let mut names = Vec::new();
     for block in document.blocks() {
         let BlockKind::Figure(figure) = &block.kind else { continue };
         let mut changed = figure.clone();
         for picture in &mut changed.pictures {
             if let Some(name) = name(picture) {
-                picture.source = name;
+                names.push((std::mem::replace(&mut picture.source, name.clone()), name));
             }
         }
         if changed != *figure {
@@ -139,6 +153,7 @@ fn renamed(document: &Document, name: impl Fn(&Picture) -> Option<String>) -> Co
             let _ = renamed.to_mut().apply(set);
         }
     }
+    known_as(&mut renamed, names);
     renamed
 }
 

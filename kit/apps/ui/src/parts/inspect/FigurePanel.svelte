@@ -31,6 +31,8 @@
     pictures: PictureInfo[] | null;
     /** The fields of the window that hold something back until the person leaves them. */
     unsent: Unsent;
+    /** Asks what the file of a picture says of itself. */
+    says: (file: string) => Promise<PictureInfo | null>;
     /** Changes what is known of a picture. */
     oninfo: (change: PictureChange) => void;
     /** Shows the caption of a picture of the figure, or not. */
@@ -42,7 +44,7 @@
     /** The field of the label of the figure, put at the end. */
     children: Snippet;
   }
-  let { block, figure, onchange, hints, onlabel, pictures, unsent, oninfo, oncaption, ondrawing, onaddpicture, children }: Props = $props();
+  let { block, figure, onchange, hints, onlabel, pictures, unsent, says, oninfo, oncaption, ondrawing, onaddpicture, children }: Props = $props();
 
   /** Changes one picture of the figure. */
   function changePicture(rank: number, change: (picture: Picture) => void): void {
@@ -93,6 +95,7 @@
         file={picture.source}
         {pictures}
         {unsent}
+        {says}
         captioned={(figure.pictures.length > 1 ? picture.caption : figure.caption).length > 0}
         credit={picture.credit}
         onchange={oninfo}

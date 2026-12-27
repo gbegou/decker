@@ -72,7 +72,7 @@ document. **Show credit** is off for a new picture.
 
 | Position | In Write | In Stage |
 |---|---|---|
-| **Under picture** | small, at the right, above the caption | the same |
+| **Under picture** | small, at the right, between the picture and its caption | the same, inside the box of the element, clear of its edge |
 | **Slide corner** | | very small, at the lower right corner of the slide |
 | **Slide footer** | | the same, in the middle; or where the layout says `{{credits}}` |
 
@@ -95,11 +95,50 @@ comes later.
 |---|---|
 | the data and its words in the files | `decker-doc/src/picture_info.rs` |
 | the two commands, `SetPictureInfo` (a change of some fields) and `ShowPictureCaption` | `decker-doc/src/edit/pictures.rs`, `decker-slides/src/edit/pictures.rs` |
-| the pages | `decker-typeset/src/write/credits.rs`, `slides/credits.rs`; `credited`, `captioned`, `foot-credits` in `template/` |
+| the pages | `decker-typeset/src/write/credits.rs`, `slides/credits.rs`; `credited`, `captioned`, `foot-credits`, `picture-credits` in `template/` |
+| the list | `decker-doc/src/credits.rs`, `decker-slides/src/credits.rs` |
+| the other formats | `decker-convert/src/credits.rs`, `pptx/credits.rs` |
+| what a file says of itself | `decker-session/src/folder/told.rs` |
 | the panel, the same in both apps | `ui/src/parts/inspect/PictureCredit.svelte` |
 | a field that loses nothing typed in it: a late answer does not write over it, and saving sends it first | `ui/src/parts/inspect/KeptField.svelte` |
 
-## To come
+## The list of the credits
 
-A **Credits** slide and a list of picture credits; the author, copyright and description a photograph has in its file, offered as
-a start; the exports and imports other than the PDF; Python and the assistants.
+`::: {.credits}` in a document (**List of picture credits**), an element `type = "credits"` in a presentation (**Picture credits**, **New credits
+slide**). It has one entry for each different credit, with all its places: *Figure 1, 3b. Ana Le Gall, CC BY 4.0, example.org/tank*, or
+*Slide 3, 5. …*. The pictures of a layout come last, without a slide. Every picture *used* that has a credit is there, printed beside it
+or not: this is what lets a talk keep its slides bare and still say whose the photographs are. The address is
+printed, without its `https://`, since a printed page has no link to follow.
+
+The pictures inside a drawing are not in the list of the document: what is known of them is in the drawing.
+
+## What the file of a picture says
+
+Cameras, photo agencies and drawing programs write an author, a copyright and a description in the file: XMP, IPTC and EXIF in JPEG, PNG and
+WebP, the metadata of an SVG. The panel shows it, for the fields that are still empty, with a button, **Fill from file**
+(`Call::PictureSays`, `decker-session/src/folder/told.rs`). It is not taken by itself: a file often says the name of the owner of the
+camera or "OLYMPUS DIGITAL CAMERA", and a name put on a page unasked is worse than none. The files are read here;
+nothing is sent.
+
+## An anonymous document
+
+With **Hide authors**, a credit that names one of the authors (their family name, as a word) is left out of the pages, the list and
+every export. The credits of other people stay: leaving them out would break the license, and tells nothing.
+**Anonymous file** alone changes no page, as for the title block. In other formats than PDF it also keeps the hidden credits of
+PowerPoint pictures out of their descriptions. A presentation has no **Hide authors**: what is written on its slides stays.
+
+## In the other formats
+
+| | Credit under the picture | Picture caption | List |
+|---|---|---|---|
+| Word | a paragraph in the style *Picture Credit*, read back | the title of the picture, read back | paragraphs in the style *Picture Credits*, read back |
+| PowerPoint | a text box in a group with the picture and its caption; corner and footer as a text box over the slide. A credit not printed is at the end of the description | the title of the picture, read back | a text box |
+| LaTeX | a small line under the picture | as the figure prints it | an unnumbered section |
+| Typst | as on the pages, read back | the same | the same |
+| Markdown for pandoc | in parentheses after the caption | as the figure prints it | paragraphs under a heading |
+
+The lists and the texts of PowerPoint are plain texts: they no longer follow the pictures. HTML put on the clipboard has the
+captions, not the credits.
+
+Python: `doc.picture(file)`, `figure.picture()`, `element.picture`, with `caption`, `credit`, `license`, `link`. Assistants: `pictures` in
+`set_head` and `change_presentation`.

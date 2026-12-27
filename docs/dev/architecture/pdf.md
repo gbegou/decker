@@ -111,6 +111,7 @@ The dialog says it under the two boxes: *Names printed on the pages stay*, and u
 
 - names in the text, the notes, the acknowledgments, the running heads, on slides;
 - "our earlier work [3]", and an address such as a repository with a user name in it;
+- the credit of a picture that names an author, unless **Hide authors** is on ([which ones](pictures.md#an-anonymous-document));
 - the description of a picture, which is in the file for screen readers;
 - names inside a drawing;
 - the labels of figures and sections, which are kept as the targets of links

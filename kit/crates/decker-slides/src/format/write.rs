@@ -303,6 +303,7 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
         ElementKind::References(references) => {
             ElementRecord { kind: "references".into(), size: references.size, ..common }
         }
+        ElementKind::Credits(credits) => ElementRecord { kind: "credits".into(), size: credits.size, ..common },
         ElementKind::Group(group) => {
             ElementRecord { kind: "group".into(), elements: group.elements.iter().map(element).collect(), ..common }
         }

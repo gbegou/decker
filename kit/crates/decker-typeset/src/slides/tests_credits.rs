@@ -3,7 +3,8 @@
 
 use decker_doc::{Credit, CreditPlace, Picture, PictureInfo};
 use decker_slides::{
-    Container, ElementAttrs, ElementKind, Layout, PictureBox, Presentation, Rect, SlideAttrs, Step, TextBody, TextBox,
+    Container, ElementAttrs, ElementKind, Layout, Mask, PictureBox, Presentation, Rect, Shape, SlideAttrs, Step,
+    TextBody, TextBox, WHITE,
 };
 
 use super::tests::{sound, WAVE};
@@ -68,4 +69,30 @@ fn the_credits_are_in_front_of_what_comes_at_a_click() {
     presentation.meta.pictures.clear();
     let without = super::write(&presentation, &Options { pages: Pages::Layers, ..Options::default() });
     assert!(!without.source.contains("foot-credits"));
+}
+
+#[test]
+fn the_words_under_a_picture_are_clear_of_the_edge_of_its_box() {
+    let page = |covered: Option<Rect>| {
+        let mut presentation = Presentation::new();
+        presentation.meta = credited(CreditPlace::Under, None).meta;
+        let white = SlideAttrs { background: Some(WHITE.into()), ..SlideAttrs::default() };
+        let slide = Container::Slide(presentation.push_slide(white));
+        let caption = decker_text::Text::plain("The gauge, by the jetty");
+        let picture = Picture { source: "tank.png".into(), credit: CreditPlace::Under, caption, ..Picture::default() };
+        let picture = PictureBox { picture, mask: Mask::Rounded(0.1), ..PictureBox::default() };
+        let mut put = |rect, kind| {
+            let attrs = ElementAttrs { rect, ..ElementAttrs::default() };
+            presentation.push_element(&slide, attrs, kind);
+        };
+        put(Rect::new(100.0, 100.0, 300.0, 200.0), ElementKind::Picture(picture));
+        if let Some(rect) = covered {
+            // White, on a white page: seen only if it hides something.
+            put(rect, ElementKind::Shape(Shape { fill: Some(WHITE.into()), stroke: None, ..Shape::default() }));
+        }
+        sound(&presentation, &Options::default()).compiled.png(0, 1.0).expect("a page")
+    };
+    let (bare, all) = (page(None), Rect::new(100.0, 295.0, 300.0, 60.0));
+    assert_eq!(bare, page(Some(all)), "the tails of the letters are on the frame");
+    assert_ne!(bare, page(Some(Rect::new(100.0, 280.0, 300.0, 20.0))), "the caption is in the box");
 }

@@ -8,7 +8,10 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Document, Equation, Listing, Paragraph, Place, Raw};
+use decker_doc::{
+    Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading, Listing, Metadata,
+    Paragraph, Place, Raw,
+};
 use decker_science::notations::NotationSet;
 use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, Run, Text};
 
@@ -22,6 +25,8 @@ const PICTURES: [&str; 11] = ["png", "jpg", "jpeg", "gif", "svg", "pdf", "eps", 
 pub(super) struct Preparer<'a> {
     /// The notations of the document, if it has some.
     notations: Option<&'a NotationSet>,
+    /// What is known of the pictures of the document.
+    meta: &'a Metadata,
     /// The language of the document, for the forms of its acronyms.
     language: &'a str,
     /// The language of the block being prepared, when it has one of its own.
@@ -44,6 +49,7 @@ impl<'a> Preparer<'a> {
     pub fn new(notations: Option<&'a NotationSet>, document: &'a Document) -> Preparer<'a> {
         Preparer {
             notations,
+            meta: &document.meta,
             language: &document.meta.language,
             block_language: None,
             packages: BTreeSet::new(),
@@ -72,11 +78,40 @@ impl<'a> Preparer<'a> {
             if removed {
                 continue;
             }
+            if let BlockKind::Listing(Listing::Credits) = &block.kind {
+                self.credit_list(document, &mut copy);
+                continue;
+            }
             let (attrs, kind) = self.block(block);
             // `usize::MAX` puts the block at the end.
             copy.insert(usize::MAX, attrs, kind);
         }
         copy
+    }
+
+    /// The credits of the pictures, a paragraph each under their title: pandoc has no such list.
+    fn credit_list(&mut self, document: &Document, copy: &mut Document) {
+        let text = Text::plain(&self.labels.words.credits);
+        copy.push(BlockKind::Heading(Heading { text, numbered: false, ..Heading::default() }));
+        let layout = decker_layout::resolve(&document.layout, &document.meta.language);
+        for text in crate::credits::listed(document, &layout) {
+            copy.push(BlockKind::Paragraph(Paragraph { text }));
+        }
+    }
+
+    /// Puts the credit printed under each picture at the end of the caption: the only words Markdown has under a
+    /// picture.
+    fn credits(&self, figure: &mut Figure) {
+        let alone = figure.pictures.len() == 1;
+        for picture in &mut figure.pictures {
+            let Some(credit) = crate::credits::shown(self.meta, picture) else { continue };
+            picture.credit = CreditPlace::Hidden;
+            let caption = if alone { &mut figure.caption } else { &mut picture.caption };
+            caption.append(Text::plain(if caption.is_empty() { "" } else { " (" }));
+            let closed = !caption.is_empty();
+            caption.append(credit);
+            caption.append(Text::plain(if closed { ")" } else { "" }));
+        }
     }
 
     /// The copy of one block. Only its label, its language and whether it continues the
@@ -95,6 +130,9 @@ impl<'a> Preparer<'a> {
         }
         self.check(&block.kind, &place);
         let mut kind = block.kind.clone();
+        if let BlockKind::Figure(figure) = &mut kind {
+            self.credits(figure);
+        }
         self.for_crossref(block, &mut kind);
         for part in kind.parts() {
             if let Some(text) = kind.text_mut(&part) {

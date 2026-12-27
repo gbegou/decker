@@ -225,6 +225,14 @@ pub struct References {
     pub size: Option<f64>,
 }
 
+/// The credits of the pictures of the presentation, those that no slide prints included: the last slide of
+/// a talk.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct Credits {
+    /// The size of its text, in points; `None` for a size that suits a slide (18).
+    pub size: Option<f64>,
+}
+
 /// Elements moved, resized and built together.
 ///
 /// The rectangles of its elements are fractions of the group's rectangle, so that moving

@@ -68,15 +68,30 @@ impl Writer<'_> {
             flip_vertical: picture.flip_vertical,
             ..Orientation::default()
         };
+        let [title, description] = self.said_of(&picture.picture);
         let plate = if plated { fill(Some(decker_slides::WHITE.into())) } else { String::new() };
         format!(
             "<p:pic><p:nvPicPr>{}<p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>\
              <p:blipFill>{blip}{crop}<a:stretch><a:fillRect/></a:stretch></p:blipFill>\
              <p:spPr>{}{}{plate}</p:spPr></p:pic>",
-            placed.identity(&picture.picture.alt),
+            placed.identity_titled(&description, &title),
             placed.frame("a:xfrm", orientation),
             mask(&picture.mask)
         )
+    }
+
+    /// The title and the description of a picture, which PowerPoint shows to those who ask: the caption it has
+    /// wherever it is used, and its alt text, or the caption again. A credit that no slide prints is after it, but
+    /// in an anonymous file.
+    fn said_of(&self, picture: &decker_doc::Picture) -> [String; 2] {
+        let meta = &self.presentation.meta;
+        let title = meta.picture(&picture.source).map(|info| crate::words::words(&info.caption)).unwrap_or_default();
+        let mut description = if picture.alt.trim().is_empty() { title.clone() } else { picture.alt.clone() };
+        let hidden = picture.credit == decker_doc::CreditPlace::Hidden && !meta.file.anonymous;
+        if let Some(credit) = meta.credit(&picture.source).filter(|_| hidden) {
+            description = format!("{description} ({})", credit.line()).trim().to_string();
+        }
+        [title, description]
     }
 
     /// The content of a file of the presentation's folder.

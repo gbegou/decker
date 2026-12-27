@@ -1,9 +1,11 @@
 //! The credit of a picture, as it is printed: one line, that leads to the address of the
-//! picture when it has one.
+//! picture when it has one; and the list of all of them.
 
-use decker_doc::Credit;
+use decker_doc::{picture_credits, Credit, Credited};
+use decker_text::InlineKind;
 
-use crate::source::{Call, Value};
+use super::Writer;
+use crate::source::{Call, Content, Value};
 
 /// The credit as the template prints it, in a document as on a slide.
 pub(crate) fn credit_line(credit: &Credit) -> Value {
@@ -12,6 +14,41 @@ pub(crate) fn credit_line(credit: &Credit) -> Value {
         Some(address) => call.named("address", address),
         None => call,
     })
+}
+
+/// A line of the list of the credits, its address leading there. It is a text decker makes: nobody types
+/// in it, so its letters are not followed as those of the document are.
+pub(crate) fn listed(credited: &Credited) -> Value {
+    let mut line = Content::new();
+    for inline in credited.text().inlines() {
+        let InlineKind::Run(run) = &inline.kind else { continue };
+        match &run.style.link {
+            Some(address) => {
+                let mut shown = Content::new();
+                shown.text(&run.text);
+                line.value(Call::new("link").arg(address.as_str()).arg(shown));
+            }
+            None => line.text(&run.text),
+        }
+    }
+    Value::Content(line)
+}
+
+impl Writer<'_> {
+    /// The lines of the list of the credits of the document. The numbers of its figures are those that are
+    /// printed: held back until they are updated, or those of the whole document for a chapter alone.
+    pub(super) fn credits(&self) -> Vec<Value> {
+        let own;
+        let numbers = match (&self.options.held, &self.options.alone) {
+            (Some(held), _) => held.printed(),
+            (None, Some(alone)) => &alone.numbers,
+            (None, None) => {
+                own = decker_doc::numbers(self.document, &self.layout);
+                &own
+            }
+        };
+        picture_credits(self.document, numbers).iter().map(listed).collect()
+    }
 }
 
 #[cfg(test)]

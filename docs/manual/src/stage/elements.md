@@ -19,6 +19,7 @@ there. On a full slide it lands on top; drag it where you want it.
 | **Typst drawing**, **Plot** | A drawing made by code: see below. |
 | **Code listing** | With colors. |
 | **Outline**, **Bibliography** | Follow your sections and your citations. |
+| **Picture credits** | The list of whose [pictures](#captions-and-credits) are on which slides. |
 | **Slide number**, **Date**, **Footer** | Usually better in a [theme](layouts.md), once for all the slides. |
 
 ## The panel of an element
@@ -39,6 +40,22 @@ On a dark slide, a picture has a white background, so that the black axes of a p
 cut out or a figure made for a dark page, uncheck **White background** in the panel of the picture.
 
 ![The check box White background](../images/stage-plate.png)
+
+## Captions and credits
+
+A picture has a caption and a credit of its own, whether you show them or not. They are in its panel: **Picture caption**, **Credit**,
+**License**, **Link**. They come back wherever you use the same picture, and go along when you [reuse a slide](reuse.md).
+
+- **Show caption** prints the caption under the picture. What you then write on the slide is for this slide alone.
+- **Show credit** prints the credit, and **Credit position** says where: under the picture, in the corner of the slide or in
+  its footer.
+- **Fill from file** appears when the file of the picture says who made it. decker reads it on your computer and sends
+  nothing.
+
+**Slide, New credits slide** adds a slide with all the credits and the slides they are for, those you did not show
+too. It follows your changes.
+
+The **alt text** is something else: it describes the picture to people who cannot see it.
 
 ## Charts
 

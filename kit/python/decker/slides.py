@@ -19,11 +19,15 @@ from ._text import plain, runs
 from .errors import DeckerError
 
 if TYPE_CHECKING:
+    from .pictures import Picture
     from .presentation import Presentation
 
 #: What the program calls where a slide is shown, by the words a script uses.
 _VISIBILITY = {"everywhere": "Everywhere", "talk": "TalkOnly", "handout": "HandoutOnly", "draft": "Draft"}
 _VISIBILITY_BACK = {value: key for key, value in _VISIBILITY.items()}
+
+#: What the program calls where a credit is printed, by the words a script uses.
+_CREDIT_PLACES = {"under": "Under", "corner": "Corner", "footer": "Footer", None: "Hidden"}
 
 
 class ElementGone(DeckerError):
@@ -151,6 +155,31 @@ class Element:
         if kind["type"] == "Formula":
             return kind["value"]  # type: ignore[no-any-return]
         raise TypeError(f"A {kind['type'].lower()} has no description.")
+
+    @property
+    def picture(self) -> Picture:
+        """What is known of the picture of a picture element wherever it is used: its caption,
+        its credit (see :class:`decker.Picture`)."""
+        if self.kind != "picture":
+            raise TypeError(f"A {self.kind} has no picture.")
+        return self._presentation.picture(self.source)
+
+    @property
+    def credit_place(self) -> str | None:
+        """Where the credit of a picture is printed: ``"under"`` it, in the ``"corner"`` of the
+        slide, in its ``"footer"``, or ``None`` for nowhere. Settable."""
+        place = self._described(self._data()["kind"]).get("credit", "Hidden")
+        return None if place == "Hidden" else str(place).lower()
+
+    @credit_place.setter
+    def credit_place(self, place: str | None) -> None:
+        if place not in _CREDIT_PLACES:
+            raise ValueError(f"{place!r} is not a place for a credit. Use \"under\", \"corner\", \"footer\" or None.")
+        kind = copy.deepcopy(self._data()["kind"])
+        if kind["type"] != "Picture":
+            raise TypeError(f"A {self.kind} has no credit.")
+        kind["value"]["picture"]["credit"] = _CREDIT_PLACES[place]
+        self._act({"type": "ChangeElement", "value": kind})
 
     def remove(self) -> None:
         """Takes the element off its slide."""

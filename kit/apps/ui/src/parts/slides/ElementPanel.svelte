@@ -24,7 +24,7 @@
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { SlideParagraph } from "../../wire/SlideParagraph";
   import {
-    FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, shapeFields, TABLE, TEXT_BOX, TYPST, VIDEO,
+    CREDITS, FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, shapeFields, TABLE, TEXT_BOX, TYPST, VIDEO,
   } from "../../slides/fields";
   import { say } from "../../words/words";
   import type { Offer } from "../../wire/Offer";
@@ -56,6 +56,8 @@
     pictures: PictureInfo[];
     /** The fields of the window that hold something back until the person leaves them. */
     unsent: Unsent;
+    /** Asks what the file of a picture says of itself. */
+    says: (file: string) => Promise<PictureInfo | null>;
     /** Asks for the natural size of a picture. */
     measure: (source: string) => Promise<Size | null>;
     /** What can complete a name in a formula. */
@@ -70,7 +72,7 @@
     onundo: () => void;
     onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, unsent, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, unsent, says, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -95,6 +97,7 @@
     Video: VIDEO,
     Outline: OUTLINE,
     References: REFERENCES,
+    Credits: CREDITS,
   };
 
   /** A paragraph with no options of its own: what an empty box shows. */
@@ -214,6 +217,7 @@
       captioned={picture.picture.caption.length > 0}
       credit={picture.picture.credit}
       onSlide={clicks !== null}
+      {says}
       onchange={(info) => run({ type: "SetPictureInfo", value: info })}
       oncaption={(shown) => run({ type: "ShowPictureCaption", value: shown })}
       oncredit={(credit) => changeKind({ ...picture, picture: { ...picture.picture, credit } })}

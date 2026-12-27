@@ -12,7 +12,7 @@
 //! The design is told in `docs/dev/architecture/pictures.md`.
 
 use decker_text::markdown::{self, Names};
-use decker_text::Text;
+use decker_text::{CharStyle, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -73,6 +73,38 @@ impl Credit {
             return link.strip_prefix("https://").or(link.strip_prefix("http://")).unwrap_or(link).to_string();
         }
         said.join(", ")
+    }
+
+    /// The credit as a text, for the formats that take one: its line, a link when it has an address.
+    pub fn text(&self) -> Text {
+        let link = self.address().map(String::from);
+        Text::styled(&self.line(), CharStyle { link, ..CharStyle::default() })
+    }
+
+    /// The credit a line says: what [`Credit::text`] gives, read back from a file of another
+    /// program. The end of the line is the license when it is written as one; the rest is the author.
+    ///
+    /// ```
+    /// use decker_doc::Credit;
+    ///
+    /// let credit = Credit::of_line("Ana Le Gall, Ifremer, CC BY 4.0", None);
+    /// assert_eq!((credit.author.as_str(), credit.license.as_str()), ("Ana Le Gall, Ifremer", "CC BY 4.0"));
+    /// let found = Credit::of_line("example.org/tank", Some("https://example.org/tank"));
+    /// assert_eq!((found.author.as_str(), found.link.as_str()), ("", "https://example.org/tank"));
+    /// ```
+    pub fn of_line(line: &str, link: Option<&str>) -> Credit {
+        const LICENSES: [&str; 4] = ["CC ", "CC0", "©", "Public domain"];
+        let (line, link) = (line.trim(), link.unwrap_or_default().trim().to_string());
+        if link.split_once("://").is_some_and(|(_, shown)| shown == line) {
+            return Credit { link, ..Credit::default() };
+        }
+        let is_license = |text: &str| LICENSES.iter().any(|start| text.starts_with(start));
+        let (author, license) = match line.rsplit_once(", ") {
+            Some((author, license)) if is_license(license) => (author, license),
+            _ if is_license(line) => ("", line),
+            _ => (line, ""),
+        };
+        Credit { author: author.to_string(), license: license.to_string(), link }
     }
 
     /// The address the line leads to; `None` for something that is not one of the web, which a reader
@@ -173,7 +205,19 @@ impl Metadata {
 
     /// The credit of a picture, when it has one.
     pub fn credit(&self, file: &str) -> Option<&Credit> {
-        self.picture(file).map(|info| &info.credit).filter(|credit| !credit.is_empty())
+        let credit = self.picture(file).map(|info| &info.credit).filter(|credit| !credit.is_empty())?;
+        (!self.hide_authors || !self.names_author(credit)).then_some(credit)
+    }
+
+    /// Whether a credit has the family name of an author of the document: a reader would know from
+    /// it who wrote the rest. The last word of each name is looked for, so that "A. Le Gall" is found for "Ana Le
+    /// Gall"; an initial is not.
+    pub fn names_author(&self, credit: &Credit) -> bool {
+        let words = |text: &str| -> Vec<String> {
+            text.split(|c: char| !c.is_alphanumeric()).map(str::to_lowercase).filter(|word| word.len() > 1).collect()
+        };
+        let said = words(&credit.author);
+        self.authors.iter().filter_map(|author| words(&author.name).pop()).any(|name| said.contains(&name))
     }
 
     /// Keeps what is known of a picture in the place of what was; an entry that says nothing is
@@ -279,5 +323,18 @@ mod tests {
             assert_eq!((place.word(), CreditPlace::of_word(word)), (word, place));
         }
         assert_eq!(CreditPlace::of_word("margin"), CreditPlace::Hidden);
+    }
+
+    #[test]
+    fn a_credit_that_names_a_hidden_author_is_not_printed() {
+        let mut meta = Metadata::default();
+        meta.authors.push(crate::Author { name: "Ana Le Gall".into(), ..crate::Author::default() });
+        for (file, author) in [("a.png", "Photo: A. Le Gall"), ("b.png", "Ben Gallois")] {
+            let credit = Credit { author: author.into(), ..Credit::default() };
+            meta.set_picture(PictureInfo { file: file.into(), credit, ..PictureInfo::default() });
+        }
+        assert!(meta.credit("a.png").is_some());
+        meta.hide_authors = true;
+        assert_eq!((meta.credit("a.png"), meta.credit("b.png").is_some()), (None, true));
     }
 }

@@ -51,6 +51,13 @@ roman_front_matter = true
 [layout.running]
 page_numbers = true
 header = { left = "{section}", right = "{title}" }
+
+[[pictures]]
+file = "tank.png"
+caption = "The tank & its *waves*"
+credit = "Zoé <Dubois> & Co"
+license = "CC BY 4.0"
+link = "https://example.org/tank?a=1&b=2"
 +++
 
 # Abstract {.unnumbered}
@@ -111,10 +118,10 @@ Between lists.
 1. A new list from one
 2. Two
 
-![The tank & its *waves*, at $h_0$.](tank.png){#fig:tank width="60%" alt="A long tank with a wave in it"}
+![The tank & its *waves*, at $h_0$.](tank.png){#fig:tank width="60%" alt="A long tank with a wave in it" credit="under"}
 
 ::: {#fig:two .subfigures}
-![From the side](tank.png){#fig:two-a alt="The tank from the side"}
+![From the side](tank.png){#fig:two-a alt="The tank from the side" credit="under"}
 ![From above](flux.svg){alt="Three arrows into a box"}
 
 Two panels.
@@ -187,6 +194,9 @@ $$ x = y $$ {#eq:app}
 :::
 
 ::: {.acronyms}
+:::
+
+::: {.credits}
 :::
 
 ::: {.index}

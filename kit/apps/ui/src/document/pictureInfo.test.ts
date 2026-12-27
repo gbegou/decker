@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Figure } from "../wire/Figure";
-import { changeOf, followCaption, infoOf, showCaption, withChange } from "./pictureInfo";
+import { changeOf, followCaption, infoOf, offered, offerWords, showCaption, withChange } from "./pictureInfo";
 import { textOf } from "./plain";
 
 test("a picture nothing is known of has empty fields, and one field is sent alone", () => {
@@ -47,4 +47,15 @@ test("what is known of a picture keeps the fields a change does not name", () =>
     { ...tank, credit: { author: "Ana", license: "CC0", link: "" } },
   ]);
   expect(withChange([], changeOf("wave.png", { link: "x" }))).toHaveLength(1);
+});
+
+test("what the file of a picture says is offered for the fields that are empty only", () => {
+  const known = infoOf(null, "tank.png");
+  const said = { file: "tank.png", caption: textOf("A tank."), credit: { author: "Ana", license: "CC0", link: "" } };
+  const offer = offered(known, said);
+  expect(offer).toEqual({ caption: said.caption, author: "Ana", license: "CC0" });
+  expect(offerWords(offer!)).toBe("A tank. · Ana · CC0");
+  expect(offered({ ...said, credit: { ...said.credit, author: "Ben" } }, said)).toBeNull();
+  expect(offered({ ...said, caption: [] }, said)).toEqual({ caption: said.caption });
+  expect(offered(known, null)).toBeNull();
 });

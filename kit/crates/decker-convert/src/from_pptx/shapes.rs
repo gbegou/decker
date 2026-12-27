@@ -130,6 +130,12 @@ fn in_a_shape(mut body: TextBody) -> TextBody {
     body
 }
 
+/// The title of a shape, which PowerPoint keeps beside its description.
+pub(super) fn title<'n>(node: Node<'n, '_>) -> &'n str {
+    let names = node.children().find(|inner| inner.is_element() && inner.tag_name().name().starts_with("nv"));
+    names.and_then(|names| child(names, P, "cNvPr")).and_then(|own| own.attribute("title")).unwrap_or_default().trim()
+}
+
 /// Gives the words of a shape that say no color the one of the style of the shape (`a:fontRef`): white on the
 /// accents of the theme, most often. `usual` is the color of its placeholder, which this one goes before.
 fn colored(body: &mut TextBody, sheet: &Sheet, node: Node<'_, '_>, usual: Option<Paint>) {

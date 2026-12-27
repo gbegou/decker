@@ -127,6 +127,7 @@ impl Importer<'_> {
             source: Source::Made { drawing: source, width: size.0 },
             width: Some(size.0),
             description,
+            title: String::new(),
             name: String::new(),
             crop: [0.0; 4],
         })

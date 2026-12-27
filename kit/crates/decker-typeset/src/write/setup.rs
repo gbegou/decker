@@ -226,6 +226,7 @@ fn words(writer: &Writer) -> Value {
         ("tables", Value::string(&words.tables)),
         ("listings", Value::string(&words.listings)),
         ("index", Value::string(&words.index)),
+        ("credits", Value::string(&words.credits)),
         ("notes", Value::string(&words.notes)),
         ("abstract", Value::string(&words.summary)),
         ("keywords", Value::string(&words.keywords)),

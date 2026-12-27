@@ -46,12 +46,13 @@ from .errors import (
     StaleMatch,
     VersionMismatch,
 )
+from .pictures import Picture
 from .presentation import Presentation, Selection as PresentationSelection
 from .slides import Element, ElementGone, Rect, Slide
 
 __all__ = [
     "open", "create", "create_presentation", "import_file", "current",
-    "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "PresentationSelection", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
+    "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
     "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",

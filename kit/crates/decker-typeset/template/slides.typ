@@ -473,10 +473,16 @@
 #let captioned(body, caption: none, credit: none, color: none) = {
   if caption == none and credit == none { return body }
   set text(fill: color) if color != none
+  // Lines as high as their letters, tails included, and clear of the edge of the box, where the frame of
+  // what is selected and its handles are drawn.
+  let line(side, size, words) = align(side, text(size: size, top-edge: "ascender", bottom-edge: "descender", {
+    set par(leading: 0.1em)
+    words
+  }))
   let under = ()
-  if credit != none { under.push(align(right, text(size: 0.5em, credit))) }
-  if caption != none { under.push(align(center, text(size: 0.7em, caption))) }
-  grid(rows: (1fr,) + (auto,) * under.len(), row-gutter: 4pt, body, ..under)
+  if credit != none { under.push(pad(right: 3pt, line(right, 0.5em, credit))) }
+  if caption != none { under.push(line(center, 0.7em, caption)) }
+  block(height: 100%, inset: (bottom: 6pt), grid(rows: (1fr,) + (auto,) * under.len(), row-gutter: 4pt, body, ..under))
 }
 
 // The credits printed on a slide away from their pictures: `corner` at the very edge, at the right,
@@ -632,6 +638,15 @@
   } else {
     fitted(list)
   }
+})
+
+// The credits of the pictures of the presentation, in their box, smaller if they do not fit. `entries`
+// are lines, one a credit.
+#let picture-credits(entries, size: 18pt, color: none) = block(width: 100%, height: 100%, inset: text-inset, {
+  set text(size: size)
+  set text(fill: color) if color != none
+  set par(hanging-indent: 1.5em, first-line-indent: 0pt, spacing: 0.9em)
+  fitted(entries.map(par).join())
 })
 
 // The sections of the presentation, the current one stressed. `entries` are `(level:,

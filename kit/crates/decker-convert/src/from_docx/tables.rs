@@ -19,6 +19,7 @@ use roxmltree::Node;
 use super::floats::Drawing;
 use super::inline::Line;
 use super::package::{attr, child, is, value};
+use super::styles::Role;
 use super::{text, Importer};
 
 /// Points in a twentieth of a point, Word's unit of length for tables.
@@ -95,7 +96,9 @@ impl Importer<'_> {
             if paragraph.ancestors().filter(|up| is(*up, "tc")).count() > 1 {
                 self.once("docx.table", "Some nested tables were converted to text in their cell.");
             }
-            lines.push(self.line(paragraph));
+            let own = child(paragraph, "pPr");
+            let is_credit = self.styles.role(value(own, "pStyle"), None) == Role::Credit;
+            lines.push(Line { is_credit, ..self.line(paragraph) });
         }
         let align = node
             .descendants()
@@ -149,8 +152,12 @@ impl Importer<'_> {
             let Some(drawing) = cell.lines.iter().flat_map(|line| &line.drawings).next() else { continue };
             let Some((mut picture, natural)) = self.picture(drawing) else { continue };
             widths.push(panel_width(drawing, natural, room));
-            let words: Vec<&Line> = cell.lines.iter().filter(|line| line.drawings.is_empty()).collect();
-            let caption = words.iter().fold(Text::new(), |mut all, line| {
+            let is_credit = |line: &&Line| line.is_credit;
+            if let Some(line) = cell.lines.iter().find(is_credit) {
+                super::floats::credited(&mut picture, &line.text(), &mut self.document.meta);
+            }
+            let words = cell.lines.iter().filter(|line| line.drawings.is_empty() && !is_credit(line));
+            let caption = words.fold(Text::new(), |mut all, line| {
                 all.append(line.text());
                 all
             });

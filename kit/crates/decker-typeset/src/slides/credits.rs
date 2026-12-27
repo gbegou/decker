@@ -6,15 +6,18 @@
 //! start: the line is of the slide, not of the element.
 
 use decker_doc::{Credit, CreditPlace};
-use decker_slides::{Element, ElementKind, Presentation, Slide};
+use decker_slides::{picture_credits, Credits, Element, ElementKind, Layout, Presentation, Slide};
 
 use super::page::{background, Scene};
 use super::{color, Writer};
 use crate::source::{Call, Content, Value};
-use crate::write::credit_line;
+use crate::write::{credit_line, listed};
 
 /// The size of these credits, as a share of the height of the slide: 10 points on a usual one.
 const SHARE: f64 = 10.0 / 540.0;
+
+/// The size of the text of the list, in points, when it says none.
+const LIST_SIZE: f64 = 18.0;
 
 /// Between two credits on one line.
 const BETWEEN: &str = " · ";
@@ -49,22 +52,39 @@ fn has_variable(elements: &[Element]) -> bool {
     })
 }
 
+/// The credits a slide prints away from their pictures: those of its corner, those of its foot (none when the
+/// `layout`, that of the slide put together with its theme, says itself where they go).
+pub fn credits_away<'p>(presentation: &'p Presentation, layout: &Layout, slide: &Slide) -> [Vec<&'p Credit>; 2] {
+    let at = |place: CreditPlace| {
+        let mut found = Vec::new();
+        for elements in [&layout.elements, &slide.elements] {
+            gather(presentation, elements, place, &mut found);
+        }
+        found
+    };
+    let footer = if has_variable(&layout.elements) { Vec::new() } else { at(CreditPlace::Footer) };
+    [at(CreditPlace::Corner), footer]
+}
+
 impl Writer<'_> {
+    /// Writes the list of the credits of the pictures of the presentation.
+    pub(super) fn credits_list(&self, scene: &Scene, credits: &Credits) -> Content {
+        let entries = picture_credits(self.presentation, self.options.output);
+        let mut out = Content::new();
+        let mut call = Call::new("slides.picture-credits")
+            .arg(Value::Array(entries.iter().map(listed).collect()))
+            .named("size", Value::Pt(credits.size.unwrap_or(LIST_SIZE)));
+        if let Some(chosen) = scene.layout.style.color {
+            call = call.named("color", color(chosen));
+        }
+        out.value(call);
+        out
+    }
+
     /// Writes the credits printed in the corner and at the foot of a slide, in front of the rest;
     /// nothing when it has none there. Gives whether something was written.
     pub(super) fn foot_credits(&self, scene: &Scene, slide: &Slide, out: &mut Content) -> bool {
-        let at = |place: CreditPlace| {
-            let mut found = Vec::new();
-            for elements in [&scene.layout.elements, &slide.elements] {
-                gather(self.presentation, elements, place, &mut found);
-            }
-            found
-        };
-        let corner = at(CreditPlace::Corner);
-        let mut footer = at(CreditPlace::Footer);
-        if has_variable(&scene.layout.elements) {
-            footer.clear();
-        }
+        let [corner, footer] = credits_away(self.presentation, scene.layout, slide);
         if corner.is_empty() && footer.is_empty() {
             return false;
         }

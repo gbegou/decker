@@ -172,6 +172,10 @@ impl Importer<'_> {
             self.figure_paragraph(&line, line.bookmarks.clone());
         } else if role == Role::Caption {
             self.caption(&line);
+        } else if role == Role::Credit {
+            self.picture_credit(&line, attrs);
+        } else if role == Role::CreditEntry {
+            self.listing(Listing::Credits);
         } else if role == Role::Code {
             self.code_line(&line, attrs);
         } else if !blank {

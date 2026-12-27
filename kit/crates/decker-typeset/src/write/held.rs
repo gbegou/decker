@@ -45,6 +45,11 @@ impl Held {
         Held { was: Arc::clone(&self.was), now: Arc::new(numbers_of(document)), update: false }
     }
 
+    /// The numbers that are printed.
+    pub(super) fn printed(&self) -> &Numbers {
+        &self.was
+    }
+
     /// Whether an update is asked.
     pub(crate) fn is_update(&self) -> bool {
         self.update

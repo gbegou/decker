@@ -50,6 +50,8 @@ The document keeps these choices, except the pages and the tags. Undo takes them
 2. Read the PDF once: the acknowledgments, "in our earlier work", the names in the text and in the file's own name
    are yours to change.
 
+The credit of a picture that names one of the authors goes with **Hide authors**; the credits of other people stay.
+
 The two choices also hold for Word, LaTeX, Markdown and Typst: the document keeps them. There, **Anonymous file**
 also signs the comments and the tracked changes "Author", without a date, and cleans the pictures and the bibliography
 that are copied. decker says so after the export, and names a file it could not clean.

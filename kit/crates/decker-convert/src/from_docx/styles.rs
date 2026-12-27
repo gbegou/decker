@@ -63,6 +63,10 @@ pub(super) enum Role {
     Heading(u8),
     /// A caption of a figure, a table or a listing.
     Caption,
+    /// The credit printed under a picture (decker's style).
+    Credit,
+    /// A line of the list of the credits (decker's style).
+    CreditEntry,
     /// A quotation.
     Quote,
     /// A line of code.
@@ -202,6 +206,8 @@ fn named_role(name: &str) -> Option<Role> {
         "source code" | "html preformatted" | "plain text" => Role::Code,
         "equation" => Role::Equation,
         "figure" => Role::Figure,
+        "picture credit" => Role::Credit,
+        "picture credits" => Role::CreditEntry,
         "list paragraph" => Role::ListParagraph,
         "theorem" => Role::Theorem("Theorem"),
         "definition" => Role::Theorem("Definition"),

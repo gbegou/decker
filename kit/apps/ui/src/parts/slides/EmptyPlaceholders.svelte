@@ -1,6 +1,6 @@
 <!--
   What to do in the placeholders of a slide that have no text yet: "Click to add a title". And in
-  a box of the outline, while the presentation has no section to list.
+  a box of the outline, while the presentation has no section to list, or of the picture credits, while there is none.
 
   Drawn over the slide on the canvas only: neither the slides presented nor the PDF have it.
 -->
@@ -25,6 +25,7 @@
     source.frames.flatMap((frame) => {
       const element = source.element(frame.element);
       if (element?.kind.type === "Outline" && source.hasSections === false) return [{ frame, says: say("placeholder.noSections") }];
+      if (element?.kind.type === "Credits" && source.hasCredits === false) return [{ frame, says: say("placeholder.noCredits") }];
       const placeholder = frame.element === editing ? null : emptyPlaceholder(element);
       if (placeholder === null) return [];
       const kind = kindOf(placeholder);

@@ -29,6 +29,7 @@ impl Writer<'_> {
                 }
             };
             out.push_str(&format!("  {}\n", self.picture(block, picture, &size)));
+            out.push_str(&self.credit(block, picture));
         } else {
             // The panels share the width of the figure, with a little air between them.
             let share = number(width * 0.98 / figure.pictures.len().max(1) as f64);
@@ -40,6 +41,7 @@ impl Writer<'_> {
             for picture in &figure.pictures {
                 out.push_str(&format!("  \\begin{{subfigure}}{{{share}\\linewidth}}\n    \\centering\n"));
                 out.push_str(&format!("    {}\n", self.picture(block, picture, "width=\\linewidth")));
+                out.push_str(&self.credit(block, picture));
                 let caption = self.text(&picture.caption, block.id);
                 if !caption.is_empty() || picture.label.is_some() {
                     out.push_str(&format!("    \\caption{{{caption}}}"));
@@ -71,6 +73,7 @@ impl Writer<'_> {
         for (picture, letter) in figure.pictures.iter().zip(('a'..='z').cycle()) {
             out.push_str(&format!("  \\begin{{minipage}}{{{share}\\linewidth}}\n    \\centering\n"));
             out.push_str(&format!("    {}\\\\\n", self.picture(block, picture, "width=\\linewidth")));
+            out.push_str(&self.credit(block, picture));
             let caption = self.text(&picture.caption, block.id);
             out.push_str(&format!("    ({letter}) {caption}\n  \\end{{minipage}}\\hfill\n"));
             if let Some(label) = &picture.label {
@@ -102,6 +105,12 @@ impl Writer<'_> {
             options.push(String::from("clip"));
         }
         format!("\\includegraphics[{}]{{{}}}", options.join(", "), picture.source)
+    }
+
+    /// The credit printed under a picture, on a line of its own, small; empty for none.
+    fn credit(&mut self, block: &Block, picture: &Picture) -> String {
+        let Some(credit) = crate::credits::shown(&self.document.meta, picture) else { return String::new() };
+        format!("  \\par{{\\footnotesize {}\\par}}\n", self.text(&credit, block.id))
     }
 
     /// The caption and the label of a block that has a number; empty without either.

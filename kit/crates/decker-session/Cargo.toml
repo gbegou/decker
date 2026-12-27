@@ -32,6 +32,8 @@ decker-slides.workspace = true
 decker-layout.workspace = true
 decker-typeset.workspace = true
 decker-spell.workspace = true
+# The caption and the credit photographs and drawings carry (XMP, `folder/told.rs`).
+roxmltree = "0.21"
 # The lines of the log (docs/dev/diagnosing.md).
 log.workspace = true
 

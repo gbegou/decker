@@ -45,6 +45,7 @@ export const inspect = {
   "inspect.outlineColor": label("Other sections color"),
   "inspect.outlineHighlight": label("Current section color"),
   "inspect.outlineSubsections": label("Show subsections"),
+  "inspect.credits": heading("Picture credits"),
   "inspect.references": heading("Bibliography"),
   "inspect.keepRatio": label("Lock aspect ratio"),
   // decker Stage: the panel of what is selected.
@@ -82,6 +83,8 @@ export const inspect = {
   "picture.licenseExample": example("CC BY 4.0"),
   "picture.link": label("Link"),
   "picture.linkExample": example("https://…"),
+  "picture.fileSays": hint("The file of the picture says: {words}"),
+  "picture.fillFromFile": command("Fill from file"),
   "picture.showCredit": label("Show credit"),
   "picture.creditPlace": label("Credit position"),
   "picture.under": option("Under picture"),

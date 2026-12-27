@@ -37,6 +37,7 @@ import type { OpenedKind } from "./OpenedKind";
 import type { OutlineEntry } from "./OutlineEntry";
 import type { PageView } from "./PageView";
 import type { PdfTalk } from "./PdfTalk";
+import type { PictureInfo } from "./PictureInfo";
 import type { Presentation } from "./Presentation";
 import type { Received } from "./Received";
 import type { Review } from "./Review";
@@ -91,7 +92,7 @@ folder: string,
 /**
  * The chapter, when a chapter was opened alone: `folder` is then that of its document.
  */
-chapter: OpenedChapter | null, } } | { "type": "Now", "value": Now } | { "type": "LeftAt", "value": FoundAgain | null } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
+chapter: OpenedChapter | null, } } | { "type": "Now", "value": Now } | { "type": "LeftAt", "value": FoundAgain | null } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "PictureSays", "value": PictureInfo | null } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */

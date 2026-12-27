@@ -20,7 +20,9 @@ mod svg;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, FileMetadata, Message, Metadata, Operation, Place};
+use decker_doc::{
+    BlockAttrs, BlockKind, Credit, Diagnostic, Document, FileMetadata, Message, Metadata, Operation, Place,
+};
 use decker_text::{Inline, Text};
 use decker_typeset::{typeset_picture, Engine, PdfRequest};
 
@@ -34,6 +36,10 @@ pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
     let mut shown = Cow::Borrowed(document);
     if document.meta.hide_authors {
         let meta = &mut shown.to_mut().meta;
+        // Nor are the credits that say one of their names, which no page prints then.
+        let own: Vec<bool> = meta.pictures.iter().map(|info| meta.names_author(&info.credit)).collect();
+        let named = meta.pictures.iter_mut().zip(own).filter(|(_, own)| *own);
+        named.for_each(|(info, _)| info.credit = Credit::default());
         meta.authors.clear();
         meta.affiliations.clear();
     }

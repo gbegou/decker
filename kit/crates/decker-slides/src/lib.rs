@@ -60,6 +60,7 @@ mod apply;
 pub mod cell;
 mod colors;
 mod compare;
+mod credits;
 mod design_changes;
 mod drawing;
 pub mod edit;
@@ -86,11 +87,12 @@ mod visibility;
 pub use animation::{Appearance, Changes, Easing, Step, Trigger};
 pub use colors::{contrast, Colors, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
 pub use compare::{compare_slides, without_ids, SlidePair};
+pub use credits::picture_credits;
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
 pub use kinds::{
-    CellFill, Formula, Group, Mask, Outline, PictureBox, Play, References, TableBox, TextBox, TypstBox, Video,
+    CellFill, Credits, Formula, Group, Mask, Outline, PictureBox, Play, References, TableBox, TextBox, TypstBox, Video,
 };
 pub use look::Look;
 pub use operation::{Operation, OperationError, Transaction};

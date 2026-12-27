@@ -62,6 +62,20 @@ affiliations = [1]
 +++
 ```
 
+A picture with a caption or a credit has a table too, in a presentation as well:
+
+```toml
+[[pictures]]
+file = "figures/tank.jpg"
+caption = "The wave tank."
+credit = "Ana Le Gall, Ifremer"
+license = "CC BY 4.0"
+link = "https://example.org/tank"
+```
+
+In the text, `![The wave tank.](figures/tank.jpg){credit="under"}` prints the credit under the figure, and `::: {.credits}` with
+`:::` on the next line makes the list of all of them.
+
 `affiliations = [1]` in an author means the first institution of the list. You can edit this in decker Write
 too, with **View, Source**.
 

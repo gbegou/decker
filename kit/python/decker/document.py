@@ -25,6 +25,7 @@ from ._step import Step
 from ._text import places, plain, runs
 from ._transport import Link, shared
 from .blocks import Block, Figure, Table, make_block, mentions, new_picture, table_kind
+from .pictures import Picture
 from .errors import BlockGone, DeckerError, Refused, StaleMatch
 from .records import Chapter, Citation, Diagnostic, Measures, Reference, Selection, Entry
 
@@ -294,6 +295,15 @@ class Document:
         some of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords``, ``date``
         (see :meth:`export_pdf`)."""
         self._run({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
+
+    def picture(self, file: str) -> Picture:
+        """What is known of the picture of a file, wherever it is used: its caption, its credit
+        (see :class:`Picture`). ``file`` is as the document names it."""
+        return Picture(self, file)
+
+    def _set_picture_info(self, change: dict[str, Any]) -> None:
+        """Queues a change of what is known of a picture."""
+        self._run({"type": "SetPictureInfo", "value": change})
 
     def measures(self) -> Measures:
         """The sizes of the page and the text, in points."""

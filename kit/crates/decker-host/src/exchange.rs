@@ -1,29 +1,42 @@
 //! What goes in and out of an open document as files of other formats: a picture taken in, a PDF
 //! or another format written, a file of another format read as a new document.
 
-use crate::messages::{ExportFormat, OutlineEntry, Reply};
+use crate::messages::{Call, ExportFormat, OutlineEntry, Reply};
 use decker_doc::{BlockKind, Part};
 use decker_session::{Folder, PdfChoices, SourceForm};
 use decker_typeset::Engine;
 use std::collections::BTreeMap;
 use std::path::Path;
-// For the links of the documentation only.
-#[cfg(doc)]
-use crate::messages::Call;
+
+/// Answers the calls about the pictures of a folder, the same for a document and a presentation: one
+/// taken in from a file or from its bytes, and what a file says of itself.
+pub(crate) fn about_picture(folder: &Folder, call: &Call) -> Reply {
+    match call {
+        Call::AddPicture { path, .. } => taken_in(folder.take_in_picture(Path::new(path))),
+        Call::AddPictureData { name, data, .. } => picture_from(folder, name, data),
+        Call::PictureSays { file, .. } => Reply::PictureSays(folder.picture_says(file).map(Box::new)),
+        _ => Reply::Failed("This call is not about a picture.".to_string()),
+    }
+}
+
+/// The answer once a file was taken in: its path in the folder.
+pub(crate) fn taken_in(path: Result<String, decker_session::FolderError>) -> Reply {
+    match path {
+        Ok(inside) => Reply::Path(inside),
+        Err(error) => Reply::Failed(error.to_string()),
+    }
+}
 
 /// Writes a picture sent as bytes in base64 into a folder (see
 /// [`Call::AddPictureData`]), and answers with its path as the folder's file names it.
-pub(crate) fn picture_from(folder: &Folder, name: &str, data: &str) -> Reply {
+fn picture_from(folder: &Folder, name: &str, data: &str) -> Reply {
     // `Engine` is a trait of the `base64` crate; `decode` comes from it.
     use base64::Engine as _;
     let bytes = match base64::engine::general_purpose::STANDARD.decode(data) {
         Ok(bytes) => bytes,
         Err(error) => return Reply::Failed(format!("Could not read the picture: {error}")),
     };
-    match folder.take_in_bytes(name, &bytes) {
-        Ok(inside) => Reply::Path(inside),
-        Err(error) => Reply::Failed(error.to_string()),
-    }
+    taken_in(folder.take_in_bytes(name, &bytes))
 }
 
 /// The headings of a document.

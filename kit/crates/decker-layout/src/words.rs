@@ -45,6 +45,8 @@ pub struct Words {
     pub acronyms: String,
     /// The title of the bibliography.
     pub references: String,
+    /// The title of the list of picture credits.
+    pub credits: String,
     /// The title of the endnotes.
     pub notes: String,
     /// The title of the abstract.
@@ -184,6 +186,7 @@ fn empty() -> Words {
         symbols: String::new(),
         acronyms: String::new(),
         references: String::new(),
+        credits: String::new(),
         notes: String::new(),
         summary: String::new(),
         keywords: String::new(),

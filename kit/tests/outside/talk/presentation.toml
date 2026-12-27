@@ -15,6 +15,13 @@ name = "Ana Lopes"
 
 # The theme: its fonts and colors, the style of its placeholders, and a footer drawn on
 # every slide, with the number of the slide and its section.
+[[pictures]]
+file = "tank.png"
+caption = "The tank & its *waves*"
+credit = "Zoé <Dubois> & Co"
+license = "CC BY 4.0"
+link = "https://example.org/tank?a=1&b=2"
+
 [[themes]]
 name = "Ocean"
 background = "#f4f8fb to #dde8f4 at 90"
@@ -170,6 +177,7 @@ text = "In the tank"
 type = "picture"
 rect = [57.6, 130.0, 300.0, 220.0]
 source = "tank.png"
+credit = "under"
 opacity = 0.85
 caption = "The wave tank"
 alt = "A long glass tank with a wave in it"
@@ -304,3 +312,15 @@ placeholder = "body"
 
 [[slides.elements.paragraphs]]
 text = "hidden 日本語"
+
+[[slides]]
+
+[[slides.elements]]
+type = "picture"
+rect = [600.0, 60.0, 300.0, 200.0]
+source = "tank.png"
+credit = "corner"
+
+[[slides.elements]]
+type = "credits"
+rect = [60.0, 60.0, 500.0, 300.0]

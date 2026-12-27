@@ -105,6 +105,8 @@ export const editing = {
   "insertSymbolList.help": explain("Insert the list of the notations used in the document."),
   "insertAcronymList": command("List of acronyms"),
   "insertAcronymList.help": help("Insert the list of acronyms with their long forms."),
+  "insertCreditList": command("List of picture credits"),
+  "insertCreditList.help": help("Insert the list of the credits of the pictures, with the figures each is for."),
   "insertRaw": command("Raw Typst"),
   "insertRaw.help": explain("Insert a block of Typst markup, and what the LaTeX export writes in its place."),
   "chooseShape": command("Paragraph style…"),

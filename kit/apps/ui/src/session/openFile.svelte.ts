@@ -25,6 +25,7 @@ import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
 import type { Offer } from "../wire/Offer";
 import type { Outside } from "../wire/Outside";
+import type { PictureInfo } from "../wire/PictureInfo";
 import type { PdfChoices } from "../wire/PdfChoices";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
@@ -377,6 +378,12 @@ export abstract class OpenFile {
     const reply = await this.backend.call({ type: "AddPicture", value: { session: this.session, path } });
     if (reply.type === "Path") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+  }
+
+  /** What the file of a picture says of whose it is and of what it shows; `null` when it says nothing. */
+  async pictureSays(file: string): Promise<PictureInfo | null> {
+    const reply = await this.backend.call({ type: "PictureSays", value: { session: this.session, file } });
+    return reply.type === "PictureSays" ? reply.value : null;
   }
 
   /**

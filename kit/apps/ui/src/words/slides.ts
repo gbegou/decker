@@ -125,6 +125,7 @@ export const slides = {
   "placeholder.addSubtitle": example("Click to add a subtitle"),
   "placeholder.addText": example("Click to add text"),
   "placeholder.noSections": hint("The sections are listed here. To start one, choose Slide ▸ New section."),
+  "placeholder.noCredits": hint("The credits of the pictures are listed here. To give one, select a picture and fill in Credit."),
   "placeholder.title": label("Title"),
   "placeholder.subtitle": label("Subtitle"),
   "placeholder.body": label("Text"),

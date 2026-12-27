@@ -115,6 +115,7 @@ test("the lists of figures, tables, symbols and acronyms are written and typeset
     insertTableList: /table/i,
     insertSymbolList: /symbol|notation/i,
     insertAcronymList: /acronym/i,
+    insertCreditList: /credits/i,
     insertContents: /contents|toc/i,
     insertIndex: /index/i,
   });

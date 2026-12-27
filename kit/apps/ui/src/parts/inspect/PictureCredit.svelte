@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { plainOf, textOf } from "../../document/plain";
-  import { changeOf, infoOf } from "../../document/pictureInfo";
+  import { changeOf, infoOf, offered, offerWords } from "../../document/pictureInfo";
   import type { CreditPlace } from "../../wire/CreditPlace";
   import type { PictureChange } from "../../wire/PictureChange";
   import type { PictureInfo } from "../../wire/PictureInfo";
@@ -26,6 +26,8 @@
     onSlide?: boolean;
     /** The fields of the window that hold something back until the person leaves them. */
     unsent: Unsent;
+    /** Asks what the file of a picture says of itself. */
+    says: (file: string) => Promise<PictureInfo | null>;
     /** Called with a change of what is known of the picture. */
     onchange: (change: PictureChange) => void;
     /** Shows the caption here, or not. */
@@ -33,7 +35,7 @@
     /** Shows the credit at a place, or not. */
     oncredit: (place: CreditPlace) => void;
   }
-  let { file, pictures, captioned, credit, onSlide = false, unsent, onchange, oncaption, oncredit }: Props = $props();
+  let { file, pictures, captioned, credit, onSlide = false, unsent, says, onchange, oncaption, oncredit }: Props = $props();
 
   const info = $derived(infoOf(pictures, file));
   const caption = $derived(plainOf(info.caption));
@@ -42,6 +44,18 @@
   const typed: Record<"caption" | "author" | "license" | "link", string> = $state({ caption: "", author: "", license: "", link: "" });
   const known = $derived((typed.author + typed.license + typed.link).trim() !== "");
   const worded = $derived(caption === null || typed.caption.trim() !== "");
+
+  /** What the file says of itself; a photograph often names its author. */
+  let said = $state<{ file: string; info: PictureInfo | null } | null>(null);
+  $effect(() => {
+    const asked = file;
+    // Nothing is offered when it cannot be read: the fields are there all the same.
+    says(asked).then(
+      (info) => (said = { file: asked, info }),
+      () => (said = null),
+    );
+  });
+  const offer = $derived(pictures && said?.file === file ? offered(info, said.info) : null);
 
   /** The fields of the credit, in order. */
   const FIELDS = [
@@ -59,6 +73,12 @@
 </script>
 
 <div class="known" data-picture-credit>
+  {#if offer}
+    <div class="offer" data-picture-offer>
+      <p>{say("picture.fileSays", { words: offerWords(offer) })}</p>
+      <button type="button" onclick={() => onchange(changeOf(file, offer))}>{say("picture.fillFromFile")}</button>
+    </div>
+  {/if}
   <label data-tip={say("picture.captionHint")}>
     <span>{say("picture.caption")}</span>
     {#if caption === null}
@@ -142,6 +162,19 @@
     gap: 3px;
   }
   .known > label:not(.keep) > span:first-child {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+  .offer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  .offer p {
+    margin: 0;
+    overflow-wrap: anywhere;
     color: var(--ink-soft);
     font-size: var(--text-small);
   }

@@ -10,7 +10,9 @@ use std::collections::BTreeSet;
 
 use decker_doc::edit::Draft;
 use decker_doc::format::{read_among, write_block};
-use decker_doc::{Author, BlockAttrs, BlockId, BlockKind, Document, FileMetadata, FileMetadataEntry, Operation};
+use decker_doc::{
+    Author, BlockAttrs, BlockId, BlockKind, Document, FileMetadata, FileMetadataEntry, Operation, PictureEntry,
+};
 use decker_host::OpenedKind;
 use decker_session::OpenDocument;
 use decker_text::markdown::{self, Names};
@@ -150,6 +152,10 @@ struct Head {
     /// Whether the pages leave the authors out.
     #[serde(default)]
     hide_authors: Option<bool>,
+    /// The captions and the credits of its pictures, printed or not: the whole list. A figure prints
+    /// the credit with `{credit="under"}` after its picture, and a block `::: {.credits}` lists them all.
+    #[serde(default)]
+    pictures: Option<Vec<PictureEntry>>,
     /// The metadata of its PDFs, whole: what is left out is as the title block.
     #[serde(default)]
     file: Option<FileMetadataEntry>,
@@ -455,6 +461,10 @@ impl Drafting<'_> {
         }
         if let Some(authors) = head.authors {
             meta.authors = authors.into_iter().map(author).collect();
+        }
+        if let Some(pictures) = head.pictures {
+            meta.pictures =
+                pictures.into_iter().map(|entry| entry.read(&names)).filter(|info| !info.is_empty()).collect();
         }
         meta.affiliations = head.affiliations.unwrap_or(meta.affiliations);
         meta.keywords = head.keywords.unwrap_or(meta.keywords);
