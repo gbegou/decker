@@ -90,7 +90,7 @@ pub(super) const LEGEND: &str = "\n  #for (name, color) in names.zip(colors) [#b
      fill: color)~#name#h(1.2em, weak: true)]\n";
 
 /// The function that chooses the distance between the marks of an axis.
-const STEP: &str = "\
+pub(super) const STEP: &str = "\
 // The distance between the marks of an axis with `values` and room for `marks` marks: 1, 2 or 5
 // times a power of ten.
 #let step(values, marks) = {

@@ -86,6 +86,81 @@ pub(crate) fn as_drawing(around: Around<'_>, data: Node<'_, '_>, size: (f64, f64
     Some(Drawn { drawing, files: reader.files, diagnostics: reader.diagnostics })
 }
 
+/// A drawing of Word, in the words of PowerPoint.
+pub(crate) struct Piece {
+    /// The tree of its shapes (`p:spTree`).
+    pub(crate) xml: String,
+    /// Where its corner is, in points.
+    pub(crate) at: (f64, f64),
+    /// Whether its shapes have places from that corner; else the first shape stands there, whatever place it says.
+    pub(crate) whole: bool,
+}
+
+/// The room left around shapes, in points, for the width of their lines and their arrowheads.
+pub(crate) const EDGE: f64 = 3.0;
+
+/// Shapes drawn in Word, as one drawing, and its size in points: that of the shapes themselves. `None` when nothing
+/// can be read of them.
+pub(crate) fn shapes_as_drawing(around: Around<'_>, pieces: &[Piece]) -> Option<(Drawn, (f64, f64))> {
+    let mut reader = Reader::new(around.package);
+    reader.presentation = new_drawing(Size { width: 1.0, height: 1.0 });
+    let sheet = Sheet {
+        place: String::from("A drawing"),
+        relationships: around.relationships.clone(),
+        scheme: scheme_of(around.package, around.theme),
+        ..Sheet::default()
+    };
+    let mut found: Vec<Read> = Vec::new();
+    for Piece { xml, at, whole } in pieces {
+        let Ok(tree) = roxmltree::Document::parse(xml) else { continue };
+        let nodes = super::xml::elements(tree.root_element());
+        let mut read = reader.shapes(&sheet, &nodes, &Space::SLIDE);
+        let from = if *whole {
+            (0.0, 0.0)
+        } else {
+            read.first().map_or((0.0, 0.0), |one| (one.attrs.rect.x, one.attrs.rect.y))
+        };
+        for one in &mut read {
+            one.attrs.rect.x += at.0 - from.0;
+            one.attrs.rect.y += at.1 - from.1;
+        }
+        found.extend(read);
+    }
+    // The rectangle around them, turned as they are.
+    let mut sides = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    for one in &found {
+        let Rect { x, y, width, height } = one.attrs.rect;
+        let (sin, cos) = one.attrs.rotation.to_radians().sin_cos();
+        let half = ((width * cos).abs() + (height * sin).abs(), (width * sin).abs() + (height * cos).abs());
+        let (across, down) = (x + width / 2.0, y + height / 2.0);
+        sides = [
+            sides[0].min(across - half.0 / 2.0),
+            sides[1].min(down - half.1 / 2.0),
+            sides[2].max(across + half.0 / 2.0),
+            sides[3].max(down + half.1 / 2.0),
+        ];
+    }
+    let [left, top, right, bottom] = sides;
+    if found.is_empty() || right - left > 1e5 || bottom - top > 1e5 {
+        return None;
+    }
+    let size = new_drawing(Size { width: right - left + 2.0 * EDGE, height: bottom - top + 2.0 * EDGE }).settings.size;
+    let slide = reader.presentation.slides().first()?.id;
+    reader.presentation.settings.size = size;
+    let round = |value: f64| (value * 100.0).round() / 100.0;
+    // Lines that are flat are in the middle of a drawing of the least height.
+    let slack = |room: f64, own: f64| (room - own) / 2.0;
+    let from = (left - slack(size.width, right - left), top - slack(size.height, bottom - top));
+    for Read { mut attrs, kind, .. } in found {
+        let Rect { x, y, width, height } = attrs.rect;
+        attrs.rect = Rect::new(round(x - from.0), round(y - from.1), round(width), round(height));
+        reader.presentation.push_element(&Container::Slide(slide), attrs, kind);
+    }
+    let drawing = written(&reader.presentation)?;
+    let drawn = Drawn { drawing, files: reader.files, diagnostics: reader.diagnostics };
+    Some((drawn, (size.width, size.height)))
+}
+
 /// A rectangle in shares of a size, in points.
 fn on_page(rect: Rect, (width, height): (f64, f64)) -> Rect {
     let round = |value: f64| (value * 100.0).round() / 100.0;
@@ -111,7 +186,7 @@ impl Reader<'_> {
         let uri = data.attribute("uri").unwrap_or_default();
         let target = |id: &str| sheet.relationships.get(id).filter(|found| !found.external).map(|found| &*found.target);
         let named = |name: &str| data.descendants().find(|node| node.tag_name().name() == name);
-        if uri.ends_with("/chart") {
+        if uri.ends_with("/chart") || uri.ends_with("/chartex") {
             let part = target(relation(named("chart")?, "id")?)?;
             let source = charts::typst(self.package, part, &sheet.scheme, size)?;
             return Some(ElementKind::Typst(TypstBox { source }));

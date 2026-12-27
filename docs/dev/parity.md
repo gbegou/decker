@@ -211,7 +211,7 @@ Kit paths are under `kit/`.
 | LaTeX: acronyms (`\newacronym`, `\DeclareAcronym`, `\gls`, `\ac`) | `papers.md`, line 366 | **has**: definitions go to `notations.toml`, uses become acronyms (`from_latex/marked.rs`; glossaries, acro, acronym) |
 | LaTeX: `\index`, `\printindex` | `papers.md`, line 390 | **has**: `from_latex/marked.rs` |
 | LaTeX: tracked changes of the `changes` package | `papers.md`, lines 388–389 | **has**: `\added`, `\deleted`, `\replaced` become tracked changes signed with their `id` |
-| LaTeX: TikZ and unknown environments kept as raw LaTeX | `papers.md`, lines 414–419 | **partly**: algorithms kept as code; TikZ figures left out (`history.md`) |
+| LaTeX: TikZ and unknown environments kept as raw LaTeX | `papers.md`, lines 414–419 | **has**, otherwise: algorithms kept as code; the source of a TikZ figure kept in a file, typeset at the LaTeX export |
 | LaTeX: a journal's `.cls`, `.bst`, `.sty` copied into the document | `papers.md`, lines 410–412 | **partly**: the class and the BibTeX style go to `latex/`; `.sty` files are not copied |
 | Import Word (text, lists, notes, equations, pictures, tables, comments, tracked changes, title block, layout) | `papers.md`, lines 424–488 | **has**: `decker-convert/src/from_docx` |
 | Word: citations of Zotero, Mendeley, EndNote | `papers.md`, lines 467–473 | **has**: `from_docx/fields.rs` |

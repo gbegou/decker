@@ -50,6 +50,7 @@ use decker_science::notations::{LatexTarget, NotationSet};
 
 use crate::anonymous::Cleaner;
 use crate::notation_latex::{spelled, Spelled};
+use crate::tikz::Refused;
 use crate::ConvertError;
 use entries::Beside;
 pub use letters::Engine;
@@ -284,8 +285,17 @@ pub fn export_for(
         Some(Err(why)) => written.diagnostics.push(Diagnostic::error("latex.notations", Place::Document, why)),
         None => {}
     }
-    let made = pictured.pictures.iter().map(|(name, _)| name.as_str()).collect();
-    copy_companions(document, &beside, &made, (from, to), &mut files, &mut written.diagnostics, &mut cleaner)?;
+    let typeset = typeset_drawings(document, from, to, &mut written.diagnostics)?;
+    let made = pictured.pictures.iter().map(|(name, _)| name).chain(&typeset.made).map(String::as_str).collect();
+    copy_companions(
+        document,
+        &beside,
+        (&made, &typeset.said),
+        (from, to),
+        &mut files,
+        &mut written.diagnostics,
+        &mut cleaner,
+    )?;
     written.diagnostics.extend(cleaner.finish());
     for (name, content) in guide::files(&written) {
         crate::files::write(to, name, content.as_bytes())?;
@@ -352,13 +362,50 @@ fn commands(document: &Document, set: &NotationSet, languages: &BTreeSet<&'stati
     Ok(letters::known(&commands, |command| command))
 }
 
+/// The PDFs of the drawings in LaTeX's own words.
+struct Typeset {
+    /// Those made.
+    made: Vec<String>,
+    /// Those that could not be, which is said.
+    said: Vec<String>,
+}
+
+/// Makes the PDFs that are missing of the drawings kept in LaTeX's own words, in the folder `to`.
+fn typeset_drawings(
+    document: &Document,
+    from: &Path,
+    to: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<Typeset, ConvertError> {
+    let mut done = Typeset { made: Vec::new(), said: Vec::new() };
+    for name in crate::files::companions(document) {
+        let Some(source) = crate::tikz::source_of(from, &name) else { continue };
+        let why = match crate::tikz::typeset(from, &source) {
+            Ok(pdf) => {
+                crate::files::write(to, &name, &pdf)?;
+                done.made.push(name);
+                continue;
+            }
+            Err(Refused::NoLatex) => String::from("no LaTeX was found on this computer"),
+            Err(Refused::Stopped(why)) => why,
+        };
+        let place = Place::File { name: source.clone(), line: None };
+        let message = format!("The LaTeX drawing {source} was not typeset: {why}.");
+        let hint = format!("Typeset it with LaTeX, and put {name} beside main.tex.");
+        diagnostics.push(Diagnostic::warning("latex.drawing-source", place, message).with_hint(&hint));
+        done.said.push(name);
+    }
+    Ok(done)
+}
+
 /// Puts the files the document names beside `main.tex`: its bibliographies as `beside` has them, its
-/// pictures copied from the folder `folders.0` to `folders.1`, except those in `made`, which are there.
+/// pictures copied from the folder `folders.0` to `folders.1`, except those in `ready.0`, which are there, and
+/// those in `ready.1`, whose lack is said already.
 /// Adds their names to `files`.
 fn copy_companions(
     document: &Document,
     beside: &Beside,
-    made: &BTreeSet<&str>,
+    ready: (&BTreeSet<&str>, &[String]),
     folders: (&Path, &Path),
     files: &mut Vec<String>,
     diagnostics: &mut Vec<Diagnostic>,
@@ -366,8 +413,11 @@ fn copy_companions(
 ) -> Result<(), ConvertError> {
     let (from, to) = folders;
     for name in crate::files::companions(document) {
-        if made.contains(name.as_str()) {
+        if ready.0.contains(name.as_str()) {
             files.push(name);
+            continue;
+        }
+        if ready.1.contains(&name) {
             continue;
         }
         let ready = beside.files.iter().find(|(file, _)| *file == name).map(|(_, text)| text.clone().into_bytes());

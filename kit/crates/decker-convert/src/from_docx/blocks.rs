@@ -247,7 +247,8 @@ impl Importer<'_> {
         let room = if landscape { self.landscape_width } else { self.full_width };
         let scale = self.text_width / room;
         for block in &mut self.blocks[self.section_start..] {
-            block.attrs.landscape |= landscape;
+            // One inside another turns with it.
+            block.attrs.landscape |= landscape && !block.attrs.continues;
             block.attrs.wide |= wide && !landscape;
             if landscape || wide {
                 // The widths were read as shares of a column of text.

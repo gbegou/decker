@@ -16,7 +16,7 @@ use crate::element::{ElementAttrs, ElementKind, Part};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{Credits, Formula, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
-use crate::shape::{PathNode, Polygon, Shape, ShapeKind};
+use crate::shape::{ellipse_area, PathNode, Polygon, Shape, ShapeKind};
 use crate::style::Stroke;
 use crate::text::{Paragraph, TextBody, VerticalAlign};
 
@@ -96,7 +96,7 @@ fn shape(kind: ShapeKind, size: Size) -> (Rect, ElementKind) {
     let filled = Shape { kind, fill: Some(ACCENT), body: in_the_middle(), ..Shape::default() };
     let (rect, shape) = match kind {
         ShapeKind::Rectangle => (part_of(size, 0.35, 0.35, 0.3, 0.3), filled),
-        ShapeKind::Ellipse => (part_of(size, 0.4, 0.35, 0.2, 0.3), filled),
+        ShapeKind::Ellipse => (part_of(size, 0.4, 0.35, 0.2, 0.3), Shape { area: Some(ellipse_area()), ..filled }),
         ShapeKind::Line | ShapeKind::Arrow => {
             let line = Shape { kind, stroke: Some(Stroke { color: ACCENT, width: 3.0 }), ..Shape::default() };
             (part_of(size, 0.35, 0.5, 0.3, 0.0), line)
@@ -104,7 +104,10 @@ fn shape(kind: ShapeKind, size: Size) -> (Rect, ElementKind) {
         ShapeKind::Path => {
             let corner = |x: f64, y: f64| PathNode { point: Point { x, y }, ..PathNode::default() };
             let path = vec![corner(0.5, 0.0), corner(1.0, 1.0), corner(0.0, 1.0)];
-            (part_of(size, 0.4, 0.35, 0.2, 0.3), Shape { path, closed: true, ..filled })
+            (
+                part_of(size, 0.4, 0.35, 0.2, 0.3),
+                Shape { path, closed: true, area: Some(Polygon::Triangle.area()), ..filled },
+            )
         }
     };
     (rect, ElementKind::Shape(shape))
@@ -135,6 +138,7 @@ fn made(what: NewElement, size: Size) -> (Rect, ElementKind) {
                 kind: ShapeKind::Path,
                 path: polygon.path(),
                 closed: true,
+                area: Some(polygon.area()),
                 fill: Some(ACCENT),
                 body: in_the_middle(),
                 ..Shape::default()

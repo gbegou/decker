@@ -10,6 +10,7 @@
 
 use decker_layout::{default_journal, journal_of_package, journals, Journal, LatexClass};
 use decker_tex::{find_all, Command, Document, Node, NodeKind};
+use decker_text::{Inline, Text};
 
 use super::authors::Places;
 use super::preamble::Preamble;
@@ -24,6 +25,14 @@ impl Importer<'_> {
         let wanted = |node: &Node| node.as_command().is_some_and(|command| is_front_command(journal, &command.name));
         let mut found = find_all(&tree.preamble, &wanted);
         found.extend(find_all(&tree.body, &wanted));
+        // The words of the notes a title marks (`\tnoteref`) are written after it.
+        let notes = |node: &Node| node.is_command("tnotetext");
+        for note in find_all(&tree.preamble, &notes).into_iter().chain(find_all(&tree.body, &notes)) {
+            let Some(note) = note.as_command() else { continue };
+            let mark = note.arguments.first().and_then(|mark| mark.value.as_deref()).map(trimmed).unwrap_or_default();
+            let words = self.text(note.mandatory(0).unwrap_or_default());
+            self.title_notes.insert(mark, words);
+        }
         let mut places = Places::default();
         for node in found {
             if let Some(command) = node.as_command() {
@@ -31,6 +40,32 @@ impl Importer<'_> {
             }
         }
         self.settle_places(&places);
+        self.notes_of_title(tree);
+    }
+
+    /// The notes that are of the title without a mark in it: `\titlenote` of the ACM, and a `\thanks` on its own, as the
+    /// classes of the AMS have it. They go after its words.
+    fn notes_of_title(&mut self, tree: &Document) {
+        let own = |node: &Node| node.is_command("titlenote");
+        let mut notes = find_all(&tree.preamble, &own);
+        notes.extend(find_all(&tree.body, &own));
+        if self.thanks_are_of_title() {
+            notes.extend(tree.preamble.iter().chain(&tree.body).filter(|node| node.is_command("thanks")));
+        }
+        if self.document.meta.title.is_empty() {
+            return;
+        }
+        for note in notes.into_iter().filter_map(Node::as_command) {
+            let note = Inline::note(self.text(note.mandatory(0).unwrap_or_default()));
+            let mut inlines = self.document.meta.title.inlines().to_vec();
+            inlines.push(note);
+            self.document.meta.title = Text::from_inlines(inlines);
+        }
+    }
+
+    /// Whether a `\thanks` on its own is a note of the title, as in the classes of the AMS.
+    pub(super) fn thanks_are_of_title(&self) -> bool {
+        self.document.layout.output.latex_class.name.starts_with("ams")
     }
 
     /// The class of the document: if it is a journal's, the document takes the
@@ -190,6 +225,24 @@ mod tests {
         let layout = &plain.document.layout;
         assert_eq!((layout.page.columns, layout.output.latex_class.name.as_str()), (2, ""));
         assert_eq!(layout.text.font, "New Computer Modern");
+    }
+
+    #[test]
+    fn the_notes_of_a_title_are_read_as_each_class_writes_them() {
+        let title = |class: &str, front: &str| {
+            let source = format!(
+                "\\documentclass{{{class}}}\n{front}\n\\begin{{document}}\n\\maketitle\nText.\n\\end{{document}}\n"
+            );
+            let imported = read(&source, "a.tex");
+            assert_eq!(imported.diagnostics, [], "{class}");
+            assert_eq!(imported.document.blocks().len(), 1, "{class}");
+            decker_text::markdown::write_on_one_line(&imported.document.meta.title)
+        };
+        assert_eq!(title("acmart", "\\title{Waves at sea}\n\\titlenote{A grant.}"), "Waves at sea^[A grant.]");
+        assert_eq!(title("amsart", "\\title{Waves at sea}\n\\thanks{A grant.}"), "Waves at sea^[A grant.]");
+        let marked = "\\title{Waves\\tnoteref{t1,t2} at sea}\n\\tnotetext[t1]{A grant.}\n\\tnotetext[t2]{Two.}";
+        assert_eq!(title("elsarticle", marked), "Waves^[A grant.]^[Two.] at sea");
+        assert_eq!(title("article", "\\title{Waves\\thanks{A grant.} at sea}"), "Waves^[A grant.] at sea");
     }
 
     #[test]

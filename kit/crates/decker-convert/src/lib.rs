@@ -47,11 +47,13 @@ pub mod html;
 mod languages;
 pub mod latex;
 pub mod math;
+mod metafile;
 mod notation_latex;
 mod painted;
 pub mod pandoc;
 pub mod pptx;
 mod symbol_fonts;
+mod tikz;
 pub mod typst_project;
 mod words;
 

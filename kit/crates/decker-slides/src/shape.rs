@@ -86,6 +86,12 @@ pub struct Shape {
     pub area: Option<Rect>,
 }
 
+/// The part of an ellipse its text is in: the largest rectangle inside it, as in PowerPoint.
+pub fn ellipse_area() -> Rect {
+    let side = std::f64::consts::FRAC_1_SQRT_2;
+    Rect::new((1.0 - side) / 2.0, (1.0 - side) / 2.0, side, side)
+}
+
 impl Shape {
     /// The shape flipped in its own rectangle: lines and arrows change direction, a path
     /// is flipped. Its text stays readable.
@@ -156,6 +162,19 @@ impl Polygon {
         }
     }
 
+    /// The part of its rectangle its text is in, inside the outline.
+    pub fn area(self) -> Rect {
+        match self {
+            Polygon::Triangle => Rect::new(0.25, 0.5, 0.5, 0.5),
+            Polygon::Diamond => Rect::new(0.25, 0.25, 0.5, 0.5),
+            Polygon::Pentagon => Rect::new(0.21, 0.22, 0.58, 0.68),
+            Polygon::Hexagon => Rect::new(0.125, 0.25, 0.75, 0.5),
+            Polygon::Star => Rect::new(0.31, 0.35, 0.38, 0.35),
+            Polygon::Callout => Rect::new(0.0, 0.0, 1.0, 0.75),
+            Polygon::BlockArrow => Rect::new(0.0, 0.25, 0.825, 0.5),
+        }
+    }
+
     /// The outline as the nodes of a path: corners, without curves.
     pub fn path(self) -> Vec<PathNode> {
         let corner = |(x, y): (f64, f64)| PathNode { point: Point { x, y }, ..PathNode::default() };
@@ -197,6 +216,26 @@ mod tests {
             assert!(corners.iter().all(|&(x, y)| (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)));
         }
         assert_eq!(Polygon::Triangle.path()[0].point, Point { x: 0.5, y: 0.0 });
+    }
+
+    /// Whether a point is inside an outline: a line from it to the left crosses its sides an odd number of times.
+    fn is_inside(corners: &[(f64, f64)], (x, y): (f64, f64)) -> bool {
+        let sides = corners.iter().zip(corners.iter().cycle().skip(1));
+        let crossed =
+            sides.filter(|((ax, ay), (bx, by))| (*ay > y) != (*by > y) && ax + (y - ay) / (by - ay) * (bx - ax) < x);
+        crossed.count() % 2 == 1
+    }
+
+    #[test]
+    fn the_text_of_a_ready_made_outline_is_inside_it() {
+        use Polygon::{BlockArrow, Callout, Diamond, Hexagon, Pentagon, Star, Triangle};
+        for polygon in [Triangle, Diamond, Pentagon, Hexagon, Star, Callout, BlockArrow] {
+            let area = polygon.area();
+            for (x, y) in [(0.001, 0.001), (0.999, 0.001), (0.001, 0.999), (0.999, 0.999)] {
+                let corner = (area.x + x * area.width, area.y + y * area.height);
+                assert!(is_inside(&polygon.corners(), corner), "{polygon:?} {corner:?}");
+            }
+        }
     }
 
     #[test]

@@ -262,6 +262,27 @@ mod tests {
     }
 
     #[test]
+    fn latex_gets_the_pdf_of_a_drawing_in_its_own_words_or_says_why_not() {
+        let (place, from, _) = folder();
+        std::fs::create_dir(from.join("drawings")).expect("made");
+        let source = "\\documentclass{article}\n\\begin{document}\nA line.\n\\end{document}\n";
+        std::fs::write(from.join("drawings/drawing-1.tex"), source).expect("written");
+        let document =
+            decker_doc::format::read("![A line.](drawings/drawing-1.pdf)\n", &BTreeSet::new()).expect("read");
+        let to = place.path().join("latex");
+        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        assert!(written.tex.contains("{drawings/drawing-1.pdf}"), "{}", written.tex);
+        if to.join("drawings/drawing-1.pdf").exists() {
+            assert!(files.contains(&"drawings/drawing-1.pdf".to_string()), "{files:?}");
+            assert_eq!(codes(&written.diagnostics), Vec::<&str>::new());
+        } else {
+            assert_eq!(codes(&written.diagnostics), ["latex.drawing-source"], "said once");
+        }
+        // The document's own folder is as it was.
+        assert!(!from.join("drawings/drawing-1.pdf").exists());
+    }
+
+    #[test]
     fn pandoc_gets_each_drawing_as_a_pdf() {
         let (place, from, document) = folder();
         let to = place.path().join("pandoc/paper.md");

@@ -32,6 +32,8 @@ yaml-rust2 = { version = "0.10", default-features = false }
 # Reads XML into a tree, for the parts of a Word file the importer reads.
 roxmltree = "0.21"
 base64 = "0.22"
+# Writes the pictures in pixels inside those of Windows (EMF, WMF) as PNG. The crate Typst reads PNG with.
+png = "0.18"
 # A checksum of each picture of a Word file, by which it gets its name back.
 crc32fast = "1"
 # Reads JSON, for the entries a reference manager stores in the citations of a Word file.

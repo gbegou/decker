@@ -100,6 +100,7 @@ pub(crate) mod smartart;
 mod table_styles;
 mod tables;
 mod text;
+mod tiled;
 mod xml;
 
 #[cfg(test)]
@@ -127,6 +128,7 @@ use roxmltree::Node;
 
 use crate::from_docx::package::{Package, Relationship};
 use crate::from_docx::File;
+use crate::metafile;
 use crate::ConvertError;
 use xml::{child, children, number, points, relation, Scheme, P};
 
@@ -407,8 +409,28 @@ impl<'p> Reader<'p> {
         if let Some(name) = self.written.get(part) {
             return Some(name.clone());
         }
-        let bytes = self.package.bytes(part)?.to_vec();
-        let file = part.rsplit('/').next().unwrap_or(part);
+        let mut bytes = self.package.bytes(part)?.to_vec();
+        let mut file = part.rsplit('/').next().unwrap_or(part).to_string();
+        if metafile::is_metafile(&file) {
+            // Without one, the file stays as it is: the picture says it cannot be shown.
+            if let Ok(drawn) = metafile::svg(&bytes) {
+                file = format!("{}.svg", file.rsplit_once('.').map_or(&*file, |(stem, _)| stem));
+                bytes = drawn.svg.into_bytes();
+                if drawn.incomplete {
+                    let message =
+                        "A picture of Windows (EMF or WMF) holds things decker does not draw: compare it with \
+                                   the original.";
+                    self.warn(&file, "pptx.metafile", message);
+                }
+            }
+        }
+        let name = self.put(&file, bytes);
+        self.written.insert(part.to_string(), name.clone());
+        Some(name)
+    }
+
+    /// Puts a file among those written beside the presentation, and gives its name there.
+    fn put(&mut self, file: &str, content: Vec<u8>) -> String {
         let mut name = format!("media/{file}");
         // Two parts of one file name in different folders are told apart.
         let mut rank = 1;
@@ -416,8 +438,7 @@ impl<'p> Reader<'p> {
             rank += 1;
             name = format!("media/{rank}-{file}");
         }
-        self.files.push(File { name: name.clone(), content: bytes });
-        self.written.insert(part.to_string(), name.clone());
-        Some(name)
+        self.files.push(File { name: name.clone(), content });
+        name
     }
 }

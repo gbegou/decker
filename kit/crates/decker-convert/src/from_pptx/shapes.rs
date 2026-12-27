@@ -251,11 +251,12 @@ impl Reader<'_> {
         if !is_a_written_placeholder(node) {
             return None;
         }
-        let mut read = self.picture(sheet, node, space)?;
+        let mut usual = None;
         if child(properties, A, "xfrm").is_none() {
             let (kind, index) = kind_of(placeholder_of(node)?);
-            read.attrs.rect = find_spot(&sheet.placeholders, &kind, index).and_then(|spot| spot.rect)?;
+            usual = Some(find_spot(&sheet.placeholders, &kind, index).and_then(|spot| spot.rect)?);
         }
+        let mut read = self.picture_at(sheet, node, space, usual)?;
         // The builds of the slide are about the placeholder.
         read.id = 0;
         read.attrs.name.clear();
@@ -429,7 +430,7 @@ impl Reader<'_> {
         if let Some(kind) = read {
             let (id, mut attrs, _) = identity(node);
             attrs.rect = place.map(|xfrm| frame(xfrm, space).0).unwrap_or_default();
-            if uri.ends_with("/chart") {
+            if uri.ends_with("/chart") || uri.ends_with("/chartex") {
                 let message =
                     "Charts were converted to Typst elements: their numbers are in their source, no longer in \
                                a worksheet.";

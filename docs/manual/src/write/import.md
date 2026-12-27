@@ -29,16 +29,21 @@ Figures and tables go to the top of the pages, as LaTeX puts them, unless the pa
 or `[H]`: see [Layout](layout.md).
 
 What usually needs a look after a LaTeX import: commands of your own that do something unusual, figures
-drawn in LaTeX (TikZ), and tables with much hand-made spacing.
+drawn in LaTeX (TikZ), and tables with much hand-made spacing. The source of a figure drawn in LaTeX is kept in the
+folder `drawings`. An export to LaTeX makes its PDF, when the computer has a LaTeX. To see it in decker, typeset the
+source yourself, and leave the PDF beside it.
 
 From a Word file:
 
 - a **chart** becomes a drawing. Double-click it, then select the chart: its numbers are in a
-  [table in the panel](../stage/elements.md#charts). The worksheet behind the chart is not kept. The newer kinds of charts (waterfall, treemap,
-  sunburst…) come as pictures;
+  [table in the panel](../stage/elements.md#charts). The worksheet behind the chart is not kept. Of the newer kinds, only maps
+  of regions come as pictures;
 - **SmartArt** becomes a drawing made of shapes, each with its text;
 - the text of a **text box** is placed after the paragraph the box stood beside;
-- other shapes drawn in Word are left out, and the message says so. Paste them as pictures in Word first.
+- **shapes** drawn in Word become a drawing, with their text. Shapes that float beside one paragraph are one drawing.
+  Shapes saved by Word 2007 or older are left out: open the file in a newer Word and save it first;
+- a **picture of Windows** (EMF or WMF) becomes an SVG. Compare it with the original when the message says that
+  something in it was not drawn.
 
 PowerPoint files are imported in [decker Stage](../stage/reuse.md#from-powerpoint).
 

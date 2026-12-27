@@ -8,7 +8,8 @@
 //! Read: columns and bars, lines, areas, points (and bubbles, as points), pies and rings, radars;
 //! several of them on one pair of axes, or with a second axis of values; stacked or not; the
 //! titles, the legend, the limits of the axes, the colors. The kinds in relief are drawn flat.
-//! Surfaces are not read, nor the charts of Office 2016 (`cx:chart`: a waterfall, a treemap).
+//! Surfaces are not read, nor maps of regions. The kinds of Office 2016 (a waterfall, a treemap) have a format of
+//! their own.
 //!
 //! | file | does |
 //! |------|------|
@@ -16,11 +17,15 @@
 //! | `read.rs` | from the XML of the part |
 //! | `write.rs` | the Typst of charts with axes |
 //! | `round.rs` | the Typst of pies and radars |
+//! | `newer.rs` | the kinds of Office 2016: from their XML to their Typst, whose drawing is in `newer/` |
 
+mod newer;
 mod read;
 mod round;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_newer;
 mod write;
 
 use decker_text::Color;
@@ -191,7 +196,10 @@ enum Written {
 /// `width` by `height` points; `scheme` has the colors of its theme.
 /// `None` when the part is not there, or is of a kind that is not read.
 pub(super) fn typst(package: &Package, part: &str, scheme: &Scheme, (width, height): (f64, f64)) -> Option<String> {
-    let chart = read::chart(&package.text(part)?, scheme)?;
+    let text = package.text(part)?;
+    let Some(chart) = read::chart(&text, scheme) else {
+        return newer::typst(&text, scheme, (width, height));
+    };
     Some(match chart.plots.first()?.kind {
         Kind::Pie(hole) => round::pie(&chart, hole, (width, height)),
         Kind::Radar(filled) => round::radar(&chart, filled, (width, height)),

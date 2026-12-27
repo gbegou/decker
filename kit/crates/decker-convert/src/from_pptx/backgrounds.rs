@@ -11,10 +11,9 @@ use decker_slides::{Element, ElementAttrs, ElementKind, Layout, PictureBox, Rect
 use decker_text::{Blend, Color, Paint, Stop, Way};
 use roxmltree::Node;
 
-use super::pictures::{crop, seen};
+use super::pictures::seen;
 use super::xml::{child, children, descendant, number, relation, A, P};
 use super::{Reader, Sheet};
-use crate::docx::pictures::size;
 
 /// A gradient (`a:gradFill`): its colors, along its line or around its point, those that tell the most when it has
 /// more than decker keeps. One whose colors are all the same is that color, and one of which nothing is seen is none.
@@ -147,7 +146,6 @@ impl Reader<'_> {
         let fill = child(own, A, "blipFill")?;
         let blip = child(fill, A, "blip")?;
         let part = relation(blip, "embed").and_then(|id| self.part_of(sheet, id))?;
-        let source = self.file_of(&part)?;
         let share = |node: Option<Node<'_, '_>>, name: &str| {
             node.and_then(|node| number(node, name)).map_or(0.0, |share| share / 100_000.0)
         };
@@ -157,8 +155,7 @@ impl Reader<'_> {
         let Size { width, height } = self.presentation.settings.size;
         let rect = Rect::new(left * width, top * height, across * width, down * height);
         let attrs = ElementAttrs { rect, ..ElementAttrs::default() };
-        let natural = self.package.bytes(&part).and_then(size).map(|size| size.points());
-        let crop = child(fill, A, "srcRect").and_then(|cut| crop(cut, natural));
+        let (source, crop) = self.image(Some(fill), &part, (rect.width, rect.height))?;
         let picture = Picture { source, crop, ..Picture::default() };
         let kind = ElementKind::Picture(PictureBox {
             picture,

@@ -139,6 +139,16 @@ fn headings_lists_and_styles() {
 }
 
 #[test]
+fn a_block_inside_another_turned_sideways_is_not_turned_again() {
+    let section =
+        "<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/></w:sectPr></w:pPr></w:p>";
+    let body = [p("KeyPoint", &r("Remember.")), p("KeyPoint", &r("And this.")), section.to_string()].concat();
+    let imported = import(&body, &[]);
+    let turned: Vec<bool> = imported.document.blocks().iter().map(|block| block.attrs.landscape).collect();
+    assert_eq!(turned, [true, false]);
+}
+
+#[test]
 fn tracked_changes_of_words_and_of_paragraphs() {
     let body = [
         p(

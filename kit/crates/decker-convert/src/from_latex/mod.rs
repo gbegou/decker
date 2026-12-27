@@ -58,6 +58,7 @@ use std::path::Path;
 
 use decker_doc::{BlockAttrs, BlockKind, Diagnostic, Document, Place};
 use decker_tex::{inline_inputs, Node, NodeKind, Reader, Span};
+use decker_text::Text;
 
 use styles::Styles;
 
@@ -86,6 +87,8 @@ struct Importer<'a> {
     /// The environments that are theorems, with the kind of each: those every paper
     /// uses, and those the preamble declares with `\newtheorem`.
     theorems: Vec<(String, String)>,
+    /// The notes a title marks, by their marks.
+    title_notes: BTreeMap<String, Text>,
     /// Whether `\appendix` was met: the headings after it are appendices.
     appendix: bool,
     /// The pictures met.
@@ -207,6 +210,7 @@ fn interpret(
         document: Document::new(),
         blocks: Vec::new(),
         theorems: blocks::usual_theorems(),
+        title_notes: BTreeMap::new(),
         appendix: false,
         pictures: Vec::new(),
         picture_folders: floats::picture_folders(&tree.preamble),

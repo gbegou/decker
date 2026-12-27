@@ -148,14 +148,34 @@ fn a_diagram_without_shapes_is_drawn_from_its_texts() {
     }
 }
 
+/// A chart of Office 2016 of a kind, with a picture of it for older programs.
+fn newer_chart(kind: &str) -> Imported {
+    let uri = "http://schemas.microsoft.com/office/drawing/2014/chartex";
+    let new = drawing(uri, &format!("<cx:chart xmlns:cx=\"{uri}\" r:id=\"rId10\"/>"));
+    let part = format!(
+        "<cx:chartSpace xmlns:cx=\"{uri}\"><cx:chartData><cx:data id=\"0\"><cx:strDim type=\"cat\"><cx:lvl><cx:pt \
+         idx=\"0\">Seen</cx:pt><cx:pt idx=\"1\">Kept</cx:pt></cx:lvl></cx:strDim><cx:numDim type=\"val\"><cx:lvl><cx:pt \
+         idx=\"0\">9</cx:pt><cx:pt idx=\"1\">2</cx:pt></cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart>\
+         <cx:plotArea><cx:plotAreaRegion><cx:series layoutId=\"{kind}\"><cx:dataId val=\"0\"/></cx:series>\
+         </cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>"
+    );
+    let link = "<Relationship Id=\"rId10\" Type=\"http://schemas.microsoft.com/office/2014/relationships/chartEx\" \
+                Target=\"charts/chartEx1.xml\"/></Relationships>";
+    let links = RELATIONSHIPS.replace("</Relationships>", link);
+    let extra = [("word/_rels/document.xml.rels", links.as_str()), ("word/charts/chartEx1.xml", part.as_str())];
+    read(&docx(&p("", &choice(&new, &picture())), &extra)).expect("read")
+}
+
 #[test]
-fn a_chart_of_a_new_kind_is_its_picture() {
-    let new = drawing("http://schemas.microsoft.com/office/drawing/2014/chartex", "");
-    let imported = import(&p("", &choice(&new, &picture())), "");
+fn a_chart_of_office_2016_is_drawn_from_its_numbers_and_a_map_is_its_picture() {
+    let imported = newer_chart("funnel");
+    let ElementKind::Typst(typst) = drawn(&imported, "figures/chart1.drawing").kind else { panic!("Typst") };
+    assert!(typst.source.contains("(\"Kept\", 2)"), "{}", typst.source);
+    let imported = newer_chart("regionMap");
     let blocks = imported.document.blocks();
     let BlockKind::Figure(figure) = &blocks[0].kind else { panic!("a figure: {blocks:?}") };
     assert_eq!(figure.pictures[0].source, "media/image1.png");
-    assert_eq!(codes(&imported), ["docx.chart-picture"]);
+    assert!(codes(&imported).contains(&"docx.chart-picture"), "{:?}", codes(&imported));
 }
 
 #[test]

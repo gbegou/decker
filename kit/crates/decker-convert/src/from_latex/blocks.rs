@@ -138,7 +138,9 @@ impl Importer<'_> {
             NodeKind::Command(command) => {
                 // What the journal's title block holds was read already (see `front.rs`).
                 let journal = self.document.layout.output.latex_class.journal();
-                is_block_command(&command.name) || is_front_command(journal, &command.name)
+                is_block_command(&command.name)
+                    || is_front_command(journal, &command.name)
+                    || (command.name == "thanks" && self.thanks_are_of_title())
             }
             NodeKind::Environment(_) | NodeKind::Verbatim(_) => true,
             NodeKind::Math(math) => math.display,
@@ -422,6 +424,8 @@ fn is_block_command(name: &str) -> bool {
                 | "maketitle"
                 | "bibliographystyle"
                 | "title"
+                | "titlenote"
+                | "tnotetext"
                 | "author"
                 | "date"
                 | "affiliation"

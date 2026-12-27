@@ -144,3 +144,20 @@ fn the_picture_of_a_placeholder_with_words_is_behind_them() {
     assert_eq!(kinds.len(), 2, "{kinds:?}");
     assert_eq!(imported.presentation.slides()[1].title(), "Tide");
 }
+
+#[test]
+fn a_picture_repeated_to_fill_a_shape_is_one_picture_of_its_copies() {
+    let tile = "<a:tile tx=\"127000\" ty=\"0\" sx=\"50000\" sy=\"50000\" flip=\"x\" algn=\"b\"/>";
+    let fill = PICTURE.replace("<a:stretch><a:fillRect/></a:stretch>", tile);
+    let [ElementKind::Picture(picture), _] = both_ways(&shape("", &preset("ellipse"), &fill, "")) else {
+        panic!("a picture")
+    };
+    assert_eq!((picture.mask, picture.picture.crop), (Mask::Ellipse, None));
+    assert!(picture.picture.source.ends_with("-repeated.svg"), "{}", picture.picture.source);
+    let imported = with_shapes(&shape("", &preset("ellipse"), &fill, ""));
+    let made = imported.files.iter().find(|file| file.name == picture.picture.source).expect("the file");
+    let text = String::from_utf8(made.content.clone()).expect("text");
+    assert!(text.contains("viewBox=\"0 0 200 100\"") && text.contains("matrix(-1 0 0 1 "), "{text}");
+    let drawn = decker_typeset::typeset_picture(&decker_typeset::Engine::new(), "svg", made.content.clone());
+    assert_eq!(drawn.map(|_| ()), Ok(()));
+}

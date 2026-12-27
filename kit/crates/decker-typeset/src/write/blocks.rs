@@ -85,7 +85,8 @@ impl Writer<'_> {
         if let Some(label) = block.attrs.label.as_ref().filter(|label| self.labelled.insert((*label).clone())) {
             content.label(label);
         }
-        if block.attrs.landscape {
+        // Inside another block there is no page to turn.
+        if block.attrs.landscape && !self.nested {
             content = content.inside("decker.landscape");
         }
         if let Some(call) = block.attrs.language.as_deref().and_then(language_call) {

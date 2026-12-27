@@ -84,6 +84,7 @@
 //! |------|-------|
 //! | `mod.rs` (this file) | the interface, and what the others share |
 //! | `package.rs` | the zip archive, its parts and their relationships; XML helpers |
+//! | `shapes.rs` | shapes drawn by hand, made drawings |
 //! | `styles.rs` | `word/styles.xml`: what a paragraph is from its style |
 //! | `lists.rs` | `word/numbering.xml`, and the numbers of list items |
 //! | `blocks.rs` | the body: paragraphs as headings, lists, quotations, code, theorems |
@@ -117,6 +118,7 @@ mod labels;
 mod lists;
 pub(crate) mod package;
 mod pieces;
+mod shapes;
 mod styles;
 mod tables;
 mod text;
@@ -229,6 +231,8 @@ struct Importer<'p> {
     /// The rank in [`Importer::blocks`] of the last figure, table or listing, while it
     /// may still take a caption.
     last_float: Option<usize>,
+    /// The drawings made of shapes.
+    drawn: shapes::Drawn,
     /// Whether the text read is that of a text box, whose light words were on a dark ground.
     in_box: bool,
     /// The files to write beside the document.
@@ -338,6 +342,7 @@ impl<'p> Importer<'p> {
             notes: HashMap::new(),
             pending_caption: None,
             last_float: None,
+            drawn: shapes::Drawn::default(),
             in_box: false,
             files: Vec::new(),
             written: HashMap::new(),
@@ -511,5 +516,7 @@ mod tests_graphics;
 mod tests_languages;
 #[cfg(test)]
 mod tests_round_trip;
+#[cfg(test)]
+mod tests_shapes;
 #[cfg(test)]
 mod tests_word;

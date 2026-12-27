@@ -24,3 +24,12 @@ fn formulas_and_raw_typst_nested_without_end_leave_the_rest_of_the_page() {
     assert!(done.compiled.page_count() >= 1);
     assert!(done.written.source.contains("Before.") && done.written.source.contains("After."));
 }
+
+#[test]
+fn a_block_inside_another_does_not_turn_the_page() {
+    let source = "::: {.landscape custom-style=\"Key\"}\nOutside.\n\n::: {.landscape}\nInside.\n:::\n:::\n";
+    let document = decker_doc::format::read(source, &std::collections::BTreeSet::new()).expect("read");
+    assert!(document.blocks().iter().any(|block| block.attrs.continues && block.attrs.landscape), "{document:?}");
+    let done = typeset(&Engine::new(), &document, &Files::default(), &Options::default()).expect("typeset");
+    assert_eq!(done.compiled.page_count(), 1);
+}

@@ -24,7 +24,7 @@ pub(crate) const CODE_FONT: &str = "DejaVu Sans Mono";
 /// The font decker comes with that looks most like one it may not have: one without serifs for
 /// Calibri or Arial, one with for Times, one of equal widths for Consolas. `None` for a font decker
 /// comes with, which needs no other.
-pub(crate) fn stand_in(family: &str) -> Option<&'static str> {
+pub fn stand_in(family: &str) -> Option<&'static str> {
     /// The fonts for text decker comes with.
     const OWN: [&str; 5] = [crate::SLIDE_FONT, DEFAULT_FONT, "New Computer Modern", "DejaVu Sans", CODE_FONT];
     /// Words in the names of the fonts whose letters are all as wide.

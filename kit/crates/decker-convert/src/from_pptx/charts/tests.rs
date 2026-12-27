@@ -67,7 +67,7 @@ fn draws(source: &str) {
 }
 
 /// What Typst refuses in a source.
-fn problems(source: &str) -> Vec<String> {
+pub(super) fn problems(source: &str) -> Vec<String> {
     let mut drawing = new_drawing(DRAWING_SIZE);
     let slide = drawing.slides()[0].id;
     let rect = Rect::new(0.0, 0.0, DRAWING_SIZE.width, DRAWING_SIZE.height);

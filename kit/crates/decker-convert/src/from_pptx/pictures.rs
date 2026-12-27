@@ -12,15 +12,17 @@
 //! `media/`.
 
 use decker_doc::{Crop, Picture, PictureInfo};
-use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Video};
+use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Rect, Video};
 use roxmltree::Node;
 
 use super::pen::Piece;
 use super::presets;
 use super::shapes::{custom_pieces, frame, identity, joined, Read, Space};
+use super::tiled;
 use super::xml::{child, descendant, number, relation, A, P};
 use super::{Reader, Sheet};
 use crate::docx::pictures::size;
+use crate::metafile;
 
 /// On a dark slide decker puts a white plate behind a figure, and PowerPoint does not: a picture that has
 /// none in the file is told so, and one that has it is as usual.
@@ -37,10 +39,22 @@ pub(super) fn plate_said(element: &mut Element) {
 impl Reader<'_> {
     /// A picture, or a video when it names a film; also a shape filled with a picture.
     pub(super) fn picture(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
+        self.picture_at(sheet, node, space, None)
+    }
+
+    /// The same, in the rectangle `usual` when the shape says none.
+    pub(super) fn picture_at(
+        &mut self,
+        sheet: &Sheet,
+        node: Node<'_, '_>,
+        space: &Space,
+        usual: Option<Rect>,
+    ) -> Option<Read> {
         let (id, mut attrs, description) = identity(node);
         let properties = child(node, P, "spPr");
         let xfrm = properties.and_then(|properties| child(properties, A, "xfrm"));
         let (rect, orientation) = xfrm.map(|xfrm| frame(xfrm, space)).unwrap_or_default();
+        let rect = usual.filter(|_| xfrm.is_none()).unwrap_or(rect);
         attrs.rect = rect;
         attrs.rotation = orientation.rotation;
         // A picture's own fill, or the picture a shape is filled with (LibreOffice's way).
@@ -53,7 +67,7 @@ impl Reader<'_> {
             self.warn(&sheet.place, "pptx.picture", message);
             return None;
         };
-        let source = self.file_of(&part)?;
+        let (source, crop) = self.image(fill, &part, (rect.width, rect.height))?;
         if let Some(film) = self.film(sheet, node) {
             let video = Video { source: film, poster: Some(source), play: Play::OnClick, ..Video::default() };
             return Some(Read { id, attrs, kind: ElementKind::Video(video) });
@@ -64,8 +78,6 @@ impl Reader<'_> {
             let info = PictureInfo { file: source.clone(), caption: decker_text::Text::plain(title), ..known };
             self.presentation.meta.set_picture(info);
         }
-        let natural = self.package.bytes(&part).and_then(size).map(|size| size.points());
-        let crop = fill.and_then(|fill| child(fill, A, "srcRect")).and_then(|cut| crop(cut, natural));
         let picture = PictureBox {
             picture: Picture { source, alt: description, crop, ..Picture::default() },
             mask: properties.map(|properties| self.mask(sheet, properties)).unwrap_or_default(),
@@ -75,6 +87,38 @@ impl Reader<'_> {
             opacity: blip.and_then(seen),
         };
         Some(Read { id, attrs, kind: ElementKind::Picture(picture) })
+    }
+
+    /// The file a fill shows in a frame of a size in points, and what is cut off it: the file of a part, or one made of
+    /// it when the fill repeats it.
+    pub(super) fn image(
+        &mut self,
+        fill: Option<Node<'_, '_>>,
+        part: &str,
+        frame: (f64, f64),
+    ) -> Option<(String, Option<Crop>)> {
+        if let Some(made) = fill.and_then(tiled::tile).and_then(|tile| self.repeated(tile, part, frame)) {
+            return Some((made, None));
+        }
+        let source = self.file_of(part)?;
+        let natural = self.package.bytes(part).and_then(|bytes| match size(bytes) {
+            Some(size) => Some(size.points()),
+            None if metafile::is_metafile(part) => metafile::svg(bytes).ok().map(|drawn| drawn.size),
+            None => None,
+        });
+        Some((source, fill.and_then(|fill| child(fill, A, "srcRect")).and_then(|cut| crop(cut, natural))))
+    }
+
+    /// The file of a picture repeated over a frame, made of that of the picture; `None` when it cannot be.
+    fn repeated(&mut self, tile: Node<'_, '_>, part: &str, frame: (f64, f64)) -> Option<String> {
+        let made = tiled::svg(tile, self.package.bytes(part)?, frame)?;
+        // Two shapes of one size share it.
+        if let Some(same) = self.files.iter().find(|file| file.content == made.as_bytes()) {
+            return Some(same.name.clone());
+        }
+        let file = part.rsplit('/').next().unwrap_or(part);
+        let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+        Some(self.put(&format!("{stem}-repeated.svg"), made.into_bytes()))
     }
 
     /// The shape a picture is cut to, from its geometry: its rectangle, an ellipse, a rectangle with rounded corners

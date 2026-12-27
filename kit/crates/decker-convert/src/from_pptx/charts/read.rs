@@ -11,10 +11,10 @@ const C: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 
 /// How many values a series may have: more would not be read on a chart, and would make a
 /// source nobody could edit.
-const MOST_VALUES: usize = 20_000;
+pub(super) const MOST_VALUES: usize = 20_000;
 
 /// The size of the words of a chart that says none, in points.
-const USUAL_WORDS: f64 = 10.0;
+pub(super) const USUAL_WORDS: f64 = 10.0;
 
 /// How many days are between the day Office counts dates from (30 December 1899) and the
 /// first of March of the year 0, from which [`date`] counts.
@@ -228,7 +228,7 @@ fn marks_of_values(series: Node<'_, '_>) -> Vec<Marks> {
 
 /// How a format of Office writes a number: `#,##0.00`, `0.0%`, `"$"0,,"M"`. Of its parts, the first one: that of the
 /// numbers above 0.
-fn format(code: &str) -> Format {
+pub(super) fn format(code: &str) -> Format {
     let mut found = Format::default();
     let (mut whole, mut fewest, mut most) = (String::new(), 0, None);
     let mut signs = code.chars();
@@ -294,14 +294,14 @@ fn slice(series: Node<'_, '_>, at: usize, scheme: &Scheme) -> Color {
 
 /// The color a series has when the chart says none: the accents of the theme in turn, or
 /// those of Office.
-fn accent(rank: usize, scheme: &Scheme) -> Color {
+pub(super) fn accent(rank: usize, scheme: &Scheme) -> Color {
     let rank = rank % OFFICE_ACCENTS.len();
     let usual = || Color::from_hex(OFFICE_ACCENTS[rank]);
     scheme.named(&format!("accent{}", rank + 1)).or_else(usual).unwrap_or(Color { red: 0, green: 0, blue: 0 })
 }
 
 /// The color a node is filled with; a gradient is its first color.
-fn filled(node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
+pub(super) fn filled(node: Node<'_, '_>, scheme: &Scheme) -> Option<Color> {
     if let Some(fill) = child(node, A, "solidFill") {
         return scheme.color_in(fill);
     }
@@ -370,7 +370,7 @@ fn value<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
 }
 
 /// A number as Office writes it; `None` for what is not one (`#N/A`).
-fn number(text: &str) -> Option<f64> {
+pub(super) fn number(text: &str) -> Option<f64> {
     text.trim().parse().ok().filter(|number: &f64| number.is_finite())
 }
 

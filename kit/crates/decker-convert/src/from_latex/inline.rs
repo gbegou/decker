@@ -130,6 +130,11 @@ impl Importer<'_> {
         }
     }
 
+    /// The notes of a title at a mark, or at several: `\tnoteref{t1,t2}`.
+    fn notes_marked(&self, marks: &str) -> Vec<Inline> {
+        marks.split(',').filter_map(|mark| self.title_notes.get(mark.trim()).cloned()).map(Inline::note).collect()
+    }
+
     /// The commands that are neither a character, a style, a citation nor a reference.
     fn other_command(&mut self, command: &Command, node: &Node, style: &CharStyle, out: &mut Vec<Inline>) {
         let argument = command.mandatory(0).unwrap_or_default();
@@ -161,6 +166,7 @@ impl Importer<'_> {
             }
             "subref" => self.reference(trimmed(argument), ReferenceForm::Number, node, out),
             "ding" => out.push(Inline::run(&dingbat(&trimmed(argument)), style.clone())),
+            "tnoteref" => out.extend(self.notes_marked(&trimmed(argument))),
             "footnotetext" => out.push(Inline::note(self.text(argument))),
             "doi" => {
                 let address = format!("https://doi.org/{}", trimmed(argument));

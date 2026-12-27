@@ -30,8 +30,9 @@ pub(super) const R: &str = "http://schemas.openxmlformats.org/officeDocument/200
 const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
 /// The extensions this reader understands in `mc:AlternateContent`: Office 2010's
-/// drawings (formulas) and presentations (lengths of transitions).
-const KNOWN_EXTENSIONS: [&str; 2] = ["a14", "p14"];
+/// drawings (formulas) and presentations (lengths of transitions), and the charts of
+/// Office 2016 but maps (`cx4`), whose picture is taken.
+const KNOWN_EXTENSIONS: [&str; 5] = ["a14", "p14", "cx", "cx1", "cx2"];
 
 /// English Metric Units in a point.
 const EMU_PER_POINT: f64 = 12_700.0;

@@ -23,8 +23,9 @@
   import type { Size } from "../../wire/Size";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { SlideParagraph } from "../../wire/SlideParagraph";
+  import type { SlideShape } from "../../wire/SlideShape";
   import {
-    CREDITS, FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, shapeFields, TABLE, TEXT_BOX, TYPST, VIDEO,
+    CREDITS, FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, shapeChanged, shapeFields, TABLE, TEXT_BOX, TYPST, VIDEO,
   } from "../../slides/fields";
   import { say } from "../../words/words";
   import type { Offer } from "../../wire/Offer";
@@ -132,6 +133,12 @@
     if (command) run(command);
   }
 
+  /** Sends what the fields of the kind changed. */
+  function changeFieldsOfKind(value: unknown): void {
+    const kind = element.kind;
+    changeKind(kind.type === "Shape" ? shapeChanged(kind.value, value as SlideShape) : value);
+  }
+
   /** Sends what changed in the options of the paragraphs. */
   function changeParagraphs(changed: SlideParagraph): void {
     if (!paragraph) return;
@@ -158,7 +165,7 @@
     <ChartTable source={box.source} onchange={(source) => changeKind({ ...box, source })} {onundo} {onredo} />
   {/if}
   {#if kindFields.length > 0}
-    <Fields of={element.kind.value} groups={kindFields} onchange={changeKind} />
+    <Fields of={element.kind.value} groups={kindFields} onchange={changeFieldsOfKind} />
   {/if}
   {#if element.kind.type === "Formula"}
     {@const box = element.kind.value}

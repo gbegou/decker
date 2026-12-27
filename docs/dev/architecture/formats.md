@@ -62,10 +62,13 @@ A color of the theme (`accent`, see [Colors by role](themes.md#colors-by-role)) 
 - The words of a shape go in the part of it Office puts them in (`area`): the text rectangle of the standard's formulas, which
   `text_areas.txt` lists for the shapes drawn and `guides.rs` computes, or the `a:rect` of a free one, less the room the text has
   around it when it is not the usual one. Written back, it is the `a:rect` of a path, and room around the text of a
-  rectangle or an ellipse. An ellipse of decker without an area has its words across all of it, and PowerPoint puts them in the
-  middle of its own: they come back with that area.
+  rectangle or an ellipse. A shape drawn in Stage has its area from the start (`Polygon::area`, `ellipse_area`). An ellipse of a
+  file made before, without one, has its words across all of it, and PowerPoint puts them in the middle of its own: they
+  come back with that area.
 - A picture in another outline than a rectangle, a round one or an ellipse has the path of it as its mask (`mask = "path"`). A shape
   filled with a picture is that picture; with a line or words, a group of it and of the shape over it.
+- A picture repeated to fill a shape or a slide (`a:tile`) is one SVG of the size of it, made at the import, which holds the file and
+  says where its copies go (`tiled.rs`): decker has no repeated picture, and a shape that is made larger stretches it.
 - The heads of a line (`a:headEnd`, `a:tailEnd`) are `heads` on an open path: an arc, a free path, a connector with corners or a
   curve, which becomes a path and no longer holds to the shapes it joined. Every head is a triangle.
 - In a SmartArt diagram, words that have a place of their own (`dsp:txXfrm`) are a text box over the shape.
@@ -193,6 +196,21 @@ working on it. On a slide, a color of SmartArt that the file
 names as the theme's own stays one (its words, most often; Office writes the fills with a change of
 hue, which makes them fixed). Charts, and all that comes from Word, have fixed colors. The worksheet behind a
 chart is not kept.
+
+The kinds of charts of Office 2016 (waterfall, funnel, histogram, Pareto, boxes, treemap, sunburst) are in another format
+(`cx:chartSpace`, `charts/newer.rs`), and cetz-plot has none of them: the Typst that draws them is in `charts/newer/`, written
+after the numbers.
+
+Shapes drawn in Word are DrawingML around words of Word: `from_docx/shapes.rs` writes them again as the shapes of a slide, and the
+PowerPoint importer reads them. Those that float beside one paragraph, placed from the same edges, are one drawing. Text boxes
+alone, with or without pictures, are not: their paragraphs, a caption most often, are text of the document.
+
+Pictures of Windows (EMF, WMF) are lists of the calls that drew them. `metafile/` plays them on a canvas that writes SVG:
+lines, curves, shapes, paths, words, bitmaps, clips. What it does not draw is said (`docx.metafile`, `pptx.metafile`).
+
+A figure drawn in LaTeX keeps its source (`drawings/drawing-1.tex`) and names the PDF of it. The export to LaTeX makes that PDF when it is
+missing and the computer has a LaTeX (`tikz.rs`). The source may come from anybody: LaTeX runs in a folder of its own, starts
+no program, writes nothing outside, and is stopped after a minute.
 
 The LaTeX importer is checked on real papers: `kit/tests/arxiv/` holds the list of
 papers, the results of the code the Kit replaces, and `run.sh`, which makes the same

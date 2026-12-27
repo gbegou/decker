@@ -19,7 +19,9 @@ use roxmltree::Node;
 use super::graphics::is_boxed;
 use super::inline::Line;
 use super::package::{is, A, PIC, R, V, WP};
+use super::shapes::Shapes;
 use super::{text, File, Importer};
+use crate::metafile::{self, Drawn};
 
 /// The resolution of a picture that does not say its own, as decker's export takes it.
 const USUAL_DPI: f64 = 72.0;
@@ -76,17 +78,23 @@ pub(super) struct Caption {
 
 impl Importer<'_> {
     /// A DrawingML drawing (`<w:drawing>`): its file, size, description and crop. `None` for
-    /// one that is not a picture, a chart or a diagram, which is said unless it is a text box,
+    /// one that is not a picture, a chart, a diagram or shapes, which is said unless it is a text box,
     /// whose paragraphs are read with those of the text.
     pub(super) fn drawing(&mut self, node: Node<'_, '_>) -> Option<Drawing> {
+        match self.shapes(node) {
+            Shapes::Made(drawing) => return Some(drawing),
+            Shapes::Done => return None,
+            Shapes::Others => {}
+        }
         let own = |inner: &Node<'_, '_>| inner.has_tag_name((A, "blip")) && !is_boxed(*inner, node);
         let blip = node.descendants().find(own);
         let id = blip.and_then(|blip| blip.attribute((R, "embed")).or_else(|| blip.attribute((R, "link"))));
         let Some(part) = id.and_then(|id| self.relationships.get(id)).filter(|link| !link.external) else {
             let graphic = self.graphic(node);
             if graphic.is_none() && !node.descendants().any(|inner| is(inner, "txbxContent")) {
-                let what = "Some shapes, or charts of a kind decker does not read, were left out. In Word, paste them \
-                            as pictures, then import again.";
+                let what =
+                    "Some graphics of a kind decker does not read were left out. In Word, paste them as pictures, \
+                            then import again.";
                 self.once("docx.drawing", what);
             }
             return graphic;
@@ -146,24 +154,24 @@ impl Importer<'_> {
         if let Some(name) = self.kept.pictures.get(&crc32fast::hash(&bytes)) {
             drawing.name.clone_from(name);
         }
-        if matches!(extension(&part).as_deref(), Some("emf" | "wmf")) {
-            self.once(
-                "docx.metafile",
-                "Some pictures are in a format of Windows (EMF or WMF) that decker does not show. In Word, save them as \
-                 PNG or SVG pictures, and insert those in their place.",
-            );
-        }
+        let drawn = if metafile::is_metafile(&part) { self.metafile(&bytes) } else { None };
+        let kept_as = if drawn.is_some() {
+            format!("{}.svg", part.rsplit_once('.').map_or(&*part, |(stem, _)| stem))
+        } else {
+            part.clone()
+        };
         let source = match self.written.get(&part) {
             Some(name) => name.clone(),
             None => {
-                let name = self.file_name(&drawing.name, &part);
+                let name = self.file_name(&drawing.name, &kept_as);
                 self.written.insert(part, name.clone());
-                self.files.push(File { name: name.clone(), content: bytes.clone() });
+                let content = drawn.as_ref().map_or_else(|| bytes.clone(), |drawn| drawn.svg.clone().into_bytes());
+                self.files.push(File { name: name.clone(), content });
                 name
             }
         };
         let size = crate::docx::pictures::size(&bytes);
-        let natural = size.map_or((0.0, 0.0), |size| {
+        let natural = size.map_or(drawn.map_or((0.0, 0.0), |drawn| drawn.size), |size| {
             let dpi = size.dpi.filter(|dpi| *dpi > 0.0).unwrap_or(USUAL_DPI);
             (f64::from(size.width) * 72.0 / dpi, f64::from(size.height) * 72.0 / dpi)
         });
@@ -184,6 +192,24 @@ impl Importer<'_> {
         let alt = if drawing.description == drawing.name { String::new() } else { drawing.description.clone() };
         let picture = Picture { source, caption: Text::new(), label: None, alt, crop, credit: CreditPlace::Hidden };
         Some((picture, natural.0 * (1.0 - left - right)))
+    }
+
+    /// A picture of Windows (EMF or WMF) as an SVG; `None` when it cannot be drawn. What is missing is said.
+    fn metafile(&mut self, bytes: &[u8]) -> Option<Drawn> {
+        let drawn = metafile::svg(bytes).ok();
+        match &drawn {
+            Some(drawn) if drawn.incomplete => self.once(
+                "docx.metafile-part",
+                "Some pictures of Windows (EMF or WMF) hold things decker does not draw: compare them with the original.",
+            ),
+            Some(_) => {}
+            None => self.once(
+                "docx.metafile",
+                "Some pictures of Windows (EMF or WMF) could not be drawn. In Word, save them as PNG or SVG pictures, and \
+                 insert those in their place.",
+            ),
+        }
+        drawn
     }
 
     /// The name to write a picture's file under: its own name when decker's export gave

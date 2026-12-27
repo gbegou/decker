@@ -3,7 +3,7 @@
 //! A chart or a SmartArt diagram becomes a figure whose picture is a drawing of decker
 //! (`figures/chart1.drawing`), which opens in the canvas of decker Stage: a chart is a Typst
 //! element with its numbers, a diagram the shapes it was drawn with. They are read by the
-//! PowerPoint importer, whose files hold the same parts.
+//! PowerPoint importer, whose files hold the same parts. Shapes drawn by hand are read so too (`shapes.rs`).
 //!
 //! Word wraps what older programs do not know in a choice (`mc:AlternateContent`): the new
 //! way, then a fallback, most often a picture. The new way is taken when decker reads it, the
@@ -15,8 +15,9 @@ use roxmltree::Node;
 use super::floats::{Drawing, Source};
 use super::inline::Line;
 use super::package::{is, A, WP};
+use super::shapes::is_drawn;
 use super::{File, Importer};
-use crate::from_pptx::smartart::{as_drawing, Around};
+use crate::from_pptx::smartart::{as_drawing, Around, Drawn};
 
 /// The namespace of choices (`mc:`).
 const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
@@ -52,6 +53,7 @@ fn is_read(drawing: Node<'_, '_>) -> bool {
     let kind = graphic_of(drawing);
     kind.ends_with("/chart")
         || kind.ends_with("/diagram")
+        || is_drawn(drawing)
         || drawing.descendants().any(|inner| inner.has_tag_name((A, "blip")) || is(inner, "txbxContent"))
 }
 
@@ -75,6 +77,13 @@ impl Importer<'_> {
     pub(super) fn choice(&mut self, node: Node<'_, '_>, line: &mut Line) {
         let new: Vec<_> = branch(node, "Choice").collect();
         let old: Vec<_> = branch(node, "Fallback").collect();
+        // A chart of Office 2016: its numbers, else its picture.
+        if let Some(chart) = new.iter().find(|new| graphic_of(**new).ends_with("/chartex")) {
+            if let Some(drawing) = self.graphic(*chart) {
+                line.drawings.push(drawing);
+                return;
+            }
+        }
         let pictured = old.iter().any(|old| old.descendants().any(|inner| inner.has_tag_name((A, "blip"))));
         let take_old = new.is_empty() || (pictured && !new.iter().any(|new| is_read(*new)));
         if take_old && new.iter().any(|new| graphic_of(*new).ends_with("/chartex")) {
@@ -94,7 +103,7 @@ impl Importer<'_> {
     pub(super) fn graphic(&mut self, node: Node<'_, '_>) -> Option<Drawing> {
         let data = node.descendants().find(|inner| inner.has_tag_name((A, "graphicData")))?;
         let uri = data.attribute("uri").unwrap_or_default();
-        let is_chart = uri.ends_with("/chart");
+        let is_chart = uri.ends_with("/chart") || uri.ends_with("/chartex");
         if !is_chart && !uri.ends_with("/diagram") {
             return None;
         }
@@ -106,31 +115,41 @@ impl Importer<'_> {
             }
             _ => USUAL,
         };
-        let theme = self.relationships.values().find(|link| link.kind == "theme").map(|link| link.target.clone());
-        let around = Around { package: self.package, relationships: &self.relationships, theme: theme.as_deref() };
-        let drawn = as_drawing(around, data, size)?;
-        let source = self.free_drawing(if is_chart { "chart" } else { "diagram" });
+        let drawn = as_drawing(self.around(), data, size)?;
+        self.once(
+            GRAPHIC,
+            "Charts and SmartArt were converted to drawings. A chart has its numbers in the source of the drawing, no \
+             longer in a worksheet.",
+        );
+        Some(self.drawing_made(node, if is_chart { "chart" } else { "diagram" }, drawn, size))
+    }
+
+    /// What a drawing is read with: the file, its relationships and its theme.
+    pub(super) fn around(&self) -> Around<'_> {
+        let theme = self.relationships.values().find(|link| link.kind == "theme").map(|link| link.target.as_str());
+        Around { package: self.package, relationships: &self.relationships, theme }
+    }
+
+    /// A drawing made of a node, of `size` points: its files written beside the document, under a name that says `what`
+    /// it is.
+    pub(super) fn drawing_made(&mut self, node: Node<'_, '_>, what: &str, drawn: Drawn, size: (f64, f64)) -> Drawing {
+        let source = self.free_drawing(what);
         let name = decker_doc::drawing_file(&source);
         self.files.push(File { name, content: drawn.drawing.into_bytes() });
         for file in drawn.files {
             self.files.push(File { name: format!("{source}/{}", file.name), content: file.content });
         }
         self.diagnostics.extend(drawn.diagnostics);
-        self.once(
-            GRAPHIC,
-            "Charts and SmartArt were converted to drawings. A chart has its numbers in the source of the drawing, no \
-             longer in a worksheet.",
-        );
         let properties = node.descendants().find(|inner| inner.has_tag_name((WP, "docPr")));
         let description = properties.and_then(|node| node.attribute("descr")).unwrap_or_default().trim().to_string();
-        Some(Drawing {
+        Drawing {
             source: Source::Made { drawing: source, width: size.0 },
             width: Some(size.0),
             description,
             title: String::new(),
             name: String::new(),
             crop: [0.0; 4],
-        })
+        }
     }
 
     /// A name for a new drawing, that no file has: `figures/chart1.drawing`.
@@ -149,6 +168,11 @@ impl Importer<'_> {
     /// The text boxes of a paragraph, read after it as paragraphs of the text.
     pub(super) fn boxed(&mut self, paragraph: Node<'_, '_>) {
         for content in text_boxes(paragraph) {
+            // The words of a shape are in its drawing.
+            let drawing = content.ancestors().find(|above| is(*above, "drawing"));
+            if drawing.is_some_and(is_drawn) && !self.is_apart(content) {
+                continue;
+            }
             self.once(
                 "docx.text-box",
                 "Text boxes were converted to paragraphs, placed after the text they stood beside.",

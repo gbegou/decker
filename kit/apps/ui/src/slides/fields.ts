@@ -79,6 +79,15 @@ export const SHAPE: Group[] = [
   },
 ];
 
+/** Where the text of an ellipse is, in shares of its rectangle: the largest rectangle inside it, as in PowerPoint. */
+const ELLIPSE_AREA = { x: (1 - Math.SQRT1_2) / 2, y: (1 - Math.SQRT1_2) / 2, width: Math.SQRT1_2, height: Math.SQRT1_2 };
+
+/** A shape as the panel changed it: one of another kind has its text where that kind has it. */
+export function shapeChanged(before: SlideShape, after: SlideShape): SlideShape {
+  if (before.kind === after.kind) return after;
+  return { ...after, area: after.kind === "Ellipse" ? ELLIPSE_AREA : null };
+}
+
 /** The panel of a shape: that of any, and where an arrow or a path that is open has its arrowheads. */
 export function shapeFields(shape: SlideShape): Group[] {
   const arrow = shape.kind === "Arrow";
