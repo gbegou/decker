@@ -169,7 +169,7 @@ Open a `.dks` file or a presentation folder and you get a `decker.Presentation`:
 
 ```python
 pres = decker.open("talk.dks")
-slide = pres.add_slide(layout=pres.layouts[0])
+slide = pres.add_slide(layout="Title and content")
 slide.placeholder("title").text = "Results"
 slide.add_picture("decay.svg")
 slide.duplicate().visibility = "handout"

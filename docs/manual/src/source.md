@@ -118,8 +118,8 @@ A long equation can take several lines, between two lines with `$$` alone. The l
 ![The wave tank.](figures/tank.jpg){#fig:tank width="60%" alt="A long glass tank, half full."}
 ```
 
-The text in brackets is the caption, and `width` is a percentage of the text width. Add `.wide` in the braces to span
-all the columns.
+The text in brackets is the caption, and `width` is a percentage of the text width. In a document with columns, add
+`.wide` in the braces to span them all: the figure then moves to the top of a page.
 
 ### Several pictures in one figure
 
