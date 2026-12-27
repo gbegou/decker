@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use decker_history::{Access, HistoryError, Signer, Version, Versions};
+use decker_history::{is_web, Access, HistoryError, Signer, Version, Versions};
 use decker_session::{OpenDocument, Request};
 use serde::Serialize;
 use ts_rs::TS;
@@ -51,8 +51,9 @@ struct Found {
 impl Host {
     /// Says where the document of a session is shared.
     pub(crate) fn share_with(&self, session: SessionId, place: String) -> Reply {
+        self.agreed(&place);
         let shared = move |open: &OpenDocument| {
-            let done = Versions::start(open.folder().path()).and_then(|versions| versions.share_with(&place));
+            let done = Versions::start(open.folder().path()).and_then(|mut versions| versions.share_with(&place));
             versions::reply(done.and_then(|()| versions::list(open.folder())))
         };
         self.question(session, Box::new(shared))
@@ -103,6 +104,29 @@ impl Host {
         }
     }
 
+    /// Makes a folder a copy of a shared document.
+    pub(crate) fn join(&self, place: &str, path: &str, key: &Access) -> Reply {
+        match Versions::join(place, Path::new(path), key) {
+            Ok(_) => {
+                self.agreed(place);
+                Reply::Done
+            }
+            Err(error) => refusal(&error),
+        }
+    }
+
+    /// Remembers an address of the web that the person typed or agreed to, for the next times too. A folder of
+    /// this computer is asked about again.
+    pub(crate) fn agreed(&self, place: &str) {
+        // An address with a password in it is not copied to one more file.
+        if !is_web(place) || place.contains('@') {
+            return;
+        }
+        if let Err(error) = self.macros.settings().agree_to_share(place.trim()) {
+            log::warn!("the shared place is not remembered: {error}");
+        }
+    }
+
     /// Saves the document of a session and keeps it as a version if it changed since
     /// the last one, so that the history holds everything the person has. Gives the
     /// folder of the document; `None` when no such session is open.
@@ -118,14 +142,6 @@ impl Host {
             Versions::start(&folder)?.save(note, &signer)?;
             Ok(folder)
         })
-    }
-}
-
-/// Makes a folder a copy of a shared document.
-pub(crate) fn join(place: &str, path: &str, key: &Access) -> Reply {
-    match Versions::join(place, Path::new(path), key) {
-        Ok(_) => Reply::Done,
-        Err(error) => refusal(&error),
     }
 }
 

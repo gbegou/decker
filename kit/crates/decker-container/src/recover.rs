@@ -19,7 +19,7 @@ use zip::ZipArchive;
 use crate::area::Area;
 use crate::error::ContainerError;
 use crate::kind::{read_header, Kind, HEADER_ENTRY};
-use crate::zipped::{most_unpacked, pack, DEEPEST};
+use crate::zipped::{most_unpacked, pack, DEEPEST, MOST_NAMES};
 
 /// The four bytes before each member of an archive.
 const SIGNATURE: [u8; 4] = *b"PK\x03\x04";
@@ -123,8 +123,15 @@ pub fn recover(area: &Area, file: &Path, target: &Path) -> Result<Recovered, Con
     let size = std::fs::metadata(file).map_err(|source| ContainerError::io(file, source))?.len();
     let root = area.scratch("scratch");
     let tree = root.join("recovered");
-    let mut taking =
-        Taking { folder: &tree, left: most_unpacked(size), kind: None, lost: Vec::new(), hurt: Vec::new(), kept: 0 };
+    let mut taking = Taking {
+        folder: &tree,
+        left: most_unpacked(size),
+        names: MOST_NAMES,
+        kind: None,
+        lost: Vec::new(),
+        hurt: Vec::new(),
+        kept: 0,
+    };
     let done = std::fs::create_dir_all(&tree)
         .map_err(|source| ContainerError::io(&tree, source))
         .and_then(|()| taking.all(file))
@@ -149,6 +156,8 @@ struct Taking<'a> {
     folder: &'a Path,
     /// How many bytes may still be written: a damaged file may be a trap as well as any other.
     left: u64,
+    /// How many files and folders may still be made.
+    names: usize,
     /// What the file says it holds.
     kind: Option<Kind>,
     /// The members lost, by name.
@@ -236,6 +245,10 @@ impl Taking<'_> {
             self.lost.push(name.to_string());
             return Ok(());
         };
+        self.names = self.names.checked_sub(name.split('/').count()).ok_or_else(|| ContainerError::Damaged {
+            path: name.to_string(),
+            why: String::from("it holds far too many files"),
+        })?;
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|source| ContainerError::io(parent, source))?;
         }
@@ -426,5 +439,15 @@ mod tests {
         let refused = recover(&Area::at(&home.path().join("area")), &file, &target).expect_err("refused");
         assert!(refused.to_string().contains("far too much"), "{refused}");
         assert!(!target.exists());
+
+        let mut archive = zip::ZipWriter::new(File::create(&file).expect("made"));
+        archive.start_file(HEADER_ENTRY, deflated).expect("started");
+        archive.write_all(b"decker").expect("written");
+        for rank in 0..MOST_NAMES / 8 {
+            archive.start_file(format!("a/b/c/d/e/f/g/h/{rank}"), deflated).expect("started");
+        }
+        archive.finish().expect("closed");
+        let refused = recover(&Area::at(&home.path().join("area")), &file, &target).expect_err("refused");
+        assert!(refused.to_string().contains("too many files"), "{refused}");
     }
 }

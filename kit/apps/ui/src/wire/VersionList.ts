@@ -23,4 +23,10 @@ elsewhere: string | null,
  * The place the document is shared with (an address on a git host, or a folder);
  * `None` when it is not shared.
  */
-shared: string | null, };
+shared: string | null, 
+/**
+ * Whether the person knows that place: they typed it, or agreed to it. An address that came with
+ * the document is shown to them first, and [`Call::ShareWith`](crate::Call::ShareWith) says that
+ * they agree.
+ */
+agreed: boolean, };

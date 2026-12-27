@@ -299,7 +299,7 @@ impl Host {
             Call::ShareWith { session, place } => self.share_with(session, place),
             Call::Send { session, key, signer } => self.send_versions(session, key, signer),
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
-            Call::Join { place, path, key } => crate::sharing::join(&place, &path, &key),
+            Call::Join { place, path, key } => self.join(&place, &path, &key),
             Call::ChapterPath { path, chapter } => {
                 self.chapter_path(Path::new(&path), &chapter).map_or_else(Reply::Failed, Reply::Path)
             }

@@ -288,6 +288,32 @@ my-paper/
 One sentence per line makes versions readable and lets two people change different
 sentences of a paragraph without conflict.
 
+### The history that comes with a document
+
+A document comes from anybody, and its `.git` folder with it. Settings of git can name programs to start, other folders and other
+servers, so those of a document are not obeyed. decker gives libgit2 a clean copy of them (`decker-history/src/trusted.rs`,
+`decker-disk/src/gits.rs`), made at each opening, in memory, with these only:
+
+| Setting | Used for |
+|---|---|
+| `core.repositoryformatversion`, `core.filemode`, `core.ignorecase`, `core.precomposeunicode`, `core.logallrefupdates` | reading the files of the folder as they were written |
+| `remote.<name>.url` | the shared place |
+| `branch.<name>.remote`, `branch.<name>.merge`, `user.name`, `user.email` | kept in the copy; decker does not use them |
+
+decker sets the rest itself: `core.autocrlf` and `core.symlinks` are `false` (a link in a version comes back as a small text that says
+where it led), and what is received goes to `refs/remotes/<name>/`, never over our versions. All others are ignored: `pushurl`,
+`insteadOf`, `http.*`, `credential.*`, `core.worktree`, `core.sshCommand`, `core.fsmonitor`, `core.hooksPath`, `include` and
+`includeIf`… The settings **of the computer** (`~/.gitconfig`) are read as git reads them: a credential helper or a proxy goes there.
+
+- In a **folder**, the file `.git/config` is left as it is, for whoever uses git there: git itself does obey it.
+- Out of a **`.dkw`**, it is written anew with the settings above, and scripts (`hooks`), `commondir`, `alternates`, other working
+  folders and other spellings of `.git` are not unpacked.
+- A `.git` that leads to the history of another folder is refused, unless that history names the folder back, as those of
+  `git worktree` and of submodules do.
+
+decker starts no `git` program on a document. The one it may start is the credential helper that the settings of the computer name,
+when a shared place asks for a key and none was typed. Where a document may be shared is in [sharing.md](sharing.md#the-address-of-the-shared-place).
+
 ## Drawings in a document
 
 A drawing is a figure whose picture is a presentation of one slide, drawn with the

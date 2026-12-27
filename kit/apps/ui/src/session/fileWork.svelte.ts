@@ -4,6 +4,7 @@
 
 import type { Backend } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
+import type { DrawingsAsked } from "../wire/DrawingsAsked";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { OpenFile } from "./openFile.svelte";
 
@@ -21,6 +22,9 @@ export interface Elsewhere {
 export class FileWork {
   /** What was just exported: where, and what could not be written as it is; until the person has seen it. */
   exported = $state<{ path: string; problems: string[] } | null>(null);
+
+  /** The drawings in LaTeX code an export waits to be told about, until it is (`parts/DrawingsBox.svelte`). */
+  drawings = $state<{ files: string[]; answer: (answer: DrawingsAsked | null) => void } | null>(null);
 
   constructor(
     private readonly backend: Backend,
@@ -81,17 +85,29 @@ export class FileWork {
     await this.attempt(() => this.file.saveOver());
   }
 
-  /** Asks where to write, under a proposed name, and has `write` write there. It gives what it could not write as it is. */
-  async exportWith(name: string, write: (path: string) => Promise<string[]>): Promise<void> {
+  /** Asks where to write, under a proposed name, and has `write` write there. It gives what it could not write as it is, null when the person gave up. */
+  async exportWith(name: string, write: (path: string) => Promise<string[] | null>): Promise<void> {
     const path = await this.backend.chooseTarget(name);
     if (!path) return;
     await this.attempt(async () => {
-      this.exported = { path, problems: await write(path) };
+      const problems = await write(path);
+      if (problems) this.exported = { path, problems };
     });
   }
 
   /** Asks where to write, under a proposed name, and exports in another format there. */
   exportAs(format: ExportFormat, name: string): Promise<void> {
-    return this.exportWith(name, async (path) => (await this.file.exportAs(format, path)).map((problem) => problem.message));
+    const ask = (files: string[]) =>
+      new Promise<DrawingsAsked | null>((resolve) => {
+        const answer = (given: DrawingsAsked | null) => {
+          this.drawings = null;
+          resolve(given);
+        };
+        this.drawings = { files, answer };
+      });
+    return this.exportWith(name, async (path) => {
+      const problems = await this.file.exportAs(format, path, ask);
+      return problems && problems.map((problem) => problem.message);
+    });
   }
 }

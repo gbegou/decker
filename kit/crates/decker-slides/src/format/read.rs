@@ -362,7 +362,7 @@ impl Reader<'_> {
         let mut columns: Vec<Column> =
             record.columns.iter().map(|column| Column { align: column.align, width: column.width }).collect();
         let longest = record.rows.iter().map(Vec::len).max().unwrap_or(0);
-        columns.resize(columns.len().max(longest), Column::default());
+        columns.resize(Table::width(record.rows.len(), columns.len().max(longest)), Column::default());
         let row = |cells: Vec<String>| {
             let mut row: Vec<Text> = cells.iter().map(|cell| self.text(cell)).collect();
             row.resize(columns.len(), Text::new());
@@ -372,7 +372,7 @@ impl Reader<'_> {
         let merge = |[row, column, rows, columns]: [usize; 4]| Merge { row, column, rows, columns };
         let merges = record.merges.into_iter().map(merge).collect();
         let caption = self.text(&record.caption);
-        let table = Table { columns, rows, header_rows: record.header_rows, merges, caption };
+        let table = Table { columns, rows, header_rows: record.header_rows, merges, caption }.settled();
         let mut fills = Vec::new();
         for fill in record.fills {
             let color = Paint::parse(&fill.color).ok_or(FormatError::Color(fill.color))?;

@@ -149,6 +149,22 @@ fn a_block_inside_another_turned_sideways_is_not_turned_again() {
 }
 
 #[test]
+fn the_words_of_a_sideways_section_do_not_have_a_page_each() {
+    let turned = "<w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/>";
+    let end = format!("<w:p><w:pPr><w:sectPr>{turned}</w:sectPr></w:pPr></w:p>");
+    let table = format!("<w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>", p("", &r("1")));
+    let upright = "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr>".to_string();
+    let words = || [p("", &r("One.")), p("", &r("Two."))].concat();
+    let of = |body: String| {
+        let imported = import(&body, &[]);
+        let blocks: Vec<bool> = imported.document.blocks().iter().map(|block| block.attrs.landscape).collect();
+        (blocks, imported.diagnostics.iter().any(|one| one.code == "docx.sideways"))
+    };
+    assert_eq!(of([words(), table, end.clone(), upright.clone()].concat()), (vec![false, false, true], true));
+    assert_eq!(of([p("", &r("One.")), end, words(), upright].concat()), (vec![true, false, false], false));
+}
+
+#[test]
 fn tracked_changes_of_words_and_of_paragraphs() {
     let body = [
         p(

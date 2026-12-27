@@ -157,7 +157,7 @@ fn a_macro_that_calls_itself_stops_at_the_limit_with_a_problem() {
 #[test]
 fn a_macro_that_grows_without_end_stops_at_the_limit() {
     let mut reader = Reader::new();
-    reader.limits = Limits { expansions: 1_000_000, tokens: 10_000, nesting: 100 };
+    reader.limits = Limits { expansions: 1_000_000, tokens: 10_000, ..Limits::default() };
     let parsed = reader.read(r"\def\twice{\twice\twice}\twice");
     assert_eq!(parsed.problems[0].kind, ProblemKind::ExpansionLimit);
 }

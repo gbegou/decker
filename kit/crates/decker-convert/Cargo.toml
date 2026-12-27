@@ -48,6 +48,8 @@ log.workspace = true
 
 [dev-dependencies]
 decker-corpus.workspace = true
+# The readers `cargo fuzz` calls (`kit/fuzz/src/lib.rs`), one of which unpacks a `.dkw`.
+decker-container.workspace = true
 tempfile = "3"
 
 [lints]

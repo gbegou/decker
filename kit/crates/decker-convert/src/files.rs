@@ -24,17 +24,72 @@ fn is_inside(name: &str) -> bool {
     Path::new(name).components().all(|part| matches!(part, Component::Normal(_)))
 }
 
-/// The file a source in `folder` names, when an import may read it: an ordinary file, of a
-/// size one can read, and of a kind papers are made of when it is outside the folder.
-pub(crate) fn readable(folder: &Path, name: &str) -> Option<PathBuf> {
-    let path = folder.join(name);
-    let kind = path.extension().map(|kind| kind.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let outside = !is_inside(name.trim_start_matches("./"));
-    if outside && !KINDS_OF_PAPERS.contains(&kind.as_str()) {
+/// How many folders above its own a source may name files in: `../figures/tank.pdf`, `../../shared/logo.pdf`.
+const FOLDERS_ABOVE: usize = 2;
+
+/// The file a name of `folder` leads to once every link is followed, when it may be read: any file of the folder; one
+/// of the folders just above, or that a link leads to there, when it is of a kind papers are made of. A whole path is
+/// never followed: it is a guess at somebody's files, or the address of another computer (`\\server\share`), which
+/// Windows would greet with the person's name and password.
+fn real(folder: &Path, name: &str) -> Option<PathBuf> {
+    let is_near = |part: Component<'_>| matches!(part, Component::Normal(_) | Component::ParentDir | Component::CurDir);
+    if name.starts_with(['\\', '/']) || !Path::new(name).components().all(is_near) {
         return None;
     }
+    let folder = if folder.as_os_str().is_empty() { Path::new(".") } else { folder };
+    let (own, found) = (folder.canonicalize().ok()?, folder.join(name).canonicalize().ok()?);
+    if found.starts_with(&own) {
+        return Some(found);
+    }
+    let above = own.ancestors().take(FOLDERS_ABOVE + 1).find(|above| found.starts_with(above))?;
+    let mut parts = found.strip_prefix(above).ok()?.components();
+    let is_hidden = parts.any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
+    let kind = found.extension().map(|kind| kind.to_string_lossy().to_lowercase()).unwrap_or_default();
+    (!is_hidden && KINDS_OF_PAPERS.contains(&kind.as_str())).then_some(found)
+}
+
+/// The file a source in `folder` names, when an import may read it ([`real`]): an ordinary file, of a size one can
+/// read.
+pub(crate) fn readable(folder: &Path, name: &str) -> Option<PathBuf> {
+    let path = real(folder, name)?;
     let facts = std::fs::metadata(&path).ok()?;
     (facts.is_file() && facts.len() <= LARGEST).then_some(path)
+}
+
+/// The file a person gives to an import.
+///
+/// # Errors
+///
+/// That of the system when it cannot be read, and one that says so for a file too large to be a document.
+pub(crate) fn source(path: &Path) -> std::io::Result<Vec<u8>> {
+    if std::fs::metadata(path)?.len() > LARGEST {
+        return Err(std::io::Error::other("it is too large to be a document"));
+    }
+    std::fs::read(path)
+}
+
+/// A file of the document in `folder`, for an export. The document may come from anybody, and the export goes to
+/// somebody else: what it names outside of its folder is as if it were not there.
+///
+/// # Errors
+///
+/// That of the system when the file cannot be read, and one that says so for a name that leads out of the folder.
+pub(crate) fn own(folder: &Path, name: &str) -> std::io::Result<Vec<u8>> {
+    let Some(path) = real(folder, name).filter(|_| is_inside(name.trim_start_matches("./"))) else {
+        // One that is not there says so in the words of the system.
+        std::fs::symlink_metadata(folder.join(name))?;
+        return Err(std::io::Error::other("it is outside the folder of the document"));
+    };
+    std::fs::read(path)
+}
+
+/// As [`own`], for a text.
+///
+/// # Errors
+///
+/// Those of [`own`], and "invalid data" for a file that is no text.
+pub(crate) fn own_text(folder: &Path, name: &str) -> std::io::Result<String> {
+    String::from_utf8(own(folder, name)?).map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))
 }
 
 /// Copies the files an imported document names (its pictures, its bibliographies) from the
@@ -52,7 +107,12 @@ pub(crate) fn bring(
     let mut taken: BTreeSet<String> = imported.files.iter().filter(|name| is_inside(name)).cloned().collect();
     for name in std::mem::take(&mut imported.files) {
         let Some(content) = readable(folder, &name).and_then(|path| std::fs::read(path).ok()) else {
-            let message = format!("Could not find the file {name} beside the {what}: it was not copied.");
+            let is_whole = name.starts_with(['/', '\\']) || Path::new(&name).is_absolute();
+            let message = if is_whole {
+                format!("The {what} names the file {name} by its whole path: it was not copied. Put it in the folder.")
+            } else {
+                format!("Could not find the file {name} beside the {what}: it was not copied.")
+            };
             imported.diagnostics.push(Diagnostic::warning(
                 code,
                 Place::File { name: name.clone(), line: None },

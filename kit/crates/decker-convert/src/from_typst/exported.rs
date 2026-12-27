@@ -257,12 +257,12 @@ impl Importer<'_> {
 
     /// A table, row by row: a cell is a content or, merged, `(colspan: 2, body: [text])`.
     fn decker_table(&mut self, cells: ast::Expr, args: &[(String, ast::Expr)]) -> BlockKind {
-        let width = count(named(args, "columns")).unwrap_or(1).max(1);
+        let lines = items(cells);
+        let width = Table::width(lines.len(), count(named(args, "columns")).unwrap_or(1));
         let mut columns = vec![Column::default(); width];
         aligns(named(args, "aligns"), &mut columns);
         let widths = named(args, "widths").map(items).unwrap_or_default();
         columns.iter_mut().zip(widths).for_each(|(column, width)| column.width = share(width));
-        let lines = items(cells);
         let mut rows = vec![vec![Text::new(); width]; lines.len()];
         let mut merges: Vec<Merge> = Vec::new();
         for (row, line) in lines.into_iter().enumerate() {
@@ -283,7 +283,7 @@ impl Importer<'_> {
                 }
                 rows[row][column] = self.body_text(named(&facts, "body").unwrap_or(cell));
                 let spans = [count(named(&facts, "rowspan")), count(named(&facts, "colspan"))];
-                let [rows, columns] = spans.map(|span| span.unwrap_or(1).max(1));
+                let [rows, columns] = spans.map(|span| Table::width(1, span.unwrap_or(1)));
                 if rows > 1 || columns > 1 {
                     merges.push(Merge { row, column, rows, columns });
                 }
@@ -291,7 +291,7 @@ impl Importer<'_> {
             }
         }
         let header_rows = count(named(args, "header")).unwrap_or(0);
-        BlockKind::Table(Table { columns, rows, header_rows, merges, caption: self.caption(args) })
+        BlockKind::Table(Table { columns, rows, header_rows, merges, caption: self.caption(args) }.settled())
     }
 
     /// A list the document makes of itself, in the block decker puts it in.

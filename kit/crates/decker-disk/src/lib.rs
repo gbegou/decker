@@ -11,10 +11,13 @@
 //!
 //! [`portable`] keeps some refusals from happening: it gives a new file a name every system takes.
 //!
+//! [`gits`] says what of git's own files a document from anybody may bring.
+//!
 //! The words of the system are not lost: each of them writes them to the log, which
 //! "Copy diagnostics" shows.
 
 mod cause;
+pub mod gits;
 mod names;
 
 pub use names::portable;

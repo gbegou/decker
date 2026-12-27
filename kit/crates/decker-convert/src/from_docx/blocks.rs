@@ -240,22 +240,41 @@ impl Importer<'_> {
 
     /// The end of a section of pages: its blocks are turned sideways, or across the
     /// columns, when the section says.
+    ///
+    /// decker turns a block, on a page of its own, not a section: of a section of several blocks,
+    /// only its figures, tables and code are turned, for which a page is turned, and its words
+    /// stay on the pages around. Each of its paragraphs would have a page otherwise.
     fn section_end(&mut self, section: Node<'_, '_>) {
         let landscape = child(section, "pgSz").and_then(|size| attr(size, "orient")) == Some("landscape");
         let columns = child(section, "cols").and_then(|columns| attr(columns, "num")).and_then(|n| n.parse().ok());
         let wide = self.columns > 1.0 && columns.unwrap_or(1.0) < self.columns;
         let room = if landscape { self.landscape_width } else { self.full_width };
         let scale = self.text_width / room;
+        // What is inside another block turns with it.
+        let own = self.blocks[self.section_start..].iter().filter(|block| !block.attrs.continues).count();
+        let is_kept = |kind: &BlockKind| {
+            own > 1 && !matches!(kind, BlockKind::Figure(_) | BlockKind::Table(_) | BlockKind::Code(_))
+        };
+        let mut left_upright = false;
         for block in &mut self.blocks[self.section_start..] {
-            // One inside another turns with it.
-            block.attrs.landscape |= landscape && !block.attrs.continues;
+            let upright = is_kept(&block.kind);
+            left_upright |= landscape && upright;
+            let turned = landscape && !upright;
+            block.attrs.landscape |= turned && !block.attrs.continues;
             block.attrs.wide |= wide && !landscape;
-            if landscape || wide {
+            if turned || wide && !landscape {
                 // The widths were read as shares of a column of text.
                 rescale(&mut block.kind, scale);
             }
         }
         self.section_start = self.blocks.len();
+        if left_upright {
+            self.once(
+                "docx.sideways",
+                "Some pages are turned sideways. Their figures and tables are, each on a page of its own; their words \
+                 are on upright pages.",
+            );
+        }
     }
 }
 

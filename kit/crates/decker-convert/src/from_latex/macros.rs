@@ -38,7 +38,7 @@ pub struct ReadAcronym {
 }
 
 /// How far the body of a macro is expanded: no symbol an author names takes more.
-const BODY: Limits = Limits { expansions: 1_000, tokens: 10_000, nesting: 100 };
+const BODY: Limits = Limits { expansions: 1_000, tokens: 10_000, given: 200_000, nesting: 100 };
 
 /// The body of a macro with the macros of `table` it uses expanded, so that it stands by itself;
 /// `None` when that has no end, or a macro in it lacks an argument.

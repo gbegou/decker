@@ -1,0 +1,115 @@
+# The readers of files from anybody, called by `cargo fuzz` with bytes it damages. `docs/dev/building.md` says how.
+#
+# A workspace of its own: it needs a nightly compiler, and nothing of decker is built with what it asks for. The
+# readers themselves (`src/lib.rs`) and the files kept in `seeds/` are run by an ordinary test of `decker-convert`.
+[package]
+name = "decker-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+decker-convert = { path = "../crates/decker-convert" }
+decker-container = { path = "../crates/decker-container" }
+decker-doc = { path = "../crates/decker-doc" }
+decker-slides = { path = "../crates/decker-slides" }
+decker-science = { path = "../crates/decker-science" }
+roxmltree = "0.21"
+tempfile = "3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# The checks of a debug build (numbers that overflow) with the speed of the other.
+[profile.release]
+debug-assertions = true
+overflow-checks = true
+
+[[bin]]
+name = "word"
+path = "targets/word.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "powerpoint"
+path = "targets/powerpoint.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metafile"
+path = "targets/metafile.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "latex"
+path = "targets/latex.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pandoc"
+path = "targets/pandoc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "typst"
+path = "targets/typst.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "html"
+path = "targets/html.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "document"
+path = "targets/document.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "slides"
+path = "targets/slides.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bib"
+path = "targets/bib.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "container"
+path = "targets/container.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "notations"
+path = "targets/notations.rs"
+test = false
+doc = false
+bench = false

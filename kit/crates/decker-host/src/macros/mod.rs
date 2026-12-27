@@ -63,11 +63,13 @@ pub(crate) struct Macros {
 impl Macros {
     /// The state of a new host: the settings of this computer's person, no run.
     pub(crate) fn new() -> Macros {
-        Macros {
-            settings: Mutex::new(Settings::standard()),
-            pythons: python::Tried::default(),
-            runs: Mutex::new(HashMap::new()),
-        }
+        Macros::with(Settings::standard())
+    }
+
+    /// The state with these settings. The shared places agreed to are known from the start.
+    fn with(settings: Settings) -> Macros {
+        settings.shared_places().iter().for_each(|place| decker_history::agree(place));
+        Macros { settings: Mutex::new(settings), pythons: python::Tried::default(), runs: Mutex::new(HashMap::new()) }
     }
 
     /// The runs, locked for the caller. A lock left by a thread that panicked is taken all the
@@ -77,7 +79,7 @@ impl Macros {
     }
 
     /// The settings of the person.
-    fn settings(&self) -> Settings {
+    pub(crate) fn settings(&self) -> Settings {
         self.settings.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 

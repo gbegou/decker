@@ -307,14 +307,14 @@ impl Importer<'_> {
             }
         }
         // Every row as long as the longest, and a column for each cell.
-        let width = table.rows.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        let width = Table::width(table.rows.len(), table.rows.iter().map(Vec::len).max().unwrap_or(0));
         for row in &mut table.rows {
             row.resize(width, Text::new());
         }
         columns.resize(width, Column::default());
         table.columns = columns;
         table.header_rows = header.filter(|rows| *rows < table.rows.len()).unwrap_or(0);
-        self.add(BlockKind::Table(table), inside);
+        self.add(BlockKind::Table(table.settled()), inside);
     }
 
     /// The cells of one row. `\multicolumn{2}{c}{…}` takes two columns: the cell, an
@@ -331,8 +331,8 @@ impl Importer<'_> {
                 row.push(self.text(&kept));
                 continue;
             };
-            let span =
-                multicolumn.mandatory_text(0).and_then(|count| count.trim().parse::<usize>().ok()).unwrap_or(1).max(1);
+            let span = multicolumn.mandatory_text(0).and_then(|count| count.trim().parse::<usize>().ok()).unwrap_or(1);
+            let span = Table::width(1, span);
             if span > 1 {
                 merges.push(Merge { row: rank, column: row.len(), rows: 1, columns: span });
             }

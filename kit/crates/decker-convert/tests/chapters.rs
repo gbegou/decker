@@ -122,13 +122,21 @@ fn a_latex_project_has_a_file_for_each_chapter_that_has_one() {
 fn a_latex_project_made_for_one_chapter_says_to_print_it_alone() {
     let (place, document) = thesis(THESIS);
     let (from, to) = (place.path().join("thesis"), place.path().join("tex"));
-    latex::export_for(&document, None, &from, &to, Some("theory.md")).expect("exported");
+    latex::export_for(
+        &document,
+        None,
+        &from,
+        &to,
+        latex::Asked { chapter: Some("theory.md"), ..latex::Asked::default() },
+    )
+    .expect("exported");
     let main = text(&to, "main.tex");
     let wanted = "% Prints this chapter only. Remove the next line to print them all.\n\\includeonly{theory}\n\n\\begin{document}";
     assert!(main.contains(wanted), "{main}");
     // Sections are read with `\input`, which knows nothing of this.
     let (_, paper) = thesis(&THESIS.replace("chapters = true", "chapters = false"));
-    latex::export_for(&paper, None, &from, &to, Some("theory.md")).expect("exported");
+    latex::export_for(&paper, None, &from, &to, latex::Asked { chapter: Some("theory.md"), ..latex::Asked::default() })
+        .expect("exported");
     let main = text(&to, "main.tex");
     assert!(main.contains("\\input{theory}") && !main.contains("\\include"), "{main}");
 }

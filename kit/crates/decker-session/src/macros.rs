@@ -20,6 +20,9 @@ const PYTHON_KEY: &str = "python";
 /// The key that holds the folders whose macros the person agreed to run.
 const FOLDERS_KEY: &str = "macro_folders";
 
+/// The key that holds the documents whose drawings in LaTeX's own words the person agreed to typeset.
+const DRAWINGS_KEY: &str = "drawing_folders";
+
 /// How a run of a macro ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, JsonSchema)]
 pub enum MacroOutcome {
@@ -90,7 +93,21 @@ impl Settings {
 
     /// Whether the person agreed to run the macros that come with the document in `folder`.
     pub fn macros_trusted(&self, folder: &Path) -> bool {
-        self.trusted_folders().iter().any(|trusted| trusted == &key_of(folder))
+        self.texts(FOLDERS_KEY).contains(&key_of(folder))
+    }
+
+    /// Whether the person agreed to have the LaTeX of the computer typeset the drawings of the document in `folder`.
+    pub fn drawings_trusted(&self, folder: &Path) -> bool {
+        self.texts(DRAWINGS_KEY).contains(&key_of(folder))
+    }
+
+    /// Remembers that the person agreed to that.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set_python`].
+    pub fn trust_drawings(&self, folder: &Path) -> Result<(), SettingsError> {
+        self.add(DRAWINGS_KEY, key_of(folder))
     }
 
     /// Remembers that the person agreed to run the macros of the document in `folder`.
@@ -99,19 +116,24 @@ impl Settings {
     ///
     /// As [`Settings::set_python`].
     pub fn trust_macros(&self, folder: &Path) -> Result<(), SettingsError> {
-        let mut folders = self.trusted_folders();
-        let key = key_of(folder);
-        if !folders.contains(&key) {
-            folders.push(key);
-        }
-        self.put(FOLDERS_KEY, Some(toml::Value::Array(folders.into_iter().map(toml::Value::String).collect())))
+        self.add(FOLDERS_KEY, key_of(folder))
     }
 
-    /// The folders agreed to, as they are written in the file.
-    fn trusted_folders(&self) -> Vec<String> {
+    /// Adds a text to a list of the file, once.
+    pub(crate) fn add(&self, key: &str, text: String) -> Result<(), SettingsError> {
+        let mut texts = self.texts(key);
+        if texts.contains(&text) {
+            return Ok(());
+        }
+        texts.push(text);
+        self.put(key, Some(toml::Value::Array(texts.into_iter().map(toml::Value::String).collect())))
+    }
+
+    /// The texts of a list of the file; none when it is not there.
+    pub(crate) fn texts(&self, key: &str) -> Vec<String> {
         let Ok(table) = self.table() else { return Vec::new() };
-        let Some(list) = table.get(FOLDERS_KEY).and_then(toml::Value::as_array) else { return Vec::new() };
-        list.iter().filter_map(|folder| folder.as_str().map(String::from)).collect()
+        let Some(list) = table.get(key).and_then(toml::Value::as_array) else { return Vec::new() };
+        list.iter().filter_map(|text| text.as_str().map(String::from)).collect()
     }
 
     /// Sets (or removes) a key of the file, keeping the others.
@@ -157,6 +179,7 @@ mod tests {
         assert!(settings.macros_trusted(&doc));
         assert!(settings.macros_trusted(&doc.join("..").join("doc")));
 
+        assert!(!settings.drawings_trusted(&doc), "that is another question");
         settings.set_python(None).expect("cleared");
         assert_eq!(settings.python(), None);
         let text = std::fs::read_to_string(folder.path().join(crate::SETTINGS_FILE)).expect("read");

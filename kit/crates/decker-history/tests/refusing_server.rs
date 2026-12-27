@@ -107,7 +107,7 @@ fn versions_a_server_refuses_are_not_said_to_be_sent() {
     let address = serve(place.path().to_path_buf());
 
     std::fs::write(folder.join("document.md"), "One.\n").expect("written");
-    let versions = Versions::start(&folder).expect("started");
+    let mut versions = Versions::start(&folder).expect("started");
     let signer = Signer { name: "Ana".into(), email: String::new() };
     let first = versions.save("First", &signer).expect("saved").expect("a version");
     versions.share_with(&format!("{address}/shared")).expect("noted");

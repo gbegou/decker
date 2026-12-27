@@ -99,10 +99,18 @@ impl Head {
 }
 
 impl Bitmap {
-    /// A bitmap from its header, with its colors after it, and its pixels.
-    pub fn read(header: Bytes<'_>, bits: Bytes<'_>) -> Option<Bitmap> {
+    /// A bitmap from its header, with its colors after it, and its pixels. `left` is how many pixels may still be read in
+    /// the file: `None` when it has more, and `left` is 0 then.
+    pub fn read(header: Bytes<'_>, bits: Bytes<'_>, left: &mut usize) -> Option<Bitmap> {
         let head = Head::read(header)?;
         let (width, height) = (head.width, head.height);
+        // Two bytes say a run of 255 pixels at most: one that has fewer bytes than its size asks for is damaged.
+        if matches!(head.packing, 1 | 2) && width * height > bits.0.len().saturating_mul(255) {
+            return None;
+        }
+        let after = left.checked_sub(width * height);
+        *left = after.unwrap_or(0);
+        after?;
         let row = (width * usize::from(head.depth)).div_ceil(32) * 4;
         let indices = match head.packing {
             1 | 2 => Some(unpacked(bits.0, width, height, head.packing == 2)),
@@ -291,7 +299,7 @@ mod tests {
     fn a_picture_starts_at_its_bottom_line() {
         // Two lines of a pixel: blue below, red above.
         let head = header(1, 2, 24, 0, &[]);
-        let picture = Bitmap::read(Bytes(&head), Bytes(&[255, 0, 0, 0, 0, 0, 255, 0])).expect("read");
+        let picture = Bitmap::read(Bytes(&head), Bytes(&[255, 0, 0, 0, 0, 0, 255, 0]), &mut 1000).expect("read");
         assert_eq!(picture.pixels, [255, 0, 0, 255, 0, 0, 255, 255]);
         assert!(picture.png().is_some_and(|png| png.starts_with(b"\x89PNG")));
         assert_eq!(picture.part([0, 1, 1, 1]).map(|part| part.pixels), Some(vec![0, 0, 255, 255]));
@@ -301,11 +309,23 @@ mod tests {
     fn a_picture_with_a_table_of_colors_may_be_packed_by_runs() {
         let head = header(4, 1, 8, 1, &[[0, 0, 0, 0], [0, 0, 255, 0]]);
         // Three pixels of the color 1, then one of the color 0.
-        let picture = Bitmap::read(Bytes(&head), Bytes(&[3, 1, 1, 0, 0, 1])).expect("read");
+        let picture = Bitmap::read(Bytes(&head), Bytes(&[3, 1, 1, 0, 0, 1]), &mut 1000).expect("read");
         let reds: Vec<u8> = picture.pixels.iter().step_by(4).copied().collect();
         assert_eq!(reds, [255, 255, 255, 0]);
         let huge = header(i32::MAX, i32::MAX, 8, 0, &[]);
-        assert_eq!(Bitmap::read(Bytes(&huge), Bytes(&[])), None);
+        assert_eq!(Bitmap::read(Bytes(&huge), Bytes(&[]), &mut 1000), None);
+    }
+
+    #[test]
+    fn a_file_of_too_many_pixels_is_read_no_further() {
+        // Packed, a few bytes make a million of them.
+        let packed = [0, 1].repeat(4_000);
+        let head = header(1000, 1000, 8, 1, &[[0; 4], [255; 4]]);
+        let mut left = 2_500_000;
+        let mut read = || Bitmap::read(Bytes(&head), Bytes(&packed), &mut left).is_some();
+        assert_eq!([read(), read(), read(), read()], [true, true, false, false]);
+        assert_eq!(left, 0);
+        assert_eq!(Bitmap::read(Bytes(&head), Bytes(&packed[..100]), &mut 2_500_000), None, "so few bytes");
     }
 
     #[test]

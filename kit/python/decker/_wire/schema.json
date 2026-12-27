@@ -2911,6 +2911,16 @@
             },
             "value": {
               "properties": {
+                "drawings": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/DrawingsAsked"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "format": {
                   "$ref": "#/$defs/ExportFormat"
                 },
@@ -7738,6 +7748,22 @@
         "revision"
       ],
       "type": "object"
+    },
+    "DrawingsAsked": {
+      "oneOf": [
+        {
+          "const": "Leave",
+          "type": "string"
+        },
+        {
+          "const": "Ask",
+          "type": "string"
+        },
+        {
+          "const": "Agreed",
+          "type": "string"
+        }
+      ]
     },
     "Duplicate": {
       "properties": {
@@ -17285,6 +17311,25 @@
         {
           "properties": {
             "type": {
+              "const": "DrawingsNeedConsent",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "FormulaSaid",
               "type": "string"
             },
@@ -23026,6 +23071,9 @@
     },
     "VersionList": {
       "properties": {
+        "agreed": {
+          "type": "boolean"
+        },
         "changed": {
           "type": "boolean"
         },
@@ -23050,7 +23098,8 @@
       },
       "required": [
         "versions",
-        "changed"
+        "changed",
+        "agreed"
       ],
       "type": "object"
     },

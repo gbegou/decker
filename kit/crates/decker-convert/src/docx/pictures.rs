@@ -147,7 +147,7 @@ impl Writer<'_> {
             let size = size(&self.media[rank].bytes).ok_or("the picture size could not be read")?;
             return Ok((rank + 1, size));
         }
-        let mut bytes = std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+        let mut bytes = crate::files::own(self.folder, source).map_err(|error| decker_disk::why(source, &error))?;
         if extension != "pdf" {
             // A PDF is painted: nothing of its metadata goes in the file.
             bytes = self.cleaner.file(source, bytes);

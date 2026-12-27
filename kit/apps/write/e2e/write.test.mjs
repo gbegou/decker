@@ -551,6 +551,26 @@ test("two people share a document: one joins, edits and sends, the other receive
   await ben.page.close();
 });
 
+test("the address a document came with is shown, and used only once agreed to", async () => {
+  const elsewhere = await mkdtemp(join(tmpdir(), "decker-elsewhere-"));
+  const place = elsewhere.replaceAll("\\", "/");
+  const stranger = await rig.open(TEXT, {
+    ".git/HEAD": "ref: refs/heads/main\n",
+    ".git/config": `[remote "origin"]\n\turl = "${place}"\n`,
+    ".git/objects/kept": "",
+    ".git/refs/kept": "",
+  });
+  await menu(stranger.page, "View", "toggleVersions");
+  const box = stranger.page.getByRole("region", { name: "Sharing" });
+  await box.getByText("This document came with this address.").waitFor();
+  assert.equal(await box.getByPlaceholder("Shared folder or URL").inputValue(), place);
+  assert.equal(await box.getByRole("button", { name: "Receive changes" }).count(), 0);
+  await box.getByRole("button", { name: "Use address" }).click();
+  await box.getByText("Shared at").waitFor();
+  await box.getByRole("button", { name: "Receive changes" }).waitFor();
+  await stranger.page.close();
+});
+
 test("a document kept as a file is saved as a folder and back, with a name typed without an ending", async () => {
   const { page } = await rig.open(TEXT);
   const place = await mkdtemp(join(tmpdir(), "decker-convert-"));

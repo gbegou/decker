@@ -36,14 +36,13 @@ is written, for the owner to send or not.
 ### Formats
 
 - Leftovers of the importers. In Word: shapes in the older format of Word 2007 (VML; their text is read), maps of regions
-  (read as pictures: their outlines are not in the file), each paragraph of a sideways section on a page of its own (decker
-  turns a block, not a section). In EMF and WMF pictures: files with the newer calls only (EMF+), and Chinese and
+  (read as pictures: their outlines are not in the file), the words of a sideways section on upright pages (decker
+  turns a block, not a section: its figures and tables are turned, and it is said). In EMF and WMF pictures: files with the newer calls only (EMF+), and Chinese and
   Japanese words of WMF, both said. In PowerPoint: pattern fills drawn as coarse checks, the texture of a theme's background (a picture in
   two colors) and its capitals (`cap="all"`) missing; the line around a picture (that of a shape filled with one is read); the
   other heads of a line than a triangle, and their sizes; connectors no longer hold to their shapes. To check in PowerPoint: the size of
   the circles of a gradient, which the Open XML text does not say (ours reach the farthest corner).
-- Papers with a drawing in TikZ: the export to LaTeX makes its PDF, but the pages of decker do not show it before the person has
-  made it. MNRAS prints no footnote of a title (said at the export).
+- Papers with a drawing in TikZ: the pages of decker show it after the first export to LaTeX, which asks and makes its PDF. MNRAS prints no footnote of a title (said at the export).
 - Arabic: none of decker's fonts for reading has it (Hebrew is in Libertinus Serif). It is printed with a font of the computer,
   and where there is none with the letters of code, which is said. To have the same pages everywhere one could come with
   decker, **for the owner to decide**; both are under the SIL Open Font License 1.1, as Fira Sans is. Noto Naskh Arabic: 357 kB for the
@@ -64,6 +63,9 @@ is written, for the owner to send or not.
   often keeps its caption and its credit from one document to the next. Most pictures will never be in it, so
   nothing may depend on it: a picture works the same without. To be designed once the caption and credit of
   a picture are in use.
+
+- **Typst code that never ends**, in a document from anybody, takes the memory or the time of the whole program: typeset in a program apart, which can
+  be stopped ([the audit](audits/2026-12-files-from-anybody.md#left)). With it, a content security policy for the windows.
 
 ## When the lists above are empty: the audit cycle
 
@@ -86,6 +88,9 @@ looked at, what was found, what was fixed, what was left and why).
 4. **Looks** (first done in [December 2026](audits/2026-12-looks.md)): each window, panel and menu seen in light and dark, small and
    large: alignment, spacing, type, color, icons; the typeset defaults of
    documents and slides.
+
+5. **Files from anybody** (first done in [December 2026](audits/2026-12-files-from-anybody.md)): what a hostile file can run, read, send or
+   stop; the fuzzing of every reader again, for longer.
 
 ## The switch (stage 9, only on the owner's word)
 

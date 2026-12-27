@@ -132,7 +132,10 @@ fn versions_are_saved_compared_with_and_brought_back() {
 
     // Before the first version the list is empty, and there is something to keep.
     let none = call(&host, json!({"type": "Versions", "value": {"session": 1}}));
-    assert_eq!(none["value"], json!({"versions": [], "changed": true, "elsewhere": null, "shared": null}));
+    assert_eq!(
+        none["value"],
+        json!({"versions": [], "changed": true, "elsewhere": null, "shared": null, "agreed": false})
+    );
 
     let save = |note: &str| json!({"type": "SaveVersion", "value": {"session": 1, "note": note, "signer": signer}});
     let first = call(&host, save("First draft"));
@@ -319,4 +322,39 @@ fn numbers_that_wait_are_brought_up_to_date_when_asked_and_before_a_file_is_writ
     let path = place.path().join("out.pdf");
     call(&host, json!({"type": "ExportPdf", "value": {"session": 1, "path": path}}));
     assert_eq!(next(&received, "Delta")["old_numbers"], false, "the pages agree with the file");
+}
+
+#[test]
+fn drawings_in_latex_code_wait_for_the_person_and_are_left_for_a_program() {
+    let place = folder("![A drawing.](drawings/a.pdf){#fig:a}\n");
+    std::fs::create_dir(place.path().join("drawings")).expect("made");
+    std::fs::write(place.path().join("drawings/a.tex"), "\\documentclass{article}\\begin{document}A.\\end{document}\n")
+        .expect("written");
+    let settings = tempfile::tempdir().expect("a folder");
+    let (host, _received) = host();
+    host.set_macro_settings(decker_session::Settings::at(Some(settings.path().to_path_buf())));
+    call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
+    let export = |drawings: Value| {
+        let to = place.path().join("out");
+        let mut value = json!({"session": 1, "format": "Latex", "path": to});
+        if !drawings.is_null() {
+            value["drawings"] = drawings;
+        }
+        call(&host, json!({"type": "Export", "value": value}))
+    };
+    // Who does not say anything, as a script of before, runs nothing.
+    let said = |reply: &Value| reply["value"][0]["message"].as_str().unwrap_or_default().to_string();
+    let left = export(Value::Null);
+    assert!(said(&left).contains("nobody agreed"), "{left}");
+    let asked = export(json!("Ask"));
+    if asked["type"] == "Exported" {
+        eprintln!("skipped: no pdflatex here");
+        return;
+    }
+    assert_eq!(asked, json!({"type": "DrawingsNeedConsent", "value": ["drawings/a.tex"]}));
+    assert_eq!(export(json!("Agreed")), json!({"type": "Exported", "value": []}));
+    assert!(place.path().join("drawings/a.pdf").is_file());
+    // Agreed once, it is for the document.
+    std::fs::remove_file(place.path().join("drawings/a.pdf")).expect("removed");
+    assert_eq!(export(json!("Ask")), json!({"type": "Exported", "value": []}));
 }

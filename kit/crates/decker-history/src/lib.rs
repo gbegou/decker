@@ -57,8 +57,10 @@ mod share;
 #[cfg(test)]
 mod tests_hostile;
 mod trouble;
+mod trusted;
 mod versions;
 
 pub use share::{Access, Incoming};
 pub use trouble::Doing;
+pub use trusted::{agree, is_web};
 pub use versions::{kept_elsewhere, HistoryError, Signer, Version, VersionId, Versions};

@@ -31,6 +31,46 @@ test("the pages are written as a PDF", async () => {
   await page.close();
 });
 
+/** Whether this computer has the LaTeX decker uses. */
+const hasLatex = (() => {
+  try {
+    execFileSync("pdflatex", ["--version"]);
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+test("a drawing in LaTeX code is typeset once the person agrees, and shown in the pages", { skip: !hasLatex && "no LaTeX here" }, async () => {
+  const drawing = "\\documentclass{article}\n\\begin{document}\nA drawing.\n\\end{document}\n";
+  const { page, folder } = await rig.open("![A drawing.](drawings/a.pdf){#fig:a}\n", { "drawings/a.tex": drawing });
+  const typeset = join(folder, "drawings/a.pdf");
+  const exportTo = async (name) => {
+    page.once("dialog", (dialog) => dialog.accept(join(folder, name)));
+    await menu(page, "File", "exportLatex");
+  };
+  const box = page.getByRole("alertdialog");
+  await exportTo("none");
+  await box.getByText("drawings/a.tex").waitFor();
+  await box.getByRole("button", { name: "Cancel" }).click();
+  await box.waitFor({ state: "detached" });
+  await exportTo("without");
+  await box.getByRole("button", { name: "Export without drawings" }).click();
+  await page.getByText("was not typeset").waitFor();
+  assert.equal(await readFile(typeset).catch(() => null), null);
+  assert.equal(await readFile(join(folder, "none/main.tex")).catch(() => null), null);
+  const shown = () => page.locator(".sheet img").first().getAttribute("src");
+  const before = await shown();
+  await exportTo("with");
+  await box.getByRole("button", { name: "Typeset", exact: true }).click();
+  for (const place of [typeset, join(folder, "with/drawings/a.pdf")]) {
+    const pdf = await until(() => readFile(place).catch(() => null), "the drawing");
+    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  }
+  await until(async () => (await shown()) !== before, "the page with the drawing");
+  await page.close();
+});
+
 test("a Typst project opens as source beside its pages, says where Typst stops, and is saved", async () => {
   const { page, folder } = await rig.open(TEXT, { "main.typ": "= Waves\n\nDeep water.\n" });
   const file = join(folder, "main.typ");

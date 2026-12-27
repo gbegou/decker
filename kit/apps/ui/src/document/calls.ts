@@ -200,7 +200,7 @@ export abstract class DocumentCalls extends OpenFile {
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 
-  /** Says where the document is shared: an address on a git host, or a folder. */
+  /** Says where the document is shared, or agrees to the address it came with: one on a git host, or a folder. */
   async shareWith(place: string): Promise<VersionList> {
     const reply = await this.backend.call({ type: "ShareWith", value: { session: this.session, place } });
     if (reply.type === "Versions") return reply.value;

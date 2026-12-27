@@ -16,12 +16,14 @@
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
+use decker_disk::gits::is_gits;
 use git2::{AutotagOption, Cred, CredentialType, Delta, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks};
-use git2::{Repository, Tree};
+use git2::{Remote, Repository, Tree};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::trouble::{Doing, DECLINED};
+use crate::trusted::is_folder;
 use crate::versions::{signature_of, version_of};
 use crate::{HistoryError, Signer, Version, VersionId, Versions};
 
@@ -55,25 +57,43 @@ impl Versions {
         remote.url().map(str::to_string)
     }
 
-    /// Says where the document is shared: an address on a git host, or the path of a
+    /// Whether the person knows the place the document is shared with: they typed it, or agreed to it
+    /// ([`crate::agree`]). Nothing is sent there or asked from there before.
+    pub fn is_agreed(&self) -> bool {
+        self.shared_with().is_some_and(|place| crate::trusted::is_agreed(&place))
+    }
+
+    /// Says where the document is shared, as the person typed it: an address on a git host, or the path of a
     /// folder. A folder that is not a shared place yet is made one (an empty "bare"
     /// repository: one that only holds history, without the files beside it).
     ///
     /// # Errors
     ///
-    /// [`HistoryError::Git`] when the folder cannot be made, or the place cannot be
-    /// written in the settings of the repository.
-    pub fn share_with(&self, place: &str) -> Result<(), HistoryError> {
+    /// [`HistoryError::Address`] for an address of another kind; [`HistoryError::Git`] when the folder cannot
+    /// be made, or the place cannot be written in the settings of the repository.
+    pub fn share_with(&mut self, place: &str) -> Result<(), HistoryError> {
         let place = place.trim();
+        crate::trusted::verify(place)?;
         if is_folder(place) && Repository::open(place).is_err() {
             crate::versions::new_repository(Path::new(place), true)?;
         }
-        if self.repository.find_remote(SHARED).is_ok() {
-            self.repository.remote_set_url(SHARED, place)?;
-        } else {
-            self.repository.remote(SHARED, place)?;
-        }
+        // In the file of the folder: the settings the repository is read with are a copy.
+        let mut settings = git2::Config::open(&self.repository.commondir().join("config"))?;
+        settings.set_str(&format!("remote.{SHARED}.url"), place)?;
+        settings.set_str(&format!("remote.{SHARED}.fetch"), &format!("+refs/heads/*:refs/remotes/{SHARED}/*"))?;
+        self.settings = crate::trusted::clean(&self.repository)?;
+        crate::trusted::agree(place);
         Ok(())
+    }
+
+    /// The shared place, once it is sure that the person knows it.
+    fn agreed_place(&self) -> Result<Remote<'_>, HistoryError> {
+        let place = self.shared_with().ok_or(HistoryError::NotShared)?;
+        crate::trusted::verify(&place)?;
+        if !crate::trusted::is_agreed(&place) {
+            return Err(HistoryError::NotAgreed(place));
+        }
+        self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)
     }
 
     /// Brings the versions of the shared place into the history of this folder. No
@@ -89,7 +109,7 @@ impl Versions {
 
     /// Does what [`Versions::fetch`] says, for what `doing` names in an error.
     fn fetch_for(&self, doing: Doing, key: &Access) -> Result<(), HistoryError> {
-        let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
+        let mut remote = self.agreed_place()?;
         let mut options = FetchOptions::new();
         options.remote_callbacks(callbacks(key)).download_tags(AutotagOption::None);
         // No names given: what the settings of the shared place say is fetched, that
@@ -200,7 +220,7 @@ impl Versions {
             }
         }
         let branch = self.branch()?;
-        let mut remote = self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)?;
+        let mut remote = self.agreed_place()?;
         let mut options = PushOptions::new();
         let mut callbacks = callbacks(key);
         // The server can take the connection and refuse the versions: git then says it here only.
@@ -223,6 +243,7 @@ impl Versions {
     /// [`HistoryError::Access`], or [`HistoryError::Git`] when the place cannot be
     /// reached or the folder is not empty.
     pub fn join(place: &str, folder: &Path, key: &Access) -> Result<Versions, HistoryError> {
+        crate::trusted::verify(place.trim())?;
         let mut options = FetchOptions::new();
         options.remote_callbacks(callbacks(key));
         let mut builder = git2::build::RepoBuilder::new();
@@ -234,9 +255,10 @@ impl Versions {
         builder.with_checkout(nothing);
         let repository = builder.clone(place.trim(), folder).map_err(|error| refused(Doing::Joining, error))?;
         crate::versions::exact_bytes(&repository)?;
-        crate::versions::no_links(&repository)?;
+        let settings = crate::trusted::clean(&repository)?;
         repository.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))?;
-        Ok(Versions { repository, folder: folder.to_path_buf() })
+        crate::trusted::agree(place);
+        Ok(Versions { repository, folder: folder.to_path_buf(), settings })
     }
 
     /// The id of our latest version.
@@ -266,32 +288,12 @@ impl Versions {
             let Component::Normal(name) = part else { return None };
             let is_link = |place: &Path| place.symlink_metadata().is_ok_and(|about| about.is_symlink());
             place.push(name);
-            if is_link(&place) || is_gits(&name.to_string_lossy()) {
+            if is_link(&place) || is_gits(&name.to_string_lossy()) || name.to_string_lossy().contains('\\') {
                 return None;
             }
         }
         Some(place)
     }
-}
-
-/// Whether a file or folder of this name may be git's own (`.git`), as some computer reads names: without
-/// regard to capitals, to a point or a space at the end, to what follows `:`, or by its short name (`GIT~1`).
-fn is_gits(name: &str) -> bool {
-    // Letters that take no room, which macOS drops.
-    let seen: String = name
-        .chars()
-        .filter(
-            |c| !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'),
-        )
-        .collect();
-    let seen = seen.split(':').next().unwrap_or_default().trim_end_matches(['.', ' ']).to_lowercase();
-    seen == ".git" || seen.starts_with("git~") || name.contains('\\')
-}
-
-/// Whether a place is a folder of this computer rather than an address.
-fn is_folder(place: &str) -> bool {
-    // Addresses are `https://host/…`, or `user@host:path` for ssh.
-    !place.contains("://") && !(place.contains('@') && place.contains(':'))
 }
 
 /// The id of the content of a file in a tree; `None` when the tree has no such file.
@@ -372,9 +374,11 @@ mod tests {
         let folder = place.path().join("ana");
         std::fs::create_dir(&folder).expect("made");
         write(&folder, "One.\n");
-        let ana = Versions::start(&folder).expect("started");
+        let mut ana = Versions::start(&folder).expect("started");
         ana.save("First", &signer("Ana")).expect("saved");
-        ana.share_with("strange://nowhere/paper").expect("noted");
+        assert!(said(ana.share_with("strange://nowhere/paper")).contains("Use one that starts with https://"));
+        ana.share_with(&nowhere).expect("noted");
+        std::fs::remove_dir_all(&nowhere).expect("it went away");
         let (fetched, sent) = (said(ana.fetch(&key)), said(ana.send(&key)));
         assert!(fetched.starts_with("Could not receive the changes: nothing was found at this address."), "{fetched}");
         assert!(sent.starts_with("Could not send your changes: nothing was found at this address."), "{sent}");
@@ -401,7 +405,7 @@ mod tests {
 
         // Ana writes, saves a version and shares it.
         write(&ana_folder, "One.\n");
-        let ana = Versions::start(&ana_folder).expect("started");
+        let mut ana = Versions::start(&ana_folder).expect("started");
         assert!(matches!(ana.send(&key), Err(HistoryError::NothingYet)));
         ana.save("First", &signer("Ana")).expect("saved");
         assert!(matches!(ana.send(&key), Err(HistoryError::NotShared)));

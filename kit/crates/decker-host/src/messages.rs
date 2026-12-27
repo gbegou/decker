@@ -39,6 +39,20 @@ pub enum OpenedKind {
     Pdf,
 }
 
+/// Whether an export to LaTeX may run the LaTeX of this computer, on the drawings the document has in LaTeX's own
+/// words (TikZ). They are programs, and may come from anybody.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, ts_rs::TS, schemars::JsonSchema)]
+pub enum DrawingsAsked {
+    /// No: they are left as they are, and it is said.
+    #[default]
+    Leave,
+    /// If the person agreed for this document before. Otherwise nothing is written, and the answer is
+    /// [`Reply::DrawingsNeedConsent`].
+    Ask,
+    /// Yes: the person has just agreed, for this document and for good.
+    Agreed,
+}
+
 /// A format a document can be written in, besides PDF.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum ExportFormat {

@@ -18,13 +18,13 @@ decker-disk.workspace = true
 git2 = { version = "0.20", default-features = false, features = ["https", "vendored-libgit2"] }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+# A private place for the settings a history is read with (`trusted.rs`).
+tempfile = "3"
 ts-rs.workspace = true
 schemars.workspace = true
 # The lines of the log (docs/dev/diagnosing.md).
 log.workspace = true
 
-[dev-dependencies]
-tempfile = "3"
 
 [lints]
 workspace = true

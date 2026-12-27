@@ -277,18 +277,17 @@ fn interpret(
 /// picture that is not there is not an error: it is a diagnostic.
 pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let io = |source| ConvertError::Io { path: from.display().to_string(), source };
-    let main = decode(std::fs::read(from).map_err(io)?);
+    let main = decode(crate::files::source(from).map_err(io)?);
     let folder = from.parent().unwrap_or(Path::new("."));
+    let file = |name: &str| crate::files::readable(folder, name).and_then(|path| std::fs::read(path).ok());
     // LaTeX adds `.tex` to a name that has no extension.
-    let input = |name: &str| {
-        let file = |name: &str| crate::files::readable(folder, name).and_then(|path| std::fs::read(path).ok());
-        file(name).or_else(|| file(&format!("{name}.tex"))).map(decode)
-    };
+    let input = |name: &str| file(name).or_else(|| file(&format!("{name}.tex"))).map(decode);
     let inlined = inline_inputs(&main, &input, INPUT_DEPTH);
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     // BibTeX writes the entries it found in a `.bbl` file named after the source; arXiv
     // papers ship it, and seldom the `.bib` file. It is used when a `.bib` is missing.
-    let bbl = std::fs::read(from.with_extension("bbl")).ok().map(decode);
+    let bbl = from.with_extension("bbl");
+    let bbl = bbl.file_name().and_then(|name| file(&name.to_string_lossy())).map(decode);
     let has_bib = |text: &str| !text.contains("\\bibliography{") || bib_files_exist(folder, text);
     let bbl = bbl.filter(|_| !has_bib(&inlined.text));
     let without_ending = |name: &str| name.strip_suffix(".tex").unwrap_or(name).to_string();
@@ -296,7 +295,7 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let beside = Beside {
         included: &included,
         picture: &|picture| picture_file(folder, picture),
-        file: &|name| crate::files::readable(folder, name).and_then(|path| std::fs::read(path).ok()).map(decode),
+        file: &|name| file(name).map(decode),
         bbl: bbl.as_deref(),
     };
     let mut imported = read_with(&inlined.text, &name, &beside);
@@ -326,7 +325,7 @@ fn keep_class(document: &Document, source: &str, folder: &Path, to: &Path) -> Re
     names.push(format!("{class}.cls"));
     // A name with a folder in it could lead outside: only a plain name is taken.
     for name in names.iter().filter(|name| !class.is_empty() && !name.contains(['/', '\\'])) {
-        if let Ok(content) = std::fs::read(folder.join(name)) {
+        if let Some(content) = crate::files::readable(folder, name).and_then(|path| std::fs::read(path).ok()) {
             crate::files::write(to, &format!("{}/{name}", crate::latex::CLASS_FOLDER), &content)?;
         }
     }

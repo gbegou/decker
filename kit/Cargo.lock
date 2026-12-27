@@ -1102,6 +1102,7 @@ dependencies = [
  "base64 0.22.1",
  "codex",
  "crc32fast",
+ "decker-container",
  "decker-corpus",
  "decker-disk",
  "decker-doc",

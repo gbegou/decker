@@ -44,7 +44,52 @@ impl Merge {
     }
 }
 
+/// How many columns a table may have. A file that says more is damaged, or made to fill the memory.
+const MOST_COLUMNS: usize = 1_000;
+
+/// How many cells a table may have, those its short rows are filled with among them.
+const MOST_CELLS: usize = 2_000_000;
+
 impl Table {
+    /// The number of columns to give a table of so many rows that asks for `wanted`: at least one, and no more than a
+    /// thousand, nor than two million cells allow. A file may ask for billions in a few letters.
+    pub fn width(rows: usize, wanted: usize) -> usize {
+        wanted.min(MOST_COLUMNS).min(MOST_CELLS / rows.max(1)).max(1)
+    }
+
+    /// The table made sound, for one read in a file: every row has a cell for each column, and the merged cells are
+    /// in the table and share none.
+    #[must_use]
+    pub fn settled(mut self) -> Table {
+        let width = Table::width(self.rows.len(), self.columns.len());
+        self.columns.resize(width, Column::default());
+        self.rows.iter_mut().for_each(|row| row.resize(width, Text::new()));
+        self.header_rows = self.header_rows.min(self.rows.len());
+        let height = self.rows.len();
+        let mut kept: Vec<Merge> = Vec::new();
+        // Which cells are merged already: to compare the merges with one another would take a time that grows with
+        // the square of their number.
+        let mut taken = std::collections::HashSet::new();
+        for mut merge in std::mem::take(&mut self.merges) {
+            if merge.row >= height || merge.column >= width {
+                continue;
+            }
+            merge.rows = merge.rows.clamp(1, height - merge.row);
+            merge.columns = merge.columns.clamp(1, width - merge.column);
+            let cells = || {
+                let columns = merge.column..merge.column + merge.columns;
+                (merge.row..merge.row + merge.rows)
+                    .flat_map(move |row| columns.clone().map(move |column| (row, column)))
+            };
+            if merge.is_real() && cells().all(|cell| !taken.contains(&cell)) {
+                taken.extend(cells());
+                kept.push(merge);
+            }
+        }
+        self.merges = kept;
+        self
+    }
+
     /// Adds an empty row before row `at` (after the last when `at` is the number of
     /// rows). A row added among the header rows is a header row; one added inside a
     /// merged cell is covered by it. Gives `false`, changing nothing, when `at` is past
@@ -174,6 +219,26 @@ mod tests {
     /// The texts of a row, joined.
     fn row(table: &Table, row: usize) -> String {
         table.rows[row].iter().map(Text::to_plain).collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn a_table_read_in_a_file_is_made_sound() {
+        let mut table = Table::new(3, 2);
+        table.rows[1].clear();
+        table.header_rows = 9;
+        let merge = |row, column, rows, columns| Merge { row, column, rows, columns };
+        table.merges = vec![
+            merge(1, 0, usize::MAX, 1),
+            merge(0, 0, 1, usize::MAX),
+            merge(2, 0, 1, 2),
+            merge(0, 1, 0, 0),
+            merge(7, 0, 2, 2),
+        ];
+        let table = table.settled();
+        assert_eq!((table.rows[1].len(), table.header_rows), (2, 3));
+        assert_eq!(table.merges, [merge(1, 0, 2, 1), merge(0, 0, 1, 2)]);
+        assert_eq!([Table::width(3, 5), Table::width(3, 0), Table::width(3, usize::MAX)], [5, 1, MOST_COLUMNS]);
+        assert_eq!(Table::width(MOST_CELLS, 5), 1);
     }
 
     #[test]

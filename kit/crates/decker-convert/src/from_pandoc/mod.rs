@@ -157,7 +157,7 @@ pub fn read(source: &str, file: &str) -> Imported {
 /// folder. A picture that is not there is not an error: it is a diagnostic.
 pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let io = |source| ConvertError::Io { path: from.display().to_string(), source };
-    let bytes = std::fs::read(from).map_err(io)?;
+    let bytes = crate::files::source(from).map_err(io)?;
     // A file that is not UTF-8 is read all the same, its odd bytes replaced.
     let source = String::from_utf8_lossy(&bytes);
     let folder = from.parent().unwrap_or(Path::new("."));

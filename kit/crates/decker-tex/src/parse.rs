@@ -199,7 +199,11 @@ impl Parser<'_> {
         }
         if let Some((open, open_span)) = self.frames.last().cloned() {
             if self.frames.iter().any(|(outer, _)| *outer == frame) {
-                let message = format!("{} is not closed before `{}`.", describe(&open), span_text(&self.tokens, span));
+                let message = format!(
+                    "{} is not closed before `{}`.",
+                    describe(&open),
+                    text_of(&self.tokens[self.position..self.position + count])
+                );
                 self.report(unclosed_kind(&open), open_span, message);
                 return Some(Closing::Outer);
             }
@@ -362,11 +366,11 @@ impl Parser<'_> {
     }
 }
 
-/// The source of the tokens of a span, rebuilt from the tokens (the parser does not keep
-/// the source): used to quote a closer in a message.
-fn span_text(tokens: &[Token], span: Span) -> String {
+/// The source of some tokens, rebuilt from them (the parser does not keep the source): used to quote a
+/// closer in a message.
+fn text_of(tokens: &[Token]) -> String {
     let mut text = String::new();
-    for token in tokens.iter().filter(|token| token.span.start >= span.start && token.span.end <= span.end) {
+    for token in tokens {
         match &token.kind {
             TokenKind::Command(name) => {
                 text.push('\\');

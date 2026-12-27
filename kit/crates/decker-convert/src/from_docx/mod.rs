@@ -305,7 +305,8 @@ pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
 /// [`ConvertError::Io`] when `from` cannot be read or a file cannot be written, and the
 /// errors of [`read`].
 pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
-    let bytes = std::fs::read(from).map_err(|source| ConvertError::Io { path: from.display().to_string(), source })?;
+    let bytes =
+        crate::files::source(from).map_err(|source| ConvertError::Io { path: from.display().to_string(), source })?;
     let imported = read(&bytes)?;
     let text = decker_doc::format::write(&imported.document).map_err(|error| ConvertError::Io {
         path: DOCUMENT_FILE.to_string(),

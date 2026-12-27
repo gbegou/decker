@@ -58,6 +58,7 @@ pub(super) fn read(bytes: &[u8]) -> Option<Canvas> {
             player.canvas.incomplete = true;
         }
     }
+    player.canvas.incomplete |= player.canvas.pixels_left == 0;
     Some(player.canvas)
 }
 
@@ -101,8 +102,8 @@ fn points(record: Bytes<'_>, at: usize, count: usize) -> Option<Vec<Point>> {
     (0..count).map(|rank| Some((side(record, at + rank * 4)?, side(record, at + rank * 4 + 2)?))).collect()
 }
 
-/// A bitmap, its colors and its pixels, one after the other.
-fn bitmap(bytes: Bytes<'_>) -> Option<Bitmap> {
+/// A bitmap, its colors and its pixels, one after the other. `left` is as in [`Bitmap::read`].
+fn bitmap(bytes: Bytes<'_>, left: &mut usize) -> Option<Bitmap> {
     let size = bytes.size(0)?;
     let (depth, packing, used) =
         if size == 12 { (bytes.u16(10)?, 0, 0) } else { (bytes.u16(14)?, bytes.u32(16)?, bytes.size(32)?) };
@@ -112,7 +113,7 @@ fn bitmap(bytes: Bytes<'_>) -> Option<Bitmap> {
     };
     let masks = if packing == 3 && size == 40 { 12 } else { 0 };
     let after = size.checked_add(masks + colors * if size == 12 { 3 } else { 4 })?;
-    Bitmap::read(bytes, bytes.from(after)?)
+    Bitmap::read(bytes, bytes.from(after)?, left)
 }
 
 /// Words of a byte a letter, by their set of characters: those of western Europe, and the signs of a font of signs.
@@ -245,7 +246,7 @@ impl Player {
                     let ones = own.from(48).and_then(|bits| share_of_ones(own, bits));
                     Brush::Mixed(ones.unwrap_or(0.5))
                 } else {
-                    Brush::Color(bitmap(own).map_or([128; 3], |picture| picture.mean()))
+                    Brush::Color(bitmap(own, &mut canvas.pixels_left).map_or([128; 3], |picture| picture.mean()))
                 };
                 self.keep(Tool::Brush(brush));
             }
@@ -294,7 +295,7 @@ impl Player {
             return filled(&mut self.canvas, [x, y, width, height], mix);
         };
         let ((width, height), (x, y)) = (turned(record, to)?, turned(record, to + 4)?);
-        let picture = bitmap(picture)?;
+        let picture = bitmap(picture, &mut self.canvas.pixels_left)?;
         let picture =
             if kind == 0x0F43 || kind == 0x0D33 { from_the_bottom(&picture, part) } else { picture.part(part) };
         self.canvas.bitmap(picture?, [x, y, width, height], mix);

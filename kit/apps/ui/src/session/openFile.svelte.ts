@@ -20,6 +20,7 @@ import type { Call } from "../wire/Call";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { EntrySummary } from "../wire/EntrySummary";
 import type { Event } from "../wire/Event";
+import type { DrawingsAsked } from "../wire/DrawingsAsked";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
@@ -401,11 +402,23 @@ export abstract class OpenFile {
   /**
    * Writes it in another format: at a folder for a format made of several files (a Typst
    * project), at a file otherwise. Gives what could not be written as it is here (nothing,
-   * most often). Throws `CallFailed` with the reason.
+   * most often). Throws `CallFailed` with the reason. `ask` is called when the document has drawings in
+   * LaTeX code that nobody agreed to typeset yet, and gives the answer; null exports nothing, and gives null.
    */
-  async exportAs(format: ExportFormat, path: string): Promise<Diagnostic[]> {
+  async exportAs(
+    format: ExportFormat,
+    path: string,
+    ask: (files: string[]) => Promise<DrawingsAsked | null>,
+  ): Promise<Diagnostic[] | null> {
     this.flush();
-    const reply = await this.backend.call({ type: "Export", value: { session: this.session, format, path } });
+    const written = (drawings: DrawingsAsked) =>
+      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings } });
+    let reply = await written("Ask");
+    if (reply.type === "DrawingsNeedConsent") {
+      const answer = await ask(reply.value);
+      if (answer === null) return null;
+      reply = await written(answer);
+    }
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     return reply.type === "Exported" ? reply.value : [];
   }

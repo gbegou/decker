@@ -73,6 +73,7 @@ mod requests;
 mod room;
 mod saving;
 mod settings;
+mod shared_places;
 mod slides;
 mod source_view;
 mod spelling;

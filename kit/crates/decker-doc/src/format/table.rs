@@ -121,6 +121,7 @@ pub(super) fn starts(lines: &[&str], at: usize) -> bool {
 pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<Draft>) -> usize {
     let count = lines[at..].iter().take_while(|line| line.trim_start().starts_with('|')).count();
     let mut columns: Vec<Column> = split_row(lines[at + 1]).iter().map(|dashes| read_align(dashes)).collect();
+    columns.truncate(Table::width(count, columns.len()));
     let sources = lines[at..at + count].iter().enumerate().filter(|(row, _)| *row != 1);
     let mut rows: Vec<Vec<Text>> = sources.map(|(_, line)| read_row(reader, line, columns.len())).collect();
     let mut block = BlockAttrs::default();
@@ -139,7 +140,7 @@ pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<
     columns.iter_mut().zip(widths).for_each(|(column, width)| column.width = width);
     let merges = attrs.get("spans").unwrap_or_default().split_whitespace().filter_map(read_merge).collect();
     let table = Table { columns, rows, header_rows, merges, caption: reader.text(caption) };
-    drafts.push((block, BlockKind::Table(table)));
+    drafts.push((block, BlockKind::Table(table.settled())));
     next
 }
 

@@ -1,7 +1,7 @@
 //! What goes in and out of an open document as files of other formats: a picture taken in, a PDF
 //! or another format written, a file of another format read as a new document.
 
-use crate::messages::{Call, ExportFormat, OutlineEntry, Reply};
+use crate::messages::{Call, DrawingsAsked, ExportFormat, OutlineEntry, Reply};
 use decker_doc::{BlockKind, Part};
 use decker_session::{Folder, PdfChoices, SourceForm};
 use decker_typeset::Engine;
@@ -84,15 +84,22 @@ pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoice
 }
 
 /// Writes a document in another format. `chapter` is the file of the chapter whose window asks, if one
-/// does.
+/// does; `drawings` whether those in LaTeX's own words may be typeset.
 pub(crate) fn export(
     open: &decker_session::OpenDocument,
     engine: &Engine,
     format: ExportFormat,
     path: &str,
     chapter: Option<&str>,
+    drawings: DrawingsAsked,
 ) -> Reply {
     let (document, companions) = (open.document(), open.companions());
+    if format == ExportFormat::Latex && drawings == DrawingsAsked::Ask {
+        let waiting = decker_convert::latex::drawings_to_typeset(document, open.folder().path());
+        if !waiting.is_empty() {
+            return Reply::DrawingsNeedConsent(waiting);
+        }
+    }
     let done = match format {
         ExportFormat::TypstProject => {
             let files = companions.files(open.folder());
@@ -102,7 +109,8 @@ pub(crate) fn export(
         }
         ExportFormat::Latex => {
             let notations = companions.notations.as_ref();
-            decker_convert::latex::export_for(document, notations, open.folder().path(), Path::new(path), chapter)
+            let asked = decker_convert::latex::Asked { chapter, typeset_drawings: drawings == DrawingsAsked::Agreed };
+            decker_convert::latex::export_for(document, notations, open.folder().path(), Path::new(path), asked)
                 .map(|(written, _)| written.diagnostics)
         }
         ExportFormat::Word => {

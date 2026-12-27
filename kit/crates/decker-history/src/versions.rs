@@ -53,6 +53,12 @@ pub enum HistoryError {
     /// Something about sharing needs a version, and none was saved yet.
     #[error("There is no version to share yet. Save a version first.")]
     NothingYet,
+    /// The address of the shared place came with the document, and the person has not said that it is theirs.
+    #[error("This document came with the address {0}. Check it in the Versions panel before you send or receive.")]
+    NotAgreed(String),
+    /// The address is of a kind decker does not share with.
+    #[error("Could not use the address {0}. Use one that starts with https://, or a folder.")]
+    Address(String),
     /// The document is not shared: it was given no place to be sent to.
     #[error("This document is not shared yet. Choose where to share it first.")]
     NotShared,
@@ -115,6 +121,8 @@ pub struct Versions {
     pub(crate) repository: Repository,
     /// The folder whose files are kept; the repository is its `.git`.
     pub(crate) folder: PathBuf,
+    /// Where the settings the repository is read with are: see [`crate::trusted`].
+    pub(crate) settings: tempfile::TempDir,
 }
 
 /// Makes the versions keep and give back the very bytes of the files, whatever git's settings
@@ -123,17 +131,10 @@ pub struct Versions {
 /// Git for Windows sets `core.autocrlf` for the whole computer, and the library decker keeps
 /// versions with reads that setting: a version brought back (or a shared document joined)
 /// then had Windows line ends in `document.md`, which the session reads as a different text.
-/// The setting of the folder's own repository comes before the computer's, so it is set
-/// there, to "no conversion".
+/// decker reads every repository with "no conversion" ([`decker_disk::gits::tidy`]); it is set in the
+/// folder's own settings too when decker makes them, for whoever uses git there.
 pub(crate) fn exact_bytes(repository: &Repository) -> Result<(), HistoryError> {
     repository.config()?.set_bool("core.autocrlf", false)?;
-    Ok(())
-}
-
-/// Makes a link of a version come back as a small text that says where it leads: the versions of a co-author
-/// could bring one to a private file of this computer, which the next export would copy.
-pub(crate) fn no_links(repository: &Repository) -> Result<(), HistoryError> {
-    repository.config()?.set_bool("core.symlinks", false)?;
     Ok(())
 }
 
@@ -150,9 +151,7 @@ fn leave_ours_out(repository: &Repository) -> Result<(), HistoryError> {
 pub(crate) fn new_repository(folder: &Path, bare: bool) -> Result<Repository, HistoryError> {
     let mut choices = RepositoryInitOptions::new();
     choices.external_template(false).bare(bare);
-    let repository = Repository::init_opts(folder, &choices)?;
-    no_links(&repository)?;
-    Ok(repository)
+    Ok(Repository::init_opts(folder, &choices)?)
 }
 
 impl Versions {
@@ -166,13 +165,9 @@ impl Versions {
         if !folder.join(".git").exists() {
             return Ok(None);
         }
-        let repository = Repository::open(folder)?;
-        // The settings, which came with the document, may name another folder: its files would go in the
-        // versions, and a version brought back would be written there.
-        repository.set_workdir(folder, false)?;
-        exact_bytes(&repository)?;
+        let (repository, settings) = crate::trusted::open(folder)?;
         leave_ours_out(&repository)?;
-        Ok(Some(Versions { repository, folder: folder.to_path_buf() }))
+        Ok(Some(Versions { repository, folder: folder.to_path_buf(), settings }))
     }
 
     /// Starts keeping versions of a folder, or opens them if they were started
@@ -199,7 +194,8 @@ impl Versions {
             std::fs::write(&ignore, IGNORED)
                 .map_err(|source| HistoryError::Io { path: ignore.display().to_string(), source })?;
         }
-        Ok(Versions { repository, folder: folder.to_path_buf() })
+        let settings = crate::trusted::clean(&repository)?;
+        Ok(Versions { repository, folder: folder.to_path_buf(), settings })
     }
 
     /// Whether the folder differs from its last version: a file was changed, added or

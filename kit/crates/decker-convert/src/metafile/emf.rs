@@ -57,6 +57,7 @@ pub(super) fn read(bytes: &[u8]) -> Option<Canvas> {
         }
         at += size;
     }
+    player.canvas.incomplete |= player.canvas.pixels_left == 0;
     Some(player.canvas)
 }
 
@@ -108,13 +109,13 @@ fn turn(record: Bytes<'_>, at: usize) -> Option<Turn> {
     Some(Turn(parts))
 }
 
-/// A bitmap whose header and pixels are at places the record gives; `None` for none.
-fn bitmap(record: Bytes<'_>, places: usize) -> Option<Bitmap> {
+/// A bitmap whose header and pixels are at places the record gives; `None` for none. `left` is as in [`Bitmap::read`].
+fn bitmap(record: Bytes<'_>, places: usize, left: &mut usize) -> Option<Bitmap> {
     let (header, bits) = (record.size(places)?, record.size(places + 8)?);
     if header == 0 || record.size(places + 4)? == 0 {
         return None;
     }
-    Bitmap::read(record.from(header)?, record.from(bits)?)
+    Bitmap::read(record.from(header)?, record.from(bits)?, left)
 }
 
 /// What plays the calls of an EMF.
@@ -309,7 +310,7 @@ impl Player {
             }
             76 | 77 | 78 | 114 | 116 => self.stretched(kind, record)?,
             79 => {
-                let picture = bitmap(record, 96)?;
+                let picture = bitmap(record, 96, &mut canvas.pixels_left)?;
                 let part = [record.i32(48)?, record.i32(52)?, record.i32(56)?, record.i32(60)?];
                 let ((x, y), (right, right_y), (low, low_y)) =
                     (point(record, 24)?, point(record, 32)?, point(record, 40)?);
@@ -321,7 +322,7 @@ impl Player {
                 let (mix, (width, height)) =
                     if kind == 81 { (record.u32(68)?, point(record, 72)?) } else { (COPY, size) };
                 let frame = [x, y, width, height];
-                match bitmap(record, 48) {
+                match bitmap(record, 48, &mut canvas.pixels_left) {
                     Some(picture) => {
                         let part = [record.i32(32)?, record.i32(36)?, record.i32(40)?, record.i32(44)?];
                         canvas.bitmap(from_the_bottom(&picture, part)?, frame, mix);
@@ -339,7 +340,7 @@ impl Player {
                     let ones = share_of_ones(record.from(record.size(16)?)?, record.from(record.size(24)?)?);
                     Brush::Mixed(ones.unwrap_or(0.5))
                 } else {
-                    Brush::Color(bitmap(record, 16).map_or([128; 3], |picture| picture.mean()))
+                    Brush::Color(bitmap(record, 16, &mut canvas.pixels_left).map_or([128; 3], |picture| picture.mean()))
                 };
                 self.keep(record, Tool::Brush(brush))?;
             }
@@ -396,7 +397,7 @@ impl Player {
     fn stretched(&mut self, kind: u32, record: Bytes<'_>) -> Option<()> {
         let ((x, y), (width, height), mix) = (point(record, 24)?, point(record, 32)?, record.u32(40)?);
         let frame = [x, y, width, height];
-        let Some(mut picture) = bitmap(record, 84) else {
+        let Some(mut picture) = bitmap(record, 84, &mut self.canvas.pixels_left) else {
             // Without a bitmap, a blend draws nothing.
             return if kind < 100 { filled(&mut self.canvas, frame, mix) } else { Some(()) };
         };
@@ -410,7 +411,7 @@ impl Player {
         match kind {
             78 => {
                 // The mask is white where the picture is seen.
-                if let Some(mut mask) = bitmap(record, 112) {
+                if let Some(mut mask) = bitmap(record, 112, &mut self.canvas.pixels_left) {
                     mask.pixels.iter_mut().for_each(|tone| *tone = 255 - *tone);
                     picture.cut_out(&mask);
                     self.canvas.bitmap(picture.part([from_x, from_y, wide, high])?, frame, COPY);

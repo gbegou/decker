@@ -12,7 +12,7 @@ use crate::symbol_fonts;
 /// A place.
 pub(super) type Point = (f64, f64);
 
-/// The most pixels painted in one picture, all its bitmaps together.
+/// The most pixels read in one picture, all its bitmaps together: packed, a few bytes make millions of them.
 const MOST_PIXELS: usize = 48 << 20;
 
 /// How far from the ends of a quarter of an ellipse the handles of its curve are, in radii.
@@ -238,8 +238,8 @@ pub(super) struct Canvas {
     known: HashMap<String, usize>,
     /// The bitmap that waits.
     held: Option<Held>,
-    /// How many pixels were painted.
-    painted: usize,
+    /// How many pixels may still be read.
+    pub pixels_left: usize,
 }
 
 /// A number as SVG has it, without the zeros at its end.
@@ -314,7 +314,7 @@ impl Canvas {
             shared: String::new(),
             known: HashMap::new(),
             held: None,
-            painted: 0,
+            pixels_left: MOST_PIXELS,
         })
     }
 
@@ -871,12 +871,7 @@ impl Canvas {
         const OR: u32 = 0x00EE_0086;
         const XOR: u32 = 0x0066_0046;
         const KEEP: u32 = 0x00AA_0029;
-        self.painted += bitmap.width * bitmap.height;
         if !self.state.draws || mix == KEEP {
-            return;
-        }
-        if self.painted > MOST_PIXELS {
-            self.incomplete = true;
             return;
         }
         let place = place.then(self.turn());

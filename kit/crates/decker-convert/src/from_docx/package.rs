@@ -33,6 +33,19 @@ pub(super) const V: &str = "urn:schemas-microsoft-com:vml";
 /// How many bytes the parts of a file may unpack into, all together.
 const LARGEST: u64 = 1024 * 1024 * 1024;
 
+/// How many parts a file may have.
+const MOST_PARTS: usize = 65_536;
+
+/// How deep the elements of a part may be in one another. Files of Word and PowerPoint stay under a hundred; each level
+/// takes room on the stack of what reads them, and a stack that is full ends the program.
+const DEEPEST: usize = 1_000;
+
+/// How many elements a part may have. The largest books have a million; each takes about a hundred bytes of memory.
+const MOST_ELEMENTS: usize = 10_000_000;
+
+/// How many attributes an element may have: they are compared with one another.
+const MOST_ATTRIBUTES: usize = 1_000;
+
 /// The parts of a Word file, by their names (`word/document.xml`).
 pub(crate) struct Package {
     /// The content of each part.
@@ -75,6 +88,9 @@ impl Package {
     /// read.
     pub(crate) fn read(bytes: &[u8]) -> Result<Package, ConvertError> {
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+        if archive.len() > MOST_PARTS {
+            return Err(ConvertError::TooLarge);
+        }
         let mut parts = HashMap::new();
         let mut room = LARGEST;
         for rank in 0..archive.len() {
@@ -89,6 +105,9 @@ impl Package {
             let unpacked = (&mut file).take(room + 1).read_to_end(&mut content);
             unpacked.map_err(|error| ConvertError::Zip(zip::result::ZipError::Io(error)))?;
             room = room.checked_sub(content.len() as u64).ok_or(ConvertError::TooLarge)?;
+            if !is_sound(&content) {
+                return Err(ConvertError::TooDeep(file.name().to_string()));
+            }
             parts.insert(file.name().trim_start_matches('/').to_string(), content);
         }
         Ok(Package { parts })
@@ -128,6 +147,58 @@ impl Package {
         }
         found
     }
+}
+
+/// Whether a part, if it is XML, stays under the limits of this file. It is gone through once, without a tree of it.
+/// What is not well formed is left to the reader of XML, which refuses it.
+fn is_sound(part: &[u8]) -> bool {
+    // A picture, or anything else that starts with no element.
+    let start = part.iter().take(64).find(|byte| !byte.is_ascii_whitespace() && !matches!(byte, 0xef | 0xbb | 0xbf));
+    if start != Some(&b'<') {
+        return true;
+    }
+    let after = |rest: &'_ [u8], end: &[u8]| {
+        rest.windows(end.len()).position(|piece| piece == end).map_or(rest.len(), |at| at + end.len())
+    };
+    let (mut depth, mut elements) = (0_usize, 0_usize);
+    let mut rest = part;
+    while let Some(at) = rest.iter().position(|byte| *byte == b'<') {
+        rest = &rest[at..];
+        if rest.starts_with(b"<!--") {
+            rest = &rest[after(rest, b"-->")..];
+        } else if rest.starts_with(b"<![CDATA[") {
+            rest = &rest[after(rest, b"]]>")..];
+        } else if rest.starts_with(b"<?") {
+            rest = &rest[after(rest, b"?>")..];
+        } else if rest.starts_with(b"</") {
+            depth = depth.saturating_sub(1);
+            rest = &rest[after(rest, b">")..];
+        } else {
+            // The end of an element is not in the value of one of its attributes.
+            let (mut inside, mut attributes) = (None, 0);
+            let end = rest.iter().position(|byte| match (inside, *byte) {
+                (None, b'>') => true,
+                (None, quote @ (b'"' | b'\'')) => {
+                    inside = Some(quote);
+                    attributes += 1;
+                    false
+                }
+                (Some(quote), byte) if byte == quote => {
+                    inside = None;
+                    false
+                }
+                _ => false,
+            });
+            let Some(end) = end else { return attributes <= MOST_ATTRIBUTES };
+            elements += 1;
+            depth += usize::from(rest[end - 1] != b'/');
+            if depth > DEEPEST || elements > MOST_ELEMENTS || attributes > MOST_ATTRIBUTES {
+                return false;
+            }
+            rest = &rest[end + 1..];
+        }
+    }
+    true
 }
 
 /// The name of a part from a target written relative to the folder of the part that
@@ -183,6 +254,19 @@ pub(super) fn on(properties: Option<Node<'_, '_>>, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_part_is_measured_without_its_words_and_values_misleading() {
+        let deep = |levels: usize| format!("<?xml?>{}{}", "<a b='>'>".repeat(levels), "</a>".repeat(levels));
+        assert!(is_sound(deep(DEEPEST).as_bytes()) && !is_sound(deep(DEEPEST + 1).as_bytes()));
+        let empty = format!("\u{feff}<a>{}</a>", "<b c=\"/>\"/><!-- <a><a> --><![CDATA[<a>]]>".repeat(DEEPEST * 2));
+        assert!(is_sound(empty.as_bytes()));
+        let wide = format!("<a {}/>", "b='' ".repeat(MOST_ATTRIBUTES + 1));
+        assert!(!is_sound(wide.as_bytes()));
+        for cut in ["<", "<a", "<!--", "<a b='", "</", "", "\u{89}PNG<a>"] {
+            assert!(is_sound(cut.as_bytes()), "{cut}");
+        }
+    }
 
     #[test]
     fn targets_are_names_of_parts() {

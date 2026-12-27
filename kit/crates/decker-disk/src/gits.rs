@@ -1,9 +1,10 @@
-//! What a file from anybody may bring of git's own files.
+//! What a document from anybody may bring of git's own files.
 //!
-//! The versions of a document travel in its file, as the folder `.git`. Part of what git keeps there is
-//! read as orders: settings that name a program to start or another folder to work in, scripts run at each
-//! version, places elsewhere to take objects from. A document never needs those, so they stay in the file;
-//! of the settings, a new text is written with the few that decker uses.
+//! The versions of a document travel with it, as the folder `.git`. Part of what git keeps there is read as
+//! orders: settings that name a program to start or another folder to work in, scripts run at each version,
+//! places elsewhere to take objects from. A document never needs those. Out of a `.dkw` file they are not
+//! unpacked ([`taken`]); and of the settings, there and in a folder, only the few decker uses are read
+//! ([`tidy`]). `docs/dev/architecture/files.md` lists them.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -19,17 +20,17 @@ const LEFT: [&str; 7] =
 /// line of work.
 const KEPT: [(&str, &[&str]); 4] = [
     ("core", &["repositoryformatversion", "filemode", "logallrefupdates", "ignorecase", "precomposeunicode"]),
-    ("remote", &["url", "fetch"]),
+    ("remote", &["url"]),
     ("branch", &["remote", "merge"]),
     ("user", &["name", "email"]),
 ];
 
 /// How long the settings may be, in bytes.
-pub(crate) const LONGEST: u64 = 256 * 1024;
+pub const LONGEST_SETTINGS: u64 = 256 * 1024;
 
 /// What to do with a member of a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Taken {
+pub enum Taken {
     /// It is unpacked as it is.
     Whole,
     /// Its settings are read, and written anew ([`tidy`]).
@@ -39,7 +40,7 @@ pub(crate) enum Taken {
 }
 
 /// What to do with the member of this path.
-pub(crate) fn taken(inside: &Path) -> Taken {
+pub fn taken(inside: &Path) -> Taken {
     let names: Vec<String> = inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
     let Some(at) = names.iter().position(|name| is_gits(name)) else { return Taken::Whole };
     if names[at] != GIT {
@@ -57,7 +58,7 @@ pub(crate) fn taken(inside: &Path) -> Taken {
 }
 
 /// Whether a path is the folder of git itself: a file there would send git elsewhere.
-pub(crate) fn is_folder_of_git(inside: &Path) -> bool {
+pub fn is_folder_of_git(inside: &Path) -> bool {
     inside.file_name().is_some_and(|name| name == GIT)
 }
 
@@ -70,14 +71,14 @@ fn plain(name: &str) -> String {
 }
 
 /// Whether some computer takes this name for that of git's folder (`GIT~1` is its short name on Windows).
-fn is_gits(name: &str) -> bool {
+pub fn is_gits(name: &str) -> bool {
     let name = plain(name);
     name == GIT || name.starts_with("git~")
 }
 
 /// The settings of a repository, with only those decker needs. Links in versions come back as texts, since a
 /// link could lead to a private file; texts keep their line ends.
-pub(crate) fn tidy(settings: &str) -> String {
+pub fn tidy(settings: &str) -> String {
     let mut out = String::from("[core]\n\tsymlinks = false\n\tautocrlf = false\n");
     let mut section = (String::new(), None);
     for line in settings.lines() {
@@ -94,9 +95,14 @@ pub(crate) fn tidy(settings: &str) -> String {
         let (key, (kind, name)) = (key.trim().to_lowercase(), &section);
         let is_kept = KEPT.iter().any(|(kept, keys)| kept == kind && keys.contains(&key.as_str()));
         let Some(value) = value_of(value.trim()).filter(|_| is_kept) else { continue };
+        let is_plain = |name: &&String| name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        let beside = name.as_ref().filter(is_plain).filter(|_| kind == "remote");
         let name = name.as_ref().map(|name| format!(" {}", quoted(name))).unwrap_or_default();
         // Writing to a text cannot fail.
         let _ = writeln!(out, "[{kind}{name}]\n\t{key} = {}", quoted(&value));
+        if let Some(beside) = beside {
+            let _ = writeln!(out, "\tfetch = +refs/heads/*:refs/remotes/{beside}/*");
+        }
     }
     out
 }
@@ -187,7 +193,8 @@ mod tests {
                         [include]\n\tpath = evil\n[user]\n\tname = Ana\n\temail = one\\\nhelper = !evil\n\
                         [branch \"main\"]\n\tremote = origin\n[broken\nurl = evil\n";
         let expected = "[core]\n\tsymlinks = false\n\tautocrlf = false\n[core]\n\trepositoryformatversion = \"0\"\n\
-                        [remote \"origin\"]\n\turl = \"https://a.org/x.git\"\n[remote \"origin\"]\n\tfetch = \"+refs/*:refs/*\"\n\
+                        [remote \"origin\"]\n\turl = \"https://a.org/x.git\"\n\
+                        \tfetch = +refs/heads/*:refs/remotes/origin/*\n\
                         [remote \"a\\\"b\"]\n\turl = \"C:\\\\papers\\\\x\"\n[user]\n\tname = \"Ana\"\n\
                         [branch \"main\"]\n\tremote = \"origin\"\n";
         assert_eq!(tidy(settings), expected);

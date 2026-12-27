@@ -317,7 +317,7 @@ fn outline(args: &[(String, ast::Expr)]) -> Listing {
 fn columns(value: Option<ast::Expr>) -> Vec<Column> {
     let plain = |count: usize| vec![Column { align: Align::Left, width: None }; count];
     match value {
-        Some(ast::Expr::Int(count)) => plain(usize::try_from(count.get()).unwrap_or(1).max(1)),
+        Some(ast::Expr::Int(count)) => plain(Table::width(1, usize::try_from(count.get()).unwrap_or(1))),
         Some(ast::Expr::Array(array)) => {
             let widths: Vec<Option<f64>> = array
                 .items()

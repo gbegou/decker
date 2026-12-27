@@ -45,14 +45,16 @@ impl Reader<'_> {
         let (rect, _) = child(node, P, "xfrm").map(|xfrm| frame(xfrm, space)).unwrap_or_default();
         attrs.rect = rect;
         let grid = descendant(node, A, "tbl")?;
-        let widths: Vec<f64> = child(grid, A, "tblGrid")
+        let height = children(grid, A, "tr").count();
+        let mut widths: Vec<f64> = child(grid, A, "tblGrid")
             .into_iter()
             .flat_map(|list| children(list, A, "gridCol"))
             .map(|column| number(column, "w").unwrap_or(0.0))
             .collect();
         let properties = child(grid, A, "tblPr");
         let described = self.package.text("ppt/tableStyles.xml").unwrap_or_default();
-        let size = (children(grid, A, "tr").count(), widths.len());
+        widths.truncate(Table::width(height, widths.len()));
+        let size = (height, widths.len());
         let (style, is_unknown) = TableStyle::of(properties, &described, sheet, size);
         if is_unknown {
             let message = "The style of a table is not described in the file: its colors were left out.";
@@ -76,6 +78,7 @@ impl Reader<'_> {
         let mut table = Table::new(cells.rows.len(), widths.len());
         table.rows = cells.rows;
         table.merges = cells.merges;
+        let mut table = table.settled();
         let header = properties.and_then(|properties| on(properties, "firstRow"));
         table.header_rows = usize::from(header == Some(true) && !table.rows.is_empty());
         if table.header_rows > 0 {

@@ -58,6 +58,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   import { commandsOf, OF_THE_FILE, type Window } from "./commands";
   import { continueWhereLeft, gotoBlock, gotoChange, gotoMisspelt } from "./goto";
   import { FileWork } from "$ui/session/fileWork.svelte";
+  import DrawingsBox from "$ui/parts/DrawingsBox.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
   import Told from "$ui/parts/Told.svelte";
@@ -501,6 +502,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   {/if}
   {#if document.chapter}<ChapterBar file={document.chapter.file} onmain={() => void openMain()} />{/if}
   <FileNews file={document} {work} copies={!document.chapter} />
+  <DrawingsBox {work} />
 
   {#if drawings.open}
     <div class="middle"><Drawing {backend} drawing={drawings.open} onkey={keyPastDrawing} onclose={() => void drawings.close()} /></div>

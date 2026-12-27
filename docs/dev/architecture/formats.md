@@ -208,9 +208,34 @@ alone, with or without pictures, are not: their paragraphs, a caption most often
 Pictures of Windows (EMF, WMF) are lists of the calls that drew them. `metafile/` plays them on a canvas that writes SVG:
 lines, curves, shapes, paths, words, bitmaps, clips. What it does not draw is said (`docx.metafile`, `pptx.metafile`).
 
-A figure drawn in LaTeX keeps its source (`drawings/drawing-1.tex`) and names the PDF of it. The export to LaTeX makes that PDF when it is
-missing and the computer has a LaTeX (`tikz.rs`). The source may come from anybody: LaTeX runs in a folder of its own, starts
-no program, writes nothing outside, and is stopped after a minute.
+### Drawings in LaTeX
+
+A figure drawn in LaTeX (TikZ) keeps its source (`drawings/drawing-1.tex`) and names the PDF of it. The export to LaTeX makes that PDF when it is
+missing and the computer has a pdfLaTeX (`tikz.rs`), in the export and in the document, whose pages then show it. The source may come from
+anybody, and TeX is a programming language, so the person is asked first, once for each document: "Typeset the LaTeX drawings with the LaTeX of this computer?"
+The command line does it with `--typeset-drawings` only; a script or an assistant cannot ask for it, and is told what was left out.
+
+LaTeX then runs in a folder of its own, starts no program, writes nothing outside, gets few variables of the environment, and is stopped after a minute or
+128 MB. It notes each file it opens, and when one is neither the document's nor its own there is no PDF.
+
+### Files from anybody
+
+What a file may ask for. Past a limit it is refused, or the part of it left out, and that is said; no limit is near what people write.
+
+| What | At most |
+|---|---|
+| A Word or PowerPoint file | 1 GB unpacked, 65,536 parts; in a part 10 million elements, 1,000 in one another, with 1,000 attributes each |
+| A `.dkw` or `.dks` | 200 times its size unpacked (256 MB for a small one), 2 million files and folders, 64 folders in one another |
+| Any other file read | 512 MB; files put in by `\input` or `#include`: 32 MB in all, 20 in one another |
+| A table | 1,000 columns, 2 million cells |
+| LaTeX macros | 100,000 uses, 200,000 pieces of text and 20 more for each of the source |
+| Formulas, groups and lists in one another | 100 in LaTeX, 128 in a web page, 2,000 in Typst |
+| An EMF or WMF | 48 million pixels in all, 16 million in a bitmap |
+| A chart | 20,000 values |
+
+A file named by a source is looked for in its folder, and in the two above when it is of a kind papers are made of (a figure, a
+bibliography): never by a whole path, and a link counts for where it leads. An export takes the files of the document by the same
+rule (`files.rs`). The [audit](../audits/2026-12-files-from-anybody.md) says what each limit stops.
 
 The LaTeX importer is checked on real papers: `kit/tests/arxiv/` holds the list of
 papers, the results of the code the Kit replaces, and `run.sh`, which makes the same

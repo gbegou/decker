@@ -124,6 +124,9 @@ pub enum Reply {
     /// The document was written in another format: what could not be written as the
     /// document has it, and what was done instead. Empty when all of it was.
     Exported(Vec<Diagnostic>),
+    /// Nothing was exported yet: the document has these drawings in LaTeX's own words (TikZ), and the person
+    /// has not said whether they may be typeset. The window asks, then makes the call again.
+    DrawingsNeedConsent(Vec<String>),
     /// The words of a formula; `None` for one that Typst refuses.
     FormulaSaid(Option<String>),
     /// What a PDF would be.

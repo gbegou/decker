@@ -226,7 +226,7 @@ fn read_within(source: &str, file: &str, beside: &dyn Fn(&str) -> Option<String>
 /// folder. A picture that is not there is not an error: it is a diagnostic.
 pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     let io = |source| ConvertError::Io { path: from.display().to_string(), source };
-    let bytes = std::fs::read(from).map_err(io)?;
+    let bytes = crate::files::source(from).map_err(io)?;
     let source = String::from_utf8_lossy(&bytes);
     let folder = from.parent().unwrap_or(Path::new("."));
     let name = from.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();

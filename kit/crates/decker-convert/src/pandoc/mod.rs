@@ -153,7 +153,7 @@ pub fn export(
             files.push(companion);
             continue;
         }
-        match std::fs::read(from.join(&companion)) {
+        match crate::files::own(from, &companion) {
             Ok(content) => {
                 crate::files::write(folder, &companion, &cleaner.file(&companion, content))?;
                 files.push(companion);

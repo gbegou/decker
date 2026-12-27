@@ -314,6 +314,21 @@ A paper that fails is first made small: a few lines of your own that fail the sa
 `tests/outside/papers/<shape>.tex`. Two checks read that folder at each push: `cargo test -p decker-convert --test papers`
 imports each file and looks at its pages, and `tests/outside/run.sh papers` exports it and gives it to LaTeX.
 
+### Files damaged on purpose
+
+`kit/fuzz/` calls each reader of files from anybody with files it damages, for as long as it is left to
+(`cargo install cargo-fuzz` once, and `rustup toolchain install nightly`; the first build takes about 20 minutes and 5 GB, in
+`fuzz/target`). After a change of a reader, some minutes of it:
+
+```bash
+cd kit/fuzz
+mkdir -p corpus/word
+cargo +nightly fuzz run -s none word corpus/word seeds/word -- -max_total_time=600 -timeout=10 -rss_limit_mb=2048
+```
+
+The names are those of `READERS` in `fuzz/src/lib.rs`. A file that fails is written in `artifacts/`; once corrected, copy it to `seeds/word/` under a
+name that says what it is: `cargo test -p decker-convert --test hostile` reads all of `seeds/` at each push.
+
 ## What the tests cover
 
 - **Rust, by crate and by file**: `cargo llvm-cov --workspace --html` in `kit/`

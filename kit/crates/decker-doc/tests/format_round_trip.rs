@@ -120,12 +120,8 @@ fn table() -> impl Strategy<Value = Table> {
             proptest::collection::vec(merge, 0..3),
             text(),
         )
-            .prop_map(|(columns, rows, header_rows, merges, caption)| Table {
-                columns,
-                rows,
-                header_rows,
-                merges,
-                caption,
+            .prop_map(|(columns, rows, header_rows, merges, caption)| {
+                Table { columns, rows, header_rows, merges, caption }.settled()
             })
     })
 }

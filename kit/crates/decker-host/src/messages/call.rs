@@ -4,7 +4,7 @@
 //! The calls are grouped by subject, with a comment at the head of each group that names the
 //! file that answers them.
 
-use super::{ExportFormat, SessionId};
+use super::{DrawingsAsked, ExportFormat, SessionId};
 use crate::diagnosis::DiagnosisCall;
 use crate::macros::MacroScope;
 use crate::manager::ManagerCall;
@@ -459,6 +459,10 @@ pub enum Call {
         /// Where to write: a folder for a format made of several files, a file
         /// otherwise.
         path: String,
+        /// Whether the drawings in LaTeX's own words are typeset, for an export to LaTeX.
+        #[serde(default)]
+        #[ts(optional)]
+        drawings: Option<DrawingsAsked>,
     },
     /// Ask for the words a PDF gives to a formula nobody described, for people who listen to it.
     /// Answered by [`Reply::FormulaSaid`].

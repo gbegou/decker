@@ -30,6 +30,10 @@ pub struct VersionList {
     /// The place the document is shared with (an address on a git host, or a folder);
     /// `None` when it is not shared.
     pub shared: Option<String>,
+    /// Whether the person knows that place: they typed it, or agreed to it. An address that came with
+    /// the document is shown to them first, and [`Call::ShareWith`](crate::Call::ShareWith) says that
+    /// they agree.
+    pub agreed: bool,
 }
 
 /// The versions of the open document.
@@ -116,13 +120,19 @@ pub(crate) fn list(folder: &Folder) -> Result<VersionList, HistoryError> {
     match Versions::open(folder.path())? {
         Some(versions) => {
             let (list, changed) = (versions.list()?, versions.changed()?);
-            Ok(VersionList { versions: list, changed, elsewhere: None, shared: versions.shared_with() })
+            Ok(VersionList {
+                versions: list,
+                changed,
+                elsewhere: None,
+                shared: versions.shared_with(),
+                agreed: versions.is_agreed(),
+            })
         }
         // No version was saved yet. Whether one can be is said now, so that the panel
         // need not offer what would be refused.
         None => {
             let elsewhere = decker_history::kept_elsewhere(folder.path());
-            Ok(VersionList { versions: Vec::new(), changed: true, elsewhere, shared: None })
+            Ok(VersionList { versions: Vec::new(), changed: true, elsewhere, shared: None, agreed: false })
         }
     }
 }

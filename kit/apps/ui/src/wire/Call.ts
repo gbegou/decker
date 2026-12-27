@@ -7,6 +7,7 @@ import type { BlockId } from "./BlockId";
 import type { BroughtFormatting } from "./BroughtFormatting";
 import type { Command } from "./Command";
 import type { DiagnosisCall } from "./DiagnosisCall";
+import type { DrawingsAsked } from "./DrawingsAsked";
 import type { ExportFormat } from "./ExportFormat";
 import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
@@ -448,7 +449,11 @@ format: ExportFormat,
  * Where to write: a folder for a format made of several files, a file
  * otherwise.
  */
-path: string, } } | { "type": "SayFormula", "value": { 
+path: string, 
+/**
+ * Whether the drawings in LaTeX's own words are typeset, for an export to LaTeX.
+ */
+drawings?: DrawingsAsked, } } | { "type": "SayFormula", "value": { 
 /**
  * The session, whose notations and language it has.
  */

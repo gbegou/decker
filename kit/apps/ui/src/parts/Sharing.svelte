@@ -33,8 +33,11 @@
   }
   let { document, list = $bindable(), onreceived }: Props = $props();
 
-  /** The place being typed, before the document is shared. */
-  let place = $state("");
+  /** The place being typed, before the document is shared; or the one it came with, to be looked at. */
+  // svelte-ignore state_referenced_locally
+  let place = $state(list.shared ?? "");
+  /** Whether the document came with an address nobody here has agreed to. */
+  const came = $derived(list.shared !== null && !list.agreed);
   /** The key for the shared place. */
   let key = $state<Access>({ ...remembered });
   /** What was asked last and needs a key to be tried again. */
@@ -92,7 +95,10 @@
 <section aria-label={say("sharing.title")}>
   <h2>{say("sharing.title")}</h2>
 
-  {#if list.shared === null}
+  {#if list.shared === null || came}
+    {#if came}
+      <p class="soft" role="status">{say("sharing.came")}</p>
+    {/if}
     <form
       onsubmit={(event) => {
         event.preventDefault();
@@ -100,7 +106,7 @@
       }}
     >
       <input bind:value={place} aria-label={say("sharing.place")} placeholder={say("sharing.place")} />
-      <button type="submit" disabled={busy || place.trim() === ""}>{say("sharing.share")}</button>
+      <button type="submit" disabled={busy || place.trim() === ""}>{say(came ? "sharing.agree" : "sharing.share")}</button>
     </form>
   {:else}
     <p class="soft place">{say("sharing.sharedWith", { place: list.shared })}</p>

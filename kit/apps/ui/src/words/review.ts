@@ -37,6 +37,8 @@ export const review = {
   "sharing.place": label("Shared folder or URL"),
   "sharing.share": command("Share"),
   "sharing.sharedWith": status("Shared at {place}"),
+  "sharing.came": status("This document came with this address. Use it only if you know whose it is."),
+  "sharing.agree": command("Use address"),
   "sharing.send": command("Send"),
   "sharing.send.help": help("Send your versions to the co-authors. Unsaved changes are saved as a version first."),
   "sharing.receive": command("Receive changes"),

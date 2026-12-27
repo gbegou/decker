@@ -99,7 +99,7 @@ impl Writer<'_> {
         if source.is_empty() || !Path::new(source).components().all(|part| matches!(part, Component::Normal(_))) {
             return Err(String::from("the file is outside the presentation folder"));
         }
-        std::fs::read(self.folder.join(source)).map_err(|error| decker_disk::why(source, &error))
+        crate::files::own(self.folder, source).map_err(|error| decker_disk::why(source, &error))
     }
 
     /// A picture of `ppt/media/`, put there the first time.

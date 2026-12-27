@@ -153,7 +153,7 @@ impl Host {
             about @ (Call::AddPictureData { session, .. } | Call::PictureSays { session, .. }) => {
                 self.ask_slides(session, Box::new(move |open| exchange::about_picture(open.folder(), &about)))
             }
-            Call::Export { session, format, path } => {
+            Call::Export { session, format, path, .. } => {
                 let engine = Arc::clone(&self.engine);
                 self.ask_slides(session, Box::new(move |open| exported(open, &engine, format, &path)))
             }

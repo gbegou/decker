@@ -40,7 +40,7 @@ impl Beside {
         let cited: BTreeSet<String> = document.citation_uses().into_iter().map(|used| used.key).collect();
         let mut seen = BTreeSet::new();
         for name in document.meta.bibliography.iter().filter(|name| name.to_lowercase().ends_with(".bib")) {
-            let Ok(content) = std::fs::read(from.join(name)) else { continue };
+            let Ok(content) = crate::files::own(from, name) else { continue };
             let mut source = BibSource::parse(&cleaner.bibliography(name, String::from_utf8_lossy(&content).into()));
             // Two pairs of braces: BibTeX puts titles in small letters, and would make `\Delta` a `\delta`.
             let tidy = |field: &str, value: &str| {

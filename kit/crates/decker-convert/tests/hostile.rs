@@ -10,12 +10,18 @@
 //! thread has by default (2 MB), as in the apps.
 #![allow(missing_docs, clippy::missing_docs_in_private_items)]
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use decker_convert::{from_docx, from_latex, from_pandoc, from_pptx, from_typst, html};
+
+/// The readers as `cargo fuzz` calls them, with what damages their files.
+#[path = "../../../fuzz/src/lib.rs"]
+mod fuzz;
+
+use fuzz::{mangled, parts, scrambled_xml, Dice};
 
 /// How long a small hostile file may take. Generous: what is caught is what never ends, or
 /// takes minutes, not what is a little slow on a busy machine.
@@ -55,19 +61,6 @@ fn powerpoint_file() -> Vec<u8> {
     decker_convert::pptx::write(&presentation, None, &folder).expect("written").bytes
 }
 
-/// The parts of an Office file, by name, in order.
-fn parts(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("a zip");
-    let mut found = Vec::new();
-    for rank in 0..archive.len() {
-        let mut file = archive.by_index(rank).expect("a part");
-        let mut content = Vec::new();
-        file.read_to_end(&mut content).expect("read");
-        found.push((file.name().to_string(), content));
-    }
-    found
-}
-
 /// An Office file made of these parts.
 fn office(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -86,47 +79,6 @@ fn word_with_body(body: &str) -> Vec<u8> {
          xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><w:body>{body}</w:body></w:document>"
     );
     office(&[("word/document.xml".to_string(), text.into_bytes())])
-}
-
-/// Numbers that look random and are the same in every run (a "xorshift" generator): a test
-/// that fails fails again.
-struct Dice(u64);
-
-impl Dice {
-    /// A number under `limit`.
-    fn under(&mut self, limit: usize) -> usize {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 % limit.max(1) as u64) as usize
-    }
-}
-
-/// A text with some pieces cut out, doubled or swapped: still nearly right, which goes
-/// deeper into a reader than noise does.
-fn mangled(text: &[u8], dice: &mut Dice) -> Vec<u8> {
-    let mut out = text.to_vec();
-    for _ in 0..1 + dice.under(6) {
-        if out.is_empty() {
-            break;
-        }
-        let from = dice.under(out.len());
-        let to = (from + 1 + dice.under(60)).min(out.len());
-        match dice.under(4) {
-            0 => drop(out.drain(from..to)),
-            1 => {
-                let piece = out[from..to].to_vec();
-                let at = dice.under(out.len());
-                out.splice(at..at, piece);
-            }
-            2 => out.truncate(to),
-            _ => {
-                let signs = b"{}[]()$\\<>&\"'=#*_|`:\n";
-                out[from] = signs[dice.under(signs.len())];
-            }
-        }
-    }
-    out
 }
 
 /// A reader of a text, and its name.
@@ -263,34 +215,6 @@ fn an_office_file_cut_or_scrambled_anywhere_is_read_or_refused_without_a_crash()
     }
 }
 
-/// XML that is still well formed, with an element taken out or put elsewhere, or a value
-/// changed: XML that is not well formed is refused at once and tests nothing more.
-fn scrambled_xml(xml: &[u8], dice: &mut Dice) -> Vec<u8> {
-    let text = String::from_utf8_lossy(xml).into_owned();
-    let Ok(tree) = roxmltree::Document::parse(&text) else { return mangled(xml, dice) };
-    let nodes: Vec<_> =
-        tree.descendants().filter(|node| node.is_element() && node.parent_element().is_some()).collect();
-    if nodes.is_empty() {
-        return mangled(xml, dice);
-    }
-    let node = nodes[dice.under(nodes.len())];
-    let other = nodes[dice.under(nodes.len())];
-    let mut out = text.clone();
-    match dice.under(4) {
-        0 => out.replace_range(node.range(), ""),
-        1 => out.insert_str(other.range().start, &text[node.range()]),
-        2 => out.replace_range(node.range(), &text[other.range()]),
-        _ => {
-            let values: Vec<_> = nodes.iter().flat_map(|node| node.attributes()).map(|one| one.range_value()).collect();
-            if !values.is_empty() {
-                let strange = ["", "-1", "99999999999999999999", "0", "NaN", "é", "../../x", "4294967296", "1e300"];
-                out.replace_range(values[dice.under(values.len())].clone(), strange[dice.under(strange.len())]);
-            }
-        }
-    }
-    out.into_bytes()
-}
-
 #[test]
 fn a_word_file_nested_without_end_is_read() {
     let deep = 3_000;
@@ -329,6 +253,80 @@ fn a_small_archive_that_unpacks_into_a_huge_one_is_refused() {
     let bomb = zip.finish().expect("finished").into_inner();
     let refused = from_docx::read(&bomb).expect_err("refused").to_string();
     assert!(refused.contains("too large once unpacked"), "{refused}");
+}
+
+/// A PowerPoint file whose first slide holds this XML among its shapes.
+fn slide_with(shapes: &str) -> Vec<u8> {
+    let mut parts = parts(&powerpoint_file());
+    let slide = parts.iter_mut().find(|(name, _)| name == "ppt/slides/slide1.xml").expect("a slide");
+    let text = String::from_utf8(slide.1.clone()).expect("text");
+    slide.1 = text.replacen("</p:spTree>", &format!("{shapes}</p:spTree>"), 1).into_bytes();
+    office(&parts)
+}
+
+#[test]
+fn an_office_file_as_deep_as_is_taken_fills_no_stack_and_a_deeper_one_is_refused() {
+    let word = [
+        ("<w:tbl><w:tr><w:tc>", "</w:tc></w:tr></w:tbl>"),
+        ("<w:sdt><w:sdtContent>", "</w:sdtContent></w:sdt>"),
+        ("<w:p><w:r><w:t>x</w:t></w:r><w:ins>", "</w:ins></w:p>"),
+        ("<m:oMath><m:rad><m:e>", "</m:e></m:rad></m:oMath>"),
+        ("<w:p><w:r><w:pict><v:group xmlns:v=\"urn:schemas-microsoft-com:vml\">", "</v:group></w:pict></w:r></w:p>"),
+    ];
+    let slides =
+        [("<p:grpSp><p:nvGrpSpPr/><p:grpSpPr/>", "</p:grpSp>"), ("<p:sp><p:txBody><a:p>", "</a:p></p:txBody></p:sp>")];
+    /// A reader, what makes a file of it with some XML inside, and what goes in itself.
+    type Nested<'a> = (OfficeReader, fn(&str) -> Vec<u8>, &'a [(&'a str, &'a str)]);
+    let readers: [Nested; 2] = [
+        (|bytes| from_docx::read(bytes).is_ok(), word_with_body, &word),
+        (|bytes| from_pptx::read(bytes).is_ok(), slide_with, &slides),
+    ];
+    for (read, file, pairs) in readers {
+        for (open, close) in pairs {
+            // Ten levels are left to what is around.
+            let levels = 990 / open.matches("><").count().clamp(1, 3);
+            let made = |levels: usize| file(&format!("{}{}", open.repeat(levels), close.repeat(levels)));
+            let (taken, refused) = (made(levels / 2), made(levels * 40));
+            ends(open, move || read(&taken));
+            assert!(!ends(open, move || read(&refused)), "{open}");
+        }
+    }
+    let wide = word_with_body(&format!("<w:p {}/>", "a=''".repeat(300_000)));
+    ends("attributes", move || drop(from_docx::read(&wide)));
+}
+
+#[test]
+fn a_table_that_says_it_is_huge_is_not_made_so() {
+    // One row of many columns, and many rows of one: filled, a table of thousands of millions of cells.
+    let (wide, high) = (20_000, 100_000);
+    let word = format!(
+        "<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val=\"4294967296\"/></w:tcPr><w:p/></w:tc></w:tr><w:tr>{}</w:tr>{}</w:tbl>",
+        "<w:tc><w:p/></w:tc>".repeat(wide),
+        "<w:tr><w:tc><w:p/></w:tc></w:tr>".repeat(high / 10)
+    );
+    let word = word_with_body(&word);
+    ends("Word", move || drop(from_docx::read(&word)));
+    let page = format!("<table><tr>{}</tr>{}</table>", "<td>a".repeat(wide), "<tr><td>b".repeat(high));
+    ends("HTML", move || drop(html::read_blocks(&page)));
+    let latex = format!(
+        "\\begin{{tabular}}{{l}}\\multicolumn{{99999999999}}{{c}}{{a}}\\\\ {}\\\\ {}\\end{{tabular}}",
+        "a & ".repeat(wide),
+        "b \\\\ ".repeat(high)
+    );
+    ends("LaTeX", move || drop(from_latex::read(&latex, "x.tex")));
+    ends("Typst", || {
+        drop(from_typst::read("#table(columns: 999999999999, [a], table.cell(colspan: 99999999)[b])", "x.typ"))
+    });
+    let markdown = format!(
+        "|{}\n|{}\n{}\n\n: T {{spans=\"0,0,99999999999,99999999999\"}}\n",
+        "a|".repeat(wide),
+        "-|".repeat(wide),
+        "|b|\n".repeat(high)
+    );
+    ends("Markdown", move || read_as_everything(&markdown));
+    let slides =
+        "[[slide]]\n[[slide.table]]\nrows = [[\"a\"]]\nmerges = [[0, 0, 18446744073709551, 9223372036854775807]]\n";
+    ends("slides", || drop(decker_slides::format::read(slides, &Default::default())));
 }
 
 #[test]
@@ -395,6 +393,58 @@ fn a_paper_does_not_bring_other_files_of_the_computer_into_the_document() {
 }
 
 #[test]
+#[cfg(unix)]
+fn links_and_whole_paths_lead_to_no_file_of_the_person() {
+    use std::os::unix::fs::symlink;
+    let place = tempfile::tempdir().expect("a folder");
+    // Deep enough, for the private file not to be in a folder just above.
+    let (home, deep) = (place.path(), place.path().join("a/b/c"));
+    std::fs::create_dir_all(deep.join("paper")).expect("a folder");
+    std::fs::write(home.join("private.pdf"), "SECRET").expect("written");
+    std::fs::write(home.join("id_rsa"), "SECRET").expect("written");
+    std::fs::write(deep.join("near.pdf"), "near").expect("written");
+    for (name, to) in
+        [("far.pdf", home.join("private.pdf")), ("key.pdf", home.join("id_rsa")), ("near.pdf", deep.join("near.pdf"))]
+    {
+        symlink(to, deep.join("paper").join(name)).expect("a link");
+    }
+    let whole = home.join("private.pdf").display().to_string();
+    let names = ["far.pdf", "key.pdf", "near.pdf", whole.as_str(), "//server/share/a.pdf"];
+    let figures =
+        names.map(|name| format!("\\begin{{figure}}\\includegraphics{{{name}}}\\caption{{A.}}\\end{{figure}}"));
+    let (result, text) = imported(&deep, &format!("\\begin{{document}}{}\\end{{document}}", figures.concat()));
+    let said: String = result.expect("imported").diagnostics.iter().map(|one| format!("{}\n", one.message)).collect();
+    assert!(said.contains("by its whole path"), "{said}");
+    assert!(deep.join("new/near.pdf").is_file(), "{text}");
+    assert!(!deep.join("new/far.pdf").exists() && !deep.join("new/key.pdf").exists(), "{said}");
+
+    // And a document that has such a link sends its file to nobody.
+    let own = deep.join("own");
+    std::fs::create_dir_all(own.join("latex")).expect("a folder");
+    for link in ["far.png", "refs.bib", "latex/journal.cls"] {
+        symlink(home.join("id_rsa"), own.join(link)).expect("a link");
+    }
+    let text = "---\nbibliography: refs.bib\n---\n\n![A.](far.png){#fig:a}\n\nAs @fig:a.\n";
+    let document = decker_doc::format::read(text, &Default::default()).expect("a document");
+    let out = deep.join("out");
+    decker_convert::latex::export(&document, None, &own, &out).expect("exported");
+    decker_convert::pandoc::export(&document, None, &own, &deep.join("pandoc")).expect("exported");
+    let word = decker_convert::docx::write(&document, None, &own).expect("written").bytes;
+    let mut files: Vec<(String, Vec<u8>)> = parts(&word);
+    let mut left = vec![out, deep.join("pandoc")];
+    while let Some(path) = left.pop() {
+        if path.is_dir() {
+            left.extend(std::fs::read_dir(&path).expect("listed").flatten().map(|entry| entry.path()));
+        } else {
+            files.push((path.display().to_string(), std::fs::read(&path).expect("read")));
+        }
+    }
+    for (name, content) in files {
+        assert!(!content.windows(6).any(|piece| piece == b"SECRET"), "{name}");
+    }
+}
+
+#[test]
 fn a_figure_from_the_folder_above_comes_with_the_paper() {
     let folder = tempfile::tempdir().expect("a folder");
     std::fs::create_dir_all(folder.path().join("figs")).expect("a folder");
@@ -408,4 +458,22 @@ fn a_figure_from_the_folder_above_comes_with_the_paper() {
     assert!(text.contains("](pictures/tank.png)") && text.contains("](pictures/tank-2.png)"), "{text}");
     let read = |name: &str| std::fs::read_to_string(folder.path().join("new/pictures").join(name)).expect("copied");
     assert_eq!((read("tank.png").as_str(), read("tank-2.png").as_str()), ("one", "two"));
+}
+
+#[test]
+fn every_file_kept_from_the_fuzzing_is_read_or_refused() {
+    let seeds = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds");
+    for (name, read) in fuzz::READERS {
+        let files = std::fs::read_dir(seeds.join(name)).unwrap_or_else(|_| panic!("{name} has a folder of seeds"));
+        let mut count = 0;
+        for file in files.flatten() {
+            let what = format!("{name}/{}", file.file_name().to_string_lossy());
+            let bytes = std::fs::read(file.path()).expect("read");
+            let start = std::time::Instant::now();
+            ends(&what, move || read(&bytes));
+            assert!(start.elapsed() < Duration::from_secs(30), "{what} took {:?}", start.elapsed());
+            count += 1;
+        }
+        assert!(count > 0, "{name} has no seed");
+    }
 }

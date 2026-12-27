@@ -62,7 +62,7 @@ impl Writer<'_> {
         for name in &self.document.meta.bibliography {
             // A file that cannot be read was reported when the entries were read: its
             // name is kept all the same, so that the document names it when it is back.
-            let text = std::fs::read_to_string(self.folder.join(name));
+            let text = crate::files::own_text(self.folder, name);
             let public = |text: String| self.cleaner.bibliography(name, text);
             match text.map(public) {
                 Ok(text) => out.push_str(&format!("<file name=\"{}\">{}</file>", xml(name), xml(&text))),

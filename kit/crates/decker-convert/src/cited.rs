@@ -58,7 +58,7 @@ impl Bibliography {
                 diagnostics.push(Diagnostic::warning(code, place, message));
                 continue;
             }
-            match std::fs::read_to_string(folder.join(name)) {
+            match crate::files::own_text(folder, name) {
                 Ok(text) => {
                     let file = BibFile::parse(&text);
                     // A key given twice names the first entry, as in the PDF.

@@ -76,6 +76,10 @@ pub struct Arguments {
     /// `report-latex` or `report.docx`]
     #[arg(short, long)]
     pub output: Option<PathBuf>,
+    /// With `latex`: typeset the document's drawings in LaTeX code (TikZ) with the LaTeX of this computer. They are
+    /// programs: only for a document whose origin you trust
+    #[arg(long)]
+    pub typeset_drawings: bool,
 }
 
 /// Runs the command: opens the document as an app does, writes it, and prints what
@@ -95,7 +99,11 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let files = match arguments.to {
         Format::Latex => {
             let notations = companions.notations.as_ref();
-            let exported = decker_convert::latex::export_for(document, notations, folder, &output, chapter.as_deref());
+            let asked = decker_convert::latex::Asked {
+                chapter: chapter.as_deref(),
+                typeset_drawings: arguments.typeset_drawings,
+            };
+            let exported = decker_convert::latex::export_for(document, notations, folder, &output, asked);
             let (written, files) = exported.map_err(|error| error.to_string())?;
             report::print(document, &written.diagnostics);
             files

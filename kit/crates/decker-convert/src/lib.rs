@@ -99,6 +99,9 @@ pub enum ConvertError {
     /// fill the memory.
     #[error("The file is too large once unpacked. It is damaged, or it is not a document.")]
     TooLarge,
+    /// A part of the archive has too many things, or too deep in one another, to be written by anybody.
+    #[error("The file cannot be read: its part {0} has too many elements, or too deep in one another. It is damaged, or made to stop what reads it.")]
+    TooDeep(String),
     /// The file read is not a Word document.
     #[error("The file is not a Word document: {0}")]
     NotWord(String),

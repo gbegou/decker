@@ -47,6 +47,9 @@ struct Row {
     header: bool,
 }
 
+/// How many columns a cell may take: what Word allows.
+const MOST_SPAN: usize = 63;
+
 impl Importer<'_> {
     /// A table of the body: a table, an equation or the panels of a figure.
     pub(super) fn table(&mut self, node: Node<'_, '_>) {
@@ -87,7 +90,9 @@ impl Importer<'_> {
     /// merge.
     fn cell(&mut self, node: Node<'_, '_>) -> Cell {
         let properties = child(node, "tcPr");
-        let span = value(properties, "gridSpan").and_then(|span| span.parse().ok()).unwrap_or(1usize).max(1);
+        let span = value(properties, "gridSpan")
+            .and_then(|span| span.parse().ok())
+            .map_or(1, |span: usize| span.clamp(1, MOST_SPAN));
         let merge = properties
             .and_then(|properties| child(properties, "vMerge"))
             .map(|merge| attr(merge, "val") == Some("restart"));
@@ -180,7 +185,7 @@ impl Importer<'_> {
     /// A table as it is: its cells' texts, header rows, merges, alignment and widths.
     fn plain_table(&mut self, rows: &[Row], grid: &[f64]) {
         let count = rows.iter().map(|row| row.cells.iter().map(|cell| cell.span).sum::<usize>()).max().unwrap_or(0);
-        let count = count.max(grid.len()).max(1);
+        let count = Table::width(rows.len(), count.max(grid.len()));
         let mut table = Table::new(rows.len(), count);
         // The merge each column is in, while it goes on down.
         let mut open: Vec<Option<usize>> = vec![None; count];
@@ -197,6 +202,7 @@ impl Importer<'_> {
         }
         table.merges.retain(|merge| merge.rows > 1 || merge.columns > 1);
         table.merges.sort_by_key(|merge| (merge.row, merge.column));
+        let mut table = table.settled();
         table.header_rows = rows.iter().take_while(|row| row.header).count();
         table.columns = columns(rows, grid, count, self.text_width);
         let revision = common_mark(rows);

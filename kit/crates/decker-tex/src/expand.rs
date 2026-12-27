@@ -19,7 +19,7 @@
 //! A macro may use itself: `\def\loop{\loop}` never ends in TeX either, and
 //! `\def\twice{\twice\twice}` doubles at each step. TeX would run until it runs out of
 //! memory; a word processor must not hang on a mistyped preamble. So the expansion counts
-//! how many macros it has replaced and how many tokens wait to be read, and when either
+//! how many macros it has replaced, how many tokens they gave and how many wait to be read, and when one
 //! goes over its [`Limits`] it reports [`ProblemKind::ExpansionLimit`] and stops
 //! expanding: what is left goes into the tree as it is.
 
@@ -36,6 +36,9 @@ pub struct Limits {
     pub expansions: usize,
     /// How many tokens may wait to be read at once (expansions growing without end).
     pub tokens: usize,
+    /// How many tokens the bodies of the macros may give in all, besides twenty for each token of the source:
+    /// what reads them after takes longer than the expansion.
+    pub given: usize,
     /// How deeply groups, environments and formulas may nest in the tree.
     pub nesting: usize,
 }
@@ -43,7 +46,7 @@ pub struct Limits {
 /// Limits that no real paper reaches.
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { expansions: 100_000, tokens: 1_000_000, nesting: 100 }
+        Limits { expansions: 100_000, tokens: 1_000_000, given: 200_000, nesting: 100 }
     }
 }
 
@@ -78,6 +81,7 @@ pub(crate) fn expand_keeping(
     // (`pop`) and putting an expansion back in front (`extend` of its reverse) are both
     // cheap operations at the end of the list.
     let pending: Vec<Token> = tokens.into_iter().rev().collect();
+    let most_given = limits.given.saturating_add(pending.len().saturating_mul(20));
     let mut expander = Expander {
         pending,
         output: Vec::new(),
@@ -88,6 +92,8 @@ pub(crate) fn expand_keeping(
         limits: *limits,
         problems,
         expansions: 0,
+        given: 0,
+        most_given,
         stopped: false,
     };
     expander.run();
@@ -114,6 +120,10 @@ pub(crate) struct Expander<'a> {
     pub(crate) problems: &'a mut Vec<Problem>,
     /// How many uses of macros were expanded.
     expansions: usize,
+    /// How many tokens the bodies of the macros gave.
+    given: usize,
+    /// How many they may give.
+    most_given: usize,
     /// Whether a limit was reached: macros are no longer expanded.
     stopped: bool,
 }
@@ -181,7 +191,10 @@ impl Expander<'_> {
             return true;
         }
         self.expansions += 1;
-        if self.expansions <= self.limits.expansions && self.pending.len() <= self.limits.tokens {
+        if self.expansions <= self.limits.expansions
+            && self.pending.len() <= self.limits.tokens
+            && self.given <= self.most_given
+        {
             return false;
         }
         self.stopped = true;
@@ -205,6 +218,7 @@ impl Expander<'_> {
         };
         let span = Span::new(call.span.start, end);
         let body = substitute(&definition.body, &arguments, span);
+        self.given += body.len();
         if definition.rescan {
             self.pending.extend(body.into_iter().rev());
         } else {
@@ -231,6 +245,7 @@ impl Expander<'_> {
         } else {
             substitute(&definition.end, &[], span)
         };
+        self.given += body.len();
         self.pending.extend(body.into_iter().rev());
         true
     }

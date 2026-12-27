@@ -252,7 +252,10 @@ impl Host {
     /// Makes a file of a shared document, with its history.
     fn join_into_file(&self, place: &str, path: &str, key: &Access) -> Reply {
         let joined = |folder: &Path| match decker_history::Versions::join(place, folder, key) {
-            Ok(_) => Ok(()),
+            Ok(_) => {
+                self.agreed(place);
+                Ok(())
+            }
             Err(decker_history::HistoryError::Access) => Err(Failure::NeedsKey),
             Err(error) => Err(Failure::Said(error.to_string())),
         };

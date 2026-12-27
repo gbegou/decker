@@ -22,11 +22,11 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
+use decker_disk::gits::{self, Taken};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::error::ContainerError;
-use crate::gits::{self, Taken};
 use crate::kind::{
     header, names_chapters, read_header, said_format, Kind, CHAPTERS_FORMAT, FIRST_FORMAT, FORMAT, HEADER_ENTRY,
 };
@@ -60,7 +60,7 @@ pub(crate) const DEEPEST: usize = 64;
 
 /// How many files and folders a file may name, a folder counted each time something is in it: a small file may name
 /// millions of empty ones. The history of a document has some three small files for each version.
-const MOST_NAMES: usize = if cfg!(test) { 20_000 } else { 2_000_000 };
+pub(crate) const MOST_NAMES: usize = if cfg!(test) { 20_000 } else { 2_000_000 };
 
 /// How many bytes a file of a size may unpack into (see [`MOST_TIMES`]).
 pub(crate) fn most_unpacked(size: u64) -> u64 {
@@ -358,7 +358,7 @@ pub(crate) fn unpack_at_most(file: &Path, folder: &Path, most: u64) -> Result<Ki
         }
         if taken == Taken::Settings {
             let mut settings = Vec::new();
-            let read = entry.by_ref().take(gits::LONGEST).read_to_end(&mut settings);
+            let read = entry.by_ref().take(gits::LONGEST_SETTINGS).read_to_end(&mut settings);
             read.map_err(|source| unpacking_failed(file, &target, source))?;
             let settings = gits::tidy(&String::from_utf8_lossy(&settings));
             std::fs::write(&target, settings).map_err(|source| ContainerError::io(&target, source))?;

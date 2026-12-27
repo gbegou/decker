@@ -240,12 +240,34 @@ pub fn export(
     from: &Path,
     to: &Path,
 ) -> Result<(Written, Vec<String>), ConvertError> {
-    export_for(document, notations, from, to, None)
+    export_for(document, notations, from, to, Asked::default())
 }
 
-/// As [`export`], for a person who writes the chapter kept in the file `chapter` of the document: all is
-/// written, and a line of `main.tex` says to print this chapter only, with the numbers it has in the
-/// whole.
+/// What is asked of an export besides the document.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Asked<'a> {
+    /// The file of the chapter the person writes: all is written, and a line of `main.tex` says to print
+    /// this chapter only, with the numbers it has in the whole.
+    pub chapter: Option<&'a str>,
+    /// Whether the drawings in LaTeX's own words (TikZ) that have no PDF are typeset with the LaTeX of this
+    /// computer. They may come from anybody: the person is to agree. The PDFs are put in the document too, whose
+    /// pages then show them.
+    pub typeset_drawings: bool,
+}
+
+/// The drawings in LaTeX's own words an export could typeset: those without a PDF, when this computer has a
+/// LaTeX. `from` is the folder of the document.
+pub fn drawings_to_typeset(document: &Document, from: &Path) -> Vec<String> {
+    let names = crate::files::companions(document);
+    let sources: Vec<String> = names.iter().filter_map(|name| crate::tikz::source_of(from, name)).collect();
+    if sources.is_empty() || !crate::tikz::has_latex() {
+        Vec::new()
+    } else {
+        sources
+    }
+}
+
+/// As [`export`], with what else is asked.
 ///
 /// # Errors
 ///
@@ -255,7 +277,7 @@ pub fn export_for(
     notations: Option<&NotationSet>,
     from: &Path,
     to: &Path,
-    chapter: Option<&str>,
+    asked: Asked<'_>,
 ) -> Result<(Written, Vec<String>), ConvertError> {
     let mut cleaner = Cleaner::new(&document.meta);
     let shown = crate::anonymous::document(document);
@@ -270,7 +292,7 @@ pub fn export_for(
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
     log::info!("writing a LaTeX project in {}", to.display());
     let mut files = Vec::new();
-    for (name, text) in written.in_files(chapter.and_then(|file| files::rank_of(document, file))) {
+    for (name, text) in written.in_files(asked.chapter.and_then(|file| files::rank_of(document, file))) {
         crate::files::write(to, &name, text.as_bytes())?;
         files.push(name);
     }
@@ -285,7 +307,7 @@ pub fn export_for(
         Some(Err(why)) => written.diagnostics.push(Diagnostic::error("latex.notations", Place::Document, why)),
         None => {}
     }
-    let typeset = typeset_drawings(document, from, to, &mut written.diagnostics)?;
+    let typeset = typeset_drawings(document, (from, to), asked.typeset_drawings, &mut written.diagnostics)?;
     let made = pictured.pictures.iter().map(|(name, _)| name).chain(&typeset.made).map(String::as_str).collect();
     copy_companions(
         document,
@@ -370,22 +392,29 @@ struct Typeset {
     said: Vec<String>,
 }
 
-/// Makes the PDFs that are missing of the drawings kept in LaTeX's own words, in the folder `to`.
+/// Makes the PDFs that are missing of the drawings kept in LaTeX's own words, if `agreed`, in the folder `to` and in that
+/// of the document, `from`: its pages then show them.
 fn typeset_drawings(
     document: &Document,
-    from: &Path,
-    to: &Path,
+    (from, to): (&Path, &Path),
+    agreed: bool,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<Typeset, ConvertError> {
     let mut done = Typeset { made: Vec::new(), said: Vec::new() };
     for name in crate::files::companions(document) {
         let Some(source) = crate::tikz::source_of(from, &name) else { continue };
-        let why = match crate::tikz::typeset(from, &source) {
+        let tried = if agreed { crate::tikz::typeset(from, &source) } else { Err(Refused::NotAgreed) };
+        let why = match tried {
             Ok(pdf) => {
+                // A folder that cannot be written keeps nothing from the export.
+                if let Err(error) = crate::files::write(from, &name, &pdf) {
+                    log::info!("{name} is not kept in the document: {error}");
+                }
                 crate::files::write(to, &name, &pdf)?;
                 done.made.push(name);
                 continue;
             }
+            Err(Refused::NotAgreed) => String::from("nobody agreed to run LaTeX on this document"),
             Err(Refused::NoLatex) => String::from("no LaTeX was found on this computer"),
             Err(Refused::Stopped(why)) => why,
         };
@@ -421,7 +450,7 @@ fn copy_companions(
             continue;
         }
         let ready = beside.files.iter().find(|(file, _)| *file == name).map(|(_, text)| text.clone().into_bytes());
-        match ready.map_or_else(|| std::fs::read(from.join(&name)), Ok) {
+        match ready.map_or_else(|| crate::files::own(from, &name), Ok) {
             Ok(content) => {
                 crate::files::write(to, &name, &cleaner.file(&name, content))?;
                 files.push(name);
@@ -447,7 +476,7 @@ fn class_files(from: &Path, to: &Path) -> Result<Vec<String>, ConvertError> {
         if name == MAIN_FILE || name.starts_with('.') || !entry.path().is_file() {
             continue;
         }
-        if let Ok(content) = std::fs::read(entry.path()) {
+        if let Ok(content) = crate::files::own(from, &format!("{CLASS_FOLDER}/{name}")) {
             crate::files::write(to, &name, &content)?;
             copied.push(name);
         }

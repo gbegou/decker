@@ -167,8 +167,8 @@ fn extension(kind: Kind) -> &'static str {
 
 /// One drawing typeset and written as a picture of a kind.
 fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, kind: Kind) -> Result<Vec<u8>, String> {
-    let file = from.join(drawing_file(source));
-    let text = std::fs::read_to_string(&file).map_err(|error| decker_disk::why(&file, &error))?;
+    let file = drawing_file(source);
+    let text = crate::files::own_text(from, &file).map_err(|error| decker_disk::why(&file, &error))?;
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let done = typeset_drawing(engine, &text, Some(from), source, &fonts)?;
     match kind {
@@ -182,7 +182,7 @@ fn picture_of(engine: &Engine, document: &Document, from: &Path, source: &str, k
 
 /// A picture file of the document's folder as a PDF of its size.
 fn as_pdf(engine: &Engine, from: &Path, source: &str, anonymous: bool) -> Result<Vec<u8>, String> {
-    let content = std::fs::read(from.join(source)).map_err(|error| decker_disk::why(source, &error))?;
+    let content = crate::files::own(from, source).map_err(|error| decker_disk::why(source, &error))?;
     picture_as_pdf(&typeset_picture(engine, &extension_of(source), content)?, anonymous)
 }
 

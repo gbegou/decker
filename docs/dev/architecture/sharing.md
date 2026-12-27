@@ -30,3 +30,17 @@ Two things are worth knowing before changing any of it:
 
 Talking to the shared place is done on the thread of the call, around questions put
 to the session: the session itself never waits for the network.
+
+## The address of the shared place
+
+It travels with the document, so it may be that of a stranger, or of a private folder of this computer. Nothing is sent or asked before
+the person has typed it or agreed to it (`Versions::is_agreed`): the Sharing box shows the address with a button "Use address"
+in the place of Send and Receive.
+
+| Address | Taken | Agreed to |
+|---|---|---|
+| `https://…` | yes | for good, on this computer: `shared_places` in the settings (not when it holds a password) |
+| a folder | yes | until decker is closed: a document could name later a folder that holds something else |
+| `http://localhost`, `http://127.0.0.1` | yes, for who runs a server of their own | until decker is closed |
+| `ssh://`, `user@host:path` | no: the libgit2 of decker is built without SSH, and never starts `ssh` | |
+| `http://`, `file://`, `git://`, `ext::…`, others | no | |

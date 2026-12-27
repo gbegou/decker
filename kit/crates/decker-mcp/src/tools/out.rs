@@ -244,19 +244,21 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
 
 /// The call that writes a format.
 fn call_of(format: Format, slides: bool, session: SessionId, path: String, choices: Box<PdfChoices>) -> Call {
+    // An assistant cannot have LaTeX run on what a document holds: what was not typeset is told.
+    let written = |format, path| Call::Export { session, format, path, drawings: None };
     match format {
         Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
         Format::PdfHandout => Call::SlidesExportPdf { session, path, of: SlidesPdf::Handout, choices },
         Format::PdfNotes => Call::SlidesExportPdf { session, path, of: SlidesPdf::Notes, choices },
-        Format::Png => Call::Export { session, format: ExportFormat::Png, path },
-        Format::Svg => Call::Export { session, format: ExportFormat::Svg, path },
+        Format::Png => written(ExportFormat::Png, path),
+        Format::Svg => written(ExportFormat::Svg, path),
         Format::Pdf => Call::ExportPdf { session, path, choices },
-        Format::Word => Call::Export { session, format: ExportFormat::Word, path },
-        Format::Powerpoint => Call::Export { session, format: ExportFormat::PowerPoint, path },
-        Format::Latex => Call::Export { session, format: ExportFormat::Latex, path },
-        Format::TypstProject => Call::Export { session, format: ExportFormat::TypstProject, path },
+        Format::Word => written(ExportFormat::Word, path),
+        Format::Powerpoint => written(ExportFormat::PowerPoint, path),
+        Format::Latex => written(ExportFormat::Latex, path),
+        Format::TypstProject => written(ExportFormat::TypstProject, path),
         Format::Layouts => Call::LayoutsSave { session, path },
-        Format::Pandoc => Call::Export { session, format: ExportFormat::Pandoc, path },
+        Format::Pandoc => written(ExportFormat::Pandoc, path),
     }
 }
 

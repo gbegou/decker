@@ -10,7 +10,7 @@ use decker_session::Request;
 
 use crate::exchange::{about_picture, export, export_pdf, outline, pdf_check, source_view};
 use crate::host::{Host, Question};
-use crate::messages::{Call, Now, Reply, SessionId};
+use crate::messages::{Call, DrawingsAsked, ExportFormat, Now, Reply, SessionId};
 use crate::versions;
 
 impl Host {
@@ -94,18 +94,47 @@ impl Host {
                 (session, Box::new(move |open| page(open).map_or_else(Reply::Failed, reply)))
             }
             Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
-            Call::Export { session, format, path } => {
+            Call::Export { session, format, path, drawings } => {
+                let drawings = self.drawings_agreed(session, drawings.unwrap_or_default());
                 // The file has the right numbers: so have the pages, or they would not agree.
                 self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
                 let chapter = self.chapter_of(session);
-                let written = move |open: &_| export(open, &engine, format, &path, chapter.as_deref());
-                (session, self.about_whole(session, false, written))
+                let written = move |open: &_| export(open, &engine, format, &path, chapter.as_deref(), drawings);
+                let reply = self.question(session, self.about_whole(session, false, written));
+                if format == ExportFormat::Latex && drawings == DrawingsAsked::Agreed {
+                    // The pages show the drawings made for the export.
+                    self.send(session, Request::Refresh);
+                }
+                return reply;
             }
             // The other calls are answered in `host.rs`.
             _ => return Reply::Failed("This call is not a question.".to_string()),
         };
         self.question(id, question)
+    }
+}
+
+impl Host {
+    /// Whether the drawings in LaTeX's own words of a session's document may be typeset, knowing what the person
+    /// agreed to before; what they agree to now is remembered.
+    fn drawings_agreed(&self, session: SessionId, asked: DrawingsAsked) -> DrawingsAsked {
+        if asked == DrawingsAsked::Leave {
+            return asked;
+        }
+        let folder = || self.ask_for(session, |open| open.folder().path().to_path_buf());
+        let Some(key) = self.file_of(session).or_else(folder) else { return asked };
+        let settings = self.macros.settings();
+        if asked == DrawingsAsked::Agreed {
+            if let Err(error) = settings.trust_drawings(&key) {
+                log::warn!("that the drawings may be typeset is not remembered: {error}");
+            }
+        }
+        if settings.drawings_trusted(&key) {
+            DrawingsAsked::Agreed
+        } else {
+            asked
+        }
     }
 }
 

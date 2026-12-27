@@ -116,11 +116,11 @@ fn grid(rows: Vec<Vec<Cell>>, header_rows: usize, caption: Text) -> Table {
             column += width;
         }
     }
-    let width = taken.iter().map(Vec::len).max().unwrap_or(0).max(1);
+    let width = Table::width(taken.len(), taken.iter().map(Vec::len).max().unwrap_or(0));
     let mut table = Table::new(taken.len(), width);
     table.header_rows = header_rows.min(taken.len());
     table.caption = caption;
-    for (row, column, cell) in placed {
+    for (row, column, cell) in placed.into_iter().filter(|(_, column, _)| *column < width) {
         // `align` of a column is that of the first cell found in it.
         if table.columns[column] == Column::default() {
             table.columns[column].align = cell.align;
@@ -131,5 +131,5 @@ fn grid(rows: Vec<Vec<Cell>>, header_rows: usize, caption: Text) -> Table {
         }
         table.rows[row][column] = cell.text;
     }
-    table
+    table.settled()
 }
