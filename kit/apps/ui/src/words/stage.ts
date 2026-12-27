@@ -141,6 +141,8 @@ export const stage = {
   "insertDateField.help": explain("Add the presentation date to the current slide's layout."),
   "insertFooterField": command("Footer"),
   "insertFooterField.help": explain("Add a footer with the presentation title to the current slide's layout."),
+  "shareRepeated": command("Automatic numbers and footers"),
+  "shareRepeated.help": explain("Move slide numbers and footers typed on every slide to the layout, so they follow when you move slides."),
   "slideShape.path": option("Path"),
   "bringForward": command("Bring forward"),
   "bringForward.help": help("Move the selected elements one step forward."),

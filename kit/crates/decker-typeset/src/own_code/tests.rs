@@ -16,6 +16,7 @@ fn what_decker_writes_and_plain_code_are_let_through() {
     let plain = [
         "#import \"decker.typ\"\n#show: decker.document.with(meta: (\"title\": [T]), first: 1501)\n= One",
         "Hello $x^2 + arrow.r.long + vec(1, 2) + #text(red)[a]$",
+        "$display(text(fill: #rgb(\"#c00000\"), a + b) = c)$",
         "#let depth = $h$\nThe $depth$ and #depth.",
         "#rect(width: 2cm, fill: blue.lighten(50%))[a]",
         "#counter(page).update(1200)#counter(figure.where(kind: table)).update(2)",

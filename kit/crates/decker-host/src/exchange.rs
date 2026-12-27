@@ -149,7 +149,7 @@ pub(crate) fn source_view(open: &decker_session::OpenDocument, engine: &Engine, 
 pub(crate) fn import(source: &str, path: &str) -> Reply {
     let format = decker_convert::SourceFormat::of(Path::new(source));
     if format.is_some_and(decker_convert::SourceFormat::is_presentation) {
-        return match decker_convert::import_presentation(Path::new(source), Path::new(path)) {
+        return match decker_convert::import_presentation(Path::new(source), Path::new(path), false) {
             Ok((_, problems)) => Reply::Imported(problems),
             Err(error) => Reply::Failed(error.to_string()),
         };

@@ -38,6 +38,9 @@ Look through the file before you send it. In particular:
   from [fonts.google.com](https://fonts.google.com/specimen/Fira+Sans), or set your theme to Arial before you
   export.
 - **Citations** and the bibliography become ordinary text, in your citation style.
+- **Formulas** are real PowerPoint formulas that you can edit there. Programs that can't read them, such as LibreOffice, show
+  a picture instead.
+- **Lines and arrows** that touch a box are attached to it, so they follow when you move the box.
 - **Videos** play if they're MP4. PowerPoint can't play WebM, so if there's an MP4 copy next to the WebM file
   (`media/tide.mp4` for `media/tide.webm`), decker uses that. Otherwise you get the poster frame, and **Problems** tells
   you what to do.

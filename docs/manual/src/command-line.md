@@ -118,6 +118,9 @@ decker import thesis.docx -o thesis.dkw
 decker import old-talk.pptx                   old-talk.dks
 ```
 
+If slide numbers and footers were typed on every slide of an old talk, add `--automatic-numbers`. decker then puts one of each
+in the layout, so they follow when you move slides.
+
 ## Your libraries
 
 ```text

@@ -72,6 +72,8 @@ pub enum Command {
     },
     /// [`Editor::add_field`]: the slide number, the date or a footer, on the layout.
     AddField(Field),
+    /// [`Editor::share_repeated`]: the numbers and footers typed on every slide become one box of the layout.
+    ShareRepeated,
     /// [`Editor::change_element`]: the whole content of an element, as a script gives it.
     /// Boxed (kept behind a pointer) because a content is large and would make every
     /// command as large.
@@ -218,6 +220,8 @@ pub enum Command {
     },
     /// [`Editor::set_reveal`]: the element selected comes part by part, or all at once.
     SetReveal(Option<Reveal>),
+    /// [`Editor::set_reveal_clicks`]: the paragraphs of the element selected each come at a click.
+    SetRevealClicks(Vec<u32>),
     /// [`Editor::add_slide`].
     AddSlide {
         /// The layout or theme it uses, by name; `None` for none.
@@ -354,6 +358,7 @@ impl Editor<'_> {
             Command::Ungroup => self.ungroup(selection),
             Command::InsertElement { what, rect } => self.insert_element(selection, what, rect),
             Command::AddField(field) => self.add_field(selection, &field),
+            Command::ShareRepeated => self.share_repeated(selection),
             // `*kind` takes the content out of its box.
             Command::ChangeElement(kind) => self.change_element(selection, *kind),
             Command::ChangeAttrs(attrs) => self.change_attrs(selection, attrs),
@@ -409,6 +414,7 @@ impl Editor<'_> {
             Command::PlaceAt { click, rects } => self.place_at(selection, click, &rects),
             Command::RotateAt { click, degrees } => self.rotate_at(selection, click, degrees),
             Command::SetReveal(reveal) => self.set_reveal(selection, reveal),
+            Command::SetRevealClicks(clicks) => self.set_reveal_clicks(selection, &clicks),
             other => self.run_slides(other, selection),
         }
     }

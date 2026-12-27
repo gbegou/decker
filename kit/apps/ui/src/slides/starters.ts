@@ -108,7 +108,7 @@ export function written(variable: string): string {
 
 /** A text box of one line, as the content of a new element: a variable put on a layout. */
 export function lineBox(words: string): ElementKind {
-  const paragraph: SlideParagraph = { text: textOf(words), align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null };
-  const body = { paragraphs: [paragraph], align: null, shrink: false };
+  const paragraph: SlideParagraph = { text: textOf(words), align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null, click: null };
+  const body = { paragraphs: [paragraph], align: null, shrink: false, no_wrap: false, not_bold: false };
   return { type: "Text", value: { placeholder: null, body, fill: null, stroke: null } };
 }

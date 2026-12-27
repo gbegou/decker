@@ -63,6 +63,7 @@ export const inspect = {
   "inspect.middle": option("Middle"),
   "inspect.bottom": option("Bottom"),
   "inspect.textBox": heading("Text box"),
+  "inspect.noWrap": label("No line wrap"),
   "inspect.shrink": label("Shrink to fit"),
   "inspect.spaceBefore": label("Space before (pt)"),
   "inspect.spaceAfter": label("Space after (pt)"),

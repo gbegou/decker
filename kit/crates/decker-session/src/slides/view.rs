@@ -110,7 +110,7 @@ impl SlideView {
         self.shown_alone.retain(|slide, revision| *revision > whole.state.revision && known.contains_key(slide));
         for slide in self.shown_alone.keys() {
             if let Some(newer) = self.reported.get(slide) {
-                reported.insert(*slide, *newer);
+                reported.insert(*slide, newer.clone());
             }
         }
         // A page the window lost since (its slide was deleted, then came back; a window opened)
@@ -157,7 +157,7 @@ impl SlideView {
         if self.reported.get(&slide).is_none_or(|before| before.drawing != drawing) {
             self.fresh.retain(|page| page.slide != slide);
             self.fresh.push(SlidePage { slide, page: PageView { index: rank, ..drawn } });
-            self.reported.insert(slide, Reported { page: 0, drawing });
+            self.reported.insert(slide, Reported { page: 0, drawing, words: None });
         }
         self.failed.extend(failed_in(&done, asked.presentation));
         self.shown_alone.insert(slide, asked.state.revision);

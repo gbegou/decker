@@ -39,8 +39,8 @@ is written, for the owner to send or not.
   (read as pictures: their outlines are not in the file), the words of a sideways section on upright pages (decker
   turns a block, not a section: its figures and tables are turned, and it is said). In EMF and WMF pictures: files with the newer calls only (EMF+), and Chinese and
   Japanese words of WMF, both said. In PowerPoint: pattern fills drawn as coarse checks, the texture of a theme's background (a picture in
-  two colors) and its capitals (`cap="all"`) missing; the line around a picture (that of a shape filled with one is read); the
-  other heads of a line than a triangle, and their sizes; connectors no longer hold to their shapes. To check in PowerPoint: the size of
+  two colors) and its capitals (`cap="all"`) missing; the
+  other heads of a line than a triangle, and their sizes; words of two sizes in one paragraph (one size is taken); the lines of decker are farther apart than those of PowerPoint (1.3 to 1.45 times the size of the letters, 1.15 to 1.22 there), so a long imported text goes a little lower. A connector holds to its shapes in the exported file, not in decker. To check in PowerPoint: the size of
   the circles of a gradient, which the Open XML text does not say (ours reach the farthest corner).
 - Papers with a drawing in TikZ: the pages of decker show it after the first export to LaTeX, which asks and makes its PDF. MNRAS prints no footnote of a title (said at the export).
 - Arabic: none of decker's fonts for reading has it (Hebrew is in Libertinus Serif). It is printed with a font of the computer,

@@ -390,8 +390,8 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     } else if (text !== "" && this.selection?.type === "Text") {
       this.run({ type: "Insert", value: textOf(text.replace(/\s*\n\s*/g, " ")) });
     } else if (text !== "") {
-      const paragraphs = text.split("\n").map((line) => ({ text: textOf(line), align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null }));
-      const body = { paragraphs, align: null, shrink: false };
+      const paragraphs = text.split("\n").map((line) => ({ text: textOf(line), align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null, click: null }));
+      const body = { paragraphs, align: null, shrink: false, no_wrap: false, not_bold: false };
       const kind = { type: "Text" as const, value: { placeholder: null, body, fill: null, stroke: null } };
       this.run({ type: "InsertElement", value: { what: { type: "Kind", value: kind }, rect: null } });
     }

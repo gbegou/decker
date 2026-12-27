@@ -200,6 +200,17 @@
   scale(factor * 100%, origin: top + left, reflow: true, block(width: size.width / factor, body))
 })
 
+// Text whose lines end only where the writer ended them. When the longest is wider than the box, all are set
+// in its width, and go past the box on the side they are not aligned to.
+#let unwrapped(place, body) = layout(size => {
+  let width = measure(body).width
+  if width <= size.width { return body }
+  // A little more, or the longest line would be cut by a rounding.
+  let width = width + 0.1pt
+  let share = if place == right { 1 } else if place == center { 0.5 } else { 0 }
+  move(dx: (size.width - width) * share, box(width: width, body))
+})
+
 // The width of the widest thing in a content that cannot be broken into lines: a drawing, a table.
 // Words count for nothing, through what only holds them (a paragraph, an alignment, set rules).
 #let widest(it) = {
@@ -251,7 +262,8 @@
 // the number before it (`mark`, `none` for the usual sign of the level; `numbered` for a number),
 // and the size, font and color it sets for itself (`none` for those of the box). `lines` is how far
 // its lines are from one another, 1 for the usual distance; `above` and `below` the space to the
-// paragraphs around it besides that between two lines, `none` for the usual one.
+// paragraphs around it besides that between two lines, `none` for the usual one. `displayed` is for a
+// paragraph that is one large formula.
 #let paragraph(
   align: left,
   bullet: none,
@@ -264,8 +276,14 @@
   lines: none,
   above: none,
   below: none,
+  displayed: false,
   body,
 ) = {
+  // A formula on a line of its own has the room it needs; in a line of words, Typst lets a tall one go over
+  // the lines around it.
+  show math.equation.where(block: false): it => if displayed { math.equation(block: true, it.body) } else { it }
+  show math.equation.where(block: true): set std.align(align) if displayed
+  show math.equation.where(block: true): set block(spacing: 0.6em)
   // All the letters of a line from the right are said to be as high: those of Arabic are higher than the sign of
   // a list, which would stand above its line.
   set text(dir: std.rtl, top-edge: right-top-edge) if rtl
@@ -297,13 +315,15 @@
 
 // A box of text. `paragraphs` are contents (see `paragraph`); `vertical` is where they sit
 // (`top`, `horizon`, `bottom`); `size`, `font`, `color` and `bold` are what the
-// placeholder and the theme give the text.
+// placeholder and the theme give the text. `past` is for a text whose lines do not go on under
+// themselves: where its first line is aligned.
 #let text-box(
   paragraphs,
   fill: none,
   stroke: none,
   vertical: top,
   shrink: false,
+  past: none,
   size: text-size,
   font: none,
   color: black,
@@ -313,6 +333,7 @@
   let heavy = if font != none and is-fira(font) { "semibold" } else { "bold" }
   set text(size: size, fill: color, weight: if bold { heavy } else { "regular" })
   let body = in-font(font, paragraphs.join(parbreak()))
+  let body = if past == none { body } else { unwrapped(past, body) }
   align(vertical, if shrink { shrunk(body) } else { body })
 })
 

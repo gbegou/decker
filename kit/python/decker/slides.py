@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import copy
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -263,18 +264,28 @@ class Element:
         once. Read only: use :meth:`reveal` to change it."""
         return copy.deepcopy(self._data()["attrs"]["reveal"])  # type: ignore[no-any-return]
 
-    def reveal(self, by: str | None, start: int = 1, steps: int | None = None) -> None:
+    def reveal(
+        self, by: str | None, start: int = 1, steps: int | None = None, clicks: Sequence[int] | None = None
+    ) -> None:
         """Shows the element part by part, one part per click, starting at click ``start``. With 0, the first part is
         there from the beginning.
 
         Text appears by ``"paragraphs"``, tables by ``"rows"`` or ``"columns"``, and Typst figures by ``"steps"``.
         For those, say how many ``steps`` there are; the Typst code finds the current one in the variable
-        ``step``. ``None`` shows everything at once again."""
+        ``step``. ``None`` shows everything at once again.
+
+        With ``clicks``, you choose the click for each paragraph: ``clicks=[0, 1, 1, 3]`` shows the first one with
+        the slide, the next two together, and the last one two clicks later."""
+        if clicks is not None and by != "paragraphs":
+            raise ValueError("Only paragraphs can have clicks of their own.")
         if by is None:
             self._act({"type": "SetReveal", "value": None})
             return
         made = _builds.reveal(by, start, steps, self.kind)
-        self._act({"type": "SetReveal", "value": made})
+        with self._presentation.step("Reveal"):
+            self._act({"type": "SetReveal", "value": made})
+            if clicks is not None:
+                self._act({"type": "SetRevealClicks", "value": list(clicks)})
 
     def _own_color(self, fill: bool) -> str | dict[str, int]:
         """The color an element has of itself (the theme's, for one that has none)."""

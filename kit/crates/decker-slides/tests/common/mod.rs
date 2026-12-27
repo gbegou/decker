@@ -90,17 +90,19 @@ pub fn body() -> impl Strategy<Value = TextBody> {
         proptest::option::of(letters()),
         numbers,
         start,
+        proptest::option::of(0u32..4),
     )
-        .prop_map(|(text, align, bullet, size, numbers, start)| {
+        .prop_map(|(text, align, bullet, size, numbers, start, click)| {
             let paragraph = Paragraph { text, align, bullet, size, ..Paragraph::default() };
             // A spacing goes with a size, whatever it is.
             let (space_before, line_spacing) = (size, size.map(|size| (size / 100.0).max(0.5)));
-            Paragraph { numbers, start, space_before, space_after: space_before, line_spacing, ..paragraph }
+            Paragraph { numbers, start, click, space_before, space_after: space_before, line_spacing, ..paragraph }
         });
     let vertical = prop_oneof![Just(VerticalAlign::Top), Just(VerticalAlign::Middle), Just(VerticalAlign::Bottom)];
     let vertical = proptest::option::of(vertical);
-    (proptest::collection::vec(paragraph, 0..3), vertical, any::<bool>())
-        .prop_map(|(paragraphs, align, shrink)| TextBody { paragraphs, align, shrink })
+    (proptest::collection::vec(paragraph, 0..3), vertical, any::<[bool; 3]>()).prop_map(
+        |(paragraphs, align, [shrink, no_wrap, not_bold])| TextBody { paragraphs, align, shrink, no_wrap, not_bold },
+    )
 }
 
 /// A table of up to three rows and columns.

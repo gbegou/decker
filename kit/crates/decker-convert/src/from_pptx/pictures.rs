@@ -18,6 +18,7 @@ use roxmltree::Node;
 
 use super::pen::Piece;
 use super::presets;
+use super::recolored;
 use super::shapes::{custom_pieces, frame, identity, joined, Read, Space};
 use super::tiled;
 use super::xml::{child, descendant, number, relation, A, P};
@@ -64,8 +65,8 @@ impl Reader<'_> {
         attrs.rotation = orientation.rotation;
         // A Typst element, as decker's own export writes it: its source is the description.
         if super::shapes::title(node) == TYPST_TITLE && !description.is_empty() {
-            let margin = space.unit.0.recip() * f64::from(EMU_PER_POINT) * DRAWN_MARGIN;
-            let down = space.unit.1.recip() * f64::from(EMU_PER_POINT) * DRAWN_MARGIN;
+            let margin = space.unit.0.recip() * f64::from(EMU_PER_POINT) * f64::from(DRAWN_MARGIN);
+            let down = space.unit.1.recip() * f64::from(EMU_PER_POINT) * f64::from(DRAWN_MARGIN);
             let (width, height) = (rect.width - 2.0 * margin, rect.height - 2.0 * down);
             attrs.rect = Rect::new(rect.x + margin, rect.y + down, width.max(0.0), height.max(0.0));
             return Some(Read { id, attrs, kind: ElementKind::Typst(TypstBox { source: description }) });
@@ -81,6 +82,7 @@ impl Reader<'_> {
             return None;
         };
         let (source, crop) = self.image(fill, &part, (rect.width, rect.height))?;
+        let source = blip.and_then(|blip| self.recolored(sheet, blip, &part)).unwrap_or(source);
         if let Some(film) = self.film(sheet, node) {
             let video = Video { source: film, poster: Some(source), play: Play::OnClick, ..Video::default() };
             return Some(Read { id, attrs, kind: ElementKind::Video(video) });
@@ -122,16 +124,37 @@ impl Reader<'_> {
         Some((source, fill.and_then(|fill| child(fill, A, "srcRect")).and_then(|cut| crop(cut, natural))))
     }
 
-    /// The file of a picture repeated over a frame, made of that of the picture; `None` when it cannot be.
-    fn repeated(&mut self, tile: Node<'_, '_>, part: &str, frame: (f64, f64)) -> Option<String> {
-        let made = tiled::svg(tile, self.package.bytes(part)?, frame)?;
-        // Two shapes of one size share it.
-        if let Some(same) = self.files.iter().find(|file| file.content == made.as_bytes()) {
-            return Some(same.name.clone());
+    /// The file of a picture in the colors its slide gives it; `None` when it keeps its own.
+    fn recolored(&mut self, sheet: &Sheet, blip: Node<'_, '_>, part: &str) -> Option<String> {
+        let made =
+            recolored::ends(blip, &sheet.scheme).and_then(|ends| recolored::svg(self.package.bytes(part)?, ends));
+        if made.is_none() && (recolored::is_changed_otherwise(blip) || recolored::ends(blip, &sheet.scheme).is_some()) {
+            let message = "PowerPoint changes the colors of this picture. decker shows those of its file: if they are \
+                           not right, change the picture in another program and add it again.";
+            self.warn(&sheet.place, "pptx.recolor", message);
+        }
+        let made = made?;
+        // Pixels, which every program shows in these colors: LibreOffice leaves the filters of an SVG out.
+        match crate::painted::painted(&mut None, "svg", made.clone().into_bytes()) {
+            Ok(png) => Some(self.made_of(part, "recolored.png", png)),
+            Err(_) => Some(self.made_of(part, "recolored.svg", made.into_bytes())),
+        }
+    }
+
+    /// The name of a file made of another part; `ending` tells how. Two pictures that come to the same share it.
+    fn made_of(&mut self, part: &str, ending: &str, made: Vec<u8>) -> String {
+        if let Some(same) = self.files.iter().find(|file| file.content == made) {
+            return same.name.clone();
         }
         let file = part.rsplit('/').next().unwrap_or(part);
         let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
-        Some(self.put(&format!("{stem}-repeated.svg"), made.into_bytes()))
+        self.put(&format!("{stem}-{ending}"), made)
+    }
+
+    /// The file of a picture repeated over a frame, made of that of the picture; `None` when it cannot be.
+    fn repeated(&mut self, tile: Node<'_, '_>, part: &str, frame: (f64, f64)) -> Option<String> {
+        let made = tiled::svg(tile, self.package.bytes(part)?, frame)?;
+        Some(self.made_of(part, "repeated.svg", made.into_bytes()))
     }
 
     /// The shape a picture is cut to, from its geometry: its rectangle, an ellipse, a rectangle with rounded corners

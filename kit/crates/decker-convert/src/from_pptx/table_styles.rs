@@ -14,6 +14,7 @@ use decker_slides::Stroke;
 use decker_text::Paint;
 use roxmltree::Node;
 
+use super::shapes::dash;
 use super::xml::{child, number, on, points, A};
 use super::Sheet;
 
@@ -224,7 +225,7 @@ fn inside(borders: Node<'_, '_>, sheet: &Sheet) -> Option<Stroke> {
         let side = child(borders, A, name)?;
         if let Some(line) = child(side, A, "ln") {
             let color = sheet.scheme.softened(child(line, A, "solidFill")?)?;
-            return Some(Stroke::new(color, number(line, "w").map_or(0.75, points)));
+            return Some(Stroke { dash: dash(line), ..Stroke::new(color, number(line, "w").map_or(0.75, points)) });
         }
         let reference = child(side, A, "lnRef").filter(|line| number(*line, "idx").unwrap_or(0.0) > 0.0)?;
         Some(Stroke::new(sheet.scheme.softened(reference)?, 0.75))

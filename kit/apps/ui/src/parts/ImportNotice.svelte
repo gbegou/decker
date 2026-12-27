@@ -14,12 +14,20 @@
     imported: Diagnostic[];
     /** What is said of the file now that it is open: its fonts that are missing are part of the news. */
     now: Diagnostic[];
+    /** What the window can do about something the import said (its code), once: a command with its words. */
+    offer?: { code: string; label: string; run: () => void };
     /** Called when the person has read it. */
     onclose: () => void;
   }
-  let { imported, now, onclose }: Props = $props();
+  let { imported, now, offer, onclose }: Props = $props();
 
-  const lines = $derived(counted([...imported, ...now.filter((one) => one.code === "typeset.font-missing")].map((one) => one.message)));
+  /** Whether the person has taken the offer. */
+  let taken = $state(false);
+
+  const said = $derived(imported.map((one) => one.message));
+  /** The fonts the import did not speak of already. */
+  const fonts = $derived(now.filter((one) => one.code === "typeset.font-missing").map((one) => one.message));
+  const lines = $derived(counted([...said, ...fonts.filter((one) => !said.includes(one))]));
 </script>
 
 <div class="toast import" role="status">
@@ -31,6 +39,9 @@
         <li>{times === 1 ? text : say("import.times", { what: text, count: times })}</li>
       {/each}
     </ul>
+  {/if}
+  {#if offer && !taken && imported.some((one) => one.code === offer.code)}
+    <button type="button" data-offer onclick={() => { taken = true; offer.run(); }}>{offer.label}</button>
   {/if}
   <button type="button" onclick={onclose}>{say("news.close")}</button>
 </div>

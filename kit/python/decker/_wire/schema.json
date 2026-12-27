@@ -19874,6 +19874,18 @@
         {
           "properties": {
             "type": {
+              "const": "ShareRepeated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "ChangeElement",
               "type": "string"
             },
@@ -20625,6 +20637,27 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetRevealClicks",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -21587,6 +21620,15 @@
         "bullet": {
           "format": "uint8",
           "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "click": {
+          "default": null,
+          "format": "uint32",
           "minimum": 0,
           "type": [
             "integer",
@@ -22972,6 +23014,12 @@
             }
           ]
         },
+        "no_wrap": {
+          "type": "boolean"
+        },
+        "not_bold": {
+          "type": "boolean"
+        },
         "paragraphs": {
           "items": {
             "$ref": "#/$defs/SlideParagraph"
@@ -22984,7 +23032,9 @@
       },
       "required": [
         "paragraphs",
-        "shrink"
+        "shrink",
+        "no_wrap",
+        "not_bold"
       ],
       "type": "object"
     },

@@ -185,6 +185,27 @@ fn a_list_that_comes_paragraph_by_paragraph_comes_back_so() {
 }
 
 #[test]
+fn paragraphs_that_come_together_or_with_the_slide_come_back_so() {
+    let mut presentation = Presentation::new();
+    let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+    let mut body = decker_slides::TextBody::plain(&["Title", "Two", "Three", "", "Five"]);
+    for (paragraph, click) in body.paragraphs.iter_mut().zip([None, None, Some(1), Some(1), None]) {
+        paragraph.click = click;
+    }
+    let attrs = ElementAttrs {
+        rect: Rect::new(10.0, 10.0, 400.0, 200.0),
+        reveal: Some(decker_slides::Reveal { by: decker_slides::RevealBy::Paragraphs, from: 0 }),
+        ..ElementAttrs::default()
+    };
+    let list = decker_slides::TextBox { body, ..decker_slides::TextBox::default() };
+    presentation.push_element(&slide, attrs, ElementKind::Text(list));
+    let imported = round_trip(&presentation, std::path::Path::new("."));
+    assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
+    let found = &imported.presentation.slides()[0].elements[0];
+    assert_eq!(found.reveal_clicks(), [0, 1, 1, 1, 2]);
+}
+
+#[test]
 fn typst_elements_and_formulas_come_back() {
     let mut presentation = Presentation::new();
     let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
@@ -243,11 +264,11 @@ fn import_writes_the_presentation_and_its_pictures() {
     let file = place.path().join("talk.pptx");
     crate::pptx::export(&presentation, None, place.path(), &file).expect("exported");
     let to = place.path().join("imported");
-    let imported = super::import(&file, &to).expect("imported");
+    let imported = super::import(&file, &to, false).expect("imported");
     let text = std::fs::read_to_string(to.join("presentation.toml")).expect("written");
     let again = decker_slides::format::read(&text, &std::collections::BTreeSet::new()).expect("read");
     assert_eq!(again.renumbered(), imported.presentation.renumbered());
-    assert!(to.join("media/image1.png").exists());
+    assert!(std::fs::read_dir(to.join("media")).expect("a folder").count() > 0);
 }
 
 #[test]

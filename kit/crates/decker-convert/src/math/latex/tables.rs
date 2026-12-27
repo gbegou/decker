@@ -133,6 +133,7 @@ pub(super) const FUNCTIONS: &[&str] = &[
     "scr",
     "serif",
     "display",
+    "text",
     "inline",
     "script",
     "sscript",

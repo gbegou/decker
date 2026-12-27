@@ -33,7 +33,7 @@ fn word(properties: &str) -> String {
 }
 
 /// What the only element of the slide is, read, and what it is once written and read again.
-fn both_ways(shapes: &str) -> [ElementKind; 2] {
+pub(super) fn both_ways(shapes: &str) -> [ElementKind; 2] {
     let imported = with_shapes(shapes);
     let of_shapes = imported.diagnostics.iter().filter(|told| told.code != "pptx.transition");
     assert_eq!(of_shapes.count(), 0, "{:?}", imported.diagnostics);
@@ -160,4 +160,61 @@ fn a_picture_repeated_to_fill_a_shape_is_one_picture_of_its_copies() {
     assert!(text.contains("viewBox=\"0 0 200 100\"") && text.contains("matrix(-1 0 0 1 "), "{text}");
     let drawn = decker_typeset::typeset_picture(&decker_typeset::Engine::new(), "svg", made.content.clone());
     assert_eq!(drawn.map(|_| ()), Ok(()));
+}
+
+#[test]
+fn a_picture_with_a_line_around_it_keeps_the_line() {
+    let frame = "<a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"1270000\"/></a:xfrm>";
+    let picture = |line: &str| {
+        let fill = PICTURE.replace("a:blipFill", "p:blipFill");
+        format!(
+            "<p:pic><p:nvPicPr><p:cNvPr id=\"5\" name=\"Picture 4\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>{fill}\
+             <p:spPr>{frame}{}{line}</p:spPr></p:pic>",
+            preset("rect")
+        )
+    };
+    let [ElementKind::Group(group), _] = both_ways(&picture(LINE)) else { panic!("a group") };
+    let [below, over] = group.elements.as_slice() else { panic!("two elements: {group:?}") };
+    assert!(matches!(below.kind, ElementKind::Picture(_)));
+    assert!(shape_of(&over.kind).fill.is_none() && shape_of(&over.kind).stroke.is_some());
+    assert!(both_ways(&picture("")).iter().all(|kind| matches!(kind, ElementKind::Picture(_))));
+}
+
+#[test]
+fn a_group_without_a_size_has_that_of_what_is_in_it() {
+    let inside = shape("", &preset("rect"), LINE, "");
+    let group = format!(
+        "<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"9\" name=\"Group 8\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>\
+         <a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/>\
+         <a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>{inside}</p:grpSp>"
+    );
+    for kind in both_ways(&group) {
+        let ElementKind::Group(group) = &kind else { panic!("a group: {kind:?}") };
+        assert_eq!(group.elements[0].attrs.rect, Rect::new(0.0, 0.0, 1.0, 1.0));
+    }
+}
+
+#[test]
+fn a_teardrop_is_drawn_with_its_point() {
+    let [read, _] = both_ways(&shape("", &preset("teardrop"), LINE, ""));
+    let points = places(&shape_of(&read).path);
+    assert!(points.contains(&(1.0, 0.0)) && points.contains(&(0.0, 0.5)) && points.contains(&(0.5, 1.0)), "{points:?}");
+}
+
+#[test]
+fn a_broken_line_stays_broken() {
+    use decker_slides::Dash;
+    for (named, dash) in [
+        ("solid", Dash::Solid),
+        ("sysDash", Dash::Dashed),
+        ("lgDash", Dash::Dashed),
+        ("sysDot", Dash::Dotted),
+        ("lgDashDotDot", Dash::DashDotted),
+        ("dashDot", Dash::DashDotted),
+    ] {
+        let line = LINE.replace("</a:ln>", &format!("<a:prstDash val=\"{named}\"/></a:ln>"));
+        for kind in both_ways(&shape("", &preset("rect"), &line, "")) {
+            assert_eq!(shape_of(&kind).stroke.map(|stroke| stroke.dash), Some(dash), "{named}");
+        }
+    }
 }

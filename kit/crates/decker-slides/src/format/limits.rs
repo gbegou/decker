@@ -102,7 +102,8 @@ impl Limits {
         let Some([x, y, width, height]) = *rect else { return };
         if [x, y, width, height].iter().any(|side| !(-FAR..=FAR).contains(side)) {
             let [x, y, width, height] = [x, y, width, height].map(short);
-            let fault = format!("The {what} is [{x}, {y}, {width}, {height}]: these are not places on a slide.");
+            let fault =
+                format!("The {what} is [{x}, {y}, {width}, {height}]: its numbers are far too large for a slide.");
             self.say(fault, "It is left out.".into());
             *rect = None;
         } else if width < 0.0 || height < 0.0 {
@@ -201,6 +202,9 @@ impl Limits {
             self.optional(&mut paragraph.space_before, SPACE, "space before a paragraph");
             self.optional(&mut paragraph.space_after, SPACE, "space after a paragraph");
             self.optional(&mut paragraph.line_spacing, LINES, "line spacing of a paragraph");
+            if let Some(click) = &mut paragraph.click {
+                self.click(click, "click of a paragraph");
+            }
         }
         self.path(&mut record.path);
         record.steps.iter_mut().for_each(|step| self.step(step));

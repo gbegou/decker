@@ -8,7 +8,7 @@ mod common;
 use std::collections::BTreeSet;
 
 use decker_slides::format::{read, write};
-use decker_slides::{Element, Presentation, Rect};
+use decker_slides::{Element, ElementKind, Presentation, Rect};
 use proptest::prelude::*;
 use toml::Value;
 
@@ -43,6 +43,9 @@ fn check(element: &Element) {
     for step in &attrs.steps {
         assert!(step.at <= 1000 && step.duration.is_finite() && step.duration >= 0.0, "{step:?}");
         assert!(step.changes.rect.as_ref().is_none_or(is_sound), "{step:?}");
+    }
+    if let ElementKind::Text(text) = &element.kind {
+        assert!(text.body.paragraphs.iter().all(|paragraph| paragraph.click.is_none_or(|click| click <= 1000)));
     }
     element.kind.children().iter().for_each(check);
 }

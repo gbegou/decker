@@ -19,6 +19,7 @@
 //! programs that know Office 2010's extensions read: a shape that has one is written a
 //! second time with the formulas as their source, for the others (see `elements.rs`).
 
+use decker_doc::Align;
 use decker_slides::{Paragraph, TextBody, VerticalAlign};
 use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Paint, Script, Text};
 
@@ -62,8 +63,10 @@ impl Writer<'_> {
             VerticalAlign::Bottom => "b",
         };
         let fit = if body.shrink { "<a:normAutofit/>" } else { "" };
+        let wrap = if body.no_wrap { "none" } else { "square" };
+        self.not_bold = body.not_bold;
         let mut out =
-            format!("<{tag}><a:bodyPr wrap=\"square\" rtlCol=\"0\" anchor=\"{anchor}\">{fit}</a:bodyPr><a:lstStyle/>");
+            format!("<{tag}><a:bodyPr wrap=\"{wrap}\" rtlCol=\"0\" anchor=\"{anchor}\">{fit}</a:bodyPr><a:lstStyle/>");
         let numbers = automatic_numbers(body);
         for (paragraph, numbers) in body.paragraphs.iter().zip(numbers) {
             out.push_str(&self.paragraph(part, paragraph, numbers));
@@ -72,6 +75,7 @@ impl Writer<'_> {
         if body.paragraphs.is_empty() {
             out.push_str("<a:p><a:endParaRPr lang=\"en-US\"/></a:p>");
         }
+        self.not_bold = false;
         out.push_str(&format!("</{tag}>"));
         out
     }
@@ -79,7 +83,9 @@ impl Writer<'_> {
     /// One paragraph, numbered as `numbers` says (see [`automatic_numbers`]).
     pub(super) fn paragraph(&mut self, part: &mut Part, paragraph: &Paragraph, numbers: Option<String>) -> String {
         let defaults = RunDefaults { size: paragraph.size, font: paragraph.font.clone(), ..RunDefaults::default() };
+        self.alone = displayed_alone(paragraph);
         let runs = self.runs(part, &paragraph.text, &defaults);
+        self.alone = None;
         let end = format!("<a:endParaRPr{}/>", self.size_attributes(&CharStyle::default(), &defaults));
         let mark = |level| part.list.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
         let rtl = direction(paragraph);
@@ -202,6 +208,7 @@ impl Writer<'_> {
         let mut attributes = self.size_attributes(style, defaults);
         let switches = [
             (style.bold || defaults.bold, " b=\"1\""),
+            (self.not_bold && !style.bold && !defaults.bold, " b=\"0\""),
             (style.italic, " i=\"1\""),
             (style.underline, " u=\"sng\""),
             (style.strike, " strike=\"sngStrike\""),
@@ -253,7 +260,14 @@ impl Writer<'_> {
             Ok(omml) => {
                 self.wrote_math = true;
                 let properties = self.properties(part, &CharStyle { italic: true, ..CharStyle::default() }, defaults);
-                format!("<a14:m><m:oMath>{}</m:oMath></a14:m>", with_run_properties(&omml, &properties))
+                let math = format!("<m:oMath>{}</m:oMath>", with_run_properties(&omml, &properties));
+                match &self.alone {
+                    Some(place) => {
+                        let place = format!("<m:oMathParaPr><m:jc m:val=\"{place}\"/></m:oMathParaPr>");
+                        format!("<a14:m><m:oMathPara>{place}{math}</m:oMathPara></a14:m>")
+                    }
+                    None => format!("<a14:m>{math}</a14:m>"),
+                }
             }
             Err(why) => {
                 let place = part.place.clone();
@@ -323,10 +337,45 @@ pub(super) fn with_run_properties(omml: &str, properties: &str) -> String {
                 rest = after;
             }
         }
-        out.push_str(properties);
+        // The color a part of the formula has is written as Word's: it goes before the one of the whole.
+        let own = rest.strip_prefix("<w:rPr>").and_then(|own| own.split_once("</w:rPr>"));
+        match own {
+            Some((own, after)) => {
+                let color = own.split_once("<w:color w:val=\"").and_then(|(_, color)| color.split('"').next());
+                out.push_str(&recolored(properties, color.unwrap_or_default()));
+                rest = after;
+            }
+            None => out.push_str(properties),
+        }
     }
     out.push_str(rest);
     out
+}
+
+/// The properties of a run (`a:rPr`) in another color.
+fn recolored(properties: &str, color: &str) -> String {
+    let fill = format!("<a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill>");
+    if let Some((before, rest)) = properties.split_once("<a:solidFill>") {
+        let after = rest.split_once("</a:solidFill>").map_or("", |(_, after)| after);
+        return format!("{before}{fill}{after}");
+    }
+    match properties.split_once('>') {
+        Some((tag, _)) if tag.ends_with('/') => format!("{}>{fill}</a:rPr>", tag.trim_end_matches('/')),
+        Some((tag, rest)) => format!("{tag}>{fill}{rest}"),
+        None => properties.to_string(),
+    }
+}
+
+/// Where the only thing of a paragraph stands when it is a formula set as a displayed one: PowerPoint has a
+/// paragraph of its own for it (`m:oMathPara`), with its own alignment.
+fn displayed_alone(paragraph: &Paragraph) -> Option<&'static str> {
+    let [only] = paragraph.text.inlines() else { return None };
+    let InlineKind::Math(math) = &only.kind else { return None };
+    crate::math::looks::is_displayed(&math.source).then_some(match paragraph.align {
+        Some(Align::Left) | None => "left",
+        Some(Align::Right) => "right",
+        _ => "centerGroup",
+    })
 }
 
 /// A text cut at its line breaks: one text a line, as the paragraphs of speaker notes.
@@ -353,6 +402,20 @@ mod tests {
             with_run_properties(omml, "<a:rPr/>"),
             "<m:r><a:rPr/><m:t>x</m:t></m:r><m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr><a:rPr/><m:t>2</m:t></m:r>"
         );
+    }
+
+    #[test]
+    fn a_part_of_a_formula_keeps_its_color() {
+        let own = "<w:rPr><w:color w:val=\"C00000\"/></w:rPr>";
+        let omml = format!("<m:r>{own}<m:t>x</m:t></m:r>");
+        let red = "<a:solidFill><a:srgbClr val=\"C00000\"/></a:solidFill>";
+        for (properties, expected) in [
+            ("<a:rPr i=\"1\"/>", format!("<a:rPr i=\"1\">{red}</a:rPr>")),
+            ("<a:rPr><a:latin/></a:rPr>", format!("<a:rPr>{red}<a:latin/></a:rPr>")),
+            ("<a:rPr><a:solidFill>b</a:solidFill><a:latin/></a:rPr>", format!("<a:rPr>{red}<a:latin/></a:rPr>")),
+        ] {
+            assert_eq!(with_run_properties(&omml, properties), format!("<m:r>{expected}<m:t>x</m:t></m:r>"));
+        }
     }
 
     #[test]

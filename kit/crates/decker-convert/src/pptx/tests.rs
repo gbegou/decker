@@ -203,7 +203,7 @@ fn third_slide(presentation: &mut Presentation) {
         body: TextBody {
             paragraphs: vec![Paragraph { align: Some(Align::Center), ..Paragraph::plain("Crest") }],
             align: Some(VerticalAlign::Middle),
-            shrink: false,
+            ..TextBody::default()
         },
         // Where PowerPoint puts the words of any ellipse.
         area: Some(Rect::new(0.14645, 0.14645, 1.0 - 0.29289, 1.0 - 0.29289)),
@@ -315,8 +315,8 @@ fn an_svg_goes_with_a_png_of_it() {
     presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
     let written = write(&presentation, None, place.path()).expect("written");
     let parts = parts(&written.bytes);
-    assert!(parts["ppt/media/image2.png"].starts_with(b"\x89PNG"), "{:?}", parts.keys());
-    assert_eq!(parts["ppt/media/image2.svg"], drawing.as_bytes());
+    let svg = parts.iter().find(|(_, content)| *content == drawing.as_bytes()).expect("the drawing").0;
+    assert!(parts[&svg.replace(".svg", ".png")].starts_with(b"\x89PNG"), "{:?}", parts.keys());
     let slide = part(&parts, "ppt/slides/slide3.xml");
     assert!(slide.contains(":svgBlip"), "{slide}");
     assert!(part(&parts, "[Content_Types].xml").contains("image/svg+xml"));

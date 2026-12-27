@@ -16,7 +16,7 @@
 use decker_doc::Align;
 use decker_layout::Pattern;
 use decker_slides::{ElementId, Paragraph, Part, PlaceholderStyle, TextBody, TextBox, VerticalAlign};
-use decker_text::Paint;
+use decker_text::{InlineKind, Paint};
 
 use super::elements::Shown;
 use super::page::{font_value, Scene};
@@ -153,7 +153,18 @@ impl Writer<'_> {
             .arg(paragraphs)
             .named("vertical", vertical_value(vertical))
             .named("shrink", body.shrink)
-            .named("bold", text_style.bold);
+            .named("bold", text_style.bold && !body.not_bold);
+        if body.no_wrap {
+            // Which way the lines go past the box: where the first of them stands.
+            let first = body.paragraphs.first();
+            let place = first.and_then(|first| first.align).or(text_style.align).unwrap_or_default();
+            let place = if place == Align::Left && first.is_some_and(decker_slides::Paragraph::is_rtl) {
+                Align::Right
+            } else {
+                place
+            };
+            call = call.named("past", align_value(place));
+        }
         if let Some(size) = text_style.size {
             call = call.named("size", Value::Pt(size));
         }
@@ -176,6 +187,14 @@ fn gaps(paragraphs: &[Paragraph], placeholder: &PlaceholderStyle) -> Vec<Option<
         after.or(before).map(|_| after.unwrap_or(0.0) + before.unwrap_or(0.0))
     };
     paragraphs.windows(2).map(between).collect()
+}
+
+/// Whether a paragraph is one formula set as a displayed one (`display(sum_i x_i)`, in a color or not).
+fn is_displayed(paragraph: &decker_slides::Paragraph) -> bool {
+    let [only] = paragraph.text.inlines() else { return false };
+    let InlineKind::Math(math) = &only.kind else { return false };
+    let source = math.source.trim_start();
+    source.starts_with("display(") || source.starts_with("text(") && source.contains("display(")
 }
 
 /// The call that prints a paragraph of a box, without its text: how it is aligned, its sign, its look. `count`
@@ -205,6 +224,9 @@ fn paragraph_call(
     }
     if let Some(size) = paragraph.size.or(level.size) {
         call = call.named("size", Value::Pt(size));
+    }
+    if is_displayed(paragraph) {
+        call = call.named("displayed", true);
     }
     if rtl {
         call = call.named("rtl", true);

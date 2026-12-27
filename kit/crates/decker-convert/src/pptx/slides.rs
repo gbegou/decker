@@ -85,7 +85,7 @@ impl Writer<'_> {
         part.relations.id("slide", &format!("../slides/slide{}.xml", rank + 1));
         // Written twice when it holds a formula, as a shape of the slide is: PowerPoint refuses
         // Office math that stands in a part without its stand-in.
-        let body = self.twice(&mut part, |writer, part| {
+        let body = self.twice(&mut part, None, |writer, part| {
             let mut paragraphs = String::new();
             for line in lines(&slide.notes) {
                 paragraphs.push_str(&writer.paragraph(part, &Paragraph { text: line, ..Paragraph::default() }, None));

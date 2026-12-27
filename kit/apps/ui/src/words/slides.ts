@@ -28,6 +28,8 @@ export const slides = {
   "reveal.Steps": option("By step"),
   "reveal.from": label("First click"),
   "reveal.fromHint": hint("Enter 0 to show the first part with the slide."),
+  "reveal.clicks": label("Paragraph clicks"),
+  "reveal.clicksHint": hint("1, 2, 2, 4 shows the second and third paragraphs together. 0 shows one with the slide."),
   "reveal.steps": label("Steps"),
   "reveal.stepsHint": hint("The Typst source reads the current step in the variable `step`: 1, 2, 3…"),
   "reveal.ParagraphsPart": status("paragraph {part}"),

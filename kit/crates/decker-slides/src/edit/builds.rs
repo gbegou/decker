@@ -6,10 +6,12 @@
 
 use super::{transaction, Change, EditError, Editor, Selection};
 use crate::animation::{Changes, Step};
-use crate::element::{Element, ElementAttrs, ElementId};
+use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::Rect;
+use crate::kinds::TextBox;
 use crate::operation::Operation;
-use crate::reveal::Reveal;
+use crate::reveal::{Reveal, RevealBy};
+use crate::shape::Shape;
 use crate::slide::Slide;
 
 /// How long a move made by dragging at a click takes, in seconds.
@@ -209,6 +211,35 @@ impl Editor<'_> {
             return Err(EditError::Unfit("This element has no such parts to reveal."));
         }
         self.set_steps(selection, "Reveal by part", element, attrs)
+    }
+
+    /// Makes the paragraphs of the element selected come at these clicks, the first paragraph at the first of them.
+    /// Those left over each come a click later, as they do with no clicks at all (`[]`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::remove_step`]; [`EditError::Unfit`] when the element does not come paragraph by paragraph.
+    pub fn set_reveal_clicks(&mut self, selection: &Selection, clicks: &[u32]) -> Result<Change, EditError> {
+        let (element, mut attrs) = self.steps_of(selection)?;
+        let mut tried = self.element(element)?.clone();
+        let by_paragraph = attrs.reveal.as_mut().filter(|reveal| reveal.by == RevealBy::Paragraphs);
+        let (Some(reveal), ElementKind::Text(TextBox { body, .. }) | ElementKind::Shape(Shape { body, .. })) =
+            (by_paragraph, &mut tried.kind)
+        else {
+            return Err(EditError::Unfit("This element does not come paragraph by paragraph."));
+        };
+        reveal.from = clicks.first().copied().unwrap_or(1);
+        // Only what is not as it would be by itself is said, so that a paragraph added takes its turn.
+        let mut before = None;
+        for (rank, paragraph) in body.paragraphs.iter_mut().enumerate() {
+            let usual = before.map_or(reveal.from, |before: u32| before.saturating_add(1));
+            let at = clicks.get(rank).copied().unwrap_or(usual).max(before.unwrap_or(0));
+            paragraph.click = (at != usual).then_some(at);
+            before = Some(at);
+        }
+        let body = self.set_body(element, body.clone())?;
+        let attrs = Operation::SetElementAttrs { element, attrs };
+        self.commit(transaction("Clicks of paragraphs", vec![attrs, body]), selection.clone())
     }
 
     /// Puts a step of the element selected in place of the one of that rank: its click,

@@ -49,7 +49,9 @@
 //!   and their levels, alignment; pictures with their crop, mask and flipping; shapes,
 //!   lines, arrows and paths; tables with merged cells, fills and rules; groups; rotations.
 //! - Formulas as Office math (the Word export's [`crate::math::omml`]), in the text and
-//!   as elements of their own; speaker notes; the slide number as PowerPoint's field
+//!   as elements of their own, each text with a picture of it for the programs that do not read Office math
+//!   (`mc:AlternateContent`, in `typst.rs`); lines and arrows that touch a shape as connectors attached to it
+//!   (`connectors.rs`); speaker notes; the slide number as PowerPoint's field
 //!   (`{{slide}}` in a text); transitions; builds as PowerPoint's animations (fades in
 //!   and out, motion, growing, rotating, colors).
 //!
@@ -75,12 +77,14 @@
 //! | `films.rs` | videos |
 //! | `charts.rs` | Typst elements that are charts, as PowerPoint's own |
 //! | `typst.rs` | the other Typst elements, as pictures |
+//! | `connectors.rs` | lines and arrows, attached to what they touch |
 //! | `tables.rs` | tables |
 //! | `builds.rs` | builds as animations, and transitions |
 
 mod builds;
 mod charts;
 mod cited;
+mod connectors;
 mod credits;
 mod elements;
 mod films;
@@ -110,7 +114,7 @@ use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NotationSet;
-use decker_slides::{Colors, Layout, PlaceholderStyle, Presentation, SlideAttrs};
+use decker_slides::{Colors, ElementId, Layout, PlaceholderStyle, Presentation, SlideAttrs};
 use decker_text::Color;
 
 use crate::anonymous::Cleaner;
@@ -172,6 +176,12 @@ struct Writer<'a> {
     /// The text being written is the stand-in of a shape for programs that do not read
     /// Office math: its formulas are written as their source.
     math_as_text: bool,
+    /// Where the formula being written stands, when it is one displayed alone in its paragraph (`m:jc`).
+    alone: Option<&'static str>,
+    /// The elements whose sides hold connectors.
+    held: Vec<ElementId>,
+    /// Whether the words of the text being written say that they are not bold, against their placeholder.
+    not_bold: bool,
     /// The text written last held a formula as Office math, so that its shape needs a
     /// stand-in (see `elements.rs`).
     wrote_math: bool,
@@ -286,6 +296,9 @@ pub fn write(
         expanded: BTreeSet::new(),
         fields: 0,
         math_as_text: false,
+        alone: None,
+        held: Vec::new(),
+        not_bold: false,
         wrote_math: false,
         said: BTreeSet::new(),
         diagnostics,

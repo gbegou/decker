@@ -23,6 +23,10 @@
 //! diagram the group of its shapes. Formulas are read from Office math
 //! ([`crate::math::from_omml`]); the slide number field is `{{slide}}`.
 //!
+//! A picture shown in other colors is saved in them (`recolored.rs`), and the room of a text box between its frame and
+//! its text, which decker has fixed, changes the frame instead (`insets.rs`). A second size in a paragraph is not
+//! read; macros are left out and said.
+//!
 //! Reading never fails on what PowerPoint wrote: what is not understood
 //! (embedded objects, ink, sound) is left out and said, as a [`Diagnostic`]
 //! whose code starts with `pptx.` and whose message names the slide.
@@ -60,6 +64,8 @@
 //!   hiding is not written, and steps of the elements of a group neither;
 //! - a table is never rotated, its columns come back without widths when they are all
 //!   alike, and its header is one row at most;
+//! - a broken line comes back dashed, dotted or both, whatever the length of its dashes; the room around a
+//!   paragraph given as a share of a line comes back in points, for the size of its text;
 //! - visibility: PowerPoint has one switch, a hidden slide (`show="0"`), which it skips
 //!   when presenting and prints. A slide in the handout only and a draft are both
 //!   written hidden, and a hidden slide is read as in the handout only: a draft comes
@@ -76,6 +82,9 @@
 //! | `shapes.rs` | the shapes of a slide as elements: text boxes, shapes, groups |
 //! | `text.rs` | text bodies: paragraphs, runs, fields, formulas |
 //! | `pictures.rs` | pictures, videos and their files |
+//! | `recolored.rs` | pictures shown in one or two colors |
+//! | `spaces.rs` | the room above, under and between the lines of a paragraph |
+//! | `insets.rs` | the room between the frame of a box and its text |
 //! | `tables.rs` | tables |
 //! | `presets.rs` | the outlines of ready-made shapes, as paths |
 //! | `charts/` | charts, as Typst; Word's too |
@@ -88,15 +97,18 @@ mod builds;
 pub(crate) mod charts;
 mod drawings;
 mod guides;
+mod insets;
 mod lists;
 mod master;
 mod outline;
 mod pen;
 mod pictures;
 mod presets;
+mod recolored;
 mod shapes;
 mod slides;
 pub(crate) mod smartart;
+mod spaces;
 mod table_styles;
 mod tables;
 mod text;
@@ -107,6 +119,8 @@ mod xml;
 mod tests;
 #[cfg(test)]
 mod tests_colors;
+#[cfg(test)]
+mod tests_formulas;
 #[cfg(test)]
 mod tests_languages;
 #[cfg(test)]
@@ -173,6 +187,10 @@ struct Reader<'p> {
     free_rtl: Option<bool>,
     /// Whether the text being read is in the place of the slide's number, where decker counts by itself.
     in_number: bool,
+    /// The room around the paragraphs of the placeholder being read, by level.
+    spaces: spaces::Levels,
+    /// Whether the words of the text being read that say nothing of it are bold, where decker would not know.
+    usual_bold: bool,
 }
 
 /// A part with shapes being read: a slide, a layout or a master.
@@ -302,10 +320,11 @@ pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
 ///
 /// [`ConvertError::Io`] when `from` cannot be read or a file cannot be written, and the
 /// errors of [`read`].
-pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
+pub fn import(from: &Path, to: &Path, automatic: bool) -> Result<Imported, ConvertError> {
     let bytes =
         crate::files::source(from).map_err(|source| ConvertError::Io { path: from.display().to_string(), source })?;
-    let imported = read(&bytes)?;
+    let mut imported = read(&bytes)?;
+    imported.typed(automatic);
     let text = decker_slides::format::write(&imported.presentation).map_err(|error| ConvertError::Io {
         path: decker_slides::format::FILE_NAME.to_string(),
         source: std::io::Error::other(error.to_string()),
@@ -316,6 +335,37 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
     }
     Ok(imported)
 }
+
+impl Imported {
+    /// Puts the numbers and the footers typed on every slide in the layouts (`automatic`), or says that they are typed.
+    fn typed(&mut self, automatic: bool) {
+        use decker_slides::edit::{Command, Editor, Selection, Stamp};
+        let (numbers, footers) = decker_slides::edit::repeated_boxes(&self.presentation);
+        if numbers.max(footers) == 0 {
+            return;
+        }
+        if automatic {
+            let nothing = Selection::Slides(Vec::new());
+            let done = Editor::new(&mut self.presentation, Stamp::default()).run(Command::ShareRepeated, &nothing);
+            if done.is_ok() {
+                return;
+            }
+        }
+        let what = match (numbers, footers) {
+            (0, _) => format!("The same footer is typed on {footers} slides"),
+            (_, 0) => format!("The slide number is typed on {numbers} slides"),
+            _ => format!("The slide number is typed on {numbers} slides, and a footer too"),
+        };
+        let message = format!("{what}: it does not follow when you move or add slides.");
+        let hint =
+            "In Stage, choose \"Automatic numbers and footers\" in the Insert menu. With the command line, import \
+                    with --automatic-numbers.";
+        self.diagnostics.push(Diagnostic::note(TYPED, decker_doc::Place::Document, message).with_hint(hint));
+    }
+}
+
+/// The code of what is said of numbers and footers typed on every slide.
+const TYPED: &str = "pptx.typed-numbers";
 
 /// The colors of a part of theme; none when it is not there.
 fn scheme_of(package: &Package, theme: Option<&str>) -> Scheme {
@@ -342,6 +392,8 @@ impl<'p> Reader<'p> {
             free: None,
             free_rtl: None,
             in_number: false,
+            spaces: spaces::Levels::default(),
+            usual_bold: false,
         }
     }
 
@@ -400,6 +452,25 @@ impl<'p> Reader<'p> {
         let sections = slides::sections(root);
         for (rank, (id, part)) in slides.iter().enumerate() {
             self.slide_part(rank, part, sections.get(id).cloned());
+        }
+        self.left_behind();
+    }
+
+    /// Says what of the whole file is not in the presentation, or not as it was.
+    fn left_behind(&mut self) {
+        const PLACE: &str = "The presentation";
+        if self.package.bytes("ppt/vbaProject.bin").is_some() {
+            let message = "Its macros (VBA) were left out: decker does not run them.";
+            self.warn(PLACE, "pptx.macros", message);
+        }
+        let hidden = |slide: &&decker_slides::Slide| slide.attrs.visibility != decker_slides::Visibility::Everywhere;
+        let hidden = self.presentation.slides().iter().filter(hidden).count();
+        if hidden > 0 {
+            let slides =
+                if hidden == 1 { String::from("1 hidden slide is") } else { format!("{hidden} hidden slides are") };
+            let message =
+                format!("{slides} now shown in the handout only. You can change it in the panel of the slide.");
+            self.warn(PLACE, "pptx.hidden", &message);
         }
     }
 

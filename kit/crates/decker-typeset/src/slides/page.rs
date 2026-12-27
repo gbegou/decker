@@ -61,7 +61,10 @@ pub(super) fn notes_in(text: &Text) -> usize {
 /// letters of a book would look like another talk.
 pub(super) fn font_value(family: &str) -> Value {
     match crate::fonts::stand_in(family) {
-        Some(other) => Value::Array(vec![Value::string(family), Value::string(other)]),
+        Some(other) => {
+            let same = crate::fonts::as_wide(family).iter().copied();
+            Value::Array(std::iter::once(family).chain(same).chain([other]).map(Value::string).collect())
+        }
         None => Value::string(family),
     }
 }
@@ -100,13 +103,13 @@ impl Writer<'_> {
             prints_notes: true,
             draft: false,
         };
-        if self.options.pages == Pages::Elements {
-            return self.write_each(&scene, slide, out);
+        if let Pages::Elements(margin) = self.options.pages {
+            return self.write_each(&scene, slide, f64::from(margin), out);
         }
         let layered = self.options.pages == Pages::Layers && slide.last_step() > 0;
         let clicks: Vec<Option<u32>> = match self.options.pages {
             Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),
-            Pages::Slides | Pages::Layers | Pages::Notes | Pages::Elements => vec![None],
+            Pages::Slides | Pages::Layers | Pages::Notes | Pages::Elements(_) => vec![None],
         };
         for (rank, click) in clicks.into_iter().enumerate() {
             let scene = Scene { click, draft: layered, ..scene };
@@ -123,7 +126,7 @@ impl Writer<'_> {
             let marks = if rank == 0 { self.marks(slide) } else { Vec::new() };
             let call = match self.options.pages {
                 Pages::Notes => self.notes_page(slide, &variables),
-                Pages::Slides | Pages::Clicks | Pages::Layers | Pages::Elements => Call::new("slides.slide"),
+                Pages::Slides | Pages::Clicks | Pages::Layers | Pages::Elements(_) => Call::new("slides.slide"),
             };
             // What the page holds comes last: see `on_last_page`.
             let call = in_layout_font(call, &layout);

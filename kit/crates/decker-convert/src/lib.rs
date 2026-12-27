@@ -207,10 +207,12 @@ pub fn import(
 ///
 /// Gives the presentation and what was not understood. Refused when the format is not
 /// known, when the file is a document ([`ConvertError::NotPresentation`]: see [`import`]),
-/// and when `to` holds a presentation already.
+/// and when `to` holds a presentation already. `automatic` puts the numbers and the footers typed on every slide in
+/// the layouts.
 pub fn import_presentation(
     from: &std::path::Path,
     to: &std::path::Path,
+    automatic: bool,
 ) -> Result<(decker_slides::Presentation, Vec<decker_doc::Diagnostic>), ConvertError> {
     let format = SourceFormat::of(from).ok_or_else(|| ConvertError::UnknownFormat(from.display().to_string()))?;
     if !format.is_presentation() {
@@ -220,7 +222,15 @@ pub fn import_presentation(
         return Err(ConvertError::Occupied(to.display().to_string()));
     }
     log::info!("importing {} as {format:?}", from.display());
-    let imported = from_pptx::import(from, to)?;
+    let mut imported = from_pptx::import(from, to, automatic)?;
+    let engine = decker_typeset::Engine::new();
+    let missing =
+        decker_typeset::missing_presentation_fonts(&engine, &decker_typeset::Files::none(), &imported.presentation);
+    let said = missing
+        .iter()
+        .map(|font| decker_doc::Diagnostic::warning("pptx.font", decker_doc::Place::Document, font.message()));
+    // First: a text that no longer fits its box is most often in another font.
+    imported.diagnostics.splice(0..0, said);
     Ok((imported.presentation, imported.diagnostics))
 }
 
@@ -244,8 +254,8 @@ mod tests {
         assert!(!SourceFormat::Word.is_presentation());
         let out = std::path::Path::new("nowhere");
         assert!(matches!(import(deck, out), Err(ConvertError::NotDocument(_))));
-        assert!(matches!(import_presentation(paper, out), Err(ConvertError::NotPresentation(_))));
-        let unknown = import_presentation(std::path::Path::new("notes.txt"), out);
+        assert!(matches!(import_presentation(paper, out, false), Err(ConvertError::NotPresentation(_))));
+        let unknown = import_presentation(std::path::Path::new("notes.txt"), out, false);
         assert!(matches!(unknown, Err(ConvertError::UnknownFormat(_))));
     }
 }

@@ -153,7 +153,7 @@ fn played<'s>(slide: &'s Slide, shapes: &[u32], click: u32) -> Vec<Played<'s>> {
             let shape = shapes.get(rank).copied().unwrap_or_default();
             played.push((step.order, rank, Played { step: Cow::Borrowed(step), shape, paragraph: None, before }));
         }
-        if let Some((step, paragraph)) = revealed_at(element, click) {
+        for (step, paragraph) in revealed_at(element, click) {
             let before = element.appearance_at(click);
             let shape = shapes.get(rank).copied().unwrap_or_default();
             played.push((0, rank, Played { step: Cow::Owned(step), shape, paragraph, before }));
@@ -186,14 +186,14 @@ fn paragraph_builds(slide: &Slide, shapes: &[u32]) -> String {
     format!("<p:bldLst>{builds}</p:bldLst>")
 }
 
-/// The part of an element that comes at a click, as a fade in: with the paragraph it
-/// is, or of the whole element when its parts cannot be shown one by one.
-fn revealed_at(element: &Element, click: u32) -> Option<(Step, Option<u32>)> {
+/// The parts of an element that come at a click, as fades in: each with the paragraph it
+/// is, or the whole element when its parts cannot be shown one by one.
+fn revealed_at(element: &Element, click: u32) -> Vec<(Step, Option<u32>)> {
     if let Some(from) = whole_reveal(element) {
-        return (from == click).then(|| (Step::appear(click), None));
+        return (from == click).then(|| (Step::appear(click), None)).into_iter().collect();
     }
-    let (now, before) = (element.revealed_at(click)?, element.revealed_at(click.checked_sub(1)?)?);
-    (now > before).then(|| (Step::appear(click), Some(before)))
+    let clicks = (0..).zip(element.reveal_clicks());
+    clicks.filter(|(_, at)| *at == click).map(|(paragraph, _)| (Step::appear(click), Some(paragraph))).collect()
 }
 
 /// Whether a step only hides its element (opacity 0), which a step at click 0 may do.

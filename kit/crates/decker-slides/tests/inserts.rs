@@ -103,6 +103,41 @@ fn a_field_goes_to_the_layout_once() {
 }
 
 #[test]
+fn numbers_and_footers_typed_on_every_slide_go_to_the_layout() {
+    use decker_slides::edit::repeated_boxes;
+    use decker_slides::{ElementAttrs, Layout, Rect, SlideAttrs, TextBody, TextBox};
+    let mut presentation = decker_slides::Presentation::new();
+    presentation.push_layout(Layout { name: "Part".into(), ..Layout::default() });
+    let text = |words: &str| ElementKind::Text(TextBox { body: TextBody::plain(&[words]), ..TextBox::default() });
+    let at = |x, y| ElementAttrs { rect: Rect::new(x, y, 100.0, 20.0), ..ElementAttrs::default() };
+    let mut slides = Vec::new();
+    for rank in 1..=4 {
+        let slide = presentation.push_slide(SlideAttrs { layout: Some("Part".into()), ..SlideAttrs::default() });
+        let on = Container::Slide(slide);
+        presentation.push_element(&on, at(800.0, 510.0), text(&(rank + 7).to_string()));
+        presentation.push_element(&on, at(300.0, 510.0), text("Tides, 2026"));
+        // The same everywhere too, but in the slide itself.
+        presentation.push_element(&on, at(300.0, 250.0), text("Sea"));
+        slides.push(slide);
+    }
+    assert_eq!(repeated_boxes(&presentation), (4, 4));
+    let on = Selection::Slides(vec![slides[0]]);
+    let (after, _) = run(&presentation, Command::ShareRepeated, &on);
+    assert!(after.slides().iter().all(|slide| slide.elements.len() == 1));
+    let shared = after.elements(&Container::Layout("Part".into())).expect("the layout");
+    let words = |element: &decker_slides::Element| match &element.kind {
+        ElementKind::Text(text_box) => text_box.body.to_plain(),
+        _ => String::new(),
+    };
+    let mut said: Vec<String> = shared.iter().map(words).collect();
+    said.sort();
+    assert_eq!(said, ["Tides, 2026", "{{slide}}"]);
+    let mut again = after.clone();
+    let error = Editor::new(&mut again, Stamp::default()).run(Command::ShareRepeated, &on);
+    assert!(matches!(error, Err(EditError::Unfit(_))));
+}
+
+#[test]
 fn style_lock_hide_and_slide_alignment_act_on_every_element_selected_in_one_step() {
     use decker_slides::edit::Alignment;
     use decker_slides::{Axis, ElementAttrs, Rect, Shape};

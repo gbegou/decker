@@ -38,7 +38,10 @@ mod text;
 #[cfg(test)]
 mod tests;
 
+use decker_text::Color;
 use roxmltree::Node;
+
+pub(crate) use text::{as_argument, in_each_cell};
 
 /// The namespace of Office Math (`m:`).
 pub(crate) const MATH: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";
@@ -51,12 +54,34 @@ pub(crate) const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingm
 ///
 /// `Node<'a, 'input>` is a node of a tree read by `roxmltree`; its two lifetimes are those
 /// of the tree and of the text it was read from, which the node borrows.
+#[cfg(test)]
 pub(crate) fn formula(node: Node<'_, '_>) -> String {
+    colored(node, &|_| None, None)
+}
+
+/// The color of the characters of a formula when all have the same, as `color` says it of a run (`m:r`).
+pub(crate) fn one_color(node: Node<'_, '_>, color: &dyn Fn(Node<'_, '_>) -> Option<Color>) -> Option<Color> {
+    let mut colors = node.descendants().filter(|run| is(*run, "r") && has_words(*run)).map(color);
+    let first = colors.next()??;
+    colors.all(|other| other == Some(first)).then_some(first)
+}
+
+/// Whether a run shows something.
+fn has_words(run: Node<'_, '_>) -> bool {
+    run.descendants().filter(Node::is_text).any(|text| text.text().is_some_and(|text| !text.trim().is_empty()))
+}
+
+/// `formula`, with the colors `color` says its runs have, but for those that have the color `around`.
+pub(crate) fn colored(
+    node: Node<'_, '_>,
+    color: &dyn Fn(Node<'_, '_>) -> Option<Color>,
+    around: Option<Color>,
+) -> String {
     if is_too_deep(node) {
         let characters = node.descendants().filter(Node::is_text).filter_map(|text| text.text());
         return format!("\"{}\"", characters.collect::<String>().replace('\\', "\\\\").replace('"', "\\\""));
     }
-    let mut reader = Reader { aligning: false };
+    let mut reader = Reader { aligning: false, color, around };
     let written = if is(node, "oMathPara") {
         let lines: Vec<String> = node.children().filter(|child| is(*child, "oMath")).map(|n| reader.row(n)).collect();
         lines.join(" \\\n")
@@ -105,19 +130,41 @@ fn switched(properties: Option<Node<'_, '_>>, name: &str) -> bool {
 }
 
 /// Reads the elements of a formula, keeping what the elements around change.
-struct Reader {
+struct Reader<'c> {
     /// Inside lines aligned one under the other (`m:eqArr`): a `&` is an alignment point,
     /// not a character.
     aligning: bool,
+    /// The color of a run, when it has one.
+    color: &'c dyn Fn(Node<'_, '_>) -> Option<Color>,
+    /// The color of what is around the element being read.
+    around: Option<Color>,
 }
 
-impl Reader {
+impl Reader<'_> {
     /// The elements under a node, in a row.
     fn row(&mut self, node: Node<'_, '_>) -> String {
+        let elements: Vec<Node> = node.children().filter(Node::is_element).collect();
         let mut out = String::new();
-        for element in node.children().filter(Node::is_element) {
-            let piece = self.element(element);
-            text::join(&mut out, &piece);
+        let mut left = elements.as_slice();
+        while let [first, ..] = left {
+            let color = one_color(*first, self.color).filter(|_| self.around.is_none());
+            // Those of the same color go together.
+            let same = |other: &&Node| color.is_some() && one_color(**other, self.color) == color;
+            let count = left.iter().take_while(same).count().max(1);
+            let (now, after) = left.split_at(count);
+            left = after;
+            let before = self.around;
+            self.around = color.or(before);
+            let mut written = String::new();
+            for element in now {
+                let piece = self.element(*element);
+                text::join(&mut written, &piece);
+            }
+            self.around = before;
+            if let Some(color) = color {
+                written = super::looks::painted(&written, color);
+            }
+            text::join(&mut out, &written);
         }
         out
     }

@@ -354,6 +354,7 @@ fn paragraphs(body: &TextBody) -> Vec<ParagraphRecord> {
         space_before: paragraph.space_before,
         space_after: paragraph.space_after,
         line_spacing: paragraph.line_spacing,
+        click: paragraph.click,
     };
     body.paragraphs.iter().map(paragraph).collect()
 }
@@ -366,6 +367,8 @@ fn text(text_box: &TextBox, common: ElementRecord) -> ElementRecord {
         paragraphs: paragraphs(&text_box.body),
         vertical: text_box.body.align,
         shrink: text_box.body.shrink,
+        no_wrap: text_box.body.no_wrap,
+        not_bold: text_box.body.not_bold,
         fill: color(text_box.fill),
         stroke: stroke(&text_box.stroke),
         ..common
@@ -428,6 +431,8 @@ fn shape_record(shape: &Shape, common: ElementRecord) -> ElementRecord {
         paragraphs: paragraphs(&shape.body),
         vertical: shape.body.align,
         shrink: shape.body.shrink,
+        no_wrap: shape.body.no_wrap,
+        not_bold: shape.body.not_bold,
         flip: shape.flip,
         reverse: shape.reverse,
         path: shape.path.iter().map(node).collect(),

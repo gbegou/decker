@@ -174,3 +174,52 @@ fn a_typst_element_is_told_its_step() {
     let (presentation, _) = slide_of(vec![(built(Vec::new()), kind)]);
     assert!(sound(&presentation, Pages::Slides).written.source.contains("#let step = 99"));
 }
+
+#[test]
+fn words_that_do_not_wrap_stay_on_one_line_and_are_measured() {
+    let words = "A label much longer than the narrow box that it stands in";
+    let boxed = |no_wrap| {
+        let body = TextBody { no_wrap, ..TextBody::plain(&[words]) };
+        let stroke = Some(decker_slides::Stroke {
+            color: Color { red: 0, green: 0, blue: 0 }.into(),
+            width: 1.0,
+            dash: decker_slides::Dash::Solid,
+        });
+        ElementKind::Text(TextBox { body, stroke, ..TextBox::default() })
+    };
+    let attrs = || ElementAttrs { rect: Rect::new(100.0, 80.0, 120.0, 30.0), ..ElementAttrs::default() };
+    let (presentation, _) = slide_of(vec![(attrs(), boxed(true)), (attrs(), boxed(false))]);
+    let done = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).expect("typeset");
+    let slide = &presentation.slides()[0];
+    let sizes = super::sizes_of_words(&done, slide);
+    let [(_, line), (_, wrapped)] = sizes.as_slice() else { panic!("two texts: {sizes:?}") };
+    assert!(line.width > 300.0 && line.height < 30.0, "{line:?}");
+    assert!(wrapped.width <= 120.0 && wrapped.height > 60.0, "{wrapped:?}");
+    assert!(slide.elements.iter().zip(&sizes).all(|(element, (_, size))| super::goes_past(element, *size)));
+    // A frame large enough holds it.
+    let mut wide = slide.elements[0].clone();
+    wide.attrs.rect.width = 600.0;
+    assert!(!super::goes_past(&wide, *line));
+}
+
+#[test]
+fn a_displayed_formula_has_the_room_it_needs() {
+    let math = |source: &str| {
+        let text = Text::from_inlines(vec![Inline::math(source)]);
+        let paragraph = Paragraph { text, ..Paragraph::default() };
+        let after = Paragraph::plain("After");
+        let body = TextBody { paragraphs: vec![paragraph, after], ..TextBody::default() };
+        ElementKind::Text(TextBox { body, ..TextBox::default() })
+    };
+    let down = |source: &str| {
+        let (presentation, ids) =
+            slide_of(vec![(ElementAttrs { rect: RECT, ..ElementAttrs::default() }, math(source))]);
+        let done = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).expect("typeset");
+        let letters = super::geometry(&done, presentation.slides()[0].id);
+        let letters = letters.element(ids[0]).expect("a text");
+        letters.caret(&decker_slides::edit::Position::paragraph(ids[0], 1, 0)).expect("a caret").top
+    };
+    let tall = "frac(frac(a, b), frac(c, d))";
+    assert!(down(&format!("display({tall})")) > down(tall) + 10.0);
+    assert!(down(&format!("text(fill: #rgb(\"#c00000\"), display({tall}))")) > down(tall) + 10.0);
+}

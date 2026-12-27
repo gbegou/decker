@@ -395,6 +395,9 @@ pub(super) struct ParagraphRecord {
     /// Its font.
     #[serde(skip_serializing_if = "is_default")]
     pub font: Option<String>,
+    /// The click it comes at.
+    #[serde(skip_serializing_if = "is_default")]
+    pub click: Option<u32>,
 }
 
 /// A line around something, as written.
@@ -577,6 +580,12 @@ pub(super) struct ElementRecord {
     /// Text box, shape: whether the text shrinks to fit.
     #[serde(skip_serializing_if = "is_default")]
     pub shrink: bool,
+    /// Text box, shape: whether a long line goes past the sides of the box instead of going on under itself.
+    #[serde(skip_serializing_if = "is_default")]
+    pub no_wrap: bool,
+    /// Text box: whether its words are bold only where they say so, when its placeholder makes them all bold.
+    #[serde(skip_serializing_if = "is_default")]
+    pub not_bold: bool,
     /// Text box, shape: the color inside.
     #[serde(skip_serializing_if = "is_default")]
     pub fill: Option<String>,

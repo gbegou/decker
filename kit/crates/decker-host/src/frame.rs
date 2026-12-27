@@ -12,8 +12,8 @@
 //! and says on its own    {"push": {"session": 1, "event": {"type": "Saved"}}}
 //! ```
 //!
-//! The `id` is chosen by the client; it lets it match an answer to its question. An answer
-//! to a text that is not a call has the id 0, which clients never use (they start at 1).
+//! The `id` is chosen by the client; it lets it match an answer to its question. A text
+//! that is not a call is answered too: under its id, or 0 when it has none (clients start at 1).
 
 use std::collections::HashSet;
 
@@ -111,8 +111,12 @@ pub fn answer(host: &Host, text: &str, heard: &mut Heard) -> Answer {
             heard.note(&asked.call, &reply);
             Answer { id: asked.id, reply }
         }
-        // A text that is not a call has no number to answer to.
-        Err(error) => Answer { id: 0, reply: Reply::Failed(format!("not a call: {error}")) },
+        // Its number is read by itself: whoever asked waits for an answer to that number. A text without one gets 0.
+        Err(error) => {
+            let asked = serde_json::from_str::<serde_json::Value>(text).ok();
+            let id = asked.and_then(|asked| asked.get("id")?.as_u64()).unwrap_or(0);
+            Answer { id, reply: Reply::Failed(format!("not a call: {error}")) }
+        }
     }
 }
 

@@ -68,6 +68,10 @@ pub struct Paragraph {
     pub size: Option<f64>,
     /// The font of its characters; `None` for the font of the theme.
     pub font: Option<String>,
+    /// The click it comes at, in a text that comes paragraph by paragraph ([`crate::RevealBy::Paragraphs`]):
+    /// `None` for the click after the paragraph before. It never comes before that one.
+    #[serde(default)]
+    pub click: Option<u32>,
 }
 
 impl Paragraph {
@@ -101,6 +105,11 @@ pub struct TextBody {
     /// Whether the text is drawn smaller when it does not fit (PowerPoint's "shrink text
     /// on overflow"). Its sizes stay what they are; only the drawing shrinks.
     pub shrink: bool,
+    /// Whether its lines end only where the writer ended them: a longer one goes past the sides of the box
+    /// (PowerPoint's "wrap text in shape", switched off).
+    pub no_wrap: bool,
+    /// Whether its words are bold only where they say so, in a placeholder that makes them all bold.
+    pub not_bold: bool,
 }
 
 impl TextBody {

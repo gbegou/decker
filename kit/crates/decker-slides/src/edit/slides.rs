@@ -34,6 +34,7 @@ pub(crate) fn placeholder_box(placeholder: &Placeholder) -> (ElementAttrs, Eleme
         align: None,
         // A body shrinks its text when it overflows, as PowerPoint's bodies do.
         shrink: bulleted || placeholder.kind() == "body",
+        ..TextBody::default()
     };
     let text_box = TextBox { placeholder: Some(placeholder.name.clone()), body, ..TextBox::default() };
     let attrs = ElementAttrs { rect: placeholder.rect.unwrap_or_default(), ..ElementAttrs::default() };

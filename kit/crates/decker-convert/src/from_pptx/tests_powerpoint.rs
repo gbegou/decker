@@ -516,8 +516,9 @@ fn a_file_libreoffice_wrote_is_read() {
     // LibreOffice keeps of a formula in the notes the text beside it.
     let notes = presentation.slides()[0].notes.to_plain().replace('\u{fffc}', "h");
     assert_eq!(found.slides()[0].notes.to_plain(), notes);
+    // One is the slide's own, the others are its formulas.
     let pictures = found.slides()[1].elements.iter().filter(|element| matches!(element.kind, ElementKind::Picture(_)));
-    assert_eq!(pictures.count(), 1);
+    assert_eq!(pictures.count(), 3);
 }
 
 #[test]
@@ -533,4 +534,68 @@ fn an_object_of_another_program_is_the_picture_shown_of_it() {
     let last = presentation.slides()[1].elements.last().expect("the object");
     assert!(matches!(&last.kind, ElementKind::Picture(own) if own.picture.source == "media/image1.png"));
     assert_eq!(last.attrs.rect, decker_slides::Rect::new(10.0, 0.0, 100.0, 100.0));
+}
+
+#[test]
+fn what_an_import_leaves_out_or_changes_is_said() {
+    let mut parts = powerpoint_parts();
+    parts.push(("ppt/vbaProject.bin".into(), vec![0]));
+    let slide = parts.iter_mut().find(|(name, _)| name == "ppt/slides/slide1.xml").expect("the slide");
+    slide.1 =
+        String::from_utf8(slide.1.clone()).expect("text").replacen("<p:sld ", "<p:sld show=\"0\" ", 1).into_bytes();
+    let imported = read(&crate::docx::package::zip(&parts).expect("zipped")).expect("read");
+    let said = |code: &str| imported.diagnostics.iter().find(|one| one.code == code).map(|one| one.message.clone());
+    assert!(said("pptx.macros").is_some());
+    assert!(said("pptx.hidden").is_some_and(|message| message.contains("1 hidden slide is")));
+}
+
+#[test]
+fn a_picture_in_two_colors_is_saved_in_them() {
+    let picture = |change: &str| {
+        let frame = xfrm(0, 0, 1_270_000, 1_270_000);
+        with_shapes(&format!(
+            "<p:pic><p:nvPicPr><p:cNvPr id=\"5\" name=\"Picture 4\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>\
+             <a:blip r:embed=\"rId3\">{change}</a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>{frame}\
+             <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>"
+        ))
+    };
+    let two = "<a:duotone><a:srgbClr val=\"200000\"/><a:srgbClr val=\"FFCC00\"/></a:duotone>";
+    let imported = picture(two);
+    let of = |imported: &super::Imported| match &imported.presentation.slides()[1].elements[0].kind {
+        ElementKind::Picture(picture) => picture.picture.source.clone(),
+        other => panic!("a picture: {other:?}"),
+    };
+    let name = of(&imported);
+    assert!(name.ends_with("-recolored.png"), "{name}");
+    let file = imported.files.iter().find(|file| file.name == name).expect("the file");
+    let mut reader = png::Decoder::new(std::io::Cursor::new(&file.content)).read_info().expect("a picture");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("a size")];
+    reader.next_frame(&mut pixels).expect("its pixels");
+    // The white of the file is the light one of the two colors.
+    assert!(pixels[0] > 250 && pixels[1].abs_diff(0xCC) < 4 && pixels[2] < 5, "{:?}", &pixels[..4]);
+
+    let other = picture("<a:biLevel thresh=\"50000\"/>");
+    assert!(of(&other).ends_with("image1.png"));
+    assert!(other.diagnostics.iter().any(|one| one.code == "pptx.recolor"));
+}
+
+#[test]
+fn the_room_between_the_points_of_a_body_is_its_placeholder_s() {
+    let mut parts = powerpoint_parts();
+    let master = parts.iter_mut().find(|(name, _)| name == "ppt/slideMasters/slideMaster1.xml").expect("the master");
+    let text = String::from_utf8(master.1.clone()).expect("text");
+    let (before, body) = text.split_once("<p:bodyStyle>").expect("the style of the bodies");
+    let end = body.find('>').expect("the first level") + 1;
+    let room = "<a:spcBef><a:spcPct val=\"20000\"/></a:spcBef>";
+    master.1 = format!("{before}<p:bodyStyle>{}{room}{}", &body[..end], &body[end..]).into_bytes();
+    let imported = read(&crate::docx::package::zip(&parts).expect("zipped")).expect("read");
+    let theme = &imported.presentation.themes()[0];
+    let body = theme.placeholders.iter().find(|one| one.name == "body").expect("a body");
+    let size = body.style.size.expect("a size");
+    let room = body.style.space_before.expect("room above");
+    assert!((room - 0.24 * size).abs() < 0.06, "{room} for {size}");
+    // The second level says none: it has none, and its paragraph says so.
+    let ElementKind::Text(text) = &imported.presentation.slides()[1].elements[1].kind else { panic!("a text box") };
+    let rooms: Vec<_> = text.body.paragraphs.iter().map(|paragraph| paragraph.space_before).collect();
+    assert_eq!(rooms, [None, Some(0.0)]);
 }

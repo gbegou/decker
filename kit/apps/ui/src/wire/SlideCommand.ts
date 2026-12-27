@@ -45,7 +45,7 @@ what: NewElement,
 /**
  * Where; `None` for where its kind suits.
  */
-rect: Rect | null, } } | { "type": "AddField", "value": Field } | { "type": "ChangeElement", "value": ElementKind } | { "type": "ChangeAttrs", "value": ElementAttrs } | { "type": "Delete" } | { "type": "Cut" } | { "type": "Duplicate" } | { "type": "Paste", "value": Clipboard } | { "type": "Insert", "value": Text } | { "type": "Split" } | { "type": "JoinBackward" } | { "type": "JoinForward" } | { "type": "Restyle", "value": StyleChange } | { "type": "FormatParagraphs", "value": ParagraphChange } | { "type": "Indent", "value": { 
+rect: Rect | null, } } | { "type": "AddField", "value": Field } | { "type": "ShareRepeated" } | { "type": "ChangeElement", "value": ElementKind } | { "type": "ChangeAttrs", "value": ElementAttrs } | { "type": "Delete" } | { "type": "Cut" } | { "type": "Duplicate" } | { "type": "Paste", "value": Clipboard } | { "type": "Insert", "value": Text } | { "type": "Split" } | { "type": "JoinBackward" } | { "type": "JoinForward" } | { "type": "Restyle", "value": StyleChange } | { "type": "FormatParagraphs", "value": ParagraphChange } | { "type": "Indent", "value": { 
 /**
  * Deeper, or back.
  */
@@ -158,7 +158,7 @@ click: number,
 /**
  * The angle, in degrees.
  */
-degrees: number, } } | { "type": "SetReveal", "value": Reveal | null } | { "type": "AddSlide", "value": { 
+degrees: number, } } | { "type": "SetReveal", "value": Reveal | null } | { "type": "SetRevealClicks", "value": Array<number> } | { "type": "AddSlide", "value": { 
 /**
  * The layout or theme it uses, by name; `None` for none.
  */

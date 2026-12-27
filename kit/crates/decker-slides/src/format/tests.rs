@@ -180,8 +180,15 @@ fn body() -> TextBody {
         space_before: Some(6.0),
         space_after: Some(0.0),
         line_spacing: Some(1.5),
+        click: Some(2),
     };
-    TextBody { paragraphs: vec![paragraph, Paragraph::plain("Drag")], align: Some(VerticalAlign::Bottom), shrink: true }
+    TextBody {
+        paragraphs: vec![paragraph, Paragraph::plain("Drag")],
+        align: Some(VerticalAlign::Bottom),
+        shrink: true,
+        no_wrap: true,
+        not_bold: true,
+    }
 }
 
 /// A picture with everything a picture can have on a slide.

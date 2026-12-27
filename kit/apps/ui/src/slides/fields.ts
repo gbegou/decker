@@ -40,6 +40,7 @@ const BODY = [
       { value: "Bottom", words: "inspect.bottom" as const },
     ],
   },
+  { kind: "check" as const, path: "body.no_wrap", words: "inspect.noWrap" as const },
 ];
 
 /** A text box: fields of `TextBox`. */

@@ -11,6 +11,7 @@ use super::output::{escape_text, is_delimiter, is_single, notation_command, take
 use super::symbols::resolve;
 use super::tables::accent_commands;
 use super::{Arity, MathError};
+use crate::math::looks;
 
 impl Converter<'_> {
     /// A call: of a notation, of a function of Typst, or of what is not a function and
@@ -82,6 +83,7 @@ impl Converter<'_> {
                 self.style_call(name, arguments, out)?;
             }
             "display" | "inline" | "script" | "sscript" => self.size_call(name, arguments, out)?,
+            "text" => self.color_call(arguments, out)?,
             "underline" => out.append(self.wrapped(name, arguments, "\\underline", &[])?),
             "overline" => out.append(self.wrapped(name, arguments, "\\overline", &[])?),
             "underbrace" | "overbrace" => self.brace_call(name, arguments, out)?,
@@ -212,6 +214,20 @@ impl Converter<'_> {
         let mut body = self.group(body)?;
         if !command.is_empty() {
             body.tex = format!("{command}{{{}}}", body.tex);
+        }
+        out.append(body);
+        Ok(())
+    }
+
+    /// `text(fill: #rgb("c00000"), x)`: a formula in a color.
+    fn color_call(&mut self, arguments: &Arguments, out: &mut Out) -> Result<(), MathError> {
+        arguments.allow("text", &["fill"])?;
+        let mut body = self.group(arguments.one("text")?)?;
+        if let Some((_, value)) = arguments.named.iter().find(|(name, _)| name == "fill") {
+            let color = looks::color(value)
+                .ok_or_else(|| MathError::Formula("the color of the formula cannot be converted".to_string()))?;
+            self.packages.insert("xcolor");
+            body.tex = format!("{{\\color[HTML]{{{}}} {}}}", crate::docx::markup::color(color), body.tex);
         }
         out.append(body);
         Ok(())

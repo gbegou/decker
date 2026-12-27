@@ -49,7 +49,7 @@ test("a slide's changed attributes become the changes the session takes", () => 
 });
 
 test("a paragraph's changed options become changes of paragraphs", () => {
-  const before = { text: [], align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null };
+  const before = { text: [], align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null, click: null };
   expect(paragraphChanges(before, { ...before, bullet: 0, size: 20 })).toEqual([
     { type: "Bullet", value: 0 },
     { type: "Size", value: 20 },
@@ -68,7 +68,7 @@ const shape = (kind: ShapeKind, closed = false): SlideShape => ({
   closed,
   fill: null,
   stroke: null,
-  body: { paragraphs: [], align: null, shrink: false },
+  body: { paragraphs: [], align: null, shrink: false, no_wrap: false, not_bold: false },
   flip: false,
   reverse: false,
   path: [],

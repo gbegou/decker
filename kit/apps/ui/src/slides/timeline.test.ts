@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Element } from "../wire/Element";
 import type { Slide } from "../wire/Slide";
 import type { Step } from "../wire/Step";
-import { frameAt, lastClickOf, lengthOf, appearanceAt, placedAt, playingOf, playsOf, transformTo } from "./timeline";
+import { frameAt, lastClickOf, lengthOf, appearanceAt, placedAt, playingOf, playsOf, transformTo, revealClicks } from "./timeline";
 
 /** A step at a click, with what it changes and its timing. */
 const step = (at: number, changes: Partial<Step["changes"]>, timing: Partial<Step> = {}): Step => ({
@@ -98,6 +98,15 @@ describe("the builds of a click", () => {
     expect(playsOf(slide([list]), 1)).toEqual([]);
     expect(playsOf(slide([list]), 2)).toHaveLength(1);
     expect(playsOf(slide([list]), 5)).toEqual([]);
+  });
+
+  it("reveals paragraphs at the clicks they say", () => {
+    const list = element(1, []);
+    list.attrs.reveal = { by: { type: "Paragraphs" }, from: 0 };
+    const paragraphs = [null, 1, 1, null, 3].map((click) => ({ click }));
+    list.kind = { type: "Text", value: { body: { paragraphs } } } as never;
+    expect(revealClicks(list)).toEqual([0, 1, 1, 2, 3]);
+    expect(playsOf(slide([list]), 1)).toHaveLength(1);
   });
 
   it("puts a picture at an appearance, moved, rotated and stretched", () => {

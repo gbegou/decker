@@ -68,7 +68,8 @@ pub use engine::{
 pub use exported::{slides_for_export, slides_source_to_show, source_to_show, typeset_for_export, Exported};
 pub use files::{Files, FONTS_FOLDER};
 pub use fonts::{
-    families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, stand_in, MissingFont,
+    as_wide, families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, stand_in,
+    MissingFont,
 };
 pub use formatted::{citation_brackets, cites_by_author, formatted};
 pub use formulas::draw_formulas;

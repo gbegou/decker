@@ -61,4 +61,9 @@ size: number | null,
 /**
  * The font of its characters; `None` for the font of the theme.
  */
-font: string | null, };
+font: string | null, 
+/**
+ * The click it comes at, in a text that comes paragraph by paragraph ([`crate::RevealBy::Paragraphs`]):
+ * `None` for the click after the paragraph before. It never comes before that one.
+ */
+click: number | null, };

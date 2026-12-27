@@ -55,7 +55,7 @@ impl OtherPresentation {
         let number = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("decker-{}-{number}.{}", std::process::id(), Kind::Presentation.extension());
         let made: PathBuf = std::env::temp_dir().join(name);
-        let read = |folder: &Path| decker_convert::import_presentation(path, folder).map(|_| ()).map_err(said);
+        let read = |folder: &Path| decker_convert::import_presentation(path, folder, false).map(|_| ()).map_err(said);
         let done = Working::create(area, &made, Kind::Presentation, read);
         let other = match done {
             Ok(()) => OtherPresentation::read(area, &made),

@@ -4,8 +4,8 @@
 use decker_doc::{Align, Diagnostic, Merge, Picture, Table};
 use decker_slides::{
     Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Mask, Outline, Paragraph,
-    PictureBox, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox, TextBody, TextBox,
-    Transition, Trigger, TypstBox, Video,
+    PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox, TextBody,
+    TextBox, Transition, Trigger, TypstBox, Video,
 };
 use decker_text::{CharStyle, Inline, Text};
 
@@ -192,7 +192,7 @@ fn a_group_holds_its_elements_in_its_own_frame_and_rotates() {
 }
 
 #[test]
-fn a_formula_is_office_math_with_its_source_beside() {
+fn a_formula_is_office_math_with_a_picture_beside() {
     let formula = Formula { source: "x^2".into(), ..Formula::default() };
     let (slide, diagnostics) = alone(at(0.0, 0.0, 200.0, 50.0), ElementKind::Formula(formula));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
@@ -200,7 +200,8 @@ fn a_formula_is_office_math_with_its_source_beside() {
     assert!(slide.contains("<a14:m><m:oMathPara>"), "{slide}");
     assert!(slide.contains("<m:sSup>"), "{slide}");
     assert!(slide.contains("<mc:Fallback>"), "{slide}");
-    assert!(slide.contains("<a:t>x^2</a:t>"), "the source, for programs without Office math: {slide}");
+    let (_, beside) = slide.split_once("<mc:Fallback>").expect("a picture for programs without Office math");
+    assert!(beside.contains("<p:pic>") && beside.contains("<a:blip r:embed="), "{slide}");
 }
 
 #[test]
@@ -218,7 +219,8 @@ fn a_formula_in_text_is_office_math_in_the_paragraph() {
     let (slide, _) =
         alone(at(0.0, 0.0, 200.0, 50.0), text_box(vec![Paragraph { text: words, ..Paragraph::default() }]));
     assert!(slide.contains("<a14:m><m:oMath><m:f>"), "{slide}");
-    assert!(slide.contains("<a:t>a/b</a:t>"), "the source in the fallback: {slide}");
+    let (_, beside) = slide.split_once("<mc:Fallback>").expect("a picture for programs without Office math");
+    assert!(beside.contains("<p:pic>") && beside.contains("descr=\"so "), "{slide}");
 }
 
 #[test]
@@ -355,4 +357,33 @@ fn a_slide_on_a_missing_layout_is_reported() {
     let slide = SlideAttrs { layout: Some("Nowhere".into()), ..SlideAttrs::default() };
     let (_, diagnostics) = on_slide(slide, at(0.0, 0.0, 1.0, 1.0), ElementKind::Shape(Shape::default()));
     assert_eq!(codes(&diagnostics), ["pptx.layout"]);
+}
+
+#[test]
+fn a_line_is_attached_to_the_boxes_it_touches() {
+    let mut presentation = Presentation::new();
+    let on = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+    let shape = |kind| ElementKind::Shape(Shape { kind, ..Shape::default() });
+    presentation.push_element(&on, at(100.0, 100.0, 80.0, 40.0), shape(ShapeKind::Rectangle));
+    presentation.push_element(&on, at(300.0, 200.0, 80.0, 40.0), shape(ShapeKind::Ellipse));
+    // From the right side of the box to the left of the ellipse, and one that touches nothing.
+    presentation.push_element(&on, at(180.0, 120.0, 120.0, 100.0), shape(ShapeKind::Arrow));
+    presentation.push_element(&on, at(500.0, 120.0, 120.0, 100.0), shape(ShapeKind::Line));
+    let node = |x, y| PathNode { point: Point { x, y }, before: None, after: None };
+    let path = vec![node(0.0, 1.0), node(0.25, 1.0), node(0.25, 0.0), node(1.0, 0.0)];
+    let bent = Shape { kind: ShapeKind::Path, path, ..Shape::default() };
+    presentation.push_element(&on, at(500.0, 300.0, 100.0, 50.0), ElementKind::Shape(bent));
+    let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+    let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
+    let (first, second) = (id_of(&slide, "Shape 2"), id_of(&slide, "Shape 3"));
+    let ends = format!("<a:stCxn id=\"{first}\" idx=\"3\"/><a:endCxn id=\"{second}\" idx=\"2\"/>");
+    assert!(slide.contains(&ends), "{slide}");
+    assert_eq!((slide.matches("<p:cxnSp>").count(), slide.matches("<a:stCxn").count()), (3, 1));
+    assert!(slide.contains("bentConnector3\"><a:avLst><a:gd name=\"adj1\" fmla=\"val 25000\"/>"), "{slide}");
+}
+
+/// The id of the shape of a name.
+fn id_of(slide: &str, name: &str) -> String {
+    let before = slide.split(&format!("\" name=\"{name}\"")).next().expect("the shape");
+    before.rsplit('"').next().unwrap_or_default().to_string()
 }

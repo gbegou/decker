@@ -380,9 +380,16 @@ impl<'a> Reader<'a> {
             space_before: paragraph.space_before,
             space_after: paragraph.space_after,
             line_spacing: paragraph.line_spacing,
+            click: paragraph.click,
         };
         let paragraphs = std::mem::take(&mut record.paragraphs).into_iter().map(paragraph).collect();
-        TextBody { paragraphs, align: record.vertical, shrink: record.shrink }
+        TextBody {
+            paragraphs,
+            align: record.vertical,
+            shrink: record.shrink,
+            no_wrap: record.no_wrap,
+            not_bold: record.not_bold,
+        }
     }
 
     /// A text box from what is written.

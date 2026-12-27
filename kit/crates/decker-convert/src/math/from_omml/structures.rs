@@ -9,7 +9,7 @@
 
 use roxmltree::Node;
 
-use super::text::{attach, or_empty, protect, script};
+use super::text::{as_argument, attach, or_empty, script};
 use super::{child, is, switched, value, Reader};
 
 /// The operators Typst writes upright by their name.
@@ -29,6 +29,8 @@ fn big_operator(character: &str) -> &str {
         "∬" => "integral.double",
         "∭" => "integral.triple",
         "∮" => "integral.cont",
+        "∯" => "integral.surf",
+        "∰" => "integral.vol",
         "⋃" => "union.big",
         "⋂" => "inter.big",
         "⋁" => "or.big",
@@ -44,7 +46,10 @@ fn big_operator(character: &str) -> &str {
 fn accent_name(character: &str) -> &'static str {
     match character {
         "\u{303}" | "~" | "˜" => "tilde",
-        "\u{304}" | "\u{305}" | "¯" | "‾" => "macron",
+        "\u{304}" | "¯" | "‾" => "macron",
+        // Office draws it as wide as what is under it.
+        "\u{305}" => "overline",
+        "\u{332}" => "underline",
         "\u{307}" | "˙" => "dot",
         "\u{308}" | "¨" => "dot.double",
         "\u{20db}" => "dot.triple",
@@ -91,16 +96,16 @@ fn delimiter(character: &str) -> String {
     }
 }
 
-impl Reader {
+impl Reader<'_> {
     /// A fraction (`m:f`): with a bar, without (a binomial coefficient), or written on
     /// the line (`a \/ b`).
     pub(super) fn fraction(&mut self, node: Node<'_, '_>) -> String {
         let numerator = self.argument(child(node, "num"));
         let denominator = self.argument(child(node, "den"));
         match value(child(node, "fPr"), "type") {
-            Some("noBar") => format!("binom({numerator}, {denominator})"),
+            Some("noBar") => format!("binom({}, {})", or_empty(&numerator), or_empty(&denominator)),
             Some("lin") => format!("{} \\/ {}", grouped(&numerator), grouped(&denominator)),
-            _ => format!("frac({numerator}, {denominator})"),
+            _ => format!("frac({}, {})", or_empty(&numerator), or_empty(&denominator)),
         }
     }
 
@@ -127,7 +132,7 @@ impl Reader {
         if switched(child(node, "radPr"), "degHide") || degree.is_empty() {
             format!("sqrt({radicand})")
         } else {
-            format!("root({degree}, {radicand})")
+            format!("root({}, {radicand})", as_argument(&degree))
         }
     }
 
@@ -167,7 +172,7 @@ impl Reader {
         let top = value(properties, "pos") == Some("top");
         let name = group_name(value(properties, "chr").unwrap_or(""), top);
         match note {
-            Some(note) => format!("{name}({body}, {note})"),
+            Some(note) => format!("{name}({body}, {})", or_empty(&note)),
             None => format!("{name}({body})"),
         }
     }
@@ -232,7 +237,7 @@ impl Reader {
     fn fenced_table(&mut self, node: Node<'_, '_>, open: &str, close: &str) -> Option<String> {
         if open == "{" && close.is_empty() && (is(node, "eqArr") || is(node, "m")) {
             let rows = self.cells(node, true);
-            let rows: Vec<String> = rows.iter().map(|row| protect(&row.join(" & "))).collect();
+            let rows: Vec<String> = rows.iter().map(|row| as_argument(&row.join(" & "))).collect();
             return Some(format!("cases({})", rows.join(", ")));
         }
         if !is(node, "m") {
@@ -276,7 +281,7 @@ impl Reader {
             .map(|row| {
                 let cells: Vec<String> = row
                     .iter()
-                    .map(|cell| if cell.is_empty() { String::from("#none") } else { protect(cell) })
+                    .map(|cell| if cell.is_empty() { String::from("\"\"") } else { as_argument(cell) })
                     .collect();
                 cells.join(", ")
             })

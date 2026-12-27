@@ -491,6 +491,14 @@ fn round(name: &str, sizes: &Sizes<'_, '_>, pen: &mut Pen) -> bool {
             pen.piece(0.0, 0.0, false, true).lines(&outer).close();
             pen.piece(thick, thick, false, true).lines(&inner).close();
         }
+        "teardrop" => {
+            // The point goes from the ellipse (0) through the corner of the frame (1) to as far again.
+            let point = sizes.of("adj", 100_000.0).clamp(0.0, 2.0);
+            let (x, y) = (rx * (1.0 + point), ry * (1.0 - point));
+            pen.start(0.0, ry).arc(rx, ry, 180.0, 90.0);
+            pen.quadratic(((rx + x) / 2.0, 0.0), (x, y)).quadratic((w, (ry + y) / 2.0), (w, ry));
+            pen.arc(rx, ry, 0.0, 180.0).close();
+        }
         "flowChartConnector" => {
             pen.ellipse((rx, ry), (rx, ry), true, true);
         }

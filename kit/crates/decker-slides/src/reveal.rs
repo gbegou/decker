@@ -1,5 +1,6 @@
 //! Revealing an element part by part: a list one paragraph a click, a table one row a
-//! click, a plot one curve a click.
+//! click, a plot one curve a click. The paragraphs of a text may say the clicks they come at: two together, one
+//! two clicks later, the first with the slide.
 //!
 //! A build step ([`crate::Step`]) changes an element as a whole. A [`Reveal`] says that the
 //! element comes in parts: from a click on, each click shows one more of them. It is one
@@ -14,6 +15,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::element::{Element, ElementKind};
+use crate::kinds::TextBox;
+use crate::shape::Shape;
 
 /// How many seconds a part takes to fade in, when it is presented.
 pub const REVEAL_SECONDS: f64 = 0.3;
@@ -44,19 +47,29 @@ pub struct Reveal {
 }
 
 impl Reveal {
-    /// How many parts are shown at a click, out of `parts`.
+    /// The click each part comes at, in their order. `own` holds the clicks the parts say for themselves; a part
+    /// that says none comes a click after the one before it, and none comes before that one.
     ///
     /// ```
     /// use decker_slides::{Reveal, RevealBy};
     ///
     /// let reveal = Reveal { by: RevealBy::Paragraphs, from: 2 };
-    /// let shown: Vec<u32> = (0..6).map(|click| reveal.shown(3, click)).collect();
-    /// assert_eq!(shown, [0, 0, 1, 2, 3, 3]);
+    /// assert_eq!(reveal.clicks(&[None, None, None]), [2, 3, 4]);
+    /// // The first with the slide, two together, then two clicks later.
+    /// assert_eq!(reveal.clicks(&[Some(0), Some(1), Some(1), Some(3), None]), [0, 1, 1, 3, 4]);
     /// ```
-    pub fn shown(self, parts: u32, click: u32) -> u32 {
-        // `saturating_sub` stops at 0 rather than going below: unsigned numbers have no
-        // negatives.
-        (click + 1).saturating_sub(self.from).min(parts)
+    pub fn clicks(self, own: &[Option<u32>]) -> Vec<u32> {
+        let mut clicks: Vec<u32> = Vec::with_capacity(own.len());
+        for own in own {
+            let click = match (own, clicks.last()) {
+                (Some(own), Some(before)) => *own.max(before),
+                (Some(own), None) => *own,
+                (None, Some(before)) => before.saturating_add(1),
+                (None, None) => self.from,
+            };
+            clicks.push(click);
+        }
+        clicks
     }
 }
 
@@ -82,17 +95,28 @@ impl Element {
         }
     }
 
+    /// The click each of its parts comes at; empty when it is not revealed part by part.
+    pub fn reveal_clicks(&self) -> Vec<u32> {
+        let Some(reveal) = self.attrs.reveal else { return Vec::new() };
+        let parts = self.reveal_parts() as usize;
+        match (reveal.by, &self.kind) {
+            (
+                RevealBy::Paragraphs,
+                ElementKind::Text(TextBox { body, .. }) | ElementKind::Shape(Shape { body, .. }),
+            ) => reveal.clicks(&body.paragraphs.iter().map(|paragraph| paragraph.click).collect::<Vec<_>>()),
+            _ => reveal.clicks(&vec![None; parts]),
+        }
+    }
+
     /// How many of its parts show at a click; `None` when the whole element does (it is
     /// not revealed part by part).
     pub fn revealed_at(&self, click: u32) -> Option<u32> {
-        let parts = self.reveal_parts();
-        let reveal = self.attrs.reveal.filter(|_| parts > 0)?;
-        Some(reveal.shown(parts, click))
+        let clicks = self.reveal_clicks();
+        (!clicks.is_empty()).then(|| count(clicks.iter().filter(|at| **at <= click).count()))
     }
 
     /// The click the last part comes at; 0 when the element is not revealed part by part.
     pub(crate) fn last_reveal(&self) -> u32 {
-        let parts = self.reveal_parts();
-        self.attrs.reveal.filter(|_| parts > 0).map_or(0, |reveal| reveal.from + parts - 1)
+        self.reveal_clicks().last().copied().unwrap_or(0)
     }
 }

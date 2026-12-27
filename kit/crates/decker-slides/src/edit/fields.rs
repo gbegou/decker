@@ -96,7 +96,7 @@ impl Editor<'_> {
         // The left is where a text stands anyway.
         let align = Some(align).filter(|align| *align != Align::Left);
         let paragraph = Paragraph { align, size: Some(14.0), ..Paragraph::plain(&words) };
-        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
+        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), ..TextBody::default() };
         let kind = ElementKind::Text(TextBox { body, ..TextBox::default() });
         let element = self.presentation.new_element(ElementAttrs { rect, ..ElementAttrs::default() }, kind);
         let operations = vec![Operation::InsertElement { container, index, element }];

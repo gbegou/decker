@@ -73,9 +73,9 @@ use crate::write::{language, region, TextWriter};
 
 pub use alone::stands_alone;
 pub use credits::credits_away;
-pub use drawn::{draw_typst, DRAWN_MARGIN};
+pub use drawn::{draw_element, DRAWN_MARGIN};
 pub use frames::{design_frames, frames, hit, Frame};
-pub use geometry::{geometry, ElementGeometry, SlideGeometry};
+pub use geometry::{geometry, goes_past, sizes_of_words, ElementGeometry, SlideGeometry};
 pub use layers::{LayerOf, LAYER_MARGIN};
 pub use typeset::{typeset, typeset_after, Typeset};
 pub use variables::Variables;
@@ -98,9 +98,9 @@ pub enum Pages {
     /// [`LayerOf`]), each a page of its own, after a page of the whole slide that is not
     /// shown. A slide without builds is one page.
     Layers,
-    /// One page an element of the slides themselves, alone and upright, on nothing: a page of its size with
-    /// [`DRAWN_MARGIN`] around it. What a file of another program gets in place of an element it cannot hold.
-    Elements,
+    /// One page an element of the slides themselves, alone and upright, on nothing: a page of its size with as many
+    /// points around it. What a file of another program gets in place of an element it cannot hold.
+    Elements(u16),
 }
 
 /// What [`write()`] is told besides the presentation.

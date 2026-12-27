@@ -236,7 +236,7 @@ impl Host {
         let mut problems = Vec::new();
         let made = self.make_file(path, kind, |folder| {
             let read = if presentation {
-                decker_convert::import_presentation(Path::new(source), folder).map(|(_, problems)| problems)
+                decker_convert::import_presentation(Path::new(source), folder, false).map(|(_, problems)| problems)
             } else {
                 decker_convert::import(Path::new(source), folder).map(|(_, problems)| problems)
             };
