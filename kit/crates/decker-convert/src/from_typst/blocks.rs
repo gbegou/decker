@@ -29,6 +29,8 @@ impl Importer<'_> {
         for expr in exprs.iter().copied() {
             match expr {
                 ast::Expr::Parbreak(_) => self.paragraph(&mut text),
+                // The mark of a first use says nothing: it must not make a sentence of the equation after it.
+                ast::Expr::FuncCall(call) if callee(call) == "decker.first-use" => {}
                 // A label after a block, on its line or the next, is the block's.
                 ast::Expr::Label(label) if text.iter().all(|expr| is_space(expr.to_untyped())) => {
                     text.clear();
