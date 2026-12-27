@@ -58,12 +58,22 @@ pub(super) fn chart(text: &str, scheme: &Scheme) -> Option<Chart> {
             title.clone_from(&only.name);
         }
     }
+    // The numbers of an axis of shares are out of a hundred, whatever its format: they are written so.
+    let shares = |second| plots.iter().any(|plot| plot.second == second && plot.grouping == Grouping::Shares);
+    let of_values = |node, second| {
+        let axis = axis(node);
+        if shares(second) {
+            Axis { format: Format::default(), ..axis }
+        } else {
+            axis
+        }
+    };
     Some(Chart {
         title,
-        plots,
         along: along.map(axis).unwrap_or_default(),
-        values: values.map(axis).unwrap_or_default(),
-        second: second.map(axis),
+        values: values.map(|node| of_values(node, false)).unwrap_or_default(),
+        second: second.map(|node| of_values(node, true)),
+        plots,
         legend: child(chart, C, "legend").is_some(),
         words: size_of_words(tree.root_element(), &axes),
     })
@@ -349,7 +359,10 @@ fn words(node: Node<'_, '_>) -> String {
 fn points(node: Option<Node<'_, '_>>) -> Vec<String> {
     let Some(node) = node else { return Vec::new() };
     let node = descendant(node, C, "lvl").unwrap_or(node);
-    let mut points = Vec::new();
+    // A cell that is empty is counted without being kept, the last ones too.
+    let count = value(node, "ptCount").or_else(|| descendant(node, C, "ptCount")?.attribute("val"));
+    let count = count.and_then(|count| count.parse().ok()).filter(|count| *count <= MOST_VALUES).unwrap_or(0);
+    let mut points = vec![String::new(); count];
     for point in node.descendants().filter(|inner| inner.has_tag_name((C, "pt"))) {
         let Some(at) = point.attribute("idx").and_then(|rank| rank.parse::<usize>().ok()) else { continue };
         // A number out of any measure comes from a damaged file.

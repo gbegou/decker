@@ -8,7 +8,7 @@
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
   import { loadFonts } from "$ui/document/fonts.svelte";
-  import { enterPane, leavesPane, movePane, nobodyHasKeyboard } from "$ui/commands/panes";
+  import { enterPane, leavesPane, movePane, nobodyHasKeyboard, WayBack } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import { Assistants } from "$ui/assistants/assistants.svelte";
   import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
@@ -148,7 +148,9 @@
     importFile: () => onimport(),
     settings: () => onsettings(),
     movePane: (forward) => movePane(forward, () => canvas?.focus()),
+    propertiesKey: new WayBack("inspector"),
     toggleProperties: () => {
+      if (view.propertiesKey.wentThere()) return;
       if (window.document.activeElement?.closest("[data-pane=inspector]")) return canvas?.focus();
       view.inspector = true;
       void tick().then(() => enterPane("inspector"));

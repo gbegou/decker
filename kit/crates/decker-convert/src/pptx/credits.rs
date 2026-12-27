@@ -183,3 +183,33 @@ fn away(presentation: &Presentation, id: SlideId, spelled: &mut Cow<'_, Presenta
         copy.push_element(&Container::Slide(id), ElementAttrs { rect, ..ElementAttrs::default() }, kind);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use decker_doc::{Credit, PictureInfo};
+    use decker_slides::SlideAttrs;
+
+    use super::*;
+
+    #[test]
+    fn the_words_under_a_turned_picture_turn_with_it_and_are_not_on_it() {
+        let mut presentation = Presentation::new();
+        let credit = Credit { author: "Ana".into(), ..Credit::default() };
+        presentation.meta.set_picture(PictureInfo { file: "tank.png".into(), credit, ..PictureInfo::default() });
+        let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+        let caption = Text::plain("The tank");
+        let picture = Picture { source: "tank.png".into(), credit: CreditPlace::Under, caption, ..Picture::default() };
+        let attrs = ElementAttrs { rect: Rect::new(100.0, 100.0, 200.0, 200.0), rotation: 30.0, ..Default::default() };
+        presentation.push_element(&slide, attrs, ElementKind::Picture(PictureBox { picture, ..Default::default() }));
+        let spelled = spelled_out(&presentation);
+        let turned = &spelled.slides()[0].elements[0];
+        let ElementKind::Group(group) = &turned.kind else { panic!("{turned:?}") };
+        // The group is turned as a whole, and what is in it stands upright in it, one under the other.
+        assert_eq!((turned.attrs.rotation, group.elements.len()), (30.0, 3));
+        for pair in group.elements.windows(2) {
+            let (over, under) = (&pair[0].attrs, &pair[1].attrs);
+            assert_eq!((over.rotation, under.rotation), (0.0, 0.0));
+            assert!(under.rect.y >= over.rect.y + over.rect.height - 1e-9, "{over:?} {under:?}");
+        }
+    }
+}

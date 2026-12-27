@@ -37,7 +37,9 @@ In a PowerPoint file:
   (`media/tide.mp4` for `media/tide.webm`), that one is in the file; if not, the poster frame takes its place and Problems
   says what to do;
 - a footer that shows the section or the title of the slide is written on each slide, since PowerPoint cannot fill it in;
-- a Typst drawing is replaced by a frame, and a message says on which slide.
+- a chart, made here or imported, is a chart of PowerPoint: **Edit Data** there opens its numbers. If you wrote in its Typst source
+  more than its names, colors and numbers, or turned it, it is a picture;
+- a plot or another Typst drawing is a picture, sharp at any size. Import the file in decker and you can edit it again.
 
 Look at the file before you send it.
 

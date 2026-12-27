@@ -54,8 +54,9 @@
 //!   and out, motion, growing, rotating, colors).
 //!
 //! What PowerPoint cannot be given is not dropped silently: each such place is a
-//! [`Diagnostic`] naming its slide in what [`write()`] gives. Typst elements are not
-//! typeset here: a placeholder stands in their place.
+//! [`Diagnostic`] naming its slide in what [`write()`] gives. A Typst element is a chart
+//! of PowerPoint when its source is one decker made and nobody rewrote; otherwise a picture, with its source in its
+//! description.
 //!
 //! # The files of this module
 //!
@@ -72,10 +73,13 @@
 //! | `cited.rs` | citations and the list of the entries cited |
 //! | `pictures.rs` | pictures and their files |
 //! | `films.rs` | videos |
+//! | `charts.rs` | Typst elements that are charts, as PowerPoint's own |
+//! | `typst.rs` | the other Typst elements, as pictures |
 //! | `tables.rs` | tables |
 //! | `builds.rs` | builds as animations, and transitions |
 
 mod builds;
+mod charts;
 mod cited;
 mod credits;
 mod elements;
@@ -89,10 +93,13 @@ mod pictures;
 mod slides;
 mod tables;
 mod text;
+mod typst;
 mod variables;
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod tests_charts;
 #[cfg(test)]
 mod tests_elements;
 #[cfg(test)]
@@ -103,15 +110,19 @@ use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NotationSet;
-use decker_slides::{Colors, Layout, PlaceholderStyle, Presentation};
+use decker_slides::{Colors, Layout, PlaceholderStyle, Presentation, SlideAttrs};
 use decker_text::Color;
 
 use crate::anonymous::Cleaner;
 use crate::docx::formula::Symbols;
 use crate::docx::pictures::Media;
+use crate::from_pptx::charts::OfficeChart;
 use crate::ConvertError;
+pub(crate) use charts::{role_named, SOURCE_SPACE};
+pub(crate) use markup::slot;
 use markup::Relations;
 pub(crate) use package::DEFAULT_SECTION;
+pub(crate) use typst::TYPST_TITLE;
 
 /// A presentation written as a PowerPoint file.
 #[derive(Debug, Clone, PartialEq)]
@@ -146,6 +157,11 @@ struct Writer<'a> {
     media: Vec<Media>,
     /// What paints the pictures PowerPoint does not take, made for the first of them.
     engine: Option<decker_typeset::Engine>,
+    /// What the Typst elements are drawn with, besides their source: the notations and the definitions of the
+    /// folder, read for the first of them.
+    drawing_texts: Option<decker_typeset::Options>,
+    /// The charts put in the package so far.
+    charts: Vec<OfficeChart>,
     /// What takes the metadata out of the pictures and the films of an anonymous file.
     cleaner: Cleaner,
     /// The acronyms already written in full.
@@ -183,6 +199,10 @@ struct Part {
     list: PlaceholderStyle,
     /// Whether it is a dark slide, whose figures stand on a white plate.
     dark: bool,
+    /// Whether the group being written is turned, or one around it.
+    turned: bool,
+    /// The layout and the background its drawings are made for.
+    drawn_on: SlideAttrs,
 }
 
 impl Part {
@@ -198,6 +218,8 @@ impl Part {
             text: None,
             list: PlaceholderStyle::default(),
             dark: false,
+            turned: false,
+            drawn_on: SlideAttrs::default(),
         }
     }
 
@@ -258,6 +280,8 @@ pub fn write(
         listed: false,
         media: Vec::new(),
         engine: None,
+        drawing_texts: None,
+        charts: Vec::new(),
         cleaner: Cleaner::new(&presentation.meta),
         expanded: BTreeSet::new(),
         fields: 0,

@@ -6,6 +6,7 @@
   a slide.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import type { Container } from "../../wire/Container";
   import type { SlideLayout } from "../../wire/SlideLayout";
   import type { SlideCommand } from "../../wire/SlideCommand";
@@ -31,6 +32,7 @@
     run: (command: SlideCommand) => void;
   }
   let { container, design, themes, size, run }: Props = $props();
+  const kept = keptFields();
 
   /** Sends what changed in the layout or the theme. */
   function changed(after: SlideLayout | Theme): void {
@@ -45,17 +47,18 @@
   const theme = $derived(themes.find((one) => one.name === layout?.theme) ?? null);
 
   /** Gives it another name; the slides and layouts that use it follow. */
-  function rename(field: HTMLInputElement): void {
-    const name = field.value.trim();
-    if (name === "" || name === design.name) field.value = design.name;
-    else run({ type: container.type === "Layout" ? "RenameLayout" : "RenameTheme", value: { old: design.name, new: name } });
+  function rename(typed: string, old: string, field: { value: string }): boolean {
+    const name = typed.trim();
+    if (name === "" || name === old) field.value = old;
+    else run({ type: container.type === "Layout" ? "RenameLayout" : "RenameTheme", value: { old, new: name } });
+    return false;
   }
 </script>
 
 <div class="panel" data-design-panel={design.name}>
   <label>
     <span>{container.type === "Layout" ? say("design.layout") : say("design.theme")}</span>
-    <input data-design-name value={design.name} onchange={(event) => rename(event.currentTarget)} />
+    <input data-design-name {@attach kept(() => design.name, rename, { of: () => design.name })} />
   </label>
   {#if layout}
     <label>

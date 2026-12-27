@@ -52,13 +52,67 @@ fn part(plots: &str) -> String {
 
 /// The source of a part.
 fn source(part: &str) -> String {
-    let chart = chart(part, &Scheme::default()).expect("a chart");
-    let size = (DRAWING_SIZE.width, DRAWING_SIZE.height);
-    match chart.plots[0].kind {
-        Kind::Pie(hole) => round::pie(&chart, hole, size),
-        Kind::Radar(filled) => round::radar(&chart, filled, size),
-        _ => write::axes(&chart, size),
+    drawing(&chart(part, &Scheme::default()).expect("a chart"), SIZE).expect("a plot")
+}
+
+/// The size of the box the charts of these tests are drawn in.
+const SIZE: (f64, f64) = (DRAWING_SIZE.width, DRAWING_SIZE.height);
+
+/// Reads the chart of a source, writes it as a part of Office, reads that, and compares the two.
+fn there_and_back(text: &str) -> Result<(), String> {
+    let read = source::chart(text, &|_| Color::from_hex("#123456")).ok_or("not understood")?;
+    let Some(mut read) = office::whole(read) else { return Ok(()) };
+    // Nor does a way of writing values that no point has.
+    for one in read.plots.iter_mut().flat_map(|plot| &mut plot.series) {
+        one.marks_of_values.retain(|marks| !matches!(&marks.points, Points::Only(rows) if rows.is_empty()));
     }
+    let part = office::part(&read, WORKBOOK_ID, None);
+    let back = chart(&part, &Scheme::default()).ok_or("no chart in the part")?;
+    let (one, other) = (drawing(&read, SIZE).expect("a plot"), drawing(&back, SIZE).expect("a plot"));
+    match one.lines().zip(other.lines()).find(|(one, other)| one != other) {
+        Some((one, other)) => Err(format!(
+            "{one}
+   {other}"
+        )),
+        None => Ok(()),
+    }
+}
+
+#[test]
+fn the_chart_of_the_command_chart_is_understood() {
+    let starters = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/ui/src/slides/starters.ts");
+    let text = std::fs::read_to_string(starters).expect("the starters");
+    let (_, rest) = text.split_once("const CHART = `").expect("the chart");
+    let (source, _) = rest.split_once("\n`;").expect("its end");
+    let source = source.replace("${CETZ}", "@preview/cetz:0.5.2").replace("${CETZ_PLOT}", "@preview/cetz-plot:0.1.4");
+    let chart = source::chart(&source.replace("\\`", "`"), &|_| Color::from_hex("#123456")).expect("understood");
+    assert_eq!(chart.plots[0].series.len(), 2);
+}
+
+#[test]
+fn the_source_of_a_chart_gives_the_same_chart_back_through_a_part_of_office() {
+    let samples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/from_pptx/charts/samples");
+    let (mut count, mut wrong) = (0, Vec::new());
+    for folder in [samples.clone(), samples.join("edited")] {
+        for file in std::fs::read_dir(folder).expect("the samples").filter_map(Result::ok) {
+            let name = file.file_name().to_string_lossy().to_string();
+            if name.ends_with(".typ") {
+                count += 1;
+                let text = std::fs::read_to_string(file.path()).expect("a sample");
+                wrong.extend(there_and_back(&text).err().map(|why| format!("{name}: {why}")));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{}",
+        wrong.join(
+            "
+
+"
+        )
+    );
+    assert!(count > 30, "{count} samples");
 }
 
 /// Checks that Typst draws a source.

@@ -8,6 +8,7 @@
   the source.
 -->
 <script lang="ts">
+  import { keptFields, provideUnsent } from "../document/kept.svelte";
   import { tick } from "svelte";
   import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
   import { institutionsOf, setInstitutions } from "../document/authors";
@@ -27,6 +28,8 @@
     document: OpenDocument;
   }
   let { document }: Props = $props();
+  provideUnsent(() => document.unsent);
+  const kept = keptFields();
 
   /** The title block and the layout, as the session last gave them. */
   let meta: Metadata | null = $state(null);
@@ -60,6 +63,9 @@
 
   /** Whether the person asked to type a language tag that is not in the list. */
   let otherTag = $state(false);
+
+  /** Whether the list has a language: its field is then empty, for another. */
+  const isCommon = (tag: string | undefined): boolean => COMMON.some((entry) => entry.tag === (tag || "en"));
 
   /** Sets the language of the document; an empty tag is not taken. */
   function setLanguage(tag: string): void {
@@ -151,13 +157,12 @@
           data-title-part="Title"
           data-one-line
           rows={Math.min(4, Math.ceil((title.length + 1) / 34))}
-          value={title}
           onkeydown={(event) => {
             if (event.key !== "Enter") return;
             event.preventDefault();
             event.currentTarget.blur();
           }}
-          onchange={(event) => changeMeta((copy) => (copy.title = textOf(event.currentTarget.value.replace(/\s*\n\s*/g, " "))))}
+          {@attach kept(() => title, (typed) => changeMeta((copy) => (copy.title = textOf(typed.replace(/\s*\n\s*/g, " ")))))}
         ></textarea>
       {/if}
     </label>
@@ -169,19 +174,17 @@
           <input
             data-author-name
             data-title-part="Authors"
-            value={author.name}
             aria-label={say("whole.authorName")}
             placeholder={say("whole.authorName")}
             autocomplete="off"
-            onchange={(event) => changeAuthor(rank, (changed) => (changed.name = event.currentTarget.value.trim()))}
+            {@attach kept(() => author.name, (typed) => changeAuthor(rank, (changed) => (changed.name = typed.trim())))}
           />
           <input
-            value={author.email}
             aria-label={say("whole.authorEmail")}
             placeholder={say("whole.authorEmail")}
             autocomplete="off"
             spellcheck="false"
-            onchange={(event) => changeAuthor(rank, (changed) => (changed.email = event.currentTarget.value.trim()))}
+            {@attach kept(() => author.email, (typed) => changeAuthor(rank, (changed) => (changed.email = typed.trim())))}
           />
           <button
             type="button"
@@ -197,14 +200,10 @@
           >
           <input
             class="institutions"
-            value={institutionsOf(meta, rank)}
             aria-label={say("whole.institutions")}
             placeholder={say("whole.institutionsHint")}
             autocomplete="off"
-            onchange={(event) => {
-              const typed = event.currentTarget.value;
-              changeMeta((copy) => setInstitutions(copy, rank, typed));
-            }}
+            {@attach kept(() => (meta ? institutionsOf(meta, rank) : ""), (typed) => changeMeta((copy) => setInstitutions(copy, rank, typed)))}
           />
         </div>
       {/each}
@@ -226,8 +225,7 @@
         <textarea
           rows="5"
           data-title-part="Summary"
-          value={summary}
-          onchange={(event) => changeMeta((copy) => (copy.summary = textOf(event.currentTarget.value.trim())))}
+          {@attach kept(() => summary, (typed) => changeMeta((copy) => (copy.summary = textOf(typed.trim()))))}
         ></textarea>
       {/if}
     </label>
@@ -235,14 +233,13 @@
       <span>{say("whole.keywords")}</span>
       <input
         data-title-part="Keywords"
-        value={meta.keywords.join(", ")}
         placeholder={say("whole.keywordsHint")}
-        onchange={(event) => changeMeta((copy) => (copy.keywords = listOf(event.currentTarget.value)))}
+        {@attach kept(() => meta?.keywords.join(", "), (typed) => changeMeta((copy) => (copy.keywords = listOf(typed))))}
       />
     </label>
     <label>
       <span>{say("whole.date")}</span>
-      <input value={meta.date} onchange={(event) => changeMeta((copy) => (copy.date = event.currentTarget.value.trim()))} />
+      <input {@attach kept(() => meta?.date, (typed) => changeMeta((copy) => (copy.date = typed.trim())))} />
     </label>
     <label>
       <span>{say("whole.language")}</span>
@@ -255,7 +252,7 @@
           if (!otherTag) setLanguage(chosen);
         }}
       >
-        {#if !COMMON.some((entry) => entry.tag === (meta?.language || "en"))}
+        {#if !isCommon(meta.language)}
           <!-- The tag the document has already, when it is not one of the usual ones. -->
           <option value={meta.language || "en"}>{languageName(meta.language || "en")}</option>
         {/if}
@@ -269,8 +266,10 @@
       <input
         aria-label={say("language.other")}
         placeholder={say("language.otherHint")}
-        value=""
-        onchange={(event) => isTag(event.currentTarget.value) && setLanguage(event.currentTarget.value)}
+        {@attach kept(() => (isCommon(meta?.language) ? "" : meta?.language), (typed) => {
+          if (!isTag(typed)) return false;
+          setLanguage(typed);
+        })}
       />
     {/if}
 

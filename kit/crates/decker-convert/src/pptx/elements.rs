@@ -15,7 +15,7 @@
 
 use decker_slides::{
     Arrowheads, Element, ElementKind, Formula, Group, Layout, Outline, Paragraph, PathNode, PlaceholderStyle, Rect,
-    Shape, ShapeKind, TextBody, TextBox, TypstBox, VerticalAlign,
+    Shape, ShapeKind, TextBody, TextBox, VerticalAlign,
 };
 use decker_text::{CharStyle, Color, Paint, Text};
 
@@ -310,14 +310,6 @@ impl Writer<'_> {
         )
     }
 
-    /// A Typst element, which is not typeset here: a framed placeholder that says so,
-    /// its source in its description.
-    fn typst(&mut self, part: &mut Part, placed: &Placed<'_>, typst: &TypstBox) -> String {
-        let message = "PowerPoint cannot show a Typst element: a placeholder takes its place.";
-        self.warn(&part.place.clone(), "pptx.typst", message);
-        self.framed_stand_in(part, placed, "Typst drawing", &typst.source)
-    }
-
     /// A framed box of gray words standing in for what PowerPoint cannot draw, with a
     /// description.
     pub(super) fn framed_stand_in(
@@ -379,7 +371,10 @@ impl Writer<'_> {
     fn group(&mut self, part: &mut Part, placed: &Placed<'_>, group: &Group) -> String {
         let rect = placed.rect;
         let space = Rect::new(0.0, 0.0, rect.width, rect.height);
+        let turned = part.turned;
+        part.turned |= placed.element.attrs.rotation != 0.0;
         let (children, _) = self.shapes(part, &group.elements, space, None);
+        part.turned = turned;
         if group.elements.iter().any(|child| !child.attrs.steps.is_empty()) {
             let place = part.place.clone();
             self.warn(

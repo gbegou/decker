@@ -193,10 +193,26 @@ fn typst_elements_and_formulas_come_back() {
     presentation.push_element(&slide, attrs.clone(), ElementKind::Typst(typst.clone()));
     let formula =
         Formula { source: "x^2".into(), size: Some(30.0), color: Some(color(0x80, 0, 0).into()), ..Formula::default() };
-    presentation.push_element(&slide, attrs, ElementKind::Formula(formula.clone()));
+    presentation.push_element(&slide, attrs.clone(), ElementKind::Formula(formula.clone()));
+    let inside = ElementAttrs { rect: Rect::new(0.25, 0.5, 0.5, 0.25), rotation: 20.0, ..ElementAttrs::default() };
+    let inside = presentation.new_element(inside, ElementKind::Typst(typst.clone()));
+    presentation.push_element(
+        &slide,
+        attrs.clone(),
+        ElementKind::Group(decker_slides::Group { elements: vec![inside.clone()] }),
+    );
     let imported = round_trip(&presentation, std::path::Path::new("."));
     let elements = &imported.presentation.slides()[0].elements;
     assert_eq!(elements[0].kind, ElementKind::Typst(typst));
+    // The picture is larger than the element, which has its own size again.
+    let near = |one: Rect, other: Rect| {
+        let sides = |rect: Rect| [rect.x, rect.y, rect.width, rect.height];
+        sides(one).into_iter().zip(sides(other)).all(|(one, other)| (one - other).abs() < 0.001)
+    };
+    assert!(near(elements[0].attrs.rect, attrs.rect), "{:?}", elements[0].attrs.rect);
+    let ElementKind::Group(group) = &elements[2].kind else { panic!("{:?}", elements[2]) };
+    assert!(near(group.elements[0].attrs.rect, inside.attrs.rect), "{:?}", group.elements[0]);
+    assert_eq!((&group.elements[0].kind, group.elements[0].attrs.rotation), (&inside.kind, 20.0));
     assert_eq!(elements[1].kind, ElementKind::Formula(formula));
 }
 

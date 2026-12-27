@@ -9,7 +9,7 @@
   import type { Backend } from "$ui/backend/backend";
   import { figureOf } from "$ui/document/figures";
 import { loadFonts } from "$ui/document/fonts.svelte";
-  import { enterPane, leavesPane, movePane } from "$ui/commands/panes";
+  import { enterPane, leavesPane, movePane, WayBack } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentFinder } from "$ui/document/finder";
@@ -216,12 +216,13 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     insertIndexEntry: () => void insertIndexEntry(),
     entered: (pane) => void tick().then(() => enterPane(pane)),
     movePane: (forward) => movePane(forward, () => pages?.focus()),
+    propertiesKey: new WayBack("inspector"),
     toggleProperties: () => {
-      if (inspector?.hasFocus()) pages?.focus();
-      else if (view.inspector) inspector?.focusFirst();
+      if (view.propertiesKey.wentThere()) return;
+      if (window.document.activeElement?.closest("[data-pane=inspector]")) pages?.focus();
       else {
         view.inspector = true;
-        void tick().then(() => inspector?.focusFirst());
+        void tick().then(() => enterPane("inspector"));
       }
     },
     gotoMisspelt: (forward) => {

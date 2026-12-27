@@ -38,6 +38,8 @@ try() {
 openxml() {
   try "decker writes a Word file" "$decker" export "$here/paper" --to word -o "$work/paper.docx"
   try "decker writes a PowerPoint file" "$decker" export "$here/talk" --to powerpoint -o "$work/talk.pptx"
+  # Apart from the talk: Typst's own command would fetch the package that draws them.
+  try "decker writes charts in a PowerPoint file" "$decker" export "$here/charts" --to powerpoint -o "$work/charts.pptx"
   # The same two for a blind review: without names, dates and metadata.
   for name in paper talk; do
     cp -r "$here/$name" "$work/blind-$name"
@@ -47,7 +49,7 @@ openxml() {
   try "decker writes an anonymous PowerPoint file" "$decker" export "$work/blind-talk" --to powerpoint -o "$work/blind.pptx"
   # Built outside the repository, so that no file of the build is left in it.
   cp -r "$here/openxml" "$work/openxml"
-  try "the Open XML SDK accepts them" dotnet run --project "$work/openxml" -- "$work"/{paper,blind}.docx "$work"/{talk,blind}.pptx
+  try "the Open XML SDK accepts them" dotnet run --project "$work/openxml" -- "$work"/{paper,blind}.docx "$work"/{talk,blind,charts}.pptx
 }
 
 # A reference or an entry that is not found is only said, and attributes pandoc does not know are printed as text.

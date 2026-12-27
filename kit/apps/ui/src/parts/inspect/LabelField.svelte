@@ -7,6 +7,7 @@
   by the session, with the reason; the field then shows again the label there is.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { say } from "../../words/words";
 
   interface Props {
@@ -19,6 +20,7 @@
     onchange: (label: string | null) => void;
   }
   let { label, hint, name = say("block.label"), onchange }: Props = $props();
+  const kept = keptFields();
 </script>
 
 <!-- What prints no number (a remark, a proof) cannot be referred to, and needs no label. -->
@@ -27,12 +29,11 @@
     <span>{name}</span>
     <input
       data-field="label"
-      value={label ?? ""}
       placeholder={hint}
       data-tip={say("block.labelTitle")}
       spellcheck="false"
       autocapitalize="off"
-      onchange={(event) => onchange(event.currentTarget.value.trim() || null)}
+      {@attach kept(() => label, (typed) => onchange(typed.trim() || null))}
     />
   </label>
 {/if}

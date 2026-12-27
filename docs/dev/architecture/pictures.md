@@ -62,7 +62,8 @@ So what is printed is always what the figure holds: the numbers, the cross-refer
 nothing new to know. The other way, a figure that prints words it does not hold, was left aside: a click on them would lead
 nowhere, and each export would have to fill them in.
 
-On a slide the rule is the same, but a picture is added without its caption: slides seldom print one.
+On a slide the rule is the same, but a picture is added without its caption: slides seldom print one. The words
+under a picture that is turned turn with it, along its lower edge, on the pages, in the PDF and in PowerPoint.
 
 ## The credit: where it is printed
 
@@ -100,7 +101,7 @@ comes later.
 | the other formats | `decker-convert/src/credits.rs`, `pptx/credits.rs` |
 | what a file says of itself | `decker-session/src/folder/told.rs` |
 | the panel, the same in both apps | `ui/src/parts/inspect/PictureCredit.svelte` |
-| a field that loses nothing typed in it: a late answer does not write over it, and saving sends it first | `ui/src/parts/inspect/KeptField.svelte` |
+| a field that loses nothing typed in it, as in all the panels (see [apps.md](apps.md)) | `ui/src/document/kept.svelte.ts` |
 
 ## The list of the credits
 

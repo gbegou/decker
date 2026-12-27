@@ -3,6 +3,7 @@
   panel of decker Stage, ElementPanel), or, when none is, the size of the drawing's area.
 -->
 <script lang="ts">
+  import { keptFields, provideUnsent } from "$ui/document/kept.svelte";
   import { resized } from "$ui/document/drawing";
   import ElementPanel from "$ui/parts/slides/ElementPanel.svelte";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
@@ -16,6 +17,8 @@
     drawing: OpenPresentation;
   }
   let { drawing }: Props = $props();
+  provideUnsent(() => drawing.unsent);
+  const kept = keptFields();
 
   // A new shape has the accent color: without the colors of the drawing its field would show black.
   provideColors(() => drawing.colors);
@@ -46,7 +49,6 @@
           spoken={(source) => drawing.sayFormula(source)}
           cell={cellOf(drawing.selection)}
           pictures={drawing.model?.meta.pictures ?? []}
-          unsent={drawing.unsent}
           says={(file) => drawing.pictureSays(file)}
           measure={(source) => drawing.pictureSize(source)}
           onundo={() => drawing.undo()}
@@ -64,8 +66,7 @@
           min="24"
           step="10"
           data-field="drawing-width"
-          value={drawing.size.width}
-          onchange={(event) => resize(event.currentTarget.valueAsNumber, drawing.size.height)}
+          {@attach kept(() => drawing.size.width, (typed) => resize(Number.parseFloat(typed), drawing.size.height))}
         />
       </label>
       <label>
@@ -75,8 +76,7 @@
           min="24"
           step="10"
           data-field="drawing-height"
-          value={drawing.size.height}
-          onchange={(event) => resize(drawing.size.width, event.currentTarget.valueAsNumber)}
+          {@attach kept(() => drawing.size.height, (typed) => resize(drawing.size.width, Number.parseFloat(typed)))}
         />
       </label>
       <p>{say("drawing.how")}</p>

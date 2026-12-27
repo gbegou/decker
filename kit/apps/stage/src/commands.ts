@@ -7,6 +7,7 @@
 import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
+import type { WayBack } from "$ui/commands/panes";
 import { Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
@@ -38,6 +39,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   inspector: boolean;
   /** Takes the keyboard to that panel, which opens; from the panel, back to the slide. */
   toggleProperties: () => void;
+  /** Where a click goes between F4 and what it does (panes.ts). */
+  propertiesKey: WayBack;
   /** Takes the keyboard to the next panel of the window, or the one before. */
   movePane: (forward: boolean) => void;
   /** Whether the comments and the proposed changes show. */
@@ -198,7 +201,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "presentTalk", shortcut: "F5", run: () => window.presentWithTalk(false), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "presentTalkHere", shortcut: "Shift+F5", run: () => window.presentWithTalk(true), enabled: () => presentation.slides.length > 0, everywhere: true },
-    { id: "undo", about: () => presentation.undoName, shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null },
+    { id: "undo", about: () => presentation.undoName, shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null || presentation.holding },
     { id: "redo", about: () => presentation.redoName, shortcut: "Mod+Shift+Z", run: () => presentation.redo(), enabled: () => presentation.redoName !== null },
     { id: "cut", shortcut: "Mod+X", run: () => void presentation.cut(), enabled: anything },
     { id: "copy", shortcut: "Mod+C", run: () => void presentation.copy(), enabled: anything },
@@ -257,7 +260,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "toggleSorter", run: () => (window.sorter = !window.sorter), active: () => window.sorter },
     { id: "toggleNotes", run: () => (window.notes = !window.notes), active: () => window.notes },
     { id: "toggleInspector", run: () => (window.inspector = !window.inspector), active: () => window.inspector },
-    { id: "properties", shortcut: "F4", run: () => window.toggleProperties(), everywhere: true },
+    { id: "properties", shortcut: "F4", before: window.propertiesKey.asked, run: () => window.toggleProperties(), everywhere: true },
     { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true },
     { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },

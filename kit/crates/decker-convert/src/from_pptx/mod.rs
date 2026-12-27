@@ -85,7 +85,7 @@
 
 mod backgrounds;
 mod builds;
-mod charts;
+pub(crate) mod charts;
 mod drawings;
 mod guides;
 mod lists;

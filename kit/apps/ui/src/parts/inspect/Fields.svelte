@@ -4,6 +4,7 @@
   copy of the object with the new value.
 -->
 <script lang="ts" generics="T">
+  import { keptFields } from "../../document/kept.svelte";
   import { decimalOf, GREY, type Group, type Rgb, valueAt, withValue } from "../../document/fields";
   import { fonts } from "../../document/fonts.svelte";
   import { PALETTE_SIZE, providedColors, WHITE } from "../../slides/colors";
@@ -22,12 +23,16 @@
     fallback?: object | null;
   }
   let { of, groups, onchange, fallback = null }: Props = $props();
+  const kept = keptFields();
 
   /** What is used where the field at a path is empty, if it is known. */
   function unset(path: string): string {
     const value = fallback ? valueAt(fallback, path) : null;
     return value === null || value === undefined ? "" : String(value);
   }
+
+  /** A number with two decimals at most; empty for none. */
+  const rounded = (value: unknown): number | string => (value === null || value === undefined ? "" : Math.round(Number(value) * 100) / 100);
 
   /** What the list of fonts is called, for the fields that offer it: several panels can be shown. */
   const unique = $props.id();
@@ -88,13 +93,12 @@
             type="number"
             min={field.min}
             max={field.max}
-            value={Number(value)}
-            onchange={(event) => {
-              const typed = event.currentTarget.valueAsNumber;
-              if (Number.isFinite(typed)) {
-                onchange(withValue(of, field.path, Math.min(Math.max(Math.round(typed), field.min), field.max)));
-              }
-            }}
+            {@attach kept(() => Number(valueAt(of, field.path)), (text) => {
+              const typed = decimalOf(text, field);
+              if (typeof typed !== "number") return false;
+              onchange(withValue(of, field.path, Math.round(typed)));
+              return String(Math.round(typed));
+            })}
           />
         </label>
       {:else if field.kind === "decimal"}
@@ -105,11 +109,12 @@
             step="any"
             data-field={field.path}
             placeholder={unset(field.path)}
-            value={value === null || value === undefined ? "" : Math.round(Number(value) * 100) / 100}
-            onchange={(event) => {
-              const typed = decimalOf(event.currentTarget.value, field);
-              if (typed !== undefined) onchange(withValue(of, field.path, typed));
-            }}
+            {@attach kept(() => rounded(valueAt(of, field.path)), (text) => {
+              const typed = decimalOf(text, field);
+              if (typed === undefined) return false;
+              onchange(withValue(of, field.path, typed));
+              return String(typed ?? "");
+            })}
           />
         </label>
       {:else if field.kind === "color"}
@@ -151,11 +156,12 @@
               step="any"
               min="0"
               aria-label={say("fields.lineWidth")}
-              value={line.width}
-              onchange={(event) => {
-                const width = decimalOf(event.currentTarget.value, { min: 0 });
-                if (typeof width === "number") onchange(withValue(of, field.path, { ...line, width }));
-              }}
+              {@attach kept(() => line.width, (text) => {
+                const width = decimalOf(text, { min: 0 });
+                if (typeof width !== "number") return false;
+                onchange(withValue(of, field.path, { ...line, width }));
+                return String(width);
+              })}
             />
           {/if}
         </div>
@@ -187,23 +193,22 @@
             rows={rowsFor(String(value ?? ""), field.rows)}
             spellcheck="false"
             data-field={field.path}
-            value={String(value ?? "")}
-            onchange={(event) => onchange(withValue(of, field.path, event.currentTarget.value))}
+            {@attach kept(() => String(valueAt(of, field.path) ?? ""), (text) => onchange(withValue(of, field.path, text)))}
           ></textarea>
         </label>
       {:else}
         <label>
           <span>{say(field.words)}</span>
           <input
-            value={String(value ?? "")}
             data-field={field.path}
             list={field.kind === "font" ? `${unique}-fonts` : undefined}
             placeholder={unset(field.path) || (field.hint ? say(field.hint) : "")}
             spellcheck="false"
-            onchange={(event) => {
-              const typed = event.currentTarget.value.trim();
+            {@attach kept(() => String(valueAt(of, field.path) ?? ""), (text) => {
+              const typed = text.trim();
               onchange(withValue(of, field.path, typed === "" && field.nullable ? null : typed));
-            }}
+              return typed;
+            })}
           />
         </label>
       {/if}

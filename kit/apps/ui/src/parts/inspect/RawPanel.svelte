@@ -3,6 +3,7 @@
   LaTeX export writes in its place. A chart has its numbers in a table above.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import type { Diagnostic } from "../../wire/Diagnostic";
   import type { Raw } from "../../wire/Raw";
   import { say } from "../../words/words";
@@ -19,6 +20,7 @@
     onredo: () => void;
   }
   let { raw, problems = [], onchange, onundo, onredo }: Props = $props();
+  const kept = keptFields();
 
   let field: HTMLTextAreaElement | undefined = $state();
 
@@ -37,8 +39,7 @@
     class="code"
     rows="8"
     spellcheck="false"
-    value={raw.typst}
-    onchange={(event) => onchange({ ...raw, typst: event.currentTarget.value })}
+    {@attach kept(() => raw.typst, (typst) => onchange({ ...raw, typst }))}
   ></textarea>
 </label>
 {#each problems as problem}
@@ -50,8 +51,7 @@
     class="code"
     rows="4"
     spellcheck="false"
-    value={raw.latex}
-    onchange={(event) => onchange({ ...raw, latex: event.currentTarget.value })}
+    {@attach kept(() => raw.latex, (latex) => onchange({ ...raw, latex }))}
   ></textarea>
 </label>
 

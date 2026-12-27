@@ -3,6 +3,7 @@
   keeps the color as its first; unticking it leaves that one.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { decimalOf } from "../../document/fields";
   import { blendOf, isBlend, MOST_STOPS, partsOfBlend, providedColors, WHITE, withStop, type OneColor, type Stop, type Way } from "../../slides/colors";
   import type { Paint } from "../../wire/Paint";
@@ -21,6 +22,7 @@
     clears?: boolean;
   }
   let { value, label, onchange, own = false, clears = false }: Props = $props();
+  const kept = keptFields();
 
   const provided = providedColors();
   /** The gradient, if it is one. */
@@ -41,11 +43,11 @@
     data-field={field}
     aria-label={say(words)}
     data-tip={say(words)}
-    value={shown}
-    onchange={(event) => {
-      const typed = decimalOf(event.currentTarget.value, range);
-      if (typeof typed === "number") changed(Math.round(typed));
-    }}
+    {@attach kept(() => shown, (text) => {
+      const typed = decimalOf(text, range);
+      if (typeof typed !== "number") return false;
+      changed(Math.round(typed));
+    })}
   />
 {/snippet}
 

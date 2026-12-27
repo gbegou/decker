@@ -100,10 +100,13 @@ impl Writer<'_> {
             prints_notes: true,
             draft: false,
         };
+        if self.options.pages == Pages::Elements {
+            return self.write_each(&scene, slide, out);
+        }
         let layered = self.options.pages == Pages::Layers && slide.last_step() > 0;
         let clicks: Vec<Option<u32>> = match self.options.pages {
             Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),
-            Pages::Slides | Pages::Layers | Pages::Notes => vec![None],
+            Pages::Slides | Pages::Layers | Pages::Notes | Pages::Elements => vec![None],
         };
         for (rank, click) in clicks.into_iter().enumerate() {
             let scene = Scene { click, draft: layered, ..scene };
@@ -120,7 +123,7 @@ impl Writer<'_> {
             let marks = if rank == 0 { self.marks(slide) } else { Vec::new() };
             let call = match self.options.pages {
                 Pages::Notes => self.notes_page(slide, &variables),
-                Pages::Slides | Pages::Clicks | Pages::Layers => Call::new("slides.slide"),
+                Pages::Slides | Pages::Clicks | Pages::Layers | Pages::Elements => Call::new("slides.slide"),
             };
             // What the page holds comes last: see `on_last_page`.
             let call = in_layout_font(call, &layout);

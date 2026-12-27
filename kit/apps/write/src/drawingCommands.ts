@@ -52,7 +52,7 @@ export function drawingCommandsOf(drawing: OpenPresentation, window: DrawingWind
   registry.add(
     { id: "closeDrawing", shortcut: "Mod+Enter", run: window.close, everywhere: true },
     { id: "save", shortcut: "Mod+S", run: () => drawing.save(), everywhere: true },
-    { id: "undo", shortcut: "Mod+Z", run: () => drawing.undo(), enabled: () => drawing.undoName !== null },
+    { id: "undo", shortcut: "Mod+Z", run: () => drawing.undo(), enabled: () => drawing.undoName !== null || drawing.holding },
     { id: "redo", shortcut: "Mod+Shift+Z", run: () => drawing.redo(), enabled: () => drawing.redoName !== null },
     { id: "cut", shortcut: "Mod+X", run: () => void drawing.cut(), enabled: elements },
     { id: "copy", shortcut: "Mod+C", run: () => void drawing.copy(), enabled: elements },

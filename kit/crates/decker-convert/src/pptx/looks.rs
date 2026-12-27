@@ -96,7 +96,7 @@ impl Writer<'_> {
     }
 
     /// The colors of the slide being written; the master's in a layout.
-    fn colors_here(&self, part: &Part) -> Colors {
+    pub(super) fn colors_here(&self, part: &Part) -> Colors {
         let slide = part.slide.and_then(|rank| self.presentation.slides().get(rank));
         slide.map_or_else(|| self.colors.clone(), |slide| self.presentation.look_of(slide).colors)
     }

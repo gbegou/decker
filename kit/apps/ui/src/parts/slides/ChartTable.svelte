@@ -8,6 +8,7 @@
   was in the cell. Cells copied from a spreadsheet are pasted from the cell on.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { tick, untrack } from "svelte";
   import { GREY, hexOf } from "../../document/fields";
   import {
@@ -31,6 +32,7 @@
     onredo: () => void;
   }
   let { source, onchange, onundo, onredo }: Props = $props();
+  const kept = keptFields();
 
   /** The sources sent and not come back yet: a change made meanwhile is made to the last of them. */
   let sent: string[] = $state([]);
@@ -157,6 +159,8 @@
     if (event.key === "Escape" && !settled) {
       event.stopPropagation();
       cell.value = value;
+      // What was typed is given up: nothing is left to send.
+      cell.dispatchEvent(new Event("input", { bubbles: true }));
       cell.select();
       return;
     }
@@ -219,11 +223,13 @@
     data-chart-cell="{place.row},{place.column}"
     aria-label={label}
     tabindex={place.row === row ? 0 : -1}
-    {value}
     onfocus={() => came(place)}
     onkeydown={(event) => keyed(event, place, value)}
     onpaste={(event) => paste(event, place)}
-    onchange={(event) => take(event.currentTarget)}
+    {@attach kept(() => value, (_, __, field) => {
+      take(field as HTMLInputElement);
+      return false;
+    })}
   />
 {/snippet}
 

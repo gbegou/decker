@@ -27,6 +27,16 @@
   }
   let { element, clicks, run }: Props = $props();
 
+  /**
+   * The steps with the changes made here, until the session gives them back: a step is sent whole, and a second
+   * field typed right after the first would undo it.
+   */
+  let steps = $derived(element.attrs.steps);
+  function changeStep(index: number, step: Step): void {
+    steps = steps.with(index, step);
+    run({ type: "ChangeStep", value: { index, step } });
+  }
+
   /** The rank of the step opened, if one is. */
   let open = $state<number | null>(null);
   /** The color the emphasis button gives. */
@@ -40,7 +50,7 @@
 
 <fieldset data-builds>
   <legend>{say("inspect.builds")}</legend>
-  {#each element.attrs.steps as step, rank}
+  {#each steps as step, rank}
     {#if !isStartHide(step)}
       <div class="step" data-step={rank}>
         <button type="button" class="line" aria-expanded={open === rank} onclick={() => (open = open === rank ? null : rank)}>
@@ -50,8 +60,8 @@
       </div>
       {#if open === rank}
         <div class="details" data-step-details={rank}>
-          <Fields of={step} groups={STEP} onchange={(changed) => run({ type: "ChangeStep", value: { index: rank, step: changed } })} />
-          <Fields of={step} groups={stepChanges(step.changes.rect !== null)} onchange={(changed) => run({ type: "ChangeStep", value: { index: rank, step: changed } })} />
+          <Fields of={step} groups={STEP} onchange={(changed) => changeStep(rank, changed)} />
+          <Fields of={step} groups={stepChanges(step.changes.rect !== null)} onchange={(changed) => changeStep(rank, changed)} />
         </div>
       {/if}
     {/if}

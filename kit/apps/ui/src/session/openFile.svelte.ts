@@ -109,10 +109,14 @@ export abstract class OpenFile {
   /** The files of the chapters that were read again since someone else changed them, until the person has seen it. */
   chaptersRead = $state<string[]>([]);
 
+  /** Whether a field holds something that was not sent: there is a change to take back before the session knows of it. */
+  holding = $state(false);
+
   /** What its fields hold back until a pause in the typing. */
   readonly unsent = new Unsent((holds) => {
     // Known at once, so that "Save" is offered before what is typed is sent.
     if (holds) this.modified = true;
+    this.holding = holds;
     void this.backend.call({ type: "FieldHolds", value: { session: this.session, holds } });
   });
   /**

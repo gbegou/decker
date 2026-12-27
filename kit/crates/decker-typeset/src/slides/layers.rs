@@ -175,7 +175,7 @@ impl Writer<'_> {
     }
 
     /// Writes one picture of a layer, with a margin around its size.
-    fn layer(&mut self, scene: &Scene, layer: LayerOf, margin: f64, body: Content, out: &mut Content) {
+    pub(super) fn layer(&mut self, scene: &Scene, layer: LayerOf, margin: f64, body: Content, out: &mut Content) {
         let call = in_layout_font(Call::new("slides.layer"), scene.layout)
             .named("width", Value::Pt(layer.size.width + 2.0 * margin))
             .named("height", Value::Pt(layer.size.height + 2.0 * margin));

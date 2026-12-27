@@ -4,7 +4,8 @@
   says how to get there.
 -->
 <script lang="ts">
-    import type { CellPlace } from "../../document/tables";
+    import { keptFields } from "../../document/kept.svelte";
+  import type { CellPlace } from "../../document/tables";
   import { cellCommand, type CellAction } from "../../slides/tables";
   import type { Align } from "../../wire/Align";
   import type { ParagraphChange } from "../../wire/ParagraphChange";
@@ -21,6 +22,7 @@
     run: (command: SlideCommand) => void;
   }
   let { box, cell, run }: Props = $props();
+  const kept = keptFields();
 
   const column = $derived(cell ? box.table.columns[cell.column] : undefined);
   const color = $derived(box.fills.find((fill) => fill.row === cell?.row && fill.column === cell.column)?.color ?? null);
@@ -73,10 +75,15 @@
         min="1"
         max="100"
         data-cell-width
-        value={column.width === null ? "" : Math.round(column.width * 100)}
         placeholder={say("cell.widthHint")}
-        onchange={(event) =>
-          run({ type: "SetColumn", value: { column: at.column, to: { ...column, width: widthOf(event.currentTarget.value) } } })}
+        {@attach kept(
+          () => (!column || column.width === null ? "" : Math.round(column.width * 100)),
+          (typed, place) => {
+            const to = box.table.columns[Number(place)];
+            if (to) run({ type: "SetColumn", value: { column: Number(place), to: { ...to, width: widthOf(typed) } } });
+          },
+          { of: () => String(cell?.column ?? 0) },
+        )}
       />
     </label>
     <label class="field">
@@ -99,9 +106,12 @@
         min="1"
         max="99"
         data-cell-height
-        value={box.heights[at.row] === undefined ? "" : Math.round((box.heights[at.row] ?? 0) * 100)}
         placeholder={say("cell.heightHint")}
-        onchange={(event) => run({ type: "SetRowHeight", value: { row: at.row, share: widthOf(event.currentTarget.value) } })}
+        {@attach kept(
+          () => (cell && box.heights[cell.row] !== undefined ? Math.round((box.heights[cell.row] ?? 0) * 100) : ""),
+          (typed, row) => run({ type: "SetRowHeight", value: { row: Number(row), share: widthOf(typed) } }),
+          { of: () => String(cell?.row ?? 0) },
+        )}
       />
     </label>
     <div class="joins" role="group" aria-label={say("cell.list")}>

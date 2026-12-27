@@ -24,9 +24,6 @@ use super::pen::{fraction, Pen, Piece};
 use super::xml::{child, children, descendant, is, number, on, A, P};
 use super::{presets, Reader, Sheet};
 
-/// The words decker's export writes in the placeholder of a Typst element.
-const TYPST_WORDS: &str = "Typst drawing";
-
 /// The space the frames of a shape tree are measured in: a length `v` is
 /// `(v - offset) / unit` there. On a slide the unit is the point; in a group it is the
 /// group's own size, so that its elements are placed in fractions of it.
@@ -229,9 +226,9 @@ impl Reader<'_> {
         }
         let mut body = body.map(|body| self.free_body(sheet, body)).unwrap_or_default();
         colored(&mut body, sheet, node, None);
-        // What decker's own export draws for a Typst element: its source is the description.
+        // What decker's own export draws for a Typst element Typst refused: its source is the description.
         let dashed = properties.and_then(|properties| descendant(properties, A, "prstDash")).is_some();
-        if dashed && !description.is_empty() && body.to_plain() == TYPST_WORDS {
+        if dashed && !description.is_empty() && body.to_plain() == crate::pptx::TYPST_TITLE {
             return Some(Read { id, attrs, kind: ElementKind::Typst(TypstBox { source: description }) });
         }
         let mut shapes = self.drawn(sheet, node, orientation);

@@ -97,6 +97,7 @@ impl Writer<'_> {
             super::markup::KINDS
         ));
         parts.push((String::from("_rels/.rels"), root.into_bytes()));
+        parts.extend(super::charts::parts(std::mem::take(&mut self.charts)));
         self.leave_unnamed_svgs(&parts);
         let types = self.content_types(&parts);
         // `[Content_Types].xml` first, as Office expects; the pictures last.
@@ -160,6 +161,9 @@ impl Writer<'_> {
             let kind = crate::painted::mime(&extension);
             out.push_str(&format!("<Default Extension=\"{extension}\" ContentType=\"{kind}\"/>"));
         }
+        if parts.iter().any(|(name, _)| name.ends_with(".xlsx")) {
+            out.push_str(&format!("<Default Extension=\"xlsx\" ContentType=\"{OFFICE_TYPE}.spreadsheetml.sheet\"/>"));
+        }
         for (name, _) in parts {
             if let Some(kind) = part_type(name) {
                 out.push_str(&format!("<Override PartName=\"/{name}\" ContentType=\"{kind}\"/>"));
@@ -179,9 +183,11 @@ fn part_type(name: &str) -> Option<String> {
         return Some(String::from("application/vnd.openxmlformats-package.core-properties+xml"));
     } else if name.starts_with("ppt/theme/") {
         String::from("theme")
+    } else if name.starts_with("ppt/charts/") && !name.ends_with(".rels") {
+        String::from("drawingml.chart")
     } else if name == "ppt/tableStyles.xml" {
         format!("{presentation}.tableStyles")
-    } else if name.ends_with(".rels") {
+    } else if name.ends_with(".rels") || name.ends_with(".xlsx") {
         return None;
     } else {
         // `ppt/slides/slide1.xml` is a `slide`, `ppt/presProps.xml` a `presProps`.

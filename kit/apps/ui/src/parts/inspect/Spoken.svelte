@@ -4,6 +4,7 @@
   and whoever wants others sees what they replace.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { say } from "../../words/words";
 
   interface Props {
@@ -17,6 +18,7 @@
     onchange: (alt: string) => void;
   }
   let { alt, source, spoken, onchange }: Props = $props();
+  const kept = keptFields();
 
   /** The words decker makes, once known. */
   let made = $state("");
@@ -36,9 +38,8 @@
   <textarea
     rows="3"
     data-spoken
-    value={alt}
     placeholder={made || say("equation.altHint")}
-    onchange={(event) => onchange(event.currentTarget.value.trim())}
+    {@attach kept(() => alt, (typed) => onchange(typed.trim()))}
   ></textarea>
 </label>
 

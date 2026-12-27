@@ -14,6 +14,7 @@
   is chosen first, unless it is among those chosen already.
 -->
 <script lang="ts">
+  import { keptFields, provideUnsent } from "../../document/kept.svelte";
   import { onDestroy } from "svelte";
   import type { CommandId, Registry } from "../../commands/registry";
   import type { SlideId } from "../../wire/SlideId";
@@ -43,6 +44,8 @@
   }
   let { presentation, onadd, commands, menuItems = [], visibilityItems = [], onaddWith = () => {} }: Props =
     $props();
+  provideUnsent(() => presentation.unsent);
+  const kept = keptFields();
   const numbers = $derived(slideNumbers(presentation.model?.slides ?? []));
 
   /** The sections, by the slide that starts them, and those folded in this strip. */
@@ -151,6 +154,8 @@
   }
 
   function keyDown(event: KeyboardEvent): void {
+    // The field of a name has its own keys.
+    if (event.target instanceof HTMLInputElement) return;
     const at = presentation.slide === null ? -1 : presentation.slides.indexOf(presentation.slide);
     if (event.key === "Delete" || event.key === "Backspace") {
       if (chosen.length === 0) return;
@@ -193,12 +198,18 @@
               autofocus
               data-section-name
               aria-label={say("sorter.renameSection")}
-              value={section.name}
-              onblur={(event) => rename(section, event.currentTarget.value)}
+              {@attach kept(() => section.name, (typed) => rename(section, typed))}
+              onblur={() => (renaming = null)}
               onkeydown={(event) => {
-                event.stopPropagation();
+                // The keys of the window (saving) are not the field's.
+                if (!event.ctrlKey && !event.metaKey) event.stopPropagation();
                 if (event.key === "Enter") event.currentTarget.blur();
-                else if (event.key === "Escape") renaming = null;
+                else if (event.key === "Escape") {
+                  // What was typed is given up: nothing is left to send.
+                  event.currentTarget.value = section.name;
+                  event.currentTarget.dispatchEvent(new Event("input", { bubbles: true }));
+                  renaming = null;
+                }
               }}
             />
           {:else}

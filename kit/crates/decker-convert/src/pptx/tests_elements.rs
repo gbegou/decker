@@ -206,12 +206,23 @@ fn a_formula_in_text_is_office_math_in_the_paragraph() {
 }
 
 #[test]
-fn typst_markup_is_a_placeholder_and_reported() {
+fn typst_markup_is_a_picture_and_its_source_the_description() {
     let typst = TypstBox { source: "#circle(radius: 1cm)".into() };
+    let (slide, diagnostics) = alone(at(10.0, 10.0, 100.0, 100.0), ElementKind::Typst(typst));
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert!(slide.contains("descr=\"#circle(radius: 1cm)\" title=\"Typst drawing\""), "{slide}");
+    assert!(slide.contains("asvg:svgBlip") && !slide.contains("prstDash"), "a vector picture: {slide}");
+    // Two points wider on each side, for the lines along the edge.
+    assert!(slide.contains("<a:off x=\"101600\" y=\"101600\"/><a:ext cx=\"1320800\" cy=\"1320800\"/>"), "{slide}");
+}
+
+#[test]
+fn typst_markup_that_is_refused_is_a_placeholder_and_says_why() {
+    let typst = TypstBox { source: "#no-such-function()".into() };
     let (slide, diagnostics) = alone(at(0.0, 0.0, 100.0, 100.0), ElementKind::Typst(typst));
     assert_eq!(codes(&diagnostics), ["pptx.typst"]);
-    assert!(slide.contains("prstDash"), "a dashed frame: {slide}");
-    assert!(slide.contains("#circle(radius: 1cm)"), "{slide}");
+    assert!(diagnostics[0].message.contains("unknown variable: no-such-function"), "{diagnostics:?}");
+    assert!(slide.contains("prstDash") && slide.contains("#no-such-function()"), "a dashed frame: {slide}");
 }
 
 #[test]

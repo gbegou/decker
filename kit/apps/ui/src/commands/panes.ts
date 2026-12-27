@@ -38,22 +38,62 @@ const PATIENCE = 3000;
 
 /**
  * Gives the keyboard to the first thing of a pane that can take it, else to the pane. A panel
- * that asks the host what to show has no field yet when it opens: its first field gets the
- * keyboard when it comes, if the person has gone nowhere else.
+ * that asks the host what to show has no field yet when it opens, or those of what was selected
+ * before, which go away with the keyboard in them: its first field gets the keyboard when it
+ * comes, if the person has gone nowhere else.
  */
 function enter(pane: HTMLElement): void {
   const first = pane.querySelector<HTMLElement>(FOCUSABLE);
-  if (first) return take(first);
-  pane.tabIndex = -1;
-  pane.focus();
+  if (first) take(first);
+  else {
+    pane.tabIndex = -1;
+    pane.focus();
+  }
   const watch = new MutationObserver(() => {
+    const now = document.activeElement;
+    // A field that goes away leaves the keyboard to nobody.
+    const waits = now === pane || nobodyHasKeyboard();
+    if (!waits && !pane.contains(now)) return watch.disconnect();
     const come = pane.querySelector<HTMLElement>(FOCUSABLE);
-    if (!come && document.activeElement === pane) return;
-    watch.disconnect();
-    if (come && document.activeElement === pane) take(come);
+    if (waits && come) take(come);
   });
   watch.observe(pane, { childList: true, subtree: true, attributes: true });
   setTimeout(() => watch.disconnect(), PATIENCE);
+}
+
+/**
+ * What a key that takes the keyboard to a pane and back (F4) must know. The key is done a moment after it is
+ * pressed, when what was typed before it is known; a person who clicks in the pane meanwhile is where the key
+ * was to take them, and is not sent back to the text, where what they type next would replace what is selected.
+ */
+export class WayBack {
+  private hear: ((event: Event) => void) | null = null;
+  private clicked = false;
+
+  /** `pane`: the name of the pane. */
+  constructor(private readonly pane: string) {}
+
+  /** The key was pressed: clicks in the pane are heard until it is done. */
+  readonly asked = (): void => {
+    this.forget();
+    this.hear = (event) => {
+      if (event.target instanceof Element && event.target.closest(`[data-pane="${this.pane}"]`)) this.clicked = true;
+    };
+    addEventListener("pointerdown", this.hear, true);
+  };
+
+  /** The key is done: whether the person went in the pane since it was pressed. */
+  readonly wentThere = (): boolean => {
+    const went = this.clicked;
+    this.forget();
+    return went;
+  };
+
+  private forget(): void {
+    if (this.hear) removeEventListener("pointerdown", this.hear, true);
+    this.hear = null;
+    this.clicked = false;
+  }
 }
 
 /**

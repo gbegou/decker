@@ -4,6 +4,7 @@
   in the exported PDF. A new one is called by the name of its file, which is seldom its title.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { plainOf, textOf } from "../../document/plain";
   import type { Metadata } from "../../wire/Metadata";
   import type { SlideCommand } from "../../wire/SlideCommand";
@@ -15,6 +16,7 @@
     run: (command: SlideCommand) => void;
   }
   let { meta, run }: Props = $props();
+  const kept = keptFields();
 
   /**
    * The title block with the changes made here, until the session gives it back: the date typed
@@ -35,12 +37,12 @@
     {#if title === null}
       <em>{say("whole.inSource")}</em>
     {:else}
-      <input value={title} onchange={(event) => change({ title: textOf(event.currentTarget.value.trim()) })} />
+      <input {@attach kept(() => title, (typed) => change({ title: textOf(typed.trim()) }))} />
     {/if}
   </label>
   <label>
     <span>{say("whole.date")}</span>
-    <input value={now.date} onchange={(event) => change({ date: event.currentTarget.value.trim() })} />
+    <input {@attach kept(() => now.date, (typed) => change({ date: typed.trim() }))} />
   </label>
 </section>
 

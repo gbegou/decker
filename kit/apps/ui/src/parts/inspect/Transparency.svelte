@@ -3,6 +3,7 @@
   other share, the one files have.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { decimalOf } from "../../document/fields";
   import { say } from "../../words/words";
 
@@ -12,6 +13,7 @@
     onchange: (seen: number) => void;
   }
   let { seen, onchange }: Props = $props();
+  const kept = keptFields();
 </script>
 
 <input
@@ -22,11 +24,12 @@
   data-field="transparency"
   aria-label={say("fields.transparency")}
   data-tip={say("fields.transparency")}
-  value={Math.round(100 - seen)}
-  onchange={(event) => {
-    const clear = decimalOf(event.currentTarget.value, { min: 0, max: 100 });
-    if (typeof clear === "number") onchange(100 - clear);
-  }}
+  {@attach kept(() => Math.round(100 - seen), (typed) => {
+    const clear = decimalOf(typed, { min: 0, max: 100 });
+    if (typeof clear !== "number") return false;
+    onchange(100 - clear);
+    return String(Math.round(clear));
+  })}
 />
 
 <style>

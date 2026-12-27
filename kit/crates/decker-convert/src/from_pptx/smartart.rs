@@ -20,10 +20,11 @@ use decker_slides::{
 use roxmltree::Node;
 
 use super::shapes::{frame, Read, Space};
-use super::xml::{child, relation, P};
+use super::xml::{child, descendant, relation, P};
 use super::{charts, outline, scheme_of, Reader, Sheet};
 use crate::from_docx::package::{Package, Relationship};
 use crate::from_docx::File;
+use crate::pptx::SOURCE_SPACE;
 
 /// The namespace of the shapes a diagram was last drawn with (`dsp:`).
 const DRAWN: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
@@ -188,7 +189,12 @@ impl Reader<'_> {
         let named = |name: &str| data.descendants().find(|node| node.tag_name().name() == name);
         if uri.ends_with("/chart") || uri.ends_with("/chartex") {
             let part = target(relation(named("chart")?, "id")?)?;
-            let source = charts::typst(self.package, part, &sheet.scheme, size)?;
+            // As decker wrote it, unless its numbers or its looks were changed since.
+            let frame = data.ancestors().find(|node| node.tag_name().name() == "graphicFrame");
+            let kept = frame.and_then(|frame| descendant(frame, SOURCE_SPACE, "source")).and_then(|node| node.text());
+            let source =
+                kept.filter(|kept| charts::unchanged(kept, self.package, part, &sheet.scheme)).map(String::from);
+            let source = source.or_else(|| charts::typst(self.package, part, &sheet.scheme, size))?;
             return Some(ElementKind::Typst(TypstBox { source }));
         }
         if !uri.ends_with("/diagram") {

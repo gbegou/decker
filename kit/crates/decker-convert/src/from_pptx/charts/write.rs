@@ -89,6 +89,43 @@ pub(super) fn axes(chart: &Chart, size: (f64, f64)) -> String {
 pub(super) const LEGEND: &str = "\n  #for (name, color) in names.zip(colors) [#box(width: 0.7em, height: 0.7em, \
      fill: color)~#name#h(1.2em, weak: true)]\n";
 
+/// The function that takes the points of a line out of the table.
+const POINTS: &str = "\
+// The points of the series in column `k` of the table.
+#let points(k) = data.enumerate().filter(((i, row)) => row.at(k) != none).map(((i, row)) => (i, row.at(k)))
+";
+
+/// The function that takes all the values of some columns of the table.
+const VALUES: &str = "\
+// All the values of the columns `from` to `to`.
+#let values(from, to) = data.map(row => row.slice(from, to + 1).filter(v => v != none)).flatten()
+";
+
+/// The function that takes the tops of series on one another.
+const SUMS: &str = "\
+// The sum of the columns `from` to `to`, row by row.
+#let sums(from, to) = data.map(row => row.slice(from, to + 1).filter(v => v != none).sum(default: 0))
+";
+
+/// The function that takes the heights of bars out of the table.
+const BARS: &str = "\
+// The values of the columns `from` to `to` of the table, for bars.
+#let bars(from, to) = data.enumerate().map(((i, row)) => (i, ..row.slice(from, to + 1).map(v => if v == none { 0 } else { v })))
+";
+
+/// The function that takes the points of a line that stands on others.
+const STACKED: &str = "\
+// The points of the series in column `k`, on top of those from column `from`; `of` columns are the whole.
+#let stacked(from, k, of: none) = data.enumerate().map(((i, row)) => {
+  let sum(to) = row.slice(from, to + 1).filter(v => v != none).sum(default: 0)
+  (i, if of == none { sum(k) } else { 100 * sum(k) / calc.max(sum(of), 1e-9) })
+})
+";
+
+/// Every function a chart with axes may have, as it is written: one that is no longer used stays in a chart changed
+/// in the panel.
+pub(super) const FUNCTIONS: [&str; 10] = [POINTS, VALUES, SUMS, BARS, STACKED, STEP, NUMBER, PICKED, WRITTEN, PLACES];
+
 /// The function that chooses the distance between the marks of an axis.
 pub(super) const STEP: &str = "\
 // The distance between the marks of an axis with `values` and room for `marks` marks: 1, 2 or 5
@@ -227,36 +264,19 @@ fn pairs(out: &mut String, series: &[&Series]) {
 fn helpers(out: &mut String, plots: &[Plot]) {
     let lines = |plot: &Plot| plot.kind != Kind::Bars;
     if plots.iter().any(|plot| lines(plot) && plot.grouping == Grouping::Apart) {
-        out.push_str(
-            "// The points of the series in column `k` of the table.\n#let points(k) = data.enumerate().filter(((i, row)) \
-             => row.at(k) != none).map(((i, row)) => (i, row.at(k)))\n",
-        );
+        out.push_str(POINTS);
     }
     if plots.iter().any(|plot| plot.grouping == Grouping::Apart) {
-        out.push_str(
-            "// All the values of the columns `from` to `to`.\n#let values(from, to) = data.map(row => row.slice(from, to + \
-             1).filter(v => v != none)).flatten()\n",
-        );
+        out.push_str(VALUES);
     }
     if plots.iter().any(|plot| plot.grouping == Grouping::Stacked) {
-        out.push_str(
-            "// The sum of the columns `from` to `to`, row by row.\n#let sums(from, to) = data.map(row => row.slice(from, to + \
-             1).filter(v => v != none).sum(default: 0))\n",
-        );
+        out.push_str(SUMS);
     }
     if plots.iter().any(|plot| plot.kind == Kind::Bars) {
-        out.push_str(
-            "// The values of the columns `from` to `to` of the table, for bars.\n#let bars(from, to) = \
-             data.enumerate().map(((i, row)) => (i, ..row.slice(from, to + 1).map(v => if v == none { 0 } else { v })))\n",
-        );
+        out.push_str(BARS);
     }
     if plots.iter().any(|plot| lines(plot) && plot.grouping != Grouping::Apart) {
-        out.push_str(
-            "// The points of the series in column `k`, on top of those from column `from`; `of` columns are the whole.\n\
-             #let stacked(from, k, of: none) = data.enumerate().map(((i, row)) => {\n  let sum(to) = row.slice(from, to + \
-             1).filter(v => v != none).sum(default: 0)\n  (i, if of == none { sum(k) } else { 100 * sum(k) / calc.max(sum(of), \
-             1e-9) })\n})\n",
-        );
+        out.push_str(STACKED);
     }
 }
 
@@ -276,6 +296,10 @@ struct Room {
     /// About how many marks the horizontal axis of a chart of points has room for.
     marks_along: usize,
 }
+
+/// What the source says before that number.
+pub(super) const EVERY: &str = "// One name in so many is written, so that the longest word has its room.
+";
 
 /// The number that says how many names of categories are left out: worked out by the source, so
 /// that it follows the rows added to the table or taken out of it.

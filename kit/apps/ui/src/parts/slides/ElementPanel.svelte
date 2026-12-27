@@ -17,7 +17,6 @@
   import type { ElementAttrs } from "../../wire/ElementAttrs";
   import type { Element } from "../../wire/Element";
   import type { ElementKind } from "../../wire/ElementKind";
-  import type { Unsent } from "../../document/unsent";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import type { Rect } from "../../wire/Rect";
   import type { Size } from "../../wire/Size";
@@ -55,8 +54,6 @@
     rank?: number;
     /** What is known of the pictures of the presentation: captions and credits. */
     pictures: PictureInfo[];
-    /** The fields of the window that hold something back until the person leaves them. */
-    unsent: Unsent;
     /** Asks what the file of a picture says of itself. */
     says: (file: string) => Promise<PictureInfo | null>;
     /** Asks for the natural size of a picture. */
@@ -73,7 +70,7 @@
     onundo: () => void;
     onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, unsent, says, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, says, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -220,7 +217,6 @@
     <PictureCredit
       file={picture.picture.source}
       {pictures}
-      {unsent}
       captioned={picture.picture.caption.length > 0}
       credit={picture.picture.credit}
       onSlide={clicks !== null}

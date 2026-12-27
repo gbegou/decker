@@ -9,6 +9,7 @@ import { Registry, type CommandId } from "$ui/commands/registry";
 import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
+import type { WayBack } from "$ui/commands/panes";
 import type { OpenDocument } from "$ui/document/open.svelte";
 import { passageOf } from "$ui/document/review";
 import type { Panels } from "$ui/panels/panels.svelte";
@@ -43,6 +44,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
    * the keyboard back to the page (the panel stays and follows the caret).
    */
   toggleProperties: () => void;
+  /** Where a click goes between F4 and what it does (panes.ts). */
+  propertiesKey: WayBack;
   /** Gives the keyboard to a panel that was just opened, by the name of its pane (panes.ts). */
   entered: (pane: string) => void;
   /** Takes the keyboard to the next panel of the window, or the one before. */
@@ -227,8 +230,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       id: "undo",
       about: () => document.undoName,
       shortcut: "Mod+Z",
-      run: () => document.input({ type: "Undo" }),
-      enabled: () => document.undoName !== null,
+      run: () => {
+        // What a field holds is a change too: it is the one to take back.
+        document.flush();
+        document.input({ type: "Undo" });
+      },
+      enabled: () => document.undoName !== null || document.holding,
     },
     {
       id: "redo",
@@ -345,7 +352,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       active: () => window.inspector,
     },
     // F4, as the properties of Visual Studio and others: see `toggleProperties`.
-    { id: "properties", shortcut: "F4", run: () => window.toggleProperties(), everywhere: true },
+    { id: "properties", shortcut: "F4", before: window.propertiesKey.asked, run: () => window.toggleProperties(), everywhere: true },
     { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true },
     { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true },
     { id: "toggleOutline", run: () => (window.outline = !window.outline), active: () => window.outline },

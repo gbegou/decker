@@ -3,6 +3,7 @@
   and how much is cut off each edge, in percent. The rest of the picture stays where it is.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { decimalOf } from "../../document/fields";
   import { cutTo, EDGES, percentOf, type Edge } from "../../slides/crop";
   import type { Crop } from "../../wire/Crop";
@@ -20,6 +21,7 @@
     run: (command: SlideCommand) => void;
   }
   let { box, measure, run }: Props = $props();
+  const kept = keptFields();
 
   /** The radius rounded corners start with, as a share of the shorter side. */
   const RADIUS = 0.1;
@@ -52,11 +54,12 @@
     if (natural) run({ type: "CropPicture", value: { crop: to, natural } });
   }
 
-  /** Cuts an edge as typed; what is no number puts the field back. */
-  function typed(edge: Edge, field: HTMLInputElement): void {
-    const percent = decimalOf(field.value, { min: 0 });
+  /** Cuts an edge as typed; what is no number, or is too much, puts the field back. */
+  function typed(edge: Edge, text: string, field: { value: string }): boolean {
+    const percent = decimalOf(text, { min: 0 });
     if (natural && typeof percent === "number") crops(cutTo(crop, edge, percent, natural));
     if (natural) field.value = String(percentOf(box.picture.crop, edge, natural));
+    return false;
   }
 </script>
 
@@ -82,11 +85,14 @@
         max="50"
         step="any"
         data-cut-radius
-        value={Math.round(box.mask.value * 1000) / 10}
-        onchange={(event) => {
-          const radius = decimalOf(event.currentTarget.value, { min: 0, max: 50 });
-          if (typeof radius === "number") maskTo({ type: "Rounded", value: radius / 100 });
-        }}
+        {@attach kept(
+          () => (box.mask.type === "Rounded" ? Math.round(box.mask.value * 1000) / 10 : ""),
+          (text) => {
+            const radius = decimalOf(text, { min: 0, max: 50 });
+            if (typeof radius !== "number") return false;
+            maskTo({ type: "Rounded", value: radius / 100 });
+          },
+        )}
       />
     </label>
   {/if}
@@ -101,8 +107,7 @@
             max="95"
             step="any"
             data-cut={edge}
-            value={percentOf(crop, edge, natural)}
-            onchange={(event) => typed(edge, event.currentTarget)}
+            {@attach kept(() => (natural ? percentOf(crop, edge, natural) : ""), (text, _, field) => typed(edge, text, field))}
           />
         </label>
       {/each}

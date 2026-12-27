@@ -18,10 +18,14 @@
 //! | `write.rs` | the Typst of charts with axes |
 //! | `round.rs` | the Typst of pies and radars |
 //! | `newer.rs` | the kinds of Office 2016: from their XML to their Typst, whose drawing is in `newer/` |
+//! | `source.rs` | back from the Typst, for a chart that goes in a PowerPoint file |
+//! | `office.rs` | the part of Office and its workbook |
 
 mod newer;
+mod office;
 mod read;
 mod round;
+mod source;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -197,12 +201,47 @@ enum Written {
 /// `None` when the part is not there, or is of a kind that is not read.
 pub(super) fn typst(package: &Package, part: &str, scheme: &Scheme, (width, height): (f64, f64)) -> Option<String> {
     let text = package.text(part)?;
-    let Some(chart) = read::chart(&text, scheme) else {
-        return newer::typst(&text, scheme, (width, height));
-    };
+    match read::chart(&text, scheme) {
+        Some(chart) => drawing(&chart, (width, height)),
+        None => newer::typst(&text, scheme, (width, height)),
+    }
+}
+
+/// The source that draws a chart in a box of `size` points; `None` when it has no plot.
+fn drawing(chart: &Chart, size: (f64, f64)) -> Option<String> {
     Some(match chart.plots.first()?.kind {
-        Kind::Pie(hole) => round::pie(&chart, hole, (width, height)),
-        Kind::Radar(filled) => round::radar(&chart, filled, (width, height)),
-        _ => write::axes(&chart, (width, height)),
+        Kind::Pie(hole) => round::pie(chart, hole, size),
+        Kind::Radar(filled) => round::radar(chart, filled, size),
+        _ => write::axes(chart, size),
     })
+}
+
+/// Whether the part of a chart still says what `source`, which it was written from, says.
+pub(super) fn unchanged(source: &str, package: &Package, part: &str, scheme: &Scheme) -> bool {
+    let role = |name: &str| scheme.named(crate::pptx::slot(crate::pptx::role_named(name)?));
+    let drawn = |text: &str| drawing(&read::chart(text, scheme)?, ANY_BOX);
+    let written = office(source, &role, None).and_then(|chart| drawn(&chart.part));
+    written.is_some() && written == package.text(part).and_then(|text| drawn(&text))
+}
+
+/// The size of the box two charts are drawn in to be compared: any will do.
+const ANY_BOX: (f64, f64) = (400.0, 300.0);
+
+/// A chart for a file of Office.
+pub(crate) struct OfficeChart {
+    /// Its part, whose workbook has the relationship [`WORKBOOK_ID`].
+    pub(crate) part: String,
+    /// Its workbook, an Excel file.
+    pub(crate) workbook: Vec<u8>,
+}
+
+/// The id of the relationship of a chart to its workbook.
+pub(crate) const WORKBOOK_ID: &str = "rId1";
+
+/// The chart a Typst source draws, for a file of Office; `None` when the source is not that of a chart, or when
+/// somebody changed more than its lists: only Typst can draw it then. `role` gives the color of a role of the
+/// theme, `ink` is that of the words when it is not that of the text of the file.
+pub(crate) fn office(source: &str, role: &dyn Fn(&str) -> Option<Color>, ink: Option<Color>) -> Option<OfficeChart> {
+    let chart = office::whole(source::chart(source, role)?)?;
+    Some(OfficeChart { part: office::part(&chart, WORKBOOK_ID, ink), workbook: office::workbook(&chart).ok()? })
 }

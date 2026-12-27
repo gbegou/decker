@@ -3,6 +3,7 @@
   for those who cannot see it, its crop, the width of the figure and where it goes.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import type { Snippet } from "svelte";
   import { isDrawing } from "../../document/drawing";
   import { cropField, cropWith, pictureOf, SIDES } from "../../document/figures";
@@ -12,7 +13,6 @@
   import type { Picture } from "../../wire/Picture";
   import { say } from "../../words/words";
   import type { PictureChange } from "../../wire/PictureChange";
-  import type { Unsent } from "../../document/unsent";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import LabelField from "./LabelField.svelte";
   import PictureCredit from "./PictureCredit.svelte";
@@ -29,8 +29,6 @@
     onlabel: (label: string | null, picture: number) => void;
     /** What is known of the pictures of the document; `null` until it is read. */
     pictures: PictureInfo[] | null;
-    /** The fields of the window that hold something back until the person leaves them. */
-    unsent: Unsent;
     /** Asks what the file of a picture says of itself. */
     says: (file: string) => Promise<PictureInfo | null>;
     /** Changes what is known of a picture. */
@@ -44,7 +42,8 @@
     /** The field of the label of the figure, put at the end. */
     children: Snippet;
   }
-  let { block, figure, onchange, hints, onlabel, pictures, unsent, says, oninfo, oncaption, ondrawing, onaddpicture, children }: Props = $props();
+  let { block, figure, onchange, hints, onlabel, pictures, says, oninfo, oncaption, ondrawing, onaddpicture, children }: Props = $props();
+  const kept = keptFields();
 
   /** Changes one picture of the figure. */
   function changePicture(rank: number, change: (picture: Picture) => void): void {
@@ -83,18 +82,13 @@
       <span>{say("figure.alt")}</span>
       <input
         placeholder={say("figure.altHint")}
-        value={picture.alt}
-        onchange={(event) => {
-          const alt = event.currentTarget.value;
-          changePicture(rank, (changed) => (changed.alt = alt));
-        }}
+        {@attach kept(() => picture.alt, (alt) => changePicture(rank, (changed) => (changed.alt = alt)))}
       />
     </label>
     {#if pictures}
       <PictureCredit
         file={picture.source}
         {pictures}
-        {unsent}
         {says}
         captioned={(figure.pictures.length > 1 ? picture.caption : figure.caption).length > 0}
         credit={picture.credit}
@@ -113,11 +107,9 @@
             min="0"
             step="any"
             placeholder="0"
-            value={cropField(picture.crop, side)}
-            onchange={(event) => {
-              const typed = event.currentTarget.value;
-              changePicture(rank, (changed) => (changed.crop = cropWith(changed.crop, side, typed)));
-            }}
+            {@attach kept(() => cropField(picture.crop, side), (typed) =>
+              changePicture(rank, (changed) => (changed.crop = cropWith(changed.crop, side, typed))),
+            )}
           />
         </label>
       {/each}
@@ -151,17 +143,16 @@
     min="5"
     max="100"
     step="5"
-    value={figure.width === null ? "" : Math.round(figure.width * 100)}
     placeholder={say("figure.widthHint")}
-    onchange={(event) => {
+    {@attach kept(() => (figure.width === null ? "" : Math.round(figure.width * 100)), (typed) => {
       // An empty field gives the width back to the layout.
-      const percent = event.currentTarget.valueAsNumber;
+      const percent = Number.parseFloat(typed);
       onchange((copy) => {
         if (copy.kind.type === "Figure") {
           copy.kind.value.width = Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
         }
       });
-    }}
+    })}
   />
 </label>
 <Placement attrs={block.attrs} onchange={(change) => onchange((copy) => change(copy.attrs))} />

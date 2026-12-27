@@ -12,7 +12,8 @@
 //! `media/`.
 
 use decker_doc::{Crop, Picture, PictureInfo};
-use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Rect, Video};
+use decker_slides::{Element, ElementKind, Mask, PictureBox, Play, Rect, TypstBox, Video};
+use decker_typeset::slides::DRAWN_MARGIN;
 use roxmltree::Node;
 
 use super::pen::Piece;
@@ -23,6 +24,10 @@ use super::xml::{child, descendant, number, relation, A, P};
 use super::{Reader, Sheet};
 use crate::docx::pictures::size;
 use crate::metafile;
+use crate::pptx::TYPST_TITLE;
+
+/// How many of the units of the file make a point.
+const EMU_PER_POINT: u16 = 12_700;
 
 /// On a dark slide decker puts a white plate behind a figure, and PowerPoint does not: a picture that has
 /// none in the file is told so, and one that has it is as usual.
@@ -57,6 +62,14 @@ impl Reader<'_> {
         let rect = usual.filter(|_| xfrm.is_none()).unwrap_or(rect);
         attrs.rect = rect;
         attrs.rotation = orientation.rotation;
+        // A Typst element, as decker's own export writes it: its source is the description.
+        if super::shapes::title(node) == TYPST_TITLE && !description.is_empty() {
+            let margin = space.unit.0.recip() * f64::from(EMU_PER_POINT) * DRAWN_MARGIN;
+            let down = space.unit.1.recip() * f64::from(EMU_PER_POINT) * DRAWN_MARGIN;
+            let (width, height) = (rect.width - 2.0 * margin, rect.height - 2.0 * down);
+            attrs.rect = Rect::new(rect.x + margin, rect.y + down, width.max(0.0), height.max(0.0));
+            return Some(Read { id, attrs, kind: ElementKind::Typst(TypstBox { source: description }) });
+        }
         // A picture's own fill, or the picture a shape is filled with (LibreOffice's way).
         let fill =
             child(node, P, "blipFill").or_else(|| properties.and_then(|properties| child(properties, A, "blipFill")));

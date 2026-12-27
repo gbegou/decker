@@ -122,18 +122,18 @@ export async function firstSheet(where) {
  */
 export const latePages = (page) => lateMessages(page, '"type":"(Slide)?Delta"');
 
-/** Has the messages of the session that match a pattern reach the page half a second late. */
-export async function lateMessages(page, pattern) {
-  await page.addInitScript((late) => {
+/** Has the messages of the session that match a pattern reach the page late: by half a second, or `by` milliseconds. */
+export async function lateMessages(page, pattern, by = 500) {
+  await page.addInitScript(({ late, by }) => {
     const own = Object.getOwnPropertyDescriptor(WebSocket.prototype, "onmessage");
     Object.defineProperty(WebSocket.prototype, "onmessage", {
       ...own,
       set(hear) {
         own.set.call(this, (message) => {
-          if (new RegExp(late).test(message.data)) setTimeout(() => hear.call(this, message), 500);
+          if (new RegExp(late).test(message.data)) setTimeout(() => hear.call(this, message), by);
           else hear.call(this, message);
         });
       },
     });
-  }, pattern);
+  }, { late: pattern, by });
 }

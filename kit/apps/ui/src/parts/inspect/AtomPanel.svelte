@@ -4,6 +4,7 @@
   atom, and gives it back changed.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { ACRONYM_FORMS, CITATION_FORMS, REFERENCE_FORMS } from "../../document/atoms";
   import type { AcronymForm } from "../../wire/AcronymForm";
   import type { CitationForm } from "../../wire/CitationForm";
@@ -31,7 +32,17 @@
     /** What is known of the entries cited, and how their formulas are drawn. */
     library?: { summaries: (keys: string[]) => Promise<EntrySummary[]>; draw: (symbols: Spelled[]) => Promise<(string | null)[]> };
   }
-  let { atom, onchange, ondone, names, latex, library }: Props = $props();
+  let { atom: given, onchange, ondone, names, latex, library }: Props = $props();
+  /**
+   * The atom with the changes made here, until the session gives it back: the page of a second entry
+   * cited, typed right after that of the first, starts from it, or it would undo it.
+   */
+  let atom = $derived(given);
+  function change(changed: InlineKind): void {
+    atom = changed;
+    onchange(changed);
+  }
+  const kept = keptFields();
 
   /** The entries of the citation that have a summary in the person's library. */
   let summaries: EntrySummary[] = $state.raw([]);
@@ -78,7 +89,7 @@
   <Formula
     bind:this={formula}
     source={atom.value.source}
-    onchange={(source) => onchange({ type: "Math", value: { source } })}
+    onchange={(source) => change({ type: "Math", value: { source } })}
     {ondone}
     {names}
     {latex}
@@ -88,19 +99,17 @@
   <h2>{say("inspector.citation")}</h2>
   <p class="keys">{citation.items.map((item) => item.key).join(", ")}</p>
   {@render forms("citation.form", citation.form, CITATION_FORMS, (form) =>
-    onchange({ type: "Citation", value: { ...citation, form: form as CitationForm } }),
+    change({ type: "Citation", value: { ...citation, form: form as CitationForm } }),
   )}
   {#each citation.items as item, rank}
     <label>
       <span>{say("citation.locator", { key: item.key })}</span>
       <input
-        value={item.locator}
         placeholder={say("citation.locatorHint")}
-        onchange={(event) => {
-          const locator = event.currentTarget.value;
+        {@attach kept(() => item.locator, (locator) => {
           const items = citation.items.map((other, at) => (at === rank ? { ...other, locator } : other));
-          onchange({ type: "Citation", value: { ...citation, items } });
-        }}
+          change({ type: "Citation", value: { ...citation, items } });
+        })}
         onkeydown={(event) => {
           if (event.key === "Enter") {
             event.currentTarget.blur();
@@ -121,20 +130,20 @@
   <h2>{say("inspector.reference")}</h2>
   <p class="keys">{reference.label}</p>
   {@render forms("reference.form", reference.form, REFERENCE_FORMS, (form) =>
-    onchange({ type: "Reference", value: { ...reference, form: form as ReferenceForm } }),
+    change({ type: "Reference", value: { ...reference, form: form as ReferenceForm } }),
   )}
 {:else if atom.type === "Acronym"}
   {@const acronym = atom.value}
   <h2>{say("inspector.acronym")}</h2>
   <p class="keys">{acronym.key}</p>
   {@render forms("acronym.form", acronym.form, ACRONYM_FORMS, (form) =>
-    onchange({ type: "Acronym", value: { ...acronym, form: form as AcronymForm } }),
+    change({ type: "Acronym", value: { ...acronym, form: form as AcronymForm } }),
   )}
 {:else if atom.type === "IndexMark"}
   <IndexPanel
     bind:this={index}
     entry={atom.value.entry}
-    onchange={(entry) => onchange({ type: "IndexMark", value: { entry } })}
+    onchange={(entry) => change({ type: "IndexMark", value: { entry } })}
     {ondone}
   />
 {/if}

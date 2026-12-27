@@ -31,6 +31,7 @@ impl Writer<'_> {
         // The roles of the theme are the master's: on a slide that has others, its own colors.
         let look = self.presentation.look_of(slide);
         part.dark = look.is_dark();
+        part.drawn_on = slide.attrs.clone();
         let here = look.colors;
         part.text = self.text_apart(&here);
         let slide = &self.fitted_slide(&here, slide);

@@ -5,7 +5,7 @@
 //! `a:blip` names the PNG, and an extension of it names the SVG ([`blip`]). A program that knows
 //! the extension draws the SVG, sharp at any size; the others show the PNG.
 
-use decker_typeset::{typeset_picture, Engine};
+use decker_typeset::{typeset_picture, Compiled, Engine};
 
 /// How many pixels a point of a picture is painted with: 216 to the inch, sharp in print.
 const PIXELS_PER_POINT: f32 = 3.0;
@@ -23,7 +23,11 @@ pub(crate) fn is_painted(extension: &str) -> bool {
 /// made the first time it is needed: it loads its fonts, which takes a moment.
 pub(crate) fn painted(engine: &mut Option<Engine>, extension: &str, content: Vec<u8>) -> Result<Vec<u8>, String> {
     let engine = engine.get_or_insert_with(Engine::new);
-    let page = typeset_picture(engine, extension, content)?;
+    page_painted(&typeset_picture(engine, extension, content)?)
+}
+
+/// The first page of what was typeset, as a PNG that says its resolution.
+pub(crate) fn page_painted(page: &Compiled) -> Result<Vec<u8>, String> {
     let (width, height) = page.page_size(0).unwrap_or((1.0, 1.0));
     #[allow(clippy::cast_possible_truncation)] // A side in points fits in an `f32`.
     let longest = width.max(height).max(1.0) as f32;

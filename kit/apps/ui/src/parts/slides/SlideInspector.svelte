@@ -7,6 +7,7 @@
   edits a moment after them.
 -->
 <script lang="ts">
+  import { provideUnsent } from "../../document/kept.svelte";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findDesign, findSlide, groupRect } from "../../slides/model";
   import { clicksOf } from "../../slides/present";
@@ -30,6 +31,7 @@
     onwent?: () => void;
   }
   let { presentation, onwent }: Props = $props();
+  provideUnsent(() => presentation.unsent);
 
   /** The formula or the citation selected in the text being typed; its panel comes first. */
   const atom = $derived(presentation.text?.atom ?? null);
@@ -108,7 +110,6 @@
           cell={cellOf(presentation.selection)}
           rank={paragraphOf(presentation.selection)}
           pictures={presentation.model?.meta.pictures ?? []}
-          unsent={presentation.unsent}
           says={(file) => presentation.pictureSays(file)}
           measure={(source) => presentation.pictureSize(source)}
           onundo={() => presentation.undo()}

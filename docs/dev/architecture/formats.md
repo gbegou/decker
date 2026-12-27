@@ -237,6 +237,20 @@ A file named by a source is looked for in its folder, and in the two above when 
 bibliography): never by a whole path, and a link counts for where it leads. An export takes the files of the document by the same
 rule (`files.rs`). The [audit](../audits/2026-12-files-from-anybody.md) says what each limit stops.
 
+The way back (`pptx/charts.rs`, `pptx/typst.rs`): a Typst element goes in a PowerPoint file as
+
+| Element | In the file | Read again |
+|---|---|---|
+| a chart: its source has the form decker gives it, whatever its lists hold | a chart (`c:chartSpace`) with a small workbook, so that **Edit Data** works | the same source when PowerPoint left the chart alone, else a new one from what it says now |
+| a chart changed by hand under its lists, turned, or without a number | a picture | the same source |
+| any other: a plot, a diagram | a picture (SVG, with a PNG for older programs) | the same source |
+| one Typst refuses | a dashed box, with a warning that says why | the same source |
+
+`from_pptx/charts/source.rs` reads a chart from its source. It is sure of itself by a comparison: the chart it read is written as
+a source again, and the two must draw the same. Office places the marks of an axis and the legend its own way. The frame of
+the chart holds the source in an extension (`urn:decker:chart-source`); that of a picture is its description. A Typst element
+revealed step by step comes whole, with a warning, and one that cites an entry is refused: it is drawn alone.
+
 The LaTeX importer is checked on real papers: `kit/tests/arxiv/` holds the list of
 papers, the results of the code the Kit replaces, and `run.sh`, which makes the same
 table with the Kit. That run is [by hand](../building.md#real-papers-by-hand); the shapes that once failed in it are in

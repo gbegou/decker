@@ -3,6 +3,7 @@
   appendices start there, and, for a chapter, the file it is kept in.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import type { Block } from "../../wire/Block";
   import type { Heading } from "../../wire/Heading";
   import { say } from "../../words/words";
@@ -19,6 +20,7 @@
     onrename: (file: string) => void;
   }
   let { heading, fixed, onchange, onkeep, onrename }: Props = $props();
+  const kept = keptFields();
 
   /** Changes a switch of the heading. */
   function set(field: "numbered" | "appendix", on: boolean): void {
@@ -48,16 +50,15 @@
     <span>{say("heading.file")}</span>
     <input
       data-field="chapterFile"
-      value={heading.file}
       spellcheck="false"
       autocapitalize="off"
-      onchange={(event) => {
-        const field = event.currentTarget;
-        const name = field.value.trim();
+      {@attach kept(() => heading.file, (typed, _, field) => {
+        const name = typed.trim();
         // The name there is, until the session has taken the new one: it can refuse it.
         field.value = heading.file ?? "";
         if (name && name !== heading.file) onrename(name);
-      }}
+        return false;
+      })}
     />
   </label>
 {/if}

@@ -220,6 +220,9 @@ impl Writer<'_> {
     pub(super) fn master_part(&mut self, plan: &Plan) -> (String, Relations) {
         let theme = plan.master.clone().unwrap_or_default();
         let mut part = Part::new(format!("The theme “{}”", theme.name), None);
+        // No slide is on the master alone: its drawings look as on a layout of its theme.
+        let of_theme = |layout: &&Layout| layout.theme.as_deref() == Some(theme.name.as_str());
+        part.drawn_on.layout = self.presentation.layouts().iter().find(of_theme).map(|layout| layout.name.clone());
         let mut ids = String::new();
         for rank in 0..plan.layouts.len() {
             let id = part.relations.id("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", rank + 1));
@@ -252,6 +255,7 @@ impl Writer<'_> {
         let mut part = Part::new(place, None);
         part.relations.id("slideMaster", "../slideMasters/slideMaster1.xml");
         part.text = self.text_apart(&self.look_named(&layout.name).colors);
+        part.drawn_on.layout = Some(layout.name.clone());
         let (elements, _) = self.shapes(&mut part, &self.constant(&layout.elements), decker_slides::Rect::UNIT, None);
         let placeholders = self.placeholder_shapes(&mut part, &layout.placeholders);
         let mut attributes = String::from(" preserve=\"1\"");

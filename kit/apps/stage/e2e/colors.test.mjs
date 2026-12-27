@@ -50,6 +50,8 @@ test("a new shape has the accent of the theme, and another color of it is one cl
   await accentField.evaluate((field) => {
     const change = (input, value) => {
       input.value = value;
+      // As the browser does: first that something was typed, then that the field was left.
+      input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
     };
     change(field, "#aa3355");

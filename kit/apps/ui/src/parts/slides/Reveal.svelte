@@ -4,6 +4,8 @@
   for an element with no such parts (a picture). Each change is one command, `SetReveal`.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
+  import { decimalOf } from "../../document/fields";
   import { revealWays } from "../../slides/builds";
   import type { Element } from "../../wire/Element";
   import type { Reveal } from "../../wire/Reveal";
@@ -19,15 +21,18 @@
     run: (command: SlideCommand) => void;
   }
   let { element, clicks, run }: Props = $props();
+  const kept = keptFields();
 
   /** The steps a drawing is given at first. */
   const FIRST_STEPS = 3;
 
   const ways = $derived(revealWays(element));
-  const reveal = $derived(element.attrs.reveal);
+  /** How it comes, with the changes made here until the session gives it back: the next one starts from them. */
+  let reveal = $derived(element.attrs.reveal);
 
   /** Sends how it comes. */
   function set(value: Reveal | null): void {
+    reveal = value;
     run({ type: "SetReveal", value });
   }
 
@@ -39,10 +44,12 @@
     set({ by, from: reveal?.from ?? clicks + 1 });
   }
 
-  /** A whole number typed, kept between two bounds; `null` when it is none. */
-  function whole(field: HTMLInputElement): number | null {
-    const value = Math.round(field.valueAsNumber);
-    return Number.isNaN(value) ? null : Math.min(Number(field.max), Math.max(Number(field.min), value));
+  /** Sends a whole number typed, kept between a least one and 99. */
+  function whole(typed: string, least: number, changed: (value: number) => Reveal): boolean {
+    const value = decimalOf(typed, { min: least, max: 99 });
+    if (typeof value !== "number") return false;
+    set(changed(Math.round(value)));
+    return true;
   }
 </script>
 
@@ -63,11 +70,7 @@
           min="0"
           max="99"
           data-reveal-from
-          value={reveal.from}
-          onchange={(event) => {
-            const from = whole(event.currentTarget);
-            if (from !== null) set({ ...reveal, from });
-          }}
+          {@attach kept(() => reveal?.from, (typed) => whole(typed, 0, (from) => ({ ...reveal!, from })))}
         />
       </label>
       {#if reveal.by.type === "Steps"}
@@ -78,11 +81,10 @@
             min="1"
             max="99"
             data-reveal-steps
-            value={reveal.by.value}
-            onchange={(event) => {
-              const steps = whole(event.currentTarget);
-              if (steps !== null) set({ ...reveal, by: { type: "Steps", value: steps } });
-            }}
+            {@attach kept(
+              () => (reveal?.by.type === "Steps" ? reveal.by.value : ""),
+              (typed) => whole(typed, 1, (value) => ({ ...reveal!, by: { type: "Steps", value } })),
+            )}
           />
         </label>
         <p>{say("reveal.stepsHint")}</p>

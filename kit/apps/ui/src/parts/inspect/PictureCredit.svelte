@@ -4,14 +4,13 @@
   same words come back wherever the picture is; the two boxes are of this place alone.
 -->
 <script lang="ts">
+  import { keptFields, unsentFields } from "../../document/kept.svelte";
   import { plainOf, textOf } from "../../document/plain";
   import { changeOf, infoOf, offered, offerWords } from "../../document/pictureInfo";
   import type { CreditPlace } from "../../wire/CreditPlace";
   import type { PictureChange } from "../../wire/PictureChange";
   import type { PictureInfo } from "../../wire/PictureInfo";
-  import type { Unsent } from "../../document/unsent";
   import { say } from "../../words/words";
-  import KeptField from "./KeptField.svelte";
 
   interface Props {
     /** The file, as the figure or the slide names it. */
@@ -24,8 +23,6 @@
     credit: CreditPlace;
     /** Whether the credit can go elsewhere than under the picture: on a slide. */
     onSlide?: boolean;
-    /** The fields of the window that hold something back until the person leaves them. */
-    unsent: Unsent;
     /** Asks what the file of a picture says of itself. */
     says: (file: string) => Promise<PictureInfo | null>;
     /** Called with a change of what is known of the picture. */
@@ -35,7 +32,9 @@
     /** Shows the credit at a place, or not. */
     oncredit: (place: CreditPlace) => void;
   }
-  let { file, pictures, captioned, credit, onSlide = false, unsent, says, onchange, oncaption, oncredit }: Props = $props();
+  let { file, pictures, captioned, credit, onSlide = false, says, onchange, oncaption, oncredit }: Props = $props();
+  const kept = keptFields();
+  const unsent = unsentFields();
 
   const info = $derived(infoOf(pictures, file));
   const caption = $derived(plainOf(info.caption));
@@ -84,15 +83,15 @@
     {#if caption === null}
       <span class="empty">{say("picture.captionInSource")}</span>
     {:else}
-      <KeptField
+      <textarea
         data-picture-caption
         rows={Math.min(4, Math.ceil((typed.caption.length + 1) / 34))}
-        of={file}
-        value={caption}
-        bind:text={typed.caption}
-        {unsent}
-        onsend={(of, text) => onchange(changeOf(of, { caption: textOf(text.replace(/\s*\n\s*/g, " ").trim()) }))}
-      />
+        {@attach kept(
+          () => caption,
+          (words, of) => onchange(changeOf(of, { caption: textOf(words.replace(/\s*\n\s*/g, " ").trim()) })),
+          { of: () => file, seen: (now) => (typed.caption = now) },
+        )}
+      ></textarea>
     {/if}
   </label>
   <label class="keep check">
@@ -112,16 +111,16 @@
   {#each FIELDS as [field, words, example]}
     <label>
       <span>{say(words)}</span>
-      <KeptField
+      <input
         data-picture-field={field}
-        of={file}
-        value={info.credit[field]}
-        bind:text={typed[field]}
-        {unsent}
         placeholder={say(example)}
         autocomplete="off"
         spellcheck="false"
-        onsend={(of, text) => onchange(changeOf(of, { [field]: text.trim() }))}
+        {@attach kept(
+          () => info.credit[field],
+          (words, of) => onchange(changeOf(of, { [field]: words.trim() })),
+          { of: () => file, seen: (now) => (typed[field] = now) },
+        )}
       />
     </label>
   {/each}
@@ -177,6 +176,9 @@
     overflow-wrap: anywhere;
     color: var(--ink-soft);
     font-size: var(--text-small);
+  }
+  textarea {
+    resize: vertical;
   }
   .keep {
     display: flex;

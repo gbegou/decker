@@ -68,6 +68,15 @@ would take room from the page; the status bar shows a small button naming the th
 panel with the keyboard in its first field, or takes the keyboard to it, and gives the
 keyboard back to the page when pressed in it; once open the panel follows the caret.
 
+**The fields of the panels lose nothing typed in them.** What is typed is sent when the person leaves the
+field, as one step to undo. Until then the field keeps it: an answer of the session that arrives meanwhile does
+not write over it, and saving, undoing and the other actions that read the document send it first (`Unsent`,
+`document/unsent.ts`). This is an attachment put on the ordinary field, `document/kept.svelte.ts`, in place of
+`value` and `onchange`: `<input {@attach kept(() => picture.alt, (typed) => ...)} />`. A new field of a panel
+takes it. A panel that sends an object whole changes the copy it sent last, not the one the session said last, or
+the second of two quick changes undoes the first (`Reveal.svelte`, `Builds.svelte`, `AtomPanel.svelte`).
+`e2e/fields.test.mjs` of both apps types in each kind of field on a slow machine, and saves from inside it.
+
 ## Windows on one session
 
 A document is shown in more than one window: the pages in the main window, and each manager

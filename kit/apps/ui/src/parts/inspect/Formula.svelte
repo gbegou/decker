@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { unsentFields } from "../../document/kept.svelte";
   import { nameBefore, nextChoice } from "../../document/completion";
   import { hasLatex } from "../../document/latex";
   import type { Offer } from "../../wire/Offer";
@@ -25,6 +26,10 @@
     latex?: (source: string) => Promise<string | null>;
   }
   let { source, onchange, ondone, names, latex }: Props = $props();
+
+  /** The fields of the window that hold something back: a save sends the formula first. */
+  const unsent = unsentFields();
+  $effect(() => unsent.hold(send, () => waiting !== undefined));
 
   /** How long after the last key the formula is sent, in milliseconds. */
   const PAUSE = 200;
@@ -52,6 +57,7 @@
     // An empty formula cannot be written in the document: it is kept until there
     // is something in it.
     if (typed.trim() !== "") onchange(typed);
+    unsent.noted();
   }
 
   /**
@@ -73,6 +79,7 @@
   function changed(): void {
     clearTimeout(waiting);
     waiting = setTimeout(send, PAUSE);
+    unsent.noted();
     void offer();
   }
 

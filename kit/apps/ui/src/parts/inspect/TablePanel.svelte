@@ -3,6 +3,7 @@
   of the caret, the header rows, merged cells, and where the table goes.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import type { Snippet } from "svelte";
   import type { OpenDocument } from "../../document/open.svelte";
   import { type Cell, mergeAt, type TableAction, tableCommand, widerMerge } from "../../document/tables";
@@ -27,6 +28,7 @@
     children: Snippet;
   }
   let { document, block, table, cell, onchange, onwent, children }: Props = $props();
+  const kept = keptFields();
 
   const aligns: Record<Align, keyof Words> = {
     Left: "table.left",
@@ -74,14 +76,19 @@
       min="5"
       max="100"
       step="5"
-      value={column.width === null ? "" : Math.round(column.width * 100)}
       placeholder={say("table.widthHint")}
-      onchange={(event) => {
-        // An empty field makes the column as wide as its content.
-        const percent = event.currentTarget.valueAsNumber;
-        const width = Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
-        document.run({ type: "SetColumn", value: { block: cell.block, column: cell.column, to: { ...column, width } } });
-      }}
+      {@attach kept(
+        () => (!column || column.width === null ? "" : Math.round(column.width * 100)),
+        (typed, place) => {
+          // An empty field makes the column as wide as its content.
+          const percent = Number.parseFloat(typed);
+          const width = Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
+          const rank = Number(place);
+          const to = table.columns[rank];
+          if (to) document.run({ type: "SetColumn", value: { block: cell.block, column: rank, to: { ...to, width } } });
+        },
+        { of: () => String(cell.column) },
+      )}
     />
   </label>
 {/if}
@@ -91,9 +98,9 @@
     type="number"
     min="0"
     max={table.rows.length}
-    value={table.header_rows}
-    onchange={(event) =>
-      document.run({ type: "SetHeaderRows", value: { block: cell.block, rows: Number(event.currentTarget.value) } })}
+    {@attach kept(() => table.header_rows, (typed) =>
+      document.run({ type: "SetHeaderRows", value: { block: cell.block, rows: Number(typed) } }),
+    )}
   />
 </label>
 <div class="buttons lines" role="group" aria-label={say("inspect.rowsAndColumns")}>

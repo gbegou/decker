@@ -7,6 +7,7 @@
   the panel asks the session for the block as it is now.
 -->
 <script lang="ts">
+  import { keptFields, provideUnsent } from "../document/kept.svelte";
   import type { OpenDocument } from "../document/open.svelte";
   import { THEOREMS } from "../document/shapes";
   import { cellOf } from "../document/tables";
@@ -40,6 +41,8 @@
     onaddpicture?: () => Promise<string | null>;
   }
   let { document, onwent, ondrawing, onaddpicture }: Props = $props();
+  provideUnsent(() => document.unsent);
+  const kept = keptFields();
 
   const atom = $derived(document.shown?.atom ?? null);
   const selection = $derived(document.shown?.selection ?? null);
@@ -158,22 +161,6 @@
     field?.focus();
     field?.select();
   });
-
-  /**
-   * Gives the keyboard to the first field of the panel (F4); the panel itself, which can be
-   * read by a screen reader, when it has none. Returns whether it could.
-   */
-  export function focusFirst(): boolean {
-    if (!section) return false;
-    const field = section.querySelector<HTMLElement>("input, select, textarea, button, [tabindex='0']");
-    (field ?? section).focus();
-    return true;
-  }
-
-  /** Whether the keyboard is in the panel. */
-  export function hasFocus(): boolean {
-    return Boolean(section?.contains(globalThis.document.activeElement));
-  }
 
   function take(): void {
     wanted = false;
@@ -355,13 +342,13 @@
     <label>
       <span>{say("code.language")}</span>
       <input
-        value={code.language}
         placeholder={say("code.languageHint")}
         spellcheck="false"
-        onchange={(event) =>
+        {@attach kept(() => code.language, (typed) =>
           changeBlock((copy) => {
-            if (copy.kind.type === "Code") copy.kind.value.language = event.currentTarget.value.trim();
-          })}
+            if (copy.kind.type === "Code") copy.kind.value.language = typed.trim();
+          }),
+        )}
       />
     </label>
     <label>
@@ -372,11 +359,11 @@
         class="code"
         rows="12"
         spellcheck="false"
-        value={code.source}
-        onchange={(event) =>
+        {@attach kept(() => code.source, (typed) =>
           changeBlock((copy) => {
-            if (copy.kind.type === "Code") copy.kind.value.source = event.currentTarget.value;
-          })}
+            if (copy.kind.type === "Code") copy.kind.value.source = typed;
+          }),
+        )}
       ></textarea>
     </label>
     {@render labelField(block)}
@@ -406,12 +393,12 @@
     <label>
       <span>{say("theorem.name")}</span>
       <input
-        value={theorem.name}
         placeholder={say("theorem.nameHint")}
-        onchange={(event) =>
+        {@attach kept(() => theorem.name, (typed) =>
           changeBlock((copy) => {
-            if (copy.kind.type === "Theorem") copy.kind.value.name = event.currentTarget.value.trim();
-          })}
+            if (copy.kind.type === "Theorem") copy.kind.value.name = typed.trim();
+          }),
+        )}
       />
     </label>
     {@render labelField(block)}
@@ -423,7 +410,6 @@
       {hints}
       onlabel={setLabel}
       {pictures}
-      unsent={document.unsent}
       oninfo={changeInfo}
       oncaption={showCaptionOf}
       says={(file) => document.pictureSays(file)}

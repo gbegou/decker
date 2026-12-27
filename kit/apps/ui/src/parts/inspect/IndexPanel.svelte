@@ -3,6 +3,7 @@
   its sub-entries after a `!`.
 -->
 <script lang="ts">
+  import { keptFields } from "../../document/kept.svelte";
   import { entryOf, entryText } from "../../document/insert";
   import { say } from "../../words/words";
 
@@ -15,6 +16,7 @@
     ondone: () => void;
   }
   let { entry, onchange, ondone }: Props = $props();
+  const kept = keptFields();
 
   let field: HTMLInputElement | undefined = $state();
 
@@ -25,15 +27,17 @@
   }
 
   /** Sends the entry typed; an empty field keeps the entry as it was. */
-  function send(typed: string): void {
+  function send(typed: string): boolean {
     const changed = entryOf(typed);
-    if (changed.length > 0 && entryText(changed) !== entryText(entry)) onchange(changed);
+    if (changed.length > 0) onchange(changed);
+    return changed.length > 0;
   }
 
   function keyDown(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    send(event.currentTarget.value);
+    // Leaving the field is what sends it.
+    event.currentTarget.blur();
     ondone();
   }
 </script>
@@ -43,9 +47,8 @@
   <span>{say("index.entry")}</span>
   <input
     bind:this={field}
-    value={entryText(entry)}
     placeholder={say("index.entryHint")}
     onkeydown={keyDown}
-    onchange={(event) => send(event.currentTarget.value)}
+    {@attach kept(() => entryText(entry), send)}
   />
 </label>
