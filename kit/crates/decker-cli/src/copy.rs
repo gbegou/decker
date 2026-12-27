@@ -30,13 +30,13 @@ pub struct Arguments {
     /// Slides to copy, as `2,5-7` [default: all]
     #[arg(long)]
     slides: Option<String>,
-    /// Number of the slide to put them after [default: the last]
+    /// Insert them after this slide number [default: the last]
     #[arg(long)]
     after: Option<NonZeroUsize>,
-    /// Keep the formatting and the layouts of the slides, instead of using those of the same names
+    /// Keep the slides' own formatting and layouts, instead of using the layouts with the same names
     #[arg(long)]
     keep_formatting: bool,
-    /// Copy the layouts and themes only, over those of the same names
+    /// Copy only the layouts and themes, replacing any with the same names
     #[arg(long, conflicts_with_all = ["slides", "after", "keep_formatting"])]
     layouts: bool,
 }

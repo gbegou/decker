@@ -22,22 +22,22 @@ use crate::report::counted;
 /// The arguments of `decker notations`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// File of notations (`.toml`), or, to export or import, a document or presentation
+    /// Notation file (`.toml`). To export or import, you can also give a document or presentation
     /// [default: your library]
     file: Option<PathBuf>,
-    /// Write the notations in another form, instead of opening a window
+    /// Export the notations in this format, without opening a window
     #[arg(long, value_enum, conflicts_with = "import")]
     to: Option<Form>,
-    /// Output file of `--to` [default: beside the file]
+    /// Output file for `--to` [default: next to the file]
     #[arg(short, long, requires = "to")]
     output: Option<PathBuf>,
-    /// Group to export, with its subgroups; repeat for several [default: all]
+    /// Group to export, with its subgroups. Repeat it for several [default: all]
     #[arg(long, requires = "to")]
     group: Vec<String>,
-    /// LaTeX file whose `\newcommand` and `\newacronym` to add to the notations
+    /// Add the `\newcommand` and `\newacronym` lines from this LaTeX file to the notations
     #[arg(long)]
     import: Option<PathBuf>,
-    /// With `--import`, replace the notations of the same names
+    /// With `--import`, replace notations that have the same names
     #[arg(long, requires = "import")]
     replace: bool,
 }
@@ -50,11 +50,11 @@ enum Form {
     Latex,
     /// Typst module: a definition for each notation
     Typst,
-    /// Table of the symbols in LaTeX
+    /// Symbol table in LaTeX
     LatexTable,
-    /// Table of the symbols in Typst
+    /// Symbol table in Typst
     TypstTable,
-    /// File of notations for decker
+    /// decker notation file
     Decker,
 }
 

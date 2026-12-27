@@ -76,7 +76,7 @@ Apps (each in its own window):
   decker stage [FILE]                              decker Stage: presentations (.dks)
   decker talk [FILE]                               decker Talk: presents a .dks or a PDF
   decker library [bibliography|notations] [FILE]   decker Library
-  decker FILE                                      the app of the file";
+  decker FILE                                      opens the file in its app";
 
 /// The arguments of the command line.
 ///
@@ -102,26 +102,26 @@ enum Command {
     Export(export::Arguments),
     /// Import a LaTeX, Markdown, Typst or Word file as a document, or a PowerPoint file as a presentation
     Import(import::Arguments),
-    /// List the problems of a document or presentation: missing entries, labels and pictures, Typst errors
+    /// List what's wrong in a document or presentation: missing entries, labels and pictures, Typst errors
     Check(check::Arguments),
-    /// Copy slides, or only the layouts, of a presentation into another
+    /// Copy slides, or only the layouts, from one presentation to another
     Copy(copy::Arguments),
-    /// Write a folder as one file, `.dkw` or `.dks`
+    /// Turn a folder into one file, `.dkw` or `.dks`
     Pack(pack::PackArguments),
-    /// Write a `.dkw` or `.dks` file as a folder
+    /// Turn a `.dkw` or `.dks` file into a folder
     Unpack(pack::UnpackArguments),
-    /// Take what can still be read out of a damaged `.dkw` or `.dks` file, as a new file
+    /// Save what can still be read from a damaged `.dkw` or `.dks` file in a new file
     Recover(recover::Arguments),
-    /// Show the title, the authors and the outline of a document, or the slides of a presentation
+    /// Show a document's title, authors and outline, or a presentation's slides
     Info(info::Arguments),
-    /// Serve documents to the interface in a browser (for development)
+    /// Serve the apps to a browser (for development)
     Serve(serve::Arguments),
     /// Run the host protocol on standard input and output, one JSON message per line (for the
     /// Python package `decker-kit`)
     Host(host::Arguments),
     /// Open a bibliography in decker Library
     Bibliography(library::Arguments),
-    /// Open notations in decker Library, or export them, or add those of a LaTeX preamble
+    /// Open notations in decker Library, export them, or add the ones in a LaTeX preamble
     Notations(notations::Arguments),
     /// Collect diagnostics for a problem report: versions, system, installation, recent problems
     /// and log, without any document text

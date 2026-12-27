@@ -2,34 +2,34 @@
 
 <img src="branding/decker_lockup.svg" alt="decker" width="420">
 
-Four desktop programs for scientists, free and open source, for Windows, Linux and macOS:
+Four free, open source desktop programs for scientists, on Windows, Linux and macOS:
 
 | | |
 |---|---|
-| **decker Write** | papers, reports and theses, typed on the page as it will be printed |
+| **decker Write** | papers, reports and theses, typed straight onto the page you'll print |
 | **decker Stage** | slides, with formulas, citations and builds |
-| **decker Talk** | presenting: the slides on the projector, the notes and the time in front of you |
-| **decker Library** | the bibliography and the notations that your papers and talks share |
+| **decker Talk** | your talk on the projector, with your notes and a timer on your own screen |
+| **decker Library** | one bibliography and one set of notations for all your papers and talks |
 
-with a command line, a Python package and a server for AI assistants.
+There's also a command line, a Python package and a server for AI assistants.
 
-Status: in development, no release yet.
+decker is still in development, and there's no release yet.
 
-- [What it is and how to build it](kit/README.md)
+- [A closer look, and how to build it](kit/README.md)
 - [User manual](docs/manual/src/index.md)
 - [Developer guide](docs/dev/README.md)
 
-## Layout of the repository
+## What's where
 
 | | |
 |---|---|
 | `kit/` | all the code: Rust crates, the apps, the Python package, the installer |
 | `docs/manual/` | the user manual |
 | `docs/dev/` | the developer guide |
-| `docs/design/` | the design the code follows |
+| `docs/design/` | the design behind the code |
 | `branding/` | the logo and icons |
 | `conda/`, `.cargo/` | the build environment, notably for Windows without Visual Studio |
 
 ## License
 
-MIT or Apache-2.0, at your choice: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).
+MIT or Apache-2.0, whichever you prefer: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).

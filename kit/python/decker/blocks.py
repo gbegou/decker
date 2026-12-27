@@ -1,13 +1,12 @@
-"""The blocks of a document, as a script sees them.
+"""The blocks in a document: paragraphs, headings, figures, tables and so on.
 
-A block object is a *handle*: it holds the identity of a block (and the document), not a
-copy. Reading a property reads the document as it is now; setting one queues one editing
-command, as a person's edit would be. A block that was removed raises
-:class:`~decker.errors.BlockGone` when read.
+A block object is a *handle*, not a copy. When you read a property, you get the document as it is now;
+when you set one, you make an edit, as you would in the app. Reading a block that's been removed raises
+:class:`~decker.errors.BlockGone`.
 
-The kinds are subclasses: :class:`Paragraph`, :class:`Heading`, :class:`Figure`,
-:class:`Table`, :class:`Equation`, :class:`Code` and so on. A kind that has no class of its
-own is a plain :class:`Block`.
+Each type of block has its own class: :class:`Paragraph`, :class:`Heading`, :class:`Figure`,
+:class:`Table`, :class:`Equation`, :class:`Code` and so on. Types without one are a plain
+:class:`Block`.
 """
 
 from __future__ import annotations
@@ -26,11 +25,10 @@ _ALIGNS = {"left": "Left", "center": "Center", "centre": "Center", "right": "Rig
 
 
 class Block:
-    """A block of a document: a paragraph, a heading, a figure…
+    """A block in a document: a paragraph, a heading, a figure…
 
-    ``id`` names it for as long as the document is open. ``label`` is what cross-references
-    name it by (``fig:tank``) and survives between runs of a script, so it is the way to
-    find a block again.
+    ``id`` only lasts while the document is open. To find the same block in your next run, use its
+    ``label``, the name cross-references use (``fig:tank``).
     """
 
     #: The name of the kind in the wire; the subclasses say theirs.
@@ -44,19 +42,19 @@ class Block:
 
     @property
     def kind(self) -> str:
-        """The name of what the block is: ``"Paragraph"``, ``"Heading"``, ``"Figure"``…"""
+        """The block type: ``"Paragraph"``, ``"Heading"``, ``"Figure"``…"""
         return str(self._data()["kind"]["type"])
 
     @property
     def data(self) -> dict[str, Any]:
-        """What the program says the block holds, as a dict: a copy, so that changing it
-        changes nothing. For what the properties do not offer."""
+        """Everything decker knows about the block, as a dict. Use it for what the properties don't cover. It's a
+        copy, so changing it does nothing."""
         return copy.deepcopy(self._data()["kind"].get("value") or {})
 
     @property
     def label(self) -> str | None:
-        """The label of the block, or ``None``. Setting it renames the block's label
-        (references to the old one are not changed: use :meth:`Document.replace_all`)."""
+        """The block's label, or ``None``. You can set it. Cross-references to the old label don't change with it:
+        use :meth:`Document.replace_all` for those."""
         return self._data()["attrs"]["label"]
 
     @label.setter
@@ -67,8 +65,8 @@ class Block:
 
     @property
     def text(self) -> str:
-        """The words of the block as plain text: a formula between dollars, a citation as
-        ``[@key]``. Empty for a block without text of its own."""
+        """The block's text, without formatting. Formulas are between dollar signs and citations look like
+        ``[@key]``. Empty if this type of block has no text."""
         return self._words()
 
     @text.setter
@@ -82,14 +80,13 @@ class Block:
 
     @property
     def index(self) -> int:
-        """Where the block is in the document, from 0."""
+        """The block's position in the document, counting from 0."""
         return self._document._index_of(self.id)
 
     # --- editing -----------------------------------------------------------------
 
     def remove(self) -> None:
-        """Removes the block (and the blocks that belong to it, such as a theorem's
-        second paragraph)."""
+        """Removes the block, along with anything that belongs to it, such as a theorem's second paragraph."""
         self._document._run({"type": "RemoveBlock", "value": {"block": self.id}})
 
     def move(self, direction: str) -> None:
@@ -99,11 +96,10 @@ class Block:
         self._document._run({"type": "MoveBlock", "value": {"block": self.id, "direction": direction.capitalize()}})
 
     def style(self, **switches: Any) -> None:
-        """Changes the style of all the characters of the block's text.
+        """Formats the block's whole text.
 
-        Keywords: ``bold``, ``italic``, ``underline``, ``strike``, ``small_caps``, ``code``
-        (each ``True`` or ``False``), ``link`` (an address, or ``None`` to remove) and
-        ``clear=True`` to take every style off.
+        Pass ``bold``, ``italic``, ``underline``, ``strike``, ``small_caps`` or ``code`` as ``True`` or ``False``,
+        ``link`` as an address (or ``None`` to remove it), or ``clear=True`` to remove all formatting.
         """
         body = self._body_length()
         self._document._restyle(self.id, 0, body, switches)
@@ -167,7 +163,7 @@ class Block:
 
 
 class Paragraph(Block):
-    """A paragraph of running text."""
+    """An ordinary paragraph."""
 
     KIND = "Paragraph"
 
@@ -179,7 +175,7 @@ class Heading(Block):
 
     @property
     def level(self) -> int:
-        """The level of the heading: 1 for a section."""
+        """The heading level: 1 for a section."""
         return int(self.data["level"])
 
     @level.setter
@@ -190,7 +186,7 @@ class Heading(Block):
 
 
 class ListItem(Block):
-    """An item of a list."""
+    """A list item."""
 
     KIND = "ListItem"
 
@@ -208,19 +204,19 @@ class Theorem(Block):
 
 
 class PageBreak(Block):
-    """A break between two pages."""
+    """A page break."""
 
     KIND = "PageBreak"
 
 
 class Equation(Block):
-    """An equation on a line of its own, written in Typst's math syntax."""
+    """An equation on its own line, in Typst's math syntax."""
 
     KIND = "Equation"
 
     @property
     def source(self) -> str:
-        """The formula, without the dollars: ``a^2 + b^2 = c^2``."""
+        """The formula, without dollar signs: ``a^2 + b^2 = c^2``."""
         return str(self.data["source"])
 
     @source.setter
@@ -242,7 +238,7 @@ class Equation(Block):
 
     @property
     def alt(self) -> str:
-        """What it says in words, for a screen reader; empty for the words decker makes from it."""
+        """The equation in words, for a screen reader. If it's empty, decker writes the words itself."""
         return str(self.data["alt"])
 
     @alt.setter
@@ -251,7 +247,7 @@ class Equation(Block):
 
 
 class Code(Block):
-    """A block of program code."""
+    """A code listing."""
 
     KIND = "Code"
 
@@ -266,7 +262,7 @@ class Code(Block):
 
     @property
     def language(self) -> str:
-        """The language the code is written in, for coloring."""
+        """The programming language, used to color the code."""
         return str(self.data["language"])
 
     def _words(self) -> str:
@@ -275,13 +271,13 @@ class Code(Block):
 
 
 class Figure(Block):
-    """A figure: one picture or several, with a caption."""
+    """A figure: one or more pictures, with a caption."""
 
     KIND = "Figure"
 
     @property
     def caption(self) -> str:
-        """The caption, as plain words."""
+        """The caption, as plain text."""
         return plain(self.data["caption"])
 
     @caption.setter
@@ -290,8 +286,8 @@ class Figure(Block):
 
     @property
     def width(self) -> float | None:
-        """The width of the figure as a share of the width of the text (0.8 is 80 %), or
-        ``None`` for the picture's own size."""
+        """The figure's width as a fraction of the text width (0.8 is 80 %), or ``None`` to use the picture's own
+        size."""
         return self.data["width"]
 
     @width.setter
@@ -300,12 +296,13 @@ class Figure(Block):
 
     @property
     def pictures(self) -> list[str]:
-        """The files of the pictures, as the document names them (``figures/tank.svg``)."""
+        """The picture files, with the paths the document uses (``figures/tank.svg``)."""
         return [picture["source"] for picture in self.data["pictures"]]
 
     @property
     def alts(self) -> list[str]:
-        """What each picture shows, for people who do not see it. Settable: one text a picture."""
+        """The alt text for each picture, for people who can't see it. You can set it, with one text per
+        picture."""
         return [picture["alt"] for picture in self.data["pictures"]]
 
     @alts.setter
@@ -318,13 +315,13 @@ class Figure(Block):
         self._change(self._with(pictures=pictures))
 
     def picture(self, index: int = 0) -> Picture:
-        """What is known of one of its pictures wherever it is used: its own caption, its
-        credit (see :class:`decker.Picture`)."""
+        """The caption and credit stored with one of the figure's pictures, wherever you use it (see
+        :class:`decker.Picture`)."""
         return self._document.picture(self.pictures[index])
 
     @property
     def shows_credit(self) -> bool:
-        """Whether the credit of its pictures is printed under them. Settable."""
+        """Whether the picture credits are printed under the figure. You can set it."""
         return any(picture["credit"] == "Under" for picture in self.data["pictures"])
 
     @shows_credit.setter
@@ -339,13 +336,12 @@ class Figure(Block):
         return self.caption
 
     def set_picture(self, picture: Any, name: str | None = None, width: float | None = None) -> str:
-        """Puts a picture in the figure, in place of its first picture. Gives the path
-        the document now names it by.
+        """Replaces the figure's first picture. Returns the path the document now uses for it.
 
-        ``picture`` is a path to an image file, ``bytes`` (give ``name``, such as
-        ``"decay.svg"``: its ending says the kind), or a matplotlib figure (written as SVG;
-        ``name`` defaults to the figure's label). A picture of the same name as one already
-        in ``figures/`` replaces it. ``width`` sets the figure's width as well.
+        ``picture`` is a path to an image file, ``bytes``, or a matplotlib figure, which is saved as SVG. With
+        bytes, also give a ``name`` with the right ending, such as ``"decay.svg"``. For a matplotlib figure,
+        ``name`` defaults to the figure's label. A picture in ``figures/`` with the same name is replaced.
+        ``width`` sets the figure's width too.
         """
         source = self._document._put_picture(picture, name or (self.label or "figure").replace(":", "-"))
         if width is None:
@@ -363,12 +359,12 @@ class Figure(Block):
 
 
 def new_picture(source: str) -> dict[str, Any]:
-    """The data of a picture of a figure, for the file ``source``."""
+    """The data for a picture in a figure, for the file ``source``."""
     return {"source": source, "caption": [], "alt": "", "crop": None, "label": None, "credit": "Hidden"}
 
 
 class TableColumn:
-    """One column of a table: its alignment and width."""
+    """A table column: its alignment and width."""
 
     def __init__(self, table: Table, index: int) -> None:
         self._table = table
@@ -376,7 +372,7 @@ class TableColumn:
 
     @property
     def align(self) -> str:
-        """``"left"``, ``"center"`` or ``"right"``. Settable."""
+        """``"left"``, ``"center"`` or ``"right"``. You can set it."""
         return str(self._table.data["columns"][self.index]["align"]).lower()
 
     @align.setter
@@ -391,7 +387,7 @@ class TableColumn:
 
 
 class Cell:
-    """One cell of a table."""
+    """A table cell."""
 
     def __init__(self, table: Table, row: int, column: int) -> None:
         self._table = table
@@ -400,7 +396,7 @@ class Cell:
 
     @property
     def text(self) -> str:
-        """The words in the cell. Settable."""
+        """The cell's text. You can set it."""
         return plain(self._table.data["rows"][self.row][self.column])
 
     @text.setter
@@ -414,13 +410,13 @@ class Cell:
 
 
 class Table(Block):
-    """A table: rows of cells, a caption, header rows, columns that align."""
+    """A table: rows of cells, a caption, header rows and aligned columns."""
 
     KIND = "Table"
 
     @property
     def rows(self) -> list[list[str]]:
-        """The cells as plain words, row by row."""
+        """The cells as plain text, row by row."""
         return [[plain(cell) for cell in row] for row in self.data["rows"]]
 
     @property
@@ -435,7 +431,7 @@ class Table(Block):
 
     @property
     def header_rows(self) -> int:
-        """How many rows at the top are headers. Settable."""
+        """How many header rows the table has. You can set it."""
         return int(self.data["header_rows"])
 
     @header_rows.setter
@@ -444,7 +440,7 @@ class Table(Block):
 
     @property
     def caption(self) -> str:
-        """The caption, as plain words. Settable."""
+        """The caption, as plain text. You can set it."""
         return plain(self.data["caption"])
 
     @caption.setter
@@ -452,11 +448,11 @@ class Table(Block):
         self._change(self._with(caption=runs(words)))
 
     def cell(self, row: int, column: int) -> Cell:
-        """The cell at a row and a column, from 0."""
+        """The cell at this row and column, counting from 0."""
         return Cell(self, row, column)
 
     def column(self, index: int) -> TableColumn:
-        """The column at an index, from 0."""
+        """The column at this position, counting from 0."""
         return TableColumn(self, index)
 
     def __iter__(self) -> Iterator[list[Cell]]:
@@ -464,7 +460,7 @@ class Table(Block):
             yield [Cell(self, row, column) for column in range(self.column_count)]
 
     def insert_row(self, at: int) -> None:
-        """Inserts an empty row before row ``at`` (``row_count`` adds one at the end)."""
+        """Inserts an empty row before row ``at``. Use ``row_count`` to add one at the end."""
         self._document._run({"type": "InsertRow", "value": {"block": self.id, "at": at}})
 
     def insert_column(self, at: int) -> None:
@@ -492,12 +488,12 @@ KINDS: dict[str, type[Block]] = {
 
 
 def make_block(document: Document, block_id: int, kind: str) -> Block:
-    """The handle of a block, of the class of its kind."""
+    """The handle for a block, with the class for its type."""
     return KINDS.get(kind, Block)(document, block_id)
 
 
 def table_kind(rows: list[list[str]], header_rows: int, caption: str, align: list[str] | None) -> dict[str, Any]:
-    """The data of a table of plain words, for inserting."""
+    """The data for a new table, from plain text."""
     width = max((len(row) for row in rows), default=0)
     aligns = [_ALIGNS[(align[column] if align and column < len(align) else "left").lower()] for column in range(width)]
     return {
@@ -513,7 +509,7 @@ def table_kind(rows: list[list[str]], header_rows: int, caption: str, align: lis
 
 
 def mentions(block: Block) -> Iterator[dict[str, Any]]:
-    """The references and citations inside a block: the inline elements of those kinds."""
+    """The cross-references and citations inside a block, as inline elements."""
     for inline in inlines_in(block._data()["kind"]):
         if inline["kind"]["type"] in ("Reference", "Citation"):
             yield inline["kind"]

@@ -1,6 +1,6 @@
-"""What can go wrong when a script talks to decker, one class for each way.
+"""What can go wrong when your script talks to decker.
 
-All of them are ``DeckerError``, so ``except decker.DeckerError`` catches any.
+Every error here is a ``DeckerError``, so ``except decker.DeckerError`` catches them all.
 """
 
 from __future__ import annotations
@@ -11,36 +11,36 @@ class DeckerError(Exception):
 
 
 class Refused(DeckerError):
-    """The program said no, with a sentence for a person: a command that does not apply,
-    a file that cannot be read. The document is as it was before the call."""
+    """decker refused, and says why: a command that doesn't apply, for example, or a file it can't read. The
+    document is as it was before the call."""
 
 
 class Abort(DeckerError):
-    """Raised by a script to stop on purpose.
+    """Raise this to stop your script on purpose.
 
-    In a ``with doc.step(...)`` block, the step is undone, as for any exception. A macro
-    run from the app shows the message without a traceback.
+    In a ``with doc.step(...)`` block it undoes the step, like any exception. In a macro run from the app, the
+    person sees your message without a traceback.
     """
 
 
 class VersionMismatch(DeckerError):
-    """The package and the program do not speak the same messages: they come from
-    different versions of decker. Install the same version of both."""
+    """The package and the program come from different versions of decker and can't work together. Install the same
+    version of both."""
 
 
 class ProgramNotFound(DeckerError):
-    """The ``decker`` program is not where the package looks for it. Set ``DECKER_BIN``
-    to its path, or put it on ``PATH``."""
+    """The package can't find the ``decker`` program. Set ``DECKER_BIN`` to its path, or put it on your
+    ``PATH``."""
 
 
 class ConnectionLost(DeckerError):
-    """The program ended while the script was waiting for it."""
+    """The program stopped while your script was waiting for it."""
 
 
 class StaleMatch(DeckerError):
-    """A match from ``find`` was used after the document changed: its places mean nothing
-    any more. Search again."""
+    """You used a match from ``find`` after the document changed, so it no longer points to the right place. Search
+    again."""
 
 
 class BlockGone(DeckerError):
-    """The block was removed (or never was in this document)."""
+    """The block has been removed, or was never in this document."""

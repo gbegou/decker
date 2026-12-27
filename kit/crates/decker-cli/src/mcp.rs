@@ -14,15 +14,15 @@ use decker_mcp::{access, Setup};
 /// The arguments of `decker mcp`.
 #[derive(clap::Args)]
 pub struct Arguments {
-    /// Folder with documents the assistant may use without asking; can be repeated [default: the current folder]
+    /// Folder the assistant can work in without asking. Repeat it for several [default: the current folder]
     #[arg(long, value_name = "FOLDER")]
     root: Vec<PathBuf>,
-    /// What the assistant may do without asking, separated by commas: `export` (write PDF, Word
+    /// What the assistant can do without asking, separated by commas: `export` (write PDF, Word
     /// and other files), `macros` (run your macros, which can do anything on this computer),
     /// `files` (use files outside the folders)
     #[arg(long, value_name = "WHAT", value_delimiter = ',', value_parser = permission)]
     allow: Vec<Permission>,
-    /// Show every edit as a change to accept or reject, instead of making it
+    /// Show every edit as a proposal to accept or reject, instead of making it
     #[arg(long)]
     propose: bool,
 }

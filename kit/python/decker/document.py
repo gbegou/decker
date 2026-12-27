@@ -1,12 +1,11 @@
-"""A document opened through the program: read it, change it, typeset it, save it.
+"""An open document: read it, change it, typeset it, save it.
 
-Everything here is a client of the same messages the windows use. A change a script makes
-is a command like a person's: it is checked, it can be undone, it is tracked when tracking
-is on. Reading gives what the program says the document is *now*.
+A change your script makes works like one made in the app: decker checks it, it can be undone, and
+it's tracked when tracking is on. Whatever you read is the document as it is *now*.
 
-Changes are **queued** and sent together, in one round trip, before the next thing that
-reads, saves or exports, or at the end of a ``with doc.step(...)`` block. If the program
-refuses one, :class:`~decker.errors.Refused` is raised there, with its sentence.
+Changes are **queued** and sent together before the next thing that reads, saves or exports, or at
+the end of a ``with doc.step(...)`` block. If decker refuses one, that's where
+:class:`~decker.errors.Refused` is raised, with the reason.
 """
 
 from __future__ import annotations
@@ -45,11 +44,10 @@ _SWITCHES = {
 
 
 class Match:
-    """Some words found by :meth:`Document.find`.
+    """A piece of text found by :meth:`Document.find`.
 
-    A match is for immediate use: any change to the document makes it stale, and using it
-    then raises :class:`~decker.errors.StaleMatch`. To replace every occurrence use
-    :meth:`Document.replace_all`.
+    Use it right away: once the document changes, using it raises :class:`~decker.errors.StaleMatch`.
+    To replace every occurrence, use :meth:`Document.replace_all`.
     """
 
     def __init__(self, document: Document, span: dict[str, Any], text: str) -> None:
@@ -62,18 +60,18 @@ class Match:
         """The block they are in."""
 
     def replace(self, words: str) -> None:
-        """Puts other words in their place."""
+        """Replaces the text it found."""
         self._check()
         self._document._run({"type": "ReplaceFound", "value": {"span": self._span, "with": words}})
 
     def style(self, **switches: Any) -> None:
-        """Changes the style of the words: ``bold=True``, ``italic=True``… (see
+        """Changes how the text looks: ``bold=True``, ``italic=True``… (see
         :meth:`decker.blocks.Block.style`)."""
         self._check()
         self._document._restyle(self._span["block"], self._span["start"], self._span["end"], switches, self._span["part"])
 
     def comment(self, words: str) -> None:
-        """Adds a comment on the words."""
+        """Adds a comment on the text."""
         self._check()
         self._document._run({"type": "AddComment", "value": {"span": self._span, "words": words}})
 
@@ -89,8 +87,8 @@ class Match:
 class Document:
     """An open document.
 
-    Make one with :func:`decker.open` or :func:`decker.create`; use it in a ``with`` block,
-    which closes it at the end (without saving: call :meth:`save`).
+    You get one from :func:`decker.open` or :func:`decker.create`. Use it in a ``with`` block, which
+    closes it at the end. Closing doesn't save, so call :meth:`save` first.
     """
 
     def __init__(self, host: Link, session: int, path: Path, attached: bool = False, folder: Path | None = None) -> None:
@@ -117,9 +115,8 @@ class Document:
     # --- life ---------------------------------------------------------------------
 
     def close(self) -> None:
-        """Closes the document. Changes that were not saved stay as a recovery copy on this
-        computer, which the next opening offers (and :func:`decker.open` drops, unless
-        asked to ``recover``)."""
+        """Closes the document. Unsaved changes stay on this computer as a recovery copy. decker Write offers
+        to recover them, but :func:`decker.open` drops them unless you pass ``recover=True``."""
         if self._closed:
             return
         self._closed = True
@@ -148,25 +145,24 @@ class Document:
             self.close()
 
     def save(self, overwrite: bool = False) -> None:
-        """Saves the document: ``document.md`` and the files beside it are written, and a
-        ``.dkw`` file is packed again, the versions with it.
+        """Saves the document.
 
-        When someone else changed the file since it was opened (a synchronized folder, a
-        co-author), nothing is written and :class:`Refused` says so; ``overwrite=True``
-        replaces their version with yours."""
+        If someone else has changed the file since you opened it (a co-author, or a synchronized folder),
+        this writes nothing and raises :class:`Refused`. Pass ``overwrite=True`` to replace their version
+        with yours."""
         self._flush()
         self._call("SaveOver" if overwrite else "Save")
         shared.saves += 1
         self._settle_checked()
 
     def save_copy(self, path: str | os.PathLike[str]) -> None:
-        """Writes the document as it is now, changes that were not saved included, as another
-        file (``.dkw``) or folder. This one stays open, and is not saved by it."""
+        """Saves a copy to another ``.dkw`` file or folder, including unsaved changes. The document you have
+        open stays open, and isn't saved."""
         self._flush()
         self._call("SaveAs", path=str(Path(path).resolve()), go_on=False)
 
     def reload(self) -> None:
-        """Reads the document again from its files, dropping what was not saved."""
+        """Reads the document from its files again and drops any unsaved changes."""
         self._flush()
         self._call("Reload")
         self._invalidate()
@@ -182,14 +178,14 @@ class Document:
         return [self._handle(block_id) for block_id in order]
 
     def headings(self, level: int | None = None) -> list[Block]:
-        """The headings, in order; only those of a ``level`` if one is given."""
+        """The headings, in order. Give a ``level`` to get only those."""
         found = [block for block in self.blocks if block.kind == "Heading"]
         return [block for block in found if level is None or block.data["level"] == level]  # type: ignore[attr-defined]
 
     @property
     def chapters(self) -> list[Chapter]:
-        """The chapters, in order: the title of each, the file it is kept in if it has one, its
-        blocks. In a paper a chapter is a section."""
+        """The chapters, in order, each with its title, its blocks and its file if it has one. In a paper,
+        sections count as chapters."""
         self._flush()
         blocks = self.blocks
         ranks = {block.id: rank for rank, block in enumerate(blocks)}
@@ -209,13 +205,13 @@ class Document:
         return [block for block in self.blocks if isinstance(block, Table)]
 
     def paragraphs(self) -> list[Block]:
-        """The paragraphs of running text."""
+        """The ordinary paragraphs."""
         return [block for block in self.blocks if block.kind == "Paragraph"]
 
     def block(self, key: int | str) -> Block:
-        """A block by its identity (a number) or its label (``"fig:tank"``).
+        """The block with this id (a number) or label (``"fig:tank"``).
 
-        Raises ``KeyError`` when there is none.
+        Raises ``KeyError`` if there isn't one.
         """
         order, model = self._model()
         if isinstance(key, int):
@@ -228,21 +224,21 @@ class Document:
         raise KeyError(key)
 
     def figure(self, label: str) -> Figure:
-        """The figure with a label. Raises ``KeyError`` if no figure has it."""
+        """The figure with this label. Raises ``KeyError`` if there isn't one."""
         found = self.block(label)
         if not isinstance(found, Figure):
             raise KeyError(label)
         return found
 
     def table(self, label: str) -> Table:
-        """The table with a label. Raises ``KeyError`` if no table has it."""
+        """The table with this label. Raises ``KeyError`` if there isn't one."""
         found = self.block(label)
         if not isinstance(found, Table):
             raise KeyError(label)
         return found
 
     def references(self) -> list[Reference]:
-        """The cross-references in the text, in order of appearance."""
+        """The cross-references in the text, in order."""
         found = []
         for block in self.blocks:
             for mention in mentions(block):
@@ -251,7 +247,7 @@ class Document:
         return found
 
     def citations(self) -> list[Citation]:
-        """The citations in the text, in order of appearance."""
+        """The citations in the text, in order."""
         found = []
         for block in self.blocks:
             for mention in mentions(block):
@@ -261,25 +257,25 @@ class Document:
 
     @property
     def text(self) -> str:
-        """The words of the whole document, block by block, a blank line between."""
+        """The whole document as plain text, with a blank line between blocks."""
         return "\n\n".join(block.text for block in self.blocks if block.text)
 
     @property
     def source(self) -> str:
-        """The document as the program writes it in ``document.md``."""
+        """The document as decker writes it in ``document.md``."""
         self._look()
         return str(self._call("Source")["value"])
 
     @property
     def metadata(self) -> dict[str, Any]:
-        """The title block as the program has it (a copy): ``title``, ``authors``, ``date``,
-        ``keywords``… the title and the summary are rich texts; see :attr:`title`."""
+        """A copy of the title block: ``title``, ``authors``, ``date``, ``keywords``… The title and the summary
+        are rich text; for a plain title, use :attr:`title`."""
         self._look()
         return copy.deepcopy(self._call("Whole")["value"]["meta"])
 
     @property
     def title(self) -> str:
-        """The title, as plain words. Settable."""
+        """The title, as plain text. You can set it."""
         return plain(self.metadata["title"])
 
     @title.setter
@@ -287,18 +283,18 @@ class Document:
         self.set_metadata(title=words)
 
     def set_metadata(self, **fields: Any) -> None:
-        """Changes fields of the title block: ``title`` and ``summary`` are given as plain
-        words; ``date``, ``language``, ``keywords`` (a list of words), ``hide_authors``,
-        ``numbers_on_demand`` (see :meth:`update_numbers`) as they are.
+        """Changes fields in the title block. Give ``title`` and ``summary`` as plain text, and ``keywords`` as a
+        list. You can also set ``date``, ``language``, ``hide_authors`` and ``numbers_on_demand`` (see
+        :meth:`update_numbers`).
 
-        ``file`` holds the metadata of the PDFs, when it is not that of the title block: a dict with
-        some of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords``, ``date``
-        (see :meth:`export_pdf`)."""
+        If exported PDFs should say something different from the title block, put it in ``file``: a dict with
+        any of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords`` and ``date`` (see
+        :meth:`export_pdf`)."""
         self._run({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
 
     def picture(self, file: str) -> Picture:
-        """What is known of the picture of a file, wherever it is used: its caption, its credit
-        (see :class:`Picture`). ``file`` is as the document names it."""
+        """The caption and credit stored with a picture, wherever you use it (see :class:`Picture`). ``file`` is
+        the path the document uses."""
         return Picture(self, file)
 
     def _set_picture_info(self, change: dict[str, Any]) -> None:
@@ -306,14 +302,14 @@ class Document:
         self._run({"type": "SetPictureInfo", "value": change})
 
     def measures(self) -> Measures:
-        """The sizes of the page and the text, in points."""
+        """The page and text sizes, in points."""
         self._look()
         found = self._call("Measures")["value"]
         return Measures(**found)
 
     @property
     def selection(self) -> Selection:
-        """What is selected. A document opened by a script has nothing selected."""
+        """What is selected. If your script opened the document itself, nothing is."""
         self._look()
         value = self._call("Selection")["value"]
         if value["type"] == "Nothing":
@@ -325,10 +321,9 @@ class Document:
         return Selection("text", self._handle(focus["block"]), ends[0], ends[1])
 
     def find(self, words: str, case: bool = False, whole_words: bool = False) -> list[Match]:
-        """Every place where some words are, in the order of the document.
+        """Every place where this text occurs, in order.
 
-        ``case=True`` makes capitals count; ``whole_words=True`` leaves out places inside
-        longer words.
+        Pass ``case=True`` to match capitals, and ``whole_words=True`` to skip matches inside longer words.
         """
         self._look()
         query = {"words": words, "match_case": case, "whole_words": whole_words}
@@ -339,8 +334,7 @@ class Document:
         return matches
 
     def entries(self) -> list[Entry]:
-        """The entries of the bibliography files of the document (read only), in the order of
-        the files."""
+        """The entries in the document's bibliography files, in file order (read only)."""
         self._look()
         found = self._call("BibEntries")["value"]["entries"]
         return [
@@ -349,73 +343,68 @@ class Document:
         ]
 
     def notations(self) -> list[dict[str, Any]]:
-        """The notations and acronyms of the document (read only): the program's record of
-        each entry, as a dict."""
+        """The document's notations and acronyms, each as a dict (read only)."""
         self._look()
         return [dict(row["entry"]) for row in self._call("Notations")["value"]["rows"]]
 
     def diagnostics(self) -> list[Diagnostic]:
-        """What the program has to say about the document, the most serious first. Waits
-        for the pages to be typeset."""
+        """The problems decker finds in the document, the most serious first. Waits until the pages are
+        typeset."""
         return [Diagnostic.of(one) for one in self.settle()["diagnostics"]]
 
     @property
     def page_count(self) -> int:
-        """How many pages the document has. Waits for the pages to be typeset."""
+        """How many pages the document has. Waits until the pages are typeset."""
         return int(self.settle()["page_count"])
 
     def settle(self) -> dict[str, Any]:
-        """Waits until the pages are typeset as the document is now, and says how it
-        came out: ``revision``, ``page_count`` and ``diagnostics`` (the wire's records;
-        :meth:`diagnostics` gives them as objects)."""
+        """Waits until the pages are typeset and up to date. Returns a dict with ``revision``, ``page_count`` and
+        ``diagnostics``, which are plain records; :meth:`diagnostics` gives them as objects."""
         self._look()
         return dict(self._call("Settle")["value"])
 
     def update_numbers(self) -> None:
-        """Brings the numbers of sections, equations, figures and tables up to date, in a document
-        where they wait for that (``doc.set_metadata(numbers_on_demand=True)``). In another they
-        always are. An exported file has the right ones either way."""
+        """Updates the section, equation, figure and table numbers. You only need this if the document numbers on
+        demand (``doc.set_metadata(numbers_on_demand=True)``); otherwise they're always up to date. Exported
+        files always have the right numbers."""
         self._flush()
         self._call("UpdateNumbers")
 
     # --- editing ----------------------------------------------------------------------
 
     def step(self, name: str = "Script") -> Step:
-        """A block of changes that are one step of undo: ``with doc.step("Update"):``.
+        """Groups changes into one step of undo: ``with doc.step("Update"):``.
 
-        If the block raises, everything it did is undone and the exception goes on. Steps
-        may be nested; the outermost one counts.
+        If anything in the block raises, decker undoes all of it and the exception goes on. You can nest steps;
+        only the outermost one counts.
         """
         return Step(self, name)
 
     def append_markdown(self, markdown: str) -> list[Block]:
-        """Reads Markdown as blocks, as ``document.md`` is read (headings, ``$formulas$``,
-        ``[@citations]``, ``@references``, tables), and puts them at the end. Gives the new
-        blocks."""
+        """Adds Markdown at the end, written as in ``document.md``: headings, ``$formulas$``, ``[@citations]``,
+        ``@cross-references``, tables. Returns the new blocks."""
         order, _ = self._model()
         return self.insert_markdown(markdown, after=order[-1] if order else None)
 
     def insert_markdown(self, markdown: str, after: Block | int | None = None) -> list[Block]:
-        """Like :meth:`append_markdown`, but after a block (or its identity); ``None``
-        puts them at the start. Gives the new blocks."""
+        """Like :meth:`append_markdown`, but adds it after a block (or a block's id). Pass ``None`` to put it at
+        the start. Returns the new blocks."""
         self._flush()
         reply = self._call("InsertMarkdown", after=_id_of(after), markdown=markdown)
         self._invalidate()
         return [self._handle(block_id) for block_id in reply["value"]]
 
     def append_paragraph(self, words: str) -> Block:
-        """Puts a paragraph of plain words at the end (no Markdown is read: ``*`` stays
-        ``*``)."""
+        """Adds a paragraph of plain text at the end. This doesn't read Markdown: ``*`` stays ``*``."""
         return self._append([_block("Paragraph", {"text": runs(words)})])[0]
 
     def append_heading(self, words: str, level: int = 1, label: str | None = None) -> Block:
-        """Puts a heading at the end."""
+        """Adds a heading at the end."""
         value = {"level": level, "text": runs(words), "numbered": True, "appendix": False}
         return self._append([_block("Heading", value, label)])[0]
 
     def append_equation(self, source: str, label: str | None = None, numbered: bool = True) -> Block:
-        """Puts an equation on a line of its own at the end; ``source`` is Typst math:
-        ``"a^2 + b^2 = c^2"``."""
+        """Adds an equation on its own line at the end. ``source`` is Typst math: ``"a^2 + b^2 = c^2"``."""
         return self._append([_block("Equation", {"source": source, "numbered": numbered}, label)])[0]
 
     def append_table(
@@ -426,11 +415,11 @@ class Document:
         label: str | None = None,
         align: Sequence[str] | None = None,
     ) -> Table:
-        """Puts a table at the end.
+        """Adds a table at the end.
 
-        ``rows`` is a list of rows of cells (anything that prints as words), or a pandas
-        ``DataFrame`` (its column names become the header row). ``align`` is a list of
-        ``"left"``, ``"center"`` or ``"right"``, one for each column.
+        ``rows`` is a list of rows, each a list of cells, or a pandas ``DataFrame``, whose column names become
+        the header row. Cells can be anything that prints as text. ``align`` has ``"left"``, ``"center"`` or
+        ``"right"`` for each column.
         """
         grid = _grid(rows)
         if _is_frame(rows) and header_rows == 0:
@@ -443,9 +432,8 @@ class Document:
     def append_figure(
         self, picture: Any, caption: str = "", label: str | None = None, width: float | None = None, name: str | None = None
     ) -> Figure:
-        """Puts a figure at the end. ``picture`` is as for :meth:`decker.blocks.Figure.set_picture`:
-        a path, bytes with a ``name``, or a matplotlib figure; ``width`` is a share of the
-        text width."""
+        """Adds a figure at the end. As in :meth:`decker.blocks.Figure.set_picture`, ``picture`` is a path, bytes
+        with a ``name``, or a matplotlib figure. ``width`` is a fraction of the text width."""
         source = self._put_picture(picture, name or (label or "figure").replace(":", "-"))
         if width is None:
             width = getattr(picture, "_decker_width", None)
@@ -455,7 +443,7 @@ class Document:
         return made
 
     def add_comment(self, target: Block | Match, words: str) -> None:
-        """Adds a comment on a block (its whole text) or on found words."""
+        """Adds a comment on a whole block, or on text you've found."""
         if isinstance(target, Match):
             target.comment(words)
             return
@@ -463,15 +451,16 @@ class Document:
         self._run({"type": "AddComment", "value": {"span": span, "words": words}})
 
     def replace_all(self, words: str, with_: str, case: bool = False, whole_words: bool = False) -> None:
-        """Replaces every occurrence of some words by others, in one step."""
+        """Replaces every occurrence of a text, in one step."""
         query = {"words": words, "match_case": case, "whole_words": whole_words}
         self._run({"type": "ReplaceAll", "value": {"query": query, "with": with_}})
 
     def import_notations(self, latex: str, replace: bool = False) -> dict[str, str]:
-        """Adds the ``\\newcommand`` and ``\\newacronym`` of a LaTeX preamble, given as text, to the
-        notations of the document, as one step of undo. Gives those left out, each name with
-        the reason: what cannot be a notation, and, unless ``replace=True``, a name the
-        document has already for something else."""
+        """Adds the ``\\newcommand`` and ``\\newacronym`` lines in a LaTeX preamble to the document's notations, as
+        one step of undo. ``latex`` is the preamble's text.
+
+        Returns the names it left out, each with the reason: decker can't turn it into a notation, or the
+        document already uses that name for something else. Pass ``replace=True`` to replace those."""
         self._flush()
         items, left = [], {}
         for review in self._call("ReadPreamble", text=latex)["value"]:
@@ -486,23 +475,23 @@ class Document:
         return left
 
     def keep_in_files(self, *chapters: Chapter | Block) -> None:
-        """Keeps chapters in files of their own, ``chapters/tank.md``, named after the label or the
-        title of each; all of them when none is given. The files are written by :meth:`save`. A chapter
-        that has a file keeps it."""
+        """Gives chapters their own files, such as ``chapters/tank.md``, named after each chapter's label or title.
+        Without arguments, does this for all of them. Chapters that already have a file keep it. The files are
+        written when you call :meth:`save`."""
         self._run({"type": "KeepInFiles", "value": {"chapters": [_heading_of(one) for one in chapters]}})
 
     def keep_in_main(self, *chapters: Chapter | Block) -> None:
-        """Keeps chapters in the main file again; all of them when none is given."""
+        """Moves chapters back into the main file. Without arguments, moves all of them."""
         self._run({"type": "KeepInMain", "value": {"chapters": [_heading_of(one) for one in chapters]}})
 
     def undo(self) -> None:
-        """Undoes the last step, as the person's Undo does."""
+        """Undoes the last step, like Undo in the app."""
         self._flush()
         self._call("Input", input={"type": "Undo"})
         self._invalidate()
 
     def redo(self) -> None:
-        """Does again the step undone last."""
+        """Redoes the last step you undid."""
         self._flush()
         self._call("Input", input={"type": "Redo"})
         self._invalidate()
@@ -521,22 +510,22 @@ class Document:
         hide_authors: bool | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
-        """Writes the document as a PDF, typeset as it is now.
+        """Exports the document as a PDF.
 
-        What is left out is as the document says; what is given is for this file only:
+        These options are for this file only. For anything you leave out, decker uses what the document says:
 
-        - ``standard``: ``"a-2b"`` (PDF/A, for archives), ``"ua-1"`` (PDF/UA, for screen readers),
-          another level of PDF/A, or ``""`` for a plain PDF. :meth:`check_pdf` says what is missing.
-        - ``pages``: some of the pages, counted from 1: ``"1-3, 7"``.
-        - ``chapter``: the pages of one chapter that has a file, with the numbers they have in the
-          whole: ``"chapters/tank.md"``, ``"tank"``, or the label of its heading.
+        - ``standard``: ``"a-2b"`` (PDF/A, for archives), ``"ua-1"`` (PDF/UA, for screen readers), another
+          PDF/A level, or ``""`` for a plain PDF. :meth:`check_pdf` tells you what's missing.
+        - ``pages``: only these pages, counting from 1: ``"1-3, 7"``.
+        - ``chapter``: only this chapter, if it has its own file, with the numbers it has in the full document:
+          ``"chapters/tank.md"``, ``"tank"``, or its heading's label.
         - ``tagged=False`` leaves out the accessibility tags.
-        - ``anonymous=True``: no title, author, subject, keywords or date in the metadata, and
-          nothing of the camera in the pictures; ``hide_authors=True`` leaves the authors out of the
-          pages. For a blind review, both.
-        - ``metadata``: any of ``title``, ``authors`` and ``keywords`` (lists), ``subject``, ``date``
-          (``"2026-12-24"``, a ``datetime.date``, ``"none"``, ``"automatic"``). ``""`` or ``[]``
-          writes nothing, ``None`` follows the title block.
+        - ``anonymous=True`` leaves the title, author, subject, keywords and date out of the metadata, and
+          removes camera data from pictures. ``hide_authors=True`` leaves the authors off the pages. Use both
+          for a blind review.
+        - ``metadata``: any of ``title``, ``authors`` and ``keywords`` (lists), ``subject``, and ``date``
+          (``"2026-12-24"``, a ``datetime.date``, ``"none"`` or ``"automatic"``). Pass ``""`` or ``[]`` to leave
+          a field empty, or ``None`` to use the title block's.
         """
         if pages and chapter:
             raise ValueError("Give pages or a chapter, not both.")
@@ -554,16 +543,15 @@ class Document:
         hide_authors: bool | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> list[Diagnostic]:
-        """What keeps the document from being the PDF these options ask for (those of
-        :meth:`export_pdf`): a picture without a description, a missing title. Empty when nothing
-        does; Typst has the last word when the file is written."""
+        """Lists what stops the document from being the PDF you ask for with these options (the same as in
+        :meth:`export_pdf`), such as a picture without alt text or a missing title. An empty list means decker
+        found nothing, but Typst may still refuse when it writes the file."""
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
     def export(self, path: str | os.PathLike[str], format: str) -> list[Diagnostic]:
-        """Writes the document in another format: ``"latex"`` (a folder), ``"word"`` (a
-        file), ``"pandoc"`` (a folder) or ``"typst"`` (a folder). Gives what could not be
-        written as the document has it."""
+        """Exports to another format: ``"latex"``, ``"pandoc"`` or ``"typst"`` (a folder), or ``"word"`` (a file).
+        Returns what decker couldn't carry over exactly."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._look()
@@ -571,8 +559,8 @@ class Document:
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def page_png(self, page: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:
-        """A picture of a page (counting from 0), as PNG bytes; written to ``path`` too
-        when one is given. ``dpi`` is dots to the inch."""
+        """A picture of a page, as PNG bytes. Pages count from 0, and ``dpi`` is the resolution in dots per inch.
+        If you give a ``path``, the picture is saved there too."""
         self.settle()
         reply = self._call("PagePng", page=page, pixels=dpi / 72.0)
         data = base64.b64decode(reply["value"])
@@ -597,8 +585,8 @@ class Document:
         self._edits += 1
 
     def flush(self) -> None:
-        """Sends the queued changes now. Done by itself before anything that reads, saves
-        or exports; call it to learn at this line whether decker accepts them."""
+        """Sends the queued changes now. decker does this by itself before it reads, saves or exports. Call it
+        yourself to find out right here whether decker accepts them."""
         self._flush()
 
     def _flush(self) -> None:
@@ -732,8 +720,8 @@ class Document:
 
 
 def default_author() -> str:
-    """The name that signs tracked changes and comments made by a script: the
-    ``DECKER_AUTHOR`` environment variable, or the name of the person logged in."""
+    """The name that signs a script's tracked changes and comments: ``DECKER_AUTHOR`` if it's set, otherwise
+    your login name."""
     named = os.environ.get("DECKER_AUTHOR")
     if named:
         return named

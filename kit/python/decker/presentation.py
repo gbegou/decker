@@ -1,11 +1,11 @@
-"""A presentation opened through the program, or the one open in decker Stage (in a macro).
+"""An open presentation, or the one open in decker Stage when you're in a macro.
 
-A script reads the slides, changes them as the mouse does in decker Stage (every change is a
-command: checked, undoable, typeset), typesets, exports and saves.
+A change your script makes works like one made in decker Stage: decker checks it, typesets it, and it can
+be undone.
 
-Changes are **queued** and sent together, in one round trip, before the next thing that
-reads, saves or exports, or at the end of a ``with pres.step(...)`` block. If the program
-refuses one, :class:`~decker.errors.Refused` is raised there, with its sentence.
+Changes are **queued** and sent together before the next thing that reads, saves or exports, or at the end
+of a ``with pres.step(...)`` block. If decker refuses one, that's where
+:class:`~decker.errors.Refused` is raised, with the reason.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ _FORMATS = {"powerpoint": "PowerPoint", "png": "Png", "svg": "Svg", "typst": "Ty
 
 @dataclass(frozen=True)
 class Selection:
-    """What is selected in the presentation (in a macro, what the person selected)."""
+    """What the person has selected in the presentation, in a macro."""
 
     slides: list[Slide]
     """The slides selected in the sorter, or the slide whose elements are selected."""
@@ -47,11 +47,11 @@ class Selection:
 
 
 class Presentation:
-    """An open presentation: slides, typeset and ready to export.
+    """An open presentation.
 
-    Make one with :func:`decker.open` or :func:`decker.create_presentation`; use it in a
-    ``with`` block, which closes it at the end (without saving: call :meth:`save`). In a
-    macro, :func:`decker.current` gives the one open in decker Stage.
+    You get one from :func:`decker.open` or :func:`decker.create_presentation`. Use it in a ``with`` block,
+    which closes it at the end. Closing doesn't save, so call :meth:`save` first. In a macro,
+    :func:`decker.current` gives you the presentation open in decker Stage.
     """
 
     def __init__(self, host: Link, session: int, path: Path, attached: bool = False, folder: Path | None = None) -> None:
@@ -77,8 +77,8 @@ class Presentation:
         self._refused: list[str] = []
 
     def close(self) -> None:
-        """Closes the presentation; unsaved changes stay as a recovery copy. In a macro the
-        presentation belongs to the window: only what the macro queued is sent."""
+        """Closes the presentation. Unsaved changes stay as a recovery copy. In a macro, this only sends the queued
+        changes, because the presentation belongs to the window."""
         if self._closed:
             return
         self._closed = True
@@ -101,7 +101,7 @@ class Presentation:
 
     @property
     def slide_ids(self) -> list[int]:
-        """The identities of the slides, in order."""
+        """The slides' ids, in order."""
         self._look()
         return self._slide_ids()
 
@@ -116,8 +116,8 @@ class Presentation:
         return [Slide(self, slide_id) for slide_id in self.slide_ids]
 
     def slide(self, key: int | str) -> Slide:
-        """A slide by its identity (a number) or by its name (the one the person gave it, or
-        its title). Raises ``KeyError`` when there is none."""
+        """The slide with this id (a number) or name. If you haven't named a slide, its title counts as its name.
+        Raises ``KeyError`` if there isn't one."""
         if isinstance(key, int):
             if key not in self.slide_ids:
                 raise KeyError(key)
@@ -129,13 +129,13 @@ class Presentation:
 
     @property
     def layouts(self) -> list[str]:
-        """The names of the layouts a slide can use (themes can be used as layouts too)."""
+        """The layout names a slide can use. Themes work as layouts too."""
         model = self.model
         return [layout["name"] for layout in model["layouts"]] + [theme["name"] for theme in model["themes"]]
 
     @property
     def title(self) -> str:
-        """The title of the presentation, as plain words. Settable."""
+        """The presentation title, as plain text. You can set it."""
         return plain(self.metadata["title"])
 
     @title.setter
@@ -144,16 +144,16 @@ class Presentation:
 
     @property
     def metadata(self) -> dict[str, Any]:
-        """The title block as the program has it (a copy): see :attr:`decker.Document.metadata`."""
+        """A copy of the title block: see :attr:`decker.Document.metadata`."""
         return copy.deepcopy(self.model["meta"])
 
     def set_metadata(self, **fields: Any) -> None:
-        """Changes fields of the title block: see :meth:`decker.Document.set_metadata`."""
+        """Changes fields in the title block: see :meth:`decker.Document.set_metadata`."""
         self._run_whole({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
 
     def picture(self, file: str) -> Picture:
-        """What is known of the picture of a file, wherever it is used: its caption, its credit
-        (see :class:`Picture`). ``file`` is as the presentation names it."""
+        """The caption and credit stored with a picture, wherever you use it (see :class:`Picture`). ``file`` is
+        the path the presentation uses."""
         return Picture(self, file)
 
     def _set_picture_info(self, change: dict[str, Any]) -> None:
@@ -167,14 +167,14 @@ class Presentation:
 
     @property
     def model(self) -> dict[str, Any]:
-        """The presentation as the program has it, whole (a read-only dict)."""
+        """The whole presentation as a dict (read only)."""
         self._look()
         return dict(self._model())
 
     @property
     def selection(self) -> Selection:
-        """What is selected: in a macro, what the person selected in decker Stage. A
-        presentation opened by a script has nothing selected."""
+        """In a macro, what the person has selected in decker Stage. If your script opened the presentation itself,
+        nothing is selected."""
         self._look()
         found = self._call("SlidesSelection")["value"]
         kind = found["type"]
@@ -193,8 +193,8 @@ class Presentation:
         return Selection([], [])
 
     def add_slide(self, layout: str | None = None, after: Slide | int | None = None) -> Slide:
-        """Adds a slide that uses a layout (see :attr:`layouts`), with an empty box for each
-        placeholder of the layout. It goes after the slide ``after``, or at the end. Gives it."""
+        """Adds a slide with this layout (see :attr:`layouts`) and an empty box for each placeholder. It goes after
+        the slide ``after``, or at the end. Returns the new slide."""
         before = self._slide_ids()
         if isinstance(after, Slide):
             after = after.id
@@ -209,13 +209,12 @@ class Presentation:
         formatting: str = "ours",
         after: Slide | int | None = None,
     ) -> list[Slide]:
-        """Inserts slides of another presentation (a ``.dks`` file, a folder, a ``.pptx`` file)
-        after the slide ``after``, or at the end, and gives them. ``slides`` are ranks from 0;
-        all of them when left out. Their pictures, notations, entries and definitions come along.
+        """Inserts slides from another presentation (a ``.dks`` file, a folder or a ``.pptx`` file) after the slide
+        ``after``, or at the end. Returns the new slides. ``slides`` lists the ones you want, counting from 0;
+        leave it out for all of them. Their pictures, notations, entries and definitions come too.
 
-        ``formatting="ours"`` gives them the layouts of this presentation that have the same names,
-        ``"theirs"`` brings their layouts and themes. What did not come along is in
-        :attr:`not_brought`."""
+        ``formatting="ours"`` gives the slides this presentation's layouts, matched by name. ``"theirs"`` brings
+        their own layouts and themes along. Anything that couldn't come is in :attr:`not_brought`."""
         if formatting not in _FORMATTING:
             raise ValueError(f"formatting must be one of: {', '.join(_FORMATTING)}")
         path = str(Path(source).resolve())
@@ -231,59 +230,57 @@ class Presentation:
         return [Slide(self, one) for one in self._slide_ids() if one not in before]
 
     def apply_layouts(self, source: str | os.PathLike[str]) -> None:
-        """Gives the presentation the layouts and themes of a file of layouts (``.dkl``) or of
-        another presentation. Those of the same names are replaced; the slides keep what they
-        hold."""
+        """Applies the layouts and themes from a ``.dkl`` file or another presentation, replacing any with the same
+        names. The slides keep their content."""
         self._flush()
         self._brought(self._call("LayoutsApply", path=str(Path(source).resolve())))
 
     def save_layouts(self, path: str | os.PathLike[str]) -> None:
-        """Writes the layouts and themes, with their pictures, as a file of layouts
-        (``.dkl``), for :meth:`apply_layouts` or ``decker.create_presentation(layouts=...)``."""
+        """Saves the layouts and themes, with their pictures, as a ``.dkl`` file. You can use it with
+        :meth:`apply_layouts` or ``decker.create_presentation(layouts=...)``."""
         self._flush()
         self._call("LayoutsSave", path=str(Path(path).resolve()))
 
     def step(self, name: str = "Script") -> Step:
-        """A block of changes that is one step of undo: ``with pres.step("Add slides"):``.
+        """Groups changes into one step of undo: ``with pres.step("Add slides"):``.
 
-        If the block raises, everything it did is undone and the exception goes on. Steps
-        may be nested; the outermost one counts. In a macro the whole run is one step
-        already, and this only groups.
+        If anything in the block raises, decker undoes all of it and the exception goes on. You can nest steps;
+        only the outermost one counts. A macro's whole run is one step already.
         """
         return Step(self, name)
 
     def undo(self) -> None:
-        """Undoes the last step, as the person's Undo does."""
+        """Undoes the last step, like Undo in the app."""
         self._flush()
         self._call("SlidesUndo")
         self._invalidate()
 
     def redo(self) -> None:
-        """Does again the step undone last."""
+        """Redoes the last step you undid."""
         self._flush()
         self._call("SlidesRedo")
         self._invalidate()
 
     def flush(self) -> None:
-        """Sends the queued changes now. Done by itself before anything that reads, saves
-        or exports; call it to learn at this line whether decker accepts them."""
+        """Sends the queued changes now. decker does this by itself before it reads, saves or exports. Call it
+        yourself to find out right here whether decker accepts them."""
         self._flush()
 
     def settle(self) -> dict[str, Any]:
-        """Waits until the slides are typeset; says how it came out (``revision``,
-        ``page_count``, ``diagnostics``)."""
+        """Waits until the slides are typeset and up to date. Returns a dict with ``revision``, ``page_count`` and
+        ``diagnostics``."""
         self._look()
         return dict(self._call("Settle")["value"])
 
     def diagnostics(self) -> list[Diagnostic]:
-        """What the program has to say about the presentation."""
+        """The problems decker finds in the presentation."""
         return [Diagnostic.of(one) for one in self.settle()["diagnostics"]]
 
     def save(self, overwrite: bool = False) -> None:
-        """Saves ``presentation.toml`` and the files beside it, and packs a ``.dks`` file again.
+        """Saves the presentation.
 
-        When someone else changed the file since it was opened, nothing is written and
-        :class:`Refused` says so; ``overwrite=True`` replaces their version with yours."""
+        If someone else has changed the file since you opened it, this writes nothing and raises
+        :class:`Refused`. Pass ``overwrite=True`` to replace their version with yours."""
         self._flush()
         self._call("SaveOver" if overwrite else "Save")
         shared.saves += 1
@@ -293,8 +290,8 @@ class Presentation:
             raise Refused(why)
 
     def save_copy(self, path: str | os.PathLike[str]) -> None:
-        """Writes the presentation as it is now, changes that were not saved included, as another
-        file (``.dks``) or folder. This one stays open, and is not saved by it."""
+        """Saves a copy to another ``.dks`` file or folder, including unsaved changes. The presentation you have open
+        stays open, and isn't saved."""
         self._flush()
         self._call("SaveAs", path=str(Path(path).resolve()), go_on=False)
 
@@ -310,12 +307,12 @@ class Presentation:
         hide_authors: bool | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
-        """Writes a PDF: ``of="handout"`` (one page a slide), ``"talk"`` (one page a
-        click), ``"everything"`` (drafts too) or ``"notes"`` (each slide with the speaker's
-        notes under it).
+        """Exports a PDF. ``of`` says which slides: ``"handout"`` (one page per slide), ``"talk"`` (one page per
+        click), ``"everything"`` (one page per slide, drafts included) or ``"notes"`` (each slide with its speaker
+        notes underneath).
 
-        The other options are those of :meth:`decker.Document.export_pdf`: what is left out is as
-        the presentation says, what is given is for this file only."""
+        The other options work as in :meth:`decker.Document.export_pdf`. They're for this file only; for anything
+        you leave out, decker uses what the presentation says."""
         if of not in _PDFS:
             raise ValueError(f"of must be one of: {', '.join(_PDFS)}")
         self._look()
@@ -332,21 +329,19 @@ class Presentation:
         hide_authors: bool | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> list[Diagnostic]:
-        """What keeps the presentation from being the PDF these options ask for: see
+        """Lists what stops the presentation from being the PDF you ask for: see
         :meth:`decker.Document.check_pdf`."""
         self._look()
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
     def export_pptx(self, path: str | os.PathLike[str]) -> list[Diagnostic]:
-        """Writes the presentation as PowerPoint. Gives what could not be written as it
-        is."""
+        """Exports to PowerPoint. Returns what decker couldn't carry over exactly."""
         return self.export(path, "powerpoint")
 
     def export(self, path: str | os.PathLike[str], format: str) -> list[Diagnostic]:
-        """Writes the presentation in another format: ``"powerpoint"`` (a file), ``"png"`` or
-        ``"svg"`` (a folder with a picture of each slide of the handout) or ``"typst"`` (a
-        folder). Gives what could not be written as it is."""
+        """Exports to another format: ``"powerpoint"`` (a file), ``"png"`` or ``"svg"`` (a folder with one picture for
+        each slide in the handout) or ``"typst"`` (a folder). Returns what decker couldn't carry over exactly."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._look()
@@ -354,7 +349,7 @@ class Presentation:
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def slide_png(self, slide: int = 0, click: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:
-        """A picture of a slide at a click, as PNG bytes. ``slide`` is a rank from 0."""
+        """A picture of a slide after a given click, as PNG bytes. ``slide`` is its position, counting from 0."""
         self._flush()
         ids = self.slide_ids
         if not 0 <= slide < len(ids):

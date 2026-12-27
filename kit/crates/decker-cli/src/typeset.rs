@@ -15,22 +15,22 @@ use crate::{presentation, report};
 pub struct Arguments {
     /// Document or presentation: a `.dkw` or `.dks` file, or a folder
     document: PathBuf,
-    /// Output file [default: beside the document, with `.pdf`]
+    /// Output file [default: next to the document, ending in `.pdf`]
     #[arg(short, long)]
     output: Option<PathBuf>,
     /// Print the Typst source instead of writing a PDF
     #[arg(long)]
     typst: bool,
-    /// Pages of a presentation: `handout` (one per slide), `talk` (one per click), `everything`
+    /// Which pages to write for a presentation: `handout` (one per slide), `talk` (one per click), `everything`
     /// (one per slide, drafts included) or `notes` (slides with speaker notes)
     #[arg(long, value_enum, default_value = "handout")]
     of: Of,
-    /// Also write the speaker notes of a presentation beside the PDF (`talk.notes.md` for
-    /// `talk.pdf`), for decker Talk
+    /// Also save a presentation's speaker notes next to the PDF, for decker Talk (`talk.notes.md`
+    /// for `talk.pdf`)
     #[arg(long)]
     notes: bool,
-    /// Chapter to write alone, with its pages and its numbers in the whole: the file the document
-    /// keeps it in, such as `chapters/tank.md`, or `tank`
+    /// Typeset one chapter only, with the page and section numbers it has in the full document. Give
+    /// its file, such as `chapters/tank.md`, or `tank`
     #[arg(long, conflicts_with_all = ["typst", "pages"])]
     chapter: Option<String>,
     /// The options of the PDF.
@@ -43,13 +43,13 @@ pub struct Arguments {
 // person types after `--of`.
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Of {
-    /// One page a slide, the slides of the handout.
+    /// One page per slide, for the slides in the handout.
     Handout,
-    /// One page a click, the slides of the talk.
+    /// One page per click, for the slides in the talk.
     Talk,
-    /// One page a slide, every slide, drafts too.
+    /// One page per slide, including drafts.
     Everything,
-    /// Each slide of the talk with the speaker's notes under it.
+    /// Each slide in the talk, with its speaker notes underneath.
     Notes,
 }
 

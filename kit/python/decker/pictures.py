@@ -1,7 +1,7 @@
-"""What is known of a picture wherever it is used: its caption and its credit.
+"""Picture captions and credits.
 
-They belong to the file, not to a figure or a slide: the same words come back wherever the
-picture is, printed there or not. See :meth:`decker.Document.picture`.
+They belong to the picture file, not to a figure or a slide, so you get the same ones wherever you use the
+picture, whether they're printed there or not. See :meth:`decker.Document.picture`.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from ._text import plain, runs
 
 
 class Owner(Protocol):
-    """A document or a presentation: what keeps the captions and the credits."""
+    """A document or a presentation, which stores the captions and credits."""
 
     @property
     def metadata(self) -> dict[str, Any]:
@@ -23,8 +23,8 @@ class Owner(Protocol):
 
 
 class Picture:
-    """A picture of a document or a presentation, by its file: a handle that reads and sets
-    what is known of it now. What was never said is empty."""
+    """A picture file in a document or a presentation, with its caption and credit. It's a handle: what you read is
+    current, and what you set changes the document. Fields nobody filled in are empty."""
 
     def __init__(self, owner: Owner, file: str) -> None:
         self._owner = owner
@@ -45,8 +45,8 @@ class Picture:
 
     @property
     def caption(self) -> str:
-        """The caption, as plain words. Settable: a figure that printed it prints the new one,
-        a figure with words of its own keeps them."""
+        """The caption, as plain text. You can set it. Figures that used the old caption get the new one, and figures
+        with a caption written just for them keep it."""
         return plain(self._info()["caption"])
 
     @caption.setter
@@ -55,7 +55,7 @@ class Picture:
 
     @property
     def credit(self) -> str:
-        """Whose it is, as printed (``"Ana Le Gall, Ifremer"``). Settable."""
+        """Who made the picture, as printed (``"Ana Le Gall, Ifremer"``). You can set it."""
         return str(self._info()["credit"]["author"])
 
     @credit.setter
@@ -64,7 +64,7 @@ class Picture:
 
     @property
     def license(self) -> str:
-        """The license (``"CC BY 4.0"``). Settable."""
+        """The license (``"CC BY 4.0"``). You can set it."""
         return str(self._info()["credit"]["license"])
 
     @license.setter
@@ -73,8 +73,7 @@ class Picture:
 
     @property
     def link(self) -> str:
-        """The address of the picture or of its license, which the printed credit leads to.
-        Settable."""
+        """The web address for the picture or its license. The printed credit links to it. You can set it."""
         return str(self._info()["credit"]["link"])
 
     @link.setter

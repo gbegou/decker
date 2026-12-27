@@ -21,13 +21,13 @@ use crate::presentation;
 /// The arguments of `decker pack`.
 #[derive(clap::Args)]
 pub struct PackArguments {
-    /// Folder of a document or presentation
+    /// Document or presentation folder
     folder: PathBuf,
     /// Output file: `.dkw` for a document, `.dks` for a presentation, `.dkl` for layouts [default:
-    /// beside the folder, with its name]
+    /// next to the folder, with the same name]
     #[arg(short, long)]
     output: Option<PathBuf>,
-    /// Replace the output file when there is one
+    /// Replace the output file if it exists
     #[arg(long)]
     replace: bool,
 }
@@ -35,9 +35,9 @@ pub struct PackArguments {
 /// The arguments of `decker unpack`.
 #[derive(clap::Args)]
 pub struct UnpackArguments {
-    /// File to unpack: `.dkw`, `.dks` or `.dkl`; it is not changed
+    /// File to unpack: `.dkw`, `.dks` or `.dkl`. It isn't changed
     file: PathBuf,
-    /// Output folder, new or empty [default: beside the file, with its name]
+    /// Output folder, new or empty [default: next to the file, with the same name]
     #[arg(short, long)]
     output: Option<PathBuf>,
 }

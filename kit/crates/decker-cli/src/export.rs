@@ -30,17 +30,17 @@ use crate::{export_slides, report};
 pub enum Format {
     /// A folder with `main.tex`, the notations, the bibliography and the pictures.
     Latex,
-    /// A folder that Typst alone can typeset: `main.typ` and all it reads.
+    /// A folder that Typst can typeset without decker: `main.typ` and everything it needs.
     Typst,
     /// A folder with `main.md` in pandoc's Markdown, the bibliography and the pictures.
     Pandoc,
-    /// A Word file, with the tracked changes and the comments as Word's own.
+    /// A Word file, with tracked changes and comments as Word's own.
     Word,
     /// A PowerPoint file, from a presentation, with its builds and transitions.
     Powerpoint,
-    /// A folder with a drawing of each page of a presentation.
+    /// A folder with one SVG per page, from a presentation.
     Svg,
-    /// A folder with a picture in pixels of each page of a presentation.
+    /// A folder with one PNG per page, from a presentation.
     Png,
 }
 
@@ -68,16 +68,16 @@ pub struct Arguments {
     /// `typst` for a presentation
     #[arg(long, value_enum)]
     pub to: Format,
-    /// Pages of a presentation exported as `svg`, `png` or `typst`: `handout` (one per slide),
+    /// Which pages of a presentation to export as `svg`, `png` or `typst`: `handout` (one per slide),
     /// `talk` (one per click) or `everything` (drafts included)
     #[arg(long, value_enum, default_value = "handout")]
     pub of: Of,
-    /// Output folder, or file for Word and PowerPoint [default: beside the document, such as
+    /// Output folder, or file for Word and PowerPoint [default: next to the document, such as
     /// `report-latex` or `report.docx`]
     #[arg(short, long)]
     pub output: Option<PathBuf>,
-    /// With `latex`: typeset the document's drawings in LaTeX code (TikZ) with the LaTeX of this computer. They are
-    /// programs: only for a document whose origin you trust
+    /// With `latex`: typeset drawings written in LaTeX code (TikZ) with the LaTeX installed on this computer. Such
+    /// drawings are programs, so only use this for documents you trust
     #[arg(long)]
     pub typeset_drawings: bool,
 }
