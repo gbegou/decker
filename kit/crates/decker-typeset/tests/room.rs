@@ -119,6 +119,17 @@ fn the_comma_of_a_number_follows_the_language() {
 }
 
 #[test]
+fn a_wide_table_of_a_document_without_columns_stays_under_the_title() {
+    let one = {
+        let table = "| Alpha | b |\n|---|---|\n| 1 | 2 |\n\n: C. {#tab:a .wide}\n";
+        let text = format!("+++\ntitle = \"Omega\"\n[layout.page]\ncolumns = 1\n+++\n\nBefore.\n\n{table}");
+        made(&text).1.compiled.page_text(0).expect("a page")
+    };
+    let at = |word: &str| one.find(word).expect("printed");
+    assert!(at("Omega") < at("Before") && at("Before") < at("Alpha"), "{one}");
+}
+
+#[test]
 fn a_mistake_beside_a_number_with_a_comma_sets_aside_its_formula_alone() {
     let text = "+++\nlanguage = \"fr\"\n+++\n\nOn a $unknown = 1,23$ ici.\n\nEt $x = 0,5$.\n";
     let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");

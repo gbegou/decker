@@ -69,6 +69,7 @@ impl Writer<'_> {
             .named("captioned", !caption.is_empty() || block.attrs.label.is_some())
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
             .named("wide", block.attrs.wide)
+            .named("one-column", block.attrs.wide && self.layout.page.columns < 2)
             .named("top", self.layout.figures_top)
             .named("grid-lines", self.layout.table_grid)
             .named("long", is_long(table, block.attrs.wide, &self.layout));

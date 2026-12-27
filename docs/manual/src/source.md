@@ -100,7 +100,8 @@ The flux equals the circulation.
 ```
 
 `name` is optional. Instead of `.theorem` you can write `.lemma`, `.proposition`, `.corollary`, `.definition`,
-`.remark`, `.example` or `.proof`.
+`.remark`, `.example` or `.proof`. A name decker doesn't know is printed as a kind of your own, and **View, Problems**
+mentions it in case it's a typo.
 
 ## Equations
 

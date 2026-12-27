@@ -293,6 +293,7 @@ impl Writer<'_> {
             .named("width", figure.width.map_or(Value::Auto, |share| Value::Percent(share * 100.0)))
             .named("panels", panels)
             .named("wide", block.attrs.wide)
+            .named("one-column", block.attrs.wide && self.layout.page.columns < 2)
             .named("top", self.layout.figures_top && captioned)
     }
 

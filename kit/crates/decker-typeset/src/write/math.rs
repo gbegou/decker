@@ -41,7 +41,7 @@ pub(super) fn printed(source: &str, comma: bool) -> Cow<'_, str> {
     }
 }
 
-/// What [`printed`] wrote, as it was typed: `decker.decimal("0,5")` is `0,5` again.
+/// A formula written for Typst, as it was typed: `decker.decimal("0,5")` is `0,5` again.
 ///
 /// ```
 /// assert_eq!(decker_typeset::formula_as_typed("x < decker.decimal(\"0,5\") y"), "x < 0,5 y");

@@ -12,26 +12,6 @@ use super::header::is_definition;
 use super::lists::{list_marker, Lists};
 use super::{Importer, Line, Note};
 
-/// The classes of a div decker reads as the kind of a theorem.
-const THEOREMS: [&str; 16] = [
-    "theorem",
-    "lemma",
-    "proposition",
-    "corollary",
-    "definition",
-    "remark",
-    "example",
-    "proof",
-    "conjecture",
-    "assumption",
-    "hypothesis",
-    "claim",
-    "exercise",
-    "problem",
-    "solution",
-    "notation",
-];
-
 /// The short names authors give the kinds of theorems, with the kind each stands for.
 const SHORT_THEOREMS: [(&str, &str); 6] = [
     ("thm", "theorem"),
@@ -468,7 +448,7 @@ impl Pass<'_, '_> {
         }
         let kept = !attrs.is_empty();
         self.divs.push(kept);
-        self.theorem = attrs.classes.iter().any(|class| THEOREMS.contains(&class.as_str()));
+        self.theorem = attrs.classes.iter().any(|class| decker_doc::Theorem::KINDS.contains(&class.as_str()));
         if kept {
             self.push(at, format!("::: {}", attrs.write()));
         }
@@ -485,7 +465,11 @@ impl Pass<'_, '_> {
             let short = SHORT_THEOREMS.iter().find(|(short, _)| *short == class).map(|(_, kind)| kind.to_string());
             match short {
                 Some(kind) => kept.push(kind),
-                None if THEOREMS.contains(&class.as_str()) || DIV_CLASSES.contains(&class.as_str()) => kept.push(class),
+                None if decker_doc::Theorem::KINDS.contains(&class.as_str())
+                    || DIV_CLASSES.contains(&class.as_str()) =>
+                {
+                    kept.push(class)
+                }
                 None => dropped.push(class),
             }
         }

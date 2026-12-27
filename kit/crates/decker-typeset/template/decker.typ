@@ -271,7 +271,8 @@
 }
 
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
-// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, and
+// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, but
+// stays in the text on a page of `one-column`, where it would float above the title. It
 // moves to the top of a page or a column when `top`.
 #let figure-block(
   pictures,
@@ -279,6 +280,7 @@
   width: auto,
   panels: (),
   wide: false,
+  one-column: false,
   top: false,
   number: none,
 ) = {
@@ -314,8 +316,8 @@
     body,
     caption: caption,
     kind: image,
-    placement: if wide or top { std.top } else { none },
-    scope: if wide { "parent" } else { "column" },
+    placement: if wide and not one-column or top { std.top } else { none },
+    scope: if wide and not one-column { "parent" } else { "column" },
     ..held-number(number),
   )
 }
@@ -377,6 +379,7 @@
   header: 0,
   caption: none,
   wide: false,
+  one-column: false,
   top: false,
   captioned: true,
   grid-lines: false,
@@ -414,8 +417,8 @@
     caption: caption,
     kind: table,
     // Only what floats can span the columns of a page, and what floats is never cut.
-    placement: if (wide or top) and not long { std.top } else { none },
-    scope: if wide and not long { "parent" } else { "column" },
+    placement: if (wide and not one-column or top) and not long { std.top } else { none },
+    scope: if wide and not one-column and not long { "parent" } else { "column" },
     ..held-number(number),
   )
 }

@@ -201,6 +201,30 @@ pub struct Theorem {
 }
 
 impl Theorem {
+    /// The kinds people know. An author can make up another, which is printed with its own name; it
+    /// may as well be a slip, so it is said in Problems.
+    pub const KINDS: [&'static str; 19] = [
+        "theorem",
+        "lemma",
+        "proposition",
+        "corollary",
+        "definition",
+        "remark",
+        "example",
+        "proof",
+        "conjecture",
+        "assumption",
+        "hypothesis",
+        "claim",
+        "exercise",
+        "problem",
+        "solution",
+        "notation",
+        "axiom",
+        "case",
+        "property",
+    ];
+
     /// Whether it takes a number, so that it can be referred to: a proof, a remark and an
     /// example do not.
     ///
