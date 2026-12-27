@@ -8217,6 +8217,28 @@
         }
       ]
     },
+    "ElementsOn": {
+      "properties": {
+        "elements": {
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "slide": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "slide",
+        "elements"
+      ],
+      "type": "object"
+    },
     "EntryEdit": {
       "properties": {
         "arguments": {
@@ -15764,6 +15786,25 @@
                 "slide"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Elements",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/ElementsOn"
+              },
+              "type": "array"
             }
           },
           "required": [

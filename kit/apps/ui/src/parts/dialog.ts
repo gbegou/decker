@@ -12,7 +12,8 @@ export function dialog(node: HTMLElement, close: () => void): { destroy: () => v
   const fields = () => [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((one) => one.tabIndex >= 0 && !one.closest("[inert]"));
   node.setAttribute("aria-modal", "true");
   if (!node.hasAttribute("tabindex")) node.tabIndex = -1;
-  (fields()[0] ?? node).focus();
+  // The first field, or what the box says is to have the keyboard first: the button that closes a text to read.
+  (node.querySelector<HTMLElement>("[data-first]") ?? fields()[0] ?? node).focus();
 
   function keyDown(event: KeyboardEvent): void {
     // The shortcuts of the window behind are not for it.

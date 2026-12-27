@@ -2,6 +2,7 @@
 // the library and of the open documents. The boxes that show it are KeysBox and ToldApart.
 
 import { say } from "$ui/words/words";
+import { toldApart } from "$ui/library/places";
 import type { OpenLibrary } from "$ui/library/open.svelte";
 import type { BibEntryRow } from "$ui/wire/BibEntryRow";
 import type { Citing } from "$ui/wire/Citing";
@@ -54,16 +55,24 @@ export class NewKeys {
     const { library, tools } = this.window;
     void tools.run(async () => {
       const changes = await library.newKeys(keys);
-      const citing = changes.length > 0 ? await library.citedIn(changes.map(([from]) => from), also) : [];
+      const citing = changes.length > 0 ? await this.citedIn(changes, also) : [];
       if (citing.length === 0) return this.write(keys, []);
       this.asked = { changes, citing };
       return null;
     });
   }
 
+  /** Where the keys that change are cited, each document under a name of its own. */
+  private async citedIn(changes: [string, string][], also: string | null): Promise<Citing[]> {
+    const citing = await this.window.library.citedIn(changes.map(([from]) => from), also);
+    const places = citing.map((one) => one.place);
+    const named = toldApart(places, [...places, ...this.window.tools.places]);
+    return citing.map((one, rank) => ({ ...one, place: named[rank] ?? one.place }));
+  }
+
   /** Makes a change by which these keys become others; asks first, under this title, when one is cited. */
   async before(changes: [string, string][], title: string, write: () => Promise<void>): Promise<null> {
-    const citing = changes.length > 0 ? await this.window.library.citedIn(changes.map(([from]) => from), null) : [];
+    const citing = changes.length > 0 ? await this.citedIn(changes, null) : [];
     if (citing.length > 0) this.asked = { changes, citing, own: { title, write } };
     else await write();
     return null;

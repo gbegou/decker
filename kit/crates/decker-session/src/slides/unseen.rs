@@ -3,30 +3,45 @@
 //! Such an element is what a wrong number in a file written by hand gives, or one lost outside the
 //! canvas. One that comes in at a click is seen; one that was hidden on purpose needs no word.
 
-use decker_doc::{Diagnostic, Place};
-use decker_slides::{Element, ElementKind, Presentation, Rect, ShapeKind, Size};
+use decker_doc::{Diagnostic, ElementsOn, Place};
+use decker_slides::{Element, ElementKind, Presentation, Rect, ShapeKind, Size, Slide};
 
-/// Notes on the elements of the slides that are never seen.
+/// Notes on the elements of the slides that are never seen: one for all those outside, one for all
+/// those with no size, since an imported talk may have dozens.
 pub(super) fn unseen(presentation: &Presentation) -> Vec<Diagnostic> {
     let size = presentation.settings.size;
-    let mut found = Vec::new();
-    for slide in presentation.slides() {
-        for element in slide.elements.iter().filter(|element| !element.attrs.hidden) {
-            let said = |code, message: &str, hint: &str| {
-                let place = Place::Slide { slide: slide.id.0, element: Some(element.id.0) };
-                Diagnostic::note(code, place, message).with_hint(hint)
-            };
-            let (width, height) = (element.attrs.rect.width, element.attrs.rect.height);
-            if width <= 0.0 && height <= 0.0 || (width <= 0.0 || height <= 0.0) && !is_line(element) {
-                let hint = "Give it a width and a height in the panel of the element.";
-                found.push(said("slides.no-size", "This element has no size: it is not seen.", hint));
-            } else if places(element).all(|rect| is_outside(&rect, size)) {
-                let hint = "Move it onto the slide, or hide it to keep it for later.";
-                found.push(said("slides.outside", "This element is outside the slide: it is not seen.", hint));
-            }
+    let flat = found(presentation, has_no_size);
+    let outside =
+        found(presentation, |element| !has_no_size(element) && places(element).all(|rect| is_outside(&rect, size)));
+    let mut said = Vec::new();
+    let mut say = |on: Vec<ElementsOn>, code, are: &str, hint: &str| {
+        let count: usize = on.iter().map(|one| one.elements.len()).sum();
+        if count > 0 {
+            let (what, are) =
+                if count == 1 { ("element", are.replace("are ", "is ")) } else { ("elements", are.into()) };
+            said.push(Diagnostic::note(code, Place::Elements(on), format!("{count} {what} {are}")).with_hint(hint));
         }
-    }
-    found
+    };
+    let hint = "Give a width and a height in the panel of the element.";
+    say(flat, "slides.no-size", "with no size are not seen.", hint);
+    let hint = "Move onto the slide what is to be seen, or hide what is kept for later.";
+    say(outside, "slides.outside", "outside the slide are not seen.", hint);
+    said
+}
+
+/// The elements of each slide that are as asked, those hidden on purpose left out.
+fn found(presentation: &Presentation, asked: impl Fn(&Element) -> bool) -> Vec<ElementsOn> {
+    let of = |slide: &Slide| {
+        let those = slide.elements.iter().filter(|element| !element.attrs.hidden && asked(element));
+        ElementsOn { slide: slide.id.0, elements: those.map(|element| element.id.0).collect() }
+    };
+    presentation.slides().iter().map(of).filter(|on| !on.elements.is_empty()).collect()
+}
+
+/// Whether an element has no size: a line may be flat, nothing may be a point.
+fn has_no_size(element: &Element) -> bool {
+    let (width, height) = (element.attrs.rect.width, element.attrs.rect.height);
+    width <= 0.0 && height <= 0.0 || (width <= 0.0 || height <= 0.0) && !is_line(element)
 }
 
 /// Whether an element may be flat: a line, a path, or a group, which may be of lines.
@@ -78,5 +93,17 @@ mod tests {
         assert_eq!(codes("shape = \"Line\"\nrect = [10, 10, 100, 0]"), [""; 0]);
         assert_eq!(codes("rect = [2000, 10, 50, 50]\nhidden = true"), [""; 0]);
         assert_eq!(codes("rect = [2000, 10, 50, 50]\nsteps = [{ at = 1, rect = [10, 10, 50, 50] }]"), [""; 0]);
+    }
+
+    #[test]
+    fn many_are_said_once_with_where_they_are() {
+        let away = "[[slides.elements]]\ntype = \"shape\"\nrect = [2000, 10, 50, 50]\n";
+        let text = format!("[[slides]]\n{away}{away}[[slides]]\n[[slides]]\n{away}");
+        let presentation = decker_slides::format::read(&text, &BTreeSet::new()).expect("a presentation");
+        let said = unseen(&presentation);
+        assert_eq!((said.len(), said[0].message.as_str()), (1, "3 elements outside the slide are not seen."));
+        let Place::Elements(on) = &said[0].place else { panic!("{:?}", said[0].place) };
+        let counts: Vec<usize> = on.iter().map(|one| one.elements.len()).collect();
+        assert_eq!((counts, on[1].slide), (vec![2, 1], presentation.slides()[2].id.0));
     }
 }

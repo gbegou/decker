@@ -48,7 +48,8 @@
     <button type="button" data-answer="keep" onclick={() => (file.fileChanged = false)}>{say("fileChanged.keep")}</button>
   </div>
 {/if}
-{#if file.outside === "Reloaded"}
+<!-- Not under the question about the next change: that one is of now. -->
+{#if file.fileChanged}{:else if file.outside === "Reloaded"}
   <Told text={say("outside.reloaded")} onclose={() => (file.outside = "Nothing")} />
 {:else if file.chaptersRead.length > 0}
   <Told text={say("outside.chapters", { files: file.chaptersRead.join(", ") })} onclose={() => (file.chaptersRead = [])} />

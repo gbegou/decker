@@ -5,6 +5,8 @@
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
   import { choiceOf, SHAPES } from "../document/shapes";
+  import type { BlockKind } from "../wire/BlockKind";
+  import type { Words } from "../words/en";
   import { say } from "../words/words";
 
   interface Props {
@@ -26,6 +28,35 @@
     return "";
   }
 
+  /** The kinds of blocks that have no style: the list says what they are instead of nothing. */
+  const KINDS: Partial<Record<BlockKind["type"], keyof Words>> = {
+    Code: "inspector.code",
+    Equation: "inspector.equation",
+    Figure: "inspector.figure",
+    Raw: "inspector.raw",
+    Table: "inspector.table",
+  };
+  /** The block the selection is in, where no style can be given. */
+  const plain = $derived.by((): number | null => {
+    const selection = document.shown?.selection;
+    if (!selection || shape || selection.type === "Nothing") return null;
+    return selection.type === "Block" ? selection.value : selection.value.focus.block;
+  });
+  /** What it is, in words; empty until the document has said it. */
+  let kind = $state("");
+  $effect(() => {
+    const asked = plain;
+    if (asked === null) {
+      kind = "";
+      return;
+    }
+    void document.block(asked).then((found) => {
+      if (asked !== plain) return;
+      const words = found ? KINDS[found.kind.type] : undefined;
+      kind = words ? say(words) : "";
+    });
+  });
+
   let list: HTMLSelectElement | undefined = $state();
   /** Opens the list with the keyboard in it: what the command does. */
   export function open(): void {
@@ -46,7 +77,7 @@
 </script>
 
 <select bind:this={list} value={key} disabled={!shape} aria-label={say("shape.title")} data-tip={say("shape.title")} onchange={chosen}>
-  {#if !shape}<option value=""></option>{/if}
+  {#if !shape}<option value="">{kind}</option>{/if}
   {#if key === "other"}<option value="other">{other()}</option>{/if}
   {#each SHAPES as choice (choice.key)}
     <option value={choice.key}>{say(choice.words)}</option>

@@ -11,6 +11,7 @@
   import type { PictureChange } from "../../wire/PictureChange";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import { say } from "../../words/words";
+  import WrappedField from "../WrappedField.svelte";
 
   interface Props {
     /** The file, as the figure or the slide names it. */
@@ -111,7 +112,8 @@
   {#each FIELDS as [field, words, example]}
     <label>
       <span>{say(words)}</span>
-      <input
+      <WrappedField
+        long={info.credit[field]}
         data-picture-field={field}
         placeholder={say(example)}
         autocomplete="off"

@@ -37,7 +37,8 @@
   }
   button {
     position: absolute;
-    top: 5px;
+    /* Its middle is that of the title. */
+    top: 7px;
     right: 12px;
     /* Over the title, which stays when the panel scrolls. */
     z-index: 2;

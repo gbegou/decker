@@ -23,7 +23,7 @@
   /* Lines. */
   --line: #d9dce3; /* between two areas, around a card */
   --line-button: #c3c8d2; /* around a button */
-  --line-strong: #868e9e; /* around a field or a check box: seen by everybody (3:1) */
+  --line-strong: #788091; /* around a field or a check box: seen by everybody (3:1) */
 
   /* Text. */
   --ink: #1c2130; /* text of the interface */
@@ -127,7 +127,7 @@
     --button: #343942;
     --line: #383d47;
     --line-button: #4b515e;
-    --line-strong: #7a8294;
+    --line-strong: #838b9e;
     --ink: #e8eaef;
     --ink-soft: #abb2c1;
     --accent: #93b3ff;
@@ -161,7 +161,7 @@
   --button: #343942;
   --line: #383d47;
   --line-button: #4b515e;
-  --line-strong: #7a8294;
+  --line-strong: #838b9e;
   --ink: #e8eaef;
   --ink-soft: #abb2c1;
   --accent: #93b3ff;

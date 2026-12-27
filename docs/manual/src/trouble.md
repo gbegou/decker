@@ -10,6 +10,9 @@ fix it: it tells you what decker didn't understand. **View, Problems** lists the
 **My slide says "Click to add a title".** That's an empty placeholder. You only see it while you edit, not in the talk or the PDF.
 Type something in it, or delete it.
 
+**I can't find an element in my talk.** It may be outside the slide, which happens in imported talks. **View, Problems**
+tells you how many are, and **Show** selects them, slide by slide.
+
 **My page isn't the size I wrote in the file.** decker can't make a page with a size that's zero, negative or too large for a
 PDF, so it uses another one. **View, Problems** tells you which value it couldn't use and what it used instead. When you
 save, that replaces your value in the file.

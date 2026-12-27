@@ -82,7 +82,9 @@
   let renaming: { old: string; name: string } | null = $state(null);
   let grouping: { key: string; title: Words[] } | null = $state(null);
   /** Whose entries are listed: this document's or the library file's. */
-  let source: "document" | "library" = $state("document");
+  let source = $state<"document" | "library">("document");
+  /** Whether the notations shown are those of the library, in the manager of a document. */
+  const ofLibrary = $derived(source === "library" && Boolean(inDocument));
   let library = $state<NotationLibraryView | null>(null);
   let showLanguages = $state(false);
   /** Whether "Remove unused notations" waits for a yes. */
@@ -276,7 +278,7 @@
 
 <ManagerFrame
   title={say("notations.title")}
-  count={say("notations.count", { count: rows.length })}
+  count={ofLibrary ? "" : say("notations.count", { count: rows.length })}
   hint={say("notations.hint")}
   {windowed}
   {onplace}
@@ -345,15 +347,18 @@
   {/if}
   {/snippet}
   {#snippet list()}
-  <div class="tools">
-    <button type="button" class="main" onclick={newEntry}>{say("notations.new")}</button>
-    <button type="button" onclick={() => leaveForm(() => ((importing = !importing), (editing = null)))}>{say("notations.import")}</button>
-    <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
-    <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
-    {#if onexport}
-      <button type="button" disabled={rows.length === 0} onclick={exportRows}>{say("manager.export")}</button>
-    {/if}
-  </div>
+  <!-- These change the notations of the document: not beside those of the library. -->
+  {#if !ofLibrary}
+    <div class="tools">
+      <button type="button" class="main" onclick={newEntry}>{say("notations.new")}</button>
+      <button type="button" onclick={() => leaveForm(() => ((importing = !importing), (editing = null)))}>{say("notations.import")}</button>
+      <button type="button" onclick={() => (grouping = { key: "", title: [] })}>{say("notations.newGroup")}</button>
+      <button type="button" aria-expanded={showLanguages} onclick={() => (showLanguages = !showLanguages)}>{say("notations.languages")}</button>
+      {#if onexport}
+        <button type="button" disabled={rows.length === 0} onclick={exportRows}>{say("manager.export")}</button>
+      {/if}
+    </div>
+  {/if}
   {#if source === "document" && inDocument}
     <div class="tools">
       {#if found && found.missing.length > 0}
@@ -378,7 +383,9 @@
   {#each found?.conflicts ?? [] as group (group.join())}
     <p class="said conflict">{say("manager.conflict", { names: group.join(", ") })}</p>
   {/each}
-  <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
+  {#if !ofLibrary || library?.path}
+    <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
+  {/if}
   {#if source === "library" && inDocument}
     <NotationLibraryList document={inDocument} {library} shown={shownLibrary} {language} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
   {:else}

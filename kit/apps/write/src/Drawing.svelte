@@ -122,7 +122,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 4px 8px;
+    padding: 4px var(--space-5);
     background: var(--accent-soft);
     border-bottom: 1px solid var(--line);
   }

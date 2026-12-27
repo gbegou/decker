@@ -108,7 +108,8 @@
       onkeywords={(keywords) => void setKeywords(entry.key, keywords)}
     />
   {:else}
-    <p class="empty">{say(library?.entries.length ? "bibliography.noMatch" : "bibliography.none")}</p>
+    <!-- Without a library the line above says so, and what to do. -->
+    {#if library?.path && !library.error}<p class="empty">{say(library.entries.length ? "bibliography.noMatch" : "bibliography.none")}</p>{/if}
   {/each}
   {#if shown.length > limit}
     <button type="button" onclick={() => (limit += PAGE * 2)}>{say("library.showMore", { count: shown.length - limit })}</button>
@@ -123,8 +124,10 @@
   }
   .count,
   .empty {
-    font-size: var(--text-small);
     color: var(--ink-soft);
     overflow-wrap: anywhere;
+  }
+  .count {
+    font-size: var(--text-small);
   }
 </style>

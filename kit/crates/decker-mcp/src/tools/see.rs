@@ -4,7 +4,7 @@
 //! for a model that can look at pictures. `check` gives the problems as data ([`Problem`]): each
 //! names its place by the id the other tools take, so that an assistant can go and mend it.
 
-use decker_doc::{Diagnostic, Place, Severity};
+use decker_doc::{Diagnostic, ElementsOn, Place, Severity};
 use decker_host::{OpenedKind, OpenedPlace};
 use decker_session::{count, describe_block, OpenDocument, OpenPresentation};
 use decker_slides::{ElementId, SlideId};
@@ -180,8 +180,16 @@ fn in_document(open: &OpenDocument, place: &Place) -> Option<String> {
 
 /// A place of a presentation in words.
 fn on_slides(open: &OpenPresentation, place: &Place) -> Option<String> {
-    let Place::Slide { slide, element } = place else { return file(place) };
     let presentation = open.presentation();
+    if let Place::Elements(on) = place {
+        let one = |on: &ElementsOn| {
+            let rank = presentation.slide_index(SlideId(on.slide)).map_or(0, |rank| rank + 1);
+            let ids: Vec<String> = on.elements.iter().map(|id| format!("[{id}]")).collect();
+            format!("{} on slide {rank}", ids.join(" "))
+        };
+        return Some(on.iter().map(one).collect::<Vec<_>>().join("; "));
+    }
+    let Place::Slide { slide, element } = place else { return file(place) };
     let rank = presentation.slide_index(SlideId(*slide)).map_or(0, |rank| rank + 1);
     let element = element.and_then(|id| presentation.element(ElementId(id)));
     Some(match element {

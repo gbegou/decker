@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "11224cf6a799a1b3"
+SCHEMA_FINGERPRINT = "f1473df5242199e4"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2743,6 +2743,11 @@ class ElementKind_Group(t.TypedDict):
 ElementKind = t.Union["ElementKind_Text", "ElementKind_Picture", "ElementKind_Video", "ElementKind_Shape", "ElementKind_Table", "ElementKind_Formula", "ElementKind_Typst", "ElementKind_Outline", "ElementKind_References", "ElementKind_Credits", "ElementKind_Group"]
 
 
+class ElementsOn(t.TypedDict):
+    elements: t.List[int]
+    slide: int
+
+
 class EntryEdit(t.TypedDict):
     arguments: int
     description: t.List["Words"]
@@ -5038,7 +5043,12 @@ class Place_Slide(t.TypedDict):
     value: "Place_Slide_Value"
 
 
-Place = t.Union["Place_Document", "Place_Block", "Place_Text", "Place_File", "Place_Slide"]
+class Place_Elements(t.TypedDict):
+    type: t.Literal["Elements"]
+    value: t.List["ElementsOn"]
+
+
+Place = t.Union["Place_Document", "Place_Block", "Place_Text", "Place_File", "Place_Slide", "Place_Elements"]
 
 
 class PlaceInk(t.TypedDict):

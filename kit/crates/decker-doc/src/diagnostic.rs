@@ -62,6 +62,17 @@ pub enum Place {
         /// The element of the slide, when the problem is about one.
         element: Option<u64>,
     },
+    /// Elements of one slide or of several, when one problem is said once for all of them.
+    Elements(Vec<ElementsOn>),
+}
+
+/// Some elements of a slide, by their ids (see [`Place::Slide`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct ElementsOn {
+    /// The id of the slide.
+    pub slide: u64,
+    /// The ids of the elements.
+    pub elements: Vec<u64>,
 }
 
 impl Place {
@@ -69,7 +80,7 @@ impl Place {
     pub fn block(&self) -> Option<BlockId> {
         match self {
             Place::Block(block) | Place::Text { block, .. } => Some(*block),
-            Place::Document | Place::File { .. } | Place::Slide { .. } => None,
+            Place::Document | Place::File { .. } | Place::Slide { .. } | Place::Elements(_) => None,
         }
     }
 }

@@ -46,6 +46,9 @@
       <strong>{say(severities[problem.severity])}</strong>
       {problem.message}
       {#if problem.hint}<em>{problem.hint}</em>{/if}
+      {#if problem.place.type === "Elements"}
+        <span class="show">{say(problem.place.value.length > 1 ? "problems.showNext" : "problems.show")}</span>
+      {/if}
     </button>
   {:else}
     <p>{say("problems.empty")}</p>
@@ -59,7 +62,8 @@
   button {
     display: block;
     flex: none;
-    padding: 6px 12px;
+    /* With the line at its left, its words are under the title. */
+    padding: 6px 12px 6px 9px;
     border: 0;
     border-left: 3px solid var(--note);
     border-radius: 0;
@@ -81,6 +85,9 @@
   em {
     display: block;
     color: var(--ink-soft);
+  }
+  .show {
+    color: var(--accent);
   }
   p {
     padding: 4px 12px;

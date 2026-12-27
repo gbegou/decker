@@ -245,6 +245,25 @@ test("the bibliography opens the notations and another file, each in a window of
   await Promise.all([notations.close(), opened.close(), page.close()]);
 });
 
+test("two open documents of the same name are told apart by their folders", async () => {
+  const text = "+++\nbibliography = [\"r.bib\"]\n+++\n\nSee [@roe2001].\n";
+  const others = { "r.bib": "@article{roe2001,\n  title = {Tidal bores},\n}\n" };
+  const { page: thesis } = await rig.document(text, others, "thesis/bores");
+  const { page: draft } = await rig.document(text, others, "draft/bores");
+  const { page } = await rig.open(LIBRARY.replace("Tidal Bores in a Narrow Channel", "Sand of a Bay"));
+  const cited = page.getByRole("navigation", { name: "Filters" });
+  await cited.getByRole("button", { name: "bores (thesis)" }).waitFor();
+  await cited.getByRole("button", { name: "bores (draft)" }).waitFor();
+  await page.locator(".entries").focus();
+  await page.keyboard.press("Control+a");
+  await button(page, "Regenerate keys").click();
+  const box = page.getByRole("dialog", { name: "Regenerate keys" });
+  await box.getByText("cited 1 time in bores (thesis)").waitFor();
+  await box.getByText("cited 1 time in bores (draft)").waitFor();
+  await button(page, "Cancel").click();
+  for (const one of [thesis, draft, page]) await one.close();
+});
+
 test("the notations of a file are listed, changed, exported and inserted", async () => {
   const { page: paper, folder } = await rig.document(TEXT);
   await paper.locator(".sheet img").first().click({ position: { x: 300, y: 200 } });

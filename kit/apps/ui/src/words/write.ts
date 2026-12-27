@@ -155,6 +155,8 @@ export const write = {
   "problems.error": heading("Error"),
   "problems.warning": heading("Warning"),
   "problems.note": heading("Note"),
+  "problems.show": command("Show"),
+  "problems.showNext": command("Show, slide by slide"),
   // The panel of what is selected.
   "inspector.title": heading("Properties"),
   "inspector.empty": hint("Select a formula, citation, equation or figure to see its properties. Inside a line, double-click the item."),

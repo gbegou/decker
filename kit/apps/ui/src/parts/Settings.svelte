@@ -64,6 +64,10 @@
     flex-direction: column;
     gap: 4px;
   }
+  label > span {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
   .end {
     display: flex;
     justify-content: flex-end;

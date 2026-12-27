@@ -104,7 +104,7 @@
       class:here={entry.block === here}
       style:padding-left="{(entry.level - 1) * 14 + 12}px"
       data-heading={entry.block}
-      data-tip={entry.file ? say("outline.file", { file: entry.file }) : undefined}
+      data-tip={entry.file ? say("outline.file", { file: entry.file }) : entry.title.length > 20 ? entry.title : undefined}
       aria-current={entry.block === here ? "location" : undefined}
       tabindex={entry.block === stop ? 0 : -1}
       onfocus={() => (visited = entry.block)}

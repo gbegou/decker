@@ -28,7 +28,7 @@
       {/each}
     </dl>
     <DiagnosisRow />
-    <div class="actions"><button type="button" class="main" onclick={onclose}>{say("manager.close")}</button></div>
+    <div class="actions"><button type="button" class="main" data-first onclick={onclose}>{say("manager.close")}</button></div>
   </div>
 </div>
 

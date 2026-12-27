@@ -83,7 +83,9 @@
   }
   h3 {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 0 var(--space-4);
     padding: var(--space-5) var(--space-4) var(--space-2);
     color: var(--ink-soft);
   }
@@ -97,9 +99,7 @@
   }
   .name {
     flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .row-button {
     flex: none;
