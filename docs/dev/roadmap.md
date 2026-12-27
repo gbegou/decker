@@ -63,6 +63,19 @@ Asked by the owner. Agents that have only the manual and the installed program d
 - The examples hold invented material only. What the owner lent for the trials (their thesis, their course) is never put in the repository.
 - A second round drives the real windows; it needs a small harness first.
 
+### Exam papers
+
+Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
+
+- **Solutions, shown or hidden**: a block for the solution of a question, printed or not as asked when the PDF is made or the
+  document exported (`--solutions hide|show`, a box in the window). The paper and its key are then one document.
+- **Named values**: a file `values.toml` in the document, whose values are used in the text and in formulas, and written out in every
+  export. Numbers and units are formatted: significant figures, a decimal comma where the language has one. A variant of a
+  paper is the same document with other values.
+- **A heading, its text and its figure kept together** on a page: an option of the layout.
+- **A template "Exam"**: a bank of questions, variants made from a seed, the total of the points, a marking grid, and a check that the
+  paper and its key agree. Tested by the CI, with a page in the manual.
+
 ### Later, by decision
 
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.

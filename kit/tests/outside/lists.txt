@@ -1,0 +1,261 @@
+Lists, and what they are: read by `decker-doc` (`tests/lists.rs`) and by pandoc (`lists.py`), which must
+agree. After the text of each case, a line for each block: its level, its number or `-` for an
+item, `+` for what is under one, nothing for what is outside the list, then its words.
+
+=== a line that goes on with the text, not indented
+1. a
+b
+2. c
+---
+0 1. a b
+0 2. c
+
+=== an item right after a paragraph under the one before
+1. a
+
+   b
+2. c
+---
+0 1. a
+0 + b
+0 2. c
+
+=== a paragraph four spaces in
+1. a
+
+    b
+2. c
+---
+0 1. a
+0 + b
+0 2. c
+
+=== a paragraph not deep enough ends the list
+1. a
+
+  b
+2. c
+---
+0 1. a
+b 2. c
+
+=== a paragraph under a bullet
+- a
+
+  b
+- c
+---
+0 - a
+0 + b
+0 - c
+
+=== bullets nested by two spaces
+- a
+  - b
+    - c
+- d
+---
+0 - a
+1 - b
+2 - c
+0 - d
+
+=== bullets nested by three spaces under a number
+1. a
+   - b
+2. c
+---
+0 1. a
+1 - b
+0 2. c
+
+=== a bullet that is not deep enough is a list of its own
+1. a
+ - b
+2. c
+---
+0 1. a
+0 - b
+0 2. c
+
+=== an item right after a formula
+1. a
+
+   $$ x $$
+2. b
+---
+0 1. a
+0 + x
+0 2. b
+
+=== a formula right after the text
+1. a
+   $$ x $$
+2. b
+---
+0 1. a
+0 + x
+0 2. b
+
+=== a formula right after the text, not indented
+1. a
+$$ x $$
+2. b
+---
+0 1. a
+0 + x
+0 2. b
+
+=== code that is not indented ends the list
+1. a
+```
+x
+```
+2. b
+---
+0 1. a
+code x
+0 2. b
+
+=== code under an item
+1. a
+
+   ```
+   x
+     y
+   ```
+2. b
+---
+0 1. a
+0 + code x/  y
+0 2. b
+
+=== code four spaces in
+1. a
+
+    ```
+    x
+      y
+    ```
+2. b
+---
+0 1. a
+0 + code x/  y
+0 2. b
+
+=== text that is not indented takes the next line, a number or not
+1. a
+
+b
+2. c
+---
+0 1. a
+b 2. c
+
+=== a line that goes on with a paragraph under an item, not indented
+1. a
+
+   b
+c
+2. d
+---
+0 1. a
+0 + b c
+0 2. d
+
+=== a list after a paragraph under an item
+1. a
+
+   b
+   - c
+2. d
+---
+0 1. a
+0 + b
+1 - c
+0 2. d
+
+=== a list needs an empty line after a paragraph
+text
+1. a
+2. b
+---
+text 1. a 2. b
+
+=== numbers after bullets
+- a
+1. b
+---
+0 - a
+0 1. b
+
+=== a heading under an item
+1. a
+
+   # h
+2. b
+---
+0 1. a
+0 + h
+0 2. b
+
+=== a sign with more spaces after it
+-   a
+
+    b
+-   c
+---
+0 - a
+0 + b
+0 - c
+
+=== items with empty lines between them
+1. a
+
+2. b
+
+
+3. c
+---
+0 1. a
+0 2. b
+0 3. c
+
+=== numbers with a bracket
+1) a
+
+   b
+2) c
+---
+0 1. a
+0 + b
+0 2. c
+
+=== a quotation under an item
+1. a
+
+   > q
+2. b
+---
+0 1. a
+0 + quotation
+0 2. b
+
+=== a table under an item
+1. a
+
+   | x | y |
+   |---|---|
+   | 1 | 2 |
+2. b
+---
+0 1. a
+0 + table
+0 2. b
+
+=== an item without text
+1.
+2. b
+---
+0 1.
+0 2. b

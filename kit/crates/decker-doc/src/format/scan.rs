@@ -20,6 +20,12 @@ pub(super) fn opens_fence(line: &str) -> bool {
     start.starts_with("```") || start.starts_with(":::") || start.starts_with("$$")
 }
 
+/// Whether a line that comes right after a line of text goes on with it, wherever it starts: text,
+/// or a formula.
+pub(super) fn goes_on(line: &str) -> bool {
+    !opens_fence(line) || line.trim_start().starts_with("$$")
+}
+
 /// The backticks a line of code fence starts with, 0 when it is not one.
 pub(super) fn backticks(line: &str) -> usize {
     let count = line.trim_start().chars().take_while(|c| *c == '`').count();
@@ -100,6 +106,8 @@ pub(super) struct Marker<'a> {
     pub number: Option<u32>,
     /// What follows the sign on the line.
     pub rest: &'a str,
+    /// The column where its text starts; after the sign and a space when it has none.
+    pub text: usize,
 }
 
 /// Reads the sign of a list item: `-`, `*` or `+`, or a number and `.` or `)`, followed
@@ -117,24 +125,31 @@ pub(super) fn marker(line: &str) -> Option<Marker<'_>> {
         return None;
     };
     let rest = &text[sign_end..];
-    (rest.is_empty() || rest.starts_with(' ')).then_some(Marker { indent, number, rest })
+    // Five spaces and more are one, then a text that starts with spaces: pandoc does so.
+    let gap = Some(indent_of(rest)).filter(|gap| (1..=4).contains(gap) && *gap < rest.len()).unwrap_or(1);
+    let text = indent + sign_end + gap;
+    (rest.is_empty() || rest.starts_with(' ')).then_some(Marker { indent, number, rest, text })
 }
 
 /// The end of what continues a list item: of the lines indented by at least `depth`
 /// spaces that start at `start`. They end at the first line that is less indented, or
-/// that is another list item, empty lines and the inside of blocks with fences apart.
-/// Empty lines at the end are left out.
-pub(super) fn indented_end(lines: &[&str], start: usize, depth: usize) -> usize {
+/// that is another list item, empty lines and the inside of blocks with fences apart. A line
+/// that goes on with the text of the line before may be less indented; `joined` tells whether
+/// the first one does. Empty lines at the end are left out.
+pub(super) fn indented_end(lines: &[&str], start: usize, depth: usize, joined: bool) -> usize {
     let mut fences = Fences::default();
+    let mut after_text = joined;
     let mut end = start;
     for (at, line) in lines.iter().enumerate().skip(start) {
         let empty = line.trim().is_empty();
         // The line is looked at before it is given to `fences`: one that opens a block
         // less indented is already outside.
-        if !fences.is_open() && !empty && (indent_of(line) < depth || marker(line).is_some()) {
+        let is_under = indent_of(line) >= depth || (after_text && goes_on(line));
+        if !fences.is_open() && !empty && (!is_under || marker(line).is_some()) {
             break;
         }
-        fences.is_inside(strip_indent(line, depth));
+        fences.is_inside(line);
+        after_text = !empty && !fences.is_open() && goes_on(line);
         if !empty {
             end = at + 1;
         }
@@ -162,20 +177,20 @@ mod tests {
     #[test]
     fn indented_lines_end_at_the_first_line_less_indented() {
         let lines = ["    a", "", "    b", "", "c"];
-        assert_eq!(indented_end(&lines, 0, 4), 3);
-        assert_eq!(indented_end(&["    a", ""], 0, 4), 1);
+        assert_eq!(indented_end(&lines, 0, 4, false), 3);
+        assert_eq!(indented_end(&["    a", ""], 0, 4, false), 1);
     }
 
     #[test]
     fn code_keeps_lines_that_are_not_indented() {
         let lines = ["    ```", "", "x", "    ```", "y"];
-        assert_eq!(indented_end(&lines, 0, 4), 4);
+        assert_eq!(indented_end(&lines, 0, 4, false), 4);
     }
 
     #[test]
     fn another_item_ends_what_continues_an_item_unless_inside_a_block() {
         let lines = ["    ::: {.proof}", "    - inside", "    :::", "", "    - nested item"];
-        assert_eq!(indented_end(&lines, 0, 4), 3);
+        assert_eq!(indented_end(&lines, 0, 4, false), 3);
     }
 
     #[test]

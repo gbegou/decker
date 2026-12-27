@@ -49,6 +49,8 @@
 //! - a block that says it continues the one before, when that one cannot be continued,
 //!   comes back without saying so;
 //! - a list item that continues a list item comes back as an item nested in it;
+//! - what a person wrote under an item, after a list nested in it, continues the last item of
+//!   that list;
 //! - a numbered item whose `start` is the number it would have anyway comes back without
 //!   it;
 //! - widths are kept to a hundredth of a percent.
