@@ -1,6 +1,6 @@
 <!--
-  Before the keys of entries that are cited are made again, or one is typed over: which ones change, where they are cited,
-  and what is to be done. Only what is open can be looked in, and the box says so.
+  Before the keys of entries that are cited are made again, typed over, or gone in a merge: which ones change, where
+  they are cited, and what is to be done. Only what is open can be looked in, and the box says so.
 -->
 <script lang="ts">
   import { dialog } from "$ui/parts/dialog";
@@ -20,7 +20,7 @@
   const MOST = 12;
 
   let follow = $state(true);
-  const title = $derived(say(what.write ? "manager.changeKey" : "manager.newKeys"));
+  const title = $derived(what.own?.title ?? say("manager.newKeys"));
 
   const lines = $derived(
     what.citing.flatMap((one) =>
@@ -42,7 +42,7 @@
 <div class="veil" role="presentation">
   <div class="dialog box" role="dialog" tabindex="-1" aria-label={title} use:dialog={onclose}>
     <h2>{title}</h2>
-    {#if !what.write}<p>{say("manager.newKeys.count", { count: what.changes.length, cited: cited.size })}</p>{/if}
+    {#if !what.own}<p>{say("manager.newKeys.count", { count: what.changes.length, cited: cited.size })}</p>{/if}
     <ul>
       {#each lines.slice(0, MOST) as line (`${line.name} ${line.from}`)}
         <li>{say("manager.newKeys.use", { from: line.from, to: line.to, count: line.times, name: line.name })}</li>
@@ -57,8 +57,8 @@
     <p class="hint">{say("manager.newKeys.closed")}</p>
     <div class="actions">
       <button type="button" onclick={onclose}>{say("manager.cancel")}</button>
-      {#if !what.write}<button type="button" disabled={uncited.length === 0} onclick={() => change(uncited)}>{say("manager.newKeys.uncited")}</button>{/if}
-      <button type="button" class="main" onclick={() => change(what.changes.map(([from]) => from))}>{say(what.write ? "manager.changeKey" : "manager.newKeys.all")}</button>
+      {#if !what.own}<button type="button" disabled={uncited.length === 0} onclick={() => change(uncited)}>{say("manager.newKeys.uncited")}</button>{/if}
+      <button type="button" class="main" onclick={() => change(what.changes.map(([from]) => from))}>{what.own?.title ?? say("manager.newKeys.all")}</button>
     </div>
   </div>
 </div>

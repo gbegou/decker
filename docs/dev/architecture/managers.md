@@ -87,7 +87,8 @@ button of the form all go through it; the window asks for a key (`MakeKey`) and 
 
 A key is not only the library's: it is written in every document that cites it. So before keys are made again the window
 asks what would change (`NewKeys`) and where it is cited (`citing.rs`), in every program that runs; so it does when a key
-that is cited is typed over in the form. A document that is open
+that is cited is typed over in the form, when one an assistant proposes is taken, and when a merge makes one disappear
+(`NewKeys.before`). A document that is open
 can follow, its citations and its copy in one step of undo (`RenameMany`). A presentation cannot: it can take entries, but
 a change of its bibliography file is not in its undo yet. It keeps the old keys, which its own copy still has. Where a
 document reads the library itself instead of a copy, the box says that citations with an old key will find nothing.
@@ -124,6 +125,8 @@ Where each file is (`manager/files.rs`) is asked for the entry shown only, never
 or attached is stored under a name made by a pattern (`bib/file_names.rs`), in the language of the key patterns, which is
 JabRef's; `:snake` and `:ascii` are ours. A name is made good for Windows on every system, since a library travels.
 
+- A PDF an assistant proposes stays where it is until the person takes the proposal; it is then stored like one they
+  attached (`store_new`).
 - Copying is the default: a file in Zotero's storage or in the downloads may be another program's.
 - Nothing is written over, and no file of the person's is deleted. The same bytes are not stored twice for one name.
 - The files go first, then the library. When it cannot be written they go back. Undo moves back what was moved

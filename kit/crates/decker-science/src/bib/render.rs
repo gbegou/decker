@@ -61,21 +61,23 @@ impl Style {
 }
 
 /// The text of a field written new: `name = {value}`. `like` is the old text of the field
-/// when it had one: its quotes or braces are kept.
+/// when it had one: its name, the spaces around the sign and its quotes or braces are kept.
 fn new_field(field: &BibField, style: &Style, like: Option<&str>) -> String {
-    let equals = if style.tight { "=" } else { " = " };
+    let old = like.and_then(|text| text.split_once('='));
+    let start = match old {
+        // `file   = `: columns that somebody aligned stay aligned.
+        Some((name, value)) => format!("{name}={}", &value[..value.len() - value.trim_start().len()]),
+        None => format!("{}{}", field.name, if style.tight { "=" } else { " = " }),
+    };
     let value = field.value.replace('\n', &style.eol);
     if field.raw {
-        return format!("{}{equals}{}", field.name, value);
+        return format!("{start}{value}");
     }
-    let quoted = match like.and_then(|text| text.split_once('=')) {
-        Some((_, old)) => old.trim().starts_with('"'),
-        None => style.quotes,
-    };
+    let quoted = old.map_or(style.quotes, |(_, value)| value.trim().starts_with('"'));
     if quoted && !field.value.contains('"') {
-        format!("{}{equals}\"{}\"", field.name, value)
+        format!("{start}\"{value}\"")
     } else {
-        format!("{}{equals}{{{}}}", field.name, value)
+        format!("{start}{{{value}}}")
     }
 }
 

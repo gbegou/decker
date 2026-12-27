@@ -260,7 +260,8 @@ impl OpenLibrary {
     }
 
     /// Writes some fields of an entry, or a new entry with them: what is taken of a proposal or
-    /// of a record looked up. The other fields stay.
+    /// of a record looked up. The other fields stay. A file among them is stored in the person's folder,
+    /// when they keep one.
     ///
     /// # Errors
     ///
@@ -275,10 +276,11 @@ impl OpenLibrary {
         self.look();
         let rule = self.keys();
         let source = self.bibliography().ok_or("This library holds notations, not entries.")?;
-        let mut entry = match old {
+        let had = match old {
             Some(old) => source.entry(old).cloned().ok_or_else(|| format!("There is no entry with the key {old}."))?,
             None => decker_science::bib::BibEntry { kind: "misc".to_string(), ..Default::default() },
         };
+        let mut entry = had.clone();
         if let Some(kind) = kind {
             entry.kind = kind;
         }
@@ -302,9 +304,11 @@ impl OpenLibrary {
                 taken = (entry.key != base).then_some(base);
             }
         }
+        // After the key is known: the name of a file may be made of it.
+        let moved = self.store_new(&mut entry, &had)?;
         let key = entry.key.clone();
         let entry = BibEntryEdit::of(&entry);
-        self.change_bib_entries(BibChange::Put { old: old.map(str::to_string), entry })?;
+        self.change_with(BibChange::Put { old: old.map(str::to_string), entry }, moved)?;
         let how = if old.is_none() { Taking::New } else { Taking::Joined };
         Ok(Added { key, how, taken, identified: true })
     }

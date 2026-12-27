@@ -53,6 +53,8 @@ is written, for the owner to send or not.
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `eplbib`, the BibTeX style of EPL, was not at hand: the class `epl2` was tried, the list of references of a paper
   that uses it was not.
+- After a merge in decker Library, an open document that holds both entries in its own copy keeps the two, and the window says so. It should be
+  asked to merge them too, as one step of undo, its citations following.
 
 ### Later, by decision
 

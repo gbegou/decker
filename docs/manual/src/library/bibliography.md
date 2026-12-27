@@ -109,8 +109,8 @@ An assistant can write a first version for you: see [With an assistant](#with-an
 
 - **Keywords**: **Edit keywords** lists them all, renames one everywhere, and shows those that look like the same
   ("wave", "waves") to merge.
-- **Duplicates**: select two entries, **Merge…**, and choose field by field. The documents' citations do not change:
-  keep the key they use.
+- **Duplicates**: select two entries, **Merge…**, and choose field by field. The first one selected keeps its key; when an
+  open document cites the other, decker asks before merging, and can update the document.
 - **Keys**: a new entry gets its key by the pattern in **Options**: see [Keys](#keys).
 - **Files**: see [Files](#files).
 
@@ -134,7 +134,7 @@ The files are written in the field `file`, as JabRef and Zotero do. A document n
 ### Keeping files in one folder
 
 If you keep your papers in one folder, decker can put them there. In **Options**, under **Attached files**, tick **Keep in folder**.
-Every file you drop or attach is then copied to the folder `papers` beside your library, or to one you choose, and named from
+Every file you drop, attach or accept from an assistant is then copied to the folder `papers` beside your library, or to one you choose, and named from
 its entry:
 
 | Pattern | Gives |

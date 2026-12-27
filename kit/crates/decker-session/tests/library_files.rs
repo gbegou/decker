@@ -4,7 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use decker_science::bib::{AttachedFile, FILE_PATTERNS};
-use decker_session::{BibChange, FileRule, FileState, Filing, OpenLibrary, Settings, Taking};
+use decker_session::{
+    BibChange, BibEntryField, FieldProposal, FileRule, FileState, Filing, OpenLibrary, ProposalAnswer, ProposalKind,
+    Proposals, Settings, Taking,
+};
 
 use crate::manager::{library, pdf, read};
 
@@ -213,4 +216,54 @@ fn many_files_dropped_at_once_are_one_step() {
     assert_eq!(read(&path), TEXT);
     assert!(stored("undated_Roe_Calm_at_sea.pdf"), "a copied file stays");
     assert!(!open.step(true).expect("nothing left"));
+}
+
+/// Proposes a PDF for an entry, or as a new one, and gives the number of the proposal.
+fn propose(open: &OpenLibrary, settings: &Settings, key: Option<&str>, file: &Path) -> u64 {
+    let value = open.with_file(key, file);
+    let fields = vec![FieldProposal { name: "file".into(), now: String::new(), value }];
+    let what = ProposalKind::Entry { key: key.map(str::to_string), new_key: None, kind: None, fields };
+    Proposals::of(settings, open.path()).add("Helper", "", what).expect("kept")
+}
+
+/// What the person takes of a proposal: these fields, and this key.
+fn taken(key: Option<&str>, fields: &[(&str, &str)]) -> ProposalAnswer {
+    let field =
+        |(name, value): &(&str, &str)| BibEntryField { name: (*name).into(), value: (*value).into(), raw: false };
+    ProposalAnswer::Fields { kind: None, key: key.map(str::to_string), fields: fields.iter().map(field).collect() }
+}
+
+#[test]
+fn a_pdf_an_assistant_proposes_is_stored_by_the_pattern_once_it_is_taken() {
+    let (mut open, place, path) = library(TEXT);
+    let settings = Settings::at(Some(place.path().join("settings")));
+    let paper = download(place.path(), "1-s2.0.pdf", "one");
+    // Without a folder the file stays where it is.
+    let id = propose(&open, &settings, Some("poe"), &paper);
+    open.answer(&settings, id, taken(None, &[("file", ":downloads/1-s2.0.pdf:PDF")])).expect("taken");
+    assert_eq!(paths(&open, "poe"), ["downloads/1-s2.0.pdf"]);
+    open.step(true).expect("undone");
+
+    choose(place.path(), &rule("[key]", true));
+    let id = propose(&open, &settings, Some("roe"), &paper);
+    assert!(paper.is_file(), "nothing is moved before the person says so");
+    let value = open.with_file(Some("roe"), &paper);
+    // The key is taken too: the name of the file is made of the new one.
+    open.answer(&settings, id, taken(Some("roe2001"), &[("file", &value)])).expect("taken");
+    let stored = place.path().join("papers").join("roe2001.pdf");
+    assert_eq!(paths(&open, "roe2001"), ["D:\\papers\\gone.pdf", "papers/roe2001.pdf"], "the missing one stays named");
+    assert!(stored.is_file() && !paper.exists());
+    open.step(true).expect("undone");
+    assert!(paper.is_file() && !stored.exists());
+    assert_eq!(read(&path), TEXT);
+
+    // A new entry, and an answer that cannot be written: the file is where it was, and the proposal waits.
+    let id = propose(&open, &settings, None, &paper);
+    let new = [("title", "Bores"), ("file", ":downloads/1-s2.0.pdf:PDF")];
+    let refused = propose(&open, &settings, Some("roe"), &paper);
+    assert!(open.answer(&settings, refused, taken(Some("poe"), &[("file", &value)])).is_err(), "the key is another's");
+    assert!(paper.is_file() && !place.path().join("papers").join("poe.pdf").exists());
+    assert_eq!(open.proposals(&settings).len(), 2);
+    let key = open.answer(&settings, id, taken(Some("bores"), &new)).expect("taken").expect("an entry").key;
+    assert_eq!((key.as_str(), paths(&open, "bores")), ("bores", vec!["papers/bores.pdf".to_string()]));
 }

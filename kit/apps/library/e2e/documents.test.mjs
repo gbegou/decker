@@ -140,6 +140,33 @@ test("a key typed over one that is cited is asked about, and the open document f
   await page.close();
 });
 
+test("a merge asks about the citations of the entry that goes, and the open document follows", async () => {
+  const { page: paper, folder } = await rig.document(`+++\nbibliography = ["r.bib"]\n+++\n\nSee [@roe-copy].\n`, { "r.bib": "@article{roe-copy,\n  title = {Tidal Bores},\n}\n" });
+  const { page, file } = await rig.open(LIBRARY);
+  await page.getByRole("button", { name: "Duplicates 2" }).click();
+  const rows = page.locator(".entries [role=option]");
+  await rows.first().click();
+  await rows.last().click({ modifiers: ["Control"] });
+  await page.getByRole("button", { name: "Merge…" }).click();
+  const review = page.getByRole("form", { name: "Merge into roe2001" });
+  await review.getByRole("button", { name: "Merge", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "Merge" });
+  await box.getByText(/^roe-copy → roe2001: cited 1 time in decker-e2e-paper/).waitFor();
+  assert.equal(await readFile(file, "utf8"), LIBRARY, "nothing yet");
+  // Cancel leaves the comparison as it was.
+  await box.getByRole("button", { name: "Cancel" }).click();
+  await box.waitFor({ state: "detached" });
+  await review.getByRole("button", { name: "Merge", exact: true }).click();
+  await box.getByRole("button", { name: "Merge", exact: true }).click();
+  await page.getByText(/changed, also in decker-e2e-paper/).waitFor();
+  assert.ok(!(await readFile(file, "utf8")).includes("roe-copy"));
+  await until(async () => (await readFile(join(folder, "r.bib"), "utf8")).includes("@article{roe2001,"), "the document's copy");
+  await saved(paper);
+  assert.match(await readFile(join(folder, "document.md"), "utf8"), /\[@roe2001\]/);
+  await paper.close();
+  await page.close();
+});
+
 test("the manager of the document keeps both entries of one key, when the person says so", async () => {
   const { page, file } = await rig.open(LIBRARY);
   await page.getByText("Use as my library").click();

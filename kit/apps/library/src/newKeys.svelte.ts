@@ -13,8 +13,8 @@ export interface Regeneration {
   changes: [string, string][];
   /** Where the old ones are cited. */
   citing: Citing[];
-  /** Writes the entry whose key the person typed, and gives the keys that changed; without it the keys are made by the pattern. */
-  write?: () => Promise<[string, string][]>;
+  /** A change that is more than keys made by the pattern: a key typed or proposed, entries merged. */
+  own?: { title: string; write: () => Promise<void> };
 }
 
 /** Entries that got another key than theirs, because it was taken. */
@@ -61,22 +61,22 @@ export class NewKeys {
     });
   }
 
-  /** Writes an entry whose key the person typed over `from`; asks first when that one is cited. */
-  async typed(from: string, to: string, write: () => Promise<[string, string][]>): Promise<string | null> {
-    const citing = await this.window.library.citedIn([from], null);
-    if (citing.length > 0) this.asked = { changes: [[from, to]], citing, write };
+  /** Makes a change by which these keys become others; asks first, under this title, when one is cited. */
+  async before(changes: [string, string][], title: string, write: () => Promise<void>): Promise<null> {
+    const citing = changes.length > 0 ? await this.window.library.citedIn(changes.map(([from]) => from), null) : [];
+    if (citing.length > 0) this.asked = { changes, citing, own: { title, write } };
     else await write();
     return null;
   }
 
   /** Changes what the person was asked about, and has these documents follow. */
   answer(keys: string[], places: Citing[]): void {
-    const write = this.asked?.write;
+    const asked = this.asked;
     this.asked = null;
     void this.window.tools.run(async () => {
-      if (!write) return this.write(keys, places);
-      const renamed = await write();
-      return this.followed(renamed, renamed.length, places);
+      if (!asked?.own) return this.write(keys, places);
+      await asked.own.write();
+      return this.followed(asked.changes, asked.changes.length, places);
     });
   }
 

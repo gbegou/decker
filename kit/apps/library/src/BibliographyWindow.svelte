@@ -160,19 +160,14 @@
   /** Writes what the form holds. */
   async function save(entry: BibEntryEdit, old: string | null): Promise<void> {
     const from = side;
-    const write = async (): Promise<[string, string][]> => {
+    const write = async (): Promise<void> => {
       // A new entry without a key is given one by the pattern of the person's options.
       const done = await library.changeBibEntries({ type: "Put", value: { old, entry } });
       leaving = null;
       await written(from, done.key);
       await newKeys.told(done.told_apart);
-      return done.key && old && done.key !== old ? [[old, done.key]] : [];
     };
-    await tools.run(async () => {
-      if (old && entry.key !== old) return newKeys.typed(old, entry.key, write);
-      await write();
-      return null;
-    });
+    await tools.run(() => newKeys.before(old && entry.key !== old ? [[old, entry.key]] : [], say("manager.changeKey"), write));
   }
 
   /** Adds what was pasted: BibTeX, RIS, CSL-JSON; an identifier alone is looked up. */
@@ -271,15 +266,17 @@
   }
 
   /** Writes the fields the person took from the offer. */
-  async function takeOffer(rows: Comparison[], kind: string | null): Promise<void> {
+  async function takeOffer(rows: Comparison[], kind: string | null, chosen: string | null): Promise<void> {
     if (side.type !== "offer") return;
     const from = side;
-    const { take } = side.offer;
-    await tools.run(async () => {
-      const { key, taken } = await take(rows, kind);
+    const { take, changes, leave: refuse } = side.offer;
+    const write = async (): Promise<void> => {
+      const { key, taken } = await take(rows, kind, chosen);
       await written(from, key);
       await newKeys.told(taken && key ? [[taken, key]] : []);
-    });
+    };
+    // A proposal that changes a key changes one; the other offer that does is a merge.
+    await tools.run(() => newKeys.before(changes?.(chosen) ?? [], say(refuse ? "manager.changeKey" : "manager.mergeTitle"), write));
   }
 
   /** Closes the offer; an assistant's proposal is then dismissed. */
@@ -494,10 +491,11 @@
             why={made.why}
             rows={made.rows}
             kind={made.kind}
+            key={made.key}
             apply={made.apply}
             leave={say(made.leave ? "manager.compare.dismiss" : "manager.cancel")}
             draw={(symbols) => library.drawSymbols(symbols)}
-            onapply={(rows, kind) => void takeOffer(rows, kind)}
+            onapply={(rows, kind, key) => void takeOffer(rows, kind, key)}
             onleave={() => void leaveOffer()}
           />
         {/key}

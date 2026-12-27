@@ -391,7 +391,17 @@ test("what an assistant proposes waits for the person, who takes a part of it", 
   await review.getByRole("button", { name: "Apply" }).click();
   await until(async () => (await read(file)).includes("comment = {No bore in it.}"), "the summary, as the person left it");
   assert.match(await read(file), /publisher = \{Nowhere Press\}/);
+  await review.waitFor({ state: "detached" });
   await button(page, "Review").waitFor({ state: "detached" });
+  // Another key is offered beside the one there is, and is taken only when the person says so.
+  await assistant.ask("propose_entry", { key: "poe2002", new_key: "poe2002maps", why: "Clearer." });
+  await button(page, "Review").click();
+  assert.equal(await review.getByLabel("Use Key").isChecked(), false);
+  assert.ok(await review.getByRole("button", { name: "Apply" }).isDisabled());
+  await review.getByLabel("Use Key").check();
+  await review.getByRole("button", { name: "Apply" }).click();
+  await entry(page, "poe2002maps").waitFor();
+  assert.match(await read(file), /@book\{poe2002maps,/);
   assistant.stop();
   await page.close();
 });

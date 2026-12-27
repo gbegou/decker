@@ -294,6 +294,8 @@ export class OpenLibrary {
   /** Answers a proposal. */
   async answer(id: number, answer: ProposalAnswer): Promise<TakenEntry> {
     const reply = await this.ask({ type: "AnswerProposal", value: { session: this.session, id, answer } });
+    // Before the program says so: its button would be there for a moment more, and answer nothing.
+    this.proposals = this.proposals.filter((proposal) => proposal.id !== id);
     return reply?.type === "Taken" ? reply.value : { key: null, taken: null };
   }
 

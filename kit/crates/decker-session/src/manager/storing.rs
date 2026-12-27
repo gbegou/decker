@@ -198,6 +198,34 @@ impl OpenLibrary {
         Ok((going.to, Some(moved)))
     }
 
+    /// Stores the files an entry has and `had` has not, as [`OpenLibrary::stored`] does, and has the entry
+    /// name their new places. Gives what was done, to be undone with the change.
+    pub(super) fn store_new(&self, entry: &mut BibEntry, had: &BibEntry) -> Result<Vec<Moved>, String> {
+        let mut moved = Vec::new();
+        for file in entry.files() {
+            if had.has_file(&file.path) {
+                continue;
+            }
+            let place = self.place_of(&file.path);
+            // A path of another computer, or an address: it stays as it is written.
+            if !place.is_file() {
+                continue;
+            }
+            let (to, done) = self.stored(entry, &place).inspect_err(|_| put_back(&moved))?;
+            moved.extend(done);
+            let path = self.written(&to);
+            if path == file.path {
+                continue;
+            }
+            if entry.has_file(&path) {
+                entry.detach(&file.path);
+            } else {
+                entry.change_file(&file.path, &AttachedFile { path, ..file.clone() });
+            }
+        }
+        Ok(moved)
+    }
+
     /// An entry with the abbreviations of the library written out: `jfm` is no name for a folder.
     fn spelled_out(&self, entry: &BibEntry) -> BibEntry {
         self.bibliography().map_or_else(|| entry.clone(), |source| source.written_out(entry))

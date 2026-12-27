@@ -84,7 +84,7 @@ fn a_changed_entry_keeps_its_unknown_fields_order_quotes_and_concatenations() {
         "\tauthor  = {Lamport, Leslie and Sch{\\\"o}n, {\\'E}mile},",
         "\ttitle   = \"The {\\LaTeX} {C}ompanion, {A {nested} title}\",",
         "\tjournal = jfm # \" Letters\",",
-        "\tyear = 1987,",
+        "\tyear    = 1987,",
         "\tcrossref = {proc1}\n}",
     ] {
         assert!(after.contains(kept), "{kept} is not in\n{after}");

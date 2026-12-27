@@ -209,6 +209,7 @@ impl BibEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bib::BibSource;
 
     /// An entry with this in its field `file`.
     fn with(value: &str) -> BibEntry {
@@ -260,6 +261,40 @@ mod tests {
         assert_eq!(read("C:\\papers\\a.pdf"), [file("", "C:\\papers\\a.pdf", "")]);
         assert_eq!(read("\\\\server\\papers\\a.pdf"), [file("", "\\\\server\\papers\\a.pdf", "")]);
         assert_eq!(read(" ; ::PDF"), []);
+    }
+
+    #[test]
+    fn a_library_written_as_jabref_documents_it_on_windows_is_read_and_kept() {
+        let text = r"% Encoding: UTF-8
+
+@Article{Roe2019,
+  author = {Roe, Anna},
+  title  = {Tides over a ridge},
+  year   = {2019},
+  file   = {:C\:\\Users\\Ana Roe\\papers\\Roe2019 - Tides.pdf:PDF;Supplement\: runs:data/runs.xlsx:Excel 2007+},
+}
+
+@Comment{jabref-meta: databaseType:bibtex;}
+";
+        let mut source = BibSource::parse(text);
+        let mut entry = source.entry("Roe2019").expect("an entry").clone();
+        let paper = "C:\\Users\\Ana Roe\\papers\\Roe2019 - Tides.pdf";
+        assert_eq!(
+            entry.files(),
+            [
+                AttachedFile { name: String::new(), path: paper.into(), kind: "PDF".into() },
+                AttachedFile {
+                    name: "Supplement: runs".into(),
+                    path: "data/runs.xlsx".into(),
+                    kind: "Excel 2007+".into()
+                },
+            ]
+        );
+        // One more: the first two, and the rest of the file, stay as JabRef wrote them.
+        entry.attach(&AttachedFile::at("D:\\notes.txt"));
+        source.put(Some("Roe2019"), entry).expect("written");
+        let more = text.replace("Excel 2007+}", r"Excel 2007+;:D\:\\notes.txt:Text}");
+        assert_eq!(source.text(), more);
     }
 
     #[test]

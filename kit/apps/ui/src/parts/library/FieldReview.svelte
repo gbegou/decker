@@ -20,16 +20,18 @@
     rows: Comparison[];
     /** The type that is offered, when it is another one. */
     kind?: { now: string; value: string } | null;
+    /** The key that is offered, when it is another one. */
+    key?: Comparison | null;
     /** What the button that takes says. */
     apply: string;
     /** What the button that takes nothing says. */
     leave: string;
     draw: (symbols: Spelled[]) => Promise<(string | null)[]>;
-    onapply: (rows: Comparison[], kind: string | null) => void;
+    onapply: (rows: Comparison[], kind: string | null, key: string | null) => void;
     onleave: () => void;
     children?: Snippet;
   }
-  let { title, by = "", why = "", rows, kind = null, apply, leave, draw, onapply, onleave, children }: Props = $props();
+  let { title, by = "", why = "", rows, kind = null, key = null, apply, leave, draw, onapply, onleave, children }: Props = $props();
 
   // The rows are the person's to change from here on.
   // svelte-ignore state_referenced_locally
@@ -37,7 +39,11 @@
   // As above: a type is taken at first when the entry has none.
   // svelte-ignore state_referenced_locally
   let takeKind = $state(kind !== null && kind.now === "");
-  const taken = $derived(mine.some((row) => row.take) || takeKind);
+  // As above.
+  // svelte-ignore state_referenced_locally
+  let myKey = $state(key ? { ...key } : null);
+  const chosenKey = $derived(myKey?.take ? myKey.value.trim() || null : null);
+  const taken = $derived(mine.some((row) => row.take) || takeKind || chosenKey !== null);
 
   /** The name of a field: that of the form, or that of the fields only a library has. */
   function label(name: string): string {
@@ -49,12 +55,12 @@
   const long = (row: Comparison): boolean => row.name === "comment" || row.value.length > 90;
 </script>
 
-<form class="review" aria-label={title} onsubmit={(event) => (event.preventDefault(), onapply($state.snapshot(mine), takeKind ? (kind?.value ?? null) : null))}>
+<form class="review" aria-label={title} onsubmit={(event) => (event.preventDefault(), onapply($state.snapshot(mine), takeKind ? (kind?.value ?? null) : null, chosenKey))}>
   <h3>{title}</h3>
   {#if by}<p class="hint">{say("manager.compare.by", { by })}</p>{/if}
   {#if why}<p class="why">{why}</p>{/if}
   {@render children?.()}
-  {#if mine.length === 0 && !kind}
+  {#if mine.length === 0 && !kind && !key}
     <p class="hint">{say("manager.compare.same")}</p>
   {:else}
     <p class="hint">{say("manager.compare.hint")}</p>
@@ -64,6 +70,15 @@
       <label class="take"><input type="checkbox" bind:checked={takeKind} />{say("manager.compare.type")}</label>
       {#if kind.now}<p class="now"><span>{say("manager.compare.now")}</span>{kindLabel(kind.now)}</p>{/if}
       <p>{kindLabel(kind.value)}</p>
+    </div>
+  {/if}
+  {#if myKey}
+    <div class="field" class:off={!myKey.take}>
+      <label class="take"
+        ><input type="checkbox" bind:checked={myKey.take} aria-label={say("manager.compare.take", { field: say("manager.compare.key") })} />{say("manager.compare.key")}</label
+      >
+      {#if myKey.now}<p class="now"><span>{say("manager.compare.now")}</span>{myKey.now}</p>{/if}
+      <input bind:value={myKey.value} aria-label={say("manager.compare.key")} oninput={() => myKey && (myKey.take = true)} />
     </div>
   {/if}
   {#each mine as row (row.name)}
