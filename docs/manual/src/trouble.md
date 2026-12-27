@@ -10,6 +10,10 @@ says what is not understood. **View, Problems** lists all of them.
 **"Click to add a title" is on my slide.** It marks an empty place for text, and shows only while you work: it is neither
 in the talk nor in the PDF. Type there, or delete the box.
 
+**The page has not the size written in the file.** A size no page can be made with (0, negative, larger than a PDF can
+be) is not used when a file written by hand is read: **View, Problems** says which, and what is used instead. Saving
+writes what is used.
+
 **The macros do not find Python.** Open the **Macros panel**: it says which Python it uses and lets you choose another.
 
 **I made a mistake.** **Ctrl+Z**, as many times as you need. For something older, go back to a

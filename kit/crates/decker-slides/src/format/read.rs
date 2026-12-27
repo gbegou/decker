@@ -3,16 +3,18 @@
 //! Every element and slide gets a new id here, from the presentation being built: ids
 //! are not saved.
 
-use decker_doc::{Author, Column, CreditPlace, Crop, Merge, Metadata, Picture, Table};
+use decker_doc::{Author, Column, CreditPlace, Crop, Diagnostic, Merge, Metadata, Picture, Place, Table};
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Paint, Text};
 
+use super::limits::Limits;
 use super::records::{
     AuthorRecord, ElementRecord, FileRecord, LayoutRecord, LevelRecord, NodeRecord, ParagraphRecord, PlaceholderRecord,
     RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
 };
 use super::FormatError;
 use crate::animation::{Changes, Step};
+use crate::edit::usual_place;
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{
@@ -20,7 +22,7 @@ use crate::kinds::{
 };
 use crate::presentation::{Presentation, Settings, SlidesPdf};
 use crate::shape::{PathNode, Shape};
-use crate::slide::{Slide, SlideAttrs, Transition};
+use crate::slide::{Slide, SlideAttrs, SlideId, Transition};
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody};
 use crate::theme::{Layout, LevelStyle, Placeholder, PlaceholderStyle, Theme};
@@ -35,6 +37,13 @@ pub(super) struct Reader<'a> {
     pub names: &'a Names,
     /// The presentation being built.
     pub presentation: Presentation,
+    /// What checks the numbers.
+    limits: Limits,
+    /// The slide being read, and its layout put together with its theme: an element with no place of its own
+    /// takes that of its placeholder. `None` outside the slides of a file.
+    slide: Option<(SlideId, Option<Layout>)>,
+    /// How many groups the element being read is in.
+    depth: usize,
 }
 
 /// A color from `#rrggbb`, or a color of the theme by its name.
@@ -147,7 +156,41 @@ fn step(record: StepRecord) -> Result<Step, FormatError> {
     })
 }
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    /// A reader that puts what it reads in a presentation.
+    pub(super) fn new(names: &'a Names, presentation: Presentation) -> Reader<'a> {
+        Reader { names, presentation, limits: Limits::default(), slide: None, depth: 0 }
+    }
+
+    /// Keeps what was just put right for the person, with the place it is about.
+    fn say(&mut self, place: &Place) {
+        for one in std::mem::take(&mut self.limits.refused) {
+            let said = Diagnostic::warning("slides.limits", place.clone(), one.fault);
+            self.presentation.put_right.push(said.with_hint(one.used));
+        }
+    }
+
+    /// Names the layout or the theme in what was said since there were `before` things: no place can.
+    fn named(&mut self, before: usize, of: &str) {
+        for one in &mut self.presentation.put_right[before..] {
+            one.message.push_str(&format!(" It is in the {of}."));
+        }
+    }
+
+    /// The rectangle of an element: the one written, else that of its placeholder, else where a new one is put.
+    /// In a group, the whole group.
+    fn place(&self, written: Option<[f64; 4]>, kind: &ElementKind) -> Rect {
+        let of_placeholder = || {
+            let ElementKind::Text(text_box) = kind else { return None };
+            let layout = self.slide.as_ref()?.1.as_ref()?;
+            layout.placeholder(text_box.placeholder.as_deref()?)?.rect
+        };
+        match written {
+            Some(written) => rect(written),
+            None if self.depth > 0 => Rect::UNIT,
+            None => of_placeholder().unwrap_or_else(|| usual_place(kind, self.presentation.settings.size)),
+        }
+    }
     /// A text from its Markdown.
     fn text(&self, source: &str) -> Text {
         markdown::read(source.trim(), self.names)
@@ -171,8 +214,12 @@ impl Reader<'_> {
             file: record.file.into(),
             pictures: record.pictures.into_iter().map(|entry| entry.read(self.names)).collect(),
         };
+        let usual = Size::default();
+        let width = self.limits.side(record.width, usual.width, "slide width");
+        let height = self.limits.side(record.height, usual.height, "slide height");
+        self.say(&Place::Document);
         self.presentation.settings = Settings {
-            size: Size { width: record.width, height: record.height },
+            size: Size { width, height },
             preamble: record.preamble,
             citation_style: record.citation_style,
             pdf_standard: record.pdf_standard,
@@ -200,19 +247,29 @@ impl Reader<'_> {
     }
 
     /// A theme from what is written.
-    pub(super) fn theme(&mut self, record: ThemeRecord) -> Result<Theme, FormatError> {
-        Ok(Theme {
+    pub(super) fn theme(&mut self, mut record: ThemeRecord) -> Result<Theme, FormatError> {
+        self.limits.style(&mut record.style);
+        record.placeholders.iter_mut().for_each(|one| self.limits.placeholder(one));
+        let before = self.presentation.put_right.len();
+        self.say(&Place::Document);
+        let theme = Theme {
             name: record.name,
             style: style(record.style)?,
             background: own(record.background)?,
             elements: self.elements(record.elements)?,
             placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
-        })
+        };
+        self.named(before, &format!("theme “{}”", theme.name));
+        Ok(theme)
     }
 
     /// A layout from what is written.
-    pub(super) fn layout(&mut self, record: LayoutRecord) -> Result<Layout, FormatError> {
-        Ok(Layout {
+    pub(super) fn layout(&mut self, mut record: LayoutRecord) -> Result<Layout, FormatError> {
+        self.limits.style(&mut record.style);
+        record.placeholders.iter_mut().for_each(|one| self.limits.placeholder(one));
+        let before = self.presentation.put_right.len();
+        self.say(&Place::Document);
+        let layout = Layout {
             name: record.name,
             theme: record.theme,
             style: style(record.style)?,
@@ -220,11 +277,14 @@ impl Reader<'_> {
             elements: self.elements(record.elements)?,
             placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
             hide_theme_elements: record.hide_theme_elements,
-        })
+        };
+        self.named(before, &format!("layout “{}”", layout.name));
+        Ok(layout)
     }
 
     /// A slide from what is written.
-    pub(super) fn slide(&mut self, record: SlideRecord) -> Result<Slide, FormatError> {
+    pub(super) fn slide(&mut self, mut record: SlideRecord) -> Result<Slide, FormatError> {
+        self.limits.transition(&mut record.transition_duration);
         let attrs = SlideAttrs {
             name: record.name,
             layout: record.layout,
@@ -238,7 +298,11 @@ impl Reader<'_> {
         // file, as [`Presentation::renumbered`] gives them.
         let mut slide = self.presentation.new_slide(attrs);
         slide.notes = self.text(&record.notes);
+        let layout = self.presentation.layout_of(&slide);
+        self.slide = Some((slide.id, layout));
+        self.say(&Place::Slide { slide: slide.id.0, element: None });
         slide.elements = self.elements(record.elements)?;
+        self.slide = None;
         Ok(slide)
     }
 
@@ -246,10 +310,17 @@ impl Reader<'_> {
     pub(super) fn element(&mut self, mut record: ElementRecord) -> Result<Element, FormatError> {
         // A group takes its id before the elements it holds, as in the file.
         let id = ElementId(self.presentation.fresh_id());
+        self.limits.element(&mut record);
+        let place = self
+            .slide
+            .as_ref()
+            .map_or(Place::Document, |(slide, _)| Place::Slide { slide: slide.0, element: Some(id.0) });
+        self.say(&place);
+        let written = record.rect;
         let steps = std::mem::take(&mut record.steps).into_iter().map(step).collect::<Result<_, _>>()?;
-        let attrs = ElementAttrs {
+        let mut attrs = ElementAttrs {
             name: std::mem::take(&mut record.name),
-            rect: rect(record.rect),
+            rect: Rect::default(),
             rotation: record.rotation,
             steps,
             reveal: record.reveal.map(RevealRecord::read),
@@ -278,9 +349,15 @@ impl Reader<'_> {
             }),
             "references" => ElementKind::References(References { size: record.size }),
             "credits" => ElementKind::Credits(Credits { size: record.size }),
-            "group" => ElementKind::Group(Group { elements: self.elements(record.elements)? }),
+            "group" => {
+                self.depth += 1;
+                let elements = self.elements(record.elements);
+                self.depth -= 1;
+                ElementKind::Group(Group { elements: elements? })
+            }
             _ => return Err(FormatError::Kind(record.kind)),
         };
+        attrs.rect = self.place(written, &kind);
         Ok(Element { id, attrs, kind })
     }
 

@@ -175,6 +175,25 @@ fn made(what: NewElement, size: Size) -> (Rect, ElementKind) {
     }
 }
 
+/// Where an element of a kind stands on a slide when nobody said where: as one just inserted, a
+/// bare line across the middle.
+pub(crate) fn usual_place(kind: &ElementKind, size: Size) -> Rect {
+    let as_new = match kind {
+        ElementKind::Text(_) => NewElement::Text,
+        ElementKind::Shape(own) => NewElement::Shape(own.kind),
+        ElementKind::Table(own) => NewElement::Table { rows: own.table.rows.len(), columns: own.table.columns.len() },
+        ElementKind::Picture(_) => NewElement::Picture { source: String::new(), size: None },
+        ElementKind::Video(_) => NewElement::Video { source: String::new() },
+        ElementKind::Formula(_) => NewElement::Formula { source: String::new() },
+        ElementKind::Typst(_) => NewElement::Typst { source: String::new() },
+        ElementKind::Outline(_) => NewElement::Outline,
+        ElementKind::References(_) => NewElement::References,
+        ElementKind::Credits(_) => NewElement::Credits,
+        ElementKind::Group(_) => return part_of(size, 0.25, 0.25, 0.5, 0.5),
+    };
+    made(as_new, size).0
+}
+
 /// The rectangle of a picture in the middle of a slide: its own size, made smaller to take
 /// at most half the width and six tenths of the height.
 fn picture_rect(own: Option<Size>, slide: Size) -> Rect {

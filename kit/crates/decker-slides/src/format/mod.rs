@@ -71,6 +71,13 @@
 //!   cells, and a table has a column for each cell of its longest row, said or not;
 //! - two themes or two layouts of one name: the last one is kept.
 //!
+//! # What cannot be used
+//!
+//! A number no slide can be made with (`width = 0`, letters of size 0, `nan`) does not stop the file from being
+//! read: decker uses another and says so, in [`Presentation::put_right`] (see `limits.rs`). A file that says no
+//! `width` or `height` has 16:9 slides, and an element with no `rect` is where its placeholder is, else where a
+//! new one is put.
+//!
 //! # Old files
 //!
 //! The files of earlier months are read: a key that was replaced (`hidden`) keeps a field in
@@ -78,6 +85,7 @@
 //! model was another, are not.
 
 mod fields;
+mod limits;
 mod places;
 mod read;
 mod records;
@@ -214,7 +222,7 @@ pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Presentation, F
     }
     // Slides have no labels to refer to: `@name` is an acronym or a citation.
     let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };
-    let reader = read::Reader { names: &names, presentation: Presentation::new() };
+    let reader = read::Reader::new(&names, Presentation::new());
     reader.file(record)
 }
 

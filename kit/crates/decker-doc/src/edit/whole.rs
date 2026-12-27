@@ -79,8 +79,13 @@ impl Editor<'_> {
     ///
     /// # Errors
     ///
-    /// None today; the `Result` is that of every command.
+    /// [`EditError::Layout`] when a page could not be made with it: the text has size 0, or the
+    /// margins leave no room for it.
     pub fn set_layout(&mut self, layout: Layout) -> Result<Change, EditError> {
+        let refused = layout.clone().keep_within_limits(&self.document.layout);
+        if let Some(refused) = refused.into_iter().next() {
+            return Err(EditError::Layout(refused.fault));
+        }
         self.commit("Change layout", vec![Operation::SetLayout { layout: Box::new(layout) }], None)
     }
 }

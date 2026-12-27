@@ -44,6 +44,7 @@ mod shown;
 mod spell;
 mod starter;
 mod typing;
+mod unseen;
 mod view;
 mod whole;
 mod worker;
@@ -266,6 +267,8 @@ impl OpenPresentation {
             return Err(FolderError::Changed { path });
         }
         self.saving.save(self.revision, |_| self.folder.save_text(&text))?;
+        // The file says now what is used.
+        self.presentation.put_right.clear();
         // What someone else wrote just after is not ours.
         self.see(self.folder.changed().filter(|version| version.is_of(text.as_bytes())));
         Ok(())

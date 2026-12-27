@@ -37,6 +37,7 @@
 mod bases;
 mod journal;
 mod length;
+mod limits;
 mod locale;
 mod model;
 mod numbering;
@@ -50,6 +51,7 @@ pub use journal::{
     Reading, TitleBlock,
 };
 pub use length::{Length, LengthError};
+pub use limits::Refused;
 pub use locale::{starting_for, Starting};
 pub use model::{
     Captions, Citations, Headings, Heads, LatexClass, Layout, Lists, Margins, Notes, Numbering, Output, Page, Running,

@@ -374,3 +374,19 @@ fn a_new_presentation_never_replaces_one() {
     assert!(again.is_err());
     assert!(on_disk(place.path()).contains("Tides"));
 }
+
+#[test]
+fn a_size_that_cannot_be_used_is_said_until_the_file_is_saved() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let file = folder.path().join("presentation.toml");
+    std::fs::write(&file, "width = 0\nheight = 540\n[[slides]]\n").expect("the file");
+    let (mut open, _) = OpenPresentation::open(folder.path(), "Ada").expect("open");
+    assert_eq!(open.presentation().settings.size.width, 960.0);
+    assert_eq!(open.presentation().put_right.len(), 1);
+    // The same words from the source.
+    open.set_source("width = 0\nheight = 0\n[[slides]]\n[[slides]]\n").expect("the source");
+    assert_eq!(open.presentation().put_right.len(), 2);
+    open.save().expect("saved");
+    assert_eq!(open.presentation().put_right.len(), 0);
+    assert!(std::fs::read_to_string(&file).expect("the file").contains("width = 960.0"));
+}

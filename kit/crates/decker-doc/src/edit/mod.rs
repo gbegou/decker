@@ -194,6 +194,9 @@ pub enum EditError {
          first."
     )]
     Stale,
+    /// A page could not be made with the layout asked for.
+    #[error("{0}")]
+    Layout(String),
     /// The label asked for cannot be given, or the one there cannot be removed.
     #[error(transparent)]
     Label(#[from] LabelError),

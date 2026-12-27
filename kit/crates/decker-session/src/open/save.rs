@@ -39,6 +39,10 @@ impl OpenDocument {
         }
         let (disk, folder, document) = (&mut self.disk, &self.folder, &self.document);
         let saved = self.saving.save(self.revision, |copies| disk.save(folder, document, over, copies));
+        if saved.is_ok() {
+            // The file says now what is used.
+            self.document.put_right.clear();
+        }
         // Also when it stopped half way: what was written is not someone else's. What someone
         // else wrote in a chapter with no work here was left alone: it is read at the next look.
         if self.disk.changed(&self.folder).is_empty() {

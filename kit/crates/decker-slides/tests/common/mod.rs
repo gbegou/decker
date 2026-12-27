@@ -50,14 +50,24 @@ pub fn color() -> impl Strategy<Value = Option<Color>> {
     proptest::option::of(any::<(u8, u8, u8)>().prop_map(|(red, green, blue)| Color { red, green, blue }))
 }
 
+/// A number in quarters, as a length: never negative.
+pub fn length() -> impl Strategy<Value = f64> {
+    (0i32..4000).prop_map(|quarters| f64::from(quarters) / 4.0)
+}
+
+/// A size of letters.
+pub fn letters() -> impl Strategy<Value = f64> {
+    (4i32..400).prop_map(|quarters| f64::from(quarters) / 4.0)
+}
+
 /// A rectangle.
 pub fn rect() -> impl Strategy<Value = Rect> {
-    (number(), number(), number(), number()).prop_map(|(x, y, width, height)| Rect { x, y, width, height })
+    (number(), number(), length(), length()).prop_map(|(x, y, width, height)| Rect { x, y, width, height })
 }
 
 /// A line, or none.
 fn stroke() -> impl Strategy<Value = Option<Stroke>> {
-    proptest::option::of((color(), number())).prop_map(|stroke| {
+    proptest::option::of((color(), length())).prop_map(|stroke| {
         stroke
             .map(|(color, width)| Stroke { color: color.unwrap_or(Color { red: 0, green: 0, blue: 0 }).into(), width })
     })
@@ -76,7 +86,7 @@ pub fn body() -> impl Strategy<Value = TextBody> {
         text(),
         proptest::option::of(align()),
         proptest::option::of(0u8..3),
-        proptest::option::of(number()),
+        proptest::option::of(letters()),
         numbers,
         start,
     )
@@ -188,7 +198,7 @@ pub fn leaf() -> impl Strategy<Value = ElementKind> {
         })),
         shape().prop_map(ElementKind::Shape),
         table().prop_map(ElementKind::Table),
-        (one_of(&["E = m c^2", "", "\"q\" \\ x"]), proptest::option::of(number()), color()).prop_map(
+        (one_of(&["E = m c^2", "", "\"q\" \\ x"]), proptest::option::of(letters()), color()).prop_map(
             |(source, size, color)| ElementKind::Formula(Formula {
                 alt: source.clone(),
                 source,
@@ -203,13 +213,13 @@ pub fn leaf() -> impl Strategy<Value = ElementKind> {
             highlight: highlight.map(Into::into),
             subsections,
         })),
-        proptest::option::of(number()).prop_map(|size| ElementKind::References(References { size })),
+        proptest::option::of(letters()).prop_map(|size| ElementKind::References(References { size })),
     ]
 }
 
 /// A build step.
 fn step() -> impl Strategy<Value = Step> {
-    (0u32..4, proptest::option::of(rect()), proptest::option::of(number()), color(), any::<bool>()).prop_map(
+    (0u32..4, proptest::option::of(rect()), proptest::option::of(0.0..=1.0), color(), any::<bool>()).prop_map(
         |(at, rect, opacity, fill, after)| Step {
             at,
             changes: Changes { rect, rotation: None, opacity, fill: fill.map(Into::into), color: None },
@@ -261,24 +271,30 @@ pub fn element() -> impl Strategy<Value = (ElementAttrs, ElementKind)> {
 
 /// A theme of a name.
 fn theme(name: &'static str) -> impl Strategy<Value = Theme> {
-    (color(), proptest::option::of(number()), proptest::option::of(rect())).prop_map(move |(background, size, rect)| {
-        let level = LevelStyle { size, color: background.map(Paint::Fixed), mark: Some("–".into()) };
-        let style = PlaceholderStyle { size, bold: Some(true), ..PlaceholderStyle::default() };
-        let style = PlaceholderStyle { mark: Some("▪".into()), levels: vec![level], ..style };
-        let behind = |from| {
-            let middle = Paint::Fixed(from).seen_at(30);
-            let end = Color { red: 9, green: 8, blue: 7 }.into();
-            let stops = [Stop::of(Paint::Fixed(from), 0), Stop::of(middle, 20), Stop::of(end, 100)];
-            Blend::new(&stops, Way::Around(50, -10)).map(Paint::Blend)
-        };
-        Theme {
-            name: name.into(),
-            style: Style { font: Some("Lato".into()), palette: background.into_iter().collect(), ..Style::default() },
-            background: background.and_then(behind),
-            elements: Vec::new(),
-            placeholders: vec![Placeholder { name: "title".into(), rect, style, prefix: "{{section}}".into() }],
-        }
-    })
+    (color(), proptest::option::of(letters()), proptest::option::of(rect())).prop_map(
+        move |(background, size, rect)| {
+            let level = LevelStyle { size, color: background.map(Paint::Fixed), mark: Some("–".into()) };
+            let style = PlaceholderStyle { size, bold: Some(true), ..PlaceholderStyle::default() };
+            let style = PlaceholderStyle { mark: Some("▪".into()), levels: vec![level], ..style };
+            let behind = |from| {
+                let middle = Paint::Fixed(from).seen_at(30);
+                let end = Color { red: 9, green: 8, blue: 7 }.into();
+                let stops = [Stop::of(Paint::Fixed(from), 0), Stop::of(middle, 20), Stop::of(end, 100)];
+                Blend::new(&stops, Way::Around(50, -10)).map(Paint::Blend)
+            };
+            Theme {
+                name: name.into(),
+                style: Style {
+                    font: Some("Lato".into()),
+                    palette: background.into_iter().collect(),
+                    ..Style::default()
+                },
+                background: background.and_then(behind),
+                elements: Vec::new(),
+                placeholders: vec![Placeholder { name: "title".into(), rect, style, prefix: "{{section}}".into() }],
+            }
+        },
+    )
 }
 
 /// The four visibilities, to pick one by a number.

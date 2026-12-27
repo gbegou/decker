@@ -41,8 +41,8 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         track_changes: meta.track_changes,
         hide_authors: meta.hide_authors,
         pictures: meta.pictures.iter().map(PictureEntry::from).collect(),
-        width: settings.size.width,
-        height: settings.size.height,
+        width: Some(settings.size.width),
+        height: Some(settings.size.height),
         preamble: settings.preamble.clone(),
         citation_style: settings.citation_style.clone(),
         pdf_standard: settings.pdf_standard.clone(),
@@ -275,7 +275,7 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
     let attrs = &placed.attrs;
     let common = ElementRecord {
         name: attrs.name.clone(),
-        rect: rect(&attrs.rect),
+        rect: Some(rect(&attrs.rect)),
         rotation: attrs.rotation,
         steps: attrs.steps.iter().map(step).collect(),
         reveal: attrs.reveal.map(RevealRecord::of),

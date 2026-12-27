@@ -75,10 +75,10 @@ pub(super) struct FileRecord {
     /// Whether the pages leave the authors out.
     #[serde(skip_serializing_if = "is_default")]
     pub hide_authors: bool,
-    /// The width of the slides, in points.
-    pub width: f64,
-    /// The height of the slides, in points.
-    pub height: f64,
+    /// The width of the slides, in points; without it, that of 16:9 slides.
+    pub width: Option<f64>,
+    /// The height of the slides, in points; without it, that of 16:9 slides.
+    pub height: Option<f64>,
     /// The Typst put before formulas and Typst elements.
     #[serde(skip_serializing_if = "is_default")]
     pub preamble: String,
@@ -523,8 +523,9 @@ pub(super) struct ElementRecord {
     /// Its name.
     #[serde(skip_serializing_if = "is_default")]
     pub name: String,
-    /// Its rectangle, `[x, y, width, height]`.
-    pub rect: [f64; 4],
+    /// Its rectangle, `[x, y, width, height]`. Without it, the place of its placeholder, else where a new one
+    /// is put.
+    pub rect: Option<[f64; 4]>,
     /// Its rotation, in degrees, clockwise.
     #[serde(skip_serializing_if = "is_default")]
     pub rotation: f64,

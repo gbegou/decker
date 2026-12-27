@@ -18,7 +18,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::Metadata;
+use decker_doc::{Diagnostic, Metadata};
 use decker_text::markdown::Names;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -137,10 +137,19 @@ fn reading<T>(
     read: impl FnOnce(&mut Reader<'_>) -> Result<T, FormatError>,
 ) -> Result<T, FormatError> {
     let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };
-    let mut reader = Reader { names: &names, presentation: std::mem::take(presentation) };
+    let mut reader = Reader::new(&names, std::mem::take(presentation));
+    let before = reader.presentation.put_right.len();
     let done = read(&mut reader);
     *presentation = reader.presentation;
+    let refused = presentation.put_right.split_off(before);
+    accepted(&refused)?;
     done
+}
+
+/// Refuses fields with a number that cannot be used: who gives fields one by one can give another, where a file
+/// is opened all the same.
+fn accepted(refused: &[Diagnostic]) -> Result<(), FormatError> {
+    refused.first().map_or(Ok(()), |one| Err(FormatError::Fields(one.message.clone())))
 }
 
 /// Makes an element from its fields, with ids nothing in the presentation has. It is not put
@@ -255,7 +264,8 @@ pub(crate) fn head_of(fields: Value) -> Result<(Metadata, Settings), FormatError
 fn read_head(fields: Value, acronyms: &BTreeSet<String>) -> Result<(Metadata, Settings), FormatError> {
     let record: FileRecord = record(fields)?;
     let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };
-    let read = Reader { names: &names, presentation: Presentation::new() }.file(record)?;
+    let read = Reader::new(&names, Presentation::new()).file(record)?;
+    accepted(&read.put_right)?;
     Ok((read.meta, read.settings))
 }
 

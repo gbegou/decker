@@ -21,6 +21,7 @@ use decker_typeset::Engine;
 use super::called::{as_first_slide, follow_first_slide};
 use super::shown::{ElementFrame, SlideDelta, SlideLayers, SlidePage, SlideShown};
 use super::typing::follows;
+use super::unseen::unseen;
 use super::view::{Asked, SlideView};
 use super::whole::{SlideJob, SlideWhole};
 use super::{parse, OpenPresentation, Typing};
@@ -172,6 +173,7 @@ impl OpenPresentation {
         let before = self.selection.clone();
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let change = Editor::new(&mut self.presentation, stamp).rewrite(&before, &wanted)?;
+        self.presentation.put_right.clone_from(&wanted.put_right);
         if change.undo.operations.is_empty() {
             return Ok(false);
         }
@@ -266,7 +268,9 @@ impl OpenPresentation {
     /// What a window needs to show the presentation, from the pages as last typeset.
     pub(crate) fn delta(&mut self, engine: &Engine) -> SlideDelta {
         let mut diagnostics: Vec<Diagnostic> = self.companions.diagnostics().cloned().collect();
+        diagnostics.extend_from_slice(&self.presentation.put_right);
         diagnostics.extend_from_slice(self.view.said());
+        diagnostics.extend(unseen(&self.presentation));
         // A stable sort keeps the order of the slides among equals.
         diagnostics.sort_by_key(|one| one.severity);
         let slides: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();

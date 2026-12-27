@@ -163,6 +163,7 @@ impl OpenDocument {
         let (document, companions) = (&self.document, &self.companions);
         let checked = Checked { document, others: self.others(), companions, folder: Some(&self.folder) };
         let mut diagnostics: Vec<Diagnostic> = self.companions.diagnostics().cloned().collect();
+        diagnostics.extend(self.document.put_right.iter().cloned());
         diagnostics.extend(self.chapter_problems());
         diagnostics.extend(self.view.said().iter().cloned());
         diagnostics.extend(check(&checked));

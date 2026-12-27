@@ -64,6 +64,7 @@ mod figure;
 mod files;
 mod header;
 mod heading;
+mod limits;
 mod lists;
 mod scan;
 mod syntax;
@@ -235,6 +236,8 @@ pub fn read_among(
     let read = header::read(header, &names)?;
     document.meta = read.meta;
     document.layout = read.layout;
+    document.put_right = limits::layout(read.refused);
+    limits::blocks(&mut document);
     document.proposals = read.proposals;
     for comment in read.comments {
         // Putting a comment cannot fail.

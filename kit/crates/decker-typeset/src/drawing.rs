@@ -75,7 +75,8 @@ pub fn typeset_drawing(
     if done.compiled.page_count() == 0 {
         return Err(String::from("the drawing has no slide"));
     }
-    let problems = done.diagnostics(&presentation).into_iter().map(|said| said.message).collect();
+    let said = presentation.put_right.iter().cloned().chain(done.diagnostics(&presentation));
+    let problems = said.map(|said| said.message).collect();
     Ok(DrawingTypeset { compiled: done.compiled, problems })
 }
 

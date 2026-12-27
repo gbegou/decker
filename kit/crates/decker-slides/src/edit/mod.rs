@@ -114,6 +114,7 @@ pub use draft::Draft;
 pub use fields::Field;
 pub use find::SlideSpan;
 pub use group::{group, ungroup};
+pub(crate) use insert::usual_place;
 pub use insert::NewElement;
 pub use paragraphs::ParagraphChange;
 pub use patch::{FieldChange, Fielded};

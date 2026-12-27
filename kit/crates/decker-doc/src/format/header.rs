@@ -33,7 +33,7 @@
 //! The layout is written as what differs from its base (see
 //! [`decker_layout::Layout::to_table`]), and not at all when it is the usual one.
 
-use decker_layout::Layout;
+use decker_layout::{Layout, Refused};
 use decker_text::markdown::{self, Names};
 use serde::{Deserialize, Serialize};
 
@@ -284,6 +284,8 @@ pub(super) struct Read {
     pub meta: Metadata,
     /// The layout, with what the header leaves out taken from its base.
     pub layout: Layout,
+    /// What the header said of the layout and could not be used.
+    pub refused: Vec<Refused>,
     /// The comments; where each one points is in the text that follows the header.
     pub comments: Vec<Comment>,
     /// The changes proposed for the layout.
@@ -316,9 +318,9 @@ pub(super) fn read(source: &str, names: &Names) -> Result<Read, FormatError> {
         file: header.file.into(),
         pictures: header.pictures.into_iter().map(|entry| entry.read(names)).collect(),
     };
-    let layout = Layout::from_table(&header.layout)?;
+    let (layout, refused) = Layout::from_table_checked(&header.layout)?;
     let comments = header.comments.into_iter().map(comment).collect();
-    Ok(Read { meta, layout, comments, proposals: header.proposals })
+    Ok(Read { meta, layout, refused, comments, proposals: header.proposals })
 }
 
 /// A comment from what is written.

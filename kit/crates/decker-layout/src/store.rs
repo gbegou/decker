@@ -18,6 +18,7 @@
 use toml::{Table, Value};
 
 use crate::bases::base;
+use crate::limits::Refused;
 use crate::model::Layout;
 
 /// Why a layout could not be read or written.
@@ -77,11 +78,24 @@ impl Layout {
     /// [`LayoutError::UnknownBase`] if decker does not have the base;
     /// [`LayoutError::Invalid`] if an option is misspelled or cannot be read.
     pub fn from_table(saved: &Table) -> Result<Layout, LayoutError> {
+        Layout::from_table_checked(saved).map(|(layout, _)| layout)
+    }
+
+    /// As [`Layout::from_table`], with the values that cannot be used, such as a page 0 points
+    /// wide: those of the base are in their place (see `limits.rs`).
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Layout::from_table`].
+    pub fn from_table_checked(saved: &Table) -> Result<(Layout, Vec<Refused>), LayoutError> {
         // Read alone, the table gives the name of the base (and the default options).
         let named: Layout = saved.clone().try_into()?;
-        let mut whole = Table::try_from(named.known_base()?)?;
+        let base = named.known_base()?;
+        let mut whole = Table::try_from(base)?;
         overlay(&mut whole, saved);
-        Ok(whole.try_into()?)
+        let mut layout: Layout = whole.try_into()?;
+        let refused = layout.keep_within_limits(base);
+        Ok((layout, refused))
     }
 
     /// The base this layout names.

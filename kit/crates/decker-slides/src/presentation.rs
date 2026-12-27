@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use decker_doc::Metadata;
+use decker_doc::{Diagnostic, Metadata};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -130,13 +130,17 @@ pub struct Presentation {
     /// The comments, and the changes that wait for a decision (see `review.rs`).
     #[serde(default)]
     pub review: Review,
+    /// What was written in the file and could not be used, such as slides 0 points wide, with what
+    /// is used instead: for the person to see. Empty for a presentation that was not just read.
+    #[serde(skip)]
+    pub put_right: Vec<Diagnostic>,
     /// The last id given to a slide or an element. It travels with the rest, so that a
     /// presentation sent and received back still gives ids nothing has.
     next_id: u64,
 }
 
 impl PartialEq for Presentation {
-    /// Compares what the presentations hold; `next_id` is left out.
+    /// Compares what the presentations hold; `next_id` and `put_right` are left out.
     fn eq(&self, other: &Presentation) -> bool {
         self.meta == other.meta
             && self.settings == other.settings

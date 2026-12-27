@@ -113,6 +113,7 @@ impl OpenDocument {
     fn turn_into(&mut self, wanted: &decker_doc::Document) -> Result<Option<Done>, SourceError> {
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let change = Editor::new(&mut self.document, stamp).rewrite(wanted)?;
+        self.document.put_right.clone_from(&wanted.put_right);
         if change.undo.operations.is_empty() {
             return Ok(None);
         }

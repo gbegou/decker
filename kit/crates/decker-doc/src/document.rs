@@ -14,6 +14,7 @@ use decker_text::Text;
 
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
 use crate::comment::Comment;
+use crate::diagnostic::Diagnostic;
 use crate::layout_proposal::LayoutProposal;
 use crate::meta::Metadata;
 
@@ -57,12 +58,15 @@ pub struct Document {
     pub comments: Vec<Comment>,
     /// The changes of the layout that wait for a decision, oldest first.
     pub proposals: Vec<LayoutProposal>,
+    /// What was written in the file and could not be used, such as a page 0 points wide, with what
+    /// is used instead: for the person to see. Empty for a document that was not just read.
+    pub put_right: Vec<Diagnostic>,
     /// The last id given to a block or a comment.
     next_id: u64,
 }
 
 impl PartialEq for Document {
-    /// Compares what the documents hold.
+    /// Compares what the documents hold, not what was said of the file they were read from.
     ///
     /// `PartialEq` is written by hand here, where `#[derive(PartialEq)]` would compare
     /// every field, `next_id` included.
@@ -84,6 +88,11 @@ impl Document {
     /// The blocks, in reading order.
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
+    }
+
+    /// The blocks, for the reader to put right what a person wrote (`format/limits.rs`).
+    pub(crate) fn blocks_mut(&mut self) -> &mut [Block] {
+        &mut self.blocks
     }
 
     /// The block whose page is numbered 1, when the layout numbers the pages before it i, ii, iii: the first
@@ -108,6 +117,7 @@ impl Document {
             blocks: blocks.to_vec(),
             comments: Vec::new(),
             proposals: Vec::new(),
+            put_right: Vec::new(),
             next_id: self.next_id,
         }
     }
