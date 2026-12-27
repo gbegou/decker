@@ -1,96 +1,98 @@
 # Exporting
 
-All in the File menu.
+You'll find every export in the File menu.
 
 ![The File menu](../images/write-export.png)
 
-| Export | What you get | For |
+| Export | What you get | Good for |
 |---|---|---|
 | **PDF** | the pages as you see them | reading, printing |
-| **LaTeX** | a folder with `main.tex`, the bibliography, the pictures, the notations | a journal, a co-author who uses LaTeX |
-| **Word file** | a `.docx` with tracked changes and comments as Word's own | co-authors who use Word |
-| **pandoc Markdown** | a folder with `main.md`, the bibliography, the pictures | [pandoc](https://pandoc.org), for a web page or an EPUB |
-| **Typst project** | a folder that Typst alone can typeset, with the same pages | Typst's web app, a co-author who uses Typst |
+| **LaTeX** | a folder with `main.tex`, the bibliography, the pictures and the notations | journals, co-authors who use LaTeX |
+| **Word file** | a `.docx`, with tracked changes and comments as Word's own | co-authors who use Word |
+| **pandoc Markdown** | a folder with `main.md`, the bibliography and the pictures | making a web page or an EPUB with [pandoc](https://pandoc.org) |
+| **Typst project** | a folder that Typst can typeset without decker, with the same pages | Typst's web app, co-authors who use Typst |
 
-After an export a line under the toolbar says where the file is, and lists what could not be written as it
-was.
+After each export, a line under the toolbar tells you where the file is and lists anything decker couldn't carry over
+exactly.
 
-A thesis with its [chapters in files](chapters.md) is exported to LaTeX and Typst with a file for each chapter too, in
-`chapters/`. From the window of one chapter, the LaTeX folder typesets that chapter only, until you remove the line
-`\includeonly` of `main.tex`. When the Typst pages would not be the same in several files, decker writes one, and says so.
+If your thesis has its [chapters in files](chapters.md), the LaTeX and Typst exports have a `chapters/` folder with one
+file per chapter too. If you export to LaTeX from a single chapter's window, only that chapter is typeset; delete the
+`\includeonly` line in `main.tex` to get them all. When splitting a Typst export would change the pages, decker writes
+a single file and tells you.
 
 ## PDF options
 
-**Export as PDF…** first asks how. Left as it is, it writes a plain PDF of all the pages.
+**Export as PDF…** opens a box with these options. If you leave it as it is, you get an ordinary PDF with every
+page.
 
-![The options of a PDF](../images/write-pdf.png)
+![PDF options](../images/write-pdf.png)
 
 | Option | What it does | When to change it |
 |---|---|---|
-| **Pages** | Writes some of the pages: `1-3, 7`. Empty means all. | to send one chapter or one page |
-| **PDF standard** | *PDF/A-2b* is for keeping: the file needs a date, and no picture may itself be a PDF. *PDF/UA* is for readers who use a screen reader: it needs a title, a description of every picture, and headings that skip no level; formulas are [described for you](formulas.md#formulas-for-a-screen-reader). | an archive, a university or a funder asks for it |
-| **Accessibility tags** | Let screen readers follow the text, and keep the order of words when copying. | leave them on, unless the file must be small |
-| **Anonymous file** | Writes no title, author, subject, keywords or date, and removes the camera data of the pictures. | a blind review |
-| **Hide authors** | Leaves the authors, their institutions and addresses out of the title block and the headers. | a blind review |
-| **Title, Authors, Subject, Keywords, Date** | What PDF viewers show under Properties. They follow the title block; empty a field to write nothing. | the file should say something else than its first page |
+| **Pages** | Exports only some pages: `1-3, 7`. Leave it empty for all of them. | You want to send one chapter or one page. |
+| **PDF standard** | *PDF/A-2b* is for archiving. It needs a date, and none of your pictures can be PDFs. *PDF/UA* is for people who use a screen reader. It needs a title, alt text for every picture, and headings that don't skip a level; decker [describes the formulas for you](formulas.md#formulas-for-a-screen-reader). | An archive, a university or a funder asks for it. |
+| **Accessibility tags** | Let screen readers follow the text, and keep words in order when someone copies from the PDF. | Leave them on, unless you need a very small file. |
+| **Anonymous file** | Leaves the title, author, subject, keywords and date out of the file's properties, and removes the camera data from pictures. | The paper goes to a blind review. |
+| **Hide authors** | Leaves the authors, their institutions and their addresses out of the title block and the headers. | The paper goes to a blind review. |
+| **Title, Authors, Subject, Keywords, Date** | What PDF viewers show under Properties. decker fills them in from the title block; clear a field to leave it out. | You want the file to say something different from its first page. |
 
-The fonts are always in the file, the pictures keep their full quality, and links and bookmarks are
-always there.
+Fonts are always included, pictures keep their full quality, and links and bookmarks are always there.
 
-What a standard finds missing is listed as you choose: click a line to go to its place. You can export all
-the same, but decker may refuse, or the file may not conform.
+If you choose a standard, decker lists what's missing. Click a line to go and fix it. You can export
+anyway, but decker may refuse, or the file may not meet the standard.
 
 ![What PDF/UA finds missing](../images/write-pdf-standard.png)
 
-The document keeps these choices, except the pages and the tags. Undo takes them back.
+decker saves these choices with the document, except the pages and the tags. You can undo them.
 
 ### For a blind review
 
 1. Check **Anonymous file** and **Hide authors**.
-2. Read the PDF once: the acknowledgments, "in our earlier work", the names in the text and in the file's own name
-   are yours to change.
+2. Read the PDF once. decker can't spot your name in the text, the acknowledgments, phrases like "in our earlier
+   work", or the file name, so change those yourself.
 
-The credit of a picture that names one of the authors goes with **Hide authors**; the credits of other people stay.
+With **Hide authors** on, picture credits that name one of the authors disappear too. Other people's credits stay.
 
-The two choices also hold for Word, LaTeX, Markdown and Typst: the document keeps them. There, **Anonymous file**
-also signs the comments and the tracked changes "Author", without a date, and cleans the pictures and the bibliography
-that are copied. decker says so after the export, and names a file it could not clean.
+Because the document keeps both choices, they also apply when you export to Word, LaTeX, Markdown or Typst. There,
+**Anonymous file** signs comments and tracked changes "Author", without a date, and cleans the pictures and
+bibliography that go with the export. decker confirms this after the export and names any file it couldn't clean.
 
-A file for a blind review can be PDF/A (its date is then 1 January 2000), but not PDF/UA, which needs a title.
+An anonymous file can be PDF/A (its date is then 1 January 2000), but not PDF/UA, because that needs a title.
 
 ## Typst projects
 
-`main.typ` is made to be read and changed: `See @eq:energy`, `*bold*`, one setting to a line. `decker.typ`, beside
+`main.typ` is easy to read and edit: `See @eq:energy`, `*bold*`, one setting per line. `decker.typ`, next to
 it, holds the layout.
 
-Letters of other scripts (Japanese, Arabic, an emoji) are printed with a font of your computer. `main.typ` names that
-font for these letters, and the export says so: the pages are the same where the font is installed.
+decker prints Japanese, Arabic, emoji and other scripts it has no font for with a font from your computer.
+`main.typ` names that font, and the export tells you so. Install it on any other computer where you want the same
+pages.
 
-decker can [import](import.md) the project again. The text, the labels, the figures and the tables come back. The
-layout, the comments and who made which change do not: choose the layout again.
+You can [import](import.md) the project back into decker. The text, labels, figures and tables come back. The layout and
+the comments don't, nor does the record of who changed what, so you'll have to choose the layout again.
 
 ## Sending to a journal
 
 1. Choose the journal's [layout](layout.md).
-2. **View, Problems**: nothing should be left there.
-3. **Export as LaTeX…** and send the folder, zipped.
+2. Open **View, Problems** and fix anything still listed.
+3. Choose **Export as LaTeX…**, zip the folder and send it.
 
-When the document needs more than pdfLaTeX and BibTeX (an index, a nomenclature, another program), the folder
-has a `README.txt` that says how to make the PDF, and a `latexmkrc` that says the same to `latexmk` and
-Overleaf.
+If your document needs more than pdfLaTeX and BibTeX, for example because it has an index or a list of symbols, the
+folder also contains a `README.txt` that explains how to make the PDF. A `latexmkrc` file gives `latexmk` and Overleaf
+the same instructions.
 
-- **Other scripts.** Japanese, Chinese, Arabic, Cyrillic or emoji stop pdfLaTeX. The folder is then written for
-  LuaLaTeX, and the export says which characters asked for it. Many journals take pdfLaTeX only: remove those
-  characters if you can.
-- **The bibliography.** Entries from Zotero or JabRef are rewritten for BibTeX (`journaltitle` becomes `journal`,
-  `date` becomes `year`). Your own file does not change.
-- **SVG pictures** are converted to PDF. In a Word file or a PowerPoint deck, an SVG goes with a PNG of it, for
-  programs that do not draw SVG.
-- **Comments and tracked changes** stay in your document: a journal or arXiv shows the source to others. The export says
-  so, and writes the changes as if you had accepted them all.
-- **Long tables** go on the next page in one column (`longtable`). LaTeX cannot do that in two columns: the export says
-  so, and you may have to make two tables.
+- **Other scripts.** pdfLaTeX stops at Japanese, Chinese, Arabic, Cyrillic or emoji. If you have any, decker writes the
+  folder for LuaLaTeX instead and tells you which characters are the reason. Many journals only accept pdfLaTeX, so take
+  those characters out if you can.
+- **The bibliography.** decker rewrites Zotero and JabRef entries for BibTeX (`journaltitle` becomes `journal`,
+  `date` becomes `year`). Your own file doesn't change.
+- **SVG pictures** become PDFs. In Word and PowerPoint exports, each SVG comes with a PNG copy for programs that can't
+  show SVG.
+- **Comments and tracked changes** aren't exported, because journals and arXiv may show your source to others. The text
+  is exported as if you'd accepted every change, and decker tells you so.
+- **Long tables** continue on the next page in a one-column layout (`longtable`). LaTeX can't do that in two columns:
+  decker warns you, and you may have to split the table.
 
-decker does not come with the journals' classes: to typeset the folder yourself, you need a LaTeX
-installation that has the class. Formulas are translated from Typst's math. Read the result once before you
-send it.
+If you want to typeset the folder yourself, you need a LaTeX installation with the journal's class, because decker
+doesn't come with it. decker translates your formulas from Typst's math syntax, so read through the result
+before you send it.

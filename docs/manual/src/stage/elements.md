@@ -2,90 +2,108 @@
 
 ![The Insert menu](../images/stage-insert.png)
 
-What you insert comes in selected, where the slide has room: in an empty placeholder that suits it, or beside what is
-there. On a full slide it lands on top; drag it where you want it.
+Whatever you insert goes into a suitable empty placeholder, or into free space next to what's already there. On a full
+slide it lands on top. It's already selected, so you can drag it right away.
 
 | | |
 |---|---|
-| **Text box** | Double-click to write in it. |
-| **Picture…** | Copied into the presentation. PNG, JPEG, SVG or PDF. |
-| **Video…** | MP4, WebM or an animated GIF. The panel says when it plays, whether it starts again, with or without sound. Give it a **poster frame** for the handout. |
-| **Table** | Type at once: the cursor is in the first cell, and **Tab** goes to the next. The panel adds rows and columns. |
-| **Formula** | Write it in the panel, in [Typst's math](../write/formulas.md). |
-| **Shapes** | Rectangle, ellipse, line, arrow, star… Type to write in the shape you just drew, or double-click it later. An arrow or an open path has its **Arrowheads** in the panel. |
-| **Freehand** | Draw with the button held. |
-| **Curve** | Click the points. **Arrange, Edit points** changes them. |
-| **Chart** | Columns whose numbers are in a table in the panel: see below. |
-| **Typst drawing**, **Plot** | A drawing made by code: see below. |
-| **Code listing** | With colors. |
-| **Outline**, **Bibliography** | Follow your sections and your citations. |
-| **Picture credits** | The list of whose [pictures](#captions-and-credits) are on which slides. |
-| **Slide number**, **Date**, **Footer** | Usually better in a [theme](layouts.md), once for all the slides. |
+| **Text box** | Double-click it to type. |
+| **Picture…** | PNG, JPEG, SVG or PDF. decker copies the file into the presentation. |
+| **Video…** | MP4, WebM or an animated GIF. In the panel, choose when it plays, whether it repeats, and whether it has sound. Give it a **poster frame** for the handout. |
+| **Table** | Start typing in the first cell. **Tab** goes to the next one, and you add rows and columns in the panel. |
+| **Formula** | Type it in the panel, in [Typst's math](../write/formulas.md). |
+| **Shapes** | Rectangle, ellipse, line, arrow, star… Type to put text in the shape you've just drawn, or double-click it later. For arrows and open paths, choose the **Arrowheads** in the panel. |
+| **Freehand** | Hold the mouse button and draw. |
+| **Curve** | Click to place the points. To change them later, choose **Arrange, Edit points**. |
+| **Chart** | A column chart. You type its numbers [in the panel](#charts). |
+| **Typst drawing**, **Plot** | A drawing made with code. See [Plots](#plots). |
+| **Code listing** | Your code, colored for its language. |
+| **Outline**, **Bibliography** | Your sections, or the entries you cite. decker keeps them up to date. |
+| **Picture credits** | Who made each [picture](#captions-and-credits), and which slides it's on. |
+| **Slide number**, **Date**, **Footer** | You'll usually want these in a [theme](layouts.md), once for all your slides. |
 
-## The panel of an element
+## Changing an element
 
-A click selects an element. The panel shows its place and size in points (a slide is 960 by 540), its
-colors, and what is special to its kind. The first colors offered are
-[those of the theme](layouts.md#the-colors-of-the-theme). **Transparency** goes from 0 to 100 %: at 100 % the color is not seen. Pictures have it too.
-
-Tick **Gradient** to go from this color to a second one. **Linear** goes in the direction of the **Angle**: 0 goes to the right, 90
-down. **Radial** goes in circles from its **Center**. **Add color** puts another color in between, up to six; the number beside each
-is its **Position** on the way. Backgrounds have gradients too.
-
-The rows of a table share its height. A row whose text needs more is higher, and the others share the rest.
+Click an element to see its panel. There you'll find its position and size in points (a slide is 960 by 540), its colors,
+and settings for that type of element.
 
 ![A shape and its panel](../images/stage-element.png)
 
-On a dark slide, a picture has a white background, so that the black axes of a plot can be read. To remove it, for a photo
-cut out or a figure made for a dark page, uncheck **White background** in the panel of the picture.
+### Colors and gradients
 
-![The check box White background](../images/stage-plate.png)
+The colors offered first are [your theme's](layouts.md#the-colors-of-the-theme). **Transparency** goes up to 100 %,
+where the color disappears altogether. Pictures have it too.
+
+For a gradient, check **Gradient** and choose a second color:
+
+- A **Linear** gradient follows the **Angle**: 0 runs to the right, 90 runs down.
+- A **Radial** gradient spreads out from its **Center**.
+
+**Add color** adds a color in between, up to six in all. The **Position** next to each color says how far along it
+comes. Slide backgrounds can have gradients as well.
+
+### Pictures on a dark slide
+
+On a dark slide, decker puts a white background behind each picture, so that you can still read a plot's black axes. If
+your picture is a cut-out photo or was made for a dark page, uncheck **White background** in its panel.
+
+![The White background check box](../images/stage-plate.png)
+
+### Row heights in tables
+
+A table's rows are equally high, unless you set a **Row height** yourself. If one has more text than fits, it grows and
+the others share what's left.
 
 ## Captions and credits
 
-A picture has a caption and a credit of its own, whether you show them or not. They are in its panel: **Picture caption**, **Credit**,
-**License**, **Link**. They come back wherever you use the same picture, and go along when you [reuse a slide](reuse.md).
+You can store a caption and a credit with each picture, under **Picture caption**, **Credit**, **License** and **Link** in
+its panel. They come back wherever you use the same picture, and they follow it when you [reuse a slide](reuse.md).
 
-- **Show caption** prints the caption under the picture. What you then write on the slide is for this slide alone.
-- **Show credit** prints the credit, and **Credit position** says where: under the picture, in the corner of the slide or in
-  its footer.
-- **Fill from file** appears when the file of the picture says who made it. decker reads it on your computer and sends
-  nothing.
+- **Show caption** prints the caption under the picture. If you then edit it on the slide, only this slide
+  changes.
+- **Show credit** prints the credit. Under **Credit position**, choose where it goes: under the picture, in a slide corner or in the
+  footer.
+- Many photo files already say who took them. If yours does, you'll see **Fill from file**, which copies that into the
+  fields. decker reads it on your computer and sends nothing.
 
-**Slide, New credits slide** adds a slide with all the credits and the slides they are for, those you did not show
-too. It follows your changes.
+To credit everyone in one place, choose **Slide, New credits slide**. It lists all the credits with their slide numbers,
+including any you don't show next to the picture, and keeps itself up to date.
 
-The **alt text** is something else: it describes the picture to people who cannot see it.
+Don't use the caption to describe the picture for people who can't see it. That's what the **alt text** is for.
 
 ## Charts
 
-**Insert, Chart** makes a column chart. Its numbers are in the panel, under **Chart data**: a row for each category, a
-column for each series. The chart follows what you type.
+**Insert, Chart** makes a column chart. Type your numbers in the panel under **Chart data**, with one row per category and one
+column per series. The chart changes as you type.
 
-![A chart and the table of its numbers](../images/stage-chart.png)
+![A chart and its table](../images/stage-chart.png)
 
-- **Tab** goes to the next cell of the row, then to the buttons. **Enter** goes down, to where you began the row. The
-  arrows go from cell to cell. In a cell, **Ctrl+Z** takes back the last change.
-- **Add row** and **Add series** add after the cell the cursor was in. **Delete row** and **Delete series** take that one out.
-- **Series color** is for the series of that cell. A color of the theme follows the theme.
-- An empty cell is a missing value.
+- **Tab** goes to the next cell in the row, then to the buttons. **Enter** goes down a row, back to the column you started
+  in. The arrow keys move between cells, and **Ctrl+Z** undoes the last change.
+- **Add row** and **Add series** add one after the current cell. **Delete row** and **Delete series** remove the one
+  you're in.
+- **Series color** sets the color for the current cell's series. If you pick a theme color, it changes with the
+  theme.
+- Leave a cell empty if you have no value for it.
 
-You can paste cells copied from a spreadsheet: the table grows if it must. Copy the names too, those above and those on
-the left, and paste in the first cell: your table then replaces all there was. Numbers may be written `1,234.5` or `1 234,5`.
+It's often quicker to paste from a spreadsheet; the table grows if it needs to. To replace everything, copy the cells
+together with their row and column names, and paste them in the first cell. You can write numbers as `1,234.5` or
+`1 234,5`.
 
-The charts of an [imported presentation](reuse.md) have the same table: columns, bars, lines, areas, points (across and
-up, in two columns), pies and radars. In a pie, each row is a slice, with its color.
+decker can also show bar, line, area, scatter, pie and radar charts, if you [import them from PowerPoint](reuse.md). You
+edit them in the same table. A scatter chart has two columns, across and up. In a pie chart, each row is a slice with its
+own color.
 
 ## Plots
 
-**Insert, Plot** makes a plot of two functions, written with the package cetz-plot. Change the code in the panel:
-the plot follows.
+**Insert, Plot** makes a plot of two functions with the cetz-plot package. Edit the code in the panel and the plot
+follows.
 
 ![A plot and its code](../images/stage-plot.png)
 
-The first one takes a few seconds. The axes have the color of the text of the slide, so they show on a dark background
-too. In the code, `theme.accent`, `theme.text`, `theme.quiet` and `theme.color1` to `theme.color5` are the colors of the
-theme.
+The first plot takes a few seconds. Its axes take the slide's text color, so you can read them on a dark background too.
+To use your theme's colors in the code, write `theme.accent`, `theme.text`, `theme.quiet`, or `theme.color1` to
+`theme.color5`.
 
-For your data, a [chart](#charts) will often do, or a picture made by your usual program. [Python](../python.md#figures) can make
-figures that match the fonts of your document.
+To show your own data, a [chart](#charts) or a picture from your usual program is often enough. With
+[Python](../python.md#figures), you can also make figures that match your document's fonts.

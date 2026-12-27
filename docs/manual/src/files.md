@@ -101,7 +101,8 @@ $$ T_0 = 2 pi sqrt(ell / g) $$ {#eq:small}
 as @eq:small says, and as others measured [@nelson1986].
 ```
 
-Formulas use Typst's math syntax; [Formulas](write/formulas.md) shows how to write them.
+[Writing in the source](source.md) shows how to write everything else: footnotes, figures, tables, lists and the
+`notations.toml` file.
 
 ## Your settings
 

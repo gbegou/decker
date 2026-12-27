@@ -53,5 +53,6 @@
 - [The command line](command-line.md)
 - [Working with an AI assistant](assistant.md)
 - [Files and formats](files.md)
+- [Writing in the source](source.md)
 - [Commands and keys](keys.md)
 - [When something goes wrong](trouble.md)
