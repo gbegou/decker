@@ -22,6 +22,7 @@ mod notation_prefixes;
 mod packages_refuse;
 mod print;
 mod readable;
+mod room;
 mod samples;
 mod slides;
 mod spoken;

@@ -6,6 +6,8 @@
 
 use decker_science::notations::NotationSet;
 
+use crate::math::latex::of_language;
+
 /// A formula written as LaTeX math.
 pub(super) struct Formula {
     /// The source, without delimiters.
@@ -18,19 +20,19 @@ pub(super) struct Formula {
     pub packages: Vec<&'static str>,
 }
 
-/// Writes a formula as LaTeX math. The names of `notations` become the commands that
+/// Writes a formula of a text in `language` as LaTeX math. The names of `notations` become the commands that
 /// `notations.tex` defines.
 ///
 /// # Errors
 ///
 /// A sentence saying what LaTeX cannot be told, or which name is unknown.
-pub(super) fn formula(source: &str, notations: Option<&NotationSet>) -> Result<Formula, String> {
+pub(super) fn formula(source: &str, language: &str, notations: Option<&NotationSet>) -> Result<Formula, String> {
     // How many arguments a notation takes; `None` for a name that is not a notation.
     let arguments = |name: &str| {
         let found = notations?.notations.iter().find(|notation| notation.name == name)?;
         Some(usize::from(found.arguments))
     };
-    match crate::math::latex::convert(source, &arguments) {
+    match crate::math::latex::convert(&of_language(source, language), &arguments) {
         Ok(done) => {
             let inside = match (done.aligned, done.multiline) {
                 (true, _) => Some("aligned"),

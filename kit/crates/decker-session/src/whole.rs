@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use decker_doc::{Diagnostic, Document, Place};
-use decker_typeset::{typeset_showing, Engine, Files, Ground, Options, Typeset};
+use decker_typeset::{too_wide, typeset_showing, Engine, Files, Ground, Options, Typeset};
 
 use crate::letters::{letters_said, place_in};
 use crate::view::{file_problem, looked, missing_font_diagnostics, Told};
@@ -159,7 +159,10 @@ impl Job {
         said.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, &files, &document)));
         let apart = engine.letters_apart(&done.compiled);
         said.extend(letters_said(&apart, |apart| place_in(&document, apart)));
-        Whole { number, state, laid: Some(laid(done, document, &before)), said, is_to_wait, is_early }
+        let laid = laid(done, document, &before);
+        let ground = &laid.ground;
+        said.extend(too_wide(ground.document(), &ground.typeset().compiled, ground.geometry()));
+        Whole { number, state, laid: Some(laid), said, is_to_wait, is_early }
     }
 }
 

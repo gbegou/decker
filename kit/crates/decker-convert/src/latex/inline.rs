@@ -6,6 +6,7 @@
 
 use decker_doc::{BlockId, BlockKind, Diagnostic, Place};
 use decker_science::notations::flat_name;
+use decker_text::language::is_french;
 use decker_text::{
     Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, CitationItem, InlineKind, Reference,
     ReferenceForm, Script, Text,
@@ -34,7 +35,10 @@ impl Writer<'_> {
             match &inline.kind {
                 InlineKind::Run(run) => out.push_str(&self.run(&run.text, &run.style, block)),
                 InlineKind::Math(math) => {
-                    let written = self.inline_math(&math.source, block);
+                    let written = {
+                        let here = language.map_or_else(|| self.language.clone(), String::from);
+                        self.inline_math(&math.source, &here, block)
+                    };
                     out.push_str(&self.atom_in(language, written, block));
                 }
                 InlineKind::Note(note) => {
@@ -77,7 +81,10 @@ impl Writer<'_> {
     /// Words with their style: the commands go around the escaped words, the innermost
     /// first.
     fn run(&mut self, text: &str, style: &CharStyle, block: BlockId) -> String {
-        let mut out = escape(text);
+        let french = is_french(style.language.as_deref().unwrap_or(&self.language)) && !style.code;
+        // `babel` sees to the spaces before `;`, `:`, `!` and `?`, and leaves those of « » as they are.
+        let mut out =
+            if french { escape(&text.replace("« ", "«\u{a0}").replace(" »", "\u{a0}»")) } else { escape(text) };
         // The language is innermost: it names the words, the commands only dress them.
         if let Some(tag) = style.language.as_deref().filter(|_| !style.code) {
             out = self.foreign(tag, out, block);
@@ -115,8 +122,8 @@ impl Writer<'_> {
 
     /// A formula in a line. One that LaTeX cannot be told is written as its source, in
     /// the letters of code, and reported.
-    fn inline_math(&mut self, source: &str, block: BlockId) -> String {
-        match formula(source, self.notations) {
+    fn inline_math(&mut self, source: &str, language: &str, block: BlockId) -> String {
+        match formula(source, language, self.notations) {
             Ok(written) => {
                 self.packages.extend(written.packages);
                 format!("${}$", written.latex)

@@ -14,7 +14,7 @@ use decker_typeset::{DEFINITIONS_FILE, TEMPLATE_FILE};
 
 use super::calls::is_block_call;
 use super::inline::is_inline;
-use super::{arguments_of, callee, is_space, source_of, string, Importer};
+use super::{arguments_of, callee, formula_of, is_space, source_of, string, Importer};
 
 impl Importer<'_> {
     /// Reads markup as blocks. The elements of a text follow each other up to an empty
@@ -98,7 +98,7 @@ impl Importer<'_> {
                 self.push(BlockKind::Paragraph(Paragraph { text }));
             }
             ast::Expr::Equation(equation) => {
-                let source = source_of(equation.body().to_untyped()).trim().to_string();
+                let source = formula_of(equation);
                 self.push(BlockKind::Equation(Equation {
                     source,
                     numbered: self.numbered_equations,

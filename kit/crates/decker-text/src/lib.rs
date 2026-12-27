@@ -15,6 +15,7 @@
 
 mod blend;
 mod inline;
+pub mod language;
 pub mod markdown;
 mod marks;
 pub mod nesting;

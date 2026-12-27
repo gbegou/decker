@@ -16,7 +16,7 @@ use decker_text::{Change, Revision, Text};
 
 use super::blocks::strings;
 use super::calls::aligns;
-use super::{arguments, arguments_of, callee, named, share, source_of, string, Importer};
+use super::{arguments, arguments_of, callee, formula_of, named, share, source_of, string, Importer};
 
 /// The functions of decker's template that make a part of a text.
 const INLINE: [&str; 12] = [
@@ -112,7 +112,7 @@ impl Importer<'_> {
             }),
             "decker.equation" => match last {
                 Some(ast::Expr::Equation(equation)) => {
-                    let source = source_of(equation.body().to_untyped()).trim().to_string();
+                    let source = formula_of(equation);
                     Some(BlockKind::Equation(Equation {
                         source,
                         numbered: named(&args, "numbered").is_none_or(|numbered| is_true(Some(numbered))),

@@ -418,7 +418,7 @@ pub(crate) fn formula_at(source: &str, placed: &[Placed], at: usize) -> Option<S
     // The innermost: a formula of a note is inside the atom of the note.
     let atom = holding.min_by_key(|one| one.source.len())?;
     let formula = source.get(atom.source.clone())?.strip_prefix('$')?.strip_suffix('$')?;
-    Some(formula.trim().to_string())
+    Some(crate::write::formula_as_typed(formula.trim()))
 }
 
 /// The block whose source holds a place of the source: the innermost one, when a block

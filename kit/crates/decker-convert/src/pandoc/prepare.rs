@@ -293,7 +293,8 @@ impl<'a> Preparer<'a> {
     /// A sentence saying what TeX cannot be told, or which name is unknown.
     fn formula(&mut self, source: &str, language: Option<&str>) -> Result<crate::math::latex::Converted, String> {
         let arguments = |name: &str| crate::notation_latex::arguments_in(self.notations, name);
-        let mut converted = crate::math::latex::convert(source, &arguments).map_err(|error| error.to_string())?;
+        let source = crate::math::latex::of_language(source, language.unwrap_or(self.language));
+        let mut converted = crate::math::latex::convert(&source, &arguments).map_err(|error| error.to_string())?;
         if let Some(set) = self.notations {
             let (here, document) = (set.language_at(language, self.language), set.language_at(None, self.language));
             converted.latex = crate::notation_latex::in_language(set, &converted.latex, here, document);

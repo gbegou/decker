@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use decker_science::notations::NotationSet;
 use decker_text::{Acronym, AcronymForm, Change, CharStyle, Color, InlineKind, Script, Text};
 
-use crate::math::latex::{convert, to_latex};
+use crate::math::latex::{convert, of_language, to_latex};
 
 /// What a fragment is written with, and what it gathers as it goes.
 #[derive(Debug, Default)]
@@ -84,14 +84,16 @@ impl Fragment<'_> {
     /// formula's passage.
     pub(super) fn math(&self, source: &str, displayed: bool, own: Option<&str>) -> String {
         // A formula LaTeX cannot say is written in Typst, which a reader can still follow.
+        let here = own.or(self.block.as_deref()).unwrap_or(&self.language);
+        let asked = of_language(source, here);
         let written = match (self.notations, self.language_at(own)) {
             (Some(set), Some(here)) => {
                 let arguments = |name: &str| crate::notation_latex::arguments_in(Some(set), name);
-                convert(source, &arguments)
+                convert(&asked, &arguments)
                     .map(|converted| crate::notation_latex::written_out(set, &converted.latex, here))
                     .unwrap_or_else(|_| source.to_string())
             }
-            _ => to_latex(source).unwrap_or_else(|_| source.to_string()),
+            _ => to_latex(&asked).unwrap_or_else(|_| source.to_string()),
         };
         let fence = if displayed { "$$" } else { "$" };
         format!("<span class=\"math\" data-typst=\"{}\">{fence}{}{fence}</span>", escape(source), escape(&written))

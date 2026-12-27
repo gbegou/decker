@@ -7,6 +7,9 @@ spell checking and the words it adds itself, such as "Figure" and "Contents".
 
 The status bar always shows the language at the cursor.
 
+In French, just type ordinary spaces around punctuation. decker prints thin ones before `;`, `!` and `?` and inside
+« », and a full one before `:`. A line never breaks at any of them.
+
 ## A passage in another language
 
 Select the passage and click the language in the status bar, or choose **Format, Selection language…**. For a whole

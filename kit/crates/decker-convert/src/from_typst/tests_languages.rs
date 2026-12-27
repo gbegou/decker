@@ -50,19 +50,35 @@ fn text_around_blocks_is_a_block_language() {
     assert!(!text.contains("Last.\n:::"), "{text}");
 }
 
-/// What the Typst export writes is read back with the same languages: the document's with its
-/// region, a passage, and a block (as the language of its words, or of each block it holds).
-#[test]
-fn the_exported_project_is_read_back() {
+/// A document exported as a Typst project, then read back.
+fn there_and_back(source: &str) -> (String, String) {
     let place = tempfile::tempdir().expect("a folder");
     let to = place.path().join("exported");
-    let source = "+++\nlanguage = \"en-GB\"\n+++\n\nAs [la pensée]{lang=\"fr-CA\"} said.\n\n\
-                  ::: {lang=\"fr\"}\nNous étudions.\n:::\n\n## Résumé {.unnumbered lang=\"fr\"}\n";
     let document = decker_doc::format::read(source, &BTreeSet::new()).expect("a document");
     let files = Files::folder(place.path());
     crate::typst_project::export(&Engine::new(), &document, &files, &Options::default(), &to).expect("exported");
     let main = std::fs::read_to_string(to.join("main.typ")).expect("read");
     let text = imported(&main);
+    (main, text)
+}
+
+/// A number written with a comma is a call in the exported file, and comes back as it was typed.
+#[test]
+fn a_decimal_comma_comes_back_as_it_was_typed() {
+    let source = "+++\nlanguage = \"fr\"\n+++\n\nIl faut $x = 0,25$ ou $1, 2$.\n\n$$ y = sqrt(1,5) $$\n";
+    let (main, text) = there_and_back(source);
+    assert!(main.contains("decimal(\"0,25\")"), "{main}");
+    assert!(text.contains("$x = 0,25$ ou $1, 2$"), "{text}");
+    assert!(text.contains("y = sqrt(1,5)"), "{text}");
+}
+
+/// What the Typst export writes is read back with the same languages: the document's with its
+/// region, a passage, and a block (as the language of its words, or of each block it holds).
+#[test]
+fn the_exported_project_is_read_back() {
+    let source = "+++\nlanguage = \"en-GB\"\n+++\n\nAs [la pensée]{lang=\"fr-CA\"} said.\n\n\
+                  ::: {lang=\"fr\"}\nNous étudions.\n:::\n\n## Résumé {.unnumbered lang=\"fr\"}\n";
+    let (_, text) = there_and_back(source);
     assert!(text.contains("language = \"en-GB\""), "{text}");
     assert!(text.contains("[la pensée]{lang=\"fr-CA\"}"), "{text}");
     assert!(text.contains("[Nous étudions.]{lang=\"fr\"}"), "{text}");

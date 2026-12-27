@@ -9,10 +9,11 @@
 
 use typst_syntax::ast::{self, AstNode};
 
+use decker_text::language::ordinary_spaces;
 use decker_text::markdown;
 use decker_text::Text;
 
-use super::{arguments, callee, named, source_of, string, Importer};
+use super::{arguments, callee, formula_of, named, source_of, string, Importer};
 
 /// The characters decker's Markdown reads as markup: written with a backslash before
 /// them, they are themselves.
@@ -99,7 +100,8 @@ fn wrapped(inside: &str, open: &str, close: &str) -> String {
 impl Importer<'_> {
     /// The text of elements of markup.
     pub(super) fn text_of(&mut self, exprs: &[ast::Expr]) -> Text {
-        let source = self.markdown(exprs);
+        // Typst reads a sign and the space beside it as two elements: the spaces are seen to here.
+        let source = ordinary_spaces(&self.markdown(exprs));
         markdown::read(source.trim(), &self.names)
     }
 
@@ -153,7 +155,7 @@ impl Importer<'_> {
             ast::Expr::Link(link) => out.push_str(&format!("[{}]({})", escaped(link.get()), link.get())),
             ast::Expr::Ref(reference) => self.reference(reference, out),
             ast::Expr::Equation(equation) => {
-                out.push_str(&format!("${}$", source_of(equation.body().to_untyped()).trim()));
+                out.push_str(&format!("${}$", formula_of(equation)));
             }
             ast::Expr::Label(label) => {
                 let message = format!("The label <{}> is on unsupported content: it was left out.", label.get());

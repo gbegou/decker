@@ -3,11 +3,15 @@
 //! A table is kept whole when a page can hold it. Its height has to be guessed from its letters
 //! before it is typeset, since Typst is told of the choice in the source.
 
+use std::collections::BTreeSet;
+
 use decker_doc::{Align, Block, BlockKind, Document, Part, Table};
 use decker_layout::ResolvedLayout;
 
+use decker_text::InlineKind;
+
 use super::Writer;
-use crate::source::{Call, Value};
+use crate::source::{Call, Content, Value};
 
 impl Writer<'_> {
     /// The call that prints a table: its cells in reading order, each with how far it
@@ -48,9 +52,15 @@ impl Writer<'_> {
         } else {
             Vec::new()
         };
+        // Widths someone chose are kept. The others are worked out when the table may be too wide.
+        let words = if widths.is_empty() && may_be_wide(table, block.attrs.wide, &self.layout) {
+            (0..table.columns.len()).map(|column| Value::Array(self.longest_words(table, column))).collect()
+        } else {
+            Vec::new()
+        };
         let number = self.text_number(block.id, Part::Caption);
         let caption = self.text(&table.caption, number);
-        Call::new("decker.table-block")
+        let call = Call::new("decker.table-block")
             .arg(cells)
             .named("columns", table.columns.len().max(1))
             .named("aligns", Value::Array(aligns.collect()))
@@ -61,8 +71,69 @@ impl Writer<'_> {
             .named("wide", block.attrs.wide)
             .named("top", self.layout.figures_top)
             .named("grid-lines", self.layout.table_grid)
-            .named("long", is_long(table, block.attrs.wide, &self.layout))
+            .named("long", is_long(table, block.attrs.wide, &self.layout));
+        if words.is_empty() {
+            call
+        } else {
+            call.named("words", words)
+        }
     }
+
+    /// The longest words of a column, and its formulas: what the column must be wide enough for.
+    fn longest_words(&self, table: &Table, column: usize) -> Vec<Value> {
+        let cells = (0..table.rows.len()).filter(|row| {
+            !table.is_covered(*row, column) && table.merge_at(*row, column).is_none_or(|merge| merge.columns == 1)
+        });
+        let (mut words, mut found) = (BTreeSet::new(), Vec::new());
+        for text in cells.filter_map(|row| table.rows[row].get(column)) {
+            for inline in text.inlines() {
+                match &inline.kind {
+                    InlineKind::Run(run) => words.extend(run.text.split([' ', '\n']).map(cut_once)),
+                    InlineKind::Math(formula) if super::math::is_sound(&formula.source) => {
+                        let mut content = Content::new();
+                        let refused = self.options.refused.contains_key(formula.source.trim());
+                        if !refused {
+                            content.math(&formula.source, false);
+                            found.push(Value::Content(content));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // Three are enough: which is the widest depends on its letters, but not by much.
+        let mut words: Vec<String> = words.into_iter().collect();
+        words.sort_by_key(|word| std::cmp::Reverse(word.chars().count()));
+        found.extend(words.iter().take(3).map(|word| Value::string(word)));
+        found
+    }
+}
+
+/// The longest word that is not cut at the end of a line in a table that has no room.
+const UNCUT: usize = 12;
+
+/// What must stand on one line of a word: all of it, or, for a long one with letters only, which can be
+/// cut, its first half.
+fn cut_once(word: &str) -> String {
+    let letters = word.chars().count();
+    if letters > UNCUT && word.chars().all(char::is_alphabetic) {
+        word.chars().take(letters.div_ceil(2)).chain(['-']).collect()
+    } else {
+        word.to_string()
+    }
+}
+
+/// Whether a table may be wider than the text, by its letters, taken for wider than most are: Typst
+/// measures only those.
+fn may_be_wide(table: &Table, wide: bool, layout: &ResolvedLayout) -> bool {
+    let page = &layout.page;
+    let room = if wide && page.columns > 1 { page.text_width } else { page.column_width };
+    let letters = |column: usize| {
+        let lines = table.rows.iter().filter_map(|row| row.get(column)).map(|text| text.to_plain().chars().count());
+        lines.max().unwrap_or(0) as f64
+    };
+    let width = (0..table.columns.len()).map(|column| (0.7 * letters(column) + 1.4) * layout.text.size).sum::<f64>();
+    width > room
 }
 
 /// The part of the page above which a table or a listing goes on the next page. A shorter one is

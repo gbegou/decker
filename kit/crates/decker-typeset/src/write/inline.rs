@@ -10,6 +10,7 @@
 //! source of the formula, the missing label.
 
 use decker_doc::Part;
+use decker_text::language::{french_spaces, has_decimal_comma, is_french};
 use decker_text::{
     Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Reference, ReferenceForm, Revision, Script, Text,
 };
@@ -59,6 +60,16 @@ pub(super) fn with_change(
     }
 }
 
+/// What is around an element of a text, for what its language changes in how it is printed.
+struct Around<'t> {
+    /// The language it is in.
+    language: &'t str,
+    /// The character before it, when it is one.
+    before: Option<char>,
+    /// The character after it, when it is one.
+    after: Option<char>,
+}
+
 impl Writer<'_> {
     /// Writes a text. `number` is the number the text was given
     /// ([`Writer::text_number`]): the characters written are noted under it.
@@ -71,9 +82,17 @@ impl Writer<'_> {
     pub(super) fn stretch(&mut self, text: &Text, number: usize, start: usize) -> Content {
         let mut out = Content::new();
         let mut offset = start;
-        for (inline, language) in text.inlines().iter().zip(text.languages()) {
+        // A copy, so that the writer can be changed while it is read.
+        let whole = self.language.clone();
+        let characters = |rank: usize| Some(text.inlines().get(rank)?.as_run()?.text.as_str());
+        for (rank, (inline, language)) in text.inlines().iter().zip(text.languages()).enumerate() {
             let origin = Origin { text: number, offset };
-            let mut printed = self.inline(inline, origin);
+            let around = Around {
+                language: language.unwrap_or(&whole),
+                before: rank.checked_sub(1).and_then(characters).and_then(|text| text.chars().next_back()),
+                after: characters(rank + 1).and_then(|text| text.chars().next()),
+            };
+            let mut printed = self.inline(inline, origin, &around);
             // A formula or an acronym inside a passage in another language is in that
             // language too: a notation's symbol, or an acronym's form, is chosen by the
             // language where it is printed. A run carries its own language already.
@@ -105,15 +124,19 @@ impl Writer<'_> {
     }
 
     /// Writes one element.
-    fn inline(&mut self, inline: &Inline, origin: Origin) -> Content {
+    fn inline(&mut self, inline: &Inline, origin: Origin, around: &Around) -> Content {
         let mut atom = Content::new();
         match &inline.kind {
             InlineKind::Run(run) => {
                 let mut characters = Content::new();
-                characters.text_from(&run.text, origin);
+                if is_french(around.language) && !run.style.code {
+                    characters.text_from(&french_spaces(&run.text, around.before, around.after), origin);
+                } else {
+                    characters.text_from(&run.text, origin);
+                }
                 return styled(characters, &run.style, self.options.definitions.is_some());
             }
-            InlineKind::Math(formula) => self.formula(&formula.source, origin, &mut atom),
+            InlineKind::Math(formula) => self.formula(&formula.source, around.language, origin, &mut atom),
             InlineKind::Note(note) => {
                 let of = &self.texts[origin.text];
                 let (block, inside) = (of.block, Part::Note { of: Box::new(of.part.clone()), at: origin.offset });
@@ -166,14 +189,14 @@ impl Writer<'_> {
 
     /// Writes a formula in a line. One that cannot be typeset is printed as its source,
     /// and noted with what is wrong: the rest of the text is not touched.
-    fn formula(&mut self, source: &str, origin: Origin, out: &mut Content) {
+    fn formula(&mut self, source: &str, language: &str, origin: Origin, out: &mut Content) {
         let message = if math::is_sound(source) {
             self.options.refused.get(source.trim()).cloned()
         } else {
             Some(String::from("it is empty, or something in it is left open"))
         };
         let Some(message) = message else {
-            out.math(source, false);
+            out.math(&math::printed(source, has_decimal_comma(language)), false);
             return;
         };
         out.value(Call::new("decker.broken-math").arg(source));
