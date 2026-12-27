@@ -55,6 +55,14 @@ is written, for the owner to send or not.
 - After a merge in decker Library, an open document that holds both entries in its own copy keeps the two, and the window says so. It should be
   asked to merge them too, as one step of undo, its citations following.
 
+### Trials by users, and the manual made from them
+
+Asked by the owner. Agents that have only the manual and the installed program do a real piece of work, and say where they had to guess: exam papers from a bank of questions, a thesis, a course of slides brought from PowerPoint, a report written by two engineers through a git repository, a paper with its talk, a meeting report. The findings are fixed first, then the same trial is run again.
+
+- **Each trial becomes a worked example of the manual**, once it passes without a guess: "Writing a thesis", "A course of slides", "A report by two people", "Exam papers", "A paper and its talk", "Minutes of a meeting". The example's files live in the repository and are built by the checks, so the page cannot go out of date.
+- The examples hold invented material only. What the owner lent for the trials (their thesis, their course) is never put in the repository.
+- A second round drives the real windows; it needs a small harness first.
+
 ### Later, by decision
 
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
