@@ -39,7 +39,7 @@
 <section class="manager" class:windowed aria-label={title}>
   <header>
     <h2>{title}</h2>
-    <span class="count">{count}</span>
+    <span class="count" data-tip={count || undefined}>{count}</span>
     {#if onplace}
       <button type="button" class="quiet icon" aria-label={windowed ? say("panel.dock") : say("panel.detach")} data-tip={windowed ? say("panel.dock") : say("panel.detach")} onclick={onplace}><Icon name={windowed ? "dock" : "detach"} /></button>
     {/if}
@@ -66,21 +66,28 @@
     gap: 10px;
     height: 100%;
     box-sizing: border-box;
-    padding: 9px 12px 12px;
+    padding: 7px 12px 12px;
     background: var(--panel);
   }
   header {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 22px;
+    min-height: 24px;
   }
   /* Beside the pages, the button that closes the panel is on the right (SidePanel.svelte). */
   :global(.side-panel) header {
     padding-right: 30px;
   }
+  h2 {
+    flex: none;
+  }
   .count {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--ink-soft);
     font-size: var(--text-small);
   }

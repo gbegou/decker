@@ -10,7 +10,7 @@
 
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
@@ -77,8 +77,8 @@ export async function start({ records = {} } = {}) {
       await made.getByRole("heading", { level: 1 }).waitFor();
       return { page: made, file, folder };
     },
-    /** A document open in decker Write, on the same host. */
-    async document(text, others = {}) {
+    /** A document open in decker Write, on the same host; `inside` names a folder of its own for it. */
+    async document(text, others = {}, inside = "") {
       if (!write) {
         const built = await buildPage(join(app, "../write"));
         const kept = process.env.DECKER_PAGE;
@@ -87,7 +87,8 @@ export async function start({ records = {} } = {}) {
         if (kept === undefined) delete process.env.DECKER_PAGE;
         else process.env.DECKER_PAGE = kept;
       }
-      const folder = await mkdtemp(join(tmpdir(), "decker-e2e-paper-"));
+      const folder = join(await mkdtemp(join(tmpdir(), "decker-e2e-paper-")), inside);
+      await mkdir(folder, { recursive: true });
       await writeFile(join(folder, "document.md"), text);
       for (const [name, content] of Object.entries(others)) await writeFile(join(folder, name), content);
       const made = await page(`${write.site.address}?serve=${port}&addresses=keep&open=${encodeURIComponent(folder)}`, { viewport: { width: 1300, height: 900 } });

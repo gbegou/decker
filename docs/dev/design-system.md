@@ -91,6 +91,16 @@ write its path in `icons.ts` (copy a close one), and for a command name it in `c
 A command that no drawing would make clear keeps its words. No letters, emoji or arrows from
 the font as icons: they change from one computer to the next.
 
+## Fields and boxes
+
+- A title, an address, a list of keywords: `WrappedField.svelte`, a field that goes on over a few lines, so that all of it
+  can be read. Enter still sends it.
+- A length or a number: two on a line (`short` or `number` in the lists of `fields.ts`).
+- The buttons of a box that scrolls stay at its foot: `class="actions form-end"`. In a box over the window the main button
+  is the last, at the right; in a form of a panel it is the first, at the left (`class="actions start"`).
+- A box that is only to be read gives the keyboard to its Close button: `data-first`.
+- Buttons go to a second line whole, with `flex-wrap`; their words do not break.
+
 ## Tooltips
 
 A control says its name and its shortcut with `data-tip="Bold (Ctrl+B)"`, a second line for an
@@ -117,7 +127,12 @@ node looks/walk.mjs /tmp/looks --views light,dark,small --contrast
 
 This opens the four apps, goes through their menus, panels and dialogs, and writes a picture
 of each step in the folder given (never one of the repository). `--apps stage` and
-`--only menus` make it shorter. Compare with the pictures of the day before.
+`--only menus` make it shorter. Compare with the pictures of the day before. The views `laptop` and
+`laptopdark` are the smallest window (1024 × 640), `desk` and `deskdark` a large one, `zoomed` a screen
+enlarged to 200 %, and in `long` every word of the interface is as long as a German one. `--measure` lists
+what is cut, runs out of its button, lies on another control or is too small to hit, and `--way` what the
+Tab key meets without a ring or out of sight. Both lists are to be judged: a name of a person's own that
+ends in "…" is no fault.
 
 ## What is printed
 

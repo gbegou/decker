@@ -44,6 +44,8 @@ tempfile = "3"
 proptest = "1"
 # The long documents the speed is measured on.
 decker-corpus.workspace = true
+# The process where the Typst code of a document runs first (the example `speed`).
+decker-host.workspace = true
 
 [lints]
 workspace = true

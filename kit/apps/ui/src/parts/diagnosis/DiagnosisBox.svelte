@@ -53,7 +53,7 @@
     <h2>{title}</h2>
     {#if box.type === "Text"}
       <p>{say(box.copied ? "diagnosis.lead" : "diagnosis.notCopied")}</p>
-      <textarea readonly data-diagnostics value={box.text}></textarea>
+      <textarea readonly aria-label={say("diagnosis.title")} data-diagnostics value={box.text}></textarea>
       <div class="actions">
         <button type="button" disabled={diagnosis.busy} onclick={() => void diagnosis.save()}>{say("saveDiagnostics")}</button>
         <button type="button" class="main" onclick={close}>{say("news.close")}</button>

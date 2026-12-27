@@ -1,5 +1,6 @@
 <!-- Something that was done, said in a line over the pages until the person closes it, with what there is to read about it. -->
 <script lang="ts">
+  import Icon from "../icons/Icon.svelte";
   import { say } from "../words/words";
 
   interface Props {
@@ -17,10 +18,17 @@
 
 <div class="question" role="status">
   {text}
-  <button type="button" onclick={onclose}>{say("news.close")}</button>
+  <button type="button" class="quiet icon" aria-label={say("news.close")} data-tip={say("news.close")} onclick={onclose}><Icon name="close" /></button>
   {#if problems.length > 0}
     <ul aria-label={label}>
       {#each problems as problem}<li>{problem}</li>{/each}
     </ul>
   {/if}
 </div>
+
+<style>
+  /* At the end of the line, where the other bars have it. */
+  button {
+    margin-left: auto;
+  }
+</style>

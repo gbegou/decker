@@ -52,7 +52,11 @@
   }
   .end {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
+  }
+  .end button {
+    white-space: nowrap;
   }
 </style>

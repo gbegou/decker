@@ -56,7 +56,7 @@ pub use chapter_files::{is_chapter_file_name, same_file_key, ChapterFile, Chapte
 pub use citations::CitationUse;
 pub use comment::{Comment, CommentId, Message};
 pub use credits::{picture_credits, CreditList, Credited};
-pub use diagnostic::{Diagnostic, Place, Severity};
+pub use diagnostic::{Diagnostic, ElementsOn, Place, Severity};
 pub use diff::{diff, merge, Merged};
 pub use document::{Document, Position};
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};

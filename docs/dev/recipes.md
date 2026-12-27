@@ -588,6 +588,9 @@ what to look at: search these words in `kit/crates`, and write the new version w
 own list of changes for the templates (`template/decker.typ`, `template/slides.typ`). The bundled packages may need a newer
 version too ([a bundled package](#add-a-bundled-typst-package)), and `third-party.md` names the versions.
 
+The functions of Typst that `src/own_code.rs` lets through (`KNOWN`) must still do work in proportion to what they are
+given: a new version may give one an argument that repeats. An hour of `cargo fuzz run code` looks for it.
+
 Three files follow the inside of Typst closely and must be read beside its source:
 
 1. `src/compile.rs`: the loop that lays a document out until its numbers hold. Compare with `compile_impl` in

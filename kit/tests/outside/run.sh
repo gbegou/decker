@@ -4,7 +4,7 @@
 #   kit/tests/outside/run.sh [check…]        (all of them by default)
 #
 #   openxml   Word and PowerPoint files, by the validator of the Open XML SDK (needs `dotnet`)
-#   pandoc    the Markdown for pandoc, with pandoc-crossref
+#   pandoc    how it reads lists; the Markdown for pandoc, with pandoc-crossref
 #   typst     the Typst projects, by Typst's own command: the pages must be decker's (needs `pdftoppm`)
 #   verapdf   the PDFs in the standards for archives and for screen readers (needs `mvn` and Java 17)
 #   latex     the LaTeX folder in the layout of each journal whose class is installed (latexmk)
@@ -63,6 +63,7 @@ pandoc_reads() {
 }
 
 pandoc() {
+  try "pandoc reads the lists as decker does" "${PYTHON:-python3}" "$here/lists.py"
   try "decker writes Markdown for pandoc" "$decker" export "$here/paper" --to pandoc -o "$work/pandoc"
   for output in paper.html paper.docx; do try "pandoc makes $output" pandoc_reads "$output"; done
 }

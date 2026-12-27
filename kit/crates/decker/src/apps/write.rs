@@ -65,7 +65,8 @@ pub fn run(asked: Start) {
             let handle = app.handle().clone();
             let host = Host::new(move |push: Push| {
                 let _ = handle.emit(PUSH, &push);
-            });
+            })
+            .typesetting_first_elsewhere();
             // Assistants (`decker mcp`) work on what the window has open through this door. An
             // app that cannot open it works as before, without them.
             match decker_mcp::link::door::open(&host) {

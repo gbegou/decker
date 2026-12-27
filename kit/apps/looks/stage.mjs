@@ -1,5 +1,7 @@
 // The scenes of decker Stage: what `walk.mjs` takes pictures of.
 
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { answer, choose, everyMenu, RECENT } from "./steps.mjs";
 import { talkFolder } from "./samples.mjs";
 
@@ -126,5 +128,102 @@ export const stageScenes = {
       await page.getByText("Exported to").waitFor({ timeout: 40000 });
     });
     await step("presenting", () => choose(page, "File", "present"));
+  },
+  /** The table of the numbers of a chart. */
+  async chart(tools) {
+    const { step } = tools;
+    const page = await talk(tools);
+    await slide(page, 1);
+    await step("table", async () => {
+      await choose(page, "Insert", "insertChart");
+      await page.locator("[data-chart]").waitFor();
+      await page.locator("[data-chart]").scrollIntoViewIfNeeded();
+    });
+    await step("long-names", async () => {
+      await page.locator('[data-chart-cell="0,-1"]').fill("Subcritical slope");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("-1234.5678");
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(700);
+    });
+  },
+  /** The credit of a picture, and the slide of all of them. */
+  async credits(tools) {
+    const { step } = tools;
+    const page = await talk(tools);
+    await step("empty", async () => {
+      await choose(page, "Slide", "newCreditsSlide");
+      await page.getByText("The credits of the pictures are listed here.").waitFor();
+    });
+    // The slide of the credits came after the one shown, the first.
+    await slide(page, 4);
+    await step("picture", async () => {
+      await choosing(page, 2);
+      await page.locator("[data-picture-field=author]").fill("Ana Le Gall, Laboratoire d'océanographie physique et spatiale");
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(600);
+      await page.locator("[data-picture-credit]").scrollIntoViewIfNeeded();
+    });
+    await step("list", () => slide(page, 1));
+  },
+  /** Locked and hidden elements, and those outside the slide. */
+  async locks(tools) {
+    const { step, rig } = tools;
+    const folder = await talkFolder(rig.call);
+    const file = join(folder, "presentation.toml");
+    const away = '\n[[slides.elements]]\ntype = "shape"\nrect = [2000.0, 10.0, 50.0, 50.0]\n';
+    await writeFile(file, `${await readFile(file, "utf8")}${away}${away}`);
+    const page = await tools.open(folder, { "decker.author": "Ana Lopes" });
+    await page.waitForSelector(".sheet img");
+    await step("locked", async () => {
+      await slide(page, 3);
+      await choosing(page, 2);
+      await choose(page, "Arrange", "lockElements");
+    });
+    await step("hidden", () => page.locator("[data-layer]").nth(2).getByRole("button").last().click());
+    await step("outside-the-slide", async () => {
+      if (!(await page.getByRole("region", { name: "Problems" }).count())) await choose(page, "View", "toggleProblems");
+      await page.locator(".problems").getByRole("button").first().click();
+    });
+  },
+  /** What the window says when the file changes under it, and before it closes. */
+  async outside(tools) {
+    const { step, rig } = tools;
+    const folder = await talkFolder(rig.call);
+    const file = join(folder, "presentation.toml");
+    const page = await tools.open(folder, { "decker.author": "Ana Lopes" });
+    await page.waitForSelector(".sheet img");
+    const theirs = async () => writeFile(file, `${await readFile(file, "utf8")}\n[[slides]]\n`);
+    await step("reloaded", async () => {
+      await theirs();
+      await page.getByText(/^Reloaded/).waitFor();
+    });
+    await step("question", async () => {
+      await choose(page, "Slide", "newSlide");
+      await theirs();
+      await page.locator("[data-question=file-changed]").waitFor();
+    });
+    await step("leaving", async () => {
+      await page.locator("[data-answer=keep]").click();
+      await choose(page, "File", "closeFile");
+      await page.getByRole("alertdialog").or(page.getByRole("dialog")).first().waitFor();
+    });
+  },
+  /** An assistant's line and its question. */
+  async assistant(tools) {
+    const { step, rig } = tools;
+    const folder = await talkFolder(rig.call);
+    const page = await tools.open(folder, { "decker.author": "Ana Lopes" });
+    await page.waitForSelector(".sheet img");
+    const helper = rig.assistant(folder);
+    await step("line", async () => {
+      await helper.ask("edit_presentation", { document: folder, label: "Add a closing slide with the three results", edits: [{ op: "add_slide" }] });
+      await page.locator("[data-assistant]").waitFor();
+    });
+    await step("question", async () => {
+      void helper.ask("export", { document: folder, format: "powerpoint", to: join(folder, "talk.pptx") });
+      await page.locator("[data-assistant] [data-answer=no]").waitFor();
+    });
+    helper.stop();
   },
 };

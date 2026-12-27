@@ -21,6 +21,7 @@
   import type { TitlePart } from "../wire/TitlePart";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
+  import WrappedField from "./WrappedField.svelte";
   import Fields from "./inspect/Fields.svelte";
   import Icon from "../icons/Icon.svelte";
 
@@ -151,19 +152,11 @@
       {#if title === null}
         <em data-title-part="Title" tabindex="-1">{say("whole.inSource")}</em>
       {:else}
-        <!-- As many lines as a long title takes; it stays one line of text, so Enter is done with it. -->
-        <textarea
-          class="title"
+        <WrappedField
+          long={title}
           data-title-part="Title"
-          data-one-line
-          rows={Math.min(4, Math.ceil((title.length + 1) / 34))}
-          onkeydown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            event.currentTarget.blur();
-          }}
           {@attach kept(() => title, (typed) => changeMeta((copy) => (copy.title = textOf(typed.replace(/\s*\n\s*/g, " ")))))}
-        ></textarea>
+        />
       {/if}
     </label>
 
@@ -171,14 +164,28 @@
       <legend>{say("whole.authors")}</legend>
       {#each meta.authors as author, rank}
         <div class="author">
-          <input
-            data-author-name
-            data-title-part="Authors"
-            aria-label={say("whole.authorName")}
-            placeholder={say("whole.authorName")}
-            autocomplete="off"
-            {@attach kept(() => author.name, (typed) => changeAuthor(rank, (changed) => (changed.name = typed.trim())))}
-          />
+          <div class="name">
+            <input
+              data-author-name
+              data-title-part="Authors"
+              aria-label={say("whole.authorName")}
+              placeholder={say("whole.authorName")}
+              autocomplete="off"
+              {@attach kept(() => author.name, (typed) => changeAuthor(rank, (changed) => (changed.name = typed.trim())))}
+            />
+            <button
+              type="button"
+              class="quiet icon"
+              data-tip={say("whole.removeAuthor")}
+              aria-label={say("whole.removeAuthor")}
+              onclick={() =>
+                changeMeta((copy) => {
+                  // Without their institutions first, so that those only they had go too.
+                  setInstitutions(copy, rank, "");
+                  copy.authors.splice(rank, 1);
+                })}><Icon name="close" size={14} /></button
+            >
+          </div>
           <input
             aria-label={say("whole.authorEmail")}
             placeholder={say("whole.authorEmail")}
@@ -186,20 +193,8 @@
             spellcheck="false"
             {@attach kept(() => author.email, (typed) => changeAuthor(rank, (changed) => (changed.email = typed.trim())))}
           />
-          <button
-            type="button"
-            class="quiet icon"
-            data-tip={say("whole.removeAuthor")}
-            aria-label={say("whole.removeAuthor")}
-            onclick={() =>
-              changeMeta((copy) => {
-                // Without their institutions first, so that those only they had go too.
-                setInstitutions(copy, rank, "");
-                copy.authors.splice(rank, 1);
-              })}><Icon name="close" size={14} /></button
-          >
-          <input
-            class="institutions"
+          <WrappedField
+            long={institutionsOf(meta, rank)}
             aria-label={say("whole.institutions")}
             placeholder={say("whole.institutionsHint")}
             autocomplete="off"
@@ -231,7 +226,8 @@
     </label>
     <label>
       <span>{say("whole.keywords")}</span>
-      <input
+      <WrappedField
+        long={meta.keywords.join(", ")}
         data-title-part="Keywords"
         placeholder={say("whole.keywordsHint")}
         {@attach kept(() => meta?.keywords.join(", "), (typed) => changeMeta((copy) => (copy.keywords = listOf(typed))))}
@@ -346,17 +342,20 @@
     flex-direction: column;
     gap: 6px;
   }
-  .title {
-    resize: none;
-    field-sizing: content;
-  }
   .author {
-    display: grid;
-    grid-template-columns: 1fr 1fr 24px;
+    display: flex;
+    flex-direction: column;
     gap: 4px;
   }
-  .institutions {
-    grid-column: 1 / 3;
+  .author + .author {
+    margin-top: 6px;
+  }
+  .name {
+    display: flex;
+    gap: 4px;
+  }
+  .name input {
+    flex: 1;
   }
   button.add {
     align-self: flex-start;

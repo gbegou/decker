@@ -62,7 +62,7 @@ pub struct Host {
     sessions: Arc<Mutex<HashMap<SessionId, Opened>>>,
     /// The open Typst projects (see `project.rs`). They share the numbers of the
     /// sessions: a number names one or the other.
-    projects: Arc<Mutex<HashMap<SessionId, ProjectSession>>>,
+    projects: Arc<Mutex<HashMap<SessionId, Arc<ProjectSession>>>>,
     /// The open presentations (see `slides.rs`), under numbers of the same row.
     pub(crate) presentations: Arc<Mutex<HashMap<SessionId, OpenedSlides>>>,
     /// Which chapters have windows of their own.
@@ -118,6 +118,33 @@ impl Host {
             talks: Arc::default(),
             assistants: Arc::default(),
             libraries: Arc::default(),
+        }
+    }
+
+    /// The same host, which first runs the Typst code of a document in another process, as it may never
+    /// end (`typesetter.rs`). `program` is a program that starts [`typesetter::work`](crate::typesetter::work) when
+    /// its first argument is [`MODE`](crate::typesetter::MODE). The tests, and commands that make one thing, do without.
+    #[must_use]
+    pub fn typesetting_first_in(mut self, program: &Path) -> Host {
+        let engine = Arc::try_unwrap(self.engine).unwrap_or_default();
+        self.engine = Arc::new(engine.rehearsed_by(Box::new(crate::typesetter::Typesetters::new(program))));
+        self
+    }
+
+    /// As [`Host::typesetting_first_in`], in the program that runs, which must be `decker`.
+    #[must_use]
+    pub fn typesetting_first_elsewhere(self) -> Host {
+        // On Linux, the program that runs even when its file was replaced meanwhile, by an update.
+        let own = Path::new("/proc/self/exe");
+        let program =
+            if cfg!(target_os = "linux") && own.exists() { Ok(own.to_path_buf()) } else { std::env::current_exe() };
+        match program {
+            Ok(program) => self.typesetting_first_in(&program),
+            Err(error) => {
+                // Started from nowhere, it says of each piece of code why it was not run.
+                log::warn!("typesetter: {error}");
+                self.typesetting_first_in(Path::new(""))
+            }
         }
     }
 
@@ -320,7 +347,7 @@ impl Host {
     }
 
     /// The list of open Typst projects, locked for the caller.
-    pub(crate) fn projects(&self) -> MutexGuard<'_, HashMap<SessionId, ProjectSession>> {
+    pub(crate) fn projects(&self) -> MutexGuard<'_, HashMap<SessionId, Arc<ProjectSession>>> {
         self.projects.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
@@ -383,6 +410,17 @@ impl Host {
         match self.sessions().get(&session) {
             Some(opened) => {
                 opened.session.send(request);
+                Reply::Done
+            }
+            None => unknown(session),
+        }
+    }
+
+    /// Passes on to a document the answer about its code that takes long.
+    pub(crate) fn document_answers_long(&self, session: SessionId, wait: bool) -> Reply {
+        match self.sessions().get(&session) {
+            Some(opened) => {
+                opened.session.answer_long(wait);
                 Reply::Done
             }
             None => unknown(session),

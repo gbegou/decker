@@ -140,17 +140,18 @@
 {@render children()}
 
 <style>
-  /* Three narrow buttons on a line, two wider ones: each fits its words. */
+  /* Three narrow buttons on a line, two wider ones; with longer words, fewer. */
   .buttons {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 4px;
   }
-  .lines {
-    grid-template-columns: 1fr 1fr;
-  }
   .buttons button {
+    flex: 1 0 30%;
     padding-inline: 4px;
     white-space: nowrap;
+  }
+  .lines button {
+    flex-basis: 45%;
   }
 </style>

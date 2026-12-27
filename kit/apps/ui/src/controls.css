@@ -293,6 +293,14 @@
   background: var(--surface);
 }
 
+/* The same in a box over the window, whose padding is wider. */
+:where(.dialog .form-end) {
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: var(--space-5) 20px;
+  border-radius: 0 0 var(--radius-large) var(--radius-large);
+}
+
 /* ---------- Choices beside one another, of which one is on ---------- */
 
 :where(.segments) {
@@ -473,7 +481,7 @@
 :where(.question[role="alert"]) {
   background: var(--warning-soft);
 }
-:where(.question > button) {
+:where(.question > button:not(.icon)) {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);

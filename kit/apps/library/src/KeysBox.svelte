@@ -44,7 +44,7 @@
     <h2>{title}</h2>
     {#if !what.own}<p>{say("manager.newKeys.count", { count: what.changes.length, cited: cited.size })}</p>{/if}
     <ul>
-      {#each lines.slice(0, MOST) as line (`${line.name} ${line.from}`)}
+      {#each lines.slice(0, MOST) as line, rank (rank)}
         <li>{say("manager.newKeys.use", { from: line.from, to: line.to, count: line.times, name: line.name })}</li>
       {/each}
       {#if lines.length > MOST}<li>{say("manager.newKeys.more", { count: lines.length - MOST })}</li>{/if}
@@ -55,7 +55,7 @@
     {#if keeping.length > 0}<p class="hint">{say("manager.newKeys.keeps", { names: names(keeping) })}</p>{/if}
     {#if losing.length > 0}<p class="hint">{say("manager.newKeys.loses", { names: names(losing) })}</p>{/if}
     <p class="hint">{say("manager.newKeys.closed")}</p>
-    <div class="actions">
+    <div class="actions form-end">
       <button type="button" onclick={onclose}>{say("manager.cancel")}</button>
       {#if !what.own}<button type="button" disabled={uncited.length === 0} onclick={() => change(uncited)}>{say("manager.newKeys.uncited")}</button>{/if}
       <button type="button" class="main" onclick={() => change(what.changes.map(([from]) => from))}>{what.own?.title ?? say("manager.newKeys.all")}</button>

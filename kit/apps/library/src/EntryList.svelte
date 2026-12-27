@@ -103,7 +103,7 @@
           {#if entry.attached.length > 0}<span class="mark" data-tip={say("manager.files")}><Icon name="file" size={13} /></span>{/if}
         </span>
         <span class="title" data-tip={entry.title}>{entry.title || kindLabel(entry.kind)}</span>
-        <span class="where">{entry.container}</span>
+        {#if entry.container}<span class="where">{entry.container}</span>{/if}
       </div>
     {:else}
       <p class="empty">{empty}</p>
@@ -177,7 +177,6 @@
   .where {
     color: var(--ink-soft);
     font-size: var(--text-tiny);
-    min-height: 1.3em;
   }
   .empty {
     padding: var(--space-7) var(--space-5);

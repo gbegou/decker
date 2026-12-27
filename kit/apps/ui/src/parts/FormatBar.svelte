@@ -111,7 +111,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 8px;
+    padding: 4px var(--space-5);
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }

@@ -161,7 +161,8 @@ fn set_up(app: &AppHandle, turn: Option<neighbors::Turn>, first: Option<Shown>) 
     let pushing = app.clone();
     let host = Host::new(move |push: Push| {
         let _ = pushing.emit(PUSH, &push);
-    });
+    })
+    .typesetting_first_elsewhere();
     let showing = app.clone();
     host.on_show(move |shown| {
         // The errand came on a thread of the door, where no window can be made on every system.

@@ -576,6 +576,10 @@
   .bar input {
     flex: 1;
   }
+  .bar button {
+    padding-inline: var(--space-4);
+    white-space: nowrap;
+  }
   .list {
     flex: 1;
     min-height: 0;
@@ -593,12 +597,11 @@
   }
   .drop {
     position: fixed;
-    inset: 12px;
+    inset: 0;
     z-index: 20;
     display: grid;
     place-items: end center;
     border: 2px dashed var(--accent);
-    border-radius: var(--radius-large);
     background: var(--veil);
     pointer-events: none;
   }
@@ -609,6 +612,15 @@
     border-radius: var(--radius);
     background: var(--surface);
     font-size: var(--text-large);
+  }
+  /* In the smallest window, the four buttons over the list stay on one line. */
+  @media (max-width: 1040px) {
+    .columns {
+      grid-template-columns: 180px minmax(280px, 1fr) minmax(320px, 1.1fr);
+    }
+    .bar {
+      gap: var(--space-2);
+    }
   }
   /* A narrow window leaves out the filters, then stacks the entry under the list. */
   @media (max-width: 900px) {

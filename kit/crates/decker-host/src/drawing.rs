@@ -29,9 +29,23 @@ impl Host {
             Call::OpenDrawing { session, source, author } => self.open_drawing(session, &source, &author),
             Call::Refresh { session } => self.send(session, Request::Refresh),
             Call::UpdateNumbers { session } => self.send(session, Request::UpdateNumbers),
+            Call::AnswerLong { session, wait } => self.answer_long(session, wait),
             other => return Err(other),
         };
         Ok(reply)
+    }
+
+    /// Passes on the answer about code that takes long. It does not go through the requests of the session, which
+    /// may be waiting for it.
+    fn answer_long(&self, session: SessionId, wait: bool) -> Reply {
+        if let Some(opened) = self.presentations().get(&session) {
+            opened.session().answer_long(wait);
+        } else if let Some(project) = self.projects().get(&session) {
+            project.answer_long(wait);
+        } else {
+            return self.document_answers_long(session, wait);
+        }
+        Reply::Done
     }
 
     /// Opens a drawing of a document in a session of its own.

@@ -14,7 +14,7 @@ use decker_convert::{from_docx, from_latex, from_pandoc, from_pptx, from_typst, 
 pub type Reader = (&'static str, fn(&[u8]));
 
 /// Every reader.
-pub const READERS: [Reader; 12] = [
+pub const READERS: [Reader; 13] = [
     ("word", word),
     ("powerpoint", powerpoint),
     ("metafile", metafile),
@@ -27,6 +27,7 @@ pub const READERS: [Reader; 12] = [
     ("bib", bibliography),
     ("container", container),
     ("notations", notations),
+    ("code", code),
 ];
 
 /// The samples of the typesetter, from whichever crate asks.
@@ -329,4 +330,97 @@ pub fn office_input(whole: &'static Parts, data: &[u8], most: usize, seed: u32) 
     out.extend(xml);
     out.truncate(most);
     out
+}
+
+/// Pieces of Typst for [`code`]: what the typesetter lets through, which the damage would seldom find by itself.
+const TYPST: [&str; 72] = [
+    "#block(width: 100%)[",
+    "#box(inset: 3pt)[",
+    "#grid(columns: 3)[",
+    "#table(columns: 2)[a][",
+    "#stack(dir: ltr)[",
+    "#rect[",
+    "#circle(radius: 9pt)[",
+    "#place(top)[",
+    "#move(dx: 2pt)[",
+    "#rotate(9deg)[",
+    "#scale(50%)[",
+    "#pad(9pt)[",
+    "#columns(2)[",
+    "#figure(caption: [a])[",
+    "#text(size: 90pt)[",
+    "#footnote[",
+    "#quote(block: true)[",
+    "#align(center)[",
+    "#par(leading: 0pt)[",
+    "#highlight[",
+    "#underline[",
+    "#hide[",
+    "#list[",
+    "#enum[",
+    "#terms(terms.item([a])[",
+    "#raw(\"",
+    "]",
+    ")[",
+    "])",
+    ")",
+    "\")",
+    "$",
+    "$ ",
+    "frac(",
+    "sqrt(",
+    "mat(",
+    "cases(",
+    "attach(",
+    "vec(",
+    "binom(",
+    "#set text(size: ",
+    "#set page(width: ",
+    "#set par(first-line-indent: ",
+    "#set block(spacing: ",
+    "#let a = ",
+    "#let b(x) = ",
+    "#let c(x, y) = ",
+    "#a",
+    "#b(",
+    "#c(",
+    "x",
+    "#x",
+    "#v(",
+    "#h(",
+    "1fr",
+    "1000",
+    "99999pt",
+    "0.0001pt",
+    "100%",
+    "\n\n",
+    "\n- ",
+    "\n+ ",
+    "\n= ",
+    "#line(length: ",
+    "std.",
+    "#std.",
+    "eval(#",
+    "#let f(n) = ",
+    "#f(",
+    "f(",
+    "#show: ",
+    "calc.pow(",
+];
+
+/// Typst code that the typesetter would compile without a trial in another process: it must end, soon. A byte over 127
+/// stands for a piece of [`TYPST`]; the others are themselves.
+fn code(bytes: &[u8]) {
+    static ENGINE: OnceLock<decker_typeset::Engine> = OnceLock::new();
+    let mut source = String::new();
+    for byte in bytes {
+        match byte.checked_sub(128) {
+            Some(rank) => source.push_str(TYPST[usize::from(rank) % TYPST.len()]),
+            None => source.push(char::from(*byte)),
+        }
+    }
+    if decker_typeset::surely_ends(&source) {
+        let engine = ENGINE.get_or_init(decker_typeset::Engine::new);
+        let _ = engine.compile(&source, &decker_typeset::Files::none());
+    }
 }

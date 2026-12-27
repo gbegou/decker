@@ -23,6 +23,7 @@
   import type { VersionList } from "../wire/VersionList";
   import { say } from "../words/words";
   import KeyFields from "./KeyFields.svelte";
+  import WrappedField from "./WrappedField.svelte";
 
   interface Props {
     document: OpenDocument;
@@ -105,7 +106,15 @@
         share();
       }}
     >
-      <input bind:value={place} aria-label={say("sharing.place")} placeholder={say("sharing.place")} />
+      <!-- All of the address shows: it is to be read before it is agreed to. -->
+      <WrappedField
+        long={place}
+        value={place}
+        oninput={(event) => (place = event.currentTarget.value)}
+        aria-label={say("sharing.place")}
+        placeholder={say("sharing.place")}
+        spellcheck="false"
+      />
       <button type="submit" disabled={busy || place.trim() === ""}>{say(came ? "sharing.agree" : "sharing.share")}</button>
     </form>
   {:else}

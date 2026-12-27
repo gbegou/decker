@@ -93,9 +93,9 @@
       {/if}
     </div>
   {/each}
-  <div class="actions">
-    <button type="button" onclick={onleave}>{leave}</button>
+  <div class="actions start">
     <button type="submit" class="main" disabled={!taken}>{apply}</button>
+    <button type="button" onclick={onleave}>{leave}</button>
   </div>
 </form>
 

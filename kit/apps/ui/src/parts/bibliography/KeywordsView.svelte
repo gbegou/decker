@@ -54,30 +54,32 @@
     <div class="card row" role="group" aria-label={row.keyword}>
       <strong>{row.keyword}</strong>
       <span class="count">{say("keywords.entries", { count: row.count })}</span>
-      {#if doing?.keyword === row.keyword}
-        {#if doing.what === "delete"}
-          <span>{say("keywords.deleteSure", { keyword: row.keyword, count: countOf(row.keyword) })}</span>
-          <button type="button" onclick={finish}>{say("keywords.deleteYes")}</button>
-        {:else if doing.what === "rename"}
-          <input bind:value={doing.to} aria-label={say("keywords.newName", { keyword: row.keyword })} onkeydown={(event) => event.key === "Enter" && finish()} />
-          <button type="button" onclick={finish}>{say("keywords.renameDo")}</button>
+      <div class="do">
+        {#if doing?.keyword === row.keyword}
+          {#if doing.what === "delete"}
+            <span>{say("keywords.deleteSure", { keyword: row.keyword, count: countOf(row.keyword) })}</span>
+            <button type="button" onclick={finish}>{say("keywords.deleteYes")}</button>
+          {:else if doing.what === "rename"}
+            <input bind:value={doing.to} aria-label={say("keywords.newName", { keyword: row.keyword })} onkeydown={(event) => event.key === "Enter" && finish()} />
+            <button type="button" onclick={finish}>{say("keywords.renameDo")}</button>
+          {:else}
+            <select bind:value={doing.to} aria-label={say("keywords.mergeInto", { keyword: row.keyword })}>
+              {#each rows.filter((other) => other.keyword !== row.keyword) as other (other.keyword)}
+                <option value={other.keyword}>{other.keyword}</option>
+              {/each}
+            </select>
+            <button type="button" onclick={finish}>{say("keywords.mergeDo")}</button>
+          {/if}
+          <button type="button" onclick={() => (doing = null)}>{say("keywords.cancel")}</button>
         {:else}
-          <select bind:value={doing.to} aria-label={say("keywords.mergeInto", { keyword: row.keyword })}>
-            {#each rows.filter((other) => other.keyword !== row.keyword) as other (other.keyword)}
-              <option value={other.keyword}>{other.keyword}</option>
-            {/each}
-          </select>
-          <button type="button" onclick={finish}>{say("keywords.mergeDo")}</button>
+          <button type="button" onclick={() => onshow(row.keyword)}>{say("keywords.show")}</button>
+          <button type="button" onclick={() => start(row.keyword, "rename")}>{say("keywords.rename")}</button>
+          {#if rows.length > 1}
+            <button type="button" onclick={() => start(row.keyword, "merge")}>{say("keywords.merge")}</button>
+          {/if}
+          <button type="button" onclick={() => start(row.keyword, "delete")}>{say("keywords.delete")}</button>
         {/if}
-        <button type="button" onclick={() => (doing = null)}>{say("keywords.cancel")}</button>
-      {:else}
-        <button type="button" onclick={() => onshow(row.keyword)}>{say("keywords.show")}</button>
-        <button type="button" onclick={() => start(row.keyword, "rename")}>{say("keywords.rename")}</button>
-        {#if rows.length > 1}
-          <button type="button" onclick={() => start(row.keyword, "merge")}>{say("keywords.merge")}</button>
-        {/if}
-        <button type="button" onclick={() => start(row.keyword, "delete")}>{say("keywords.delete")}</button>
-      {/if}
+      </div>
     </div>
   {:else}
     <p class="empty">{say("keywords.none")}</p>
@@ -99,6 +101,8 @@
   .count,
   .empty {
     color: var(--ink-soft);
+  }
+  .count {
     font-size: var(--text-small);
   }
   .hint {
@@ -110,5 +114,17 @@
   .count {
     flex: 1;
     min-width: 60px;
+  }
+  /* What can be done with a keyword, on a line of its own. */
+  .do {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .do input,
+  .do select {
+    flex: 1;
   }
 </style>

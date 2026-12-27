@@ -224,7 +224,7 @@ fn a_formula_is_displayed_and_one_typst_cannot_read_is_shown_as_its_source() {
 #[test]
 fn typst_markup_is_put_in_as_it_is() {
     let source = source_of(ElementKind::Typst(TypstBox { source: "#circle(radius: 20pt)".into() }));
-    assert!(source.contains("slides.typst-box([#circle(radius: 20pt)])"), "{source}");
+    assert!(source.contains("\n#circle(radius: 20pt)\n"), "{source}");
 }
 
 #[test]

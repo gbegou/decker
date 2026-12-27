@@ -79,7 +79,7 @@ const PAIRS: { ink: string; on: string[]; least: number }[] = [
   { ink: "--paper-accent", on: ["--paper"], least: 4.5 },
   { ink: "--screen-ink", on: ["--screen"], least: 4.5 },
   // What is not text but must be seen: the edge of a field, the ring of the keyboard.
-  { ink: "--line-strong", on: ["--panel", "--surface", "--field"], least: 3 },
+  { ink: "--line-strong", on: ["--desk", "--panel", "--surface", "--field", ...SOFT], least: 3 },
 ];
 
 for (const [name, tokens] of [["light", light], ["dark", { ...light, ...dark }]] as const) {

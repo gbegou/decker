@@ -1,5 +1,7 @@
 // The scenes of decker Write: what `walk.mjs` takes pictures of.
 
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { answer, choose, everyMenu, openMenu, RECENT } from "./steps.mjs";
 import { paperFolder } from "./samples.mjs";
 
@@ -317,5 +319,134 @@ export const writeScenes = {
     await rig.call({ type: "Create", value: { path, title: "A new paper", locale: "en_GB" } });
     const page = await open(path, DOCKED);
     await step("new", () => page.waitForSelector(".sheet img"));
+  },
+  /** A picture with its credit, and the list of all of them. */
+  async credits({ open, step }) {
+    const page = await paper(open);
+    await step("picture", async () => {
+      await goTo(page, "Experiment");
+      const figure = page.locator(".sheet img").first();
+      const box = await figure.boundingBox();
+      await choose(page, "View", "toggleInspector");
+      await down(page, "Experiment", 4);
+      for (let line = 0; line < 12 && !(await page.locator("[data-picture-credit]").count()); line += 1) {
+        await page.keyboard.press("ArrowDown");
+        await page.waitForTimeout(250);
+      }
+      if (!box) throw new Error("no page");
+      await page.locator("[data-picture-credit]").waitFor();
+      await page.locator("[data-picture-credit]").scrollIntoViewIfNeeded();
+    });
+    await step("filled", async () => {
+      await page.locator("[data-picture-field=author]").fill("Ana Le Gall, Laboratoire d'océanographie physique et spatiale");
+      await page.locator("[data-picture-field=author]").press("Tab");
+      await page.waitForTimeout(600);
+    });
+    await step("list", async () => {
+      await goTo(page, "Conclusion");
+      await page.keyboard.press("ArrowDown");
+      await choose(page, "Insert", "insertCreditList");
+      await page.waitForTimeout(900);
+    });
+  },
+  /** The table of the numbers of a chart, in a drawing. */
+  async chart({ open, step }) {
+    const page = await paper(open);
+    await step("table", async () => {
+      await goTo(page, "Conclusion");
+      await choose(page, "Insert", "insertDrawing");
+      const drawing = page.locator("[data-testid=drawing]");
+      await drawing.locator(".sheet img").waitFor();
+      await drawing.locator("[data-command=insertChart]").click();
+      await page.locator("[data-chart]").waitFor();
+    });
+    await step("refused", async () => {
+      await page.locator('[data-chart-cell="0,0"]').fill("four");
+      await page.keyboard.press("Enter");
+    });
+  },
+  /** Drawings in LaTeX code, asked about before they run. */
+  async drawings({ open, step }) {
+    const folder = await paperFolder((text) => `${text}\n![A drawing.](drawings/tank.pdf)\n\n![Another.](drawings/a-rather-long-name-for-a-drawing-of-the-ridge.pdf)\n`);
+    await mkdir(join(folder, "drawings"));
+    const code = "\\documentclass{standalone}\n\\usepackage{tikz}\n\\begin{document}\n\\tikz \\draw (0,0) -- (1,1);\n\\end{document}\n";
+    for (const name of ["tank", "a-rather-long-name-for-a-drawing-of-the-ridge"]) await writeFile(join(folder, `drawings/${name}.tex`), code);
+    const page = await open(folder, DOCKED);
+    await page.waitForSelector(".sheet img");
+    await step("question", async () => {
+      answer(page, join(folder, "out"));
+      await choose(page, "File", "exportLatex");
+      await page.getByRole("alertdialog").waitFor();
+    });
+  },
+  /** A document that came with an address to share it at. */
+  async shared({ open, step, view }) {
+    const folder = await paperFolder();
+    for (const name of [".git/objects", ".git/refs"]) await mkdir(join(folder, name), { recursive: true });
+    await writeFile(join(folder, ".git/HEAD"), "ref: refs/heads/main\n");
+    await writeFile(join(folder, ".git/config"), '[remote "origin"]\n\turl = "https://git.example.org/oceanography/internal-tides-manuscript.git"\n'.replace("manuscript", `manuscript-${view}`));
+    const page = await open(folder, DOCKED);
+    await page.waitForSelector(".sheet img");
+    await step("address", async () => {
+      await choose(page, "View", "toggleVersions");
+      await page.getByText("This document came with this address.").scrollIntoViewIfNeeded();
+    });
+    await step("agreed", () => page.getByRole("button", { name: "Use address" }).click());
+  },
+  /** What the window says when the file changes under it. */
+  async outside({ open, step }) {
+    const folder = await paperFolder();
+    const file = join(folder, "document.md");
+    const page = await open(folder, DOCKED);
+    await page.waitForSelector(".sheet img");
+    const theirs = async (words) => writeFile(file, `${await readFile(file, "utf8")}\n${words}\n`);
+    await step("reloaded", async () => {
+      await theirs("A sentence of Ben.");
+      await page.getByText("Reloaded: the document changed on disk").waitFor();
+    });
+    await step("question", async () => {
+      await goTo(page, "Conclusion");
+      await page.keyboard.press("End");
+      await page.keyboard.type(" and more");
+      await theirs("Another one.");
+      await page.locator("[data-question=file-changed]").waitFor();
+    });
+    await step("leaving", async () => {
+      await page.locator("[data-answer=keep]").click();
+      await choose(page, "File", "closeFile");
+      await page.getByRole("alertdialog").or(page.getByRole("dialog")).first().waitFor();
+    });
+  },
+  /** What an assistant asks and proposes. */
+  async assistant({ rig, open, step }) {
+    const folder = await paperFolder((text) => text.replace(/\n\+\+\+\n/, '\n\n[[proposals]]\nid = 1\nlabel = "Two columns, as the journal asks"\nauthor = "Helper"\ndate = "2026-12-25T10:00:00Z"\n\n[[proposals.changes]]\npath = ["page", "columns"]\nto = 2\n+++\n'));
+    const page = await open(folder, DOCKED);
+    await page.waitForSelector(".sheet img");
+    await step("proposal", async () => {
+      // The panel opens by itself on a proposal, or does not.
+      if (!(await page.getByRole("region", { name: "Changes and comments" }).count())) await choose(page, "View", "toggleReview");
+    });
+    const helper = rig.assistant(folder);
+    await step("line", async () => {
+      await helper.ask("outline", { document: folder });
+      await page.locator("[data-assistant]").waitFor();
+    });
+    await step("question", async () => {
+      void helper.ask("export", { document: folder, format: "word", to: join(folder, "internal-tides-for-the-coauthors.docx") });
+      await page.locator("[data-assistant] [data-answer=no]").waitFor();
+    });
+    helper.stop();
+  },
+  /** Undefined citations, an empty bibliography, an empty search: what the panels say with nothing in them. */
+  async nothing({ open, step, rig }) {
+    const path = `/tmp/decker-looks-${Date.now()}-nothing/new`;
+    await rig.call({ type: "Create", value: { path, title: "A new paper", locale: "en_GB" } });
+    const page = await open(path, DOCKED);
+    await page.waitForSelector(".sheet img");
+    await step("panels", async () => {
+      for (const one of ["toggleOutline", "toggleReview", "toggleProblems", "toggleBibliography"]) await choose(page, "View", one);
+    });
+    await step("notations", () => choose(page, "View", "toggleNotations"));
+    await step("macros", () => choose(page, "Macros", "toggleMacros"));
   },
 };

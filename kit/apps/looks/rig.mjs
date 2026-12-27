@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
+import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +26,15 @@ export const VIEWS = {
   largedark: { width: 1920, height: 1080, scale: 1, scheme: "dark" },
   fine: { width: 1280, height: 720, scale: 2, scheme: "light" },
   finedark: { width: 1280, height: 720, scale: 2, scheme: "dark" },
+  /** The views of the second audit of the looks: a small laptop, a large screen, twice as fine. */
+  laptop: { width: 1024, height: 640, scale: 2, scheme: "light" },
+  laptopdark: { width: 1024, height: 640, scale: 2, scheme: "dark" },
+  desk: { width: 1920, height: 1080, scale: 2, scheme: "light" },
+  deskdark: { width: 1920, height: 1080, scale: 2, scheme: "dark" },
+  /** Words as long as German ones. */
+  long: { width: 1280, height: 800, scale: 2, scheme: "light", long: true },
+  /** A screen of 1920 × 1080 whose person enlarged everything to 200 %. */
+  zoomed: { width: 960, height: 540, scale: 2, scheme: "light" },
 };
 
 function freePort() {
@@ -50,6 +60,7 @@ export async function start(names) {
     serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker`)));
   });
   const outs = [];
+  const helpers = [];
   const sites = {};
   for (const name of names) {
     const root = join(apps, name);
@@ -62,6 +73,28 @@ export async function start(names) {
   const host = await client(port);
   return {
     call: host.call,
+    /** The folder of the person's settings, for a program started beside. */
+    settingsFolder,
+    /** A stub of an assistant on a folder: `ask(tool, arguments)`; its program ends with the walk. */
+    assistant(folder) {
+      const program = spawn(decker, ["mcp", "--root", folder], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder } });
+      helpers.push(program);
+      const waiting = new Map();
+      createInterface({ input: program.stdout }).on("line", (line) => {
+        const message = JSON.parse(line);
+        waiting.get(message.id)?.(message.result ?? message.error);
+      });
+      const send = (method, params) =>
+        new Promise((resolve) => {
+          const id = waiting.size + 1;
+          waiting.set(id, resolve);
+          program.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+        });
+      const ready = send("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "Helper", version: "1" } }).then(() => {
+        program.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+      });
+      return { ask: (name, given) => ready.then(() => send("tools/call", { name, arguments: given })), stop: () => program.kill() };
+    },
     /**
      * A page of an app in a view, on what is at `path` (nothing: the start screen).
      * decker Library takes a file and its kind: `{ kind: "Bibliography", path }`.
@@ -87,6 +120,7 @@ export async function start(names) {
       return page;
     },
     async stop() {
+      for (const program of helpers) program.kill();
       host.close();
       await browser.close();
       for (const site of Object.values(sites)) await new Promise((resolve) => site.httpServer.close(resolve));

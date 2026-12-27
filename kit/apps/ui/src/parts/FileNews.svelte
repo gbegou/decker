@@ -1,6 +1,7 @@
 <!--
   The lines over the pages about the file that is open: what was just done with it, and what the
-  person is asked: to recover unsaved work, to choose when someone else changed the file.
+  person is asked: to recover unsaved work, to choose when someone else changed the file, to wait
+  for Typst code that takes long.
 -->
 <script lang="ts">
   import type { FileWork } from "../session/fileWork.svelte";
@@ -27,6 +28,13 @@
     <button type="button" data-answer="drop" onclick={() => file.recover(false)}>{say("recovery.drop")}</button>
   </div>
 {/if}
+{#if file.takesLong}
+  <div class="question" role="alert" data-question="takes-long">
+    {say("takesLong.question")}
+    <button type="button" data-answer="wait" onclick={() => file.answerLong(true)}>{say("takesLong.wait")}</button>
+    <button type="button" data-answer="stop" onclick={() => file.answerLong(false)}>{say("takesLong.stop")}</button>
+  </div>
+{/if}
 {#if work.exported}
   <Told
     text={say("export.done", { path: work.exported.path })}
@@ -48,7 +56,8 @@
     <button type="button" data-answer="keep" onclick={() => (file.fileChanged = false)}>{say("fileChanged.keep")}</button>
   </div>
 {/if}
-{#if file.outside === "Reloaded"}
+<!-- Not under the question about the next change: that one is of now. -->
+{#if file.fileChanged}{:else if file.outside === "Reloaded"}
   <Told text={say("outside.reloaded")} onclose={() => (file.outside = "Nothing")} />
 {:else if file.chaptersRead.length > 0}
   <Told text={say("outside.chapters", { files: file.chaptersRead.join(", ") })} onclose={() => (file.chaptersRead = [])} />

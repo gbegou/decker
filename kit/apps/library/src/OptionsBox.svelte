@@ -95,7 +95,7 @@
       </section>
     {/if}
     {#if failed}<p class="failed" role="alert">{failed}</p>{/if}
-    <div class="actions">
+    <div class="actions form-end">
       <button type="button" onclick={() => ondone(null)}>{say("manager.cancel")}</button>
       <button type="submit" class="main">{say("manager.save")}</button>
     </div>
@@ -112,7 +112,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    width: 560px;
+    width: 640px;
     max-width: 100%;
     max-height: 88vh;
     overflow: auto;

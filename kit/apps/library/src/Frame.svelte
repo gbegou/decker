@@ -9,6 +9,7 @@
   import { onMac, shownShortcut } from "$ui/commands/shortcut";
   import Icon from "$ui/icons/Icon.svelte";
   import { askLibraries, libraryOptions, type OpenLibrary } from "$ui/library/open.svelte";
+  import { toldApart } from "$ui/library/places";
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import type { ManagerOptions } from "$ui/wire/ManagerOptions";
   import type { OnClash } from "$ui/wire/OnClash";
@@ -51,7 +52,7 @@
   /** Asks which documents are open in the other apps, for the entries to go to. */
   async function lookForPlaces(): Promise<void> {
     try {
-      places = await library.places();
+      places = toldApart(await library.places());
     } catch {
       // The other apps cannot be asked: the library is of use without them.
       places = [];
@@ -193,7 +194,7 @@
       onclick={() => void run(() => library.step(false))}><Icon name="redo" /></button>
     <label class="target">
       <span>{say("manager.target")}</span>
-      <select value={target?.place ?? ""} disabled={places.length === 0} onchange={(event) => (chosen = event.currentTarget.value)}>
+      <select value={target?.place ?? ""} data-tip={target?.place ?? say("manager.noTarget")} disabled={places.length === 0} onchange={(event) => (chosen = event.currentTarget.value)}>
         {#each places as place (place.place)}
           <option value={place.place} title={place.place}>{place.name}</option>
         {:else}

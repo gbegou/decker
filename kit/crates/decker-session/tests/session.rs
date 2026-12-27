@@ -145,18 +145,23 @@ fn keys_sent_to_a_session_move_the_caret_and_edit_and_the_caret_is_shown() {
     assert_eq!(until_shown(&received).caret, None, "nothing is selected at first");
 
     let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
+    // What was selected before is shown again when the dictionaries come, at any moment.
+    let caret_at = |offset| loop {
+        let shown = until_shown(&received);
+        if shown.selection == Selection::caret(Position::body(block, offset)) {
+            break shown.caret.expect("the caret is on the page");
+        }
+    };
     session.send(Request::Input(Input::Select(Selection::caret(Position::body(block, 4)))));
-    let before = until_shown(&received).caret.expect("the caret is on the page");
+    let before = caret_at(4);
 
     // An arrow moves the caret: no pages are sent, only where the caret is.
     session.send(Request::Input(Input::Key { key: Key::Right, extend: false, word: false }));
-    let after = until_shown(&received).caret.expect("the caret is on the page");
+    let after = caret_at(5);
     assert!(after.x > before.x);
 
     // Typing changes the document: pages, then the caret on them.
     session.send(Request::Input(Input::Type("!".into())));
-    let (_, delta) = until_delta(&received);
-    let shown = until_shown(&received);
-    assert_eq!((delta.revision, shown.selection), (1, Selection::caret(Position::body(block, 6))));
-    assert!(shown.caret.is_some_and(|caret| caret.x > after.x));
+    while until_delta(&received).1.revision < 1 {}
+    assert!(caret_at(6).x > after.x);
 }

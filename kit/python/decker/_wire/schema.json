@@ -2578,6 +2578,34 @@
         {
           "properties": {
             "type": {
+              "const": "AnswerLong",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "wait": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "session",
+                "wait"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddPictureData",
               "type": "string"
             },
@@ -8217,6 +8245,28 @@
         }
       ]
     },
+    "ElementsOn": {
+      "properties": {
+        "elements": {
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "slide": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "slide",
+        "elements"
+      ],
+      "type": "object"
+    },
     "EntryEdit": {
       "properties": {
         "arguments": {
@@ -8717,6 +8767,22 @@
             },
             "value": {
               "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TakesLong",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -15764,6 +15830,25 @@
                 "slide"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Elements",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/ElementsOn"
+              },
+              "type": "array"
             }
           },
           "required": [

@@ -448,7 +448,7 @@
   .inspector :global(label.check) {
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-3);
   }
   .inspector :global(label > span) {
     color: var(--ink-soft);

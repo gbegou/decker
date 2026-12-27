@@ -52,6 +52,7 @@ mod slides;
 mod spelling;
 mod spelling_slides;
 mod talk;
+pub mod typesetter;
 mod versions;
 pub mod webview;
 pub mod wire;

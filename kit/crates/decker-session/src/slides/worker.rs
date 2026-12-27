@@ -18,17 +18,18 @@ use std::time::{Duration, Instant};
 
 use decker_container::KeptWork;
 use decker_slides::edit::{Command, Selection};
-use decker_typeset::Engine;
+use decker_typeset::{Engine, Patience};
 
 use super::whole::SlideWhole;
 use super::{OpenPresentation, SlideInput};
 use crate::folder::FolderError;
+use crate::listener::Listener;
 use crate::open::Outside;
 use crate::queue::Queue;
 use crate::requests::{Event, Settled};
 use crate::typesetting::Typesetting;
 use crate::whole::State;
-use crate::worker::{PANICKED, RECOVERY_EVERY, SOON, TICK};
+use crate::worker::{Now, PANICKED, RECOVERY_EVERY, SOON, TICK};
 
 /// A function run on the thread with the open presentation: see
 /// [`SlideSession::ask`]. It may change what the presentation keeps beside it (the
@@ -84,15 +85,14 @@ pub enum SlideRequest {
     /// The presentation was typeset whole on another thread: made by the session itself.
     /// `None` when that failed by a mistake of decker.
     Typeset(Option<Box<TypesetSlides>>),
+    /// The same thread shows the presentation without the Typst code of its own that takes long.
+    Begun(Box<TypesetSlides>),
     /// Stop the thread.
     Close,
 }
 
 /// Pages typeset, on their way back to the thread of their presentation.
 pub struct TypesetSlides(pub(super) SlideWhole);
-
-/// The function an app gives to receive the events.
-type Listener = Box<dyn FnMut(Event) + Send>;
 
 /// An open presentation on its thread, as the app holds it. Dropping it stops the
 /// thread, after a recovery copy of unsaved work is written.
@@ -101,9 +101,16 @@ pub struct SlideSession {
     requests: Sender<SlideRequest>,
     /// The thread, to wait for when closing.
     thread: Option<JoinHandle<()>>,
+    /// How long the presentation's own Typst code is waited for.
+    patience: Arc<Patience>,
 }
 
 impl SlideSession {
+    /// The answer to [`Event::TakesLong`]: see [`crate::Session::answer_long`].
+    pub fn answer_long(&self, wait: bool) {
+        crate::worker::answer(&self.patience, wait);
+    }
+
     /// Opens the presentation at a path (its folder or its `presentation.toml`) and
     /// starts its thread. The first event is a [`Event::SlideDelta`] with every page.
     /// Also gives the text of the recovery copy when there is one: ask the person, then
@@ -140,7 +147,9 @@ impl SlideSession {
         // The first page does not wait for the spell checking.
         open.read_dictionaries_aside();
         let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());
-        let (listener, kept) = (Box::new(listener), Instant::now());
+        let (listener, kept) = (Listener::new(listener), Instant::now());
+        let patience = listener.patience();
+        open.waited_for_by(Arc::clone(&patience));
         let requests_in = Queue::new(received);
         let worker = Worker {
             requests: requests_in,
@@ -154,7 +163,7 @@ impl SlideSession {
             settled,
         };
         let thread = crate::room::spawn(move || worker.work());
-        Ok((SlideSession { requests, thread: Some(thread) }, recovery))
+        Ok((SlideSession { requests, thread: Some(thread), patience }, recovery))
     }
 
     /// Sends a request; what it did comes back as events.
@@ -237,6 +246,7 @@ impl SlideSession {
 // A session nobody holds any more does not leave its thread behind.
 impl Drop for SlideSession {
     fn drop(&mut self) {
+        self.patience.close();
         let _ = self.requests.send(SlideRequest::Close);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -363,16 +373,8 @@ impl Worker {
             SlideRequest::Ask(question) => question(&mut self.open),
             SlideRequest::Change(change) => self.change(change),
             SlideRequest::Typeset(typeset) => self.typeset(typeset),
-            SlideRequest::Settle(answer) => {
-                if !self.open.is_settled() {
-                    self.wait_for_pages();
-                }
-                if self.stale || !self.open.is_settled() {
-                    self.typeset_now();
-                }
-                // The script may have stopped waiting.
-                let _ = answer.send(self.settled.clone());
-            }
+            SlideRequest::Begun(typeset) => self.begun(typeset.0),
+            SlideRequest::Settle(answer) => self.settle(&answer),
             SlideRequest::LookOutside(answer) => self.look_now(&answer),
             // Taken by `work` before it gets here.
             SlideRequest::Close => {}
@@ -418,8 +420,8 @@ impl Worker {
     /// Shows what changed, as fast as it can be. A short presentation is typeset whole; of a
     /// longer one, only the slide that is shown, alone, and the whole a moment later.
     fn show(&mut self) {
-        if self.open.is_settled() || self.open.is_short() {
-            return self.typeset_now();
+        if (self.open.is_settled() || self.open.is_short()) && self.typeset_now() != Now::Waits {
+            return;
         }
         let started = Instant::now();
         let first = self.open.first(&self.engine);
@@ -435,9 +437,24 @@ impl Worker {
 
     /// Typesets the presentation whole on this thread if it needs it, and sends what changed,
     /// with the selection.
-    fn typeset_now(&mut self) {
+    fn typeset_now(&mut self) -> Now {
         let started = Instant::now();
-        let delta = self.open.refresh(&self.engine);
+        if !self.open.is_settled() {
+            let mut job = self.open.job();
+            job.files = job.files.in_a_hurry();
+            let whole = job.run(&self.engine);
+            if whole.is_to_wait {
+                return Now::Waits;
+            }
+            if whole.is_early {
+                self.typesetting.changed(false);
+                self.stale = false;
+                self.show_early(whole);
+                return Now::Early;
+            }
+            self.open.take(whole);
+        }
+        let delta = self.open.delta(&self.engine);
         self.stale = false;
         self.typesetting.settled();
         log::debug!("slides shown: revision {}, {:.1} ms", delta.revision, started.elapsed().as_secs_f64() * 1e3);
@@ -448,6 +465,35 @@ impl Worker {
             old_numbers: false,
         };
         self.emit(Event::SlideDelta(Box::new(delta)));
+        Now::Whole
+    }
+
+    /// Typesets what changed, and tells a script how it came out.
+    fn settle(&mut self, answer: &Sender<Settled>) {
+        if !self.open.is_settled() {
+            self.wait_for_pages();
+        }
+        if (self.stale || !self.open.is_settled()) && self.typeset_now() != Now::Whole {
+            self.typeset_and_wait();
+        }
+        // The script may have stopped waiting.
+        let _ = answer.send(self.settled.clone());
+    }
+
+    /// Shows what the other thread has while its run goes on: of an earlier state when something was done since, which
+    /// is shown next.
+    fn begun(&mut self, whole: SlideWhole) {
+        if self.typesetting.is_running() {
+            self.show_early(whole);
+        }
+    }
+
+    /// Shows the presentation without the Typst code of its own that is still tried elsewhere.
+    fn show_early(&mut self, whole: SlideWhole) {
+        if self.open.take(whole) {
+            let delta = self.open.delta(&self.engine);
+            self.emit(Event::SlideDelta(Box::new(delta)));
+        }
     }
 
     /// Waits for the pages that another thread is making, when they are those of the presentation as it
@@ -463,12 +509,37 @@ impl Worker {
         }
     }
 
+    /// Has the presentation typeset whole on another thread, waits until it is, and sends what changed.
+    fn typeset_and_wait(&mut self) {
+        while !self.open.is_settled() {
+            // One that is going on is of an earlier state.
+            if !self.typesetting.is_running() {
+                self.typeset_apart();
+            }
+            let came = self.requests.wait_for(|request| matches!(request, SlideRequest::Typeset(_)));
+            let Some(SlideRequest::Typeset(typeset)) = came else { return };
+            let failed = typeset.is_none();
+            self.typeset(typeset);
+            if failed {
+                return;
+            }
+        }
+        self.typeset_now();
+    }
+
     /// Has the presentation as it is now typeset whole on another thread.
     fn typeset_apart(&mut self) {
         let job = self.open.job();
         self.apart = Some(job.state);
         let sent = |whole: Option<_>| SlideRequest::Typeset(whole.map(|whole| Box::new(TypesetSlides(whole))));
-        self.typesetting.start(move |engine, _| job.run(engine), sent);
+        let run = move |engine: &Engine, session: &Sender<SlideRequest>| {
+            // The presentation may have been closed meanwhile: nobody receives.
+            let session = session.clone();
+            job.run_showing(engine, move |whole| {
+                drop(session.send(SlideRequest::Begun(Box::new(TypesetSlides(whole)))))
+            })
+        };
+        self.typesetting.start(run, sent);
     }
 
     /// Takes the pages typeset on the other thread. When the presentation changed meanwhile,
@@ -520,7 +591,7 @@ impl Worker {
     }
 
     /// Sends an event to the app.
-    fn emit(&mut self, event: Event) {
-        (self.listener)(event);
+    fn emit(&self, event: Event) {
+        self.listener.tell(event);
     }
 }

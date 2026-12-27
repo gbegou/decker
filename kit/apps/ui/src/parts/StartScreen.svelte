@@ -57,7 +57,7 @@
 <svelte:window onkeydown={keyDown} />
 
 <div class="start" class:alone={lately.length === 0}>
-  <div class="sheet">
+  <div class="card-of-start">
     <header>
       <h1>{title}</h1>
       <p>{lead}</p>
@@ -106,7 +106,7 @@
     padding: var(--space-7) var(--space-6);
     background: var(--desk);
   }
-  .sheet {
+  .card-of-start {
     box-sizing: border-box;
     width: min(760px, 100%);
     margin: auto;
@@ -115,7 +115,7 @@
     background: var(--surface);
     box-shadow: var(--shadow-menu);
   }
-  .alone .sheet {
+  .alone .card-of-start {
     width: min(480px, 100%);
   }
   header p {

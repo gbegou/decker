@@ -66,22 +66,56 @@ pub(crate) struct SlideWhole {
     pub(crate) laid: Option<SlidesLaid>,
     /// What the typesetter has to say.
     pub(crate) said: Vec<Diagnostic>,
+    /// As for a document (`crate::whole::Whole`).
+    pub(crate) is_to_wait: bool,
+    /// As for a document.
+    pub(crate) is_early: bool,
 }
 
 impl SlideJob {
+    /// Typesets the presentation, and gives `early` its pages without some of its own Typst code when that takes long
+    /// to be tried elsewhere.
+    pub(crate) fn run_showing(self, engine: &Engine, early: impl FnOnce(SlideWhole) + Send) -> SlideWhole {
+        let Some(patience) = self.files.patience() else { return self.run(engine) };
+        let meanwhile = SlideJob {
+            state: self.state,
+            presentation: self.presentation.clone(),
+            files: self.files.again_in_a_hurry(),
+            options: self.options.clone(),
+            before: self.before.clone(),
+            reported: self.reported.clone(),
+        };
+        let show = || {
+            let whole = meanwhile.run(engine);
+            if whole.is_early && !whole.is_to_wait {
+                early(whole);
+            }
+        };
+        patience.meanwhile(|| self.run(engine), show)
+    }
+
     /// Typesets the presentation and draws the pages that changed.
     pub(crate) fn run(self, engine: &Engine) -> SlideWhole {
         let SlideJob { state, presentation, files, options, before, reported } = self;
         let done = match typeset_after(engine, &presentation, &files, &options, before.as_deref()) {
             Ok(done) => done,
             Err(error) => {
+                let is_to_wait = error.is_to_wait() || files.had_to_wait();
                 let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
                 let message = format!("Could not typeset the presentation: {}.", said.join("; "));
                 let refusal = Diagnostic::error("typeset.refused", Place::Document, message)
                     .with_hint("The slides shown are from before the change.");
-                return SlideWhole { state, presentation, laid: None, said: vec![refusal] };
+                return SlideWhole {
+                    state,
+                    presentation,
+                    laid: None,
+                    said: vec![refusal],
+                    is_to_wait,
+                    is_early: false,
+                };
             }
         };
+        let (is_to_wait, is_early) = (files.had_to_wait(), files.has_stand_ins());
         let (reported, pages) = differing(&done, &reported);
         let mut said = done.diagnostics(&presentation);
         said.extend(crate::view::missing_font_diagnostics(&decker_typeset::missing_presentation_fonts(
@@ -94,7 +128,7 @@ impl SlideJob {
             page.map_or(Place::Document, |page| Place::Slide { slide: page.slide.0, element: None })
         }));
         let laid = SlidesLaid { typeset: Arc::new(done), reported, pages };
-        SlideWhole { state, presentation, laid: Some(laid), said }
+        SlideWhole { state, presentation, laid: Some(laid), said, is_to_wait, is_early }
     }
 }
 

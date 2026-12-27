@@ -21,7 +21,7 @@ pub fn line(document: &Document, diagnostic: &Diagnostic) -> String {
 fn place(document: &Document, place: &Place) -> Option<String> {
     match place {
         // A slide is not a place of a document.
-        Place::Document | Place::Slide { .. } => None,
+        Place::Document | Place::Slide { .. } | Place::Elements(_) => None,
         Place::File { .. } => place_of_files(place),
         Place::Block(_) | Place::Text { .. } => {
             let id = place.block()?;
@@ -50,6 +50,11 @@ fn slide_place(presentation: &Presentation, place: &Place) -> Option<String> {
                 Some(element) => format!("{slide}, {}", element.label()),
                 None => slide,
             })
+        }
+        Place::Elements(on) => {
+            let ranks = on.iter().filter_map(|one| presentation.slide_index(SlideId(one.slide)));
+            let ranks: Vec<String> = ranks.map(|rank| (rank + 1).to_string()).collect();
+            Some(format!("slide{} {}", if ranks.len() == 1 { "" } else { "s" }, ranks.join(", ")))
         }
         // A presentation has no blocks: what is left are its files, or the whole.
         _ => place_of_files(place),

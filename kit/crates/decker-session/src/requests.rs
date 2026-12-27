@@ -206,4 +206,7 @@ pub enum Event {
     /// A save found no file under the name the document was opened by, and made it again: the
     /// person may have renamed or moved it, and has two now. The path of the file.
     MadeAgain(String),
+    /// The Typst code of the document's own takes long, and may never end: the window asks whether to
+    /// go on waiting (`true`), until it is answered or over (`false`). See [`Session::answer_long`].
+    TakesLong(bool),
 }

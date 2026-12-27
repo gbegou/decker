@@ -28,7 +28,8 @@ Each of you works on your own copy, and the copies meet in a **shared place**. T
 can all reach, such as a network drive or a synchronized folder, or a git repository.
 
 **To share a document**, open the same panel, enter the folder or the repository's web
-address under **Sharing**, and click **Share**.
+address under **Sharing**, and click **Share**. A repository's address has to start with `https://`: the `ssh` one
+doesn't work.
 
 **To join one**, choose **Join shared document…** on the start screen. Enter the folder or web address you were
 given, click **Download copy…**, and choose where to save your copy.

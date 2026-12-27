@@ -197,7 +197,7 @@
           ></textarea>
         </label>
       {:else}
-        <label>
+        <label class:half={field.kind === "text" && field.short}>
           <span>{say(field.words)}</span>
           <input
             data-field={field.path}
@@ -231,7 +231,7 @@
   label.check {
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-3);
   }
   label > span {
     color: var(--ink-soft);
@@ -243,7 +243,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 8px;
+    gap: var(--space-3);
   }
   .palette > span {
     flex-basis: 100%;
@@ -261,7 +261,7 @@
     grid-column: 1 / -1;
     min-width: 0;
   }
-  /* Numbers are short: two of them share a line, as left and top do. */
+  /* Numbers and lengths are short: two of them share a line, as left and top do. */
   fieldset > .half {
     grid-column: auto;
   }

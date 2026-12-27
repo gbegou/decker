@@ -326,7 +326,15 @@ session: SessionId, } } | { "type": "UpdateNumbers", "value": {
 /**
  * The session of the document.
  */
-session: SessionId, } } | { "type": "AddPictureData", "value": { 
+session: SessionId, } } | { "type": "AnswerLong", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * Whether to go on waiting.
+ */
+wait: boolean, } } | { "type": "AddPictureData", "value": { 
 /**
  * The session of the document or presentation.
  */

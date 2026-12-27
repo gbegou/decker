@@ -12,6 +12,11 @@
 //!
 //! 2. Heat it.
 //! ```
+//!
+//! That is how decker writes them. What a person wrote is read as pandoc reads it: under an item
+//! is what stands under its text or four spaces from its sign, so two or three spaces do as well;
+//! a line of text that follows another needs none; an item needs no empty line before it. The
+//! checks against pandoc itself are in `tests/outside/lists.py`.
 
 use crate::block::{BlockKind, ListItem};
 
@@ -22,20 +27,60 @@ use super::syntax::indent;
 /// The spaces of one level of nesting.
 const STEP: usize = 4;
 
-/// The numbers of the numbered items met so far, one per level of nesting: what tells
-/// which number an item takes, and whether a number written in the file is the one
-/// expected.
+/// The lists the lines are in: the number each has come to, which tells the number the next item
+/// takes, and where the items being read stand on their lines, which tells what is under them.
 #[derive(Default)]
 pub(super) struct Numbers {
     /// For each level, the number of the last numbered item of the list being read or
     /// written there; `None` when the list at that level is not numbered.
     last: Vec<Option<u32>>,
+    /// The items that more can be under, the outermost first. Only for reading.
+    open: Vec<Open>,
+}
+
+/// An item that is being read.
+#[derive(Clone, Copy)]
+struct Open {
+    /// Its level of nesting.
+    level: u8,
+    /// The spaces before its sign.
+    indent: usize,
+    /// The column where its text starts.
+    text: usize,
+}
+
+impl Open {
+    /// The spaces a line must start with to be under the item.
+    fn under(self) -> usize {
+        self.text.min(self.indent + STEP)
+    }
 }
 
 impl Numbers {
     /// Forgets the lists: a block that is not an item ends them.
     pub fn clear(&mut self) {
         self.last.clear();
+        self.open.clear();
+    }
+
+    /// The level of the item with this sign, which is noted as being read.
+    fn open(&mut self, sign: &scan::Marker) -> u8 {
+        while self.open.last().is_some_and(|item| sign.indent < item.under()) {
+            self.open.pop();
+        }
+        // Four spaces a level; more than a `u8` holds is not a list any more.
+        let steps = |spaces: usize| u8::try_from(spaces / STEP).unwrap_or(u8::MAX);
+        let level = self.open.last().map_or_else(
+            || steps(sign.indent),
+            |parent| parent.level.saturating_add(steps(sign.indent - parent.indent).max(1)),
+        );
+        self.open.push(Open { level, indent: sign.indent, text: sign.text });
+        level
+    }
+
+    /// The item that a line with this many spaces before it is under, the innermost one.
+    fn over(&self, spaces: usize) -> Option<Open> {
+        self.open.iter().rev().find(|item| spaces >= item.under()).copied()
     }
 
     /// The number an item would take by following the item before it, and notes that the
@@ -105,8 +150,7 @@ pub(super) fn read(
     drafts: &mut Vec<Draft>,
 ) -> usize {
     let Some(sign) = scan::marker(lines[at]) else { return at + 1 };
-    // Four spaces a level; more than a `u8` holds is not a list any more.
-    let level = u8::try_from(sign.indent / STEP).unwrap_or(u8::MAX);
+    let level = numbers.open(&sign);
     // The text goes on until an empty line, another item, or a block with a fence.
     let more = lines[at + 1..].iter().take_while(|line| !ends_text(line)).count();
     let mut source = vec![sign.rest];
@@ -121,11 +165,18 @@ pub(super) fn read(
     let item = ListItem { level, ordered: sign.number.is_some(), start, text: reader.text(&trimmed(&source)) };
     drafts.push(item_draft(item));
     let mut next = at + 1 + more;
-    // What follows deeper than the sign, and is not an item itself, continues this one.
-    let depth = (usize::from(level) + 1) * STEP;
-    let first = next + lines[next..].iter().take_while(|line| line.trim().is_empty()).count();
-    if first < lines.len() && scan::indent_of(lines[first]) >= depth && scan::marker(lines[first]).is_none() {
-        let end = scan::indented_end(lines, first, depth);
+    // What follows under the item, and is not an item itself, continues it. So does what is under the
+    // item this one is nested in: a document has no place for blocks after a nested list, and out of
+    // the list they would cut it in two.
+    loop {
+        let first = next + lines[next..].iter().take_while(|line| line.trim().is_empty()).count();
+        let Some(line) = lines.get(first).filter(|line| scan::marker(line).is_none()) else { break };
+        // A formula on the line after the text belongs to it wherever it starts.
+        let joined = first == at + 1 + more && scan::goes_on(line);
+        let spaces = scan::indent_of(line);
+        let Some(over) = numbers.over(spaces).or(numbers.open.last().copied().filter(|_| joined)) else { break };
+        let end = scan::indented_end(lines, first, over.under(), joined);
+        let depth = if spaces >= over.indent + STEP { over.indent + STEP } else { over.text };
         let inside: Vec<&str> = lines[first..end].iter().map(|line| scan::strip_indent(line, depth)).collect();
         drafts.extend(read_blocks(&reader.inside(), &inside, true));
         next = end;

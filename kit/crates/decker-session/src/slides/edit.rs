@@ -260,6 +260,7 @@ impl OpenPresentation {
     pub(crate) fn first(&mut self, engine: &Engine) -> Option<SlideDelta> {
         let Some(Container::Slide(slide)) = self.selection.container(&self.presentation) else { return None };
         let (files, options) = self.typesetting();
+        let files = files.in_a_hurry();
         let state = self.state();
         let asked = Asked { engine, presentation: &self.presentation, files: &files, options: &options, state };
         self.view.show_alone(asked, slide).then(|| self.delta(engine))
@@ -300,6 +301,7 @@ impl OpenPresentation {
     fn design_page(&self, engine: &Engine) -> Option<PageView> {
         let design = self.shown_design()?;
         let (files, options) = self.typesetting();
+        let files = files.in_a_hurry();
         let asked =
             Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
         SlideView::design_page(&asked, &design)

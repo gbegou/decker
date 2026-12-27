@@ -34,6 +34,7 @@ A word you do not know is probably in the [glossary](glossary.md).
 | know who holds something, or where it is on the disk | [Where things live](architecture/state.md) |
 | measure how fast a key is shown, or find what is slow | [Speed](speed.md): the benchmarks, the budgets |
 | find the cause of a problem | [Finding a problem from afar](diagnosing.md): the logs, the debug mode, how to read them |
+| know what happens with the Typst code of a document | [Typst code that does not end](architecture/own-code.md) |
 | know where something is and why | [Architecture](architecture.md) and [its pages](architecture.md#a-page-for-each-area) |
 | change what an export holds | [Other formats](architecture/formats.md), [PDF](architecture/pdf.md), [labels](architecture/labels.md) |
 | work on a thesis: many pages, chapters in files | [Long documents](architecture/typing.md#a-long-document-in-two-steps), [Chapters in files](architecture/chapters.md) |
@@ -58,6 +59,6 @@ A word you do not know is probably in the [glossary](glossary.md).
 | [Third-party material](third-party.md) | licenses of what is bundled |
 | [Problems of Typst](typst-problems.md) | what decker works around, with the smallest source that shows each |
 | [How it was built](history.md) | the notes of each stage |
-| Audits: [docs](audits/2026-12-docs.md), [docs again](audits/2026-12-docs-2.md), [ergonomics](audits/2026-12-ergonomics.md), [long documents](audits/2026-12-long-documents.md), [looks](audits/2026-12-looks.md), [speed](audits/2026-12-speed.md), [tests](audits/2026-12-tests.md), [tests again](audits/2026-12-tests-2.md), [second use](audits/2026-12-use-2.md), [third use](audits/2026-12-use-3.md), [wording](audits/2026-12-wording.md) and [labels](audits/2026-12-wording-labels.md) | what each audit looked at and found |
+| Audits: [docs](audits/2026-12-docs.md), [docs again](audits/2026-12-docs-2.md), [ergonomics](audits/2026-12-ergonomics.md), [long documents](audits/2026-12-long-documents.md), [looks](audits/2026-12-looks.md), [looks again](audits/2026-12-looks-2.md), [speed](audits/2026-12-speed.md), [tests](audits/2026-12-tests.md), [tests again](audits/2026-12-tests-2.md), [second use](audits/2026-12-use-2.md), [third use](audits/2026-12-use-3.md), [wording](audits/2026-12-wording.md) and [labels](audits/2026-12-wording-labels.md) | what each audit looked at and found |
 
 Each crate documents itself: `cargo doc --workspace --no-deps --open`, in `kit/`, opens the reference in a browser.

@@ -261,6 +261,7 @@ change. Rust commands are typed in `kit/`, `npm` ones in `kit/apps/`.
 | Slides, an element, a build (`decker-slides`) | `cargo test -p decker-slides` | `cargo test -p decker-session --test all slide`; `npm run e2e:stage` |
 | The look of the pages (`decker-typeset`, `decker-layout`) | `cargo test -p decker-typeset` | look at a page: `cargo run -p decker -- typeset report.dkw -o out.pdf` |
 | An importer or an exporter (`decker-convert`, `decker-tex`) | `cargo test -p decker-convert` | [the programs it is for](#what-other-programs-say): `tests/outside/run.sh openxml` (or `pandoc`, `typst`, `latex`) |
+| The Typst code of a document, tried first in another process ([how](architecture/own-code.md)) | `cargo test -p decker-typeset -- own_code rehearsal && cargo test -p decker --test own_code` | code that takes all the time or the memory, two minutes and much memory: `cargo test -p decker --test own_code -- --ignored --test-threads=1`; `cargo fuzz run code` |
 | What a PDF holds: its tags, its metadata, a standard (`decker-typeset`) | `cargo test -p decker-typeset --test all -- anonymous:: spoken::` | `tests/outside/run.sh verapdf`: veraPDF reads it in each standard |
 | The format of `document.md` or `presentation.toml` | `cargo test -p decker-doc --test format_round_trip` (or `-p decker-slides`) | `cargo test -p decker-host --test all old_files::`: files of earlier months still open |
 | Saving, the lock, the recovery copy | `cargo test -p decker-container`, `cargo test -p decker-session` | `cargo test -p decker-host --test all promise::`; `cargo test -p decker --test killed`, which ends the real program by force |
@@ -327,7 +328,8 @@ cargo +nightly fuzz run -s none word corpus/word seeds/word -- -max_total_time=6
 ```
 
 The names are those of `READERS` in `fuzz/src/lib.rs`. A file that fails is written in `artifacts/`; once corrected, copy it to `seeds/word/` under a
-name that says what it is: `cargo test -p decker-convert --test hostile` reads all of `seeds/` at each push.
+name that says what it is: `cargo test -p decker-convert --test hostile` reads all of `seeds/` at each push. One target reads no file: `code` compiles Typst code that
+[is let through](architecture/own-code.md) without a trial in another process, which must end soon.
 
 ## What the tests cover
 

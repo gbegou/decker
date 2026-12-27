@@ -63,6 +63,19 @@ Asked by the owner. Agents that have only the manual and the installed program d
 - The examples hold invented material only. What the owner lent for the trials (their thesis, their course) is never put in the repository.
 - A second round drives the real windows; it needs a small harness first.
 
+### Exam papers
+
+Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
+
+- **Solutions, shown or hidden**: a block for the solution of a question, printed or not as asked when the PDF is made or the
+  document exported (`--solutions hide|show`, a box in the window). The paper and its key are then one document.
+- **Named values**: a file `values.toml` in the document, whose values are used in the text and in formulas, and written out in every
+  export. Numbers and units are formatted: significant figures, a decimal comma where the language has one. A variant of a
+  paper is the same document with other values.
+- **A heading, its text and its figure kept together** on a page: an option of the layout.
+- **A template "Exam"**: a bank of questions, variants made from a seed, the total of the points, a marking grid, and a check that the
+  paper and its key agree. Tested by the CI, with a page in the manual.
+
 ### Later, by decision
 
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
@@ -72,8 +85,8 @@ Asked by the owner. Agents that have only the manual and the installed program d
   nothing may depend on it: a picture works the same without. To be designed once the caption and credit of
   a picture are in use.
 
-- **Typst code that never ends**, in a document from anybody, takes the memory or the time of the whole program: typeset in a program apart, which can
-  be stopped ([the audit](audits/2026-12-files-from-anybody.md#left)). With it, a content security policy for the windows.
+- **A content security policy for the windows**: no script that is not decker's, no connection but to the app itself
+  ([the audit](audits/2026-12-files-from-anybody.md#left)).
 
 ## When the lists above are empty: the audit cycle
 
@@ -93,7 +106,8 @@ looked at, what was found, what was fixed, what was left and why).
    [second time](audits/2026-12-use-2.md) for whole pieces of work, whose corrections are under way): each task of a scientist writing a paper and giving a talk,
    done by keyboard and by mouse in the running apps: steps too many, words
    unclear, things hard to find, errors that do not say what to do.
-4. **Looks** (first done in [December 2026](audits/2026-12-looks.md)): each window, panel and menu seen in light and dark, small and
+4. **Looks** (first done in [December 2026](audits/2026-12-looks.md), a [second time](audits/2026-12-looks-2.md) with
+   measures, whose corrections are under way): each window, panel and menu seen in light and dark, small and
    large: alignment, spacing, type, color, icons; the typeset defaults of
    documents and slides.
 

@@ -1,0 +1,1 @@
+#block(width: 100%, inset: 8pt)[#grid(columns: 2)[a][#box[b]] #table(columns: 2)[c][$ frac(1, 2) $]]

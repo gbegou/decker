@@ -42,6 +42,9 @@ decker-convert.workspace = true
 log.workspace = true
 # Writes the file of the diagnostics (`diagnosis/bundle.rs`). Already in the build through
 # decker-container.
+# How much memory the process takes that tries out the code of a document (`typesetter.rs`), and how much
+# is free: the same on the three systems. MIT.
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]

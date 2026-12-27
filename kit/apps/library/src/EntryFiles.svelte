@@ -165,6 +165,9 @@
   .tools {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-5);
+  }
+  .tools .icon {
+    margin-left: calc(var(--space-3) - var(--space-5));
   }
 </style>

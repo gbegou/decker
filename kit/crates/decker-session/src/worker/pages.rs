@@ -6,15 +6,16 @@ use std::time::Instant;
 
 use decker_typeset::Engine;
 
-use super::Worker;
+use super::{Now, Worker};
 use crate::requests::{Begun, Event, Request, Settled, Typeset};
+use crate::whole::{Early, Whole};
 
 impl Worker {
     /// Has the pages show the document as it is, typeset whole, before anything else is done.
     pub(super) fn catch_up(&mut self) {
         if !self.open.is_settled() {
-            if !self.wait_for_pages() {
-                self.typeset_now();
+            if !self.wait_for_pages() && self.typeset_now() != Now::Whole {
+                self.typeset_and_wait();
             }
         } else if self.stale {
             self.show_whole();
@@ -40,6 +41,23 @@ impl Worker {
         self.open.is_settled()
     }
 
+    /// Has the document typeset whole on the other thread, and waits until it is.
+    fn typeset_and_wait(&mut self) {
+        while !self.open.is_settled() {
+            // One that is going on is of an earlier state.
+            if !self.typesetting.is_running() {
+                self.typeset_apart();
+            }
+            let came = self.requests.wait_for(|request| matches!(request, Request::Typeset(_)));
+            let Some(Request::Typeset(typeset)) = came else { return };
+            let failed = typeset.is_none();
+            self.typeset(typeset);
+            if failed {
+                return;
+            }
+        }
+    }
+
     /// Typesets if the document changed, and tells a script how it came out.
     pub(super) fn settle(&mut self, answer: &Sender<Settled>) {
         self.catch_up();
@@ -53,8 +71,8 @@ impl Worker {
             // Nothing to typeset: a save, a dictionary that came.
             return self.show_whole();
         }
-        if self.open.view().is_short() {
-            return self.typeset_now();
+        if self.open.view().is_short() && self.typeset_now() != Now::Waits {
+            return;
         }
         let started = Instant::now();
         let first = self.open.view().geometry().is_none();
@@ -79,7 +97,11 @@ impl Worker {
                 self.emit_shown();
             }
             // A short document just opened.
-            None if first => self.typeset_now(),
+            None if first => {
+                if self.typeset_now() == Now::Waits {
+                    self.typesetting.changed(true);
+                }
+            }
             None if coming => self.emit_shown(),
             // Nothing shows the change until the whole does.
             None => self.typesetting.changed(true),
@@ -87,10 +109,27 @@ impl Worker {
     }
 
     /// Typesets the document whole on this thread, and sends what changed.
-    fn typeset_now(&mut self) {
-        let whole = self.open.job().run(&self.engine);
+    fn typeset_now(&mut self) -> Now {
+        let mut job = self.open.job();
+        job.files = job.files.in_a_hurry();
+        let whole = job.run(&self.engine);
+        if whole.is_to_wait {
+            return Now::Waits;
+        }
+        if whole.is_early {
+            let Whole { number, laid: Some(laid), .. } = whole else { return Now::Waits };
+            if self.open.take_early(Early { number, laid }) {
+                self.stale = false;
+                self.typesetting.changed(false);
+                let shown = self.open.echoed();
+                self.emit(Event::Echo(shown));
+                self.emit_shown();
+            }
+            return Now::Early;
+        }
         self.open.take(whole);
         self.show_whole();
+        Now::Whole
     }
 
     /// Has the document as it is now typeset whole on another thread.

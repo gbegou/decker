@@ -65,6 +65,9 @@ export const write = {
   "source.readOnly": hint("Read-only: decker writes this text from the document."),
   "source.copy": command("Copy"),
   "source.copied": status("Source copied"),
+  "takesLong.question": question("Typesetting takes long because of Typst code in this file. Keep waiting?"),
+  "takesLong.wait": command("Keep waiting"),
+  "takesLong.stop": command("Stop"),
   "fileChanged.question": question("Someone else changed this file while you worked on it. Replace it with your version?"),
   "fileChanged.chapters": question("Someone else changed {files} while you worked on it. Replace it with your version?"),
   "fileChanged.replace": command("Replace"),
@@ -155,6 +158,8 @@ export const write = {
   "problems.error": heading("Error"),
   "problems.warning": heading("Warning"),
   "problems.note": heading("Note"),
+  "problems.show": command("Show"),
+  "problems.showNext": command("Show, slide by slide"),
   // The panel of what is selected.
   "inspector.title": heading("Properties"),
   "inspector.empty": hint("Select a formula, citation, equation or figure to see its properties. Inside a line, double-click the item."),

@@ -25,11 +25,12 @@
 
 {#each languages as language, rank (language)}
   <label>
-    <span>
-      {languages.length > 1 ? say("notations.inLanguage", { label, language }) : label}
-      {#if rank > 0}<em class="fallback">{say("notations.fallsBack", { language: languages[0] ?? "" })}</em>{/if}
-    </span>
-    <input value={textIn(words, language)} oninput={(event) => onchange(withText(words, language, event.currentTarget.value, languages))} />
+    <span>{languages.length > 1 ? say("notations.inLanguage", { label, language }) : label}</span>
+    <input
+      placeholder={rank > 0 ? say("notations.fallsBack", { language: languages[0] ?? "" }) : undefined}
+      value={textIn(words, language)}
+      oninput={(event) => onchange(withText(words, language, event.currentTarget.value, languages))}
+    />
   </label>
 {/each}
 
@@ -40,9 +41,6 @@
     gap: 3px;
     font-size: var(--text-small);
     color: var(--ink-soft);
-  }
-  .fallback {
-    font-style: normal;
   }
   input {
     font-size: var(--text);

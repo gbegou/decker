@@ -10,6 +10,7 @@
   import type { KeywordCount } from "../../wire/KeywordCount";
   import type { BibEntryEdit } from "../../wire/BibEntryEdit";
   import { say } from "../../words/words";
+  import WrappedField from "../WrappedField.svelte";
   import KeywordChips from "./KeywordChips.svelte";
   import { joinKeywords, separatorOf } from "./keywords";
   import {
@@ -108,6 +109,9 @@
     const done = unchanged ? edit : withField(edit, "keywords", joinKeywords(chips, joiner));
     onsave({ ...done, key: edit.key.trim() });
   }
+
+  /** The fields that are often longer than the form is wide. */
+  const WRAPPED = ["author", "booktitle", "editor", "journal", "publisher", "title", "url"];
 </script>
 
 <form class="card bib-entry-form" onsubmit={submit} aria-label={say(old === null ? "bibliography.new" : "bibliography.edit")}>
@@ -136,6 +140,8 @@
       <span>{fieldLabel(name)}{isRequired(edit.kind, name) ? " *" : ""}</span>
       {#if isLong(name)}
         <textarea rows="4" value={valueOf(edit, name)} oninput={(event) => set(name, event.currentTarget.value)}></textarea>
+      {:else if WRAPPED.includes(name)}
+        <WrappedField long={valueOf(edit, name)} value={valueOf(edit, name)} oninput={(event) => set(name, event.currentTarget.value)} />
       {:else}
         <input value={valueOf(edit, name)} oninput={(event) => set(name, event.currentTarget.value)} />
       {/if}
@@ -181,7 +187,7 @@
     font-size: var(--text-small);
   }
   label > select,
-  label > textarea,
+  label > :global(textarea),
   label > input {
     font-size: var(--text);
   }

@@ -410,7 +410,7 @@ fn content<'a>(presentation: &'a Presentation, document: &'a Document, options: 
     let preamble = presentation.settings.preamble.trim();
     if !preamble.is_empty() && !options.without_preamble {
         let mut written = Content::new();
-        written.pieces.push(Piece::Markup(format!("{preamble}\n")));
+        written.pieces.push(Piece::Own(format!("{preamble}\n")));
         content.region(written, PREAMBLE_TAG);
     }
     content.rule(writer.presentation_call());

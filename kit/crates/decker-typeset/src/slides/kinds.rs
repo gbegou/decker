@@ -348,7 +348,7 @@ impl Writer<'_> {
                 .map(|role| format!("{}: rgb(\"{}\"), ", role.name(), scene.colors.role(*role).to_hex()));
             markup.pieces.push(Piece::Markup(format!("#let theme = ({})\n", roles.collect::<String>().trim_end())));
         }
-        markup.pieces.push(Piece::Markup(typst.source.clone()));
+        markup.pieces.push(Piece::Own(typst.source.clone()));
         // Its words are in the font and color of the slide's text, until it says otherwise: black
         // letters would not be seen on a dark layout.
         let mut call = Call::new("slides.typst-box");

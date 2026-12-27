@@ -61,7 +61,8 @@ fn serve(input: impl BufRead, output: impl Write + Send + 'static, patience: Dur
     let host = Host::new(move |push| {
         // A client that no longer reads has gone: there is nobody to tell.
         let _ = line(&Told { push: &push }).map(|text| pushes.send(text));
-    });
+    })
+    .typesetting_first_elsewhere();
     let mut heard = Heard::default();
     let mut outcome = Ok(());
     for text in input.lines() {

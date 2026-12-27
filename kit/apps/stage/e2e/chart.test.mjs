@@ -122,7 +122,7 @@ test("cells copied from a spreadsheet go in the table, which grows, in one step"
   await paste(page, "10\t20\n30\tn/a\n");
   await until(async () => (await shown(page)).length === 5, "the row added");
   assert.deepEqual((await shown(page)).slice(3), [["C", "5", "10", "20"], ["", "", "30", ""]]);
-  assert.match(await page.locator("[data-chart] [role=status]").innerText(), /1 cell was not taken/);
+  assert.match(await page.locator("[data-chart] [role=status]").innerText(), /1 cell was left out/);
   await page.keyboard.press("Control+z");
   await until(async () => JSON.stringify(await shown(page)) === JSON.stringify(FIRST), "the paste undone in one step");
 

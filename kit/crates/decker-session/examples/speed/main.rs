@@ -11,6 +11,9 @@
 //! cargo run --release -p decker-session --example speed -- write thesis 300 folder
 //! ```
 //!
+//! With `DECKER=target/release/decker`, the Typst code of the documents that have some (`thesis-own`,
+//! `chapters-own`, `chapters-ask`) runs first in a process of its own, as in the apps.
+//!
 //! What is measured is what a window sees of a session: a key is sent, and the time is taken
 //! when the first pages come back (**visible**) and when everything is right, numbers and page
 //! breaks included (**settled**). Each action is done several times and the median is printed.
@@ -25,6 +28,7 @@ use std::time::{Duration, Instant};
 
 use decker_corpus::long::{Filling, Long};
 use decker_doc::{BlockId, BlockKind, Position};
+use decker_host::typesetter::Typesetters;
 use decker_session::{Event, Input, Request, Selection, Session};
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 use decker_typeset::Engine;
@@ -38,12 +42,22 @@ const TIMES: usize = 7;
 /// The most an answer is waited for.
 const PATIENCE: Duration = Duration::from_secs(300);
 
+/// What typesets. With a program of decker in the variable `DECKER`, the Typst code of a document runs first in
+/// a process of its own, as in the apps.
+fn engine() -> Arc<Engine> {
+    let engine = Engine::new();
+    Arc::new(match std::env::var_os("DECKER") {
+        Some(program) => engine.rehearsed_by(Box::new(Typesetters::new(Path::new(&program)))),
+        None => engine,
+    })
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let given: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     let long = |name: &str, pages: &str| -> Result<Long, Box<dyn Error>> {
         let filling = Filling::named(name)
-            .ok_or("plain, formulas, figures, citations, notations, thesis, chapters, book, book-files or talk")?;
+            .ok_or("plain, formulas, figures, citations, notations, thesis, chapters, thesis-own, chapters-own, chapters-ask, book, book-files or talk")?;
         Ok(Long { filling, pages: pages.parse()? })
     };
     if let ["write", "talk", slides, folder] = words[..] {
@@ -170,7 +184,7 @@ fn open(long: &Long) -> Result<Opened, Box<dyn Error>> {
 /// Opens a document of a folder, or the chapter of a file in it.
 fn open_in(folder: tempfile::TempDir, file: &str) -> Result<Opened, Box<dyn Error>> {
     // The fonts are read before: an app does it once, while its window opens.
-    let engine = Arc::new(Engine::new());
+    let engine = engine();
     let (says, events) = channel();
     let start = Instant::now();
     let (session, _) = Session::open(&folder.path().join(file), "speed", engine, move |event| {
@@ -229,7 +243,8 @@ fn actions(watched: &Watched, filling: Filling) -> Result<Vec<Timed>, Box<dyn Er
     watched.go(middle, 4);
     let formula = |rank: usize| Text::from_inlines(vec![Inline::math(&format!("x_{rank}"))]);
     done.push(("formula", (0..TIMES).map(|rank| watched.time(Input::Put(formula(rank)))).collect::<Result<_, _>>()?));
-    if matches!(filling, Filling::Citations | Filling::Thesis | Filling::Chapters | Filling::Book) {
+    if matches!(filling, Filling::Citations | Filling::Thesis | Filling::ThesisOwn | Filling::Chapters | Filling::Book)
+    {
         let cite = |rank: usize| {
             let citation = cited(&format!("work{}", rank * 31 + 7));
             Text::from_inlines(vec![Inline::new(InlineKind::Citation(citation))])

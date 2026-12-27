@@ -62,10 +62,8 @@ run: hours of it, now and then, would go deeper. The files that failed are in `k
 
 ## Left
 
-- **Typst code of a document can still stop decker.** A formula may hold a program: `#range(1000000000000)` takes all the memory and ends the
-  program, two loops in one another take a minute. Typst cannot be stopped from outside; the way is to typeset in a program apart, which
-  can be. Nothing is lost or sent (the unsaved work of other documents has its recovery copies), but such a document cannot be opened, and
-  closes the others with it. On the [roadmap](../roadmap.md).
+- **Typst code that does not end**, found here, is stopped since 27 December: [it runs first in another process](../architecture/own-code.md).
+  The commands that make one thing and end (`decker export`) run it with no limit.
 - **A folder with links.** The pages show a picture that is a link to a file elsewhere, as they must for those who keep figures so; the exports copy
   only what is said above. A PDF therefore holds what the pages show.
 - **The windows have no content security policy** (`csp` in `tauri.conf.json`). It would be a second wall behind the escaped words; it needs a run on

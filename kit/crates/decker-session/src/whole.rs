@@ -85,6 +85,11 @@ pub(crate) struct Whole {
     pub(crate) laid: Option<Laid>,
     /// What the typesetter has to say.
     pub(crate) said: Vec<Diagnostic>,
+    /// Whether nothing was typeset, as the document's own Typst code must first be tried elsewhere and
+    /// the job could not wait.
+    pub(crate) is_to_wait: bool,
+    /// Whether the pages are without some of that code, which is still tried: they are shown meanwhile.
+    pub(crate) is_early: bool,
 }
 
 /// The pages of a run that is not done: what was edited is right on them, the numbers in the
@@ -105,7 +110,30 @@ impl Job {
 
     /// Typesets the document, and gives `early` its pages before they are all right, when there is
     /// more to typeset than what was edited (see [`typeset_showing`]).
+    /// Also when the document's own Typst code takes long to be tried elsewhere: the pages are then without it.
     pub(crate) fn run_showing(self, engine: &Engine, early: Option<&(dyn Fn(Early) + Sync)>) -> Whole {
+        let (Some(early), Some(patience)) = (early, self.files.patience()) else { return self.run_once(engine, early) };
+        let Before { ground, told, look } = &self.before;
+        let meanwhile = Job {
+            number: self.number,
+            state: self.state,
+            document: self.document.clone(),
+            files: self.files.again_in_a_hurry(),
+            options: self.options.clone(),
+            before: Before { ground: ground.clone(), told: told.clone(), look: *look },
+        };
+        let show = || {
+            if let Whole { number, laid: Some(laid), is_early: true, is_to_wait: false, .. } =
+                meanwhile.run_once(engine, None)
+            {
+                early(Early { number, laid });
+            }
+        };
+        patience.meanwhile(|| self.run_once(engine, Some(early)), show)
+    }
+
+    /// Typesets the document once.
+    fn run_once(self, engine: &Engine, early: Option<&(dyn Fn(Early) + Sync)>) -> Whole {
         let Job { number, state, document, files, options, before } = self;
         let last = before.ground.as_ref().map(|ground| ground.typeset());
         let show = |done| {
@@ -117,18 +145,21 @@ impl Job {
         let done = match typeset_showing(engine, &document, &files, &options, last, show) {
             Ok(done) => done,
             Err(error) => {
+                let is_to_wait = error.is_to_wait();
                 let said: Vec<&str> = error.0.iter().map(|one| one.message.as_str()).collect();
                 let message = format!("Could not typeset the document: {}.", said.join("; "));
                 let refusal = Diagnostic::error("typeset.refused", Place::Document, message)
                     .with_hint("The pages shown are from before the change.");
-                return Whole { number, state, laid: None, said: vec![refusal] };
+                let is_to_wait = is_to_wait || files.had_to_wait();
+                return Whole { number, state, laid: None, said: vec![refusal], is_to_wait, is_early: false };
             }
         };
+        let (is_to_wait, is_early) = (files.had_to_wait(), files.has_stand_ins());
         let mut said = said(&done);
         said.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, &files, &document)));
         let apart = engine.letters_apart(&done.compiled);
         said.extend(letters_said(&apart, |apart| place_in(&document, apart)));
-        Whole { number, state, laid: Some(laid(done, document, &before)), said }
+        Whole { number, state, laid: Some(laid(done, document, &before)), said, is_to_wait, is_early }
     }
 }
 

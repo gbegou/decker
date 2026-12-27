@@ -126,7 +126,12 @@ impl SlideView {
         let pages: Vec<_> = pages.into_iter().filter(|page| !self.shown_alone.contains_key(&page.slide)).collect();
         self.fresh.retain(|page| pages.iter().all(|newer| newer.slide != page.slide));
         self.fresh.extend(pages);
-        self.failed = failed_in(&typeset, &whole.presentation);
+        if whole.is_early {
+            // What stands in is not refused, and another run comes.
+            self.state = None;
+        } else {
+            self.failed = failed_in(&typeset, &whole.presentation);
+        }
         self.typeset = Some(typeset);
         self.letters = None;
         true
@@ -143,7 +148,8 @@ impl SlideView {
         let options = self.canvas_options(asked.presentation, asked.options);
         let options = Options { only: Some(slide), ..options };
         let before = self.alone.as_ref().filter(|(of, ..)| *of == slide).map(|(.., done)| done);
-        let Ok(done) = typeset_after(asked.engine, asked.presentation, asked.files, &options, before) else {
+        let done = typeset_after(asked.engine, asked.presentation, asked.files, &options, before);
+        let Some(done) = done.ok().filter(|_| !asked.files.had_to_wait()) else {
             return false;
         };
         let Some(drawn) = page(&done.compiled, 0) else { return false };

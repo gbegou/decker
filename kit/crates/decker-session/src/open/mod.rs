@@ -16,12 +16,14 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use ts_rs::TS;
 
 use decker_container::KeptWork;
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Document, Position};
+use decker_typeset::{Files, Patience};
 
 use crate::chapter_at::ChapterAt;
 use crate::companions::Companions;
@@ -171,9 +173,25 @@ pub struct OpenDocument {
     runs: u64,
     /// The numbers of the last update, when they wait for one (see `numbers.rs`).
     numbers: Waiting,
+    /// How long its own Typst code is waited for, when somebody can be asked.
+    patience: Option<Arc<Patience>>,
 }
 
 impl OpenDocument {
+    /// Says who is asked when the document's own Typst code takes long.
+    pub(crate) fn waited_for_by(&mut self, patience: Arc<Patience>) {
+        self.patience = Some(patience);
+    }
+
+    /// The files Typst may read for this document.
+    pub fn files(&self) -> Files {
+        let files = self.companions.files(&self.folder);
+        match &self.patience {
+            Some(patience) => files.waited_for_by(Arc::clone(patience)),
+            None => files,
+        }
+    }
+
     /// Changes the name that signs the tracked changes and the comments made from now
     /// on. Those already made keep the name they were made under.
     pub fn set_author(&mut self, author: &str) {
@@ -260,6 +278,7 @@ impl OpenDocument {
             refreshed: 0,
             runs: 0,
             numbers: Waiting::default(),
+            patience: None,
         };
         open.seen = open.stamps();
         open.look_for_work_left();

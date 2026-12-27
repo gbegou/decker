@@ -126,7 +126,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             files
         }
         Format::Typst => {
-            let files = companions.files(open.folder());
+            let files = open.files();
             let options = companions.options(&document.meta.language);
             let exported = decker_convert::typst_project::export(&Engine::new(), document, &files, &options, &output);
             let (files, problems) = exported.map_err(|error| error.to_string())?;

@@ -5,11 +5,14 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use typst::foundations::Bytes;
 use typst::text::Font;
+
+use crate::rehearsal::Patience;
 
 /// The folder of the document in which font files are put.
 pub const FONTS_FOLDER: &str = "fonts";
@@ -42,6 +45,21 @@ pub struct Files {
     /// The fonts of the `fonts/` folder, with the files and dates they were read from: they
     /// are read again only when that list changes.
     fonts: Mutex<ReadFonts>,
+    /// Whether the code of the document is waited for (`rehearsal.rs`).
+    waiting: Waiting,
+}
+
+/// How the code of a document is waited for while it is tried elsewhere.
+#[derive(Debug, Clone, Default)]
+struct Waiting {
+    /// How long; `None` when nobody can be asked.
+    patience: Option<Arc<Patience>>,
+    /// Whether the caller cannot wait at all.
+    hurried: bool,
+    /// Whether something was left undone because of that.
+    had_to: Arc<AtomicBool>,
+    /// Whether something stands in the place of code that is still tried.
+    stands_in: Arc<AtomicBool>,
 }
 
 impl Files {
@@ -60,6 +78,77 @@ impl Files {
     pub fn with(mut self, path: &str, content: Vec<u8>) -> Files {
         self.given.insert(path.to_string(), Bytes::new(content));
         self
+    }
+
+    /// Says who is asked when the document's own code takes long.
+    #[must_use]
+    pub fn waited_for_by(mut self, patience: Arc<Patience>) -> Files {
+        self.waiting.patience = Some(patience);
+        self
+    }
+
+    /// Says that the document is typeset where nothing can be waited for: when its own code must first be tried
+    /// elsewhere, it is refused with an error that has nothing in it ([`CompileError::is_to_wait`]). Code that is
+    /// being tried for long ([`Patience::meanwhile`]) is left out instead, and what is typeset is not to be kept
+    /// ([`Files::has_stand_ins`]).
+    ///
+    /// [`CompileError::is_to_wait`]: crate::CompileError::is_to_wait
+    #[must_use]
+    pub fn in_a_hurry(mut self) -> Files {
+        self.waiting = Waiting { patience: self.waiting.patience, hurried: true, ..Waiting::default() };
+        self
+    }
+
+    /// The same files, for a run that cannot wait beside one that does ([`Files::in_a_hurry`]).
+    #[must_use]
+    pub fn again_in_a_hurry(&self) -> Files {
+        let (given, folder) = (self.given.clone(), self.folder.clone());
+        let made = Mutex::new(self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone());
+        let waiting = self.waiting.clone();
+        Files { given, made, folder, waiting, ..Files::default() }.in_a_hurry()
+    }
+
+    /// The same files, for something of the document that is typeset by itself: a drawing. What is said of one
+    /// is said of the other.
+    pub(crate) fn waiting_as(mut self, other: &Files) -> Files {
+        self.waiting = other.waiting.clone();
+        self
+    }
+
+    /// Whether a run with these files could not do all, as it could not wait ([`Files::in_a_hurry`]).
+    pub fn had_to_wait(&self) -> bool {
+        self.waiting.had_to.load(Ordering::Relaxed)
+    }
+
+    /// Whether something stands in the place of code that is still tried elsewhere ([`Files::in_a_hurry`]).
+    pub fn has_stand_ins(&self) -> bool {
+        self.waiting.stands_in.load(Ordering::Relaxed)
+    }
+
+    /// See [`Files::had_to_wait`].
+    pub(crate) fn has_to_wait(&self) {
+        self.waiting.had_to.store(true, Ordering::Relaxed);
+    }
+
+    /// See [`Files::has_stand_ins`].
+    pub(crate) fn puts_stand_ins(&self) {
+        self.waiting.stands_in.store(true, Ordering::Relaxed);
+    }
+
+    /// See [`Files::in_a_hurry`].
+    pub(crate) fn is_hurried(&self) -> bool {
+        self.waiting.hurried
+    }
+
+    /// Who is asked ([`Files::waited_for_by`]).
+    pub fn patience(&self) -> Option<Arc<Patience>> {
+        self.waiting.patience.clone()
+    }
+
+    /// The files that are not in the folder: those given, those made.
+    pub(crate) fn beside(&self) -> Vec<(String, Vec<u8>)> {
+        let made = self.made.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.given.iter().chain(made.iter()).map(|(path, bytes)| (path.clone(), bytes.to_vec())).collect()
     }
 
     /// The folder the files are read from, if any.

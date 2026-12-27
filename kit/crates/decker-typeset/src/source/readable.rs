@@ -180,7 +180,7 @@ impl Readable {
                     self.text.push_str("\n\n");
                     self.after = After::Nothing;
                 }
-                Piece::Markup(markup) => self.push(markup, After::Nothing),
+                Piece::Markup(markup) | Piece::Own(markup) => self.push(markup, After::Nothing),
             }
         }
         self.starts = starts;
@@ -368,7 +368,13 @@ fn list_lines(kind: &str, call: &Call) -> Option<String> {
             _ => return None,
         };
         let mut raw = false;
-        item.visit(&mut |piece| raw |= matches!(piece, Piece::Markup(markup) if !markup.starts_with(places::is_mark)));
+        item.visit(&mut |piece| {
+            raw |= match piece {
+                Piece::Markup(markup) => !markup.starts_with(places::is_mark),
+                Piece::Own(_) => true,
+                _ => false,
+            }
+        });
         let text = blocks(item);
         if raw || text.is_empty() || list_kind(item.pieces.first()).is_some() || text.starts_with(char::is_whitespace) {
             return None;

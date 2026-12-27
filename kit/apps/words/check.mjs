@@ -9,27 +9,11 @@
 //
 // The rules are in ui/src/words/rules.ts, the exceptions in ui/src/words/exceptions.ts.
 
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { load } from "./load.mjs";
 import { hardCoded, misworded } from "./outside.mjs";
 
 const apps = fileURLToPath(new URL("..", import.meta.url));
-
-/** Loads TypeScript files of the front end, with a server that listens to nothing. */
-async function load(...files) {
-  const server = await createServer({
-    root: join(apps, "write"),
-    logLevel: "error",
-    server: { middlewareMode: true, hmr: false, ws: false },
-    optimizeDeps: { noDiscovery: true, include: [] },
-  });
-  try {
-    return await Promise.all(files.map((file) => server.ssrLoadModule(join(apps, "ui/src/words", file))));
-  } finally {
-    await server.close();
-  }
-}
 
 const [{ en, parts }, { rules, violations }, { exceptions }] = await load("en.ts", "rules.ts", "exceptions.ts");
 const found = violations(en);

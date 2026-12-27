@@ -40,6 +40,10 @@ pub fn start() -> bool {
     let mut given = std::env::args_os();
     let name = given.next().unwrap_or_default();
     let arguments: Vec<_> = given.collect();
+    // Not for a person: decker starts itself so (`typesetter.rs` of `decker-host`).
+    if arguments.first().is_some_and(|word| word == decker_host::typesetter::MODE) {
+        return decker_host::typesetter::work();
+    }
     match Start::read(&name, &arguments) {
         Some(asked) => open(asked),
         None => decker_cli::run(cfg!(feature = "apps")),

@@ -100,8 +100,11 @@
   input[type="color"] {
     width: 36px;
   }
-  /* The color is one of the theme's: the field of other colors stands back. */
-  input.unused {
-    opacity: 0.55;
+  /* The color is one of the theme's: the field of other colors stands back, but its edge is seen. */
+  input.unused::-webkit-color-swatch {
+    opacity: 0.4;
+  }
+  input.unused::-moz-color-swatch {
+    opacity: 0.4;
   }
 </style>

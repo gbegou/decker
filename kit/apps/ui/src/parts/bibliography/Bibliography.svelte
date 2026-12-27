@@ -294,7 +294,7 @@
 
 <ManagerFrame
   title={say("bibliography.title")}
-  count={say("bibliography.count", { count: keys.length })}
+  count={source === "document" ? say("bibliography.count", { count: keys.length }) : ""}
   hint={say("bibliography.hint")}
   {windowed}
   {onplace}
@@ -359,6 +359,7 @@
     <p class="said failed">{say("bibliography.unknown", { keys: entries.unknown.join(", ") })}</p>
   {/if}
   {#if mode === "entries"}
+    {#if source === "document" || library?.path}
     <div class="tools">
       <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("bibliography.search")} placeholder={say("bibliography.search")} />
       <select bind:value={sort} aria-label={say("bibliography.sort")}>
@@ -367,6 +368,7 @@
         {/each}
       </select>
     </div>
+    {/if}
     {#if picked.length > 0}
       <div class="tools" role="group" aria-label={say("keywords.filter")}>
         {#each picked as word (word)}
@@ -426,6 +428,8 @@
   .empty,
   .note {
     color: var(--ink-soft);
+  }
+  .note {
     font-size: var(--text-small);
   }
   .gap {

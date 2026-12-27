@@ -29,9 +29,9 @@ export type Field =
   | (Common & { kind: "decimal"; min?: number; max?: number; nullable?: boolean })
   /**
    * A text; `hint` is shown while it is empty. `nullable`: an empty field stands for
-   * `null` rather than an empty text.
+   * `null` rather than an empty text. `short`: a length or a word, two of them on a line.
    */
-  | (Common & { kind: "text"; hint?: keyof Words; nullable?: boolean })
+  | (Common & { kind: "text"; hint?: keyof Words; nullable?: boolean; short?: boolean })
   /**
    * The name of a font: a text, with the fonts there are offered as it is typed (see
    * `fonts.svelte.ts`). Any other name can be typed: the document may be meant for a
@@ -151,11 +151,11 @@ export const LAYOUT: Group[] = [
           { value: 2, words: "layout.twoColumns" },
         ],
       },
-      { kind: "text", path: "page.margins.top", words: "layout.marginTop", hint: "layout.lengthHint" },
-      { kind: "text", path: "page.margins.bottom", words: "layout.marginBottom", hint: "layout.lengthHint" },
-      { kind: "text", path: "page.margins.left", words: "layout.marginLeft", hint: "layout.lengthHint" },
-      { kind: "text", path: "page.margins.right", words: "layout.marginRight", hint: "layout.lengthHint" },
-      { kind: "text", path: "page.gutter", words: "layout.gutter", hint: "layout.lengthHint" },
+      { kind: "text", path: "page.margins.top", words: "layout.marginTop", hint: "layout.lengthHint", short: true },
+      { kind: "text", path: "page.margins.bottom", words: "layout.marginBottom", hint: "layout.lengthHint", short: true },
+      { kind: "text", path: "page.margins.left", words: "layout.marginLeft", hint: "layout.lengthHint", short: true },
+      { kind: "text", path: "page.margins.right", words: "layout.marginRight", hint: "layout.lengthHint", short: true },
+      { kind: "text", path: "page.gutter", words: "layout.gutter", hint: "layout.lengthHint", short: true },
       { kind: "check", path: "page.two_sided", words: "layout.twoSided" },
       { kind: "check", path: "page.title_page", words: "layout.titlePage" },
       { kind: "check", path: "running.page_numbers", words: "layout.pageNumbers" },
@@ -166,9 +166,9 @@ export const LAYOUT: Group[] = [
     title: "layout.text",
     fields: [
       { kind: "font", path: "text.font", words: "layout.font" },
-      { kind: "text", path: "text.size", words: "layout.size", hint: "layout.sizeHint" },
+      { kind: "text", path: "text.size", words: "layout.size", hint: "layout.sizeHint", short: true },
       { kind: "decimal", path: "text.leading", words: "layout.leading", min: 0.8, max: 3 },
-      { kind: "text", path: "text.indent", words: "layout.indent", hint: "layout.lengthHint" },
+      { kind: "text", path: "text.indent", words: "layout.indent", hint: "layout.lengthHint", short: true },
       { kind: "check", path: "text.justify", words: "layout.justify" },
       { kind: "check", path: "text.hyphenate", words: "layout.hyphenate" },
       { kind: "check", path: "text.line_numbers", words: "layout.lineNumbers" },
@@ -189,12 +189,12 @@ export const LAYOUT: Group[] = [
     title: "layout.headings",
     fields: [
       { kind: "font", path: "headings.font", words: "layout.headingFont" },
-      { kind: "text", path: "headings.sizes.0", words: "layout.headingSize1", hint: "layout.sizeHint" },
-      { kind: "text", path: "headings.sizes.1", words: "layout.headingSize2", hint: "layout.sizeHint" },
-      { kind: "text", path: "headings.sizes.2", words: "layout.headingSize3", hint: "layout.sizeHint" },
+      { kind: "text", path: "headings.sizes.0", words: "layout.headingSize1", hint: "layout.sizeHint", short: true },
+      { kind: "text", path: "headings.sizes.1", words: "layout.headingSize2", hint: "layout.sizeHint", short: true },
+      { kind: "text", path: "headings.sizes.2", words: "layout.headingSize3", hint: "layout.sizeHint", short: true },
       { kind: "check", path: "headings.bold", words: "layout.headingBold" },
-      { kind: "text", path: "headings.above", words: "layout.headingAbove", hint: "layout.lengthHint" },
-      { kind: "text", path: "headings.below", words: "layout.headingBelow", hint: "layout.lengthHint" },
+      { kind: "text", path: "headings.above", words: "layout.headingAbove", hint: "layout.lengthHint", short: true },
+      { kind: "text", path: "headings.below", words: "layout.headingBelow", hint: "layout.lengthHint", short: true },
       { kind: "check", path: "headings.chapters", words: "layout.chapters" },
     ],
   },
@@ -216,8 +216,8 @@ export const LAYOUT: Group[] = [
   {
     title: "layout.captions",
     fields: [
-      { kind: "text", path: "captions.figure_name", words: "layout.figureName" },
-      { kind: "text", path: "captions.table_name", words: "layout.tableName" },
+      { kind: "text", path: "captions.figure_name", words: "layout.figureName", short: true },
+      { kind: "text", path: "captions.table_name", words: "layout.tableName", short: true },
       { kind: "check", path: "captions.table_above", words: "layout.tableAbove" },
       { kind: "check", path: "tables.grid", words: "layout.tableGrid" },
       { kind: "check", path: "figures.top", words: "layout.figuresTop" },

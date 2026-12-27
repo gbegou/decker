@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { OpenLibrary } from "$ui/library/open.svelte";
   import { spellingFor } from "$ui/parts/bibliography/keywords";
-  import { authorsLine } from "$ui/parts/bibliography/bibEntries";
+  import { authorsLine, kindLabel } from "$ui/parts/bibliography/bibEntries";
   import type { Filing } from "$ui/wire/Filing";
   import type { KeywordCount } from "$ui/wire/KeywordCount";
   import type { BibEntryRow } from "$ui/wire/BibEntryRow";
@@ -77,7 +77,7 @@
   </form>
   <ul>
     {#each entries.slice(0, 50) as entry (entry.key)}
-      <li><strong>{authorsLine(entry) || entry.key}</strong> {entry.year} · {entry.title}</li>
+      <li><strong>{authorsLine(entry) || entry.key}</strong> {[entry.year, entry.title || kindLabel(entry.kind)].filter(Boolean).join(" · ")}</li>
     {/each}
   </ul>
 </div>

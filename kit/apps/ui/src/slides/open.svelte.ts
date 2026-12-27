@@ -31,6 +31,7 @@ import type { Diagnostic } from "../wire/Diagnostic";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
+import type { ElementsOn } from "../wire/ElementsOn";
 import type { Event } from "../wire/Event";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
@@ -441,8 +442,18 @@ export class OpenPresentation extends OpenFile implements SlideSource {
    */
   reach(problem: Diagnostic): (() => void) | null {
     const place = problem.place;
+    if (place.type === "Elements") return () => this.goNext(place.value);
     if (place.type !== "Slide") return null;
     return () => this.go(place.value.slide, place.value.element);
+  }
+
+  /** Selects the elements a problem is about: those of its first slide, then those of the next at each call. */
+  private goNext(on: ElementsOn[]): void {
+    const selection = this.shown?.selection;
+    const chosen = selection?.type === "Elements" ? selection.value.elements : [];
+    const here = on.findIndex((one) => one.slide === this.slide && one.elements.every((id) => chosen.includes(id)));
+    const next = on[(here + 1) % on.length];
+    if (next) this.select({ type: "Elements", value: { container: { type: "Slide", value: next.slide }, elements: next.elements } });
   }
 
   /** Shows a slide, with one of its elements selected. */

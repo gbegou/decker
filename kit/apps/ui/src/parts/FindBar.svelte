@@ -145,38 +145,46 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form class="find" role="search" aria-label={say("find.title")} onkeydown={keyDown} onsubmit={(event) => event.preventDefault()}>
-  <input bind:this={field} bind:value={words} aria-label={say("find.words")} placeholder={say("find.words")} spellcheck="false" />
-  <span class="count" data-find="count">
-    {#if words !== ""}
-      {#if found.length === 0}{say("find.none")}
-      {:else if at < 0}{say("find.some", { count: found.length })}
-      {:else}{say("find.count", { at: at + 1, of: found.length })}{/if}
+  <div class="part">
+    <input bind:this={field} bind:value={words} aria-label={say("find.words")} placeholder={say("find.words")} spellcheck="false" />
+    <span class="count" data-find="count">
+      {#if words !== ""}
+        {#if found.length === 0}{say("find.none")}
+        {:else if at < 0}{say("find.some", { count: found.length })}
+        {:else}{say("find.count", { at: at + 1, of: found.length })}{/if}
+      {/if}
+    </span>
+    {#if inTitleBlock}
+      <button type="button" data-find="title-block" data-tip={say("find.titleBlock.help")} onclick={() => finder.titleBlock?.show()}>{say("find.titleBlock")}</button>
     {/if}
-  </span>
-  {#if inTitleBlock}
-    <button type="button" data-find="title-block" data-tip={say("find.titleBlock.help")} onclick={() => finder.titleBlock?.show()}>{say("find.titleBlock")}</button>
-  {/if}
-  <!-- Enter and Shift+Enter do the same: Tab goes straight to what replaces the words. -->
-  <button type="button" tabindex="-1" class="quiet icon" data-tip={say("find.previous")} aria-label={say("find.previous")} onclick={() => go(-1)}><Icon name="up" /></button>
-  <button type="button" tabindex="-1" class="quiet icon" data-tip={say("find.next")} aria-label={say("find.next")} onclick={() => go(1)}><Icon name="down" /></button>
-  <span class="gap"></span>
-  <input bind:this={replaceField} bind:value={replacement} aria-label={say("find.replacement")} placeholder={say("find.replacement")} spellcheck="false" />
-  <button type="button" disabled={found.length === 0} onclick={replaceOne}>{say("find.replace")}</button>
-  <button type="button" disabled={found.length === 0} onclick={replaceAll}>{say("find.replaceAll")}</button>
-  {#if inTitleBlock}
-    <button type="button" data-find="replace-title-block" onclick={() => finder.titleBlock?.replace(query, replacement)}>{say("find.replaceInTitleBlock")}</button>
-  {/if}
-  <label><input type="checkbox" bind:checked={matchCase} />{say("find.matchCase")}</label>
-  <label><input type="checkbox" bind:checked={wholeWords} />{say("find.wholeWords")}</label>
+    <!-- Enter and Shift+Enter do the same: Tab goes straight to what replaces the words. -->
+    <button type="button" tabindex="-1" class="quiet icon" data-tip={say("find.previous")} aria-label={say("find.previous")} onclick={() => go(-1)}><Icon name="up" /></button>
+    <button type="button" tabindex="-1" class="quiet icon" data-tip={say("find.next")} aria-label={say("find.next")} onclick={() => go(1)}><Icon name="down" /></button>
+  </div>
+  <div class="part">
+    <input bind:this={replaceField} bind:value={replacement} aria-label={say("find.replacement")} placeholder={say("find.replacement")} spellcheck="false" />
+    <button type="button" disabled={found.length === 0} onclick={replaceOne}>{say("find.replace")}</button>
+    <button type="button" disabled={found.length === 0} onclick={replaceAll}>{say("find.replaceAll")}</button>
+    {#if inTitleBlock}
+      <button type="button" data-find="replace-title-block" onclick={() => finder.titleBlock?.replace(query, replacement)}>{say("find.replaceInTitleBlock")}</button>
+    {/if}
+  </div>
+  <div class="part">
+    <label><input type="checkbox" bind:checked={matchCase} />{say("find.matchCase")}</label>
+    <label><input type="checkbox" bind:checked={wholeWords} />{say("find.wholeWords")}</label>
+  </div>
   <button type="button" class="quiet icon close" data-tip={say("find.close")} aria-label={say("find.close")} onclick={onclose}><Icon name="close" /></button>
 </form>
 
 <style>
   .find {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
+    /* In a narrow window what replaces goes under what finds, each button whole. */
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    padding: 4px 44px 4px var(--space-5);
     background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
@@ -191,14 +199,23 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-left: 4px;
+    margin-right: 6px;
     color: var(--ink-soft);
     white-space: nowrap;
   }
-  .gap {
-    width: 12px;
+  .part {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
   }
+  button {
+    white-space: nowrap;
+  }
+  /* At its corner, whatever goes to a second line. */
   button.close {
-    margin-left: auto;
+    position: absolute;
+    top: 4px;
+    right: var(--space-5);
   }
 </style>
