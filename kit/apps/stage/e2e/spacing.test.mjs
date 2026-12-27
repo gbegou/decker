@@ -89,3 +89,22 @@ test("a line is dashed in the panel", async () => {
   await until(async () => !(await readFile(file, "utf8")).includes("dash"), "a line in one piece again");
   await page.close();
 });
+
+test("going back to a solid line is a change, before the dashed one is answered", async () => {
+  const { page, file } = await rig.open(1, undefined, () => TALK);
+  await select(page, 1);
+  // Both in one go: the session cannot answer between them, however fast the machine is.
+  await page.getByRole("combobox", { name: "Line style" }).evaluate((list) => {
+    for (const dash of ["dashed", "solid"]) {
+      list.value = dash;
+      list.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+  // The width gives the file something to be saved for.
+  const width = page.getByLabel("Line width (pt)", { exact: true });
+  await width.fill("5");
+  await width.press("Enter");
+  const toml = await saved(page, file, "width = 5.0");
+  assert.ok(!toml.includes("dash"), toml);
+  await page.close();
+});
