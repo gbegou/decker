@@ -389,7 +389,7 @@ export const writeScenes = {
     await page.waitForSelector(".sheet img");
     await step("address", async () => {
       await choose(page, "View", "toggleVersions");
-      await page.getByText("This document came with this address.").scrollIntoViewIfNeeded();
+      await page.getByText("This document came with this folder or web address.").scrollIntoViewIfNeeded();
     });
     await step("agreed", () => page.getByRole("button", { name: "Use address" }).click());
   },
