@@ -1,57 +1,58 @@
 # Formulas
 
-- **Ctrl+M** puts a formula in the line.
-- **Ctrl+Shift+M** makes an equation of its own, numbered.
+- To put a formula in a sentence, press **Ctrl+M**.
+- To put a numbered equation on its own line, press **Ctrl+Shift+M**.
 
-Both open the panel with an example, `x`, already selected: type over it, and press **Enter** when
-done. A double click on a formula in a line, or a click on an equation, opens it again.
+Either way, a panel opens with `x` as an example, already selected. Type over it and press **Enter**: you're back
+in the text, just after the formula.
+
+To change a formula later, double-click it. For an equation on its own line, one click is enough.
 
 ![An equation and its panel](../images/write-formula.png)
 
-**Enter** ends the formula and takes you back to the text, just after it.
-
 ## How to write one
 
-Formulas are written in Typst's math, which is close to what you would say aloud:
+You write formulas in Typst's math syntax, which is close to how you'd read them aloud:
 
 | You type | You get |
 |---|---|
-| `E = m c^2` | a power; the space between `m` and `c` matters |
-| `x_i`, `x_(i j)` | indices; brackets group and are not printed |
+| `E = m c^2` | a power (keep the space between `m` and `c`) |
+| `x_i`, `x_(i j)` | subscripts; the parentheses group and don't print |
 | `a / b`, `(a + b) / c` | a fraction |
 | `sqrt(x)`, `root(3, x)` | roots |
-| `alpha`, `Omega`, `partial`, `infinity` | Greek letters and signs by their names |
+| `alpha`, `Omega`, `partial`, `infinity` | Greek letters and symbols, by name |
 | `sum_(i=1)^n x_i`, `integral_0^1 f(x) dif x` | sums and integrals |
 | `vec(a, b)`, `mat(1, 2; 3, 4)` | a vector, a matrix |
-| `"if" x > 0` | words, between quotes |
-| `arrow(u)`, `bold(u)`, `hat(u)` | marks on a letter |
+| `"if" x > 0` | ordinary words, in quotes |
+| `arrow(u)`, `bold(u)`, `hat(u)` | an arrow, bold, a hat |
 
-Two letters together are a name: write `a b` for a product, not `ab`. The
-[Typst reference](https://typst.app/docs/reference/math/) has the whole list of signs.
+Typst reads letters typed together as one name, so for a product write `a b`, not `ab`. The
+[Typst reference](https://typst.app/docs/reference/math/) lists every symbol.
 
-When decker cannot read a formula, a red message takes its place until you correct it, also for a moment while you
-type a long name. The text around it stays. **View, Problems** lists these places; a click goes there.
+If decker can't read your formula, you'll see a red message in its place until you fix it. That also happens for a
+moment while you're typing a long name. The text around it isn't affected. **View, Problems** lists
+any formulas that still need fixing; click one to go there.
 
 ## From LaTeX
 
-You can type or paste LaTeX in the field: `\frac{a}{b}` becomes `a/b` when you press Enter. A formula copied
-from a LaTeX file (`$…$`, `\[…\]`, `\begin{equation}…`) and pasted in the text becomes a formula of decker, on a
-line of its own when it was so in LaTeX.
+If you know LaTeX, type or paste it in the field: `\frac{a}{b}` becomes `a/b` when you press Enter. You can
+also paste a formula from a LaTeX file (`$…$`, `\[…\]`, `\begin{equation}…`) straight into the text. Displayed
+equations keep their own line.
 
 ## Numbers and labels
 
-In the panel, **Numbered** switches the number off. Write a **label**, such as `eq:energy`, to
-[refer to it](references.md).
+To remove an equation's number, turn off **Numbered** in the panel. To [refer to an equation](references.md), give it a
+**label**, such as `eq:energy`.
 
 ## Formulas for a screen reader
 
-A PDF carries words for each formula, for people who listen to it: decker makes them from the formula, in English,
-French, German or Spanish, as the text is. In other languages it gives the signs themselves.
+People who listen to your PDF hear each formula in words. decker writes those words for you if your text is in English,
+French, German or Spanish. In other languages, the screen reader gets the symbols themselves.
 
-For a formula on its own line, the panel shows these words in gray under **Alt text**. Type others when the meaning says
-more than the signs, such as "the mass is conserved".
+For an equation on its own line, the panel shows the words in gray under **Alt text**. Type your own when the meaning
+tells more than the symbols, for example "mass is conserved".
 
 ## Symbols you use everywhere
 
-Define the symbol once, as a [notation](notations.md), and write its name in formulas: in the
-pictures of this manual, `period` prints as *T*.
+Define a symbol once, as a [notation](notations.md), and then type its name in your formulas. In this
+manual's pictures, for example, `period` prints as *T*.

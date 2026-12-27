@@ -1,88 +1,99 @@
 # Writing
 
-You type on the pages as they will be printed.
+You type straight onto the pages, and they look the way they'll print.
 
-![The window of decker Write](../images/write-window.png)
+![The decker Write window](../images/write-window.png)
 
-- On the left, the **outline**: a click goes to that heading. The section you are in is marked, and the arrow keys go from one to
-  the next.
-- At the bottom, the status bar: the page you read and how many there are, words (of the text, of what is selected, of this section),
-  whether the file is saved, the language, the spelling, the zoom. When the window is narrow, the
-  page is drawn smaller so that its whole width shows, until you choose a zoom.
-- On the right, a **panel** opens when something can be changed: a formula, a figure, a heading.
-  **F4** puts the keyboard in it, and **View, Properties** shows or hides it.
+- On the left is the **outline**. Click a heading to go there. The section you're in is marked, and the arrow keys
+  move from one heading to the next.
+- At the bottom, the status bar shows the page you're on, the word count (whole text, this section and whatever you've
+  selected), whether the file is saved, the language, the spelling and the zoom. In a narrow window, decker
+  shrinks the page to fit until you choose a zoom yourself.
+- On the right, a **panel** opens when there's something to set: for a formula, a figure or a heading, say.
+  **F4** moves the keyboard into it, and **View, Properties** shows or hides it.
 
-A document opens at its start, with a button to **continue at** the section you left it in. That place is kept on your
-computer, never in the document.
+A document opens at the first page, with a **Continue at** button that takes you back to the section where you
+stopped. decker remembers that place on your computer, not in the document, so your co-authors won't see it.
 
-## Kinds of paragraph
+## Paragraph styles
 
-The list at the left of the toolbar says what the paragraph is: ordinary text, a heading of three
-levels, a bulleted or numbered list, a quotation, a theorem, a definition, a proof… The usual ones are in the
-**Format** menu too, with keys: **Ctrl+Alt+1**, **2**, **3** for headings, **Ctrl+Alt+0** for ordinary text,
-**Ctrl+Shift+L** for bullets, **Ctrl+Shift+O** for a numbered list.
+Use the list in the toolbar to turn a paragraph into a heading (three levels), a bulleted or
+numbered list, a quotation, a theorem, a definition, a proof and so on. You'll find the usual ones in the **Format**
+menu too, with these shortcuts:
 
-- **Enter** starts a new paragraph. In a list it starts a new item; on an empty item it goes out one
-  level, then leaves the list.
-- **Tab** makes an item of a list one level deeper, **Shift+Tab** brings it back.
+| | |
+|---|---|
+| Headings | **Ctrl+Alt+1**, **2**, **3** |
+| Ordinary text | **Ctrl+Alt+0** |
+| Bullets | **Ctrl+Shift+L** |
+| Numbered list | **Ctrl+Shift+O** |
+
+As you type:
+
+- **Enter** starts a new paragraph, or a new item in a list. On an empty item it moves out one level, then
+  out of the list.
+- **Tab** moves a list item one level in, and **Shift+Tab** one level out.
 - **Ctrl+Enter** starts a new page.
 
-Headings, theorems, figures and equations are numbered by decker. Never type a number yourself: refer
-to things [by their label](references.md), and the numbers stay right.
+decker numbers headings, theorems, figures and equations for you. Don't type numbers yourself: refer to things
+[by their label](references.md), and the numbers stay right.
 
-**Insert, Appendix** adds the title of an appendix: that section and those after it are lettered A, B…
+If you don't want a number on a heading, put the cursor in it and turn off **Numbered** in the panel.
 
-For a heading without a number, put the cursor in it and look at the panel: **Numbered**.
+To start an appendix, choose **Insert, Appendix**. That section and the ones after it are lettered A, B…
 
-## Styles
+## Bold, italic and links
 
-**Ctrl+B** bold, **Ctrl+I** italic, **Ctrl+U** underlined; the Format menu has the others:
-superscript, small caps, highlight, color. **Ctrl+\\** clears them.
+**Ctrl+B** is bold, **Ctrl+I** italic, **Ctrl+U** underlined. The Format menu has the rest: superscript, small
+caps, highlight, color. **Ctrl+\\** clears them all.
 
-**Ctrl+K** makes a link of the selected words. **Format, Open link** follows it.
+To make a link, select some words and press **Ctrl+K**. **Format, Open link** follows it.
 
-Text typed with Markdown signs stays as typed: `**bold**` is not made bold. To bring in text written
-in Markdown, copy it and choose **Edit, Paste as Markdown**.
+If you're used to Markdown, note that decker leaves `**bold**` as you typed it. To bring in text written in Markdown,
+copy it and choose **Edit, Paste as Markdown**.
 
 ## Footnotes, contents, index
 
-- **Insert, Footnote** (Ctrl+Alt+F) puts a footnote at the cursor; you then type in the footnote. **Enter** or
-  **Escape** takes you back to the sentence. The layout can print the notes together at the end instead
-  (**Endnotes**): they then come just before the bibliography, as in books.
-- **Insert, Table of contents**, **List of figures**, **List of tables** follow the document as it
-  changes.
-- **Insert, Index entry** (Ctrl+Alt+X) marks a word for the index, and **Insert, Index** prints it.
-  A mark prints nothing where it is; [**View, Show labels**](references.md#labels) shows them in the margin.
+- **Insert, Footnote** (Ctrl+Alt+F) adds a footnote at the cursor and moves you into it. When you've typed it,
+  **Enter** or **Escape** takes you back to your sentence. If you'd rather have the notes together at the end, just
+  before the bibliography, turn on **Endnotes** in the layout.
+- **Insert, Table of contents** adds a table that keeps itself up to date. In the same menu, **List of tables**
+  does this for tables, and **List of figures** for figures.
+- **Insert, Index entry** (Ctrl+Alt+X) marks a word for the index, and **Insert, Index** prints the index. The
+  mark itself never prints; to see your marks in the margin, choose [**View, Show labels**](references.md#labels).
 
 ## Copy and paste
 
-Copying from decker keeps everything. What you paste from Word or from a web page comes with its
-headings, lists and tables; cells copied from a spreadsheet become a table, a picture becomes a figure.
-[BibTeX](bibliography.md) and [LaTeX formulas](formulas.md) are read too. **Ctrl+Shift+V** pastes the words alone.
+Copying within decker keeps everything. Text from Word or a web page keeps its
+headings, lists and tables. Cells from a spreadsheet become a table, and a picture becomes a figure. You can also
+paste [BibTeX](bibliography.md) and [LaTeX formulas](formulas.md). To paste plain text only, press **Ctrl+Shift+V**.
 
-A picture dropped on a page becomes a figure after the paragraph you drop it on.
+If you drop a picture on a page, it becomes a figure after that paragraph.
 
 ## Finding
 
-**Ctrl+F** finds and replaces: type the words, which are all marked on the pages; **Enter** goes to the next one, **Tab** goes to what replaces
-them, where **Enter** replaces one and shows the next. **Escape** closes the bar.
-When the title, the abstract or the keywords have the words too, the bar says so: **Replace in title block**
+Press **Ctrl+F** and type what you're looking for. decker marks every match on the pages, and **Enter** goes to the
+next one. To replace them, press **Tab** and type the new text; there, **Enter** replaces one match and moves to the
+next. **Escape** closes the bar.
+
+If the title, the abstract or the keywords match too, the bar tells you, and **Replace in title block**
 changes them there.
 
 ![Finding a word](../images/write-find.png)
 
-**Ctrl+Shift+P** finds a command: type a few letters of its name, or another word for it: "margin" finds **Document
-and layout**, "print" finds **Export as PDF…**.
+To find a command, press **Ctrl+Shift+P** and type a few letters of its name, or another word for it. For example,
+"margin" finds **Document and layout** and "print" finds **Export as PDF…**.
 
 ![Finding a command](../images/write-palette.png)
 
 ## Without the mouse
 
-- **F10** goes to the menus; the arrows move in them.
-- A click on **×** closes a panel. Open several: each takes the height it needs, and the long ones share the rest.
-- **F6** goes to the next panel, **Shift+F6** to the one before. A panel you open with a command has the
-  keyboard at once.
-- **Escape** in a panel takes you back to the text, where you were.
-- **Shift+F10** or the menu key opens the menu of the word at the cursor.
+- **F10** goes to the menus, and the arrow keys move around in them.
+- **F6** goes to the next panel and **Shift+F6** to the previous one. When you open a panel with a command, you're in
+  it already.
+- **Escape** takes you from a panel back to where you were in the text.
+- **Shift+F10** or the menu key opens the right-click menu for the word at the cursor.
 
 The same keys work in [decker Stage](../stage/slides.md).
+
+You can keep several panels open at once; they share the height. Click **×** to close one.

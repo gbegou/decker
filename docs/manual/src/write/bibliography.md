@@ -1,60 +1,63 @@
 # The bibliography
 
-**View, Bibliography** opens the manager, in a window of its own. **Dock** puts it in the main window
-instead.
+decker prints the entries you cite at the end of your document, in the [layout](layout.md)'s style. To see and
+edit them, choose **View, Bibliography**. The manager opens in its own window; **Dock** moves it into the main
+one.
 
 ![The bibliography manager](../images/write-bibliography.png)
 
-On the left, the entries of this document; on the right, the one you edit. The entries you cite are
-printed at the end of the document, in the style of the [layout](layout.md).
+Your document's entries are on the left, and the one you're editing is on the right.
 
 ## Adding entries
 
-The quickest ways need no manager:
+The two quickest ways don't need the manager:
 
-- **Paste** the BibTeX of a paper in the sentence where you cite it: the entry goes into the bibliography and the
-  citation at the cursor.
-- **Drop** a `.bib` file on the page, or choose it with **Insert, Entries from .bib file…**: all its entries can be
-  cited with **@**.
+- **Paste** a paper's BibTeX right where you want to cite it. decker adds the entry to the bibliography and puts the
+  citation in your sentence.
+- **Drop** a `.bib` file on the page, or choose **Insert, Entries from .bib file…**. You can then cite any of its
+  entries with **@**.
 
-From a DOI or an arXiv number, [your library](../library/bibliography.md#looking-up-a-doi) can fetch the entry.
+If you only have a DOI or an arXiv number, [your library](../library/bibliography.md#looking-up-a-doi) can look up the rest.
 
-In the manager:
+In the manager, you can also use:
 
-- **Paste BibTeX**: copy the BibTeX of a paper from the site of the journal, paste, **Add entries**.
-- **Import file…**: a whole `.bib` file. Entries you already have are not added twice.
-- **New entry**: fill in the form. The fields with a star are needed. Leave the key empty, or click
-  **Generate key**: it is made of the author, the year and a word of the title ([other patterns](../library/bibliography.md#keys)).
+- **Paste BibTeX**: copy the BibTeX from the journal's website, paste it, and click **Add entries**.
+- **Import file…**: bring in a whole `.bib` file. decker skips the entries you already have.
+- **New entry**: fill in the form yourself. Fields with a star are required. If you leave the key empty or click
+  **Generate key**, decker makes one from the author, the year and a word from the title
+  ([other patterns](../library/bibliography.md#keys)).
 
-While a form is open, click **Save** or **Cancel** before you edit another entry.
+You can only edit one entry at a time: click **Save** or **Cancel** before you go on to the next.
 
 ## Citing
 
-In the text, type **@** and a few letters of the key, or click **Cite** in the manager. See
-[Cross-references and citations](references.md).
+In the text, type **@** and a few letters of the key, or click **Cite** in the manager. For page numbers and other
+options, see [Cross-references and citations](references.md).
 
-The manager says how often each entry is cited, and marks those that are not. **Remove uncited entries**
-removes these from the document. If you change a key, the citations follow.
+The manager shows how often you cite each entry and marks those you don't cite at all. **Remove uncited entries**
+takes these out of the document. If you change a key, your citations change with it.
 
 ## Keywords
 
-Add keywords to an entry at the bottom of its form. The **Keywords** button, at the top right, shows them
-all: **Show entries** that have one, **Rename** it everywhere, or **Merge into…** another when you
-have both "wave" and "waves".
+You add keywords to an entry at the bottom of its form. To manage them all, click **Keywords** at the top right. There
+you can **Show entries** with a keyword, **Rename** it everywhere, or, if you've ended up with both "wave" and
+"waves", **Merge into…** one.
 
 ## Your library
 
-Most people keep one `.bib` file with everything they have read. Click **Library**, then **Choose
-library…**, and pick it. decker remembers it for all your documents.
+Most people keep one `.bib` file with everything they've read. To use yours, click **Library**, then **Choose
+library…**. decker remembers it for all your documents.
 
-From the library, **Cite** puts a citation in the text and copies it into the document, so that your
-co-authors have it. **Add to document** only copies it. If the document has that key for another entry, you choose the
-one to keep, or **Keep both**: the entry of your library then gets another key in this document.
+In the library, **Cite** puts a citation in your text and copies the entry into the document, so your
+co-authors have it too. **Add to document** only copies it. If the document already uses that key for a different entry,
+decker asks which one to keep. With **Keep both**, the library's entry gets a new key in this document.
 
-You can also type **@** in the text: once a library is chosen, the list has its entries too, after those of the document.
-The one you choose is copied into the document in the same way.
+You don't have to open the manager for this: once you've chosen a library, typing **@** in the text lists its
+entries too, after your document's own.
 
-What you change in the library is written to its file at once, and is not undone by Ctrl+Z.
+Be careful when you edit an entry in the library: decker writes the change to your `.bib` file right away, and Ctrl+Z
+won't undo it.
 
-**Open library** shows the library in [its own window](../library/bibliography.md), with filters, summaries,
-duplicates and exports. When you put the cursor on a citation, the panel on the right shows your summary of it.
+**Open library** opens it in [its own window](../library/bibliography.md), with filters, summaries, duplicates and
+exports. If you've written a summary of a paper there, you'll see it in the panel on the right whenever the cursor
+is on its citation.

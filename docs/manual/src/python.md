@@ -90,7 +90,7 @@ with decker.open("pendulum") as doc:
 
 ## Numbers that wait
 
-In a document whose [numbers wait](write/references.md#numbers-that-wait), `doc.update_numbers()` does what **F9** does.
+In a document whose [numbers wait](write/references.md#if-numbering-slows-you-down), `doc.update_numbers()` does what **F9** does.
 `doc.set_metadata(numbers_on_demand=True)` makes the choice, and `doc.settle()["old_numbers"]` says whether some are out
 of date. `doc.export_pdf` and `doc.export` update them first.
 

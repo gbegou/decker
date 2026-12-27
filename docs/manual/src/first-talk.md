@@ -4,36 +4,37 @@ Start decker Stage.
 
 ![The start screen of decker Stage](images/stage-start.png)
 
-Click **New presentation…**. Choose where to keep it, for example
-`Pendulum.dks`. You get a title slide.
+Click **New presentation…** and choose where to save it, for example as `Pendulum.dks`. You get a title slide.
+
+Once you've added a few slides, the window looks like this:
 
 ![decker Stage](images/stage-window.png)
 
-Here is the window with a talk under way. The slides are on the left, the slide you work on in the middle with your speaker notes under it, and what
-you can change of it on the right.
+All your slides are on the left. The one you're working on is in the middle, with your speaker notes under it.
+The panel on the right is where you change whatever is selected.
 
-1. **Double-click the title** and type yours. Press **Escape** when done.
-2. Press **Ctrl+Shift+N** for a new slide. It has a place for a title and one for a text, and the cursor is in the
-   first: type the title.
-3. Press **Tab** to go to the text, and type. Each **Enter** starts a new point.
+1. **Double-click the title** and type your own. Press **Escape** when you're done.
+2. Press **Ctrl+Shift+N** to add a slide. It has room for a title and some text, and the cursor is
+   already in the title, so type it.
+3. Press **Tab** to move to the text, and type. Each **Enter** starts a new bullet.
 
 ![Typing on a new slide](images/stage-text.png)
 
-4. Let the points come one at a time. Click the text once, so that it has a frame. In the panel,
-   under **Builds**, choose **By paragraph** in the list **Reveal**.
-5. Click **Picture…** in the toolbar and choose a file. Drag it into place; it snaps to the
+4. Now make the bullets appear one at a time. Click the text once, so that a frame shows around it. In the panel,
+   under **Builds**, set **Reveal** to **By paragraph**.
+5. Click **Picture…** in the toolbar and choose a file. Drag the picture into place; it snaps to the
    other elements and to the middle of the slide.
-6. Under the slide, write what you want to say. Only you will see it.
-7. **Ctrl+S** saves.
-8. Press **F5**. decker Talk opens, with the slide, the next one, your notes and the time.
+6. In the space under the slide, write what you want to say. Only you will see it.
+7. Press **Ctrl+S** to save.
+8. Press **F5** to present. decker Talk opens and shows you the current slide, the next one, your notes and the time.
 
-![The speaker's view of decker Talk](images/talk-presenter.png)
+![What you see in decker Talk](images/talk-presenter.png)
 
-**→** goes on, **←** goes back, **Escape** ends. If a projector is connected, it shows the slides
-alone.
+Press **→** to go on, **←** to go back and **Escape** to stop. If a projector is connected, your audience sees only
+the slides.
 
 ## Next
 
 - [Builds](stage/builds.md): make things appear, move and change color.
-- [Layouts and themes](stage/layouts.md): your own colors and logo.
-- [Presenting](talk/presenting.md): rehearsing, two screens, jumping to a slide.
+- [Layouts and themes](stage/layouts.md): use your own colors and logo.
+- [Presenting](talk/presenting.md): rehearse, use two screens, jump to a slide.
