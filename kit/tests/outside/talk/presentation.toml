@@ -320,6 +320,7 @@ type = "picture"
 rect = [600.0, 60.0, 300.0, 200.0]
 source = "tank.png"
 credit = "corner"
+alt = "The tank, small, beside the list of credits"
 
 [[slides.elements]]
 type = "credits"
