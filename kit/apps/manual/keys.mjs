@@ -84,15 +84,16 @@ try {
   const library = keysOf("Bibliography")
     .map(([name, keys]) => `| \`${shownShortcut(keys, false)}\` | ${cell(say(`manager.key.${name}`))} |`)
     .join("\n");
-  text = `<!-- Written by kit/apps/manual/keys.mjs from the command tables of the apps. Do not edit it:
+  text = `<!-- Written by kit/apps/manual/keys.mjs from the apps' own command tables. Do not edit it:
      run \`npm run manual:keys\` in kit/apps. -->
 
 # Commands and keys
 
-Every command of decker Write and decker Stage, menu by menu, with its keys, then the keys of decker Talk and decker
-Library. In an app, **F1** shows the keys,
-and **Ctrl+Shift+P** in Write and Stage finds a command by its name. On a Mac, read **⌘** for
-Ctrl and **⌥** for Alt.
+Here is every command in decker Write and decker Stage, menu by menu, with its keys. The keys for decker Talk
+and decker Library follow.
+
+You can also look these up in the apps: press **F1** for the keys or, in Write and Stage, **Ctrl+Shift+P** to
+find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 
 ## decker Write
 
@@ -102,7 +103,7 @@ ${await tables("write", "documentMenus")}
 ${await tables("stage", "menusOf")}
 ## decker Talk
 
-These keys work in the window of the speaker and in that of the audience, so a clicker works too.
+These keys work in both the presenter's window and the audience window, so a clicker works too.
 
 | Keys | What they do |
 |---|---|
@@ -110,8 +111,8 @@ ${speaker}
 
 ## decker Library
 
-The keys of the bibliography. The window of the notations has only
-**Undo, redo**, **Help** and **Close window**.
+These keys are for the bibliography. The notations window has only **Undo, redo**, **Help** and
+**Close window**.
 
 | Keys | What they do |
 |---|---|
