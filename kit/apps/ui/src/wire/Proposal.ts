@@ -24,4 +24,8 @@ date: string,
 /**
  * The change.
  */
-what: Proposed, };
+what: Proposed, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

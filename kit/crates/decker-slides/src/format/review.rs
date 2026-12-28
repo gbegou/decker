@@ -34,10 +34,12 @@
 //! ```
 
 use decker_doc::{Comment, CommentId, Message, ProposedField};
+use decker_layout::unread::{kept, table};
 use serde::{Deserialize, Serialize};
 
 use super::read::Reader;
 use super::records::{is_default, SlideRecord};
+use super::unread::part;
 use super::{write, FormatError};
 use crate::element::{Element, ElementId};
 use crate::presentation::{Container, Presentation};
@@ -46,7 +48,8 @@ use crate::slide::{Slide, SlideId};
 
 /// A comment as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct CommentRecord {
     /// Its number.
     pub id: u64,
@@ -70,11 +73,16 @@ pub(super) struct CommentRecord {
     /// The replies.
     #[serde(skip_serializing_if = "is_default")]
     pub replies: Vec<ReplyRecord>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A reply as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct ReplyRecord {
     /// What it says.
     pub text: String,
@@ -84,6 +92,10 @@ pub(super) struct ReplyRecord {
     /// When.
     #[serde(skip_serializing_if = "is_default")]
     pub date: String,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// What a proposal does, as written.
@@ -107,7 +119,8 @@ pub(super) enum ChangeRecord {
 
 /// A proposal as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct ProposalRecord {
     /// Its number.
     pub id: u64,
@@ -149,6 +162,10 @@ pub(super) struct ProposalRecord {
     /// The slide as it would be.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<SlideRecord>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// The rank of a slide from 1; 0 when it is gone.
@@ -195,6 +212,7 @@ pub(super) fn comments(presentation: &Presentation) -> Vec<CommentRecord> {
             text: reply.text.clone(),
             author: reply.author.clone(),
             date: reply.date.clone(),
+            unread: table(&reply.unread),
         };
         let slide = slide_rank(presentation, one.on.slide);
         CommentRecord {
@@ -206,6 +224,7 @@ pub(super) fn comments(presentation: &Presentation) -> Vec<CommentRecord> {
             date: note.date.clone(),
             resolved: one.comment.resolved,
             replies: one.comment.replies.iter().map(reply).collect(),
+            unread: table(&note.unread),
         }
     };
     presentation.review.comments.iter().map(record).collect()
@@ -225,6 +244,7 @@ fn proposal(presentation: &Presentation, proposal: &Proposal) -> Option<Proposal
         author: proposal.author.clone(),
         date: proposal.date.clone(),
         slide: slide_rank(presentation, proposal.what.slide()),
+        unread: table(&proposal.unread),
         ..ProposalRecord::default()
     };
     let after = |record: &mut ProposalRecord, id: Option<SlideId>| {
@@ -261,6 +281,8 @@ fn proposal(presentation: &Presentation, proposal: &Proposal) -> Option<Proposal
             record.to = Some(write::slide(slide));
         }
     }
+    // The fields a proposal changes are decker's own: nothing else is kept in them.
+    part(&mut record.unread, "fields");
     let of_no_slide = matches!(record.change, ChangeRecord::Add | ChangeRecord::Design | ChangeRecord::Head);
     (of_no_slide || record.slide > 0).then_some(record)
 }
@@ -278,13 +300,13 @@ impl Reader<'_> {
         let mut added: Vec<(u64, SlideId)> = Vec::new();
         for record in proposals {
             let (id, label) = (record.id, record.label.clone());
-            let (author, date) = (record.author.clone(), record.date.clone());
+            let (author, date, unread) = (record.author.clone(), record.date.clone(), kept(&record.unread));
             // One that names a slide that is not there (a file edited by hand) is left out.
             let Some(what) = self.proposed(record, &added)? else { continue };
             if let Proposed::Add { slide, .. } = &what {
                 added.push((id, slide.id));
             }
-            review.proposals.push(Proposal { id, label, author, date, what });
+            review.proposals.push(Proposal { id, label, author, date, what, unread });
         }
         Ok(review)
     }
@@ -298,13 +320,17 @@ impl Reader<'_> {
     fn comment(&self, record: CommentRecord) -> SlideComment {
         let slide = self.ranked(record.slide);
         let element = slide.and_then(|slide| at_path(&slide.elements, &record.element)).map(|element| element.id);
-        let message = |text, author, date| Message { text, author, date, ..Message::default() };
+        let message = |text, author, date, unread: toml::Table| Message { text, author, date, unread: kept(&unread) };
         SlideComment {
             on: CommentOn { slide: slide.map(|slide| slide.id), element },
             comment: Comment {
                 id: CommentId(record.id),
-                note: message(record.text, record.author, record.date),
-                replies: record.replies.into_iter().map(|one| message(one.text, one.author, one.date)).collect(),
+                note: message(record.text, record.author, record.date, record.unread),
+                replies: record
+                    .replies
+                    .into_iter()
+                    .map(|one| message(one.text, one.author, one.date, one.unread))
+                    .collect(),
                 resolved: record.resolved,
             },
         }
@@ -331,7 +357,7 @@ impl Reader<'_> {
             (ChangeRecord::Change, Some(own), Some(before), Some(to)) => {
                 let before = known_as(before, &own, &record.was);
                 let slide = known_as(to, &before, &record.from);
-                Some(Proposed::Change { before, slide })
+                Some(Proposed::Change { before: Box::new(before), slide })
             }
             _ => None,
         })

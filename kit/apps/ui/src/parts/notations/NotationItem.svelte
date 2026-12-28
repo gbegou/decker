@@ -32,7 +32,7 @@
     ongo: (use: NotationUse) => void;
     /** Takes the library file's version of this entry. Offered when it differs. */
     onupdate?: () => void;
-    /** Writes this entry into the library file. Offered when a library file is set. */
+    /** Writes this entry into the library file. Offered when the library lacks it or has another version. */
     onsend?: () => void;
   }
   let { row, language, draw, oninsert, alone = false, usedIn = null, onedit, onrename, onduplicate, ondelete, onmove, ongo, onupdate, onsend }: Props = $props();

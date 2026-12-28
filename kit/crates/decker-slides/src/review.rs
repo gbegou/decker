@@ -14,6 +14,7 @@
 //! same element, the proposal no longer applies, and says so.
 
 use decker_doc::{Comment, CommentId, ProposedField};
+use decker_layout::unread::Unread;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -67,6 +68,10 @@ pub struct Proposal {
     pub date: String,
     /// The change.
     pub what: Proposed,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 /// What a proposal would do.
@@ -88,7 +93,7 @@ pub enum Proposed {
     /// Change a slide.
     Change {
         /// The slide as it was when this was proposed: what tells what was changed since.
-        before: Slide,
+        before: Box<Slide>,
         /// The slide as it would be.
         slide: Slide,
     },
@@ -428,7 +433,7 @@ impl Presentation {
                         changes.push(Proposed::Move { slide: slide.id, after });
                     }
                     if let Some(before) = designed.slide(slide.id).filter(|before| !same_slide(before, slide)) {
-                        changes.push(Proposed::Change { before: before.clone(), slide: slide.clone() });
+                        changes.push(Proposed::Change { before: Box::new(before.clone()), slide: slide.clone() });
                     }
                 }
             }

@@ -466,7 +466,18 @@ test("the start screen makes a new presentation and opens it", async () => {
   // No ending was typed: `.dks` is added and the presentation is one file.
   const file = `${folder}.dks`;
   await until(async () => (await stat(file).catch(() => ({ size: 0 }))).size > 0, "the file to be made");
-  assert.match(inside(file, "presentation.toml"), /title = "tides"/);
+  // It has no title yet: what is typed now is the title. Left alone, the box for it says so, and takes one click.
+  assert.doesNotMatch(inside(file, "presentation.toml"), /^title = /m);
+  await page.locator("textarea.field").waitFor({ state: "attached" });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByText("Click to add a title").waitFor();
+  const title = await page.locator("[data-empty-placeholder]").first().boundingBox();
+  await page.mouse.click(title.x + title.width / 2, title.y + title.height / 2);
+  await page.keyboard.type("Tides and moons");
+  await page.keyboard.press("Control+s");
+  await until(() => /^title = "Tides and moons"/m.test(inside(file, "presentation.toml")), "the talk to be called so");
+  assert.match(inside(file, "presentation.toml"), /^text = "Tides and moons"/m);
   await page.close();
 });
 

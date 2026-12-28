@@ -285,7 +285,11 @@ id: number,
 /**
  * What the person decided about it.
  */
-answer: ProposalAnswer, } } | { "type": "Options" } | { "type": "SetProfile", "value": Profile } | { "type": "SetKeyRule", "value": KeyRule } | { "type": "SetFileRule", "value": FileRule } | { "type": "NewKeys", "value": { 
+answer: ProposalAnswer, } } | { "type": "Options" } | { "type": "SetProfile", "value": Profile } | { "type": "SetKeyRule", "value": KeyRule } | { "type": "SetFileRule", "value": FileRule } | { "type": "SetSigner", "value": { 
+/**
+ * The name; empty to sign nothing.
+ */
+name: string, } } | { "type": "NewKeys", "value": { 
 /**
  * The library.
  */

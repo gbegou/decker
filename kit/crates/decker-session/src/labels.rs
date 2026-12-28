@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use decker_doc::{folded, Block, BlockKind, Document, Part};
-use decker_science::Candidate;
+use decker_science::{complete::has_words, Candidate};
 
 use crate::companions::Companions;
 use crate::label_names::suggested;
@@ -20,6 +20,8 @@ struct Referable {
     candidate: Candidate,
     /// The number it prints, "2" or "3.1"; empty when it has none yet.
     number: String,
+    /// All its words, without accents and capitals: `detail` has only the first.
+    words: String,
 }
 
 /// What can be referred to, among which the list after `@` chooses.
@@ -45,7 +47,8 @@ impl Referables {
         let printed = others.numbers(document, &layout);
         let numbers_of: HashMap<&str, &str> =
             printed.labels.iter().map(|(label, target)| (label.as_str(), target.number.text.as_str())).collect();
-        let one = |label: &str, number: &str, detail: String| Referable {
+        let one = |label: &str, number: &str, detail: String, words: &str| Referable {
+            words: folded(&format!("{detail} {words}")),
             candidate: Candidate { insert: label.to_string(), label: label.to_string(), detail },
             number: number.to_string(),
         };
@@ -58,19 +61,20 @@ impl Referables {
                 // Something that prints no number (a proof) is not offered: a reference to it
                 // would be printed as missing.
                 if printed.labels.contains_key(label) {
-                    labeled.push(one(label, number, described(block, number, chapters)));
+                    labeled.push(one(label, number, described(block, number, chapters), &words_of(block)));
                 }
             } else if let Some(label) = names.get(&block.id) {
-                unlabeled.push(one(label, number, described(block, number, chapters)));
+                unlabeled.push(one(label, number, described(block, number, chapters), &words_of(block)));
             }
             let BlockKind::Figure(figure) = &block.kind else { continue };
             for picture in &figure.pictures {
                 let Some(label) = &picture.label else { continue };
                 let Some(number) = numbers_of.get(label.as_str()) else { continue };
-                let words = first_words(&picture.caption.to_plain());
+                let caption = picture.caption.to_plain();
+                let words = first_words(&caption);
                 let detail =
                     if words.is_empty() { described(block, number, chapters) } else { named("Figure", number, &words) };
-                labeled.push(one(label, number, detail));
+                labeled.push(one(label, number, detail, &caption));
             }
         }
         Referables { labeled, unlabeled }
@@ -110,10 +114,12 @@ fn fit(one: &Referable, typed: &str) -> Option<Fit> {
     } else if label.contains(typed) {
         Some(Fit::Inside)
     } else {
-        // One letter starts a word of nearly every caption.
-        let detail = folded(&one.candidate.detail);
-        let mut words = detail.split(|letter: char| !letter.is_alphanumeric());
-        (typed.chars().count() > 1 && words.any(|word| word.starts_with(typed))).then_some(Fit::Word)
+        // `fig:tray` is a figure that says "tray", whatever its label.
+        let words = match typed.split_once(':') {
+            Some((kind, words)) if label.split_once(':').is_some_and(|(own, _)| own == kind) => words,
+            _ => typed,
+        };
+        has_words(&one.words, words).then_some(Fit::Word)
     }
 }
 
@@ -157,17 +163,20 @@ fn described(block: &Block, number: &str, chapters: bool) -> String {
         BlockKind::Quote(_) => "Quotation",
         _ => "Block",
     };
-    // An equation is told apart by its formula; anything else by its caption, or its
-    // text when it has no caption.
-    let words = match &block.kind {
+    named(kind, number, &first_words(&words_of(block)))
+}
+
+/// What a block says: an equation is told apart by its formula; anything else by its caption, or its
+/// text when it has no caption.
+fn words_of(block: &Block) -> String {
+    match &block.kind {
         BlockKind::Equation(equation) => equation.source.clone(),
         BlockKind::Theorem(theorem) if !theorem.name.is_empty() => theorem.name.clone(),
         kind => {
             let text = kind.text(&Part::Caption).or_else(|| kind.text(&Part::Body));
             text.map(decker_text::Text::to_plain).unwrap_or_default()
         }
-    };
-    named(kind, number, &first_words(&words))
+    }
 }
 
 /// A thing by its kind, its number and its words, those that it has: "Figure 2: A tank".
@@ -233,6 +242,18 @@ mod tests {
         assert_eq!(found("ete").1[0], "fig:two Figure 1: The été tank.");
         assert_eq!(found("1b").0, ["fig:two-b Figure 1b: The été tank."]);
         assert_eq!(found("stokes").1, ["thm:l Lemma 1: Stokes"]);
+    }
+
+    #[test]
+    fn a_figure_is_found_by_the_words_of_its_caption_after_its_kind_or_not() {
+        for typed in ["tank", "fig:tank", "tank ete", "fig:ete-tank"] {
+            assert_eq!(
+                found(typed).1,
+                ["fig:two Figure 1: The été tank.", "fig:two-b Figure 1b: The été tank."],
+                "{typed}"
+            );
+        }
+        assert!(found("tab:tank").1.is_empty() && found("tank wave").1.is_empty());
     }
 
     #[test]

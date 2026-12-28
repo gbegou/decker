@@ -13,7 +13,7 @@
   import LeaveBox from "$ui/parts/LeaveBox.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
-  import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
+  import { author, forget, knownAuthor, recent, remember, setAuthor, shareAuthor } from "$ui/settings/settings";
   import { OpenPresentation } from "$ui/slides/open.svelte";
   import { Leaving } from "$ui/session/leaving.svelte";
   import { importInto } from "$ui/session/openFile.svelte";
@@ -126,8 +126,8 @@
   async function createAt(path: string): Promise<void> {
     failure = null;
     try {
-      // The presentation starts with the name of its file as its title.
-      await OpenPresentation.create(backend, path, nameOf(path), say("stage.defaultTheme"));
+      // Without a title: the first slide says "Click to add a title", and what is typed there names the presentation.
+      await OpenPresentation.create(backend, path, "", say("stage.defaultTheme"));
     } catch (error) {
       failure = reason(error);
       return;
@@ -144,7 +144,7 @@
     await leaving.leave(presentation, async () => {
       failure = null;
       try {
-        await createWithLayouts(backend, path, nameOf(path), layouts);
+        await createWithLayouts(backend, path, "", layouts);
       } catch (error) {
         failure = reason(error);
         return;
@@ -178,6 +178,7 @@
     settings = false;
     setAuthor(localStorage, as);
     name = author(localStorage);
+    void shareAuthor(backend, name);
     presentation?.setAuthor(name);
   }
 
@@ -198,6 +199,7 @@
   // The app may have been started for a presentation. `onMount` runs once, when this
   // component is first shown.
   onMount(async () => {
+    name = await knownAuthor(backend, localStorage);
     const path = await backend.startDocument();
     if (path) await open(path);
     // The files a Mac hands over, now and later.

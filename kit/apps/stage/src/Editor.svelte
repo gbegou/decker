@@ -276,10 +276,10 @@
   const PDF_NAMES: Record<Extract<SlidesPdf, string>, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
 
   /** Asks where, keeps the choices in the presentation, and writes the PDF. */
-  function exportPdf(choices: PdfChoices, slides: SlidesPdf, keep: () => void): void {
+  function exportPdf(choices: PdfChoices, slides: SlidesPdf, keep: () => Promise<void>): void {
     closePdf();
     void work.exportWith(`${presentation.name}${typeof slides === "string" ? PDF_NAMES[slides] : "-handout"}.pdf`, async (path) => {
-      keep();
+      await keep();
       await presentation.exportPdf(path, slides, choices);
       return [];
     });

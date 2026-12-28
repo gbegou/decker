@@ -223,3 +223,27 @@ test("the form follows the notation chosen, and a rename reaches the uses with a
   assert.match(await read(folder, "notations.toml"), /\[notations\.duration\]/);
   await page.close();
 });
+
+test("the notations a library lacks are sent at once, and a document is refused as a library", async () => {
+  const own = "[notations.flux]\nsymbol = 'phi'\n\n[notations.field]\nsymbol = 'E'\n\n[notations.speed]\nsymbol = 'c'\n";
+  const library = "[notations.speed]\nsymbol = 'c'\n";
+  const { page, folder } = await rig.open("# Method\n\nText.\n", { "notations.toml": own, "library.toml": library, "paper.dkw": "PK\u0003\u0004\u0000" });
+  const panel = page.getByRole("region", { name: "Notations" });
+  await menu(page, "View", "toggleNotations");
+  await panel.getByRole("button", { name: "Library", exact: true }).click();
+  const choose = async (name) => {
+    page.once("dialog", (dialog) => dialog.accept(join(folder, name)));
+    await panel.getByRole("button", { name: "Choose library…" }).click();
+  };
+  await choose("paper.dkw");
+  await panel.getByText("paper.dkw is not a notation file. Choose a file that ends in .toml.").waitFor();
+  await choose("library.toml");
+  await panel.getByRole("article", { name: "speed" }).waitFor();
+  await panel.getByRole("button", { name: "Document", exact: true }).click();
+  await panel.getByRole("article", { name: "flux" }).getByRole("button", { name: "Send to library" }).waitFor();
+  assert.equal(await panel.getByRole("article", { name: "speed" }).getByRole("button", { name: "Send to library" }).count(), 0, "it is there");
+  await panel.getByRole("button", { name: "Send missing to library (2)" }).click();
+  await until(async () => /flux[\s\S]*field/.test(await read(folder, "library.toml")), "both sent");
+  await panel.getByRole("button", { name: /^Send/ }).first().waitFor({ state: "detached" });
+  await page.close();
+});

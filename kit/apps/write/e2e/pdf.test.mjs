@@ -53,7 +53,7 @@ async function exported(page, box) {
 const value = (box, label) => box.getByLabel(label, { exact: true }).inputValue();
 
 test("the metadata shows the title block; other words go into the file and stay in the document", async () => {
-  const { page } = await rig.open(TEXT);
+  const { page, folder } = await rig.open(TEXT);
   let box = await boxOf(page);
   await until(async () => (await value(box, "Title")) === "Tides over a ridge", "the title of the title block");
   assert.equal(await page.evaluate(() => document.activeElement?.closest("[data-pdf-dialog]") !== null), true, "the box has the keyboard");
@@ -64,6 +64,10 @@ test("the metadata shows the title block; other words go into the file and stay 
   const pdf = await exported(page, box);
   assert.match(pdf, /A shorter title/);
   assert.doesNotMatch(pdf, /tides, mixing/);
+
+  // In the file already, which was saved and stays so.
+  await until(async () => /A shorter title/.test(await readFile(join(folder, "document.md"), "utf8")), "the title in the file");
+  assert.equal(await page.getByText("Not saved").isVisible(), false);
 
   // Kept, and the button goes back to the title block.
   box = await boxOf(page);

@@ -2,8 +2,12 @@
 // documents they opened lately.
 //
 // It is kept in the storage of the web view (`localStorage`), which every app of
-// decker has for itself. The functions take the storage as an argument so that tests
+// decker has for itself. The name is in the person's settings file too, which the four apps share:
+// a name given in decker Write is known in decker Stage (`knownAuthor`). The functions take the storage as an argument so that tests
 // can give them one of their own.
+
+import type { Backend } from "../backend/backend";
+import { libraryOptions } from "../library/open.svelte";
 
 /** The part of `localStorage` used here: texts kept under names. */
 export interface Storage {
@@ -21,6 +25,28 @@ export function author(storage: Storage): string {
 
 export function setAuthor(storage: Storage, name: string): void {
   storage.setItem("decker.author", name.trim());
+}
+
+/**
+ * The name that signs, as the person gave it last in any of the apps. A name that only this app knows is given to the
+ * others. When the settings cannot be read, it is the one this app knows.
+ */
+export async function knownAuthor(backend: Backend, storage: Storage): Promise<string> {
+  const own = author(storage);
+  try {
+    const shared = (await libraryOptions(backend)).signer;
+    if (shared === null && own !== "") await shareAuthor(backend, own);
+    if (shared === null) return own;
+    setAuthor(storage, shared);
+    return shared;
+  } catch {
+    return own;
+  }
+}
+
+/** Keeps the name for every app. This one keeps it in any case: settings that cannot be written stop nothing. */
+export async function shareAuthor(backend: Backend, name: string): Promise<void> {
+  await libraryOptions(backend, { type: "SetSigner", value: { name } }).catch(() => undefined);
 }
 
 /** The paths of the documents opened lately, the last one first. */

@@ -15,7 +15,7 @@
   import type { Backend } from "$ui/backend/backend";
   import { receive } from "$ui/backend/handed";
   import StartScreen from "$ui/parts/StartScreen.svelte";
-  import { author, forget, recent, remember } from "$ui/settings/settings";
+  import { knownAuthor, forget, recent, remember } from "$ui/settings/settings";
   import type { Deck } from "$ui/talk/deck";
   import type { SlideId } from "$ui/wire/SlideId";
   import { say } from "$ui/words/words";
@@ -53,7 +53,7 @@
     if (forStage) return;
     failure = null;
     try {
-      const deck = await openDeck(backend, path, author(localStorage), say("stage.notPresentation"));
+      const deck = await openDeck(backend, path, await knownAuthor(backend, localStorage), say("stage.notPresentation"));
       await shown?.deck.close();
       shown = { deck, path, start: null };
       remember(localStorage, path);

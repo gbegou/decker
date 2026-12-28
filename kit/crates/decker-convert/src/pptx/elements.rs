@@ -348,7 +348,8 @@ impl Writer<'_> {
         )
     }
 
-    /// An outline: the sections of the presentation as text, as they read on its slide.
+    /// An outline: the sections of the presentation as text, as they read on its slide. Before the first section none
+    /// is stressed, nor gray.
     fn outline(&mut self, part: &mut Part, placed: &Placed<'_>, outline: &Outline) -> String {
         self.once("pptx.outline", "The outline was converted to text: PowerPoint does not update it.");
         let (current, _) = part.slide.map_or((None, None), |rank| self.presentation.section_of(rank));
@@ -364,7 +365,7 @@ impl Writer<'_> {
             let color = if in_current && section.level == 1 {
                 outline.highlight.or(Some(self.accent(part)))
             } else {
-                Some(outline.color.unwrap_or(grey))
+                outline.color.or(current.map(|_| grey))
             };
             let style = CharStyle { bold: in_current && section.level == 1, color, ..CharStyle::default() };
             let bullet = (section.level == 2).then_some(1);

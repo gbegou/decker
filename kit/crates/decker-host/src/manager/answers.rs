@@ -125,6 +125,7 @@ impl Host {
                 }
                 self.choose_option(|settings| settings.set_key_rule(&rule))
             }
+            ManagerCall::SetSigner { name } => self.choose_option(|settings| settings.set_signer(&name)),
             ManagerCall::SetFileRule(rule) => match refused_rule(&rule) {
                 Some(why) => Reply::Failed(why),
                 None => self.choose_option(|settings| settings.set_file_rule(&rule)),
@@ -230,6 +231,7 @@ impl Host {
         // The full path, as an open library has it: that is how a window knows it is the person's.
         let place = |kind| settings.library(kind).map(|path| decker_session::full_path(&path).display().to_string());
         ManagerOptions {
+            signer: settings.signer(),
             may_look_up: settings.may_look_up(),
             profile: settings.profile(),
             key_rule: settings.key_rule(),

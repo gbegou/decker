@@ -117,3 +117,14 @@ test("no button that removes something sits between the fields of an entry or of
   assert.deepEqual(between(await tabbed(page, notations.getByRole("form", { name: "New notation" }))), []);
   await page.close();
 });
+
+test("no button that removes something sits between the fields of the PDF box", async () => {
+  const { page } = await rig.open(AUTHORS, { "refs.bib": BIB });
+  await page.keyboard.press("Control+Shift+E");
+  const box = page.locator("[data-pdf-dialog]");
+  await box.locator(".body:not([inert])").waitFor();
+  const all = await tabbed(page, box);
+  assert.ok(names(all).length > 1, "it has fields");
+  assert.deepEqual(between(all), []);
+  await page.close();
+});

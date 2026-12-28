@@ -7,6 +7,7 @@
 //! whose sizes and fonts come from the layout.
 
 use decker_doc::Align;
+use decker_layout::unread::Unread;
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -72,6 +73,10 @@ pub struct Paragraph {
     /// `None` for the click after the paragraph before. It never comes before that one.
     #[serde(default)]
     pub click: Option<u32>,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 impl Paragraph {

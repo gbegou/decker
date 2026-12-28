@@ -4,6 +4,7 @@
 //! are not saved.
 
 use decker_doc::{Author, Column, CreditPlace, Crop, Diagnostic, Merge, Metadata, Picture, Place, Table};
+use decker_layout::unread::kept;
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Paint, Text};
 
@@ -98,7 +99,7 @@ fn author(record: AuthorRecord) -> Author {
         email: record.email,
         orcid: record.orcid,
         corresponding: record.corresponding,
-        ..Author::default()
+        unread: kept(&record.unread),
     }
 }
 
@@ -138,7 +139,13 @@ fn placeholder(record: PlaceholderRecord) -> Result<Placeholder, FormatError> {
         mark: record.mark,
         levels: record.levels.into_iter().map(level).collect::<Result<_, _>>()?,
     };
-    Ok(Placeholder { name: record.name, rect: record.rect.map(rect), style, prefix: record.prefix })
+    Ok(Placeholder {
+        name: record.name,
+        rect: record.rect.map(rect),
+        style,
+        prefix: record.prefix,
+        unread: kept(&record.unread),
+    })
 }
 
 /// A build step from what is written.
@@ -158,6 +165,7 @@ fn step(record: StepRecord) -> Result<Step, FormatError> {
         easing: record.easing,
         trigger: record.trigger,
         order: record.order,
+        unread: kept(&record.unread),
     })
 }
 
@@ -218,7 +226,7 @@ impl<'a> Reader<'a> {
             hide_authors: record.hide_authors,
             file: record.file.into(),
             pictures: record.pictures.into_iter().map(|entry| entry.read(self.names)).collect(),
-            ..Metadata::default()
+            unread: kept(&record.unread),
         };
         let usual = Size::default();
         let width = self.limits.side(record.width, usual.width, "slide width");
@@ -265,6 +273,7 @@ impl<'a> Reader<'a> {
             background: own(record.background)?,
             elements: self.elements(record.elements)?,
             placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
+            unread: kept(&record.unread),
         };
         self.named(before, &format!("theme “{}”", theme.name));
         Ok(theme)
@@ -284,6 +293,7 @@ impl<'a> Reader<'a> {
             elements: self.elements(record.elements)?,
             placeholders: record.placeholders.into_iter().map(placeholder).collect::<Result<_, _>>()?,
             hide_theme_elements: record.hide_theme_elements,
+            unread: kept(&record.unread),
         };
         self.named(before, &format!("layout “{}”", layout.name));
         Ok(layout)
@@ -300,6 +310,7 @@ impl<'a> Reader<'a> {
             background: color(record.background)?,
             transition: Transition { effect: record.transition, duration: record.transition_duration },
             visibility: record.visibility.read(record.hidden),
+            unread: kept(&record.unread),
         };
         // The slide takes its id before its elements: ids are given in the order of the
         // file, as [`Presentation::renumbered`] gives them.
@@ -330,10 +341,11 @@ impl<'a> Reader<'a> {
             rect: Rect::default(),
             rotation: record.rotation,
             steps,
-            reveal: record.reveal.map(RevealRecord::read),
+            reveal: record.reveal.as_ref().map(RevealRecord::read),
             language: std::mem::take(&mut record.language),
             locked: record.locked,
             hidden: record.hidden,
+            unread: kept(&record.unread),
         };
         let kind = match record.kind.as_str() {
             "text" => ElementKind::Text(self.text_box(record)?),
@@ -384,6 +396,7 @@ impl<'a> Reader<'a> {
             space_after: paragraph.space_after,
             line_spacing: paragraph.line_spacing,
             click: paragraph.click,
+            unread: kept(&paragraph.unread),
         };
         let paragraphs = std::mem::take(&mut record.paragraphs).into_iter().map(paragraph).collect();
         TextBody {

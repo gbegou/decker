@@ -8,6 +8,10 @@ import type { Profile } from "./Profile";
  */
 export type ManagerOptions = { 
 /**
+ * The name that signs comments and changes; `None` when it was never given on this computer.
+ */
+signer: string | null, 
+/**
  * Whether DOIs may be looked up.
  */
 may_look_up: boolean, 

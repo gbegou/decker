@@ -7,6 +7,7 @@ use decker_slides::{
     TextBody, TextBox, WHITE,
 };
 
+use super::credits::corner_height;
 use super::tests::{sound, WAVE};
 use super::{Options, Pages};
 
@@ -99,4 +100,54 @@ fn the_words_under_a_picture_are_clear_of_the_edge_of_its_box() {
     let (turned, all) = (page(180.0, None), Rect::new(100.0, 45.0, 300.0, 60.0));
     assert_eq!(turned, page(180.0, Some(all)), "the tails of the letters are on the frame");
     assert_ne!(turned, page(180.0, Some(Rect::new(100.0, 100.0, 300.0, 20.0))), "the caption is in the box");
+}
+
+#[test]
+fn a_picture_with_words_under_it_is_smaller_and_not_flatter() {
+    let drawn = |caption: &str| {
+        let mut presentation = Presentation::new();
+        presentation.meta = credited(CreditPlace::Under, None).meta;
+        let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+        let caption = decker_text::Text::plain(caption);
+        let picture = Picture { source: "tank.png".into(), credit: CreditPlace::Under, caption, ..Picture::default() };
+        let attrs = ElementAttrs { rect: Rect::new(100.0, 100.0, 300.0, 200.0), ..ElementAttrs::default() };
+        let kind = ElementKind::Picture(PictureBox { picture, ..PictureBox::default() });
+        presentation.push_element(&slide, attrs, kind);
+        let svg = sound(&presentation, &Options::default()).compiled.svg(0).expect("a page");
+        let image = svg.split("<image").nth(1).and_then(|rest| rest.split('>').next()).expect("the picture");
+        let side = |name: &str| -> f64 {
+            let from = image.split(&format!(" {name}=\"")).nth(1).expect("a side");
+            from.split('"').next().and_then(|number| number.trim_end_matches("pt").parse().ok()).expect("a number")
+        };
+        (side("width"), side("height"))
+    };
+    let (width, height) = drawn("");
+    assert!((width / height - 1.5).abs() < 0.01 && height < 190.0 && height > 150.0, "{width} x {height}");
+    let (_, lower) =
+        drawn("A tank of two metres, seen from the side where the gauge is, on the day of the first storm");
+    assert!(lower < height, "{lower} {height}");
+}
+
+#[test]
+fn the_credits_of_the_corner_are_over_the_slide_number() {
+    let mut presentation = credited(CreditPlace::Corner, None);
+    let slide = presentation.slides()[0].id;
+    let height = |presentation: &Presentation| {
+        let slide = presentation.slide(slide).expect("the slide");
+        corner_height(presentation, &presentation.look_of(slide).layout, slide)
+    };
+    assert_eq!(height(&presentation), 0.0);
+    let mut write = |place: Rect| {
+        let body = TextBody::plain(&["{{slide}}"]);
+        let attrs = ElementAttrs { rect: place, ..ElementAttrs::default() };
+        let text = ElementKind::Text(TextBox { body, ..TextBox::default() });
+        presentation.push_element(&Container::Slide(slide), attrs, text);
+        height(&presentation)
+    };
+    // In the other corner, or higher on the slide, a text is not in the way.
+    assert_eq!(write(Rect::new(40.0, 505.0, 300.0, 24.0)), 0.0);
+    assert_eq!(write(Rect::new(700.0, 300.0, 200.0, 230.0)), 0.0);
+    assert_eq!(write(Rect::new(768.0, 505.0, 144.0, 24.0)), 35.0);
+    let source = sound(&presentation, &Options::default()).written.source;
+    assert!(source.contains("over: 35pt"), "{source}");
 }

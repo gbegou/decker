@@ -76,6 +76,11 @@ export class Naming {
       return true;
     }
     if (this.offers.length === 0) return false;
+    // A space after the words keeps them as they are: Enter then starts a paragraph, and does not cite.
+    if ((key === "Enter" || key === "Tab") && this.pending.typed.endsWith(" ")) {
+      this.forget();
+      return false;
+    }
     if (key === "ArrowDown" || key === "ArrowUp") {
       this.chosen = nextChoice(this.chosen, key, this.offers.length);
     } else if (key === "Enter" || key === "Tab") {
@@ -90,6 +95,8 @@ export class Naming {
   /** Takes what is now typed, and asks what fits it. */
   private follow(pending: Pending | null): void {
     if (pending === null && this.pending === null) return;
+    // Nothing had the first word: more words find nothing either.
+    if (this.nothing && pending?.typed.endsWith(" ")) pending = null;
     this.pending = pending;
     if (pending === null) {
       this.asked = false;
@@ -100,6 +107,7 @@ export class Naming {
     void this.ask(pending.typed).then((found) => {
       // An answer that comes after more was typed is out of date.
       if (this.pending !== pending) return;
+      if (found.length === 0 && pending.typed.includes(" ")) return this.forget();
       this.offers = found;
       this.nothing = found.length === 0;
       this.chosen = 0;

@@ -395,7 +395,12 @@
   set text(fill: color) if color != none
   let shown = if bullet == none { body } else {
     let sign = if mark == none { bullets.at(calc.rem(bullet, bullets.len())) } else { mark }
-    list(marker: if numbered { point-number(sign) } else { [#sign] }, indent: bullet * 1.2em, body)
+    let marker = if numbered { point-number(sign) } else { [#sign] }
+    let indent = bullet * 1.2em
+    // The sign of a point that is one large formula is at the height of its middle, not above it.
+    if displayed {
+      pad(left: indent, grid(columns: (auto, 1fr), align: horizon, column-gutter: 0.5em, marker, body))
+    } else { list(marker: marker, indent: indent, body) }
   }
   // From one line to the next there are the capitals, and the space above them.
   let apart(usual) = if lines == none { usual } else {
@@ -656,18 +661,35 @@
     set par(leading: 0.1em)
     words
   }))
-  let under = ()
-  if credit != none { under.push(pad(right: 3pt, line(right, 0.5em, credit))) }
-  if caption != none { under.push(line(center, 0.7em, caption)) }
-  block(height: 100%, inset: (bottom: 6pt), grid(rows: (1fr,) + (auto,) * under.len(), row-gutter: 4pt, body, ..under))
+  // `aside` is what the picture leaves free at each side, once it is smaller.
+  let words(aside) = {
+    let under = ()
+    if credit != none { under.push(pad(right: 3pt + aside, line(right, 0.5em, credit))) }
+    if caption != none { under.push(line(center, 0.7em, caption)) }
+    grid(row-gutter: 4pt, ..under)
+  }
+  layout(size => {
+    // The picture is made smaller to leave room for the words, never flatter: its box has the proportions it was
+    // given, locked or not.
+    let share(aside) = {
+      let room = size.height - 10pt - measure(words(aside), width: size.width).height
+      calc.max(0.1, room / calc.max(1pt, size.height))
+    }
+    let aside(share) = (1 - share) / 2 * size.width
+    let kept = share(aside(share(0pt)))
+    align(center, block(width: kept * size.width, height: kept * size.height, spacing: 0pt, body))
+    v(4pt, weak: false)
+    words(aside(kept))
+  })
 }
 
 // The credits printed on a slide away from their pictures: `corner` at the very edge, at the right,
 // `footer` in the middle of the foot. What is behind them may be a picture: they stand on a
-// veil of the `background` of the slide.
-#let foot-credits(corner: (), footer: (), size: 10pt, color: black, background: white) = {
-  let line(place-of, credits) = if credits.len() > 0 {
-    place(place-of, dx: if place-of == bottom + right { -0.4em } else { 0pt }, dy: -0.4em, box(
+// veil of the `background` of the slide. `over` is how high above the lower edge those of the corner start, to
+// be over a slide number.
+#let foot-credits(corner: (), footer: (), over: 0pt, size: 10pt, color: black, background: white) = {
+  let line(place-of, credits, up: 0.4em) = if credits.len() > 0 {
+    place(place-of, dx: if place-of == bottom + right { -0.4em } else { 0pt }, dy: -up, box(
       fill: background.transparentize(25%),
       inset: (x: 0.4em, y: 0.25em),
       radius: 0.2em,
@@ -675,7 +697,7 @@
     ))
   }
   set text(size: size)
-  line(bottom + right, corner)
+  line(bottom + right, corner, up: calc.max(0.4 * size, over))
   line(bottom + center, footer)
 }
 
@@ -827,17 +849,19 @@
 })
 
 // The sections of the presentation, the current one stressed. `entries` are `(level:,
-// title:, current:)`; subsections are indented under their section. Before the first section is
-// named there is nothing to print: the canvas of Stage says what fills it (EmptyPlaceholders.svelte).
+// title:, current:)`; subsections are indented under their section. On a slide before the first section none
+// is current, and none is another one than it either: all are in the color of the text. Before the first section
+// is named there is nothing to print: the canvas of Stage says what fills it (EmptyPlaceholders.svelte).
 #let outline(entries, size: none, color: none, highlight: none, accent: none) = {
   set text(size: size) if size != none
   let other = if color == none { default-other } else { color }
   let stressed = if highlight != none { highlight } else if accent != none { accent } else { default-accent }
+  let plain = color == none and not entries.any(entry => entry.current)
   block(width: 100%, height: 100%, inset: text-inset, {
     for entry in entries {
-      let shown = if entry.current { text(fill: stressed, weight: "bold", entry.title) } else {
-        text(fill: other, entry.title)
-      }
+      let shown = if entry.current { text(fill: stressed, weight: "bold", entry.title) } else if plain {
+        entry.title
+      } else { text(fill: other, entry.title) }
       pad(left: (entry.level - 1) * 1.5em, if entry.level > 1 { text(size: 0.85em, shown) } else { shown })
     }
   })

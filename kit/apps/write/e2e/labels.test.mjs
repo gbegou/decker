@@ -90,3 +90,26 @@ test("a label that cannot be used is refused with the reason, and the field show
   }
   await page.close();
 });
+
+test("a figure is found by its kind and words of its caption, and a paper by words of its title", async () => {
+  const bib = "@article{orb21, title = {Foam in long tanks}, author = {Orbach, Lena}, year = 2021}\n@article{poe20, title = {Rain}, author = {Poe, Bo}, year = 2020}\n";
+  const text = '+++\nbibliography = ["refs.bib"]\n+++\n\n# Method\n\n![The tray seen from above, with its foam.](tray.svg)\n\nWords.\n';
+  const { page, file } = await rig.open(text, { "refs.bib": bib });
+  await page.getByRole("button", { name: "Method", exact: true }).click();
+  await page.keyboard.press("Control+End");
+  const offers = page.getByRole("listbox", { name: "Citations and cross-references" }).getByRole("option");
+  await page.keyboard.type(" In @fig:foam");
+  await until(async () => (await offers.count()) === 1, "the figure");
+  assert.match(await offers.first().innerText(), /fig:tray-seen\s+Figure 1: The tray seen/);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(" by @orbach foam");
+  await until(async () => (await offers.count()) === 1, "the paper");
+  await page.keyboard.press("Enter");
+  await savedMatching(page, file, /In @fig:tray-seen by \[@orb21\]/);
+  // What is not there is said, without a word of papers for a figure; a space leaves the text.
+  await page.keyboard.type(" and @fig:zz");
+  await page.getByText("No match for “fig:zz”. Type a word of its caption").waitFor();
+  await page.keyboard.type(" left");
+  await page.getByText("No match for").waitFor({ state: "detached" });
+  await page.close();
+});

@@ -47,3 +47,24 @@ test("Tab in the find bar goes from the words to what replaces them", async () =
   assert.equal(all[1].name, "Replace with", "nothing between them");
   await page.close();
 });
+
+test("no button that removes something sits between the fields of a layout, of a theme or of the PDF box", async () => {
+  const { page } = await rig.open(1);
+  const wrong = [];
+  await page.getByRole("menuitem", { name: "Slide", exact: true }).click();
+  await page.locator("[data-menu-command=editLayouts]").click();
+  for (const [kind, name] of [["Layout", "Title slide"], ["Theme", "Ocean"]]) {
+    await page.locator(`[data-design-item="${kind}:${name}"]`).click();
+    const panel = page.locator(`[data-design-panel="${name}"]`);
+    await panel.locator("input, textarea, select").first().waitFor();
+    const all = await tabbed(page, panel);
+    assert.ok(all.some((one) => one.kind === "field"), `the ${kind} has fields`);
+    wrong.push(...between(all).map((found) => `${kind}: ${found}`));
+  }
+  await page.keyboard.press("Control+Shift+E");
+  const box = page.locator("[data-pdf-dialog]");
+  await box.locator(".body:not([inert])").waitFor();
+  wrong.push(...between(await tabbed(page, box)).map((found) => `PDF: ${found}`));
+  assert.deepEqual(wrong, []);
+  await page.close();
+});

@@ -3,9 +3,9 @@
 //! These mirror the model with what the file wants different: texts as Markdown, colors
 //! as `#rrggbb`, rectangles as `[x, y, width, height]`, nothing written for what is empty,
 //! no ids. `serde` turns them into TOML and back; the `#[serde(...)]` lines say how:
-//! `default` lets a field be absent from the file, `skip_serializing_if` leaves out what
-//! is empty, and `deny_unknown_fields` refuses a misspelled name rather than dropping it
-//! silently.
+//! `default` lets a field be absent from the file, and `skip_serializing_if` leaves out what
+//! is empty. A name no record has is kept and written again: each record has a place for those, `unread`
+//! (see `unread.rs`).
 //!
 //! A field that is absent means what the field of the model means when it is empty: for a slide or a
 //! layout, often "as the layout" or "as the theme"; for a theme, decker's own. Lengths and places are
@@ -43,7 +43,8 @@ pub(super) fn is_default<T: Default + PartialEq>(value: &T) -> bool {
 
 /// The whole file.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct FileRecord {
     /// The number of the format, when the first one does not do. It comes first, and is not for a person
     /// or an assistant to set.
@@ -121,11 +122,16 @@ pub(super) struct FileRecord {
     /// The changes that wait for a decision.
     #[serde(skip_serializing_if = "is_default")]
     pub proposals: Vec<ProposalRecord>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// An author as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct AuthorRecord {
     /// The name.
     pub name: String,
@@ -141,11 +147,16 @@ pub(super) struct AuthorRecord {
     /// Whether this is the author to write to.
     #[serde(skip_serializing_if = "is_default")]
     pub corresponding: bool,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// The fonts and colors of a theme or a layout, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct StyleRecord {
     /// The font of the text.
     #[serde(skip_serializing_if = "is_default")]
@@ -165,11 +176,16 @@ pub(super) struct StyleRecord {
     /// Other colors of the theme, `color1` to `color5` for what is painted with them.
     #[serde(skip_serializing_if = "is_default")]
     pub palette: Vec<String>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A placeholder as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct PlaceholderRecord {
     /// Its name.
     pub name: String,
@@ -215,11 +231,16 @@ pub(super) struct PlaceholderRecord {
     /// The text shown before the slide's own.
     #[serde(skip_serializing_if = "is_default")]
     pub prefix: String,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// The look of a level of a list as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct LevelRecord {
     /// The size of its text.
     #[serde(skip_serializing_if = "is_default")]
@@ -230,11 +251,16 @@ pub(super) struct LevelRecord {
     /// The sign before each point.
     #[serde(skip_serializing_if = "is_default")]
     pub mark: Option<String>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A theme as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct ThemeRecord {
     /// Its name.
     pub name: String,
@@ -250,11 +276,16 @@ pub(super) struct ThemeRecord {
     /// Its elements.
     #[serde(skip_serializing_if = "is_default")]
     pub elements: Vec<ElementRecord>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A layout as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct LayoutRecord {
     /// Its name.
     pub name: String,
@@ -276,11 +307,16 @@ pub(super) struct LayoutRecord {
     /// Its elements.
     #[serde(skip_serializing_if = "is_default")]
     pub elements: Vec<ElementRecord>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A slide as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct SlideRecord {
     /// Its name.
     #[serde(skip_serializing_if = "is_default")]
@@ -315,6 +351,10 @@ pub(super) struct SlideRecord {
     /// Its elements.
     #[serde(skip_serializing_if = "is_default")]
     pub elements: Vec<ElementRecord>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A slide's visibility as written: `visibility = "talk"`, `"handout"` or `"draft"`.
@@ -359,7 +399,8 @@ impl VisibilityRecord {
 
 /// A paragraph of a text box or a shape, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct ParagraphRecord {
     /// Its text, as Markdown on one line.
     pub text: String,
@@ -399,11 +440,16 @@ pub(super) struct ParagraphRecord {
     /// The click it comes at.
     #[serde(skip_serializing_if = "is_default")]
     pub click: Option<u32>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A line around something, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct StrokeRecord {
     /// Its color.
     pub color: String,
@@ -412,11 +458,16 @@ pub(super) struct StrokeRecord {
     /// Whether it is dashed or dotted; nothing for a line in one piece.
     #[serde(skip_serializing_if = "is_default")]
     pub dash: Dash,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A build step, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct StepRecord {
     /// The click.
     pub at: u32,
@@ -450,6 +501,10 @@ pub(super) struct StepRecord {
     /// Its rank among the steps of its click.
     #[serde(skip_serializing_if = "is_default")]
     pub order: u32,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// What the parts of an element revealed one by one are, as written.
@@ -468,8 +523,9 @@ pub(super) enum RevealByRecord {
 }
 
 /// That an element comes part by part, as written: `reveal = { by = "rows", from = 1 }`.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct RevealRecord {
     /// What its parts are.
     pub by: RevealByRecord,
@@ -478,22 +534,26 @@ pub(super) struct RevealRecord {
     pub steps: u32,
     /// The click the first part comes at.
     pub from: u32,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 impl RevealRecord {
     /// A reveal, as written.
-    pub(super) fn of(reveal: Reveal) -> RevealRecord {
+    pub(super) fn of(reveal: Reveal, unread: toml::Table) -> RevealRecord {
         let (by, steps) = match reveal.by {
             RevealBy::Paragraphs => (RevealByRecord::Paragraphs, 0),
             RevealBy::Rows => (RevealByRecord::Rows, 0),
             RevealBy::Columns => (RevealByRecord::Columns, 0),
             RevealBy::Steps(steps) => (RevealByRecord::Steps, steps),
         };
-        RevealRecord { by, steps, from: reveal.from }
+        RevealRecord { by, steps, from: reveal.from, unread }
     }
 
     /// The reveal read.
-    pub(super) fn read(self) -> Reveal {
+    pub(super) fn read(&self) -> Reveal {
         let by = match self.by {
             RevealByRecord::Paragraphs => RevealBy::Paragraphs,
             RevealByRecord::Rows => RevealBy::Rows,
@@ -506,7 +566,8 @@ impl RevealRecord {
 
 /// A node of a path, as written: the point and its handles, `[x, y]`.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct NodeRecord {
     /// The point.
     pub point: [f64; 2],
@@ -516,11 +577,16 @@ pub(super) struct NodeRecord {
     /// The handle after it.
     #[serde(skip_serializing_if = "is_default")]
     pub after: Option<[f64; 2]>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// A column of a table, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct ColumnRecord {
     /// How its cells are aligned.
     #[serde(skip_serializing_if = "is_default")]
@@ -528,11 +594,16 @@ pub(super) struct ColumnRecord {
     /// Its width, as a fraction of the table's.
     #[serde(skip_serializing_if = "is_default")]
     pub width: Option<f64>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// The color of a cell, as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct FillRecord {
     /// The row, from 0.
     pub row: usize,
@@ -540,11 +611,16 @@ pub(super) struct FillRecord {
     pub column: usize,
     /// The color.
     pub color: String,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 /// An element as written: its `type` says which of the other fields mean something.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
+#[schemars(deny_unknown_fields)]
 pub(super) struct ElementRecord {
     /// The kind: `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`,
     /// `outline`, `references`, `credits`, `group`.
@@ -704,4 +780,8 @@ pub(super) struct ElementRecord {
     /// Group: its elements.
     #[serde(skip_serializing_if = "is_default")]
     pub elements: Vec<ElementRecord>,
+    /// What it says that decker does not know, by name; [`super::unread`] fills it.
+    #[serde(flatten, skip_deserializing)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }

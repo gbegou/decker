@@ -14,6 +14,7 @@
 //! ([`Theme::as_layout`]).
 
 use decker_doc::Align;
+use decker_layout::unread::Unread;
 use decker_text::{Paint, Role};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -167,6 +168,10 @@ pub struct Placeholder {
     /// Text shown before the slide's own text in it, on every slide, with variables such
     /// as `{{section}}` filled in by whoever draws; empty for none.
     pub prefix: String,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 impl Placeholder {
@@ -191,6 +196,7 @@ impl Placeholder {
             rect: self.rect.or(base.rect),
             style: self.style.over(&base.style),
             prefix: if self.prefix.is_empty() { base.prefix.clone() } else { self.prefix.clone() },
+            unread: self.unread.clone(),
         }
     }
 }
@@ -210,6 +216,10 @@ pub struct Theme {
     /// The style of each kind of placeholder (`title`, `subtitle`, `body`). Those with a
     /// rectangle are also the placeholders of the theme used as a layout.
     pub placeholders: Vec<Placeholder>,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 /// The size of the text of a new theme, in points: that of a body.
@@ -301,6 +311,10 @@ pub struct Layout {
     pub placeholders: Vec<Placeholder>,
     /// The theme's elements (a logo, a footer) are not drawn on its slides.
     pub hide_theme_elements: bool,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 /// The usual layouts, as PowerPoint offers them.
@@ -329,7 +343,7 @@ pub const BETWEEN_POINTS: f64 = 8.0;
 fn placed(name: &str, size: Size, fractions: [f64; 4], style: PlaceholderStyle) -> Placeholder {
     let [x, y, width, height] = fractions;
     let rect = Rect::new(x * size.width, y * size.height, width * size.width, height * size.height);
-    Placeholder { name: name.to_string(), rect: Some(rect), style, prefix: String::new() }
+    Placeholder { name: name.to_string(), rect: Some(rect), style, ..Placeholder::default() }
 }
 
 /// The style of a placeholder: a size, and whether it is bold, centered, bulleted.
@@ -487,6 +501,7 @@ impl Layout {
             elements,
             placeholders: self.placeholders.iter().map(|placeholder| placeholder.over(theme)).collect(),
             hide_theme_elements: false,
+            unread: self.unread.clone(),
         }
     }
 }

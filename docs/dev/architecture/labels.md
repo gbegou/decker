@@ -44,7 +44,8 @@ label decker would give (`label_names.rs`) and the list after **@** (`labels.rs`
 **Tab** goes there from the formula. While it is empty, it shows in gray the label decker would give. Nothing is
 written in the file until a label is typed or referred to.
 
-**The label decker makes.** `kind:words`, without accents, three words at most.
+**The label decker makes.** `kind:words`, without accents and without the words that tell nothing ("the", "of"), two
+words at most.
 
 | | From | Example |
 |---|---|---|

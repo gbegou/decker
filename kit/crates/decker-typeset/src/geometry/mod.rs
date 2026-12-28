@@ -141,6 +141,9 @@ const BESIDE_ROWS: f64 = 5.0;
 /// How tall the caret is in the caption of a table that has none: there is less room than a line has.
 const CAPTION_CARET: f64 = 10.0;
 
+/// Half the room the word "Caption" takes in its place, in points.
+const CAPTION_HALF: f64 = 25.0;
+
 impl Geometry {
     /// Reads where everything is from compiled pages and what they were written from.
     pub fn read(compiled: &Compiled, written: &Written) -> Geometry {
@@ -310,9 +313,48 @@ impl Geometry {
             return Some(Caret { page, x: f64::midpoint(left, right), top: bottom, bottom: bottom + DEFAULT_CARET });
         };
         let gap = if rows().any(|(row, written)| written && row == beside) { BESIDE_ROWS / 2.0 } else { BESIDE_ROWS };
-        let Spot { page, left, right, top, bottom, .. } = if above { *boxes.first()? } else { *boxes.last()? };
-        let top = if above { top - gap - CAPTION_CARET } else { bottom + gap };
-        Some(Caret { page, x: f64::midpoint(left, right), top, bottom: top + CAPTION_CARET })
+        let table = if above { *boxes.first()? } else { *boxes.last()? };
+        let middle = f64::midpoint(table.left, table.right);
+        let over = (middle, table.top - gap - CAPTION_CARET);
+        let under = (middle, table.bottom + gap);
+        let aside = (self.right_of_rows(id, beside).max(table.right) + BESIDE_ROWS + CAPTION_HALF, table.top);
+        // Right under a heading there is no room above a table: its caption is then written beside it.
+        let places = if above { [over, aside, under] } else { [under, aside, over] };
+        let caret = |(x, top): (f64, f64)| Caret { page: table.page, x, top, bottom: top + CAPTION_CARET };
+        let mut free = places.into_iter().map(caret).filter(|caret| self.is_free(caret, id, &table));
+        Some(free.next().unwrap_or_else(|| caret(places[0])))
+    }
+
+    /// How far a row of a table goes to the right. Nothing is drawn in an empty cell, whose text has only a place at
+    /// its left: the last column is then taken to be as wide as the one before it.
+    fn right_of_rows(&self, table: BlockId, row: usize) -> f64 {
+        /// How wide a table of one column is when nothing is written in it.
+        const ALONE: f64 = 60.0;
+        let cell = |column: usize| self.drawn(table, row, column);
+        let of_row = |text: &&Arc<TextGeometry>| {
+            text.block == table && matches!(text.part, Part::Cell { row: own, .. } if own == row)
+        };
+        let last = self.texts.iter().filter(of_row).count().saturating_sub(1);
+        let Some(Spot { left, right, .. }) = cell(last) else { return 0.0 };
+        let before = last.checked_sub(1).and_then(cell).map(|before| before.left);
+        right.max(left + before.map_or(ALONE, |before| left - before))
+    }
+
+    /// Whether nothing is printed where the word "Caption" goes, around the caret of the empty caption of a
+    /// table. What the table is in (a theorem) is not counted.
+    fn is_free(&self, caret: &Caret, table: BlockId, around: &Spot) -> bool {
+        /// How much of a line may be under the word: the room below its letters.
+        const TOUCH: f64 = 2.0;
+        let hides = |spot: &Spot| {
+            let holds = spot.top <= around.top && spot.bottom >= around.bottom;
+            spot.page == caret.page
+                && !(holds && spot.left <= around.left && spot.right >= around.right)
+                && spot.left < caret.x + CAPTION_HALF
+                && spot.right > caret.x - CAPTION_HALF
+                && spot.top < caret.bottom - TOUCH
+                && spot.bottom > caret.top + TOUCH
+        };
+        !self.blocks.iter().filter(|block| block.id != table).any(|block| block.boxes.iter().any(hides))
     }
 
     /// The boxes of a stretch of a text, one for each line it runs over: what is

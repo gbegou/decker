@@ -133,6 +133,8 @@
   /** The language the document prints, whose forms are shown. */
   const language = $derived(found?.language ?? "");
   const names = $derived(namesOf(rows));
+  /** The entries of the document the library lacks: they can go there at once. */
+  const unsent = $derived(library?.path ? rows.filter((row) => row.in_library === false).map((row) => row.entry.name) : []);
   const sections = $derived(sectionsOf(filterRows(rows, query), found?.groups ?? [], language));
   const shownLibrary = $derived(filterLibrary(library?.entries ?? [], query));
   const languages = $derived(found?.languages?.length ? found.languages : ["en"]);
@@ -231,10 +233,10 @@
     });
   }
 
-  /** Writes an entry into the library file, with what it needs there. */
-  async function send(row: NotationRow): Promise<void> {
+  /** Writes entries into the library file, with what they need there. */
+  async function send(sent: string[]): Promise<void> {
     await change(async () => {
-      const done = await inDocument?.changeNotationLibrary({ type: "Send", value: { names: [row.entry.name] } });
+      const done = await inDocument?.changeNotationLibrary({ type: "Send", value: { names: sent } });
       await refresh(false);
       return say("library.sent", { count: done?.count ?? 0 });
     });
@@ -364,6 +366,9 @@
       {#if found && found.missing.length > 0}
         <button type="button" onclick={() => void addMissing()}>{say("notations.addMissing", { count: found.missing.length })}</button>
       {/if}
+      {#if unsent.length > 0}
+        <button type="button" onclick={() => void send(unsent)}>{say("library.sendMissing", { count: unsent.length })}</button>
+      {/if}
       {#if found && found.unused.length > 0 && !sure}
         <button type="button" onclick={() => (sure = true)}>{say("notations.keepUsed", { count: found.unused.length })}</button>
       {/if}
@@ -406,7 +411,7 @@
           onmove={(direction) => move(row, direction)}
           ongo={go}
           onupdate={() => void update(row)}
-          onsend={library?.path ? () => void send(row) : undefined}
+          onsend={library?.path && (row.differs || row.in_library === false) ? () => void send([row.entry.name]) : undefined}
         />
       {/each}
     {:else}

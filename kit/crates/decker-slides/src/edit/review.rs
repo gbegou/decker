@@ -6,6 +6,7 @@
 
 use decker_doc::edit::Decision;
 use decker_doc::{Comment, CommentId, Message, ProposedField};
+use decker_layout::unread::Unread;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -187,7 +188,7 @@ impl Editor<'_> {
                 continue;
             }
             let (author, date) = (self.stamp.author.clone(), self.stamp.date.clone());
-            kept.push(Proposal { id, label: label.to_string(), author, date, what });
+            kept.push(Proposal { id, label: label.to_string(), author, date, what, unread: Unread::new() });
             id += 1;
         }
         review.proposals = kept;

@@ -49,7 +49,7 @@ pub use storing::{FilePlan, FileRule, FilesFiled, Filing};
 
 use crate::bib_entries::{bib_entries_of, BibEntries, BibEntryEdit};
 use crate::kept_text::{self, Encoding};
-use crate::library_file::{LibraryNotations, LibraryText};
+use crate::library_file::{not_a_library, LibraryNotations, LibraryText};
 use crate::notations::{notations, NotationChange, Notations};
 use crate::open::{apply, apply_notations, Applied, AppliedNotations};
 use crate::open::{BibContext, NotationContext};
@@ -222,6 +222,9 @@ impl OpenLibrary {
     ///
     /// A sentence when it cannot be read, or is not a notation file.
     pub fn open(path: &Path, kind: LibraryKind) -> Result<OpenLibrary, String> {
+        if let Some(why) = not_a_library(path, kind) {
+            return Err(why);
+        }
         let stamp = Written::of(path);
         let (text, encoding) = kept_text::read(path)?;
         let content = Content::parse(kind, &text);

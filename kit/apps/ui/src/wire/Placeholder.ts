@@ -23,4 +23,8 @@ style: PlaceholderStyle,
  * Text shown before the slide's own text in it, on every slide, with variables such
  * as `{{section}}` filled in by whoever draws; empty for none.
  */
-prefix: string, };
+prefix: string, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

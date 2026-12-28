@@ -84,7 +84,7 @@
       view.pdf = false;
       onback();
       void work.exportWith(`${document.name}.pdf`, async (path) => {
-        keep();
+        await keep();
         await document.exportPdf(path, choices);
         return [];
       });

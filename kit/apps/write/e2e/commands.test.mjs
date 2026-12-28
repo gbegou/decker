@@ -191,7 +191,8 @@ test("Cancel in the settings leaves the name as it was", async () => {
     await until(async () => (await box.count()) === 0, "the box to close");
     return before;
   };
-  assert.equal(await name("Ana", "Apply"), "");
+  // The name may be known already: it is the same in every window.
+  await name("Ana", "Apply");
   assert.equal(await name("Zoe", "Cancel"), "Ana");
   assert.equal(await name("Ana", "Apply"), "Ana");
   await page.close();

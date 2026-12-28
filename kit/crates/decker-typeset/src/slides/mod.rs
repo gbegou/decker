@@ -72,7 +72,7 @@ use crate::source::{Arg, Call, Content, Piece, Placed, Value};
 use crate::write::{language, region, TextWriter};
 
 pub use alone::stands_alone;
-pub use credits::credits_away;
+pub use credits::{corner_height, credits_away};
 pub use drawn::{draw_element, DRAWN_MARGIN};
 pub use frames::{design_frames, frames, hit, Frame};
 pub use geometry::{geometry, goes_past, scales, sizes_of_words, ElementGeometry, SlideGeometry};

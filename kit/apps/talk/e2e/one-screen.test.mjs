@@ -45,3 +45,20 @@ test("with one screen the keys move the slide shown, and V goes to the presenter
   await page.waitForSelector("[data-screen=alone] img");
   assert.equal(await moment("alone"), second);
 });
+
+test("with one screen O shows every slide, a click goes to one, and Escape closes the grid before it ends the talk", async () => {
+  const page = await rig.openAlone(async () => {});
+  const grid = page.locator("[data-overview]");
+  await page.keyboard.press("o");
+  await grid.waitFor();
+  await page.keyboard.press("Escape");
+  await grid.waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-screen=alone]").count(), 1, "the talk goes on");
+  const before = await page.locator("[data-screen=alone]").getAttribute("data-moment");
+  await page.keyboard.press("o");
+  await grid.locator("[data-overview-slide]").last().click();
+  await grid.waitFor({ state: "detached" });
+  await page.waitForFunction((moment) => document.querySelector("[data-screen=alone]")?.dataset.moment !== moment, before);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-screen=alone]").waitFor({ state: "detached" });
+});
