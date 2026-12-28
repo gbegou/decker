@@ -32,9 +32,15 @@ If decker can't read one of your notations, it leaves that one out, or prints it
 In a formula, type the name. For an acronym, type **@** and its name in the text, or click **Insert** in the
 manager.
 
-To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**. With
-**Symbol links** checked in the [layout](layout.md#changing-the-layout), each symbol in your formulas links to its line in the
-list, in the PDF and in LaTeX.
+To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**. In an
+English document, the list of symbols has the title "Nomenclature".
+
+<!-- COORDINATOR: the next paragraph says how the lists are ordered today. Check it against the rule the thesis agent settles. -->
+Entries without a group come first, then each group. Inside a group, they're in alphabetical order by name, not by
+symbol. To move one, give it a `sort` text in the [notations file](../source.md#the-notations-file).
+
+With **Symbol links** checked in the [layout](layout.md#changing-the-layout), each symbol in your formulas links to its
+line in the list, in the PDF and in LaTeX.
 
 ## Renaming one
 

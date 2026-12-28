@@ -6,7 +6,7 @@ You'll find every export in the File menu.
 
 | Export | What you get | Good for |
 |---|---|---|
-| **PDF** | the pages as you see them | reading, printing |
+| **PDF** | your pages, typeset as in decker Write | reading, printing |
 | **LaTeX** | a folder with `main.tex`, the bibliography, the pictures and the notations | journals, co-authors who use LaTeX |
 | **Word file** | a `.docx`, with tracked changes and comments as Word's own | co-authors who use Word |
 | **pandoc Markdown** | a folder with `main.md`, the bibliography and the pictures | making a web page or an EPUB with [pandoc](https://pandoc.org) |
@@ -40,6 +40,9 @@ page.
 | **Title, Authors, Subject, Keywords, Date** | What PDF viewers show under Properties. decker fills them in from the title block; clear a field to leave it out. | You want the file to say something different from its first page. |
 
 Fonts are always included, pictures keep their full quality, and links and bookmarks are always there.
+
+If you have SVG pictures with text in them, look at them in the PDF before you send it: for now, their letters can look
+different there.
 
 If you choose a standard, decker lists what's missing. Click a line to go and fix it. You can export
 anyway, but decker may refuse, or the file may not meet the standard.

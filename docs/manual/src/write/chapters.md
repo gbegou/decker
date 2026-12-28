@@ -58,7 +58,7 @@ Page and line numbers are the ones from the last time you had the whole thesis o
   tracked changes, file names, and any label another chapter refers to. **File, Open main document** takes you
   there.
 - **Exports contain the whole thesis**, with this chapter as you see it now and the others as you last saved them. For
-  this chapter's pages only, choose **File, Export as PDF…**, then **Chapter only**.
+  this chapter alone, choose **Chapter only** when you export as PDF or Word.
 - **File, Close** closes this window. The thesis stays open in its own.
 - **Versions** you save here cover the whole thesis, but **Restore** only brings back this chapter. If you've deleted
   one of its pictures since, restore the version in the main document to get the picture back.

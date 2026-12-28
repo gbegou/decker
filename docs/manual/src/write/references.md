@@ -86,5 +86,6 @@ says so. A paper must be in your [bibliography](bibliography.md)
 before you can cite it. If you didn't mean to refer to anything, as with a user name, type a space to keep the text
 as it is.
 
-If a cross-reference points to a label that no longer exists, or a citation to an entry you don't have, decker marks it
-in the text and lists it in **View, Problems**. On [the command line](../command-line.md), `decker check` lists them too.
+If a cross-reference points to a label that doesn't exist, or a citation to an entry you don't have, you see the name in
+red, such as `[fig:tank?]`. That's fine while you're writing: as soon as something has that label, the number takes its
+place. Until then, **View, Problems** lists it, and it's red in the PDF too. On [the command line](../command-line.md), `decker check` lists them too.
