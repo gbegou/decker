@@ -15,6 +15,9 @@
 decker can also make some slides for you. In the **Slide** menu, **New outline slide** lists your sections with the current
 one highlighted, and **New bibliography slide** lists the entries you cite.
 
+If decker finds something wrong, such as a missing picture, the status bar shows a button like **3 problems**. Click it to
+open the **Problems** list. The list opens by itself for the first error, but once you close it, it stays closed.
+
 ## Text
 
 Start typing, and the text goes into the title or the box you've selected. **Tab** takes you from the title to the slide's

@@ -4,7 +4,7 @@
 
 **There's a red message on my page.** decker can't read a formula or a piece of Typst. Click the message to
 fix it: it tells you what decker didn't understand. **View, Problems** lists them all.
-The list opens by itself the first time something is wrong. Once you close it, it stays closed: click **3 problems** in the
+The list opens by itself the first time there's an error. Once you close it, it stays closed: click **3 problems** in the
 status bar to see it again.
 
 **There's a name in red brackets, like `[fig:tank?]`.** Nothing has that label yet, or the entry isn't in your bibliography. Add
