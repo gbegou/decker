@@ -269,7 +269,6 @@ fn edited_session(call: &Call) -> Option<SessionId> {
         | Call::SaveAs { session, .. }
         | Call::SaveVersion { session, .. }
         | Call::RestoreVersion { session, .. }
-        | Call::CompareVersion { session, .. }
         | Call::Receive { session, .. }
         | Call::MergeWord { session, .. }
         | Call::Choose { session, .. }

@@ -71,6 +71,9 @@ with decker.open("pendulum") as doc:
     doc.save()
 ```
 
+If changes are tracked in the document, what your program writes is tracked too, under your login name (or the one in
+`DECKER_AUTHOR`). `doc.track_changes = True` turns tracking on.
+
 ## Figures
 
 `decker.plot` makes matplotlib figures that fit your document: they have the right width and use the text font at its real

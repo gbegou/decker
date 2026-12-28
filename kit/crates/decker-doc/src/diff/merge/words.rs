@@ -290,5 +290,5 @@ fn style(base: &CharStyle, ours: &CharStyle, theirs: &CharStyle) -> CharStyle {
             }
         };
     }
-    of_both!(bold, italic, underline, strike, small_caps, code, script, color, highlight, named, link, language)
+    of_both!(bold, italic, underline, strike, small_caps, code, script, color, highlight, named, link, language, unread)
 }

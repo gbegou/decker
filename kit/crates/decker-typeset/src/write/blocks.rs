@@ -68,13 +68,14 @@ impl Writer<'_> {
         // A heading that starts the appendices changes how all that follows is numbered:
         // the rule is written before it, outside anything that wraps the block. Only the
         // first starts them: another one marked so is the next appendix, not A again.
-        if !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
+        let counts = !self.is_uncounted(block);
+        if counts && !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             self.appendices = true;
             rules.rule(Call::new("decker.appendices"));
         }
         // So does the first numbered section after front matter numbered i, ii, iii:
         // the pages count from 1 again.
-        if self.front && block.kind.starts_main_matter() {
+        if self.front && counts && block.kind.starts_main_matter() {
             self.front = false;
             let rule = Call::new("decker.main-matter");
             // The blank page a chapter may need before it is still of the front matter.
@@ -113,11 +114,12 @@ impl Writer<'_> {
     }
 
     /// Whether a block, or a panel of it, is the one its label stands for on these pages: the first that is printed
-    /// and, where changes are marked, one that is not struck if there is one.
+    /// and counted.
     pub(super) fn takes_label(&mut self, block: &Block, label: &str) -> bool {
         let printed = match block.attrs.revision.as_ref().map(|revision| revision.change) {
             Some(Change::Deleted) => match self.options.changes {
-                Changes::Marked => self.document.labeled(label).is_none_or(|(holder, _)| holder == block.id),
+                // The words of a reference to it are written: see `held.rs`.
+                Changes::Marked => false,
                 Changes::Final => false,
                 Changes::Original => true,
             },
@@ -139,26 +141,27 @@ impl Writer<'_> {
             BlockKind::Paragraph(paragraph) => out = body(self, &paragraph.text),
             BlockKind::Heading(heading) => {
                 let title = body(self, &heading.text);
-                out.value(self.with_held_heading(heading_call(heading), block.id).arg(title));
+                let counts = heading.numbered && !self.is_uncounted(block);
+                out.value(self.with_held_heading(heading_call(heading, counts), block).arg(title));
             }
             // The items of a list are written together (`lists.rs`); one alone is a list.
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
             BlockKind::Equation(equation) => {
                 let printed = math::printed(&equation.source, has_decimal_comma(&self.language));
                 self.mark_first_uses(&equation.source, &mut out);
-                equation_content(equation, &printed, self.held_number(block.id), &mut out);
+                equation_content(equation, &printed, self.held_number(block), &mut out);
             }
             BlockKind::Figure(figure) => {
                 let call = self.figure(block, figure);
-                out.value(self.with_held_number(call, block.id));
+                out.value(self.with_held_number(call, block));
             }
             BlockKind::Table(table) => {
                 let call = self.table(block, table);
-                out.value(self.with_held_number(call, block.id));
+                out.value(self.with_held_number(call, block));
             }
             BlockKind::Code(code) => {
                 let call = self.code(block, code);
-                out.value(self.with_held_number(call, block.id));
+                out.value(self.with_held_number(call, block));
             }
             BlockKind::Theorem(theorem) => {
                 let text = body(self, &theorem.text);
@@ -166,7 +169,7 @@ impl Writer<'_> {
                 if theorem.is_plain() {
                     return whole;
                 }
-                out.value(self.with_held_number(self.theorem_call(theorem), block.id).arg(whole));
+                out.value(self.with_held_number(self.theorem_call(theorem), block).arg(whole));
             }
             BlockKind::Quote(quote) => {
                 let text = body(self, &quote.text);
@@ -174,8 +177,7 @@ impl Writer<'_> {
             }
             BlockKind::Styled(styled) => {
                 let text = body(self, &styled.text);
-                let whole = self.with_inside(text, inside);
-                out.value(self.styled_call(&styled.style).arg(whole));
+                out.value(self.styled_call(&styled.style).arg(self.with_inside(text, inside)));
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => {
@@ -367,10 +369,10 @@ fn starts_part(block: &Block) -> bool {
     }
 }
 
-/// The call that prints a heading, without its title yet.
-fn heading_call(heading: &Heading) -> Call {
+/// The call that prints a heading, without its title yet. `counts` says whether it has a number.
+fn heading_call(heading: &Heading, counts: bool) -> Call {
     let call = Call::new("heading").named("level", heading.level.max(1));
-    if heading.numbered {
+    if counts {
         call
     } else {
         call.named("numbering", Value::None)

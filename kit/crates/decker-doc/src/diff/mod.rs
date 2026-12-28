@@ -40,7 +40,9 @@
 //! ```
 
 mod align;
+mod compare;
 mod merge;
+mod signed;
 mod words;
 
 use decker_text::{Change, Text};
@@ -52,7 +54,9 @@ use crate::operation::Operation;
 
 use align::align_by_worth;
 pub(crate) use align::{align, Step};
+pub use compare::{compare, Comparison, TitleChange, VersionState};
 pub use merge::{merge, Merged};
+pub(crate) use words::retyped;
 
 /// Whether two blocks are the same, unchanged. The file their chapter is kept in is not
 /// looked at: nothing a reader sees differs.

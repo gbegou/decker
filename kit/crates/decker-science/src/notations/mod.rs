@@ -128,7 +128,7 @@ mod write;
 
 pub use latex::LatexTarget;
 pub use lists::ListSection;
-pub use model::{Acronym, Entry, Group, Notation, NotationSet, Rendered, Style, Translated};
+pub use model::{Acronym, Entry, Group, Notation, NotationSet, Rendered, Style, Translated, Unread};
 pub use names::{flat_name, namespace_of, valid_name};
 pub use problems::{Place, Problem};
 pub use references::references;

@@ -59,6 +59,7 @@ fn style() -> impl Strategy<Value = CharStyle> {
             named,
             link,
             language,
+            unread: code.then(|| ".pts level=\"3\"".to_string()),
         }
     })
 }
@@ -126,6 +127,7 @@ fn inline(depth: u32) -> impl Strategy<Value = Inline> {
     // The comments the element is in the passage of: none, mostly; ids are kept in order.
     let comments = prop_oneof![6 => Just(vec![]), 1 => Just(vec![1]), 1 => Just(vec![2]), 1 => Just(vec![1, 2])];
     (prop_oneof![3 => run, 1 => atom(depth)], revision(), comments).prop_map(|(kind, revision, comments)| Inline {
+        unread: matches!(kind, InlineKind::Math(_)).then(|| ".pts".to_string()),
         kind,
         revision,
         comments,

@@ -298,7 +298,7 @@ impl Reader<'_> {
     fn comment(&self, record: CommentRecord) -> SlideComment {
         let slide = self.ranked(record.slide);
         let element = slide.and_then(|slide| at_path(&slide.elements, &record.element)).map(|element| element.id);
-        let message = |text, author, date| Message { text, author, date };
+        let message = |text, author, date| Message { text, author, date, ..Message::default() };
         SlideComment {
             on: CommentOn { slide: slide.map(|slide| slide.id), element },
             comment: Comment {

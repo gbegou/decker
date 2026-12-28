@@ -10,6 +10,11 @@ export type Received = {
  */
 from: string | null, 
 /**
+ * How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+ * that came is in the text already: they had been accepted before.
+ */
+to_review: number, 
+/**
  * How many places both sides had changed in ways that cannot be joined: their wording shows there as a
  * change to ours. Accepting takes theirs, rejecting keeps ours.
  */

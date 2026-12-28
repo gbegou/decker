@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 
 use decker_doc::Document;
 use decker_history::{is_web, Access, HistoryError, Signer, Version, VersionId, Versions};
+use decker_science::bib::safe_name;
+use decker_science::notations::NOTATIONS_FILE;
 use decker_session::{Done, Keep, OpenDocument, Request, TheirCopy, TheirFile, Told};
 use serde::Serialize;
 use ts_rs::TS;
@@ -28,6 +30,9 @@ pub struct Received {
     /// The name of who saved the latest version received; `None` when the others had
     /// nothing new.
     pub from: Option<String>,
+    /// How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+    /// that came is in the text already: they had been accepted before.
+    pub to_review: usize,
     /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
     /// change to ours. Accepting takes theirs, rejecting keeps ours.
     pub conflicts: usize,
@@ -92,7 +97,7 @@ impl Host {
         }
         let found = match self.ask_for(session, found) {
             Some(Ok(Some(found))) => found,
-            Some(Ok(None)) => return Reply::Received(Received::default()),
+            Some(Ok(None)) => return Reply::Received(Box::default()),
             Some(Err(why)) => return Reply::Failed(why),
             None => return unknown(session),
         };
@@ -116,11 +121,19 @@ impl Host {
         });
         match concluded {
             Some(Ok(from)) => {
-                let Told { conflicts, conflict_files, same_sentence, moved, differences, told_apart } = told;
+                let Told { to_review, conflicts, conflict_files, same_sentence, moved, differences, told_apart } = told;
                 let from = Some(from);
-                let received =
-                    Received { from, conflicts, conflict_files, same_sentence, moved, differences, told_apart };
-                Reply::Received(received)
+                let received = Received {
+                    from,
+                    to_review,
+                    conflicts,
+                    conflict_files,
+                    same_sentence,
+                    moved,
+                    differences,
+                    told_apart,
+                };
+                Reply::Received(Box::new(received))
             }
             Some(Err(why)) => Reply::Failed(why),
             None => unknown(session),
@@ -205,7 +218,8 @@ fn found(open: &OpenDocument) -> Result<Option<Found>, String> {
         TheirFile { name, base, theirs, joined }
     });
     let author = incoming.version.author.clone();
-    let copy = TheirCopy { base: base.text, theirs: theirs.text, author, files: files.collect() };
+    let notations = versions.file_at(&incoming.common, NOTATIONS_FILE).map_err(said)?;
+    let copy = TheirCopy { base: base.text, theirs: theirs.text, author, files: files.collect(), notations };
     Ok(Some(Found { version: incoming.version, copy }))
 }
 
@@ -262,5 +276,48 @@ fn refusal(error: &HistoryError) -> Reply {
     match error {
         HistoryError::Access => Reply::NeedsKey,
         other => Reply::Failed(other.to_string()),
+    }
+}
+
+/// The name to propose for a copy of a shared document: its title, else what the place is called. A place that cannot
+/// be read for another reason than a missing key or document gives its own name: joining it says what is wrong.
+pub(crate) fn shared_name(place: &str, key: &Access) -> Reply {
+    let title = match Versions::peek(place, decker_session::DOCUMENT_FILE, key) {
+        Ok(text) => text.and_then(|text| title_of(&text)),
+        Err(error @ (HistoryError::Access | HistoryError::NothingSent | HistoryError::Address(_))) => {
+            return refusal(&error)
+        }
+        Err(_) => None,
+    };
+    let named = title.unwrap_or_else(|| safe_name(name_of_place(place)));
+    Reply::SharedName(named)
+}
+
+/// The title of a document as the name of a file; `None` when it has none.
+fn title_of(text: &str) -> Option<String> {
+    let document = decker_doc::format::read(text, &BTreeSet::new()).ok()?;
+    let name = safe_name(&document.meta.title.to_plain());
+    (!name.is_empty()).then_some(name)
+}
+
+/// The last part of the address of a shared place: `beam` for `https://host/ana/beam.git`.
+fn name_of_place(place: &str) -> &str {
+    let last = place.trim().trim_end_matches(['/', '\\']).rsplit(['/', '\\', ':']).next().unwrap_or_default();
+    last.strip_suffix(".git").unwrap_or(last)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shared_document_is_proposed_under_its_title_or_the_name_of_its_place() {
+        assert_eq!(
+            title_of("+++\ntitle = \"Waves: *what* now?\"\n+++\n\nText.\n").as_deref(),
+            Some("Waves - what now")
+        );
+        assert_eq!(title_of("Text.\n"), None);
+        assert_eq!(name_of_place("https://host.org/ana/beam.git"), "beam");
+        assert_eq!(name_of_place(r"C:\Shared\beam\"), "beam");
     }
 }

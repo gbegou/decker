@@ -13,6 +13,7 @@
 //! Nothing is written here: [`Files`] is the plan, and `open/receive.rs` carries it out as one step to undo.
 
 mod names;
+pub(crate) mod readable;
 
 use std::collections::BTreeSet;
 
@@ -50,11 +51,16 @@ pub struct TheirCopy {
     pub author: String,
     /// The files they changed beside the text.
     pub files: Vec<TheirFile>,
+    /// The notations both started from, which they may not have changed; `None` when it is not known.
+    pub notations: Option<Vec<u8>>,
 }
 
 /// What receiving a copy did, for the person who received it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Told {
+    /// How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+    /// that came is in the text already: they had been accepted before.
+    pub to_review: usize,
     /// How many places of the text both changed in ways that cannot be joined.
     pub conflicts: usize,
     /// The files of the chapters those places are in.
@@ -84,6 +90,8 @@ pub(crate) struct Files {
     pub told_apart: Vec<(String, String)>,
     /// The keys to change in the citations of the texts.
     pub followed: Followed,
+    /// The notations to rename in the texts.
+    pub renamed: Followed,
     /// The pictures to rename in their text.
     pub pictures: Vec<(String, String)>,
     /// Who sent them, and when they were received.
@@ -95,6 +103,23 @@ fn text(content: Option<&[u8]>) -> Option<String> {
     content.map_or(Some(String::new()), |content| String::from_utf8(content.to_vec()).ok())
 }
 
+/// The notations either of us gave another name: the texts written with the old one follow. One we both renamed is under
+/// two names now, and each text keeps its own.
+fn notations_renamed(folder: &Folder, files: &[TheirFile], base: &[u8]) -> Result<Followed, FolderError> {
+    let own = folder.bytes_beside(NOTATIONS_FILE)?;
+    let their = files.iter().find(|file| file.name == NOTATIONS_FILE);
+    let their = their.map_or(Some(base), |file| file.theirs.as_deref());
+    let of = |content: Option<&[u8]>| NotationSource::parse(&text(content).unwrap_or_default());
+    let (base, own, their) = (of(Some(base)), of(own.as_deref()), of(their));
+    let (ours, theirs) = (base.renamings(&own), base.renamings(&their));
+    let only = |some: &[(String, String)], others: &[(String, String)]| -> Vec<(String, String)> {
+        some.iter().filter(|(old, _)| others.iter().all(|(other, _)| other != old)).cloned().collect()
+    };
+    let (by_us, by_them) = (only(&ours, &theirs), only(&theirs, &ours));
+    let both = ours.iter().filter(|one| theirs.contains(one)).cloned();
+    Ok(Followed { base: by_us.iter().chain(&by_them).cloned().chain(both).collect(), ours: by_them, theirs: by_us })
+}
+
 impl Files {
     /// Works out what becomes of each file of theirs. `their` is their document, whose pictures are renamed when we
     /// have others of the same name; `rule` makes the keys of entries.
@@ -104,11 +129,15 @@ impl Files {
     /// [`FolderError`] when one of our files cannot be read.
     pub fn plan(
         folder: &Folder,
-        files: &[TheirFile],
+        copy: &TheirCopy,
         (their, rule): (&Document, &KeyRule),
         stamp: Stamp,
     ) -> Result<Files, FolderError> {
+        let files = &copy.files;
         let mut plan = Files { stamp, ..Files::default() };
+        if let Some(base) = &copy.notations {
+            plan.renamed = notations_renamed(folder, files, base)?;
+        }
         let mut ours = Vec::new();
         for file in files {
             ours.push(folder.bytes_beside(&file.name)?);
@@ -195,12 +224,15 @@ impl Files {
     /// Merges the notations name by name. Says whether it could: a file with a mistake in it is not one to change.
     fn notations(&mut self, file: &TheirFile, own: Option<&[u8]>) -> bool {
         let of = |content: Option<&[u8]>| text(content).map(|text| NotationSource::parse(&text));
-        let (Some(base), Some(mut ours), Some(theirs)) =
+        let (Some(mut base), Some(mut ours), Some(mut theirs)) =
             (of(file.base.as_deref()), of(own), of(file.theirs.as_deref()))
         else {
             return false;
         };
         let before = ours.text().to_string();
+        base.follow(&self.renamed.base);
+        ours.follow(&self.renamed.ours);
+        theirs.follow(&self.renamed.theirs);
         let Ok(left) = ours.merge(&base, &theirs) else { return false };
         if ours.text() != before {
             self.write(&file.name, own.map(<[u8]>::to_vec), Some(ours.text().as_bytes().to_vec()));

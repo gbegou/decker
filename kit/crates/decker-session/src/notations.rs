@@ -400,6 +400,7 @@ impl EntryEdit {
                     symbol: spelled(&self.symbol),
                     description: say(&old.description, &self.description),
                     units: say(&old.units, &self.units),
+                    unread: old.unread,
                 })
             }
             EntryKind::Acronym | EntryKind::Abbreviation => {
@@ -416,6 +417,7 @@ impl EntryEdit {
                     long: say(&old.long, &self.long),
                     description: say(&old.description, &self.description),
                     abbreviation: self.kind == EntryKind::Abbreviation,
+                    unread: old.unread,
                 })
             }
         }

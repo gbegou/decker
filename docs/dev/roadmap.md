@@ -78,11 +78,8 @@ Asked by the owner. Agents that have only the manual and the installed program d
 ### Two people on one document
 
 Found by the trial of a report by two engineers. [How two copies are made one](architecture/sharing.md#receive-two-copies-made-one)
-is written, and done for a document and every file beside it. Left, in this order:
-
-1. Compare as a view that changes nothing; a block that is removed takes no number from those after it; every edit made
-   from Python is tracked when Track changes is on.
-2. Smaller faults of joining and of git folders, a Word file that comes back, and the same calls from the command line, Python and assistants.
+is written, and done for a document and every file beside it. Left: smaller faults of joining and of git folders, a Word
+file that comes back, and the same calls from the command line, Python and assistants.
 
 ### Exam papers
 

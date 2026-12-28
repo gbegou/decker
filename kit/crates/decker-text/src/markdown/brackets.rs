@@ -18,6 +18,37 @@ use super::read::{Reader, Scope};
 /// The highlight of `{.mark}`, which names no color: a highlighter's yellow.
 const MARK: Color = Color { red: 0xff, green: 0xff, blue: 0x00 };
 
+/// The classes that say what a name in a span prints.
+const ATOM_CLASSES: [&str; 4] = ["page", "short", "long", "plural"];
+/// The classes and the names a span may have.
+const KNOWN: [&str; 17] = [
+    "underline",
+    "smallcaps",
+    "code",
+    "strike",
+    "mark",
+    "color",
+    "highlight",
+    "style",
+    "lang",
+    "insertion",
+    "deletion",
+    "author",
+    "date",
+    "comment",
+    "id",
+    "index",
+    "entry",
+];
+
+/// The unknown attributes of a span inside another: those of both.
+fn both(outer: Option<String>, inner: Option<String>) -> Option<String> {
+    let (Some(outer), Some(inner)) = (&outer, &inner) else { return outer.or(inner) };
+    let mut all = Attrs::parse(outer);
+    all.add(inner);
+    Some(all.inside())
+}
+
 impl Reader<'_> {
     /// An opening bracket at `at`. With its closing bracket it is, by what follows: a link
     /// `[…](target)`, a span `[…]{attributes}`, or a citation `[@key]` when its inside
@@ -62,6 +93,10 @@ impl Reader<'_> {
         scope.flush();
         if let Some(kind) = self.named_span(start, close, attrs) {
             scope.atom(kind);
+            let unread = attrs.others(&ATOM_CLASSES);
+            if let Some(last) = scope.out.last_mut().filter(|_| unread.is_some()) {
+                last.unread = both(last.unread.take(), unread);
+            }
             return;
         }
         let revision = revision_of(attrs).or_else(|| scope.revision.clone());
@@ -283,6 +318,16 @@ fn styled(mut style: CharStyle, attrs: &Attrs) -> CharStyle {
     style.strike |= attrs.has("strike");
     if attrs.has("mark") {
         style.highlight = Some(MARK.into());
+    }
+    let mut unread = attrs.clone();
+    unread.pairs.retain(|(name, value)| {
+        // A color that cannot be read is kept as one more thing decker does not know.
+        !KNOWN.contains(&name.as_str())
+            || (matches!(name.as_str(), "color" | "highlight") && Paint::parse(value).is_none())
+    });
+    unread.classes.retain(|class| !KNOWN.contains(&class.as_str()));
+    if !unread.is_empty() {
+        style.unread = both(style.unread, Some(unread.inside()));
     }
     // `and_then` goes on with the value if there is one: here, reads it as a color.
     if let Some(color) = attrs.get("color").and_then(Paint::parse) {

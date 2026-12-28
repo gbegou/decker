@@ -177,3 +177,48 @@ fn a_title_and_an_option_of_the_layout_changed_by_both_wait() {
     let source = two.ask(Ben, "Source", json!({})).to_string();
     assert!(source.contains("Ana's tank") && source.contains("May"), "{source}");
 }
+
+#[test]
+fn formulas_written_with_the_old_name_of_a_notation_follow_the_new_one() {
+    // One of them renames it, and the other writes with the old name; then the other way round.
+    for (renames, writes) in [(Ana, Ben), (Ben, Ana)] {
+        let two = two();
+        two.put(renames, "notations.toml", &DEPTH.replace("depth", "level"));
+        two.edit(renames, "$depth$", "$level$");
+        two.edit(writes, "It is cold.", "It is cold at $depth + 1$.");
+        let received = two.meet();
+        assert_eq!((&received["differences"], &received["conflicts"]), (&json!(0), &json!(0)), "{received}");
+        let text = two.agree();
+        assert!(text.contains("is $level$ deep") && text.contains("cold at $level + 1$"), "{text}");
+        assert_eq!(two.file(writes, "notations.toml"), DEPTH.replace("depth", "level"));
+    }
+}
+
+#[test]
+fn a_notation_renamed_by_both_leaves_a_line_that_says_which_name_has_none() {
+    let two = two();
+    two.put(Ana, "notations.toml", &DEPTH.replace("depth", "level"));
+    two.edit(Ana, "$depth$", "$level$");
+    // Ben changed the file, and not his formula.
+    two.put(Ben, "notations.toml", &DEPTH.replace("depth", "height"));
+    two.meet();
+    two.edit(Ben, "It is cold.", "It is cold at $depth$.");
+    let problems = two.ask(Ben, "Settle", json!({})).to_string();
+    assert!(problems.contains("No notation is named depth."), "{problems}");
+}
+
+#[test]
+fn what_decker_does_not_know_goes_from_one_to_the_other_and_stays() {
+    let two = two();
+    two.put(Ana, "notations.toml", &format!("{DEPTH}color = \"blue\"\n"));
+    two.edit(Ana, "title = \"The tank\"", "title = \"The tank\"\nroom = 12");
+    two.edit(Ana, "It is cold.", "It is [cold]{.pts}.");
+    two.edit(Ben, "The water", "The clear water");
+    two.meet();
+    two.agree();
+    for who in [Ana, Ben] {
+        let text = two.file(who, "document.md");
+        assert!(text.contains("room = 12") && text.contains("[cold]{.pts}"), "{text}");
+        assert!(two.file(who, "notations.toml").contains("color = \"blue\""));
+    }
+}

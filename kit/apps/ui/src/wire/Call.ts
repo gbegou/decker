@@ -416,7 +416,15 @@ key: Access,
 /**
  * Who receives: signs the versions this makes.
  */
-signer: Signer, } } | { "type": "Join", "value": { 
+signer: Signer, } } | { "type": "SharedName", "value": { 
+/**
+ * The shared place.
+ */
+place: string, 
+/**
+ * What opens the shared place, if it asks.
+ */
+key: Access, } } | { "type": "Join", "value": { 
 /**
  * The shared place.
  */

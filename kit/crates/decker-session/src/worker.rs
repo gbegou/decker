@@ -115,7 +115,13 @@ impl Session {
     ) -> Result<(Session, Option<String>), FolderError> {
         // The file is read here, on the caller's thread, so that the error comes back
         // as a plain result.
-        let (mut open, recovery) = OpenDocument::open_keeping(path, author, place)?;
+        let (open, recovery) = OpenDocument::open_keeping(path, author, place)?;
+        Ok((Session::on(open, engine, listener), recovery))
+    }
+
+    /// Starts the thread of a document that is open already: a comparison
+    /// ([`OpenDocument::of_comparison`]). The arguments are those of [`Session::open`].
+    pub fn on(mut open: OpenDocument, engine: Arc<Engine>, listener: impl FnMut(Event) + Send + 'static) -> Session {
         let (requests, received) = channel();
         // The thread also sends to itself, what is typeset on another.
         let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());
@@ -139,7 +145,7 @@ impl Session {
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
         let thread = crate::room::spawn(move || worker.work());
-        Ok((Session { requests, thread: Some(thread), patience }, recovery))
+        Session { requests, thread: Some(thread), patience }
     }
 
     /// The answer to [`Event::TakesLong`]: go on waiting, or stop what takes long. It does not wait for the
@@ -361,6 +367,10 @@ impl Worker {
 
     /// Does one request.
     fn handle(&mut self, request: Request) {
+        // What was typed just before may still wait to be drawn.
+        if self.stale && matches!(&request, Request::Input(input) if input.reads_pages()) {
+            self.show();
+        }
         match request {
             Request::Input(input) => match self.open.input(input) {
                 // The document changed: the selection is sent with the new pages.
@@ -405,11 +415,6 @@ impl Worker {
             Request::Settle(answer) => self.settle(&answer),
             Request::LookOutside(answer) => self.look_now(&answer),
             Request::Say(event) => self.say(*event),
-            Request::ShowChangesSince(earlier) => {
-                // Without a difference nothing changes: the panel that asked says that there is none.
-                let done = self.open.show_changes_since(&earlier).map_err(|error| error.to_string());
-                self.did(done);
-            }
             edit => {
                 let done = self.edit(edit);
                 self.did(done);

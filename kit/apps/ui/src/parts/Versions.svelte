@@ -3,14 +3,16 @@
 
   A version keeps the whole folder of the document as it was when the person chose
   "Save version" (a git commit, made on the Rust side: decker-history). From the
-  list, the person compares the document with a version (what changed since shows as
-  tracked changes) or goes back to one (the present state is kept as a version first,
+  list, the person compares the document with a version (what changed since shows on pages
+  of their own, `oncompared`) or goes back to one (the present state is kept as a version first,
   so that nothing is ever lost). A presentation has no tracked changes: the window shows the
   slides that changed instead (`oncompare`). Sharing is for documents.
 -->
 <script lang="ts">
+  import type { ShownComparison } from "../document/comparison";
   import type { OpenDocument } from "../document/open.svelte";
   import { signed, type VersionCalls, type Versioned } from "../document/versions";
+  import type { Received } from "../wire/Received";
   import type { Version } from "../wire/Version";
   import type { VersionList } from "../wire/VersionList";
   import { say } from "../words/words";
@@ -21,14 +23,16 @@
     of: Versioned & { readonly versions: VersionCalls; modified: boolean };
     /** The document they are of, when it is one: its versions are also compared and shared. */
     document?: OpenDocument;
-    /** Called after a comparison was asked: the window shows the tracked changes. */
-    oncompared?: () => void;
+    /** Shows what changed in the document since a version. */
+    oncompared?: (comparison: ShownComparison) => void;
+    /** Called when changes were received: the window shows them, and says what to look at. */
+    onreceived?: (received: Received) => void;
     /** Shows what changed since a version, where that is not in the document itself. */
     oncompare?: (version: Version, versions: Version[]) => void;
     /** Asks the person their name. */
     onsign?: () => void;
   }
-  let { of, document, oncompared, oncompare, onsign }: Props = $props();
+  let { of, document, oncompared, onreceived, oncompare, onsign }: Props = $props();
 
   /** The versions, as the session last listed them. */
   let list = $state<VersionList | null>(null);
@@ -36,8 +40,8 @@
   let note = $state("");
   /** Why the last thing asked here could not be done. */
   let refused = $state<string | null>(null);
-  /** What the last comparison found: the version, and how many changes there are since. */
-  let compared = $state<{ id: string; changes: number } | null>(null);
+  /** The version compared last, when nothing changed since. */
+  let same = $state<string | null>(null);
   /** Whether something asked here is being done: the buttons wait. */
   let busy = $state(false);
 
@@ -77,16 +81,11 @@
       oncompare?.(version, list?.versions ?? []);
       return;
     }
-    compared = null;
+    same = null;
     void attempt(async () => {
-      // Tracked changes that were there already are not what this comparison found.
-      const listed = async () => (await document.review())?.changes ?? [];
-      const before = JSON.stringify(await listed());
-      await document.compareWith(version.id);
-      const changes = await listed();
-      compared = { id: version.id, changes: JSON.stringify(changes) === before ? 0 : changes.length };
-    }).then(() => {
-      if (compared?.changes) oncompared?.();
+      const found = await document.compareWith(version);
+      if (found) oncompared?.(found);
+      else same = version.id;
     });
   }
 </script>
@@ -122,8 +121,8 @@
     <article class="card" aria-label={say("versions.version")}>
       <p class="note">{version.note === "" ? say("versions.noNote") : version.note}</p>
       <p class="soft">{signed(version)}</p>
-      {#if compared?.id === version.id}
-        <p role="status" data-compared>{compared.changes === 0 ? say("versions.same") : say("versions.compared", { count: compared.changes })}</p>
+      {#if same === version.id}
+        <p role="status" data-compared>{say("versions.same")}</p>
       {/if}
       <div class="row">
         {#if document || oncompare}
@@ -149,7 +148,7 @@
 
   <!-- Changes are received, and sent, for all the chapters: in the main document. -->
   {#if document && !document.chapter && list && !list.elsewhere}
-    <Sharing {document} bind:list onreceived={oncompared} />
+    <Sharing {document} bind:list onreceived={(received) => onreceived?.(received)} />
   {/if}
 </section>
 

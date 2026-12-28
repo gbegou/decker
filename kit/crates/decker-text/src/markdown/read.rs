@@ -95,7 +95,9 @@ impl Scope {
 
     /// An element with the tracked change and the comments of the scope.
     fn tagged(&self, kind: InlineKind) -> Inline {
-        Inline { kind, revision: self.revision.clone(), comments: self.comments.clone() }
+        // The style of a run has them already.
+        let unread = self.base.unread.clone().filter(|_| !matches!(kind, InlineKind::Run(_)));
+        Inline { kind, revision: self.revision.clone(), comments: self.comments.clone(), unread }
     }
 
     /// Adds ordinary characters.

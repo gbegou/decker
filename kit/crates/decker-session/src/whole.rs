@@ -218,6 +218,16 @@ fn wrong_formulas(done: &Typeset) -> impl Iterator<Item = Diagnostic> + '_ {
     done.written.texts.iter().flat_map(|text| {
         let in_title = text.block == decker_typeset::TITLE_BLOCK;
         let place = if in_title { Place::Document } else { Place::Block(text.block) };
-        text.wrong.iter().map(move |one| Diagnostic::error("typeset.formula", place.clone(), one.sentence()))
+        text.wrong.iter().map(move |one| {
+            let said = Diagnostic::error("typeset.formula", place.clone(), one.sentence());
+            // The word of Typst for a name nothing defines: a notation renamed or deleted by a co-author leaves one.
+            match one.message.strip_prefix("unknown variable: ") {
+                Some(name) => said.with_hint(format!(
+                    "No notation is named {}. If it was renamed or deleted, use its new name or add it again.",
+                    name.split_whitespace().next().unwrap_or_default()
+                )),
+                None => said,
+            }
+        })
     })
 }

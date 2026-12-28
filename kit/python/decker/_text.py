@@ -45,10 +45,13 @@ def plain(text: list[dict[str, Any]]) -> str:
     """The words of a text, as one string.
 
     A formula is written between dollars, a citation as ``[@key]``, a reference as
-    ``@label``; a note is left out, a line break is a new line.
+    ``@label``; a note is left out, a line break is a new line. Words struck by a tracked change
+    are left out too: they are on their way out.
     """
     words: list[str] = []
     for inline in text:
+        if (inline.get("revision") or {}).get("change") == "Deleted":
+            continue
         kind = inline["kind"]
         kind_type = kind["type"]
         value = kind.get("value")

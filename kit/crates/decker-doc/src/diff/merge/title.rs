@@ -1,5 +1,6 @@
 //! The title block of two copies made one, field by field.
 
+use decker_layout::unread::Unread;
 use decker_text::Text;
 
 use super::fields::one;
@@ -51,6 +52,7 @@ pub(super) fn merged(
     let mut clash = false;
     (meta.authors, meta.affiliations) = one(&people(base), &people(ours), &people(theirs), &mut clash);
     note(&mut clashes, clash, "authors");
+    meta.unread = unread((&base.unread, &ours.unread, &theirs.unread), &mut clashes);
     let differences = clashes.into_iter().map(|(of, name)| Difference {
         author: by.inserted.author.clone(),
         date: by.inserted.date.clone(),
@@ -67,6 +69,19 @@ fn note(clashes: &mut Clashes, clash: bool, name: &str) {
     if clash {
         clashes.push((DifferenceOf::Title, name.to_string()));
     }
+}
+
+/// The lines decker does not know, one by one.
+fn unread((base, ours, theirs): (&Unread, &Unread, &Unread), clashes: &mut Clashes) -> Unread {
+    let names: std::collections::BTreeSet<&String> = base.keys().chain(ours.keys()).chain(theirs.keys()).collect();
+    let mut both = Unread::new();
+    for name in names {
+        let mut clash = false;
+        let value = one(&base.get(name), &ours.get(name), &theirs.get(name), &mut clash);
+        note(clashes, clash, name);
+        both.extend(value.map(|value| (name.clone(), value.clone())));
+    }
+    both
 }
 
 /// The title or the abstract: the words of both. Nothing shows a tracked change there, so where they cannot be
@@ -118,7 +133,8 @@ fn pictures(
         if clash {
             clashes.push((DifferenceOf::Picture, file.clone()));
         }
-        merged.set_picture(PictureInfo { file: file.clone(), caption, credit });
+        let unread = one(&old.unread, &own.unread, &their.unread, &mut false);
+        merged.set_picture(PictureInfo { file: file.clone(), caption, credit, unread });
     }
     merged.pictures
 }

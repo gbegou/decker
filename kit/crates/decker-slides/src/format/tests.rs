@@ -111,7 +111,9 @@ fn the_title_block_and_settings_come_back() {
             file: "figures/wave.png".into(),
             caption: text("A *breaking* wave"),
             credit: Credit { author: "Ana".into(), license: "CC BY 4.0".into(), link: "https://example.org".into() },
+            ..PictureInfo::default()
         }],
+        ..Metadata::default()
     };
     presentation.settings = Settings {
         size: Size { width: 720.0, height: 540.0 },
@@ -195,6 +197,7 @@ fn body() -> TextBody {
 /// A picture with everything a picture can have on a slide.
 fn picture() -> Picture {
     Picture {
+        unread: None,
         source: "figures/wave.png".into(),
         caption: text("A wave"),
         label: None,

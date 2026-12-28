@@ -55,6 +55,7 @@
 
 mod received;
 mod share;
+mod since;
 #[cfg(test)]
 mod tests_hostile;
 mod trouble;
@@ -63,6 +64,7 @@ mod versions;
 
 pub use received::{ReceivedVersion, TheirFile};
 pub use share::{Access, Incoming};
+pub use since::Step;
 pub use trouble::Doing;
 pub use trusted::{agree, is_web};
 pub use versions::{kept_elsewhere, HistoryError, Signer, Version, VersionId, Versions};

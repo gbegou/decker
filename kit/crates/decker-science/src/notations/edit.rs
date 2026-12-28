@@ -72,7 +72,7 @@ impl NotationSet {
     }
 
     /// Adds `entry`, or replaces the one named `old` with it, in place; a changed name is
-    /// changed where the others refer to it.
+    /// changed where the others refer to it. The fields decker does not know stay, unless `entry` has some.
     ///
     /// ```
     /// use decker_science::notations::{Entry, Notation, NotationSet, Rendered, Translated};
@@ -92,7 +92,13 @@ impl NotationSet {
     /// [`NotationError::NoEntry`] when nothing is named `old`; [`NotationError::Invalid`]
     /// when the set would have problems (a name taken, a reference to nothing…). The set
     /// is then unchanged.
-    pub fn put(&mut self, old: Option<&str>, entry: Entry) -> Result<(), NotationError> {
+    pub fn put(&mut self, old: Option<&str>, mut entry: Entry) -> Result<(), NotationError> {
+        // Who gives the entry may not have seen what decker does not know of it.
+        if let Some(was) = old.and_then(|old| self.entry(old)) {
+            if entry.unread().is_empty() {
+                *entry.unread_mut() = was.unread().clone();
+            }
+        }
         self.edited(|set| {
             if let Some(old) = old {
                 if set.item(old).is_none() {
@@ -168,7 +174,10 @@ impl NotationSet {
             if old != Some(key.as_str()) && set.groups.iter().any(|g| g.key == key) {
                 return Err(NotationError::GroupExists(key));
             }
-            let group = Group { key, title: group.title };
+            let mut group = Group { key, ..group };
+            if let Some(was) = set.groups.iter().find(|one| old == Some(&one.key) && group.unread.is_empty()) {
+                group.unread = was.unread.clone();
+            }
             match old {
                 Some(old) => set.replace_group(old, group)?,
                 None => set.groups.push(group),

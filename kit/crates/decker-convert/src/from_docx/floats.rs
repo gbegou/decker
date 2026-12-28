@@ -190,7 +190,7 @@ impl Importer<'_> {
         }
         // decker's export describes a picture without words of its own by its file.
         let alt = if drawing.description == drawing.name { String::new() } else { drawing.description.clone() };
-        let picture = Picture { source, caption: Text::new(), label: None, alt, crop, credit: CreditPlace::Hidden };
+        let picture = Picture { source, alt, crop, ..Picture::default() };
         Some((picture, natural.0 * (1.0 - left - right)))
     }
 

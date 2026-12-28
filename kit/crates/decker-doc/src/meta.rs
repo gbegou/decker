@@ -6,6 +6,7 @@
 //! review, so whoever prints asks them rather than reading `authors`. (The Word and LaTeX exports
 //! read a copy of the document with the authors already taken out: `decker-convert/src/anonymous`.)
 
+use decker_layout::unread::Unread;
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -54,6 +55,10 @@ pub struct Metadata {
     /// What is known of the pictures, by file: captions and credits (see [`PictureInfo`]).
     #[serde(default)]
     pub pictures: Vec<PictureInfo>,
+    /// The fields decker does not know: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 impl Metadata {
@@ -86,4 +91,8 @@ pub struct Author {
     pub orcid: String,
     /// Whether this is the author to write to.
     pub corresponding: bool,
+    /// The fields decker does not know: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }

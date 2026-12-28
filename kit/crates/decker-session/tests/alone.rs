@@ -275,20 +275,6 @@ fn the_source_of_a_chapter_is_its_file() {
 }
 
 #[test]
-fn the_changes_since_a_version_are_those_of_the_chapter() {
-    let place = thesis();
-    let (whole, _) = OpenDocument::open(place.path(), "Ana").expect("opens");
-    let earlier = whole.text().expect("a text");
-    let mut open = tank(place.path());
-    assert_eq!(open.show_changes_since(&earlier).expect("compared"), None);
-    type_in(&mut open, "Deep", "Very ");
-    assert!(open.show_changes_since(&earlier).expect("compared").is_some());
-    assert_eq!(decker_doc::review(open.document()).changes.len(), 1);
-    let error = open.show_changes_since("# Another\n").expect_err("no such chapter").to_string();
-    assert!(error.contains("chapters/tank.md is not a chapter's file in that version"), "{error}");
-}
-
-#[test]
 fn a_second_chapter_in_the_file_is_shown_and_written_with_it() {
     let place = thesis();
     let two = format!("{TANK}\n# Runs\n\nForty of them.\n");

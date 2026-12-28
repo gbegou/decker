@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
+import { menu } from "./steps.mjs";
 
 let rig;
 before(async () => (rig = await start()));
@@ -40,6 +41,14 @@ test("a choice between ours and theirs is made in the review panel, and can be t
   const said = await entry.innerText();
   assert.match(said, /You and Ben both changed this/);
   assert.match(said, /Yours[^]*2002[^]*From Ben[^]*2003/);
+  // Each side is read as it prints: the reference, then the field that differs.
+  assert.match(said, /Waves\. \(2002\)\.[^]*Year 2002[^]*Year 2003/);
+  assert.doesNotMatch(said, /[@{}]/);
+  await entry.getByRole("button", { name: "Source" }).click();
+  assert.match(await entry.innerText(), /@\w+\{doe[^]*@\w+\{doe/);
+  await entry.getByRole("button", { name: "Source" }).click();
+  const title = page.getByRole("article", { name: "Title block: Title" });
+  assert.match(await title.innerText(), /From Ben\s+Tides of the bay/);
   // Two titles cannot both be kept, nor a file that he deleted.
   assert.equal(await page.getByRole("button", { name: "Keep both" }).count(), 1);
   assert.match(await page.getByRole("article", { name: "File data.csv" }).innerText(), /From Ben: Deleted/);
@@ -72,5 +81,31 @@ test("a choice between ours and theirs is made in the review panel, and can be t
     await until(async () => (await cards.count()) === left, `${left} to wait again`);
   }
   assert.equal(await entries(), OURS);
+  await page.close();
+});
+
+/** Whether a button can be clicked where it is, without a scroll. */
+const inSight = (button) => button.evaluate((element) => {
+  const box = element.getBoundingClientRect();
+  const found = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return element.contains(found);
+});
+
+test("the buttons of a choice are in sight in a small window with three panels open", async () => {
+  const NOTATION = "[notations.depth]\nsymbol = \"h\"\ndescription = \"Depth\"\n";
+  const text = `+++\n${waiting(1, "notation", "depth", NOTATION.replace("Depth", "Water depth").replace('"h"', '"H"'))}+++\n\nThe depth $depth$.\n`;
+  const { page } = await rig.open(text, { "notations.toml": NOTATION });
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await menu(page, "View", "toggleDocument");
+  if ((await page.locator("[data-pane=inspector]").count()) === 0) await menu(page, "View", "toggleInspector");
+  await until(async () => (await page.locator(".side-panels > .side-panel").count()) === 3, "three panels");
+  const card = page.getByRole("article", { name: "Notation depth" });
+  // Both symbols are drawn, and what differs is said in words.
+  await until(async () => (await card.locator("[data-symbol]").count()) === 2, "the two symbols");
+  assert.match(await card.innerText(), /Yours\s+Meaning Depth\s+From Ben\s+Meaning Water depth/);
+  if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "differences-small.png") });
+  for (const name of ["Keep mine", "Take theirs", "Keep both"]) {
+    assert.ok(await inSight(card.getByRole("button", { name })), `${name} is in sight`);
+  }
   await page.close();
 });

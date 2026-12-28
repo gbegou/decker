@@ -185,7 +185,7 @@ pub struct ResolvedNotes {
     pub numeral: Numeral,
 }
 
-/// The fields a running head may hold, as they are written and what they stand for.
+/// The fields a running head may hold, as they are written ([`crate::Running::FIELDS`]) and what they stand for.
 const FIELDS: [(&str, HeadPiece); 5] = [
     ("{title}", HeadPiece::Title),
     ("{authors}", HeadPiece::Authors),

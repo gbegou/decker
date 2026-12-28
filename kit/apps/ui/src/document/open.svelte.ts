@@ -14,7 +14,8 @@ import { nameOf } from "../settings/settings";
 import { say } from "../words/words";
 import { figureOf } from "./figures";
 import type { Access } from "../wire/Access";
-import type { VersionId } from "../wire/VersionId";
+import type { Call } from "../wire/Call";
+import type { Version } from "../wire/Version";
 import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
 import type { ChaptersKept } from "../wire/ChaptersKept";
@@ -39,6 +40,8 @@ import { DocumentCalls } from "./calls";
 import { LabelMarks } from "./labelMarks.svelte";
 import { mergePages, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
+import type { ShownComparison } from "./comparison";
+import { signed } from "./versions";
 import { FoundMarks } from "./found.svelte";
 import { DocumentSpell } from "./spell.svelte";
 
@@ -175,6 +178,16 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
+   * The name to propose for a copy of a shared document: that of the document. `null` when the
+   * place asks who is there.
+   */
+  static async sharedName(backend: Backend, place: string, key: Access): Promise<string | null> {
+    const reply = await backend.call({ type: "SharedName", value: { place, key } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "SharedName" ? reply.value : null;
+  }
+
+  /**
    * Makes a folder a copy of a shared document, with its history: how a co-author
    * starts. Gives "NeedsKey" when the shared place asks who is there; throws
    * `CallFailed` with the reason when the copy cannot be made.
@@ -301,13 +314,24 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
-   * Shows what changed since a version, as tracked changes in the document. One undo
-   * takes the marks away.
+   * What changed since a version, and the pages that show it, to be closed when they were read. `null` when nothing
+   * changed. The document stays as it is. Throws `CallFailed` with the reason when the version cannot be read.
    */
-  async compareWith(version: VersionId): Promise<void> {
-    this.refused = null;
-    const reply = await this.backend.call({ type: "CompareVersion", value: { session: this.session, version } });
-    if (reply.type === "Failed") throw new CallFailed(reply.value);
+  async compareWith(version: Version): Promise<ShownComparison | null> {
+    this.flush();
+    // The comparison goes aside of the other calls, as it is long. One of them is waited for, so that what was
+    // typed is in it.
+    await this.versions.list();
+    const call: Call = { type: "CompareVersion", value: { session: this.session, version: version.id } };
+    return openSession(this.backend, call, (reply, early) => {
+      if (reply.type !== "Compared") throw new CallFailed(reply.type === "Failed" ? reply.value : "no comparison");
+      const { session, ...found } = reply.value;
+      if (session === null) return null;
+      const pages = new OpenDocument(this.backend, session, this.path);
+      pages.hear(early);
+      pages.look(0, 2);
+      return { ...found, since: [version.note, signed(version)].filter((part) => part !== "").join(", "), pages };
+    });
   }
 
   /** Has the pages typeset again: a drawing of the document was saved. */

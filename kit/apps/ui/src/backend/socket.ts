@@ -145,8 +145,9 @@ export class SocketBackend implements Backend {
     return { text: await navigator.clipboard.readText().catch(() => ""), html: "", picture: null };
   }
 
-  async chooseNewDocument(): Promise<string | null> {
-    const path = askPath(fileFilter(this.kind.words, this.kind.extension).name, this.kind.proposed);
+  async chooseNewDocument(name?: string): Promise<string | null> {
+    const proposed = name ? `${name}.${this.kind.extension}` : this.kind.proposed;
+    const path = askPath(fileFilter(this.kind.words, this.kind.extension).name, proposed);
     return path ? withExtension(path, this.kind.extension) : null;
   }
 

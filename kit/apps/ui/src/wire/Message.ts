@@ -16,4 +16,8 @@ author: string,
  * When, as an ISO 8601 date and time in UTC (`2026-12-07T14:30:00Z`); empty when not
  * known.
  */
-date: string, };
+date: string, 
+/**
+ * The fields decker does not know: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

@@ -135,6 +135,7 @@ fn picture() -> impl Strategy<Value = PictureBox> {
     (one_of(&["wave.png", "my fig (1).pdf", ""]), text(), mask, crop, any::<bool>()).prop_map(
         |(source, caption, mask, crop, flip)| PictureBox {
             picture: Picture {
+                unread: None,
                 source,
                 caption,
                 label: None,

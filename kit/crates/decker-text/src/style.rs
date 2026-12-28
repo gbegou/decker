@@ -105,6 +105,11 @@ pub struct CharStyle {
     ///
     /// Like a link it is not a style: clearing the formatting keeps it.
     pub language: Option<String>,
+    /// The attributes decker does not know, as they are written: `.pts` for `[2 points]{.pts}`. They change nothing on
+    /// the pages. They are kept, for the program or the newer decker that wrote them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unread: Option<String>,
 }
 
 impl CharStyle {

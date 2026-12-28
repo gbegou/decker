@@ -119,12 +119,6 @@ pub enum FolderError {
         /// Why it was not read.
         fault: ChapterFault,
     },
-    /// The changes of a chapter were asked since a version that has no file for it.
-    #[error("Could not compare: {path} is not a chapter's file in that version.")]
-    NotInVersion {
-        /// The file of the chapter.
-        path: String,
-    },
     /// The file is there but is not a document decker can read.
     #[error("{path}: {source}")]
     Format {

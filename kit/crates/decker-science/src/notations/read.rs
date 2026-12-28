@@ -11,7 +11,7 @@ use std::path::Path;
 // `Value` is any TOML value: a string, a number, an array, a table…
 use toml::{Table, Value};
 
-use super::model::{Acronym, Group, Notation, NotationSet, Rendered, Style, Translated};
+use super::model::{Acronym, Group, Notation, NotationSet, Rendered, Style, Translated, Unread};
 use super::problems::{Place, Problem};
 use super::{NotationError, NOTATIONS_FILE};
 
@@ -30,6 +30,12 @@ fn text_of(table: &Table, key: &str) -> String {
 fn tags_of(table: &Table) -> Vec<String> {
     let Some(tags) = table.get("tags").and_then(Value::as_array) else { return vec![] };
     tags.iter().filter_map(|tag| tag.as_str().map(str::to_string)).collect()
+}
+
+/// The fields of a table that decker does not know, as they are written.
+fn unread(table: &Table, known: &[&str]) -> Unread {
+    let others = table.iter().filter(|(key, _)| !known.contains(&key.as_str()));
+    others.map(|(key, value)| (key.clone(), value.to_string())).collect()
 }
 
 /// The languages of the file: English when the file does not say.
@@ -153,7 +159,8 @@ impl Reader {
             };
             let template = self.rendered_at(&place, "template", table);
             let description = self.translated(&place, "description", table.get("description"));
-            styles.push(Style { name, template, description });
+            let unread = unread(table, &["template", "description"]);
+            styles.push(Style { name, template, description, unread });
         }
     }
 
@@ -162,7 +169,8 @@ impl Reader {
     /// belongs to, empty at the top.
     fn groups(&mut self, table: &Table, parent: &str, groups: &mut Vec<Group>) {
         for (name, value) in table {
-            if name == "title" {
+            // A value that is no table is a field of the group, known or not.
+            if name == "title" || (!parent.is_empty() && !value.is_table()) {
                 continue;
             }
             let key = if parent.is_empty() { name.clone() } else { format!("{parent}.{name}") };
@@ -172,7 +180,9 @@ impl Reader {
                 continue;
             };
             let title = self.translated(&place, "title", inner.get("title"));
-            groups.push(Group { key: key.clone(), title });
+            let mut unread = unread(inner, &["title"]);
+            unread.retain(|name, _| !inner.get(name).is_some_and(Value::is_table));
+            groups.push(Group { key: key.clone(), title, unread });
             self.groups(inner, &key, groups);
         }
     }
@@ -203,6 +213,10 @@ impl Reader {
                 symbol,
                 description: self.translated(&place, "description", table.get("description")),
                 units: self.translated(&place, "units", table.get("units")),
+                unread: unread(
+                    table,
+                    &["group", "style", "arguments", "sort", "tags", "symbol", "description", "units"],
+                ),
                 name,
             });
         }
@@ -225,6 +239,7 @@ impl Reader {
                 long: self.translated(&place, "long", table.get("long")),
                 description: self.translated(&place, "description", table.get("description")),
                 abbreviation,
+                unread: unread(table, &["group", "sort", "tags", "short", "long", "description"]),
                 name,
             });
         }
@@ -346,7 +361,8 @@ impl NotationSet {
         let languages = languages.unwrap_or_else(|| read_languages(&top, &mut problems));
         let default = languages.first().cloned().unwrap_or_else(|| "en".into());
         let mut reader = Reader { default, problems };
-        let mut set = NotationSet { languages, styles: vec![], groups: vec![], notations: vec![], acronyms: vec![] };
+        let known = ["version", "languages", "styles", "groups", "notations", "acronyms", "abbreviations"];
+        let mut set = NotationSet { languages, unread: unread(&top, &known), ..NotationSet::default() };
         reader.styles(&top, &mut set.styles);
         let groups = reader.table(&top, "groups");
         reader.groups(&groups, "", &mut set.groups);

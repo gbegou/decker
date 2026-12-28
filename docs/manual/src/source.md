@@ -267,6 +267,18 @@ such as a data sample, so that decker doesn't check its spelling.
 decker prints the Typst part on the pages. The LaTeX part takes its place when you export to LaTeX. Leave no
 empty line between the two, or decker reads them as two separate blocks. You can leave the LaTeX part out.
 
+## Names decker doesn't know
+
+You can add names of your own, for a script to read later:
+
+```markdown
+[2 points]{.pts}
+```
+
+decker keeps them when it saves, and when you receive a co-author's changes. They don't change the pages, so
+**View, Problems** lists each name once, in case it's a typo. The same goes for fields in the title block, in
+`[layout]` and in `notations.toml`.
+
 ## The notations file
 
 `notations.toml` holds your [notations and acronyms](write/notations.md). You can edit it by hand too:

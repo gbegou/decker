@@ -13,6 +13,7 @@
 
 use std::collections::BTreeSet;
 
+use decker_layout::unread::{self, Unread};
 use decker_text::markdown::{self, Names};
 use decker_text::{CharStyle, Text};
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,10 @@ pub struct PictureInfo {
     pub caption: Text,
     /// Whose it is.
     pub credit: Credit,
+    /// The fields decker does not know: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 /// Whose a picture is.
@@ -48,7 +53,7 @@ pub struct Credit {
 impl PictureInfo {
     /// Whether it says nothing: such an entry is not kept.
     pub fn is_empty(&self) -> bool {
-        self.caption.is_empty() && self.credit.is_empty()
+        self.caption.is_empty() && self.credit.is_empty() && self.unread.is_empty()
     }
 }
 
@@ -269,8 +274,8 @@ impl Document {
 
 /// What is known of a picture as the file of a document or a presentation says it: one table
 /// `[[pictures]]`, flat, with nothing written for what is empty.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
 pub struct PictureEntry {
     /// The file, as figures and slides name it.
     pub file: String,
@@ -286,6 +291,10 @@ pub struct PictureEntry {
     /// The address of the picture or of its license.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub link: String,
+    /// The fields decker does not know.
+    #[serde(flatten)]
+    #[schemars(skip)]
+    pub unread: toml::Table,
 }
 
 impl PictureEntry {
@@ -295,6 +304,7 @@ impl PictureEntry {
             file: self.file,
             caption: markdown::read(self.caption.trim(), names),
             credit: Credit { author: self.credit, license: self.license, link: self.link },
+            unread: unread::kept(&self.unread),
         }
     }
 }
@@ -307,6 +317,7 @@ impl From<&PictureInfo> for PictureEntry {
             credit: info.credit.author.clone(),
             license: info.credit.license.clone(),
             link: info.credit.link.clone(),
+            unread: unread::table(&info.unread),
         }
     }
 }

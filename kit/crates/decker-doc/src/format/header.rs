@@ -33,7 +33,7 @@
 //! The layout is written as what differs from its base (see
 //! [`decker_layout::Layout::to_table`]), and not at all when it is the usual one.
 
-use decker_layout::{Layout, Refused};
+use decker_layout::{unread, Layout, Refused};
 use decker_text::markdown::{self, Names};
 use serde::{Deserialize, Serialize};
 
@@ -60,10 +60,10 @@ fn is_default<T: Default + PartialEq>(value: &T) -> bool {
 
 /// The header as written.
 ///
-/// `default` lets every field be absent from the file; `deny_unknown_fields` refuses a
-/// misspelled name rather than dropping it silently.
+/// `default` lets every field be absent from the file. One decker does not know, which may be a slip or come from a newer
+/// decker, is kept in `unread`, and told in the Problems panel.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub(super) struct Header {
     /// The title, as Markdown.
     #[serde(skip_serializing_if = "is_default")]
@@ -117,11 +117,15 @@ pub(super) struct Header {
     /// What a co-author changed otherwise than we did, and waits for a choice.
     #[serde(skip_serializing_if = "is_default")]
     differences: Vec<Difference>,
+    /// The fields decker does not know. `flatten` tells `serde` that they stand among the others: what has no field
+    /// above goes here.
+    #[serde(flatten)]
+    unread: toml::Table,
 }
 
 /// An author as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 struct AuthorEntry {
     /// The name to print; the only field that is always written.
     name: String,
@@ -137,11 +141,15 @@ struct AuthorEntry {
     /// Whether this is the author to write to.
     #[serde(skip_serializing_if = "is_default")]
     corresponding: bool,
+    /// The fields decker does not know. `flatten` tells `serde` that they stand among the others: what has no field
+    /// above goes here.
+    #[serde(flatten)]
+    unread: toml::Table,
 }
 
 /// A comment as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 struct CommentEntry {
     /// Its id, which the text refers to.
     id: u64,
@@ -159,11 +167,15 @@ struct CommentEntry {
     /// The answers to it, the oldest first.
     #[serde(skip_serializing_if = "is_default")]
     replies: Vec<ReplyEntry>,
+    /// The fields decker does not know. `flatten` tells `serde` that they stand among the others: what has no field
+    /// above goes here.
+    #[serde(flatten)]
+    unread: toml::Table,
 }
 
 /// A reply as written.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 struct ReplyEntry {
     /// What it says.
     text: String,
@@ -173,6 +185,10 @@ struct ReplyEntry {
     /// When.
     #[serde(skip_serializing_if = "is_default")]
     date: String,
+    /// The fields decker does not know. `flatten` tells `serde` that they stand among the others: what has no field
+    /// above goes here.
+    #[serde(flatten)]
+    unread: toml::Table,
 }
 
 /// The header of the file of a chapter. The title block and the layout have one place, the
@@ -261,6 +277,7 @@ pub(super) fn title_block(meta: &Metadata) -> Header {
         authors: meta.authors.iter().map(author_entry).collect(),
         file: (&meta.file).into(),
         pictures: meta.pictures.iter().map(PictureEntry::from).collect(),
+        unread: unread::table(&meta.unread),
         ..Header::default()
     }
 }
@@ -273,13 +290,18 @@ fn author_entry(author: &Author) -> AuthorEntry {
         email: author.email.clone(),
         orcid: author.orcid.clone(),
         corresponding: author.corresponding,
+        unread: unread::table(&author.unread),
     }
 }
 
 /// A comment as it is written.
 fn comment_entry(comment: &Comment) -> CommentEntry {
-    let reply =
-        |note: &Message| ReplyEntry { text: note.text.clone(), author: note.author.clone(), date: note.date.clone() };
+    let reply = |note: &Message| ReplyEntry {
+        text: note.text.clone(),
+        author: note.author.clone(),
+        date: note.date.clone(),
+        unread: unread::table(&note.unread),
+    };
     CommentEntry {
         id: comment.id.0,
         text: comment.note.text.clone(),
@@ -287,6 +309,7 @@ fn comment_entry(comment: &Comment) -> CommentEntry {
         date: comment.note.date.clone(),
         resolved: comment.resolved,
         replies: comment.replies.iter().map(reply).collect(),
+        unread: unread::table(&comment.note.unread),
     }
 }
 
@@ -324,6 +347,7 @@ pub(super) fn metadata(header: Header, names: &Names) -> Metadata {
         email: entry.email,
         orcid: entry.orcid,
         corresponding: entry.corresponding,
+        unread: unread::kept(&entry.unread),
     };
     Metadata {
         title: markdown::read(header.title.trim(), names),
@@ -339,15 +363,17 @@ pub(super) fn metadata(header: Header, names: &Names) -> Metadata {
         hide_authors: header.hide_authors,
         file: header.file.into(),
         pictures: header.pictures.into_iter().map(|entry| entry.read(names)).collect(),
+        unread: unread::kept(&header.unread),
     }
 }
 
 /// A comment from what is written.
 fn comment(entry: CommentEntry) -> Comment {
-    let reply = |entry: ReplyEntry| Message { text: entry.text, author: entry.author, date: entry.date };
+    let message = |text, author, date, unread| Message { text, author, date, unread: unread::kept(&unread) };
+    let reply = |entry: ReplyEntry| message(entry.text, entry.author, entry.date, entry.unread);
     Comment {
         id: CommentId(entry.id),
-        note: Message { text: entry.text, author: entry.author, date: entry.date },
+        note: message(entry.text, entry.author, entry.date, entry.unread),
         replies: entry.replies.into_iter().map(reply).collect(),
         resolved: entry.resolved,
     }

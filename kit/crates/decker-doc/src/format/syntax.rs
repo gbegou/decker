@@ -62,12 +62,18 @@ pub(super) fn write_common(block: &BlockAttrs, attrs: &mut Attrs) {
             attrs.pair("date", &revision.date);
         }
     }
+    if let Some(unread) = &block.unread {
+        attrs.add(unread);
+    }
 }
 
 /// Reads from attributes what any block may carry, into the attributes of a block. What
 /// the block already has stays unless the attributes say otherwise, so that a block inside
 /// a wrapper keeps its own.
-pub(super) fn read_common(attrs: &Attrs, block: &mut BlockAttrs) {
+///
+/// `own` are the other classes and names this kind of block reads: what is in neither is kept as it is written.
+pub(super) fn read_common(attrs: &Attrs, own: &[&str], block: &mut BlockAttrs) {
+    read_unread(attrs, own, block);
     if attrs.id.is_some() {
         block.label = attrs.id.clone();
     }
@@ -89,6 +95,22 @@ pub(super) fn read_common(attrs: &Attrs, block: &mut BlockAttrs) {
     }
 }
 
+/// Keeps the attributes that nothing here reads.
+pub(super) fn read_unread(attrs: &Attrs, own: &[&str], block: &mut BlockAttrs) {
+    let known = [own, &COMMON_CLASSES, &COMMON_NAMES].concat();
+    let mut attrs = attrs.clone();
+    // A class with a brace in it is a slip, and could not be written back.
+    attrs.classes.retain(|class| !class.contains(['{', '}']));
+    if let Some(others) = attrs.others(&known) {
+        let mut all = Attrs::parse(block.unread.as_deref().unwrap_or_default());
+        all.add(&others);
+        block.unread = Some(all.inside());
+    }
+}
+
+/// The names [`write_common`] writes.
+const COMMON_NAMES: [&str; 3] = ["lang", "author", "date"];
+
 /// The classes [`write_common`] writes: a `:::` block with only these is a wrapper that
 /// gives attributes to the block inside it.
 pub(super) const COMMON_CLASSES: [&str; 4] = ["landscape", "wide", "insertion", "deletion"];
@@ -96,7 +118,8 @@ pub(super) const COMMON_CLASSES: [&str; 4] = ["landscape", "wide", "insertion", 
 /// Whether a block has none of the common attributes (whether it continues the block
 /// before is not one of them: it is written by where the block stands).
 pub(super) fn is_plain(block: &BlockAttrs) -> bool {
-    block.label.is_none() && !block.landscape && !block.wide && block.revision.is_none() && block.language.is_none()
+    // Compared whole, so that a field added to `BlockAttrs` is not forgotten here.
+    *block == BlockAttrs { continues: block.continues, ..BlockAttrs::default() }
 }
 
 /// Puts spaces before each line that is not empty.
@@ -176,8 +199,19 @@ mod tests {
         write_common(&block, &mut attrs);
         assert_eq!(attrs.write(), r#"{#tab:runs .landscape .deletion author="Ana"}"#);
         let mut read = BlockAttrs::default();
-        read_common(&attrs, &mut read);
+        read_common(&attrs, &[], &mut read);
         assert_eq!(read, block);
+    }
+
+    #[test]
+    fn what_is_not_known_is_kept_with_what_is() {
+        let mut read = BlockAttrs::default();
+        let attrs = Attrs::parse(r#"#tab:runs .wide .boxed .appendix lang="fr" level="3""#);
+        read_common(&attrs, &["appendix"], &mut read);
+        assert_eq!(read.unread.as_deref(), Some(r#".boxed level="3""#));
+        let mut written = Attrs::default();
+        write_common(&read, &mut written);
+        assert_eq!(written.write(), r#"{#tab:runs .wide .boxed lang="fr" level="3"}"#);
     }
 
     #[test]

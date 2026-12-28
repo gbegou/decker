@@ -52,6 +52,24 @@ def test_a_table_is_made_changed_and_formatted(doc: decker.Document):
     assert table.rows[2][1] == "0.8" and table.row_count == 4
 
 
+def test_everything_that_is_set_is_tracked_when_changes_are(doc: decker.Document):
+    table = doc.append_table([["Run", "Speed"], ["1", "0.5"]], header_rows=1, caption="The runs.")
+    equation = doc.append_equation("x = 1")
+    doc.track_changes = True
+    assert doc.track_changes
+    doc.paragraphs()[1].text = "The second run was slower."
+    table.cell(1, 1).text = "0.8 m/s"
+    table.caption = "Both runs."
+    equation.source = "x = 2"
+    # What is read is the text as it will be, without what is struck.
+    assert doc.paragraphs()[1].text == "The second run was slower."
+    assert (table.cell(1, 1).text, table.caption, equation.source) == ("0.8 m/s", "Both runs.", "x = 2")
+    source = doc.source
+    for struck in ("[faster]{.deletion", "[5]{.deletion", "[The]{.deletion", "$$ x = 1 $$"):
+        assert struck in source, source
+    assert source.count("{.insertion") == 4, source
+
+
 def test_a_dataframe_like_object_becomes_a_table(doc: decker.Document):
     class DataFrame:
         """Looks like a pandas DataFrame to the package, which does not import pandas."""

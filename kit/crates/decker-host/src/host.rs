@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use decker_container::{Area, OnlyWindow, Working};
+use decker_container::{Area, OnlyWindow, Scratch, Working};
 use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::{families_for_text, Engine, Files};
 
@@ -83,6 +83,8 @@ pub struct Host {
     /// The drawings that are open, by session, with the session of the document they belong
     /// to: saving a drawing saves the file of its document.
     pub(crate) drawings: Arc<Mutex<HashMap<SessionId, SessionId>>>,
+    /// The folders of the comparisons that are open (see `comparison.rs`).
+    pub(crate) comparisons: Arc<Mutex<HashMap<SessionId, Scratch>>>,
     /// Whether the area was swept of old working folders by this host already.
     pub(crate) swept: Arc<AtomicBool>,
     /// Whether this host only looks at files (decker Talk): it opens a private copy of a
@@ -113,6 +115,7 @@ impl Host {
             files: Arc::default(),
             held: Arc::default(),
             drawings: Arc::default(),
+            comparisons: Arc::default(),
             swept: Arc::new(AtomicBool::new(false)),
             viewing: false,
             talks: Arc::default(),
@@ -301,6 +304,7 @@ impl Host {
             Call::ShareWith { session, place } => self.share_with(session, place),
             Call::Send { session, key, signer } => self.send_versions(session, key, signer),
             Call::Receive { session, key, signer } => self.receive(session, &key, signer),
+            Call::SharedName { place, key } => crate::sharing::shared_name(&place, &key),
             Call::Join { place, path, key } => self.join(&place, &path, &key),
             Call::ChapterPath { path, chapter } => {
                 self.chapter_path(Path::new(&path), &chapter).map_or_else(Reply::Failed, Reply::Path)
@@ -312,12 +316,7 @@ impl Host {
             Call::OpenExported { path, show } => crate::address::exported_call(&path, show),
             Call::MergeWord { session, path, signer } => self.merge_word(session, path, signer),
             Call::Choose { session, difference, keep } => self.choose(session, difference, keep),
-            Call::CompareVersion { session, version } => {
-                match self.question(session, Box::new(move |open| versions::text_at(open.folder(), &version))) {
-                    Reply::Source(earlier) => self.send(session, Request::ShowChangesSince(earlier)),
-                    refused => refused,
-                }
-            }
+            Call::CompareVersion { session, version } => self.compare_version(session, &version),
             other => self.ask(other),
         }
     }
@@ -328,13 +327,21 @@ impl Host {
         // session's thread stops.
         let closed = self.sessions().remove(&session);
         self.alone.closed(session);
+        // Its folder goes after the thread that reads it.
+        let folder = crate::files::locked(&self.comparisons).remove(&session);
         match closed {
             Some(opened) => {
                 opened.session.close();
+                drop(folder);
                 Reply::Done
             }
             None => unknown(session),
         }
+    }
+
+    /// Adds a session that no file stands behind.
+    pub(crate) fn add(&self, id: SessionId, session: Session) {
+        self.sessions().insert(id, Opened { session, recovery: None, chapter: None });
     }
 
     /// The list of sessions, locked for the caller. A lock left by a thread that

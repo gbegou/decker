@@ -15,6 +15,7 @@ use decker_text::{
     Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Reference, ReferenceForm, Revision, Script, Text,
 };
 
+use super::held::reference_words;
 use super::{language_call, math, Changes, Writer, WrongFormula, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Origin, Value};
 
@@ -231,6 +232,15 @@ impl Writer<'_> {
         }
         if !self.labels.contains(&reference.label) {
             out.value(Call::new("decker.missing").arg(reference.label.as_str()));
+            return;
+        }
+        if let Some(target) = self.uncounted.get(&reference.label) {
+            let number = target.number.text.as_str();
+            out.text(&if reference.form == ReferenceForm::Page {
+                number.to_string()
+            } else {
+                reference_words(target, number, reference.form)
+            });
             return;
         }
         if let Some(words) = self.held_reference(&reference.label, reference.form) {

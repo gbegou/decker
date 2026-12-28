@@ -29,4 +29,8 @@ shared: string | null,
  * the document is shown to them first, and [`Call::ShareWith`](crate::Call::ShareWith) says that
  * they agree.
  */
-agreed: boolean, };
+agreed: boolean, 
+/**
+ * Whether that place has the document: until the first Send, nobody can join.
+ */
+sent: boolean, };

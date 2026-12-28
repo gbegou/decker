@@ -92,10 +92,10 @@ export interface Backend {
 
   /**
    * Asks the person where to make a new document or presentation: a file, proposed as
-   * `Untitled.dkw` (`.dks`), whose ending is added when the person typed none. `null` when
+   * `Untitled.dkw` (`.dks`), whose ending is added when the person typed none; or `name`, without an ending. `null` when
    * they change their mind.
    */
-  chooseNewDocument(): Promise<string | null>;
+  chooseNewDocument(name?: string): Promise<string | null>;
 
   /**
    * Asks the person where to make a copy as a folder ("Save as a folder…"): the name

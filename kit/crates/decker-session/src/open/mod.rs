@@ -45,6 +45,7 @@ mod assistant;
 mod bibliography;
 mod changes;
 mod chapters;
+mod comparison;
 mod found;
 mod input;
 mod label_marks;
@@ -66,6 +67,7 @@ mod stretch;
 pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError, OnClash};
 pub use changes::FoundChange;
+pub use comparison::with_both;
 pub use input::{CaptionPlace, Copied, Input, Key, Selection, Shown, TitlePart};
 pub use label_marks::LabelMark;
 pub use labels::LabelHints;
@@ -301,6 +303,11 @@ impl OpenDocument {
     /// Its pages, as last typeset.
     pub fn view(&self) -> &View {
         &self.view
+    }
+
+    /// The person who has it open: their name signs what they do.
+    pub fn author(&self) -> &str {
+        &self.author
     }
 
     /// Where it lives.

@@ -42,6 +42,13 @@ fn folder(text: &str) -> tempfile::TempDir {
     place
 }
 
+/// Compares the first document with one of its versions, and gives what came of it.
+fn compare(host: &Host, version: &Value) -> Value {
+    let compared = call(host, json!({"type": "CompareVersion", "value": {"session": 1, "version": version}}));
+    assert_eq!(compared["type"], "Compared", "{compared}");
+    compared["value"].clone()
+}
+
 #[test]
 fn a_window_opens_a_document_types_in_it_and_saves_all_in_json() {
     let place = folder("# Waves\n\nDeep water.\n");
@@ -134,7 +141,7 @@ fn versions_are_saved_compared_with_and_brought_back() {
     let none = call(&host, json!({"type": "Versions", "value": {"session": 1}}));
     assert_eq!(
         none["value"],
-        json!({"versions": [], "changed": true, "elsewhere": null, "shared": null, "agreed": false})
+        json!({"versions": [], "changed": true, "elsewhere": null, "shared": null, "agreed": false, "sent": false})
     );
 
     let save = |note: &str| json!({"type": "SaveVersion", "value": {"session": 1, "note": note, "signer": signer}});
@@ -152,19 +159,23 @@ fn versions_are_saved_compared_with_and_brought_back() {
     assert_eq!(second["value"]["versions"].as_array().map(Vec::len), Some(2));
     let old = second["value"]["versions"][1]["id"].clone();
 
-    // Comparing with the first version marks the word that was added.
-    let compare = json!({"type": "CompareVersion", "value": {"session": 1, "version": old}});
-    assert_eq!(call(&host, compare), json!({"type": "Done"}));
-    let review = call(&host, json!({"type": "Review", "value": {"session": 1}}));
+    // Comparing with the first version marks the word that was added, in another session: the document stays as it is.
+    let compared = compare(&host, &old);
+    let (pages, name) = (&compared["session"], &compared["moved"]);
+    assert_eq!(name, &json!([]));
+    let review = call(&host, json!({"type": "Review", "value": {"session": pages}}));
     assert_eq!(review["value"]["changes"].as_array().map(Vec::len), Some(1));
+    assert_eq!(source(&host), "Deep cold water.\n");
+    assert_eq!(call(&host, json!({"type": "Close", "value": {"session": pages}})), json!({"type": "Done"}));
+    // Nothing changed since the last one: there are no pages to show.
+    assert_eq!(compare(&host, &second["value"]["versions"][0]["id"])["session"], json!(null));
 
-    // Going back keeps the document as it is (with its marks) as a version, and makes
-    // the old one the newest.
+    // Going back makes the old one the newest version.
     let restore = json!({"type": "RestoreVersion", "value": {"session": 1, "version": old, "signer": signer}});
     let back = call(&host, restore);
     let notes: Vec<_> =
         back["value"]["versions"].as_array().expect("a list").iter().map(|v| v["note"].clone()).collect();
-    assert_eq!(notes.len(), 4, "{notes:?}");
+    assert_eq!(notes.len(), 3, "{notes:?}");
     assert!(notes[0].as_str().is_some_and(|note| note.starts_with("Restored the version of")), "{notes:?}");
     assert!(notes[0].as_str().is_some_and(|note| note.ends_with(": First draft")), "{notes:?}");
     assert_eq!(source(&host), "Deep water.\n");
@@ -210,7 +221,7 @@ fn two_people_revise_one_document_and_their_work_is_merged() {
     };
     assert_eq!(
         receive(1, "Ana")["value"],
-        json!({"from": "Ben", "conflicts": 0, "conflict_files": [], "same_sentence": 0, "moved": [], "differences": 0, "told_apart": []})
+        json!({"from": "Ben", "to_review": 1, "conflicts": 0, "conflict_files": [], "same_sentence": 0, "moved": [], "differences": 0, "told_apart": []})
     );
 
     // Ben's change is a tracked change under his name; Ana accepts it and sends.
@@ -228,6 +239,11 @@ fn two_people_revise_one_document_and_their_work_is_merged() {
     assert_eq!(receive(2, "Ben")["value"]["from"], "Ana");
     call(&host, json!({"type": "Run", "value": {"session": 2, "command": accept, "before": null}}));
     assert_eq!(source(2), both);
+
+    // Ben accepted all and sends: Ana receives a version of his with nothing left to accept.
+    assert_eq!(send(2, "Ben")["type"], "Versions");
+    let received = &receive(1, "Ana")["value"];
+    assert_eq!((&received["from"], &received["to_review"]), (&json!("Ben"), &json!(0)));
 }
 
 #[test]

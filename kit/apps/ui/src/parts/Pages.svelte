@@ -378,6 +378,11 @@
     focus();
   }
 
+  /** Shows the place the selection is at, and leaves the keyboard where it is: the pages may only be looked at. */
+  export function show(): void {
+    keepCaretInView(true);
+  }
+
   // A document just shown is ready to be typed in: the caret at its start, the keyboard in it.
   // Without this nothing is selected and no field has the keyboard until the first click, and
   // what a person types is lost without a word.

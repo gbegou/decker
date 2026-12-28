@@ -199,7 +199,14 @@ impl Importer<'_> {
             let ranks = named(&facts, "affiliations").map(items).unwrap_or_default();
             let affiliations = ranks.into_iter().filter_map(|rank| count(Some(rank))?.checked_sub(1)).collect();
             let corresponding = is_true(named(&facts, "corresponding"));
-            Author { name: text("name"), email: text("email"), orcid: text("orcid"), affiliations, corresponding }
+            Author {
+                name: text("name"),
+                email: text("email"),
+                orcid: text("orcid"),
+                affiliations,
+                corresponding,
+                ..Author::default()
+            }
         });
         self.document.meta.authors = authors.collect();
     }
@@ -251,6 +258,7 @@ impl Importer<'_> {
                 caption,
                 crop: named(&facts, "crop").map(crop),
                 credit: if credit.is_some() { CreditPlace::Under } else { CreditPlace::Hidden },
+                unread: None,
             });
         }
         let width = named(args, "width").and_then(share);

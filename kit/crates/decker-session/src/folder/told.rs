@@ -81,7 +81,12 @@ pub(super) fn picture_says(file: &str, bytes: &[u8]) -> Option<PictureInfo> {
     let camera = description.is_ascii() && !description.contains(|c: char| c.is_ascii_lowercase());
     let caption = if camera { Text::new() } else { Text::plain(&description) };
     let link = if link.starts_with("http") { link } else { String::new() };
-    let info = PictureInfo { file: file.to_string(), caption, credit: Credit { author, license, link } };
+    let info = PictureInfo {
+        file: file.to_string(),
+        caption,
+        credit: Credit { author, license, link },
+        ..PictureInfo::default()
+    };
     (!info.caption.is_empty() || !info.credit.is_empty()).then_some(info)
 }
 

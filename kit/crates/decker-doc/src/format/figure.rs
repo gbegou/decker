@@ -70,6 +70,9 @@ fn picture_attrs(picture: &Picture, attrs: &mut Attrs) {
     if picture.credit != CreditPlace::Hidden {
         attrs.pair("credit", picture.credit.word());
     }
+    if let Some(unread) = &picture.unread {
+        attrs.add(unread);
+    }
     if let Some(crop) = &picture.crop {
         attrs.pair("trim", &format!("{} {} {} {}", crop.left, crop.bottom, crop.right, crop.top));
     }
@@ -148,7 +151,20 @@ fn picture_of(parsed: &PictureLine, panel: bool) -> Picture {
         alt: attrs.get("alt").or(attrs.get("fig-alt")).unwrap_or_default().to_string(),
         crop: attrs.get("trim").and_then(read_crop),
         credit: CreditPlace::of_word(attrs.get("credit").unwrap_or_default()),
+        unread: if panel { attrs.others(&names(attrs, false)) } else { None },
     }
+}
+
+/// The names decker knows among the attributes of a picture, and of the figure when `figure` says so. One whose value
+/// cannot be read, such as a width in centimeters, is not among them: it is kept as it is written.
+fn names(attrs: &Attrs, figure: bool) -> Vec<&'static str> {
+    let is_read = |name: &str| match name {
+        "width" => attrs.get(name).is_none_or(|value| figure && read_percent(value).is_some()),
+        "trim" => attrs.get(name).is_none_or(|value| read_crop(value).is_some()),
+        "credit" => attrs.get(name).is_none_or(|word| CreditPlace::of_word(word).word() == word),
+        _ => true,
+    };
+    ["alt", "fig-alt", "width", "trim", "credit"].into_iter().filter(|name| is_read(name)).collect()
 }
 
 /// Reads `left bottom right top`.
@@ -165,7 +181,7 @@ fn read_crop(text: &str) -> Option<Crop> {
 pub(super) fn read_line(reader: &Reader, line: &str) -> Option<Draft> {
     let parsed = parse_line(line)?;
     let mut block = BlockAttrs::default();
-    read_common(&parsed.attrs, &mut block);
+    read_common(&parsed.attrs, &names(&parsed.attrs, true), &mut block);
     let figure = Figure {
         pictures: vec![picture_of(&parsed, false)],
         caption: reader.text(parsed.caption),
@@ -178,7 +194,8 @@ pub(super) fn read_line(reader: &Reader, line: &str) -> Option<Draft> {
 /// the whole in what is left.
 pub(super) fn read_panels(reader: &Reader, attrs: &Attrs, inside: &[&str]) -> Draft {
     let mut block = BlockAttrs::default();
-    read_common(attrs, &mut block);
+    let width = attrs.get("width").is_none_or(|width| read_percent(width).is_some());
+    read_common(attrs, if width { &[PANELS, "width"] } else { &[PANELS] }, &mut block);
     let mut figure = Figure { width: attrs.get("width").and_then(read_percent), ..Figure::default() };
     let mut caption = Vec::new();
     for line in inside.iter().filter(|line| !line.trim().is_empty()) {

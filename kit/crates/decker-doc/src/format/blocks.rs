@@ -13,7 +13,7 @@ use decker_text::Text;
 
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, ListItem, Paragraph};
 
-use super::syntax::{is_plain, write_common};
+use super::syntax::{is_plain, write_common, COMMON_CLASSES};
 use super::{code, containers, equation, figure, heading, lists, scan, table};
 
 /// A block as it is read, before the document gives it an id.
@@ -134,6 +134,15 @@ fn write_block(block: &Block, inner: Vec<String>, number: u32) -> Vec<String> {
     }
     let mut wrapper = Attrs::default();
     write_common(attrs, &mut wrapper);
+    // A class there would make another kind of block of it.
+    let (known, others) = std::mem::take(&mut wrapper.classes)
+        .into_iter()
+        .partition(|class: &String| COMMON_CLASSES.contains(&class.as_str()));
+    wrapper.classes = known;
+    let others: Vec<String> = others;
+    if !others.is_empty() {
+        wrapper.pair("class", &others.join(" "));
+    }
     containers::fenced(&wrapper, lines)
 }
 

@@ -392,6 +392,7 @@ fn split(inlines: Vec<Inline>, offset: usize) -> (Vec<Inline>, Vec<Inline>) {
                 kind: InlineKind::Run(Run { text: text.to_string(), style: run.style.clone() }),
                 revision: inline.revision.clone(),
                 comments: inline.comments.clone(),
+                unread: None,
             };
             before.push(part(head));
             after.push(part(tail));

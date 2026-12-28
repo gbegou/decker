@@ -14,7 +14,10 @@ it.
 ## Tracked changes
 
 Turn on **Review, Track changes** (Ctrl+Shift+T), and decker keeps a record of what everyone changes. New text is
-underlined and deleted text struck through, each with a name and a date.
+underlined and deleted text struck through, each with a name and a date. When you change a formula, a code listing or a
+picture, the old one stays above the new one, struck through.
+
+Formatting, options such as a figure's width, and table rows and columns aren't tracked: they change right away.
 
 **Accept** or **Reject** changes one by one in the panel, or all at once from the Review menu. In the same menu, **Next
 change** and **Previous change** take you through them in the text.

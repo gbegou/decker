@@ -23,4 +23,8 @@ orcid: string,
 /**
  * Whether this is the author to write to.
  */
-corresponding: boolean, };
+corresponding: boolean, 
+/**
+ * The fields decker does not know: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

@@ -13,8 +13,8 @@
 
 use std::collections::HashMap;
 
-use super::model::{Entry, Group, NotationSet};
-use super::write::FileSection;
+use super::model::{Entry, Group, NotationSet, Unread};
+use super::write::{toml_key, FileSection};
 use super::NotationError;
 
 /// The text of sections as they were written elsewhere, by (table, key): the section with
@@ -262,18 +262,19 @@ impl NotationSource {
             // The other entries refer to the entry as `@{name}`: the text follows.
             text = text.replace(&format!("@{{{from}}}"), &format!("@{{{to}}}"));
         }
-        let mut edited = sync(&text, &old, &next, renamed.as_ref(), verbatim);
-        if old.languages != next.languages {
-            edited = with_languages(&edited, &next);
-        }
+        let write = |verbatim: &Verbatim| {
+            let mut edited = sync(&text, &old, &next, renamed.as_ref(), verbatim);
+            if old.languages != next.languages {
+                edited = with_languages(&edited, &next);
+            }
+            with_unread(edited, &old.unread, &next.unread)
+        };
+        let mut edited = write(verbatim);
         // The edited text must mean exactly the set asked for; if not, write it without
         // the sections copied as they were, and if that is not enough, all of it.
         let mut kept = NotationSet::from_toml(&edited).is_ok_and(|read| read == next);
         if !kept && !verbatim.is_empty() {
-            edited = sync(&text, &old, &next, renamed.as_ref(), &Verbatim::new());
-            if old.languages != next.languages {
-                edited = with_languages(&edited, &next);
-            }
+            edited = write(&Verbatim::new());
             kept = NotationSet::from_toml(&edited).is_ok_and(|read| read == next);
         }
         self.text = if kept { edited } else { next.to_toml() };
@@ -297,6 +298,26 @@ fn with_languages(text: &str, set: &NotationSet) -> String {
         }
     }
     join(&lines)
+}
+
+/// The text with the fields of the file itself that decker does not know changed from `old` to `next`: the lines of
+/// those that differ go, and are written again before the first section.
+fn with_unread(text: String, old: &Unread, next: &Unread) -> String {
+    if old == next {
+        return text;
+    }
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let top = lines.iter().position(|line| header(line).is_some()).unwrap_or(lines.len());
+    let mut head: Vec<String> = lines.drain(..top).collect();
+    let is_gone = |line: &String| {
+        let key = line.split('=').next().unwrap_or_default().trim();
+        line.contains('=') && old.iter().any(|(name, value)| toml_key(name) == key && next.get(name) != Some(value))
+    };
+    head.retain(|line| !is_gone(line));
+    let after = head.iter().rposition(|line| !idle(line)).map_or(0, |at| at + 1);
+    let new = next.iter().filter(|(name, value)| old.get(*name) != Some(*value));
+    head.splice(after..after, new.map(|(name, value)| format!("{} = {value}", toml_key(name))));
+    join(&[head, lines].concat())
 }
 
 /// Puts `text` between its lines, keeping its final line break.
@@ -414,7 +435,10 @@ mod tests {
         let mut source = NotationSource::parse(FILE);
         source.put(Some("depth"), notation("height", "h")).expect("renamed");
         let text = source.text();
-        assert!(text.contains("# the depth\n[notations.height]\nsymbol = 'h'\n"), "{text}");
+        assert!(
+            text.contains("# the depth\n[notations.height]\nsymbol = 'h'\n# a note on it\ncolor = 'blue'\n"),
+            "{text}"
+        );
         assert!(text.contains("symbol = 'a / @{height}'"), "{text}");
         assert!(text.contains("# the ratio"), "{text}");
         assert_eq!(source.set().expect("reads").notations[0].name, "height");

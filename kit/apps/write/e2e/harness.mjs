@@ -96,6 +96,15 @@ export async function start() {
       await gone;
       await startServe();
     },
+    /** The start screen, with nothing open. */
+    async nothingOpen() {
+      const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+      page.on("pageerror", (error) => {
+        throw error;
+      });
+      await page.goto(`${address}?serve=${servePort}&addresses=keep`);
+      return page;
+    },
     /** Opens in a new page what is on the disk already: a folder, or a file of decker. `prepare` as in `open`. */
     async openAt(path, prepare = async () => {}) {
       const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });

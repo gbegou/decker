@@ -98,6 +98,7 @@ fn author(record: AuthorRecord) -> Author {
         email: record.email,
         orcid: record.orcid,
         corresponding: record.corresponding,
+        ..Author::default()
     }
 }
 
@@ -217,6 +218,7 @@ impl<'a> Reader<'a> {
             hide_authors: record.hide_authors,
             file: record.file.into(),
             pictures: record.pictures.into_iter().map(|entry| entry.read(self.names)).collect(),
+            ..Metadata::default()
         };
         let usual = Size::default();
         let width = self.limits.side(record.width, usual.width, "slide width");
@@ -420,6 +422,7 @@ impl<'a> Reader<'a> {
             alt: record.alt,
             crop,
             credit: CreditPlace::of_word(&record.credit),
+            unread: None,
         };
         Ok(PictureBox {
             picture,

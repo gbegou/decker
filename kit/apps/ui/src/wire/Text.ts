@@ -66,4 +66,9 @@ revision: Revision | null,
  * order. The comments themselves (who said what) belong to the document; the text only
  * carries where they apply, so that a passage follows its words through every edit.
  */
-comments: Array<number>, }>;
+comments: Array<number>, 
+/**
+ * The attributes decker does not know on an element that is not a run: those of a run are in its style (see
+ * [`CharStyle::unread`]).
+ */
+unread?: string, }>;

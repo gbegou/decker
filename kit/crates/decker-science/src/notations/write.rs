@@ -9,7 +9,7 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::model::{Acronym, Notation, NotationSet, Rendered, Translated};
+use super::model::{Acronym, Notation, NotationSet, Rendered, Translated, Unread};
 use super::{NotationError, FILE_VERSION, NOTATIONS_FILE};
 
 /// A string as TOML writes it. TOML has two kinds: "basic" strings between double quotes,
@@ -70,6 +70,23 @@ fn line(out: &mut String, key: &str, value: Option<String>) {
     }
 }
 
+/// Adds the fields decker does not know.
+fn others(out: &mut String, unread: &Unread) {
+    for (key, value) in unread {
+        line(out, &toml_key(key), Some(value.clone()));
+    }
+}
+
+/// The name of a field as TOML writes it: between quotes when it has more than letters, digits, `-` and `_`.
+pub(super) fn toml_key(key: &str) -> String {
+    let is_bare = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    if !key.is_empty() && key.chars().all(is_bare) {
+        key.to_string()
+    } else {
+        toml::Value::String(key.to_string()).to_string()
+    }
+}
+
 /// The section of a notation.
 fn notation_text(notation: &Notation, default: &str) -> String {
     let mut out = format!("[notations.{}]\n", notation.name);
@@ -86,6 +103,7 @@ fn notation_text(notation: &Notation, default: &str) -> String {
     line(&mut out, "symbol", translated(&notation.symbol, default));
     line(&mut out, "description", translated(&notation.description, default));
     line(&mut out, "units", translated(&notation.units, default));
+    others(&mut out, &notation.unread);
     out
 }
 
@@ -98,6 +116,7 @@ fn acronym_text(acronym: &Acronym, table: &str, default: &str) -> String {
     line(&mut out, "short", translated(&acronym.short, default));
     line(&mut out, "long", translated(&acronym.long, default));
     line(&mut out, "description", translated(&acronym.description, default));
+    others(&mut out, &acronym.unread);
     out
 }
 
@@ -125,6 +144,7 @@ impl NotationSet {
     /// ```
     pub fn to_toml(&self) -> String {
         let mut out = self.head();
+        others(&mut out, &self.unread);
         for section in self.file_sections() {
             out.push('\n');
             out.push_str(&section.text);
@@ -146,11 +166,13 @@ impl NotationSet {
             let mut text = format!("[styles.{}]\n", style.name);
             line(&mut text, "template", Some(rendered(&style.template)));
             line(&mut text, "description", translated(&style.description, default));
+            others(&mut text, &style.unread);
             sections.push(FileSection { table: "styles", key: style.name.clone(), text });
         }
         for group in &self.groups {
             let mut text = format!("[groups.{}]\n", group.key);
             line(&mut text, "title", translated(&group.title, default));
+            others(&mut text, &group.unread);
             sections.push(FileSection { table: "groups", key: group.key.clone(), text });
         }
         for notation in &self.notations {

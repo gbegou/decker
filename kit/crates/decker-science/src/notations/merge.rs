@@ -6,10 +6,15 @@
 
 use super::model::{Entry, Group, NotationSet};
 use super::source::{NotationSource, Verbatim};
+use super::write::toml_key;
 use super::NotationError;
 
 /// How the name of a section of the lists starts among the names of a file: `groups.flow`.
 const GROUPS: &str = "groups.";
+
+/// How the name of a field of the file itself, which decker does not know, starts: `top:color`. No entry has a name
+/// like it.
+const TOP: &str = "top:";
 
 /// One named thing of a file.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,11 +23,16 @@ enum Named {
     Entry(Entry),
     /// A section of the lists.
     Group(Group),
+    /// A field of the file itself that decker does not know: its value.
+    Unread(String),
 }
 
 impl NotationSet {
     /// What has this name.
     fn named(&self, name: &str) -> Option<Named> {
+        if let Some(field) = name.strip_prefix(TOP) {
+            return self.unread.get(field).cloned().map(Named::Unread);
+        }
         match name.strip_prefix(GROUPS) {
             Some(key) => self.groups.iter().find(|group| group.key == key).cloned().map(Named::Group),
             None => self.entry(name).map(Named::Entry),
@@ -32,13 +42,17 @@ impl NotationSet {
     /// Every name: the sections first, which the entries are in.
     fn all_names(&self) -> Vec<String> {
         let groups = self.groups.iter().map(|group| format!("{GROUPS}{}", group.key));
-        groups.chain(self.items().iter().map(|item| item.name().to_string())).collect()
+        let unread = self.unread.keys().map(|field| format!("{TOP}{field}"));
+        groups.chain(self.items().iter().map(|item| item.name().to_string())).chain(unread).collect()
     }
 
     /// Gives a name something else to stand for; `None` takes it away.
     fn put_named(&mut self, name: &str, value: Option<Named>) {
         match value {
             Some(Named::Entry(entry)) => self.place_entry(name, entry),
+            Some(Named::Unread(value)) => {
+                self.unread.insert(name.trim_start_matches(TOP).to_string(), value);
+            }
             Some(Named::Group(group)) => {
                 match self.groups.iter_mut().find(|one| one.key == group.key) {
                     Some(own) => *own = group,
@@ -47,6 +61,7 @@ impl NotationSet {
                 self.groups.sort_by_key(|group| group.key.matches('.').count());
             }
             None => {
+                self.unread.retain(|field, _| name.strip_prefix(TOP) != Some(field));
                 self.groups.retain(|group| name.strip_prefix(GROUPS) != Some(&group.key));
                 self.styles.retain(|style| style.name != name);
                 self.notations.retain(|notation| notation.name != name);
@@ -121,6 +136,45 @@ impl NotationSource {
         Ok(left.into_iter().map(|name| (name.clone(), text_of(&their, &name))).collect())
     }
 
+    /// The notations and the acronyms a copy of this file gave another name, and nothing else: the name here, and the
+    /// new one. The formulas a co-author writes meanwhile have the old one.
+    ///
+    /// ```
+    /// use decker_science::notations::NotationSource;
+    ///
+    /// let base = NotationSource::parse("[notations.speed]\nsymbol = 'U'\n");
+    /// let copy = NotationSource::parse("[notations.velocity]\nsymbol = 'U'\n");
+    /// assert_eq!(base.renamings(&copy), [("speed".to_string(), "velocity".to_string())]);
+    /// ```
+    pub fn renamings(&self, copy: &NotationSource) -> Vec<(String, String)> {
+        let (Ok(base), Ok(copy)) = (self.set(), copy.set()) else { return Vec::new() };
+        let entries = |set: &NotationSet| -> Vec<Entry> {
+            set.items().iter().filter_map(|item| set.entry(item.name())).collect()
+        };
+        let copies = entries(&copy);
+        let mut found: Vec<(String, String)> = Vec::new();
+        for old in entries(&base).iter().filter(|old| copy.entry(old.name()).is_none()) {
+            let is_it = |new: &&Entry| {
+                base.entry(new.name()).is_none()
+                    && found.iter().all(|(_, taken)| taken != new.name())
+                    && under(old.clone(), new.name()) == **new
+            };
+            if let Some(new) = copies.iter().find(is_it) {
+                found.push((old.name().to_string(), new.name().to_string()));
+            }
+        }
+        found
+    }
+
+    /// Gives notations the names a copy of the file gave them. One whose new name is taken here is left alone.
+    pub fn follow(&mut self, renamings: &[(String, String)]) {
+        for (old, new) in renamings {
+            let Some(entry) = self.set().ok().and_then(|set| set.entry(old)) else { continue };
+            // It fails when the name is taken: the two are then told apart by the merge.
+            let _ = self.put(Some(old), under(entry, new));
+        }
+    }
+
     /// Takes a name as another file has it: one of those [`NotationSource::merge`] gave back, whose section is all
     /// of that file. A `text` of `None` deletes it.
     ///
@@ -156,6 +210,12 @@ impl NotationSource {
         text_of(&self.set().ok()?, name)
     }
 
+    /// The entry that a section alone says, one of this file or of another with the same languages. `None` for a
+    /// section of the lists, or when it cannot be read.
+    pub fn read_section(&self, name: &str, text: &str) -> Option<Entry> {
+        NotationSet::part_of_toml(text, self.set().ok()?.languages).ok()?.entry(name)
+    }
+
     /// Keeps an entry of another file, given as its section, beside ours of the same name. Gives the name it has here.
     ///
     /// # Errors
@@ -165,17 +225,22 @@ impl NotationSource {
     pub fn put_beside(&mut self, name: &str, text: &str) -> Result<String, NotationError> {
         let set = self.set()?;
         let given = NotationSet::part_of_toml(text, set.languages.clone())?;
-        let mut entry = given.entry(name).ok_or_else(|| NotationError::NoEntry(name.to_string()))?;
+        let entry = given.entry(name).ok_or_else(|| NotationError::NoEntry(name.to_string()))?;
         let free = set.free_name(name);
-        let own = match &mut entry {
-            Entry::Notation(notation) => &mut notation.name,
-            Entry::Acronym(acronym) => &mut acronym.name,
-            Entry::Style(style) => &mut style.name,
-        };
-        own.clone_from(&free);
-        self.put(None, entry)?;
+        self.put(None, under(entry, &free))?;
         Ok(free)
     }
+}
+
+/// An entry under another name.
+fn under(mut entry: Entry, name: &str) -> Entry {
+    let own = match &mut entry {
+        Entry::Notation(notation) => &mut notation.name,
+        Entry::Acronym(acronym) => &mut acronym.name,
+        Entry::Style(style) => &mut style.name,
+    };
+    own.replace_range(.., name);
+    entry
 }
 
 /// Puts in a set the names of another that leave it whole, one after the other until none does; gives the others.
@@ -209,6 +274,9 @@ fn written(texts: &Verbatim, next: &NotationSet, theirs: &NotationSet) -> Verbat
 
 /// The section of a name as a file has it; `None` when it has none.
 fn text_of(set: &NotationSet, name: &str) -> Option<String> {
+    if let Some(field) = name.strip_prefix(TOP) {
+        return set.unread.get(field).map(|value| format!("{} = {value}\n", toml_key(field)));
+    }
     let is_it = |table: &str, key: &str| match name.strip_prefix(GROUPS) {
         Some(group) => table == "groups" && key == group,
         None => table != "groups" && key == name,
@@ -267,6 +335,31 @@ mod tests {
         for part in ["[notations.ratio]", "[groups.flow]", "[notations.speed]"] {
             assert_eq!(text.matches(part).count(), 1, "{part} in {text}");
         }
+    }
+
+    #[test]
+    fn a_field_decker_does_not_know_is_merged_like_the_others() {
+        let base = "version = 1\n\n[notations.depth]\nsymbol = \"h\"\ncolor = \"blue\"\n";
+        let ours = base.replace("version = 1\n", "version = 1\nshop = 3\n");
+        // One entry's, one of the file, and a table of another program.
+        let theirs = base.replace("blue", "red").replace("version = 1\n", "version = 1\nroom = 2\n")
+            + "size = 2\n\n[other.tool]\nwidth = 12\n";
+        let (text, left) = merge(base, &ours, &theirs);
+        assert!(left.is_empty(), "{left:?}");
+        for part in ["shop = 3", "room = 2", "color = \"red\"", "size = 2", "width = 12"] {
+            assert_eq!(text.matches(part).count(), 1, "{part} in {text}");
+        }
+        // Changed by both, the entry is chosen between; saved, it still has the field.
+        let (text, left) = merge(base, &base.replace("blue", "green"), &base.replace("blue", "red"));
+        assert!(text.contains("green"));
+        assert_eq!((left[0].0.as_str(), left[0].1.as_ref().unwrap().contains("red")), ("depth", true));
+        // So is a field of the file.
+        let ours = "room = 1\n\n[notations.depth]\nsymbol = \"h\"\n";
+        let (text, left) = merge("", ours, &ours.replace('1', "2"));
+        assert_eq!((text.as_str(), &left[..]), (ours, &[("top:room".to_string(), Some("room = 2\n".to_string()))][..]));
+        let mut source = NotationSource::parse(&text);
+        source.take_named("top:room", left[0].1.as_deref()).expect("taken");
+        assert_eq!(source.text(), ours.replace('1', "2"));
     }
 
     #[test]

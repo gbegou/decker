@@ -57,9 +57,6 @@ pub enum Request {
     },
     /// Make the document the one this source describes: what the source editor sends.
     SetSource(String),
-    /// Show, as tracked changes, what changed since this earlier text of the document
-    /// (a version of its history).
-    ShowChangesSince(String),
     /// Undo the last command. The position is where the caret is.
     Undo(Option<Position>),
     /// Do again the last command undone.

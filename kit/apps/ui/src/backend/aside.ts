@@ -31,10 +31,13 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
   "LayoutPictures",
   // Another file is read, or fetched: long, and this document has no part in it.
   "SlidesOverview",
-  // Versions are read and typeset: long. What was typed is sent before (`VersionCalls.compareSlides`).
+  // Versions are read and typeset: long. What was typed is sent before (`VersionCalls.compareSlides`,
+  // `OpenDocument.compareWith`).
   "CompareSlides",
+  "CompareVersion",
   "Import",
   "Join",
+  "SharedName",
 ]);
 
 /** The questions about a library that take long: doi.org answers when it likes, a PDF is read. */

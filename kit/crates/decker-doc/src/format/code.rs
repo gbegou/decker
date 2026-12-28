@@ -105,7 +105,7 @@ pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<
             let mut code = Code { source, language: language.to_string(), ..Code::default() };
             if let Some((caption, attrs, after)) = read_caption(lines, next) {
                 code.caption = reader.text(caption);
-                read_common(&attrs, &mut block);
+                read_common(&attrs, &[], &mut block);
                 next = after;
             }
             BlockKind::Code(code)

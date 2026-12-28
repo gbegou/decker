@@ -96,6 +96,6 @@ pub use too_wide::too_wide;
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{
     decimal_commas, formula_as_typed, formula_problem, is_long, write, write_readable, write_readable_placed,
-    AcronymForms, ByParts, Changes, ChapterAlone, ChapterPlaces, Held, Options, UserTemplate, Written, WrittenText,
-    WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
+    AcronymForms, ByParts, Changes, ChapterAlone, ChapterPlaces, Earlier, Held, Options, UserTemplate, Written,
+    WrittenText, WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
 };

@@ -34,10 +34,10 @@ mod text_writer;
 pub use tables::is_long;
 pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
-use decker_doc::{Block, BlockId, BlockKind, Document, Part};
+use decker_doc::{Block, BlockId, BlockKind, Document, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_text::{InlineKind, Text};
@@ -53,7 +53,7 @@ pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
 pub use math::{decimal_commas, formula_as_typed, formula_problem};
-pub use options::{AcronymForms, ByParts, Changes, Options, UserTemplate};
+pub use options::{AcronymForms, ByParts, Changes, Earlier, Options, UserTemplate};
 pub(crate) use setup::{language, language_call, region};
 pub(crate) use text_writer::{NumberedNotes, TextWriter};
 
@@ -152,6 +152,8 @@ struct Writer<'a> {
     language: String,
     /// The labels a cross-reference can name: those of numbered things.
     labels: BTreeSet<String>,
+    /// Those of what a tracked change removes alone, with the words of a reference to them.
+    uncounted: BTreeMap<String, Target>,
     /// The labels already put on a block: a label used twice stays on the first.
     labelled: BTreeSet<String>,
     /// The texts written so far.
@@ -354,6 +356,7 @@ impl<'a> Writer<'a> {
             options,
             language: document.meta.language.clone(),
             labels,
+            uncounted: held::uncounted_references(document, options.changes),
             labelled,
             texts,
             named: HashMap::new(),

@@ -9,18 +9,18 @@ no git program is needed), but git's words stay in that crate.
 | The person does | The host answers (`decker-host`) | Which calls |
 |---|---|---|
 | Save a version | `versions.rs`: saves the document, then the folder as a version | `Versions::save` |
-| Compare | reads the text of the version, sends it to the session | `OpenDocument::show_changes_since` |
+| Compare | `comparison.rs`: works out what changed since the version and opens it as a session of its own | `decker_doc::compare`, `OpenDocument::of_comparison` |
 | Go back | keeps the present as a version, restores, reads the files again | `Versions::restore` |
 | Share, Send | `sharing.rs`: names the shared place, sends the versions | `Versions::share_with`, `send` |
 | Receive changes | fetches, asks the session what differs, shows it, saves a version | `Versions::fetch`, `incoming`, `OpenDocument::receive` |
 
 Two things are worth knowing before changing any of it:
 
-- **Comparing and receiving are tracked changes, not a view of their own.** The older
-  text (or the co-author's) is read as a document; `decker_doc::diff` gives our
-  document with what differs marked; `Editor::rewrite` turns the open document into
-  it as one command. The person accepts and rejects in the panel of changes, and one
-  undo removes the marks.
+- **What is received is tracked changes in the open document; a comparison is a document of its own.** Both are read
+  with `decker_doc::diff`. What was received is accepted and rejected in the panel of changes, and one undo takes it
+  back. A comparison changes nothing: it has its own session, its own folder with the pictures of both states, and
+  goes away with its view. Each change is signed by who saved the version it first appears in
+  (`Versions::since`, `diff/signed.rs`).
 - **git never merges `document.md`.** decker does it, by the rules of the next section. A document with
   [chapters in files of their own](chapters.md#versions-and-sharing) is compared and merged as
   one text, the files of the version joined.
@@ -92,8 +92,10 @@ answer to Receive says which.
 
 Text and files change in one step of the undo list (`decker-session/src/open/receive.rs`): Undo puts back the files too.
 
-Known limit: a notation renamed on one side is not renamed in the formulas the other side writes meanwhile. Problems
-shows each formula that uses the old name.
+The Review panel shows both sides as they are read (`decker-doc/src/readable.rs`, `decker-session/src/receiving/readable.rs`):
+a reference as it prints, a symbol drawn, the fields that differ. What the files have is behind "Source".
+
+A notation renamed on one side is renamed in the formulas the other side writes meanwhile.
 
 Three more rules:
 

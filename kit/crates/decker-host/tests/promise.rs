@@ -479,10 +479,14 @@ fn versions_are_compared_brought_back_and_received_with_their_chapters() {
     assert_eq!((&received["conflicts"], &received["conflict_files"]), (&json!(1), &json!(["chapters/tank.md"])));
 
     // The first version, whole: compared, and brought back without the file it did not have.
-    call(&host, json!({"type": "CompareVersion", "value": {"session": ana, "version": first}}));
+    let before = source(&host, ana);
+    let compared = call(&host, json!({"type": "CompareVersion", "value": {"session": ana, "version": first}}));
+    assert_eq!(compared["type"], "Compared", "{compared}");
+    let pages: u64 = serde_json::from_value(compared["value"]["session"].clone()).expect("a session");
     let reject = json!({"type": "Decide", "value": {"scope": {"type": "All"}, "decision": "Reject"}});
-    call(&host, json!({"type": "Run", "value": {"session": ana, "command": reject, "before": null}}));
-    assert_eq!(words(&source(&host, ana)), words(&start));
+    call(&host, json!({"type": "Run", "value": {"session": pages, "command": reject, "before": null}}));
+    assert_eq!(words(&source(&host, pages)), words(&start));
+    assert_eq!(source(&host, ana), before, "the document stays as it is");
     let back = json!({"type": "RestoreVersion", "value": {"session": ana, "version": first, "signer": signer}});
     assert_eq!(call(&host, back)["type"], "Versions");
     assert_eq!(source(&host, ana), start);

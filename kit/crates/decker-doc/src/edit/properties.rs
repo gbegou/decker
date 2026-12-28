@@ -6,7 +6,26 @@
 
 use super::{Change, EditError, Editor};
 use crate::block::{BlockAttrs, BlockId, BlockKind};
+use crate::diff::retyped;
 use crate::operation::Operation;
+use decker_text::Change as Tracked;
+
+/// What a block says that is no text with marks of its own: a formula, a code, the files of the pictures. The kind of
+/// the block counts too, but for one kind of text made another, which is a matter of form.
+fn says(kind: &BlockKind) -> Vec<&str> {
+    match kind {
+        BlockKind::Equation(equation) => vec!["equation", &equation.source],
+        BlockKind::Code(code) => vec!["code", &code.source],
+        BlockKind::Raw(raw) => vec!["raw", &raw.typst, &raw.latex],
+        BlockKind::Figure(figure) => {
+            std::iter::once("figure").chain(figure.pictures.iter().map(|picture| picture.source.as_str())).collect()
+        }
+        BlockKind::Table(_) => vec!["table"],
+        BlockKind::PageBreak => vec!["break"],
+        BlockKind::Listing(_) => vec!["list"],
+        _ => Vec::new(),
+    }
+}
 
 impl Editor<'_> {
     /// Replaces what a block holds. To change one field, copy the kind of the block,
@@ -27,14 +46,52 @@ impl Editor<'_> {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
-    /// The change is not tracked: it is seen by comparing versions.
+    /// When changes are tracked, so is what the block says: the words of its texts that differ, and a formula, a
+    /// code or a picture that is another one, which stays above, struck. Its options (a width, a level) change right
+    /// away.
     ///
     /// # Errors
     ///
     /// [`EditError::NoBlock`] when the document has no such block.
     pub fn change_block(&mut self, block: BlockId, kind: BlockKind) -> Result<Change, EditError> {
-        self.find(block)?;
-        self.commit("Change block", vec![Operation::SetKind { block, kind }], None)
+        let (index, found) = self.find(block)?;
+        let mine = found
+            .attrs
+            .revision
+            .as_ref()
+            .is_some_and(|mark| mark.change == Tracked::Inserted && mark.author == self.stamp.author);
+        if !self.tracking() || mine {
+            return self.commit("Change block", vec![Operation::SetKind { block, kind }], None);
+        }
+        if says(&found.kind) == says(&kind) {
+            let kind = self.retyped(&found.kind, kind);
+            return self.commit("Change block", vec![Operation::SetKind { block, kind }], None);
+        }
+        let empty = matches!(&found.kind, BlockKind::Paragraph(paragraph) if paragraph.text.is_empty());
+        let (mut attrs, old) = (found.attrs.clone(), found.kind.clone());
+        attrs.revision = Some(self.stamp.revision(Tracked::Deleted));
+        let struck = (!empty).then(|| self.document.new_block(attrs.clone(), old));
+        // The block that is there becomes the new one, so whoever looks at it goes on with that.
+        attrs.revision = Some(self.stamp.revision(Tracked::Inserted));
+        let mut operations = vec![Operation::SetKind { block, kind }, Operation::SetAttrs { block, attrs }];
+        operations.extend(struck.map(|block| Operation::InsertBlock { index, block }));
+        self.commit("Change block", operations, None)
+    }
+
+    /// What a block becomes, with the words of its texts that differ from the old ones marked.
+    fn retyped(&self, old: &BlockKind, mut new: BlockKind) -> BlockKind {
+        // Another table has other cells: a cell cannot be told from the one that is in its place.
+        if std::mem::discriminant(old) != std::mem::discriminant(&new) || old.parts() != new.parts() {
+            return new;
+        }
+        for part in old.parts() {
+            if let (Some(was), Some(is)) = (old.text(&part), new.text_mut(&part)) {
+                if was != is {
+                    *is = retyped(was, is, &self.stamp.author, &self.stamp.date);
+                }
+            }
+        }
+        new
     }
 
     /// Replaces the attributes of a block: its label, whether it is set across the

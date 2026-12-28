@@ -347,8 +347,9 @@ fn the_header_holds_the_title_block_and_the_comments() {
     document.meta.authors =
         vec![Author { name: "Ana Le Gall".into(), affiliations: vec![0], corresponding: true, ..Author::default() }];
     document.meta.track_changes = true;
-    let reply = Message { text: "Yes.".into(), author: "Ana".into(), date: String::new() };
-    let note = Message { text: "Is this \"right\"?".into(), author: "Ben".into(), date: "2026-12-07T14:30:00Z".into() };
+    let reply = Message { text: "Yes.".into(), author: "Ana".into(), ..Message::default() };
+    let (author, date) = ("Ben".into(), "2026-12-07T14:30:00Z".into());
+    let note = Message { text: "Is this \"right\"?".into(), author, date, ..Message::default() };
     let comment = Comment { id: CommentId(3), note, replies: vec![reply], resolved: false };
     document.apply(Operation::PutComment { comment }).expect("a comment can always be put");
     let expected = "\
@@ -430,8 +431,10 @@ fn what_is_written_by_hand_is_read_too() {
 
 #[test]
 fn a_header_that_is_not_valid_is_an_error_that_says_where() {
-    let error = read("+++\ntitel = \"T\"\n+++\n", &BTreeSet::new()).expect_err("an unknown field");
-    assert!(error.to_string().contains("titel"), "{error}");
+    let error = read("+++\ntitle = \"T\"\ndate = 3\n+++\n", &BTreeSet::new()).expect_err("a number").to_string();
+    assert!(error.contains("date") && error.contains("string"), "{error}");
+    let error = read("+++\ntitle = \"T\"\ndate = \n+++\n", &BTreeSet::new()).expect_err("nothing").to_string();
+    assert!(error.contains("line 2"), "{error}");
 }
 
 #[test]
@@ -451,8 +454,8 @@ fn the_layout_is_written_as_what_differs_from_its_base() {
 fn a_layout_that_cannot_be_read_is_an_error_that_says_why() {
     let unknown = read("+++\n[layout]\nbase = \"Nature\"\n+++\n", &BTreeSet::new()).expect_err("an unknown base");
     assert!(unknown.to_string().contains("Nature"), "{unknown}");
-    let misspelt = read("+++\n[layout.page]\ncolums = 2\n+++\n", &BTreeSet::new()).expect_err("an unknown option");
-    assert!(misspelt.to_string().contains("colums"), "{misspelt}");
+    let wrong = read("+++\n[layout.page]\ncolumns = \"two\"\n+++\n", &BTreeSet::new()).expect_err("no number");
+    assert!(wrong.to_string().contains("page.columns"), "{wrong}");
 }
 
 #[test]
@@ -531,4 +534,35 @@ fn code_that_holds_indented_backticks_ends_where_it_ends() {
     document.push(BlockKind::Code(Code { source, ..Code::default() }));
     let written = write(&document).expect("written");
     assert_eq!(content(&read(&written, &BTreeSet::new()).expect("read")), content(&document), "{written}");
+}
+
+#[test]
+fn what_decker_does_not_know_is_kept_where_it_was() {
+    let source = "+++\ntitle = \"Tides\"\nroom = 12\n\n[[authors]]\nname = \"Ana\"\nphone = \"98\"\n\n\
+                  [file]\nsubject = \"Water\"\nstatus = \"draft\"\n\n[[pictures]]\nfile = \"a.png\"\ntaken = 2026-12-01\n\n\
+                  [layout]\nbase = \"A4 article\"\nbase_version = 1\n\n[layout.page]\nbleed = \"1cm\"\n\n\
+                  [[comments]]\nid = 1\ntext = \"Why?\"\nmood = \"blue\"\n\n[[comments.replies]]\ntext = \"So.\"\nseen = true\n\n\
+                  [venue]\ncity = \"Brest\"\n+++\n\n\
+                  # One {#sec:one .boxed level=\"3\"}\n\n[2 points]{.pts}, [**bold** and $x$]{.comment id=\"1\"}.\n\n\
+                  [[@sec:one]{.page}]{.pts}, [now]{color=\"nice\"}.\n\n\
+                  ::: {level=\"3\"}\nA paragraph.\n:::\n\n::: {.lemma .boxed}\nIt holds.\n:::\n\n\
+                  ::: {.subfigures width=\"8cm\"}\n![A](a.png){.framed}\n![B](b.png){#fig:b shadow=\"2\"}\n:::\n\n\
+                  ![C](c.png){trim=\"left\"}\n\n| a |\n| --- |\n| b |\n\n: Runs {.striped}\n\n$$ x $$ {.boxed}\n";
+    let read = |source: &str| read(source, &BTreeSet::new()).expect("a document");
+    let document = read(source);
+    let written = write(&document).expect("written");
+    let (header, body) = written.split_at(written.rfind("+++").expect("a header"));
+    assert_eq!(body, &source[source.rfind("+++").expect("a header")..]);
+    // The fields may be in another order: they are compared as what they say.
+    let fields = |text: &str| text.trim_start_matches("+++").parse::<toml::Table>().expect("TOML");
+    let before = source.split_at(source.rfind("+++").expect("a header")).0;
+    assert_eq!(fields(header), fields(before));
+    assert_eq!(read(&written), document);
+    // A title that becomes a paragraph does not become a block of an unknown kind.
+    let mut turned = document.clone();
+    let title = turned.blocks()[0].id;
+    let kind = BlockKind::Paragraph(Paragraph { text: Text::plain("One") });
+    turned.apply(Operation::SetKind { block: title, kind }).expect("turned");
+    let written = write(&turned).expect("written");
+    assert!(written.contains("::: {#sec:one level=\"3\" class=\"boxed\"}\nOne\n:::"), "{written}");
 }

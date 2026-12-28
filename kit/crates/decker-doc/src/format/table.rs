@@ -133,7 +133,7 @@ pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<
     let mut rows: Vec<Vec<Text>> = sources.map(|(_, line)| read_row(reader, line, columns.len())).collect();
     let mut block = BlockAttrs::default();
     let (caption, attrs, next) = read_caption(lines, at + count).unwrap_or(("", Attrs::default(), at + count));
-    read_common(&attrs, &mut block);
+    read_common(&attrs, &["header", "widths", "spans", "revised-rows", "revised-columns"], &mut block);
     // An empty first row stands for "no header", unless the number of header rows is said.
     let header = attrs.get("header").and_then(|said| said.parse().ok());
     let header_rows = header.unwrap_or_else(|| {

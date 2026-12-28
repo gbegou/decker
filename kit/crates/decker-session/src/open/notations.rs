@@ -159,8 +159,8 @@ pub(crate) fn apply(
         NotationChange::PutGroup { old, key, title } => {
             applied.name = "Change group";
             let existing = set.groups.iter().find(|group| Some(&group.key) == old.as_ref());
-            let kept = existing.map(|group| group.title.clone()).unwrap_or_default();
-            source.put_group(old.as_deref(), Group { key, title: crate::notations::say(&kept, &title) })?;
+            let title = crate::notations::say(&existing.cloned().unwrap_or_default().title, &title);
+            source.put_group(old.as_deref(), Group { key, title, ..Group::default() })?;
         }
         NotationChange::SetLanguages { languages } => {
             applied.name = "Change languages";

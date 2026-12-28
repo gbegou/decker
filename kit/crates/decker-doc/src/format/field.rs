@@ -13,11 +13,12 @@ use crate::meta::Metadata;
 use crate::picture_info::PictureInfo;
 
 /// The lines a name stands for. The authors point at their institutions by rank: the two go together.
-fn lines_of(name: &str) -> Vec<&str> {
+fn lines_of(name: &str) -> Vec<String> {
     if name == "authors" {
-        vec!["authors", "affiliations"]
+        vec!["authors".to_string(), "affiliations".to_string()]
     } else {
-        vec![name]
+        // One decker does not know may be written between quotes.
+        vec![decker_layout::unread::name(name)]
     }
 }
 
@@ -26,12 +27,12 @@ pub(crate) fn text(meta: &Metadata, of: DifferenceOf, name: &str) -> Option<Stri
     let mut block = header::title_block(meta);
     let lines = if of == DifferenceOf::Picture {
         block.pictures.retain(|picture| picture.file == name);
-        vec!["pictures"]
+        vec!["pictures".to_string()]
     } else {
         lines_of(name)
     };
     let mut table = toml::Table::try_from(block).ok()?;
-    table.retain(|line, _| lines.contains(&line));
+    table.retain(|line, _| lines.iter().any(|own| own == line));
     let text = toml::to_string(&table).ok()?;
     (!text.is_empty()).then_some(text)
 }
@@ -57,8 +58,8 @@ pub(crate) fn put(
     let mut all = toml::Table::try_from(header::title_block(meta)).ok()?;
     let mut given = toml::Table::try_from(given).ok()?;
     for line in lines_of(name) {
-        all.remove(line);
-        all.extend(given.remove(line).map(|value| (line.to_string(), value)));
+        all.remove(&line);
+        all.extend(given.remove(&line).map(|value| (line, value)));
     }
     Some(header::metadata(all.try_into().ok()?, &names))
 }

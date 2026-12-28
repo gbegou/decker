@@ -121,7 +121,7 @@ mod tests {
     /// What is known of the tank.
     fn known(caption: &str) -> PictureInfo {
         let credit = Credit { author: "Ana".into(), ..Credit::default() };
-        PictureInfo { file: "tank.png".into(), caption: Text::plain(caption), credit }
+        PictureInfo { file: "tank.png".into(), caption: Text::plain(caption), credit, ..PictureInfo::default() }
     }
 
     /// The captions of the pictures of a slide, those in groups too.

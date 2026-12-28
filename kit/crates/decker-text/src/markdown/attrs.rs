@@ -47,13 +47,19 @@ impl Attrs {
         self.classes.push(class.to_string());
     }
 
-    /// Adds a named value.
+    /// Adds a named value, in the place of the one the name has.
     pub fn pair(&mut self, name: &str, value: &str) {
+        self.pairs.retain(|(own, _)| own != name);
         self.pairs.push((name.to_string(), value.to_string()));
     }
 
     /// Writes the attributes with their braces: `{#fig:tank .wide width="60%"}`.
     pub fn write(&self) -> String {
+        format!("{{{}}}", self.inside())
+    }
+
+    /// Writes the attributes without their braces.
+    pub fn inside(&self) -> String {
         let mut parts: Vec<String> = self.id.iter().map(|id| format!("#{id}")).collect();
         parts.extend(self.classes.iter().map(|class| format!(".{class}")));
         for (name, value) in &self.pairs {
@@ -61,7 +67,40 @@ impl Attrs {
             let quoted = value.replace('\\', "\\\\").replace('"', "\\\"");
             parts.push(format!("{name}=\"{quoted}\""));
         }
-        format!("{{{}}}", parts.join(" "))
+        parts.join(" ")
+    }
+
+    /// What is left of the attributes without the classes and the names in `known`, as it is written between
+    /// braces; `None` when nothing is. The identifier is not looked at.
+    ///
+    /// ```
+    /// use decker_text::markdown::Attrs;
+    ///
+    /// let attrs = Attrs::parse(r#".underline .pts level="3""#);
+    /// assert_eq!(attrs.others(&["underline"]).as_deref(), Some(r#".pts level="3""#));
+    /// assert_eq!(attrs.others(&["underline", "pts", "level"]), None);
+    /// ```
+    pub fn others(&self, known: &[&str]) -> Option<String> {
+        let mut others = Attrs { id: None, ..self.clone() };
+        others.classes.retain(|class| !known.contains(&class.as_str()));
+        others.pairs.retain(|(name, _)| !known.contains(&name.as_str()));
+        (!others.is_empty()).then(|| others.inside())
+    }
+
+    /// Adds what is written between braces, without what is there already.
+    pub fn add(&mut self, inside: &str) {
+        let more = Attrs::parse(inside);
+        self.id = self.id.take().or(more.id);
+        for class in more.classes {
+            if !self.has(&class) {
+                self.classes.push(class);
+            }
+        }
+        for (name, value) in more.pairs {
+            if self.get(&name).is_none() {
+                self.pairs.push((name, value));
+            }
+        }
     }
 
     /// Reads attributes from the text between the braces.

@@ -270,10 +270,10 @@ Done:
 - The host (`decker-host/src/versions.rs`): `Call::Versions`, `SaveVersion` (saves
   the document first), `RestoreVersion` (keeps the present state as a version, brings
   the old one back, makes it a new version: nothing is ever lost), `CompareVersion`.
-- Comparing is not a separate view: `OpenDocument::show_changes_since` gives the open
+- Comparing was not a separate view at first (it is now: see architecture/sharing.md): it gave the open
   document tracked changes that say what changed since the version
-  (`decker_doc::diff`, then `Editor::rewrite`). They are reviewed in the panel of
-  changes like any other, and one undo takes the marks away.
+  (`decker_doc::diff`, then `Editor::rewrite`). They were reviewed in the panel of
+  changes like any other, and one undo took the marks away.
 - decker Write: the Versions panel (File or View menu) with "Save version",
   "Compare" and "Go back"; a browser test covers the three.
 

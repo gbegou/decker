@@ -100,12 +100,12 @@ impl ChapterAlone {
         let mut first = numbers.cited.clone();
         // Those of the chapter are cited where they are, before being cited unseen with the others.
         let last = first.split_off(earlier.min(first.len()));
+        let starts = |block: &Block| block.kind.starts_main_matter() && !block.is_struck();
         let roman = chapter.layout.numbering.roman_front_matter;
         ChapterAlone {
             counted: Counted::default().and(before, &layout),
-            front: roman && whole().any(|block| block.kind.starts_main_matter()),
-            in_main_matter: roman
-                && before.iter().chain(chapter.blocks().first()).any(|one| one.kind.starts_main_matter()),
+            front: roman && whole().any(starts),
+            in_main_matter: roman && before.iter().chain(chapter.blocks().first()).any(starts),
             cited: (first, last),
             acronyms: spelled_out(before),
             outside: outside.collect(),

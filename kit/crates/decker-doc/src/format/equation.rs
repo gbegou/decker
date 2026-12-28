@@ -58,7 +58,7 @@ fn add(reader: &Reader, source: &str, after: &str, drafts: &mut Vec<Draft>) {
     let (words, attrs) = split_attrs(after);
     let attrs = attrs.unwrap_or_default();
     let mut block = BlockAttrs::default();
-    read_common(&attrs, &mut block);
+    read_common(&attrs, &["unnumbered", "-", "alt"], &mut block);
     let numbered = !(attrs.has("unnumbered") || attrs.has("-"));
     let alt = attrs.get("alt").unwrap_or_default().to_string();
     drafts.push((block, BlockKind::Equation(Equation { source: source.to_string(), numbered, alt })));

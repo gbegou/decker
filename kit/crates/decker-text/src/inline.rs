@@ -21,6 +21,11 @@ pub struct Inline {
     /// order. The comments themselves (who said what) belong to the document; the text only
     /// carries where they apply, so that a passage follows its words through every edit.
     pub comments: Vec<u64>,
+    /// The attributes decker does not know on an element that is not a run: those of a run are in its style (see
+    /// [`CharStyle::unread`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unread: Option<String>,
 }
 
 /// What an inline element is.
@@ -185,7 +190,7 @@ pub enum Change {
 impl Inline {
     /// An element without a tracked change.
     pub fn new(kind: InlineKind) -> Inline {
-        Inline { kind, revision: None, comments: Vec::new() }
+        Inline { kind, revision: None, comments: Vec::new(), unread: None }
     }
 
     /// A run of characters with a style.
