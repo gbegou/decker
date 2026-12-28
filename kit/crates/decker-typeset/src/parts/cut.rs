@@ -40,7 +40,7 @@ const ASKS: &str = "query(";
 const LISTS: &str = "decker.listing(";
 
 /// What it says of one that prints the title of the chapter in a running head.
-const RUNNING_TITLE: &str = "(field: \"section\")";
+const RUNNING_TITLE: &str = "(field: \"heading\"";
 
 /// The titles and captions of other parts that a part prints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

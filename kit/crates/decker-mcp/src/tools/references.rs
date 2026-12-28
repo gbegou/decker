@@ -247,7 +247,7 @@ fn of_document(open: &OpenDocument, what: What) -> Result<Vec<String>, String> {
             let fields = layout.as_object().cloned().unwrap_or_default();
             fields.into_iter().map(|(name, value)| format!("{name}: {value}")).collect()
         }
-        What::Layouts => decker_layout::bases().iter().map(|base| format!("\"{}\"", base.base)).collect(),
+        What::Layouts => decker_layout::offered().map(|base| format!("\"{}\"", base.base)).collect(),
         What::Pictures | What::Macros => Vec::new(),
     })
 }

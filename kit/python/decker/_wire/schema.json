@@ -11125,6 +11125,13 @@
               "left": "",
               "right": ""
             },
+            "header_italic": false,
+            "header_rule": false,
+            "left_header": {
+              "center": "",
+              "left": "",
+              "right": ""
+            },
             "page_numbers": true
           }
         },
@@ -19524,6 +19531,22 @@
           }
         },
         "header": {
+          "$ref": "#/$defs/Heads",
+          "default": {
+            "center": "",
+            "left": "",
+            "right": ""
+          }
+        },
+        "header_italic": {
+          "default": false,
+          "type": "boolean"
+        },
+        "header_rule": {
+          "default": false,
+          "type": "boolean"
+        },
+        "left_header": {
           "$ref": "#/$defs/Heads",
           "default": {
             "center": "",

@@ -343,9 +343,11 @@ pub struct Symbols {
 /// What is printed at the head or at the foot of a page: three texts, at the left, the
 /// center and the right.
 ///
-/// In a text, `{title}` prints the title of the document, `{authors}` its authors,
-/// `{section}` the title of the current section of level 1, `{page}` the number of the
-/// page and `{pages}` the number of pages.
+/// In a text, `{title}` prints the title of the document, `{authors}` its authors, `{date}` its
+/// date, `{page}` the number of the page and `{pages}` the number of pages. `{chapter}`,
+/// `{section}` and `{subsection}` print the title of the one the page is in, and
+/// `{numbered chapter}` (`section`, `subsection`) its number too: "Chapter 2. The tides". A
+/// heading of level 1 is a chapter where the layout has chapters, a section elsewhere.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Heads {
@@ -370,6 +372,13 @@ impl Heads {
 pub struct Running {
     /// The head of every page but the first.
     pub header: Heads,
+    /// The head of the pages on the left, printed on both sides of the sheet. Empty: the same as
+    /// the others, left and right changed over.
+    pub left_header: Heads,
+    /// The head is printed in italics.
+    pub header_italic: bool,
+    /// A thin line is printed under the head.
+    pub header_rule: bool,
     /// The foot of every page. When it is not empty it takes the place of the page
     /// number of `page_numbers`: write `{page}` in it.
     pub footer: Heads,
@@ -377,40 +386,17 @@ pub struct Running {
     pub page_numbers: bool,
 }
 
-impl Running {
-    /// The fields a text of the header or the footer may have.
-    pub const FIELDS: [&'static str; 5] = ["{title}", "{authors}", "{section}", "{page}", "{pages}"];
-
-    /// The words between braces in the header and the footer that are no field, such as `{date}`: they are printed as
-    /// they are written.
-    ///
-    /// ```
-    /// let mut running = decker_layout::Running::default();
-    /// running.header.left = "{date}, {title}".into();
-    /// assert_eq!(running.unknown_fields(), ["{date}"]);
-    /// ```
-    pub fn unknown_fields(&self) -> Vec<String> {
-        let mut found = Vec::new();
-        for heads in [&self.header, &self.footer] {
-            for text in [&heads.left, &heads.center, &heads.right] {
-                for part in text.split('{').skip(1) {
-                    let Some((word, _)) = part.split_once('}') else { continue };
-                    let field = format!("{{{word}}}");
-                    let is_word = !word.is_empty() && word.chars().all(|c| c.is_alphanumeric() || c == '_');
-                    if is_word && !Running::FIELDS.contains(&field.as_str()) && !found.contains(&field) {
-                        found.push(field);
-                    }
-                }
-            }
-        }
-        found
-    }
-}
-
 impl Default for Running {
     /// The page number at the foot, nothing else.
     fn default() -> Running {
-        Running { header: Heads::default(), footer: Heads::default(), page_numbers: true }
+        Running {
+            header: Heads::default(),
+            left_header: Heads::default(),
+            header_italic: false,
+            header_rule: false,
+            footer: Heads::default(),
+            page_numbers: true,
+        }
     }
 }
 

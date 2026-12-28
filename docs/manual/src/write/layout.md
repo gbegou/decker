@@ -61,6 +61,30 @@ Useful ones:
   The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,
   so a page number is always on the outer edge. The same in the Word file.
 
+## Headers and footers
+
+Type what you want at the left, in the center and at the right of the header and the footer. In your text, these fields
+print what they name:
+
+| Field | Prints |
+|---|---|
+| `{page}`, `{pages}` | the page number, and how many pages there are |
+| `{title}`, `{authors}`, `{date}` | what you entered for the document |
+| `{chapter}`, `{section}`, `{subsection}` | the title of the chapter or section the page is in |
+| `{numbered chapter}`, `{numbered section}`, `{numbered subsection}` | the same with its number: "Chapter 2. The tides" |
+
+So `{page} / {pages}` prints "12 / 80". If you misspell a field, it's printed as you typed it and **View, Problems**
+tells you.
+
+Heading 1 is a chapter if your layout has **Chapter headings**, and a section if it doesn't. A page before the first section of a
+chapter shows the chapter's title instead.
+
+When you print on two sides, you can give left-hand pages a header of their own, in the three fields that start
+with **Left-hand pages**. The thesis layout does: the chapter is on the left, the section on the right. Leave these fields empty
+to mirror the other header. **Header in italics** and **Line under the header** change how both look.
+
+The first page of the document has no header, and neither does the first page of a chapter.
+
 ## Authors and institutions
 
 Each author has a name, an e-mail and **Institutions**: write several with semicolons between them. Authors who write the

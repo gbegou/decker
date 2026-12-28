@@ -55,10 +55,15 @@ impl Writer<'_> {
         self.layout.headings.chapters && self.layout.page.two_sided
     }
 
+    /// Whether pages have a running head: those on the left may have one alone.
+    pub(super) fn has_header(&self) -> bool {
+        !self.layout.header.is_empty() || self.layout.page.two_sided && !self.layout.left_header.is_empty()
+    }
+
     /// Whether each chapter is a section of pages: to start on a page on the right, or to have no
     /// running head on its first page. Word can ask for either in no other way.
     pub(super) fn chapters_are_sections(&self) -> bool {
-        self.layout.headings.chapters && (self.layout.page.two_sided || !self.layout.header.is_empty())
+        self.layout.headings.chapters && (self.layout.page.two_sided || self.has_header())
     }
 
     /// The heads and the feet of a section: for every page or, printed on both sides, one for the
@@ -69,7 +74,7 @@ impl Writer<'_> {
             out.push_str(&format!("<w:{tag}Reference w:type=\"{kind}\" r:id=\"{id}\"/>"));
         };
         let both = self.layout.page.two_sided;
-        let header = !self.layout.header.is_empty();
+        let header = self.has_header();
         if header {
             refer("header", "default", "rIdHeader");
             if both {
@@ -95,7 +100,7 @@ impl Writer<'_> {
     pub(super) fn section(&self, shape: Shape, start: Start, opens: bool, pages: PageNumbers) -> String {
         let page = &self.layout.page;
         let mut out = String::from("<w:sectPr>");
-        let header = !self.layout.header.is_empty();
+        let header = self.has_header();
         out.push_str(&self.references(opens));
         out.push_str(&self.note_numbering());
         match start {
@@ -161,13 +166,11 @@ impl Writer<'_> {
         }
     }
 
-    /// The part of a running head (`hdr`) or foot (`ftr`). `mirrored`: for a page on the left,
-    /// what is at the left goes to the right, and the other way round.
-    pub(super) fn running(&mut self, tag: &str, heads: &ResolvedHeads, mirrored: bool) -> String {
-        let (at_left, at_right) = if mirrored { (&heads.right, &heads.left) } else { (&heads.left, &heads.right) };
-        let left = self.pieces(at_left);
+    /// The part of a running head (`hdr`) or foot (`ftr`).
+    pub(super) fn running(&mut self, tag: &str, heads: &ResolvedHeads) -> String {
+        let left = self.pieces(&heads.left);
         let center = self.pieces(&heads.center);
-        let right = self.pieces(at_right);
+        let right = self.pieces(&heads.right);
         let tab = "<w:r><w:tab/></w:r>";
         let name = if tag == "hdr" { "Header" } else { "Footer" };
         let content = format!("<w:p><w:pPr>{}</w:pPr>{left}{tab}{center}{tab}{right}</w:p>", style(name));
@@ -186,7 +189,13 @@ impl Writer<'_> {
                         self.document.meta.authors.iter().map(|author| author.name.as_str()).collect();
                     plain_run("", &names.join(", "))
                 }
-                HeadPiece::Section => self.field("STYLEREF \"heading 1\"", ""),
+                HeadPiece::Date => plain_run("", &self.document.meta.date),
+                HeadPiece::Heading { level, numbered } => {
+                    let title = self.field(&format!("STYLEREF \"heading {level}\""), "");
+                    // `\n` asks for the number of the heading, with its word ("Chapter 2").
+                    let number = numbered.then(|| self.field(&format!("STYLEREF \"heading {level}\" \\n"), ""));
+                    number.map_or(title.clone(), |number| number + &plain_run("", ". ") + &title)
+                }
                 HeadPiece::Page => self.field("PAGE", &plain_run("", "1")),
                 HeadPiece::Pages => self.field("NUMPAGES", &plain_run("", "1")),
             };

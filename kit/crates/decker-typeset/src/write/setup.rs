@@ -133,6 +133,9 @@ fn layout(writer: &Writer) -> Value {
         ("floating", layout.figures_top.into()),
         ("spanned", writer.spanned.into()),
         ("header", heads(&layout.header, before.as_ref().map(|layout| &layout.header))),
+        ("left-header", heads(&layout.left_header, before.as_ref().map(|layout| &layout.left_header))),
+        ("header-italic", layout.header_italic.into()),
+        ("header-rule", layout.header_rule.into()),
         ("footer", heads(&layout.footer, before.as_ref().map(|layout| &layout.footer))),
         ("notes", notes),
         ("words", words(writer)),
@@ -206,7 +209,12 @@ fn head_piece(piece: &HeadPiece) -> Value {
         HeadPiece::Words(words) => Value::string(words),
         HeadPiece::Title => field("title"),
         HeadPiece::Authors => field("authors"),
-        HeadPiece::Section => field("section"),
+        HeadPiece::Date => field("date"),
+        HeadPiece::Heading { level, numbered } => Value::dict([
+            ("field", Value::string("heading")),
+            ("level", usize::from(*level).into()),
+            ("numbered", (*numbered).into()),
+        ]),
         HeadPiece::Page => field("page"),
         HeadPiece::Pages => field("pages"),
     }

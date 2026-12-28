@@ -6129,6 +6129,9 @@ class Run(t.TypedDict):
 class _Running_Optional(t.TypedDict, total=False):
     footer: "Heads"
     header: "Heads"
+    header_italic: bool
+    header_rule: bool
+    left_header: "Heads"
     page_numbers: bool
 
 

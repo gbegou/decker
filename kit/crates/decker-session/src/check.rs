@@ -300,6 +300,13 @@ mod tests {
     }
 
     #[test]
+    fn a_field_that_no_header_has_is_said() {
+        let text = "+++\n[layout.running.header]\nleft = \"{chapter} {autor}\"\n+++\n\nText.\n";
+        assert_eq!(codes(text, &[]), ["layout.field"]);
+        assert!(codes(&text.replace("autor", "authors"), &[]).is_empty());
+    }
+
+    #[test]
     fn raw_typst_whose_rules_reach_nothing_is_said() {
         let only = "```{=typst}\n#set text(size: 7pt)\n```\n\nText.\n";
         assert_eq!(codes(only, &[]), ["raw.nothing"]);

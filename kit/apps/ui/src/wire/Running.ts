@@ -10,6 +10,19 @@ export type Running = {
  */
 header: Heads, 
 /**
+ * The head of the pages on the left, printed on both sides of the sheet. Empty: the same as
+ * the others, left and right changed over.
+ */
+left_header: Heads, 
+/**
+ * The head is printed in italics.
+ */
+header_italic: boolean, 
+/**
+ * A thin line is printed under the head.
+ */
+header_rule: boolean, 
+/**
  * The foot of every page. When it is not empty it takes the place of the page
  * number of `page_numbers`: write `{page}` in it.
  */

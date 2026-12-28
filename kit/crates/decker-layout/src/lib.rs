@@ -46,7 +46,7 @@ mod store;
 pub mod unread;
 mod words;
 
-pub use bases::{base, bases, newest_base};
+pub use bases::{base, bases, newest_base, offered};
 pub use journal::{
     default_journal, fill, journal, journal_of_package, journals, AuthorsForm, Bibliography, Journal, JournalClass,
     Reading, TitleBlock,
@@ -60,8 +60,8 @@ pub use model::{
 };
 pub use numbering::{roman, Numeral, Pattern};
 pub use resolve::{
-    resolve, HeadPiece, ResolvedCaptions, ResolvedHeadings, ResolvedHeads, ResolvedLayout, ResolvedNotes, ResolvedPage,
-    ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
+    head_fields, resolve, unknown_head_fields, HeadPiece, ResolvedCaptions, ResolvedHeadings, ResolvedHeads,
+    ResolvedLayout, ResolvedNotes, ResolvedPage, ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
 };
 pub use store::LayoutError;
 pub use words::{date, has_words, words, Words};

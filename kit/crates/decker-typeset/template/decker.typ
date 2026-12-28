@@ -646,6 +646,36 @@
   names.slice(0, -1).join(", ") + " " + and-word + " " + names.last()
 }
 
+// The title of the heading of a level that a page is in: the last one before the end of the page. A page of
+// a chapter that has no section yet has the title of the chapter.
+#let head-title(level, numbered, words) = {
+  // The headings of a level up to this page, after a place.
+  let until-here(level, after: none) = {
+    let found = heading.where(level: level)
+    query(if after == none { found } else { found.after(after) }).filter(found => found.location().page() <= here().page())
+  }
+  let title = none
+  for level in range(1, level + 1) {
+    // Under this one only: the section of a chapter before is not this page's.
+    let found = until-here(level, after: if title != none { title.location() })
+    if found.len() > 0 { title = found.last() }
+  }
+  if title == none { return }
+  // A copy of the title, marked as one (see `listing`).
+  [#box({
+    if numbered and title.numbering != none {
+      if title.level == 1 and setup.get().layout.headings.chapters {
+        [#if in-appendix.at(title.location()) { words.appendix } else { words.chapter } ]
+      }
+      let number = numbering(title.numbering, ..counter(heading).at(title.location()))
+      // One dot after it, whether its pattern has one or not.
+      if type(number) == str { number.trim(".", at: end) } else { number }
+      [. ]
+    }
+    title.body
+  })<decker-copy>]
+}
+
 // One piece of a running head: words, or a field (`(field: "page")`).
 #let head-piece(piece, meta, words) = {
   if type(piece) == str { return piece }
@@ -658,32 +688,42 @@
   else if field == "authors" { name-list(meta.authors.map(author => author.name), words.and) }
   else if field == "page" { context counter(page).display() }
   else if field == "pages" { context str(among().at("pages", default: counter(page).final().first())) }
-  else if field == "section" {
-    context {
-      // The last section title before the end of this page.
-      let before = query(heading.where(level: 1)).filter(found => found.location().page() <= here().page())
-      // A copy of the title, marked as one (see `listing`).
-      if before.len() > 0 [#box(before.last().body)<decker-copy>]
-    }
-  }
+  else if field == "date" { meta.date }
+  else if field == "heading" { context head-title(piece.level, piece.numbered, words) }
 }
 
-// A running head or foot: what is at the left, in the center and at the right. Printed on both
-// sides of the sheet (`mirrored`), left and right change over on even pages, which are on the
-// left of the open book: what is at the outer edge stays there.
-#let running(heads, meta, words, mirrored: false) = {
-  let side(pieces) = pieces.map(piece => head-piece(piece, meta, words)).join()
+// A running head or foot: what is at the left, in the center and at the right.
+#let running(heads, meta, words) = {
   if heads.left.len() + heads.center.len() + heads.right.len() == 0 { return none }
+  let side(pieces) = pieces.map(piece => head-piece(piece, meta, words)).join()
+  // With nothing in the center, a long title has the room that a page number, or nothing, leaves it.
+  let is-short(pieces) = pieces.all(piece => type(piece) == str or piece.field in ("page", "pages"))
+  let columns = if heads.center.len() > 0 or is-short(heads.left) == is-short(heads.right) { (1fr, auto, 1fr) }
+    else if is-short(heads.left) { (auto, auto, 1fr) } else { (1fr, auto, auto) }
   set text(size: 0.85em)
   grid(
-    columns: (1fr, auto, 1fr),
+    columns: columns,
+    column-gutter: 0.8em,
     align: (left, center, right),
-    ..if mirrored and calc.even(here().page()) {
-      (side(heads.right), side(heads.center), side(heads.left))
-    } else {
-      (side(heads.left), side(heads.center), side(heads.right))
-    },
+    side(heads.left), side(heads.center), side(heads.right),
   )
+}
+
+// The head of a page: that of the pages on the left is another, printed on both sides of the sheet.
+#let running-head(layout, meta, words) = {
+  let on-left = layout.page.two-sided and calc.even(here().page())
+  let head = running(if on-left { layout.left-header } else { layout.header }, meta, words)
+  if head == none { return }
+  if layout.header-italic { head = emph(head) }
+  if layout.header-rule { block(width: 100%, inset: (bottom: 0.35em), stroke: (bottom: 0.4pt), head) } else { head }
+}
+
+// The foot of a page. Printed on both sides of the sheet, left and right change over on even pages, which are on
+// the left of the open book: what is at the outer edge stays there.
+#let running-foot(layout, meta, words) = {
+  let foot = layout.footer
+  if layout.page.two-sided and calc.even(here().page()) { foot = (left: foot.right, center: foot.center, right: foot.left) }
+  running(foot, meta, words)
 }
 
 // Whether there is something to print as a title block.
@@ -779,12 +819,12 @@
     header: context {
       let opens(title) = title.location().page() == here().page()
       if counter(page).get().first() > 1 and not (headings.chapters and query(heading.where(level: 1)).any(opens)) {
-        running(layout.header, meta, words, mirrored: sheet.two-sided)
+        running-head(layout, meta, words)
       }
     },
     // The page of the title alone has no number.
     footer: context if not (sheet.title-page and not own-template and has-title-block(meta) and here().page() == 1) {
-      running(layout.footer, meta, words, mirrored: sheet.two-sided)
+      running-foot(layout, meta, words)
     },
     background: if sheet.watermark != "" {
       rotate(-45deg, text(size: 72pt, fill: luma(225), weight: "bold", sheet.watermark))

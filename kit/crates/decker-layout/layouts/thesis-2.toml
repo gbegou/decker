@@ -1,0 +1,33 @@
+# A thesis: chapters on a page of their own, the title on another, i, ii, iii before the first
+# chapter, a wider margin on the side of the binding.
+# Version 2: the chapter at the head of the left pages, the section at that of the right ones.
+base = "Thesis"
+base_version = 2
+
+[page]
+margins = { top = "28mm", bottom = "28mm", left = "32mm", right = "25mm" }
+two_sided = true
+title_page = true
+
+[text]
+leading = 0.75
+
+[headings]
+chapters = true
+sizes = ["22pt", "14pt", "12pt"]
+
+[numbering]
+equations_by_section = true
+figures_by_section = true
+roman_front_matter = true
+
+[symbols]
+links = true
+
+[running]
+header = { left = "{numbered section}" }
+left_header = { right = "{numbered chapter}" }
+header_italic = true
+header_rule = true
+# On the outer edge, where a thumb looks for them: left and right change over on even pages.
+footer = { right = "{page}" }

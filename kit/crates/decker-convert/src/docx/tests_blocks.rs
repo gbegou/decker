@@ -415,6 +415,22 @@ fn a_chapter_says_its_word_once_where_it_starts_and_where_it_is_cited() {
 }
 
 #[test]
+fn the_heads_have_the_date_the_headings_their_look_and_a_side_of_their_own() {
+    let (_, parts) = exported(
+        "+++\ntitle = \"T\"\ndate = \"May 2026\"\n[layout.page]\ntwo_sided = true\n[layout.headings]\nchapters = true\n\
+         [layout.running]\nheader_italic = true\nheader_rule = true\nheader = { left = \"{section} {date}\" }\n\
+         left_header = { right = \"{numbered chapter}\" }\n+++\n\n# One\n\nA.\n",
+    );
+    let (right, left) = (part(&parts, "word/header1.xml"), part(&parts, "word/header2.xml"));
+    assert!(right.contains(" STYLEREF \"heading 2\" ") || right.contains("STYLEREF &quot;heading 2&quot;"), "{right}");
+    assert!(right.contains("May 2026") && !right.contains("heading 1"), "{right}");
+    assert!(left.contains("\\n") && left.matches("heading 1").count() == 2, "{left}");
+    let styles = part(&parts, "word/styles.xml");
+    let header = styles.split("w:styleId=\"Header\"").nth(1).expect("the style").split("</w:style>").next();
+    assert!(header.is_some_and(|style| style.contains("<w:pBdr>") && style.contains("<w:i/>")), "{header:?}");
+}
+
+#[test]
 fn the_first_chapter_after_the_roman_pages_has_no_running_head_and_starts_at_one() {
     let (_, parts) = exported(
         "+++\ntitle = \"T\"\n[layout.numbering]\nroman_front_matter = true\n[layout.headings]\nchapters = true\n\

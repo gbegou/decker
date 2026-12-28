@@ -25,5 +25,5 @@ figures_by_section = true
 roman_front_matter = true
 
 [running]
-header = { left = "{title}", right = "{section}" }
+header = { left = "{title}", right = "{chapter}" }
 footer = { right = "{page}" }
