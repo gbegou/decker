@@ -14,11 +14,10 @@
 //! list is in the documentation of [`super`]). Comparing the file with the open
 //! document would show all of that as changes the co-author never made.
 //!
-//! So the export keeps the document as it was in the file (`docx/kept.rs`), and the
-//! base is that document *seen through Word*: written as a Word file and read back,
-//! here, with the same code. What the format loses is then lost in the base and in
-//! theirs alike, and only what the co-author did differs between the two. Where they
-//! changed nothing, the merge keeps our block, whole.
+//! So the export keeps the document as it was in the file (`docx/kept.rs`). That is the base. It is also *seen
+//! through Word* here: written as a Word file and read back, with the same code. What the format loses is then lost
+//! in it and in theirs alike, and only what the co-author did differs between the two. Whatever they left is put back
+//! as it was sent ([`decker_doc::translated`]): a notation is a notation again, in a sentence they changed too.
 //!
 //! A Word file that decker did not write has no document kept: there is no base, and
 //! the caller compares the file with the open document as it is.
@@ -27,7 +26,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use decker_doc::edit::{Decision, Editor, Scope, Stamp};
-use decker_doc::{Diagnostic, Document, Place};
+use decker_doc::{resaved, signed_words, translated, Diagnostic, Document, Place, SignedWords};
 use decker_science::NotationSet;
 
 use super::package::Package;
@@ -37,13 +36,16 @@ use crate::ConvertError;
 /// A Word file read for a merge.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Back {
-    /// The document the co-author started from, as Word shows it, in the file format;
-    /// `None` when the file does not hold it (decker did not write it).
+    /// The document the co-author started from, in the file format; `None` when the file does not hold it (decker did
+    /// not write it).
     pub base: Option<String>,
     /// The document the co-author has now, in the file format.
     pub theirs: String,
-    /// Who saved the file last, as Word names them; "Word" when the file does not say.
+    /// Who saved the file last, as Word names them. When the file does not say, whoever tracked changes in it, or
+    /// "Word".
     pub from: String,
+    /// The words whose change was tracked in Word, with who changed them.
+    pub signed: Vec<SignedWords>,
     /// The files the co-author's document needs beside it: its pictures.
     pub files: Vec<File>,
     /// What was not understood in the file, and what was done instead.
@@ -60,44 +62,49 @@ pub struct Back {
 /// Those of [`read`], when the bytes are not a Word file.
 pub fn back(bytes: &[u8], notations: Option<&NotationSet>, folder: &Path) -> Result<Back, ConvertError> {
     let imported = read(bytes)?;
+    let package = Package::open(bytes)?;
     let mut diagnostics = imported.diagnostics;
     // The changes of the co-author are signed with who saved the file, and dated now.
     diagnostics.retain(|said| said.code != super::UNSIGNED);
-    let base = match &imported.original {
-        Some(original) => through_word(original, notations, folder, &mut diagnostics),
-        None => None,
-    };
+    let sent = imported.original.as_ref().and_then(|original| {
+        let sent = settled(decker_doc::format::read(original, &acronyms(notations)).ok()?);
+        let file = crate::docx::write(&sent, notations, folder).ok()?;
+        Some((sent, settled(read(&file.bytes).ok()?.document)))
+    });
+    if imported.original.is_some() && sent.is_none() {
+        diagnostics.push(Diagnostic::warning("docx.base", Place::Document, NO_BASE.to_string()));
+    }
+    let signed = signed_words(&imported.document);
+    let mut theirs = settled(imported.document);
+    if let Some((_, seen)) = sent.as_ref().filter(|_| package.is_from_libreoffice()) {
+        resaved(seen, &mut theirs);
+        diagnostics.retain(|said| said.code != super::LIBREOFFICE);
+        diagnostics.push(Diagnostic::warning(super::LIBREOFFICE, Place::Document, RESIZED.to_string()));
+    }
+    let theirs = sent.as_ref().map_or_else(|| theirs.clone(), |(sent, seen)| translated(sent, seen, &theirs));
+    let from = last_saved_by(&package).or_else(|| signed.first().map(|one| one.author.clone()));
     Ok(Back {
-        base,
-        theirs: written(settled(imported.document))?,
-        from: last_saved_by(bytes),
+        base: sent.map(|(sent, _)| written(sent)).transpose()?,
+        theirs: written(theirs)?,
+        from: from.unwrap_or_else(|| String::from("Word")),
+        signed,
         files: imported.files,
         diagnostics,
     })
 }
 
-/// A document, given in the file format, as it comes back from a Word file nobody
-/// touched. `None`, with a problem reported, when the text kept in the file cannot be read: the
-/// merge then goes without a base.
-fn through_word(
-    original: &str,
-    notations: Option<&NotationSet>,
-    folder: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) -> Option<String> {
-    let acronyms: BTreeSet<String> =
-        notations.map(NotationSet::acronym_names).unwrap_or_default().into_iter().collect();
-    let seen = decker_doc::format::read(original, &acronyms)
-        .ok()
-        .and_then(|document| crate::docx::write(&document, notations, folder).ok())
-        .and_then(|file| read(&file.bytes).ok())
-        .and_then(|imported| written(settled(imported.document)).ok());
-    if seen.is_none() {
-        let message = "Could not read the original document kept in the Word file. The file is compared with the \
-         current document, so details that Word does not keep may show as changes.";
-        diagnostics.push(Diagnostic::warning("docx.base", Place::Document, message.to_string()));
-    }
-    seen
+/// What is said when the document kept in the file cannot be read.
+const NO_BASE: &str =
+    "Could not read the original document kept in the Word file. The file is compared with the current \
+                       document, so details that Word does not keep may show as changes.";
+
+/// What is said of a file LibreOffice saved: what it changes by itself is not told from what the co-author did.
+const RESIZED: &str = "LibreOffice saved this file. Pictures and columns without a set width stay that way, even if \
+                       your co-author resized them.";
+
+/// The names of the acronyms, which the reader of a document has to know.
+fn acronyms(notations: Option<&NotationSet>) -> BTreeSet<String> {
+    notations.map(NotationSet::acronym_names).unwrap_or_default().into_iter().collect()
 }
 
 /// A document with its tracked changes accepted.
@@ -122,12 +129,12 @@ fn written(document: Document) -> Result<String, ConvertError> {
     })
 }
 
-/// Who saved the file last (`cp:lastModifiedBy` in `docProps/core.xml`), or "Word".
-fn last_saved_by(bytes: &[u8]) -> String {
-    let name = Package::open(bytes).ok().and_then(|package| package.text("docProps/core.xml")).and_then(|text| {
+/// Who saved the file last (`cp:lastModifiedBy` in `docProps/core.xml`).
+fn last_saved_by(package: &Package) -> Option<String> {
+    let name = package.text("docProps/core.xml").and_then(|text| {
         let tree = roxmltree::Document::parse(&text).ok()?;
         let node = tree.descendants().find(|node| node.tag_name().name() == "lastModifiedBy")?;
         Some(node.text().unwrap_or_default().trim().to_string())
     });
-    name.filter(|name| !name.is_empty()).unwrap_or_else(|| String::from("Word"))
+    name.filter(|name| !name.is_empty())
 }

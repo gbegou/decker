@@ -104,8 +104,10 @@ impl Writer<'_> {
             }
             let printed = with_change(printed, inline.revision.as_ref(), self.options.changes, false);
             if let Some(printed) = printed {
-                // A passage with a comment is highlighted, once however many comments.
-                out.append(if inline.comments.is_empty() { printed } else { printed.inside("decker.commented") });
+                // A passage with a comment is highlighted, once however many comments. One that is dealt with
+                // marks nothing.
+                let is_marked = inline.comments.iter().any(|id| !self.resolved.contains(id));
+                out.append(if is_marked { printed.inside("decker.commented") } else { printed });
             }
             offset += inline.len();
         }

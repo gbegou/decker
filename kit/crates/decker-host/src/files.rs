@@ -253,7 +253,7 @@ impl Host {
     fn join_into_file(&self, place: &str, path: &str, key: &Access) -> Reply {
         let joined = |folder: &Path| match decker_history::Versions::join(place, folder, key) {
             Ok(_) => {
-                self.agreed(place);
+                self.agreed(place, Path::new(path));
                 Ok(())
             }
             Err(decker_history::HistoryError::Access) => Err(Failure::NeedsKey),

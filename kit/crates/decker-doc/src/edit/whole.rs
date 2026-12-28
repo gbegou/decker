@@ -12,13 +12,46 @@ use crate::operation::Operation;
 impl Editor<'_> {
     /// Replaces the title block (title, authors, abstract, language…).
     ///
-    /// Changes of the title block are not tracked: they are seen by comparing versions.
+    /// The change is made at once, whether or not changes are tracked: it is what the panel of the document does. See
+    /// [`Editor::propose_metadata`].
     ///
     /// # Errors
     ///
     /// None today; the `Result` is that of every command.
     pub fn set_metadata(&mut self, meta: Metadata) -> Result<Change, EditError> {
         self.commit("Change title block", vec![Operation::SetMetadata { meta: Box::new(meta) }], None)
+    }
+
+    /// Replaces the title block as somebody whose changes are tracked: what a reader sees of it (title, abstract,
+    /// authors, date, keywords) waits to be accepted, as a [`crate::Difference`]. The rest changes at once, and so does
+    /// everything when changes are not tracked.
+    ///
+    /// ```
+    /// use decker_doc::edit::{Command, Decision, Editor, Scope, Stamp};
+    /// use decker_doc::{Document, Metadata};
+    ///
+    /// let mut document = Document::new();
+    /// document.meta = Metadata { date: "May".into(), track_changes: true, ..Metadata::default() };
+    /// let wanted = Metadata { date: "June".into(), language: "fr".into(), ..document.meta.clone() };
+    /// let mut editor = Editor::new(&mut document, Stamp::default());
+    /// editor.propose_metadata(wanted)?;
+    /// editor.run(Command::Decide { scope: Scope::Difference(1), decision: Decision::Accept })?;
+    /// assert_eq!((document.meta.date.as_str(), document.meta.language.as_str()), ("June", "fr"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// None today; the `Result` is that of every command.
+    pub fn propose_metadata(&mut self, meta: Metadata) -> Result<Change, EditError> {
+        if !self.tracking() {
+            return self.set_metadata(meta);
+        }
+        let mut wanted = self.document.clone();
+        let (now, lines) = self.document.proposed_lines(&meta, &self.stamp);
+        wanted.meta = now;
+        wanted.add_differences(lines);
+        self.rewrite_as("Change title block", &wanted)
     }
 
     /// Starts or stops recording edits as tracked changes.

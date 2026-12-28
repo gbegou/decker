@@ -9,13 +9,14 @@
 
 use std::collections::BTreeSet;
 
+use decker_layout::unread::Unread;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use ts_rs::TS;
 
 /// A field that would change.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ProposedField {
     /// The names that lead to it: `["style", "accent"]`, or `["placeholders", "title", "size"]`.
     pub path: Vec<String>,
@@ -27,6 +28,11 @@ pub struct ProposedField {
     #[ts(type = "unknown")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<Value>,
+    /// The fields decker does not know, to be written again.
+    #[serde(flatten, with = "decker_layout::unread::among")]
+    #[ts(skip)]
+    #[schemars(skip)]
+    pub unread: Unread,
 }
 
 /// A field that would change was changed since.
@@ -121,7 +127,12 @@ fn compare(before: Option<&Value>, to: Option<&Value>, path: &[String], found: &
                 compare(Some(old), Some(new), &deeper(name_of(old).unwrap_or_default()), found);
             }
         }
-        _ => found.push(ProposedField { path: path.to_vec(), before: before.cloned(), to: to.cloned() }),
+        _ => found.push(ProposedField {
+            path: path.to_vec(),
+            before: before.cloned(),
+            to: to.cloned(),
+            unread: Unread::new(),
+        }),
     }
 }
 

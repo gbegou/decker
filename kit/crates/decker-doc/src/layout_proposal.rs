@@ -10,6 +10,7 @@
 //!
 //! See `docs/dev/architecture/design-proposals.md`.
 
+use decker_layout::unread::Unread;
 use decker_layout::Layout;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -24,7 +25,7 @@ const UNSEEN: &str = "base_version";
 
 /// A change of the layout somebody proposed.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct LayoutProposal {
     /// What tells it from the others of this document.
     pub id: u64,
@@ -36,6 +37,11 @@ pub struct LayoutProposal {
     pub date: String,
     /// The options that would change.
     pub changes: Vec<ProposedField>,
+    /// The fields decker does not know, to be written again.
+    #[serde(flatten, with = "decker_layout::unread::among")]
+    #[ts(skip)]
+    #[schemars(skip)]
+    pub unread: Unread,
 }
 
 /// A proposal as a window shows it.
@@ -117,7 +123,7 @@ impl Document {
         let id = proposals.iter().map(|one| one.id).max().unwrap_or(0) + 1;
         proposals.retain(|earlier| !earlier.changes.is_empty());
         let (author, date) = (stamp.author.clone(), stamp.date.clone());
-        proposals.push(LayoutProposal { id, label: label.to_string(), author, date, changes });
+        proposals.push(LayoutProposal { id, label: label.to_string(), author, date, changes, unread: Unread::new() });
         proposals
     }
 

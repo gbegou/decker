@@ -41,6 +41,8 @@ export class Macros {
   problem = $state<string | null>(null);
   /** Whether the panel with the list and the output shows. */
   panel = $state(false);
+  /** Whether the document is out of sight, behind a comparison: no macro may change it then. */
+  held = $state(false);
   /** Whether the box that asks the name of a new macro shows. */
   making = $state(false);
 
@@ -60,7 +62,7 @@ export class Macros {
       name: macro.name,
       help: macro.description,
       note: macro.scope === "Person" ? say("macros.person") : say("macros.document"),
-      enabled: !this.busy,
+      enabled: !this.busy && !this.held,
       run: () => void this.run(macro.path),
     }));
   }

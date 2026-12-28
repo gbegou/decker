@@ -33,7 +33,7 @@ const ENDINGS: [(&str, App); 6] = [
 
 /// The commands of the command line: `decker info` is one, even beside a document named `info`. (A
 /// test of `decker-cli` checks that these are the ones it has.)
-pub const COMMANDS: [&str; 17] = [
+pub const COMMANDS: [&str; 25] = [
     "typeset",
     "export",
     "import",
@@ -47,6 +47,14 @@ pub const COMMANDS: [&str; 17] = [
     "bibliography",
     "notations",
     "recover",
+    "versions",
+    "compare",
+    "share",
+    "send",
+    "receive",
+    "join",
+    "merge",
+    "review",
     "diagnose",
     "doctor",
     "mcp",

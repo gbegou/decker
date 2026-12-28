@@ -7012,6 +7012,22 @@
         {
           "properties": {
             "type": {
+              "const": "ProposeMetadata",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Metadata"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetPictureInfo",
               "type": "string"
             },
@@ -8048,7 +8064,6 @@
       "type": "object"
     },
     "Difference": {
-      "additionalProperties": false,
       "properties": {
         "author": {
           "default": "",
@@ -8073,6 +8088,9 @@
         "of": {
           "$ref": "#/$defs/DifferenceOf",
           "default": "file"
+        },
+        "proposed": {
+          "type": "boolean"
         },
         "theirs": {
           "type": [
@@ -11167,7 +11185,6 @@
       "type": "object"
     },
     "LayoutProposal": {
-      "additionalProperties": false,
       "properties": {
         "author": {
           "default": "",
@@ -17257,7 +17274,6 @@
       ]
     },
     "ProposedField": {
-      "additionalProperties": false,
       "properties": {
         "before": {},
         "path": {
@@ -19594,6 +19610,24 @@
           "properties": {
             "type": {
               "const": "Layout",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Difference",
               "type": "string"
             },
             "value": {

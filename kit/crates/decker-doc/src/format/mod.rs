@@ -72,6 +72,7 @@ mod lists;
 mod scan;
 mod syntax;
 mod table;
+mod two_versions;
 
 #[cfg(test)]
 mod tests;
@@ -91,6 +92,7 @@ pub use files::{
     blocks_of_chapter, comments_of_chapter, join, main_of_chapter, read_again, write_chapter_alone,
     write_chapter_alone_placed, write_files, write_files_beside, ChapterFault, Joined, Texts,
 };
+pub use two_versions::two_versions;
 
 /// Why a file could not be read or written.
 #[derive(Debug, thiserror::Error)]
@@ -208,7 +210,7 @@ pub fn write_block(block: &Block) -> String {
 /// # Ok::<(), decker_doc::format::FormatError>(())
 /// ```
 pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Document, FormatError> {
-    read_among(source, acronyms, &BTreeSet::new())
+    two_versions::read(source, acronyms)
 }
 
 /// Reads text that is to be put into a document that already has blocks: like [`read`], but
@@ -219,6 +221,15 @@ pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Document, Forma
 ///
 /// As [`read`].
 pub fn read_among(
+    source: &str,
+    acronyms: &BTreeSet<String>,
+    labels_among: &BTreeSet<String>,
+) -> Result<Document, FormatError> {
+    read_marked(source, acronyms, labels_among)
+}
+
+/// Reads a text as it is, the marks of git in it included.
+fn read_marked(
     source: &str,
     acronyms: &BTreeSet<String>,
     labels_among: &BTreeSet<String>,

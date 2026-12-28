@@ -126,6 +126,11 @@ impl Host {
         Ok(reply)
     }
 
+    /// What the person's consents about the document of a session are given to: its file, or its folder.
+    pub(crate) fn consent_key(&self, session: SessionId) -> Option<PathBuf> {
+        self.macro_place(session).map(|place| place.key)
+    }
+
     /// The folder of a document or presentation session, and which it is.
     fn macro_place(&self, session: SessionId) -> Option<Place> {
         if let Some(folder) = self.ask_for(session, |open| open.folder().path().to_path_buf()) {

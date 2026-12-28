@@ -347,7 +347,9 @@ impl OpenDocument {
             typing && self.typing.as_ref().is_some_and(|last| last.caret == before && last.at.elapsed() < TYPING_PAUSE);
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let taken = self.names_taken(&command);
-        let mut editor = Editor::new(&mut self.document, stamp).beside(taken.iter().map(String::as_str));
+        let mut editor = Editor::new(&mut self.document, stamp)
+            .beside(taken.iter().map(String::as_str))
+            .knowing(self.companions.acronyms());
         let change = editor.run(command)?;
         let before = self.selected_at(before);
         self.selection = followed(&self.selection, &change.undo);

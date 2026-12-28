@@ -61,6 +61,7 @@ impl OpenDocument {
         }
         theirs.rename_pictures(&files.pictures);
         let mut merged = decker_doc::merge(&base, &ours, &theirs, &stamp);
+        merged.document.sign(&stamp, &copy.signed);
         merged.differences += files.differences.len();
         merged.document.add_differences(files.differences.clone());
         Ok((merged, files))
@@ -151,6 +152,20 @@ impl OpenDocument {
     /// [`SourceError::Choice`] when there is no such difference or theirs no longer fits, such as a notation that
     /// needs another one deleted since; [`SourceError::Read`] when a file cannot be written. Nothing is changed then.
     pub fn choose(&mut self, id: u64, keep: Keep) -> Result<Option<Done>, SourceError> {
+        let name = match keep {
+            Keep::Mine => "Keep mine",
+            Keep::Theirs => "Take theirs",
+            Keep::Both => "Keep both",
+        };
+        self.choose_named(name, id, keep)
+    }
+
+    /// The same, as a step with a name of its own.
+    ///
+    /// # Errors
+    ///
+    /// As [`OpenDocument::choose`].
+    pub fn choose_named(&mut self, name: &str, id: u64, keep: Keep) -> Result<Option<Done>, SourceError> {
         let found = self.document.differences.iter().find(|one| one.id == id).cloned();
         let one = found.ok_or_else(|| SourceError::Choice("This choice was made already".to_string()))?;
         let mut wanted = self.document.clone();
@@ -166,11 +181,6 @@ impl OpenDocument {
                 }
                 Vec::new()
             }
-        };
-        let name = match keep {
-            Keep::Mine => "Keep mine",
-            Keep::Theirs => "Take theirs",
-            Keep::Both => "Keep both",
         };
         self.change_together(name, edits, &wanted)
     }

@@ -154,6 +154,8 @@ struct Writer<'a> {
     labels: BTreeSet<String>,
     /// Those of what a tracked change removes alone, with the words of a reference to them.
     uncounted: BTreeMap<String, Target>,
+    /// The comments that are dealt with.
+    resolved: BTreeSet<u64>,
     /// The labels already put on a block: a label used twice stays on the first.
     labelled: BTreeSet<String>,
     /// The texts written so far.
@@ -357,6 +359,7 @@ impl<'a> Writer<'a> {
             language: document.meta.language.clone(),
             labels,
             uncounted: held::uncounted_references(document, options.changes),
+            resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
             labelled,
             texts,
             named: HashMap::new(),

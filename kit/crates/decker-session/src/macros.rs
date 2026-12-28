@@ -154,7 +154,7 @@ impl Settings {
 
 /// How a folder is written in the list of folders agreed to: its real path when it can be
 /// found (so that a link or `..` does not make it two), as it is otherwise.
-fn key_of(folder: &Path) -> String {
+pub(crate) fn key_of(folder: &Path) -> String {
     crate::full_path(folder).to_string_lossy().into_owned()
 }
 

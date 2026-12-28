@@ -48,7 +48,7 @@ pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
         document.chapter_files().iter().map(|chapter| (chapter.blocks.start, chapter.file)).collect();
     let headings = document.blocks().iter().enumerate().filter_map(|(rank, block)| match &block.kind {
         BlockKind::Heading(heading) => {
-            let title = block.kind.text(&Part::Body).map(decker_text::Text::to_plain).unwrap_or_default();
+            let title = block.kind.text(&Part::Body).map(decker_text::Text::to_words_kept).unwrap_or_default();
             let length = chapters.get(&rank).copied().unwrap_or_default();
             let file = files.get(&rank).map(ToString::to_string);
             Some(OutlineEntry { block: block.id, level: heading.level, title, chapter: length > 0, length, file })

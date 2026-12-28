@@ -109,3 +109,15 @@ test("the buttons of a choice are in sight in a small window with three panels o
   }
   await page.close();
 });
+
+test("a title that a script changed while changes are tracked is accepted like any other change", async () => {
+  const proposed = waiting(4, "title", "title", 'title = "Tides of the bay"', "proposed = true\n");
+  const { page, file } = await rig.open(`+++\ntitle = "Tides"\n\n${proposed}+++\n\nThe tide rises.\n`);
+  const card = page.getByRole("article", { name: "Title block: Title" });
+  assert.match(await card.innerText(), /Now\s+Tides[^]*Proposed\s+Tides of the bay/);
+  assert.equal(await card.getByRole("button", { name: "Keep mine" }).count(), 0);
+  await card.getByRole("button", { name: "Accept" }).click();
+  await until(async () => (await page.locator("[data-difference]").count()) === 0, "the title to be accepted");
+  await page.keyboard.press("Control+s");
+  await until(async () => /title = "Tides of the bay"/.test(await readFile(file, "utf8")), "the title in the file");
+});

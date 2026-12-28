@@ -91,7 +91,8 @@ impl Editor<'_> {
     /// Shows the changes of a draft as tracked changes, signed by whoever edits: the
     /// document says what is added and what is removed, and a person accepts or rejects
     /// each. One command called `name`. A change of the layout waits too, beside the document (see
-    /// [`crate::LayoutProposal`]); one of the title block is made at once.
+    /// [`crate::LayoutProposal`]), and so does one of what a reader sees of the title block (see
+    /// [`Editor::propose_metadata`]).
     ///
     /// # Errors
     ///
@@ -100,6 +101,9 @@ impl Editor<'_> {
         let mut compared = crate::diff(self.document, &draft.document, &self.stamp);
         compared.proposals = self.document.proposals_with(&draft.document.layout, name, &self.stamp);
         compared.layout.clone_from(&self.document.layout);
+        let (now, lines) = self.document.proposed_lines(&draft.document.meta, &self.stamp);
+        compared.meta = now;
+        compared.add_differences(lines);
         self.rewrite_as(name, &compared)
     }
 }

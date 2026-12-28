@@ -105,6 +105,13 @@ fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
     // A file that is there is ours, and stays: Word may have written the same picture in another way.
     let new = back.files.into_iter().filter(|file| !folder.join(&file.name).exists());
     let files = new.map(|file| TheirFile { name: file.name, theirs: Some(file.content), ..TheirFile::default() });
-    let copy = TheirCopy { base, theirs: back.theirs, author: back.from, files: files.collect(), notations: None };
+    let copy = TheirCopy {
+        base,
+        theirs: back.theirs,
+        author: back.from,
+        files: files.collect(),
+        notations: None,
+        signed: back.signed,
+    };
     Ok(Found { copy, problems: back.diagnostics })
 }

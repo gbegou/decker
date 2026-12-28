@@ -330,7 +330,7 @@ fn headings(open: &OpenDocument, from: Option<u64>) -> Result<String, String> {
         let indent = "  ".repeat(usize::from(heading.level.saturating_sub(1)));
         let label = block.attrs.label.as_ref().map(|label| format!(" {{#{label}}}")).unwrap_or_default();
         let file = files.get(&block.id).map(|file| format!(" in {file}")).unwrap_or_default();
-        lines.push(format!("{indent}[{}] {}{label} ({words} words){file}", block.id.0, heading.text.to_plain()));
+        lines.push(format!("{indent}[{}] {}{label} ({words} words){file}", block.id.0, heading.text.to_words_kept()));
     }
     if lines.is_empty() {
         lines.push("The document is empty: `edit_document` with an `insert` starts it.".to_string());

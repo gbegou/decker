@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use decker_host::Host;
+use decker_session::Settings;
 use serde_json::{json, Value};
 
 use crate::place;
@@ -46,6 +47,7 @@ impl Two {
     pub(crate) fn with(text: &str, files: &[(&str, &str)]) -> Two {
         let place = tempfile::tempdir().expect("a folder to write in");
         let host = Host::new(|_| {}).with_area(place::away());
+        host.set_macro_settings(Settings::at(Some(place.path().join("settings"))));
         let two = Two { host, place };
         std::fs::create_dir(two.folder(Ana)).expect("made");
         std::fs::write(two.folder(Ana).join("document.md"), text).expect("written");
@@ -343,4 +345,17 @@ fn a_paragraph_removed_here_and_commented_there_is_a_choice_and_the_comment_is_s
     two.decide(Ben, "Reject");
     assert!(two.text(Ben).contains("that says little."), "{}", two.text(Ben));
     assert_eq!(two.comments(Ben).len(), 1);
+}
+
+#[test]
+fn the_folder_a_document_is_shared_through_is_remembered_for_that_document() {
+    let two = Two::new();
+    let settings = Settings::at(Some(two.place.path().join("settings")));
+    let shared = two.place.path().join("shared").to_string_lossy().into_owned();
+    // Ana typed it to share, Ben to join.
+    for who in [Ana, Ben] {
+        assert_eq!(settings.shared_folders(&two.folder(who)), std::slice::from_ref(&shared));
+        assert_eq!(two.ask(who, "Versions", json!({}))["agreed"], true);
+    }
+    assert!(settings.shared_folders(two.place.path()).is_empty() && settings.shared_places().is_empty());
 }

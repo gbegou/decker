@@ -225,12 +225,15 @@ pub struct Editor<'a> {
     /// The files that are in the folder and are no chapter of the document: see
     /// [`Editor::beside`].
     beside: BTreeSet<String>,
+    /// The names of the acronyms, which tell an acronym from a citation in a line that is read: see
+    /// [`Editor::knowing`].
+    acronyms: BTreeSet<String>,
 }
 
 impl<'a> Editor<'a> {
     /// An editor of a document, for a person at a time.
     pub fn new(document: &'a mut Document, stamp: Stamp) -> Editor<'a> {
-        Editor { document, stamp, beside: BTreeSet::new() }
+        Editor { document, stamp, beside: BTreeSet::new(), acronyms: BTreeSet::new() }
     }
 
     /// The same editor, told which files are in the folder and are no chapter of the document.
@@ -239,6 +242,13 @@ impl<'a> Editor<'a> {
     #[must_use]
     pub fn beside<'n>(mut self, files: impl IntoIterator<Item = &'n str>) -> Editor<'a> {
         self.beside = files.into_iter().map(crate::same_file_key).collect();
+        self
+    }
+
+    /// The same editor, told the names of the acronyms of the document.
+    #[must_use]
+    pub fn knowing(mut self, acronyms: BTreeSet<String>) -> Editor<'a> {
+        self.acronyms = acronyms;
         self
     }
 

@@ -145,6 +145,8 @@ Assistants can't reach decker Talk, which only shows slides.
 | Read your bibliography and notation libraries and the attached papers; propose entries | doesn't ask: nothing is saved until you accept |
 | Read another library | asks |
 | Write a PDF, Word or PowerPoint file, with the [PDF options](write/export.md#pdf-options) you ask for | asks |
+| Receive changes from the [place you share the document through](write/versions.md#working-with-others) | doesn't ask: they wait as tracked changes |
+| Send the document there, or copy one that somebody shares | asks; only you can choose where a document is shared |
 | Run one of your macros | asks, and shows you which one; a macro can do anything on your computer |
 | Use a document or a picture outside those folders | asks each time |
 
@@ -156,6 +158,7 @@ To allow something from the start, change the command:
 ```text
 decker mcp --allow export            it can write files in its folders without asking
 decker mcp --allow export,macros     it can also run macros without asking
+decker mcp --allow share             it can send documents to your co-authors without asking
 decker mcp --root ~/talks            the folder it can work in
 decker mcp --propose                 every edit waits for you to accept or reject it
 ```

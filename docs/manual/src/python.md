@@ -158,6 +158,39 @@ with decker.open("pendulum", chapter=names[0]) as chapter:
 
 You can name a chapter by its file (`chapters/tank.md`), by the file name alone (`tank`), or by its heading's label.
 
+## Versions and co-authors
+
+```python
+import decker
+
+with decker.open("pendulum") as doc:
+    doc.save_version("Before the new measurements")
+    doc.append_paragraph("The second series agrees.")
+    doc.save_version("Second series")
+    for version in doc.versions():
+        print(version.date, version.author, version.note)
+```
+
+`doc.restore_version(version)` goes back to one. Presentations have these three methods too.
+
+To [share a document](write/versions.md#working-with-others), choose a place once with `doc.share("/shared/pendulum")`, then use
+`doc.send()` and `doc.receive()`. A co-author starts with `decker.join("/shared/pendulum", "my-copy.dkw")`. `doc.merge_word("back.docx")`
+merges a Word file somebody sent back.
+
+`receive` and `merge_word` tell you what arrived: `received.to_review` changes wait, and `received.conflicts` of them are
+places where you both changed the same words. Accept or reject them all with `doc.accept_all()` or `doc.reject_all()`. Where you
+both changed something outside the text, `doc.choices()` gives you both versions:
+
+```python
+import decker
+
+with decker.open("pendulum") as doc:
+    for choice in doc.choices():
+        print(choice.name, choice.mine, choice.theirs)
+        doc.choose(choice, "theirs")
+    doc.save()
+```
+
 ## Slides
 
 ```python

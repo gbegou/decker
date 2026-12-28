@@ -119,7 +119,7 @@ pub fn working(path: &Path) -> Result<Working, String> {
 }
 
 /// What is said of a document with unsaved work, which a command leaves to the person.
-fn unsaved(path: &Path) -> String {
+pub fn unsaved(path: &Path) -> String {
     format!("{} has unsaved changes. Open it in decker, save or discard them, then try again.", path.display())
 }
 

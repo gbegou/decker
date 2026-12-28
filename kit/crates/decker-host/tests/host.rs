@@ -16,6 +16,7 @@ fn host() -> (Host, Receiver<Value>) {
         let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
     })
     .with_area(place::away());
+    host.set_macro_settings(place::settings_away());
     (host, received)
 }
 

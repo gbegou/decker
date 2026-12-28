@@ -48,6 +48,13 @@ fn propose(document: &mut Document, wanted: &Layout, stamp: &Stamp) -> bool {
     }
     let id = document.proposals.iter().map(|one| one.id).max().unwrap_or(0) + 1;
     let (author, date) = (stamp.author.clone(), stamp.date.clone());
-    document.proposals.push(LayoutProposal { id, label: LABEL.to_string(), author, date, changes });
+    document.proposals.push(LayoutProposal {
+        id,
+        label: LABEL.to_string(),
+        author,
+        date,
+        changes,
+        ..LayoutProposal::default()
+    });
     true
 }

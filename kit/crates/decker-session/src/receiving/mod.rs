@@ -18,7 +18,7 @@ pub(crate) mod readable;
 use std::collections::BTreeSet;
 
 use decker_doc::edit::Stamp;
-use decker_doc::{Difference, DifferenceOf, Document};
+use decker_doc::{Difference, DifferenceOf, Document, SignedWords};
 use decker_science::bib::{BibSource, Followed, KeyRule};
 use decker_science::notations::{NotationSource, NOTATIONS_FILE};
 use decker_science::NotationSet;
@@ -53,6 +53,8 @@ pub struct TheirCopy {
     pub files: Vec<TheirFile>,
     /// The notations both started from, which they may not have changed; `None` when it is not known.
     pub notations: Option<Vec<u8>>,
+    /// Words of theirs whose change somebody else tracked, for a Word file that several people revised.
+    pub signed: Vec<SignedWords>,
 }
 
 /// What receiving a copy did, for the person who received it.
@@ -195,7 +197,16 @@ impl Files {
     /// Notes something that waits for a choice.
     fn waits(&mut self, of: DifferenceOf, file: &str, name: String, theirs: Option<String>) {
         let Stamp { author, date } = self.stamp.clone();
-        self.differences.push(Difference { id: 0, of, file: file.to_string(), name, author, date, theirs });
+        self.differences.push(Difference {
+            id: 0,
+            of,
+            file: file.to_string(),
+            name,
+            author,
+            date,
+            theirs,
+            ..Difference::default()
+        });
     }
 
     /// Merges a bibliography entry by entry. Says whether it could.

@@ -25,6 +25,7 @@ from ._text import places, plain, runs
 from ._transport import Link, shared
 from .blocks import Block, Figure, Table, make_block, mentions, new_picture, table_kind
 from .pictures import Picture
+from .sharing import Shared
 from .errors import BlockGone, DeckerError, Refused, StaleMatch
 from .records import Chapter, Citation, Diagnostic, Measures, Reference, Selection, Entry
 
@@ -84,7 +85,7 @@ class Match:
         return f"<Match {self.text!r} in block #{self.block.id}>"
 
 
-class Document:
+class Document(Shared):
     """An open document.
 
     You get one from :func:`decker.open` or :func:`decker.create`. Use it in a ``with`` block, which
@@ -288,7 +289,7 @@ class Document:
     @property
     def track_changes(self) -> bool:
         """Whether decker keeps a record of what you change, to accept or reject later. You can set it. It covers
-        words, formulas, code, pictures, and the blocks you add or remove. Options, such as a width, formatting, and
+        words, formulas, code, pictures, the title block, and the blocks you add or remove. Options, such as a width, formatting, and
         the rows and columns of a table change right away."""
         return bool(self.metadata["track_changes"])
 
@@ -303,8 +304,11 @@ class Document:
 
         If exported PDFs should say something different from the title block, put it in ``file``: a dict with
         any of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords`` and ``date`` (see
-        :meth:`export_pdf`)."""
-        self._run({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
+        :meth:`export_pdf`).
+
+        While :attr:`track_changes` is on, a new title, summary, list of authors, date or list of keywords waits in
+        decker Write for you to accept, and the document keeps the old one until then."""
+        self._run({"type": "ProposeMetadata", "value": title_block(self.metadata, fields)})
 
     def picture(self, file: str) -> Picture:
         """The caption and credit stored with a picture, wherever you use it (see :class:`Picture`). ``file`` is

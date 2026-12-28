@@ -91,7 +91,10 @@ impl Host {
                 let reply = |page: Option<_>| Reply::LayoutPage(page.map(Box::new));
                 (session, Box::new(move |open| page(open).map_or_else(Reply::Failed, reply)))
             }
-            Call::Versions { session } => (session, Box::new(|open| versions::listed(open.folder()))),
+            Call::Versions { session } => {
+                self.recall_places(session);
+                (session, Box::new(|open| versions::listed(open.folder())))
+            }
             Call::Export { session, format, path, drawings } => {
                 let drawings = self.drawings_agreed(session, drawings.unwrap_or_default());
                 // The file has the right numbers: so have the pages, or they would not agree.

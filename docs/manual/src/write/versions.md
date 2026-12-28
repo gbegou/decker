@@ -36,7 +36,8 @@ can all reach, such as a network drive or a synchronized folder, or a git reposi
 
 **To share a document**, open the same panel, enter the folder or the repository's web
 address under **Sharing**, and click **Share**. A repository's address has to start with `https://`: the `ssh` one
-doesn't work. Then click **Send**: until you do, there is nothing for the others to join.
+doesn't work. Then click **Send**: until you do, there is nothing for the others to join. **Send** gives them the
+document with all its versions, so they can read older ones too.
 
 **To join one**, choose **Join shared document…** on the start screen. Enter the folder or web address you were
 given, click **Download copy…**, and choose where to save your copy. decker suggests the document's title as the file name.
@@ -52,12 +53,29 @@ From then on, you both use two buttons:
 Before it receives, decker saves what you have as a version. If the result isn't what you wanted, use
 Undo, or **Restore** that version.
 
+## Without opening decker
+
+The same buttons exist as commands, which is handy in a script:
+
+```text
+decker share report.dkw /shared/report        choose where you share it
+decker send report.dkw
+decker join /shared/report ben.dkw            your co-author does this once
+decker receive report.dkw                     says what arrived and what to look at
+decker review report.dkw                      lists what waits for you
+decker review report.dkw --accept             accepts all the changes
+```
+
+See [The command line](../command-line.md#versions-and-co-authors), or [Python](../python.md#versions-and-co-authors).
+
 ## When you both changed the same thing
 
 There's no need to take turns. Say a paragraph has three sentences. You correct the first while Ben
 rewrites the last: you get both. The same goes for two rows of a table, and for a caption you reword under a picture Ben replaced.
 
-After **Receive changes**, a line above the pages tells you what to look at:
+After **Receive changes**, a line above the pages tells you what to look at. A *conflict* is a place where you both changed
+the same words, so decker can't keep both. Nothing is lost: both versions are in your document until you choose. What it says
+you *kept* is your own version, where you both changed something outside the text.
 
 - **You both changed the same words.** You wrote "0.52 of the chord" and Ben wrote "48 % of the chord". The page shows
   yours struck out and Ben's inserted. Accept to take Ben's, or reject to keep yours. When both of you change
@@ -110,13 +128,29 @@ files contain instead.
 Suppose you both replaced `tank.png`. Until you choose, Ben's picture sits next to yours as `tank-ben.png`, so you can
 open both and compare. Undo takes back a choice, and it takes back everything you received, files included.
 
+## If your folder is already a git repository
+
+You can save versions in a folder you manage with git yourself. A version is then an ordinary commit, with only the
+document's own files in it: the text, chapters, bibliography, notations, figures and macros. Your other files stay out, and so
+do the ones git ignores.
+
+If you've already cloned the repository from somewhere, sharing the document somewhere else doesn't touch your `origin`. decker
+adds a second remote called `decker`.
+
+You can also merge with git. When it can't decide, it writes both versions in the file, between lines that start with
+`<<<<<<<` and `>>>>>>>`. Open the document in decker: it reads the two versions, shows the other person's as tracked
+changes, and removes those lines the next time you save. Until then, `decker check` reports them as an error, so they never
+end up in a PDF unnoticed. In `references.bib`, `notations.toml` or `definitions.typ`, correct them by hand; **Problems** gives you
+the line.
+
 ## Signing in, and addresses
 
 If the repository asks you to sign in, enter your user name and an access token in the panel, then
 click **Try again**.
 
 Sometimes a document you receive already has a sharing address in it. decker shows you the address and
-won't use it until you click **Use address**. Do that only if you know whose it is.
+won't use it until you click **Use address**. Do that only if you know whose it is. decker remembers your answer for this
+document.
 
 Ask everyone to fill in their name first, on the start screen or under **File, Settings…**. That's
 how you'll know who changed what.

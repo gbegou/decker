@@ -85,3 +85,19 @@ fn a_heading_without_a_number_does_not_start_the_numbers_of_the_formulas_again()
     assert_ne!(markup(2), markup(1), "the formula counts");
     assert_eq!(markup(3), markup(2), "the heading changes nothing");
 }
+
+#[test]
+fn a_resolved_comment_leaves_no_mark_on_the_page() {
+    let of = |resolved: &str| {
+        let text = format!(
+            "+++\n[[comments]]\nid = 1\nauthor = \"Ben\"\ntext = \"How cold?\"\n{resolved}+++\n\nIt is [cold]{{.comment id=\"1\"}}.\n"
+        );
+        let document = decker_doc::format::read(&text, &std::collections::BTreeSet::new()).unwrap();
+        assert_eq!(decker_doc::review(&document).comments[0].quoted, "cold");
+        let written = write(&document, &Options::default()).source;
+        Engine::new().compile(&written, &Files::none()).unwrap();
+        written.contains("decker.commented")
+    };
+    assert!(of(""));
+    assert!(!of("resolved = true\n"));
+}

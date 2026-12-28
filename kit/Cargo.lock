@@ -1070,6 +1070,7 @@ dependencies = [
  "decker-science",
  "decker-session",
  "decker-slides",
+ "decker-text",
  "decker-typeset",
  "log",
  "serde",

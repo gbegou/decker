@@ -4,9 +4,10 @@
 //! so git need not be installed. The person never sees the word: they save a version with a
 //! note, compare with one, go back to one. Whoever knows git finds an ordinary repository.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use git2::{IndexAddOption, ObjectType, Oid, Repository, RepositoryInitOptions, Signature, Sort, StatusOptions};
+use git2::{ObjectType, Oid, Repository, RepositoryInitOptions, Signature, Sort};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -16,8 +17,11 @@ use crate::trouble::Doing;
 /// copy (see `decker-session`, `recovery.rs`) and the pages of the last build (`places.rs` there), on
 /// which two people would not agree. They are named in the `.gitignore` of a folder when its versions
 /// are started, for who uses git on it.
-const IGNORED: &str = "# Written by decker: its working copies are not part of the document.\n\
+pub(crate) const IGNORED: &str = "# Written by decker: its working copies are not part of the document.\n\
                        .*.saving\n.*.recovery\n.*.recovery.held\nchapters/.places\n";
+
+/// How the file of the text is called, unless it is said otherwise.
+pub(crate) const MAIN: &str = "document.md";
 
 /// The e-mail address that signs versions when the person gave none. git wants one;
 /// `.invalid` is a domain reserved for addresses that lead nowhere.
@@ -126,6 +130,8 @@ pub struct Versions {
     pub(crate) repository: Repository,
     /// The folder whose files are kept; the repository is its `.git`.
     pub(crate) folder: PathBuf,
+    /// The name of the file of the text: see [`Versions::with_text`].
+    pub(crate) main: String,
     /// Where the settings the repository is read with are: see [`crate::trusted`].
     pub(crate) settings: tempfile::TempDir,
 }
@@ -172,7 +178,7 @@ impl Versions {
         }
         let (repository, settings) = crate::trusted::open(folder)?;
         leave_ours_out(&repository)?;
-        Ok(Some(Versions { repository, folder: folder.to_path_buf(), settings }))
+        Ok(Some(Versions { repository, folder: folder.to_path_buf(), main: MAIN.to_string(), settings }))
     }
 
     /// Starts keeping versions of a folder, or opens them if they were started
@@ -194,13 +200,16 @@ impl Versions {
         let repository = new_repository(folder, false)?;
         exact_bytes(&repository)?;
         leave_ours_out(&repository)?;
+        // Its first line also tells that every file of the folder is the document's: see `own.rs`.
         let ignore = folder.join(".gitignore");
-        if !ignore.exists() {
-            std::fs::write(&ignore, IGNORED)
-                .map_err(|source| HistoryError::Io { path: ignore.display().to_string(), source })?;
-        }
+        // The lines of the person stay.
+        let between = if ignore.exists() { "\n" } else { "" };
+        let opened = std::fs::OpenOptions::new().create(true).append(true).open(&ignore);
+        opened
+            .and_then(|mut file| write!(file, "{between}{IGNORED}"))
+            .map_err(|source| HistoryError::Io { path: ignore.display().to_string(), source })?;
         let settings = crate::trusted::clean(&repository)?;
-        Ok(Versions { repository, folder: folder.to_path_buf(), settings })
+        Ok(Versions { repository, folder: folder.to_path_buf(), main: MAIN.to_string(), settings })
     }
 
     /// Whether the folder differs from its last version: a file was changed, added or
@@ -213,10 +222,7 @@ impl Versions {
         if self.repository.head().is_err() {
             return Ok(true);
         }
-        let mut options = StatusOptions::new();
-        // Files that were never part of a version count: a new picture is a change.
-        options.include_untracked(true).recurse_untracked_dirs(true);
-        Ok(!self.repository.statuses(Some(&mut options))?.is_empty())
+        Ok(!self.changed_files()?.is_empty())
     }
 
     /// Saves the folder as it is now as a version, with a note. `None` when nothing
@@ -229,21 +235,15 @@ impl Versions {
         if !self.changed()? {
             return Ok(None);
         }
-        // The "index" of git is the list of files of the next commit. Every file of
-        // the folder goes in, except those `.gitignore` names; files that are gone
-        // leave it.
-        let mut index = self.repository.index()?;
-        index.add_all(["*"], IndexAddOption::DEFAULT, None)?;
-        index.update_all(["*"], None)?;
-        index.write()?;
-        let tree = self.repository.find_tree(index.write_tree()?)?;
+        let files = self.changed_files()?;
+        let tree = self.tree_with(&files)?;
 
         let signature = signature_of(signer)?;
         // The version before this one, if there is one, is its parent.
         let parent = self.repository.head().ok().and_then(|head| head.peel_to_commit().ok());
         let parents: Vec<&git2::Commit> = parent.iter().collect();
         let id = self.repository.commit(Some("HEAD"), &signature, &signature, note.trim(), &tree, &parents)?;
-        log::info!("version {id} saved, {} files", index.len());
+        log::info!("version {id} saved, {} files changed", files.len());
         Ok(Some(version_of(&self.repository.find_commit(id)?)))
     }
 
@@ -298,7 +298,21 @@ impl Versions {
         let mut options = git2::build::CheckoutBuilder::new();
         // `force` writes the files of the version over those of the folder.
         options.force();
-        self.repository.checkout_tree(tree.as_object(), Some(&mut options))?;
+        let own = self.files_to_restore(&tree)?;
+        if let Some(files) = &own {
+            // Only these, and git's list for the next commit stays as the person left it.
+            options.disable_pathspec_match(true).update_index(false);
+            files.iter().for_each(|name| {
+                options.path(name);
+            });
+        }
+        if own.as_ref().is_none_or(|files| !files.is_empty()) {
+            // No name at all would be every file.
+            self.repository.checkout_tree(tree.as_object(), Some(&mut options))?;
+        }
+        if own.is_some() {
+            return Ok(());
+        }
         // The index of git now holds the old version; it is set back to the last one,
         // so that the folder reads as "changed since the last version".
         if let Ok(head) = self.repository.head().and_then(|head| head.peel(ObjectType::Commit)) {

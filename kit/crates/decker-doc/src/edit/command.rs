@@ -235,6 +235,8 @@ pub enum Command {
     },
     /// [`Editor::set_metadata`].
     SetMetadata(Box<Metadata>),
+    /// [`Editor::propose_metadata`]: the same from a script, whose changes are tracked when those of a person are.
+    ProposeMetadata(Box<Metadata>),
     /// [`Editor::set_picture_info`]: the caption and the credit of a picture, wherever it is used.
     SetPictureInfo(Box<PictureChange>),
     /// [`Editor::show_picture_caption`]: whether a figure prints the caption of a picture.
@@ -380,6 +382,7 @@ impl Editor<'_> {
             Command::Reply { id, words } => self.reply(id, &words),
             Command::SetResolved { id, resolved } => self.set_resolved(id, resolved),
             Command::SetMetadata(meta) => self.set_metadata(*meta),
+            Command::ProposeMetadata(meta) => self.propose_metadata(*meta),
             Command::SetLayout(layout) => self.set_layout(*layout),
             Command::SetTracking(on) => self.set_tracking(on),
             Command::SetNumbersOnDemand(on) => self.set_numbers_on_demand(on),

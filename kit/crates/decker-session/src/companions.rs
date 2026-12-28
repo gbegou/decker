@@ -77,6 +77,21 @@ pub struct Companions {
 /// What to do about something decker does not know in a file.
 pub(crate) const UNREAD_HINT: &str = "It's kept in the file and changes nothing on the pages. Check how it is spelled.";
 
+/// Says that git left two versions of some lines in a file, if it did.
+fn two_versions(name: &str, text: &str) -> Option<Diagnostic> {
+    let lines = decker_doc::format::two_versions(text);
+    let first = *lines.first()?;
+    let place = Place::File { name: name.to_string(), line: Some(first) };
+    let places = lines.len();
+    let message = format!(
+        "{name}: git left two versions of the same lines in {places} place{}.",
+        if places == 1 { "" } else { "s" }
+    );
+    let hint = "Open the file in a text editor. In each place keep one version, and delete the lines with \
+                <<<<<<<, ======= and >>>>>>>.";
+    Some(Diagnostic::error("git.two_versions", place, message).with_hint(hint))
+}
+
 impl Companions {
     /// Reads the notations of a folder. This comes first when a document is opened: the
     /// names of the acronyms are needed to read the text.
@@ -93,7 +108,10 @@ impl Companions {
         self.notations_said.clear();
         self.definitions = None;
         match std::fs::read_to_string(folder.path().join(DEFINITIONS_FILE)) {
-            Ok(text) => self.definitions = Some(text),
+            Ok(text) => {
+                self.notations_said.extend(two_versions(DEFINITIONS_FILE, &text));
+                self.definitions = Some(text);
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
                 let place = Place::File { name: DEFINITIONS_FILE.to_string(), line: None };
@@ -103,6 +121,8 @@ impl Companions {
             }
         }
         self.mended = None;
+        let notations = folder.read_beside(NOTATIONS_FILE).ok().flatten().unwrap_or_default();
+        self.notations_said.extend(two_versions(NOTATIONS_FILE, &notations));
         self.notations = match NotationSet::load_sound(folder.path()) {
             Ok(found) => found.map(|(set, wrong)| {
                 self.say_broken(folder, &set, wrong);
@@ -184,6 +204,7 @@ impl Companions {
                     continue;
                 }
             };
+            self.bibliography_said.extend(two_versions(name, &text));
             // Typst refuses a key given twice, in one file or in two, and prints the commands of titles.
             let mut given = text.clone();
             if !is_hayagriva(name) {
@@ -356,6 +377,20 @@ mod tests {
         assert!(companions.notations.is_none());
         let said: Vec<&Diagnostic> = companions.diagnostics().collect();
         assert_eq!((said.len(), said[0].code, said[0].severity), (1, "notations.unreadable", Severity::Error));
+    }
+
+    #[test]
+    fn a_file_in_which_git_left_two_versions_is_named_with_the_line() {
+        let two =
+            "@book{a, title = {A}}\n<<<<<<< HEAD\n@book{b, title = {B}}\n=======\n@book{b, title = {C}}\n>>>>>>> ben\n";
+        let (_place, folder) = folder(&[("refs.bib", two)]);
+        let mut companions = Companions::of(&folder);
+        companions.read_bibliography(&folder, &["refs.bib".to_string()]);
+        let said = companions.diagnostics().find(|one| one.code == "git.two_versions").expect("said");
+        assert_eq!(
+            (said.severity, &said.place),
+            (Severity::Error, &Place::File { name: "refs.bib".into(), line: Some(2) })
+        );
     }
 
     #[test]

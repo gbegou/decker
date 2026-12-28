@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "2737bc59819ec4f8"
+SCHEMA_FINGERPRINT = "5381f05113a8bfc7"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2378,6 +2378,11 @@ class Command_SetMetadata(t.TypedDict):
     value: "Metadata"
 
 
+class Command_ProposeMetadata(t.TypedDict):
+    type: t.Literal["ProposeMetadata"]
+    value: "Metadata"
+
+
 class Command_SetPictureInfo(t.TypedDict):
     type: t.Literal["SetPictureInfo"]
     value: "PictureChange"
@@ -2477,7 +2482,7 @@ class Command_ReplaceInTitleBlock(t.TypedDict):
     value: "Command_ReplaceInTitleBlock_Value"
 
 
-Command = t.Union["Command_Insert", "Command_Replace", "Command_Delete", "Command_Restyle", "Command_Split", "Command_JoinBackward", "Command_JoinForward", "Command_Reshape", "Command_Indent", "Command_InsertBlock", "Command_RemoveBlock", "Command_MoveBlock", "Command_DeleteBetween", "Command_ChangeBlock", "Command_ChangeAttrs", "Command_SetLabel", "Command_SetBlockLanguage", "Command_InsertRow", "Command_InsertColumn", "Command_RemoveRow", "Command_RemoveColumn", "Command_MergeCells", "Command_UnmergeCells", "Command_SetColumn", "Command_SetHeaderRows", "Command_Decide", "Command_AddComment", "Command_RemoveComment", "Command_Reply", "Command_SetResolved", "Command_SetMetadata", "Command_SetPictureInfo", "Command_ShowPictureCaption", "Command_SetLayout", "Command_SetTracking", "Command_SetNumbersOnDemand", "Command_KeepInFiles", "Command_KeepInMain", "Command_RenameChapterFile", "Command_ReplaceFound", "Command_RenameCitations", "Command_RenameNotation", "Command_ReplaceAll", "Command_ReplaceInTitleBlock"]
+Command = t.Union["Command_Insert", "Command_Replace", "Command_Delete", "Command_Restyle", "Command_Split", "Command_JoinBackward", "Command_JoinForward", "Command_Reshape", "Command_Indent", "Command_InsertBlock", "Command_RemoveBlock", "Command_MoveBlock", "Command_DeleteBetween", "Command_ChangeBlock", "Command_ChangeAttrs", "Command_SetLabel", "Command_SetBlockLanguage", "Command_InsertRow", "Command_InsertColumn", "Command_RemoveRow", "Command_RemoveColumn", "Command_MergeCells", "Command_UnmergeCells", "Command_SetColumn", "Command_SetHeaderRows", "Command_Decide", "Command_AddComment", "Command_RemoveComment", "Command_Reply", "Command_SetResolved", "Command_SetMetadata", "Command_ProposeMetadata", "Command_SetPictureInfo", "Command_ShowPictureCaption", "Command_SetLayout", "Command_SetTracking", "Command_SetNumbersOnDemand", "Command_KeepInFiles", "Command_KeepInMain", "Command_RenameChapterFile", "Command_ReplaceFound", "Command_RenameCitations", "Command_RenameNotation", "Command_ReplaceAll", "Command_ReplaceInTitleBlock"]
 
 
 class Comment(t.TypedDict):
@@ -2710,6 +2715,7 @@ class _Difference_Optional(t.TypedDict, total=False):
     id: int
     name: str
     of: "DifferenceOf"
+    proposed: bool
     theirs: t.Optional[str]
 
 
@@ -6152,7 +6158,12 @@ class Scope_Layout(t.TypedDict):
     value: int
 
 
-Scope = t.Union["Scope_All", "Scope_Block", "Scope_Span", "Scope_Layout"]
+class Scope_Difference(t.TypedDict):
+    type: t.Literal["Difference"]
+    value: int
+
+
+Scope = t.Union["Scope_All", "Scope_Block", "Scope_Span", "Scope_Layout", "Scope_Difference"]
 
 
 Script = t.Literal["Normal", "Superscript", "Subscript"]

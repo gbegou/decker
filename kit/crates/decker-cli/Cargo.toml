@@ -14,6 +14,8 @@ decker-disk.workspace = true
 # Reads the arguments of the command line and writes its help.
 clap = { version = "4", features = ["derive"] }
 decker-doc.workspace = true
+# The kinds of tracked changes, for `decker review`.
+decker-text.workspace = true
 decker-science.workspace = true
 decker-layout.workspace = true
 # Presentations: `decker typeset`, `decker check` and `decker export --to powerpoint`

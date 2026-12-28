@@ -127,13 +127,17 @@ fn in_document(document: &Document, all: bool) -> Vec<String> {
     lines.extend(review.differences.iter().map(|shown| {
         let one = &shown.difference;
         let theirs = one.theirs.as_deref().map_or("deleted", str::trim);
-        format!("Waits for a choice of the person: {} changed otherwise by {}: {theirs}", one.name, signed(&one.author))
+        let by = signed(&one.author);
+        if one.proposed {
+            return format!("Waits: the title block to be changed by {by}: {theirs}");
+        }
+        format!("Waits for a choice of the person, number {}: {} changed otherwise by {by}: {theirs}", one.id, one.name)
     }));
     lines.extend(review.changes.iter().map(|change| {
         let block = match &change.scope {
             Scope::Span(span) => span.block.0,
             Scope::Block(id) => id.0,
-            Scope::All | Scope::Layout(_) => 0,
+            Scope::All | Scope::Layout(_) | Scope::Difference(_) => 0,
         };
         let what = if change.revision.change == Change::Inserted { "added" } else { "removed" };
         format!("Waits: [{block}] {what} by {}: \"{}\"", signed(&change.revision.author), change.words)

@@ -111,3 +111,31 @@ fn chapters_stay_in_their_files_when_the_word_file_comes_back() {
     let wanted = text.replace("# Tides", "# Tides at sea").replace("They rise.", "They rise and break.");
     assert_eq!(decker_doc::format::write(&merged.document).expect("written"), wanted);
 }
+
+#[test]
+fn a_notation_stays_one_in_a_sentence_the_co_author_changed() {
+    let place = tempfile::tempdir().expect("a folder");
+    let notations = "[notations.speed]\nsymbol = \"u\"\n";
+    let notations = decker_science::NotationSet::from_toml(notations).expect("notations");
+    let ours = document("The speed $speed$ is low.\n\n| Of | Value |\n| --- | --- |\n| $speed$ | 2 |\n");
+    let file = crate::docx::write(&ours, Some(&notations), place.path()).expect("written").bytes;
+    let file = edited(&edited(&file, "is low", "is very low", "Ben"), ">2<", ">3<", "Ben");
+    let back = back(&file, Some(&notations), place.path()).expect("read");
+    let merged = accepted(&document(&back.base.expect("a base")), &ours, &document(&back.theirs));
+    let wanted = "The speed $speed$ is very low.\n\n| Of | Value |\n| --- | --- |\n| $speed$ | 3 |\n";
+    assert_eq!(decker_doc::format::write(&merged.document).expect("written"), wanted);
+}
+
+#[test]
+fn a_change_tracked_in_word_is_signed_by_who_made_it() {
+    let place = tempfile::tempdir().expect("a folder");
+    let ours = document("The first paragraph.\n");
+    let file = crate::docx::write(&ours, None, place.path()).expect("written").bytes;
+    let tracked = "paragraph</w:t></w:r><w:ins w:id=\"90\" w:author=\"Eve\" w:date=\"2026-12-09T10:00:00Z\">\
+                   <w:r><w:t xml:space=\"preserve\"> of all</w:t></w:r></w:ins><w:r><w:t>";
+    // The file does not say who saved it: who tracked the changes did.
+    assert_eq!(back(&edited(&file, "paragraph", tracked, ""), None, place.path()).expect("read").from, "Eve");
+    let back = back(&edited(&file, "paragraph", tracked, "Ben"), None, place.path()).expect("read");
+    assert_eq!((back.from.as_str(), back.signed.len()), ("Ben", 1));
+    assert_eq!((back.signed[0].author.as_str(), back.signed[0].words.trim()), ("Eve", "of all"));
+}

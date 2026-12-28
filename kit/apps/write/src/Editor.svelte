@@ -392,6 +392,9 @@
 
   /** What changed since a version, shown in the place of the pages. */
   let comparison: ShownComparison | null = $state.raw(null);
+  $effect(() => {
+    macros.held = comparison !== null;
+  });
   onDestroy(() => void comparison?.pages.close());
 
   /** Goes back to the pages of the document. */

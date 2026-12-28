@@ -517,3 +517,18 @@ fn a_second_chapter_written_in_the_file_of_one_is_not_lost_when_the_first_is_sav
     assert!(words(&again).contains("Forty of them."), "{}", words(&again));
     assert_eq!(words(&again).matches("Runs").count(), 1);
 }
+
+#[test]
+fn two_versions_git_left_in_a_chapter_are_tracked_changes_and_the_next_save_takes_the_marks_out() {
+    let two = "Yes.\n\n<<<<<<< HEAD\nDeep.\n=======\nLong.\n>>>>>>> ben\n";
+    let place = folder(&[
+        ("document.md", "::: {.chapter file=\"chapters/a.md\"}\n:::\n"),
+        ("chapters/a.md", &chapter("A", two)),
+    ]);
+    let mut open = open(place.path());
+    assert!(!words(&open).contains("<<<<<<<"), "{}", words(&open));
+    assert!(open.document().put_right.iter().any(|one| one.code == "git.two_versions"));
+    open.save().expect("saved");
+    let saved = files(place.path())["chapters/a.md"].clone();
+    assert!(!saved.contains("=======") && saved.contains("author=\"ben\""), "{saved}");
+}

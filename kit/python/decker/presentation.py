@@ -27,6 +27,7 @@ from ._transport import Link, shared
 from .pictures import Picture
 from .records import Diagnostic, Measures
 from .errors import DeckerError, Refused
+from .sharing import Versioned
 from .slides import Element, ElementGone, Slide, SlideMatch
 
 _FORMATTING = {"ours": "Ours", "theirs": "Theirs"}
@@ -46,7 +47,7 @@ class Selection:
     """The elements selected on the slide."""
 
 
-class Presentation:
+class Presentation(Versioned):
     """An open presentation.
 
     You get one from :func:`decker.open` or :func:`decker.create_presentation`. Use it in a ``with`` block,

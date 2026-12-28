@@ -59,7 +59,9 @@ pub use citations::CitationUse;
 pub use comment::{Comment, CommentId, Message};
 pub use credits::{picture_credits, CreditList, Credited};
 pub use diagnostic::{Diagnostic, ElementsOn, Place, Severity};
-pub use diff::{compare, diff, merge, Comparison, Merged, TitleChange, VersionState};
+pub use diff::{
+    compare, diff, merge, resaved, signed_words, translated, Comparison, Merged, SignedWords, TitleChange, VersionState,
+};
 pub use difference::{Difference, DifferenceOf, ShownDifference};
 pub use document::{Document, Position};
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};

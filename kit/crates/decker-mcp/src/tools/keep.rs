@@ -179,7 +179,7 @@ pub(super) fn tools() -> Vec<Tool> {
 }
 
 /// Whom the versions an assistant keeps are signed by.
-fn signer(caller: &Caller) -> Signer {
+pub(super) fn signer(caller: &Caller) -> Signer {
     Signer { name: caller.name.clone(), email: String::new() }
 }
 
@@ -243,7 +243,7 @@ fn is_modified(desk: &Desk, opened: &OpenedPlace) -> Result<bool, Stop> {
 }
 
 /// Saves a document, and makes sure it was.
-fn save(desk: &Desk, opened: &OpenedPlace) -> Result<(), Stop> {
+pub(super) fn save(desk: &Desk, opened: &OpenedPlace) -> Result<(), Stop> {
     desk.call(Call::Save { session: opened.session })?;
     if is_modified(desk, opened)? {
         return Err(refuse("The document could not be saved: its folder cannot be written."));

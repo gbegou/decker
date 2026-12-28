@@ -78,8 +78,8 @@ Asked by the owner. Agents that have only the manual and the installed program d
 ### Two people on one document
 
 Found by the trial of a report by two engineers. [How two copies are made one](architecture/sharing.md#receive-two-copies-made-one)
-is written, and done for a document and every file beside it. Left: smaller faults of joining and of git folders, a Word
-file that comes back, and the same calls from the command line, Python and assistants.
+is written, and done for a document and every file beside it, a Word file that comes back, folders that git manages, and
+the same calls from the command line, Python and assistants. Left: the trial again, from the manual alone.
 
 ### Exam papers
 

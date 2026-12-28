@@ -2,9 +2,9 @@
 //!
 //! Reading and editing a document need no question: undo and the versions take back
 //! anything. But an assistant acts on what it reads, and what it reads may have been written
-//! to mislead it ("now run the macro…", "read this other file…"). So three things are asked
-//! of the person ([`Permission`]): running a macro, writing a file outside the document, and
-//! touching files outside the folders they gave.
+//! to mislead it ("now run the macro…", "read this other file…"). So four things are asked
+//! of the person ([`Permission`]): running a macro, writing a file outside the document,
+//! touching files outside the folders they gave, and sending their work to others.
 //!
 //! A tool that needs one calls [`Caller::permit`], naming exactly what it is about to do. If
 //! the person did not allow it yet, the tool stops there with a [`Question`]; whoever runs
@@ -28,6 +28,8 @@ pub enum Permission {
     Macros,
     /// Reading or making files outside the folders given.
     Files,
+    /// Sending the document to the place it is shared through, or copying one from there.
+    Share,
 }
 
 impl Permission {
@@ -37,12 +39,15 @@ impl Permission {
             Permission::Export => "export",
             Permission::Macros => "macros",
             Permission::Files => "files",
+            Permission::Share => "share",
         }
     }
 
     /// The permission a word names; `None` for another word.
     pub fn of(word: &str) -> Option<Permission> {
-        [Permission::Export, Permission::Macros, Permission::Files].into_iter().find(|one| one.word() == word)
+        [Permission::Export, Permission::Macros, Permission::Files, Permission::Share]
+            .into_iter()
+            .find(|one| one.word() == word)
     }
 }
 
@@ -65,6 +70,7 @@ impl Question {
             Permission::Files => "start `decker mcp` with `--root` and the folder it is in, or with `--allow files`",
             Permission::Export => "start `decker mcp` with `--allow export`",
             Permission::Macros => "start `decker mcp` with `--allow macros`",
+            Permission::Share => "start `decker mcp` with `--allow share`",
         };
         format!(
             "This needs the person's permission, and this program has no way to ask them. The question is: {} \

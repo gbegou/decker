@@ -16,6 +16,7 @@
 //! | `references.rs` | `list_references`, `edit_references`, `add_picture` |
 //! | `see.rs` | `render`, `check` |
 //! | `keep.rs` | `create_document`, `save`, `undo`, `versions`, `save_version`, `restore_version`, `close_document` |
+//! | `share.rs` | `receive_changes`, `send_changes`, `settle_difference`, `join_document` |
 //! | `library/` | `search_library`, `read_entries`, `read_paper`, `research_profile`, `propose_entry`, `propose_notation` |
 //! | `out.rs` | `export`, `run_macro` |
 //!
@@ -35,6 +36,7 @@ mod out;
 mod references;
 mod review;
 mod see;
+mod share;
 mod slide_edits;
 mod slides_read;
 mod words;
@@ -63,6 +65,8 @@ pub enum Effect {
     Changes,
     /// It writes over something that was there, or runs a program.
     Overwrites,
+    /// It talks to the place a document is shared through, which others read.
+    Shares,
 }
 
 /// A tool.
@@ -154,8 +158,8 @@ impl Tool {
                 "readOnlyHint": reads,
                 "destructiveHint": self.effect == Effect::Overwrites,
                 "idempotentHint": reads,
-                // Nothing leaves this computer.
-                "openWorldHint": false,
+                // Only sharing leaves this computer.
+                "openWorldHint": self.effect == Effect::Shares,
             },
         });
         if let (Some(output), Some(fields)) = (&self.output, listed.as_object_mut()) {
@@ -176,6 +180,7 @@ pub fn all() -> Vec<Tool> {
     tools.extend(review::tools());
     tools.extend(references::tools());
     tools.extend(keep::tools());
+    tools.extend(share::tools());
     tools.extend(out::tools());
     tools.extend(library::tools());
     tools
