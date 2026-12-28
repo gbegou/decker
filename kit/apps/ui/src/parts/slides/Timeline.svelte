@@ -7,6 +7,7 @@
   in a preview over the window; ← and → go through the clicks there, Escape closes it.
 -->
 <script lang="ts">
+  import { keepTab } from "../dialog";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { timelineRows } from "../../slides/builds";
   import type { Moment } from "../../slides/present";
@@ -46,6 +47,7 @@
   /** The keys of the preview: the arrows go through the clicks, Escape closes it. */
   function onkey(event: KeyboardEvent): void {
     if (previewed === null) return;
+    keepTab(event.currentTarget as HTMLElement, event);
     const last = rows.length;
     if (event.key === "Escape") previewed = null;
     else if (event.key === "ArrowRight" || event.key === " ") previewed = Math.min(last, previewed + 1);

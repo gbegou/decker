@@ -13,6 +13,7 @@
   import type { BroughtFormatting } from "../../wire/BroughtFormatting";
   import type { SlidesOverview } from "../../wire/SlidesOverview";
   import { say } from "../../words/words";
+  import { keepTab } from "../dialog";
   import Icon from "../../icons/Icon.svelte";
 
   interface Props {
@@ -75,9 +76,10 @@
     event.preventDefault();
   }
 
-  /** Nothing typed here reaches the window's shortcuts; Escape closes. */
+  /** Nothing typed here reaches the window's shortcuts, and Tab stays in the box; Escape closes. */
   function keyDown(event: KeyboardEvent): void {
     event.stopPropagation();
+    keepTab(event.currentTarget as HTMLElement, event);
     if (event.key === "Escape") onclose();
   }
 </script>
@@ -111,6 +113,7 @@
           aria-selected={chosen.has(rank)}
           tabindex={rank === at ? 0 : -1}
           data-pick={rank}
+          data-tip={slide.title || undefined}
           onclick={(event) => pressed(rank, event.shiftKey)}
         >
           <span class="page" style:aspect-ratio={slide.page ? `${slide.page.width} / ${slide.page.height}` : "16 / 9"}>
@@ -132,10 +135,12 @@
         {/each}
       </fieldset>
       <p class="hint">{say(formatting === "Ours" ? "picker.oursHint" : "picker.theirsHint")}</p>
-      <button type="button" onclick={onclose}>{say("picker.cancel")}</button>
-      <button type="button" class="main" data-pick-bring disabled={chosen.size === 0} onclick={bring}>
-        {say("picker.bring", { count: chosen.size })}
-      </button>
+      <div class="actions">
+        <button type="button" onclick={onclose}>{say("picker.cancel")}</button>
+        <button type="button" class="main" data-pick-bring disabled={chosen.size === 0} onclick={bring}>
+          {say("picker.bring", { count: chosen.size })}
+        </button>
+      </div>
     </footer>
   </div>
 </div>
@@ -162,13 +167,15 @@
   header {
     border-bottom: 1px solid var(--line);
   }
+  /* The choices on their lines, what the one chosen does under them, the buttons at the right. */
   footer {
+    flex-wrap: wrap;
+    gap: 6px 16px;
     border-top: 1px solid var(--line);
   }
   h2 {
     flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .empty {
     margin: 0;
@@ -234,20 +241,24 @@
   }
   fieldset {
     display: flex;
-    gap: 12px;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
   }
+  /* Beside the choices: a legend is laid out as a line of the box only when it floats. */
   legend {
     float: left;
-    margin-right: 12px;
+    margin: 0;
+    padding: 0;
   }
   label {
     display: flex;
     align-items: center;
-    gap: 4px;
-    white-space: nowrap;
+    gap: 6px;
   }
   .hint {
-    flex: 1;
+    flex: 1 1 260px;
     margin: 0;
     font-size: var(--text-small);
   }

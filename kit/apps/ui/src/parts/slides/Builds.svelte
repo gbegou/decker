@@ -70,14 +70,14 @@
   {/each}
   <Reveal {element} {clicks} {run} />
   <div class="add">
-    <button type="button" data-build-next onclick={() => run({ type: "AppearNext" })}>{say("appearNext")}</button>
+    <button type="button" class="first" data-build-next onclick={() => run({ type: "AppearNext" })}>{say("appearNext")}</button>
     <button type="button" data-build="disappear" onclick={() => addNext(made.disappear(clicks + 1))}>{say("builds.disappearNext")}</button>
     <button type="button" data-build="move" onclick={() => addNext(made.move(clicks + 1, element.attrs.rect))}>{say("builds.moveNext")}</button>
     <button type="button" data-build="spin" onclick={() => addNext(made.spin(clicks + 1, element.attrs.rotation))}>{say("builds.spinNext")}</button>
-    <span class="emphasis">
+    <div class="emphasis">
       <button type="button" data-build="emphasis" onclick={() => addNext(made.emphasis(clicks + 1, emphasis))}>{say("builds.emphasisNext")}</button>
       <ColorField value={emphasis} label={say("builds.emphasisColor")} onchange={(chosen) => (emphasis = chosen)} />
-    </span>
+    </div>
   </div>
 </fieldset>
 
@@ -112,11 +112,18 @@
     flex-wrap: wrap;
     gap: 4px;
   }
+  /* The buttons fill their lines, so that no edge is ragged. */
+  .add button {
+    flex: 1 1 auto;
+  }
+  .add .first,
+  .emphasis {
+    flex-basis: 100%;
+  }
   .emphasis {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
+    flex-direction: column;
+    gap: 6px;
   }
   p {
     color: var(--ink-soft);

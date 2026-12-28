@@ -19,6 +19,7 @@ use crate::element::{Element, ElementKind};
 use crate::geometry::{Rect, Size};
 use crate::presentation::Presentation;
 use crate::slide::Slide;
+use crate::style::Style;
 use crate::text::TextBody;
 use crate::theme::{Layout, Placeholder, Theme};
 
@@ -179,12 +180,10 @@ impl Brought {
         let fit = Fit::between(self.size, size);
         self.elements_mut().flat_map(|elements| elements.iter_mut()).for_each(|element| fit.element(element));
         for layout in &mut self.layouts {
-            fit.length(&mut layout.style.size);
-            layout.placeholders.iter_mut().for_each(|placeholder| fit.placeholder(placeholder));
+            fit.design(&mut layout.style, &mut layout.placeholders);
         }
         for theme in &mut self.themes {
-            fit.length(&mut theme.style.size);
-            theme.placeholders.iter_mut().for_each(|placeholder| fit.placeholder(placeholder));
+            fit.design(&mut theme.style, &mut theme.placeholders);
         }
         self.size = size;
     }
@@ -318,7 +317,7 @@ fn rename_entries(text: &mut Text, keys: &BTreeMap<String, String>) {
 }
 
 /// How things drawn for slides of one size are put on slides of another.
-struct Fit {
+pub(crate) struct Fit {
     /// How much larger or smaller they are.
     scale: f64,
     /// How far they are moved, in points of the new slide.
@@ -329,7 +328,7 @@ struct Fit {
 
 impl Fit {
     /// The largest that fits, in the middle.
-    fn between(from: Size, to: Size) -> Fit {
+    pub(crate) fn between(from: Size, to: Size) -> Fit {
         let scale = (to.width / from.width).min(to.height / from.height);
         Fit { scale, left: (to.width - from.width * scale) / 2.0, top: (to.height - from.height * scale) / 2.0 }
     }
@@ -349,19 +348,33 @@ impl Fit {
         *length = length.map(|length| length * self.scale);
     }
 
-    /// The sizes of the paragraphs of a text.
+    /// The sizes of the paragraphs of a text, and the space around them.
     fn body(&self, body: &mut TextBody) {
-        body.paragraphs.iter_mut().for_each(|paragraph| self.length(&mut paragraph.size));
+        for paragraph in &mut body.paragraphs {
+            self.length(&mut paragraph.size);
+            self.length(&mut paragraph.space_before);
+            self.length(&mut paragraph.space_after);
+        }
+    }
+
+    /// What a layout or a theme says besides its elements: the size of its text, and its placeholders.
+    pub(crate) fn design(&self, style: &mut Style, placeholders: &mut [Placeholder]) {
+        self.length(&mut style.size);
+        placeholders.iter_mut().for_each(|placeholder| self.placeholder(placeholder));
     }
 
     /// A placeholder of a layout, with the size of its text.
     fn placeholder(&self, placeholder: &mut Placeholder) {
         placeholder.rect.iter_mut().for_each(|rect| self.rect(rect));
-        self.length(&mut placeholder.style.size);
+        let style = &mut placeholder.style;
+        self.length(&mut style.size);
+        self.length(&mut style.space_before);
+        self.length(&mut style.space_after);
+        style.levels.iter_mut().for_each(|level| self.length(&mut level.size));
     }
 
     /// An element of a slide, with the places its builds bring it to.
-    fn element(&self, element: &mut Element) {
+    pub(crate) fn element(&self, element: &mut Element) {
         self.rect(&mut element.attrs.rect);
         element.attrs.steps.iter_mut().filter_map(|step| step.changes.rect.as_mut()).for_each(|rect| self.rect(rect));
         self.texts(&mut element.kind);

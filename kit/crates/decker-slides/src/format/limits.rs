@@ -12,7 +12,7 @@ use crate::drawing::DRAWING_MIN_SIDE;
 
 /// What a side of the slides may be, in points: from the least side of a drawing, which is a slide
 /// too, to the largest page a PDF may have.
-const SIDE: (f64, f64) = (DRAWING_MIN_SIDE, 14_400.0);
+pub(crate) const SIDE: (f64, f64) = (DRAWING_MIN_SIDE, 14_400.0);
 /// The size of letters, in points.
 const LETTERS: (f64, f64) = (0.1, 4_000.0);
 /// How far a thing may be from the corner of the slide, and how big: in points, or in fractions of

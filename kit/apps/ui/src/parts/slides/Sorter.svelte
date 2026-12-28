@@ -187,6 +187,7 @@
         <li class="section" data-section={section.name}>
           <button
             type="button"
+            class="fold"
             data-section-fold
             aria-expanded={!closed}
             aria-label={say(closed ? "sorter.unfold" : "sorter.fold", { name: section.name })}
@@ -217,7 +218,7 @@
               type="button"
               class="name"
               data-section-choose
-              data-tip={say("sorter.chooseSection")}
+              data-tip={`${section.name}\n${say("sorter.chooseSection")}`}
               onclick={() => {
                 presentation.select({ type: "Slides", value: section.slides });
                 list?.focus({ preventScroll: true });
@@ -328,11 +329,17 @@
     font-size: var(--text-small);
   }
   .section button {
-    min-height: 20px;
+    min-height: 24px;
     padding: 0 2px;
     border: 0;
     background: none;
     color: var(--ink-soft);
+  }
+  .section .fold {
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0;
   }
   .section .name {
     display: block;

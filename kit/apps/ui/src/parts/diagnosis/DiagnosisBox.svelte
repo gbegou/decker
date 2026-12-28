@@ -5,6 +5,7 @@
   asked in plain words).
 -->
 <script lang="ts">
+  import { keepTab } from "../dialog";
   import type { Box, Diagnosis } from "../../diagnosis/diagnosis.svelte";
   import { say } from "../../words/words";
 
@@ -44,6 +45,7 @@
     onkeydown={(event) => {
       // The keys are the box's while it is open: the app's shortcuts do not hear them.
       event.stopPropagation();
+      keepTab(event.currentTarget as HTMLElement, event);
       if (event.key === "Escape") {
         event.preventDefault();
         close();

@@ -51,6 +51,8 @@
   let begun = 0;
   /** Whether the keyboard comes to a cell by Tab. */
   let tabbed = false;
+  /** The most letters a cell shows; and one that names a row, which stays in sight beside the others. */
+  const [WIDEST, WIDEST_NAME] = [24, 18];
   /** What to say of the last thing typed or pasted. */
   let told = $state("");
   let table: HTMLTableElement | undefined = $state();
@@ -92,6 +94,14 @@
     if (of.shape === "points") return say(place.column % 2 === 0 ? "chart.pointX" : "chart.pointY", { series: of_series, row: its });
     return say("chart.cell", { series: of_series, row: its });
   }
+
+  /** How wide a cell is for what it holds: letters are narrower than the digits a `ch` is made for. */
+  const widthFor = (value: string, column: number): string =>
+    column < 0 ? `calc(${(Math.min(value.length, WIDEST_NAME) + 1) * 0.85}ch + 12px)` : `calc(${Math.min(value.length, WIDEST) + 1}ch + 12px)`;
+  /** What the tooltip of a cell says: all of it, where some may be cut. */
+  const whole = (value: string, column: number): string | undefined => (value.length > (column < 0 ? WIDEST_NAME / 2 : WIDEST) ? value : undefined);
+  /** The width of the names of the rows, under which a cell the keyboard comes to must not end. */
+  let names = $state(0);
 
   /** The field of a cell, if there is one. */
   const field = (place: Place): HTMLInputElement | null =>
@@ -222,6 +232,9 @@
     spellcheck="false"
     data-chart-cell="{place.row},{place.column}"
     aria-label={label}
+    data-tip={whole(value, place.column)}
+    style:width="max(100%, {widthFor(value, place.column)})"
+    style:min-width="max({place.column < 0 ? 92 : 60}px, {widthFor(value, place.column)})"
     tabindex={place.row === row ? 0 : -1}
     onfocus={() => came(place)}
     onkeydown={(event) => keyed(event, place, value)}
@@ -237,12 +250,12 @@
   {@const of = chart}
   <section aria-label={say("chart.title")} data-chart={of.shape}>
     <h3>{say("chart.title")}</h3>
-    <div class="scroll">
+    <div class="scroll" style:scroll-padding-left="{names}px">
       <table bind:this={table} onpointerdown={() => (tabbed = false)}>
         <thead>
           {#if of.shape !== "slices"}
             <tr>
-              <td></td>
+              <td bind:offsetWidth={names}></td>
               {#each of.series as name, rank}
                 <th scope="col" colspan={width(of)} style:border-bottom-color={css(of.colors[rank])}>
                   {@render cell({ row: -1, column: rank * width(of) }, name, say("chart.seriesName", { number: rank + 1 }), (field) =>
@@ -350,20 +363,26 @@
     font-size: var(--text-small);
     text-align: right;
   }
+  /* The names of the rows stay while the numbers go along under them. */
+  tbody th,
+  td:first-child:empty {
+    position: sticky;
+    left: 0;
+    background: var(--field);
+  }
+  td:first-child:empty {
+    z-index: 1;
+    background: var(--panel);
+  }
   .name {
     border-left: 3px solid transparent;
   }
   input {
-    width: 100%;
-    min-width: 60px;
     height: var(--control-small);
     padding: 0 6px;
     border: 0;
     border-radius: 0;
     background: transparent;
-  }
-  .name input {
-    min-width: 92px;
   }
   input.number {
     text-align: right;

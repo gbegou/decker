@@ -33,6 +33,7 @@
 //! | `builds.rs` | the build steps of an element |
 //! | `sorter.rs` | adding, removing, moving and changing slides; their layout; their notes |
 //! | `design.rs` | layouts, themes, the settings, the title block |
+//! | `resize.rs` | another size for the slides |
 //! | `draft.rs` | several changes made as one command |
 //! | `rewrite.rs` | the presentation made another one, from its edited source |
 //!
@@ -84,6 +85,7 @@ mod path;
 mod pictures;
 mod preset;
 mod repeated;
+mod resize;
 mod reuse;
 mod review;
 mod rewrite;

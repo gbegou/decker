@@ -44,6 +44,7 @@ A word you do not know is probably in the [glossary](glossary.md).
 | add a journal | [Add a journal](journals.md) |
 | name a command, a label, write a message | [The words of the interface](wording.md) |
 | write or review code | [Rules of the code](style.md) |
+| let a tester who has only a shell use the windows | [Trials](trials.md) |
 | know what works, what does not, what comes next | [Progress](progress.md), [Roadmap](roadmap.md) |
 | make or test the installers | [The installer](installer.md) |
 | make a release | [How a release is made](installer.md#how-a-release-is-made) |

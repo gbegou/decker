@@ -263,6 +263,10 @@
     color: var(--ink-soft);
     font-size: var(--text-small);
   }
+  /* Its two buttons share a line. */
+  .palette button {
+    flex: 1 1 40%;
+  }
   .color .check {
     flex: 1;
   }

@@ -56,12 +56,13 @@
         class:current={slide === current}
         data-overview-slide={rank + 1}
         data-tip={say("talk.goTo", { number: rank + 1 })}
-        style:aspect-ratio="{deck.size.width} / {deck.size.height}"
         use:shownInView={slide === current}
         onclick={() => onchoose(slide)}
       >
-        {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
-        <span>{rank + 1}</span>
+        <span class="page" style:aspect-ratio="{deck.size.width} / {deck.size.height}">
+          {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
+        </span>
+        <span class="number">{rank + 1}</span>
       </button>
     {/each}
   </div>
@@ -82,16 +83,24 @@
     gap: 20px;
   }
   button {
-    position: relative;
-    display: block;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     padding: 0;
     border: 0;
+    border-radius: 2px;
+    background: none;
+    box-shadow: none;
+  }
+  .page {
+    display: block;
+    width: 100%;
     border-radius: 2px;
     background: var(--paper);
     box-shadow: 0 0 0 1px var(--line-button);
     overflow: hidden;
   }
-  button.current {
+  .current .page {
     box-shadow: 0 0 0 3px var(--accent);
   }
   img {
@@ -100,14 +109,15 @@
     height: 100%;
     object-fit: contain;
   }
-  span {
-    position: absolute;
-    left: 6px;
-    bottom: 6px;
-    padding: 0 6px;
-    border-radius: var(--radius-small);
-    background: var(--surface);
+  /* Under the slide: over it, it would hide its foot. */
+  .number {
+    color: var(--ink-soft);
     font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
+  }
+  .current .number {
+    color: var(--accent);
+    font-weight: 600;
   }
   button:focus-visible {
     outline-offset: 5px;

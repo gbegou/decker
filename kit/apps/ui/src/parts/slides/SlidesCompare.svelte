@@ -6,6 +6,7 @@
   the present state at first.
 -->
 <script lang="ts">
+  import { keepTab } from "../dialog";
   import { onDestroy } from "svelte";
   import { signed, type VersionCalls } from "../../document/versions";
   import { SlideImages } from "../../slides/pages";
@@ -66,6 +67,7 @@
   /** Nothing typed here reaches the window's shortcuts; Escape closes. */
   function keyDown(event: KeyboardEvent): void {
     event.stopPropagation();
+    keepTab(event.currentTarget as HTMLElement, event);
     if (event.key === "Escape") onclose();
   }
 </script>

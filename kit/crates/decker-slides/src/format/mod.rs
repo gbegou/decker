@@ -109,6 +109,7 @@ pub use fields::{
     file_schema, head_fields, new_element, new_slide, slide_fields, slide_schema, Design,
 };
 pub(crate) use fields::{design_of, head_of};
+pub(crate) use limits::SIDE;
 
 /// The name of the file of a presentation, in its folder.
 pub const FILE_NAME: &str = "presentation.toml";

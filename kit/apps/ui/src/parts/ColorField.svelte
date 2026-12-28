@@ -85,10 +85,10 @@
     gap: 4px;
   }
   .swatch {
-    width: 20px;
-    min-width: 20px;
-    height: 20px;
-    min-height: 20px;
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    min-height: 24px;
     padding: 0;
     border: 1px solid var(--line-strong, var(--line));
     border-radius: 4px;

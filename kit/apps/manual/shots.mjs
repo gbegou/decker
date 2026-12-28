@@ -607,6 +607,8 @@ const pictures = {
   },
   "talk-keys": async (rig) => {
     const page = await rig.open("talk", await rig.copy("pendulum-talk"));
+    // High enough for the whole list.
+    await page.setViewportSize({ width: 1280, height: 1000 });
     await page.keyboard.press("F1");
     await settle(page);
     return { page, clip: await around(page, [page.locator("[data-talk-help]")], 0) };

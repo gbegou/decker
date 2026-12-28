@@ -73,7 +73,7 @@ Asked by the owner. Agents that have only the manual and the installed program d
 
 - **Each trial becomes a worked example of the manual**, once it passes without a guess: "Writing a thesis", "A course of slides", "A report by two people", "Exam papers", "A paper and its talk", "Minutes of a meeting". The example's files live in the repository and are built by the checks, so the page cannot go out of date.
 - The examples hold invented material only. What the owner lent for the trials (their thesis, their course) is never put in the repository.
-- A second round drives the real windows; it needs a small harness first.
+- A second round drives the real windows, with [the harness for it](trials.md).
 
 ### Two people on one document
 

@@ -5,15 +5,27 @@
 
 import { FOCUSABLE } from "../commands/panes";
 
+/** What of a box can have the keyboard. What is inert (a part that waits for an answer) refuses it: it would stay behind the box. */
+const fieldsOf = (box: HTMLElement): HTMLElement[] =>
+  [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((one) => one.tabIndex >= 0 && !one.closest("[inert]"));
+
+/** Keeps a press of Tab inside a box, for one that has keys of its own: call it with every key pressed in it. */
+export function keepTab(box: HTMLElement, event: KeyboardEvent): void {
+  if (event.key !== "Tab") return;
+  const all = fieldsOf(box);
+  const edge = event.shiftKey ? all[0] : all.at(-1);
+  if (all.length > 0 && document.activeElement !== edge && document.activeElement !== box) return;
+  event.preventDefault();
+  (event.shiftKey ? all.at(-1) : all[0])?.focus();
+}
+
 /** A Svelte action for the element of a box. `close` is what Escape does. */
 export function dialog(node: HTMLElement, close: () => void): { destroy: () => void } {
   const before = document.activeElement;
-  // What is inert (a part that waits for an answer) refuses the keyboard: it would stay behind the box.
-  const fields = () => [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((one) => one.tabIndex >= 0 && !one.closest("[inert]"));
   node.setAttribute("aria-modal", "true");
   if (!node.hasAttribute("tabindex")) node.tabIndex = -1;
   // The first field, or what the box says is to have the keyboard first: the button that closes a text to read.
-  (node.querySelector<HTMLElement>("[data-first]") ?? fields()[0] ?? node).focus();
+  (node.querySelector<HTMLElement>("[data-first]") ?? fieldsOf(node)[0] ?? node).focus();
 
   function keyDown(event: KeyboardEvent): void {
     // The shortcuts of the window behind are not for it.
@@ -23,12 +35,7 @@ export function dialog(node: HTMLElement, close: () => void): { destroy: () => v
       close();
       return;
     }
-    if (event.key !== "Tab") return;
-    const all = fields();
-    const edge = event.shiftKey ? all[0] : all.at(-1);
-    if (document.activeElement !== edge && document.activeElement !== node) return;
-    event.preventDefault();
-    (event.shiftKey ? all.at(-1) : all[0])?.focus();
+    keepTab(node, event);
   }
 
   node.addEventListener("keydown", keyDown);

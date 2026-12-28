@@ -21377,6 +21377,22 @@
         {
           "properties": {
             "type": {
+              "const": "ResizeSlides",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Size"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetMetadata",
               "type": "string"
             },

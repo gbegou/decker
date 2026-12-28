@@ -141,6 +141,8 @@ function onWhole(presentation: Presentation, command: SlideCommand, selection: S
       return { ...presentation, meta: command.value };
     case "SetSettings":
       return { ...presentation, settings: command.value };
+    case "ResizeSlides":
+      return { ...presentation, settings: { ...presentation.settings, size: command.value } };
     case "ChangeSlides": {
       const slides = changedSlides(selection);
       const { type, value } = command.value;

@@ -24,7 +24,7 @@ slide it lands on top. It's already selected, so you can drag it right away.
 
 ## Changing an element
 
-Click an element to see its panel. There you'll find its position and size in points (a slide is 960 by 540, unless you [choose another size](../slide-source.md#other-slide-sizes)), its colors,
+Click an element to see its panel. There you'll find its position and size in points (a slide is 960 by 540, unless you [choose another size](slides.md#slide-size)), its colors,
 and settings for that type of element.
 
 ![A shape and its panel](../images/stage-element.png)

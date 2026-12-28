@@ -42,7 +42,7 @@ credit is for, and includes the ones you don't show under a figure.
 ## A table
 
 **Insert, Table** gives you three columns and three rows. Type in the cells and press **Tab** to move to the next one;
-in the last cell, Tab adds a row. Press **↓** in the last row to get to the caption.
+in the last cell, Tab adds a row. The caption goes above the table: press **↑** in the first row to get to it.
 
 ![A table and its panel](../images/write-table.png)
 

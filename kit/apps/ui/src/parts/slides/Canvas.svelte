@@ -521,6 +521,7 @@
         {scale}
         frames={source.frames}
         chosen={editing === null && !over ? chosenFrames : []}
+        held={dragging.held}
         ghosts={dragging.ghosts}
         guides={dragging.guides}
         band={dragging.band}

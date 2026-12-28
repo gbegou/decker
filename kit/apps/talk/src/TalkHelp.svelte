@@ -4,6 +4,7 @@
   registry so that they can never differ from what the keys do.
 -->
 <script lang="ts">
+  import { keepTab } from "$ui/parts/dialog";
   import type { Registry } from "$ui/commands/registry";
   import { onMac, shownShortcut } from "$ui/commands/shortcut";
   import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
@@ -38,6 +39,7 @@
     onclick={(event) => event.stopPropagation()}
     onkeydown={(event) => {
       event.stopPropagation();
+      keepTab(event.currentTarget as HTMLElement, event);
       if (event.key === "Escape" || event.key === "F1") {
         event.preventDefault();
         onclose();

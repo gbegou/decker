@@ -298,6 +298,8 @@ pub enum Command {
     },
     /// [`Editor::set_settings`].
     SetSettings(Settings),
+    /// [`Editor::resize_slides`]: another size for the slides, with everything on them.
+    ResizeSlides(Size),
     /// [`Editor::set_metadata`].
     SetMetadata(Box<Metadata>),
     /// [`Editor::set_picture_info`]: the caption and the credit of a picture, wherever it is used.
@@ -436,6 +438,7 @@ impl Editor<'_> {
             Command::RemoveTheme(name) => self.remove_theme(selection, &name),
             Command::RenameTheme { old, new } => self.rename_theme(selection, &old, &new),
             Command::SetSettings(settings) => self.set_settings(selection, settings),
+            Command::ResizeSlides(size) => self.resize_slides(selection, size),
             Command::SetMetadata(meta) => self.set_metadata(selection, *meta),
             Command::SetPictureInfo(info) => self.set_picture_info(selection, *info),
             Command::ShowPictureCaption(shown) => self.show_picture_caption(selection, shown),

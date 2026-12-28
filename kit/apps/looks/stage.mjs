@@ -180,7 +180,7 @@ export const stageScenes = {
       await choosing(page, 2);
       await choose(page, "Arrange", "lockElements");
     });
-    await step("hidden", () => page.locator("[data-layer]").nth(2).getByRole("button").last().click());
+    await step("hidden", () => page.locator("[data-layer]").nth(2).locator("[data-hide]").check());
     await step("outside-the-slide", async () => {
       if (!(await page.getByRole("region", { name: "Problems" }).count())) await choose(page, "View", "toggleProblems");
       await page.locator(".problems").getByRole("button").first().click();

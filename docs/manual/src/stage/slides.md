@@ -107,6 +107,17 @@ What you type as the title on your first slide also becomes the presentation's t
 PDF and PowerPoint. To use a different one, click an empty part of the slide and scroll down the panel to **Title**. The
 **Date** is there too. Until you type a title, decker uses the file name.
 
+## Slide size
+
+New slides are 16:9. To change that, click an empty part of the slide, scroll down the panel to **Slide size**, and choose
+**Widescreen (16:10)**, **Standard (4:3)**, **A4 landscape** or **A0 poster**.
+
+For any other size, type a **Width** and a **Height** in points, then click **Resize slides**. An inch is 72 points, so slides
+that are 10 by 5 inches are 720 by 360.
+
+Everything on your slides and in your layouts gets larger or smaller to fit, text included. Slides with a new shape get a margin on two
+sides: if you turn a 16:9 talk into 4:3, it's above and below. One undo brings the old size back.
+
 ## Speaker notes
 
 Type what you want to say in the space under the slide. [decker Talk](../talk/presenting.md) shows it to you while you

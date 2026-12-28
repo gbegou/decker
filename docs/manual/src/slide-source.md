@@ -56,7 +56,7 @@ These come first, before any `[[…]]`.
 | `title`, `date`, `abstract`, `keywords` | What the title slide and the PDF say. |
 | `language` | Your slides' language, such as `"fr"` or `"en-GB"`. |
 | `affiliations` | The authors' institutions, as a list. |
-| `width`, `height` | The [slide size](#other-slide-sizes), in points. |
+| `width`, `height` | The [slide size](#slide-size), in points. |
 | `bibliography`, `citation_style` | Your `.bib` files, and the style for citations. |
 | `preamble` | Typst code that runs before your formulas and drawings, such as `"#let depth = $h$"`. |
 | `slide_numbers` | `"each"` if the talk and the handout each count their own slides. |
@@ -71,20 +71,12 @@ for one picture: `file`, `caption`, `credit`, `license`, `link`.
 
 Comments and tracked changes are at the end, under `[[comments]]` and `[[proposals]]`. Work on those in decker.
 
-### Other slide sizes
+### Slide size
 
-New slides are 960 by 540 points, which is 16:9. An imported PowerPoint file keeps its own size. To choose another one, change
-`width` and `height` in the source:
+New slides are 960 by 540 points, which is 16:9. An imported PowerPoint file keeps its own size.
 
-| Slides | `width` | `height` |
-|---|---|---|
-| 16:9 | `960.0` | `540.0` |
-| 16:10 | `960.0` | `600.0` |
-| 4:3 | `720.0` | `540.0` |
-| A0 poster, upright | `2384.0` | `3370.0` |
-
-Do this before you make your slides. Elements stay where they are, so a layout made for 16:9 sticks out on the right in 4:3, and you'll
-have to move its placeholders.
+It's easier to [change the size in the panel](stage/slides.md#slide-size), because decker then scales what's on your slides too. If
+you change `width` and `height` here, elements stay where they are: a layout made for 16:9 sticks out on the right in 4:3.
 
 ## Slides
 

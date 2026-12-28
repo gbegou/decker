@@ -49,13 +49,13 @@ slide 13" means the same slide on the screen and on the handout. See [Slide numb
 
 ### 3. Builds
 
-Go through the slides with a star in the strip, and choose **View, Show next click** to see each click. decker has fewer effects
+Go through the slides that have a star in the strip on the left. Choose **View, Show next click** to see each click. decker has fewer effects
 than PowerPoint, so some of yours are replaced by a simpler one. If a text doesn't appear in the order you had, type the clicks
 yourself under [Paragraph clicks](builds.md#making-one).
 
 ## Then the details
 
-- **Formulas** stay formulas, and you can edit them. If one is too small, tick **Displayed formula** in its panel.
+- **Formulas** stay formulas, and you can edit them. If one is too small, check **Displayed formula** in its panel.
 - **Charts** become Typst elements, with their numbers in a [table in the panel](elements.md#charts).
 - **SmartArt** becomes a group of shapes, each with its text.
 - **Tables** keep the colors from their table style, as shades of the theme, so they change if you change the theme.
