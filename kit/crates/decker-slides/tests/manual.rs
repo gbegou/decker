@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use decker_slides::format;
 use serde_json::Value;
 
-/// The page.
+/// The page, with Unix line ends: a checkout on Windows may give it `\r\n`, and the tests below look for `\n`.
 fn page() -> String {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../docs/manual/src/slide-source.md");
-    std::fs::read_to_string(path).expect("the page is there")
+    std::fs::read_to_string(path).expect("the page is there").replace("\r\n", "\n")
 }
 
 /// What an example needs before it to be a whole file: the slide of an element, the element of its builds.
