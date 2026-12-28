@@ -148,10 +148,9 @@
     importFile: () => onimport(),
     settings: () => onsettings(),
     movePane: (forward) => movePane(forward, () => canvas?.focus()),
-    propertiesKey: new WayBack("inspector"),
+    propertiesKey: new WayBack("inspector", () => canvas?.focus()),
     toggleProperties: () => {
-      if (view.propertiesKey.wentThere()) return;
-      if (window.document.activeElement?.closest("[data-pane=inspector]")) return canvas?.focus();
+      if (view.propertiesKey.isSettled()) return;
       view.inspector = true;
       void tick().then(() => enterPane("inspector"));
     },

@@ -218,17 +218,12 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     insertIndexEntry: () => void insertIndexEntry(),
     entered: (pane) => void tick().then(() => enterPane(pane)),
     movePane: (forward) => movePane(forward, () => pages?.focus()),
-    propertiesKey: new WayBack("inspector"),
+    propertiesKey: new WayBack("inspector", () => pages?.focus()),
     toggleProperties: () => {
-      if (view.propertiesKey.wentThere()) return;
-      if (window.document.activeElement?.closest("[data-pane=inspector]")) pages?.focus();
-      else {
-        view.inspector = true;
-        // In ordinary text there is nothing to set: the keyboard is where one types, and back there from
-        // another panel.
-        if (propertiesOf(document.shown)) void tick().then(() => enterPane("inspector"));
-        else pages?.focus();
-      }
+      if (view.propertiesKey.isSettled()) return;
+      view.inspector = true;
+      // In ordinary text there is nothing to set: the keyboard stays where one types.
+      if (propertiesOf(document.shown)) void tick().then(() => enterPane("inspector"));
     },
     gotoMisspelt: (forward) => {
       const menu = { closeMenu: () => (pageMenu = null), reveal: () => pages?.reveal(), menuAtCaret: () => pages?.menuAtCaret() };

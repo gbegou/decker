@@ -73,34 +73,48 @@ function enter(pane: HTMLElement): void {
  * What a key that takes the keyboard to a pane and back (F4) must know. The key is done a moment after it is
  * pressed, when what was typed before it is known; a person who clicks in the pane meanwhile is where the key
  * was to take them, and is not sent back to the text, where what they type next would replace what is selected.
+ *
+ * Until then the keyboard is in the text, from the moment the key is pressed: what is typed there waits for the
+ * key and goes after it (`document/order.ts`). A field of a panel would take those letters at once.
  */
 export class WayBack {
   private hear: ((event: Event) => void) | null = null;
   private clicked = false;
+  /** Whether the keyboard was in the pane when the key was pressed. */
+  private wasThere = false;
 
-  /** `pane`: the name of the pane. */
-  constructor(private readonly pane: string) {}
+  /** `pane`: the name of the pane; `text` gives the keyboard to the text. */
+  constructor(
+    private readonly pane: string,
+    private readonly text: () => void,
+  ) {}
 
-  /** The key was pressed: clicks in the pane are heard until it is done. */
+  /** The key was pressed: the keyboard is in the text, and clicks in the pane are heard until the key is done. */
   readonly asked = (): void => {
     this.forget();
+    this.wasThere = Boolean(document.activeElement?.closest(`[data-pane="${this.pane}"]`));
+    this.text();
     this.hear = (event) => {
       if (event.target instanceof Element && event.target.closest(`[data-pane="${this.pane}"]`)) this.clicked = true;
     };
     addEventListener("pointerdown", this.hear, true);
   };
 
-  /** The key is done: whether the person went in the pane since it was pressed. */
-  readonly wentThere = (): boolean => {
-    const went = this.clicked;
+  /**
+   * The key is done: whether the keyboard stays where it is. The person left the pane with the key, or clicked
+   * in it since.
+   */
+  readonly isSettled = (): boolean => {
+    const settled = this.clicked || this.wasThere;
     this.forget();
-    return went;
+    return settled;
   };
 
   private forget(): void {
     if (this.hear) removeEventListener("pointerdown", this.hear, true);
     this.hear = null;
     this.clicked = false;
+    this.wasThere = false;
   }
 }
 

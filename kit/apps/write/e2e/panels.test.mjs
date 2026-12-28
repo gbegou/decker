@@ -46,6 +46,28 @@ test("F4 in ordinary text shows the panel, and what is typed next is still in th
   await page.close();
 });
 
+test("what is typed right after F4 in a field of a panel is in the text, however late the session answers", async () => {
+  const { page, file } = await rig.open(TEXT, {}, { prepare: (page) => lateMessages(page, '"type":"(Now|Shown|Delta)"', 400) });
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await menu(page, "View", "toggleDocument");
+  const date = page.getByRole("region", { name: "Document" }).getByLabel("Date");
+  for (const [day, word] of [["1 May", " One."], ["2 May", " Two."]]) {
+    await date.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(day);
+    await page.keyboard.press("F4");
+    // At once: the answer of the session is still on its way.
+    await page.keyboard.type(word);
+  }
+  // The status is late here too: the file is what tells that it was saved.
+  await page.keyboard.press("Control+s");
+  const written = /date = "2 May"[^]*The second paragraph\.\sOne\.\sTwo\./;
+  await until(async () => written.test(await readFile(file, "utf8")), "both words in the text and the second date");
+  await page.close();
+});
+
 test("the status bar offers the properties of a heading, and F4 goes to them and back", async () => {
   const { page } = await rig.open(TEXT);
   const panel = page.getByRole("region", { name: "Properties" });
