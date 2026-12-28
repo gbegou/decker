@@ -36,6 +36,20 @@ test("the name given in another app is known, and one only this app has is given
   expect(await knownAuthor(broken, write)).toBe("Bo");
 });
 
+test("a name typed before the settings have answered is kept", async () => {
+  for (const signer of [null, "Ana Diaz"]) {
+    const kept = storage();
+    const backend = {
+      call: async () => {
+        setAuthor(kept, "Ben");
+        return { type: "Manager", value: { type: "Options", value: { signer } } };
+      },
+    } as unknown as Backend;
+    expect(await knownAuthor(backend, kept)).toBe("Ben");
+    expect(author(kept)).toBe("Ben");
+  }
+});
+
 test("the document opened last comes first, once, and only a few are kept", () => {
   const kept = storage();
   for (let number = 1; number <= 10; number++) remember(kept, `/papers/${number}`);
