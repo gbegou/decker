@@ -66,8 +66,23 @@ export async function start(config = {}) {
     serve.once("error", () => reject(new Error(`cannot run ${decker}: build it with cargo build -p decker`)));
   });
   const sites = {};
-  for (const name of ["write", "stage", "talk", "library"]) sites[name] = await serveApp(name, work);
-  const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
+  const stopServers = async () => {
+    for (const site of Object.values(sites)) await site.stop();
+    serve.kill();
+    await rm(work, { recursive: true, force: true });
+  };
+  let browser;
+  try {
+    for (const name of ["write", "stage", "talk", "library"]) sites[name] = await serveApp(name, work);
+    browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined }).catch((error) => {
+      const why = error.message.split("\n")[0];
+      throw new Error(`cannot start Chromium: ${why}\nInstall it with npx playwright install chromium, or give the path of one in DECKER_CHROMIUM.`);
+    });
+  } catch (error) {
+    // A server left running would keep the script from ending.
+    await stopServers();
+    throw error;
+  }
   let copies = 0;
 
   return {
@@ -121,11 +136,20 @@ export async function start(config = {}) {
       await page.locator(".toast button").click();
       return { page, folder };
     },
+    /** Makes a copy of the small library, which lacks some of the paper's entries and notations, the person's own. */
+    async smallLibrary() {
+      const folder = await this.copy("small-library");
+      const line = (key, name) => `${key} = ${JSON.stringify(join(folder, name))}\n`;
+      const text = line("bibliography_library", "library.bib") + line("notations_library", "notations.toml");
+      await writeFile(join(settingsFolder, "settings.toml"), text);
+    },
+    /** Forgets the settings, and the libraries with them: a picture does not depend on those before it. */
+    async forgetSettings() {
+      await rm(join(settingsFolder, "settings.toml"), { force: true });
+    },
     async stop() {
       await browser.close();
-      for (const site of Object.values(sites)) await site.stop();
-      serve.kill();
-      await rm(work, { recursive: true, force: true });
+      await stopServers();
     },
   };
 }
