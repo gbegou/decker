@@ -246,10 +246,11 @@ impl Reader<'_> {
             let inherit = spot.as_ref().map(|spot| spot.style.clone()).unwrap_or_default();
             let rtl = spot.as_ref().and_then(|spot| spot.rtl);
             self.spaces = spot.as_ref().map(|spot| spot.spaces).unwrap_or_default();
+            self.shrinks = spot.as_ref().is_some_and(|spot| spot.shrinks == Some(true));
             self.in_number = spot.as_ref().is_some_and(|spot| spot.kind == "sldNum");
             let mut body = body.map(|body| self.body(sheet, body, &inherit, rtl)).unwrap_or_default();
             colored(&mut body, sheet, node, inherit.color);
-            self.in_number = false;
+            (self.in_number, self.shrinks) = (false, false);
             let placeholder = spot.map(|spot| spot.name);
             let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
             let kind = ElementKind::Text(TextBox { placeholder, body, fill, stroke });

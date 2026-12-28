@@ -55,6 +55,8 @@ pub(super) struct Spot {
     pub spaces: Levels,
     /// The room between its sides and its text, when it says (see [`Insets`]).
     pub insets: Insets,
+    /// Whether its text shrinks to fit, when it says.
+    pub shrinks: Option<bool>,
 }
 
 impl Spot {
@@ -182,6 +184,7 @@ fn over_master(spot: &Spot, of_master: &[Spot], usual: Option<f64>) -> Spot {
             style: spot.style.over(&base.style),
             rtl: spot.rtl.or(base.rtl),
             insets: spot.insets.over(base.insets),
+            shrinks: spot.shrinks.or(base.shrinks),
             spaces: spot.spaces.over(base.spaces),
             ..spot.clone()
         },
@@ -270,6 +273,7 @@ impl Reader<'_> {
             for spot in own.iter_mut().filter(|spot| spot.kind == "subTitle") {
                 spot.style = spot.style.over(&base.style);
                 spot.spaces = spot.spaces.over(base.spaces);
+                spot.shrinks = spot.shrinks.or(base.shrinks);
             }
         }
         (own, others)
@@ -386,8 +390,9 @@ impl Reader<'_> {
             }
             let rtl = child(node, P, "txBody").and_then(|body| written_from_the_right(child(body, A, "lstStyle")));
             let insets = child(node, P, "txBody").map(Insets::of).unwrap_or_default();
+            let shrinks = child(node, P, "txBody").and_then(super::fitted::shrinks);
             let spaces = Levels::of(child(node, P, "txBody").and_then(|body| child(body, A, "lstStyle")));
-            spots.push(Spot { kind, index, name, rect, style, rtl, spaces, insets });
+            spots.push(Spot { kind, index, name, rect, style, rtl, spaces, insets, shrinks });
         }
         (spots, others)
     }

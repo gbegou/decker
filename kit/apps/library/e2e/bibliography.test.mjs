@@ -334,9 +334,11 @@ test("the keywords are renamed and merged from one list", async () => {
   await button(page, "Edit keywords").click();
   // "channel" and "channels" look like one keyword.
   await page.getByRole("button", { name: /^Merge .* into channel/ }).click();
-  await until(async () => (await read(file)).match(/keywords\s+= \{(\w+)\}/g)?.length === 2, "the keyword");
-  const words = [...(await read(file)).matchAll(/keywords\s+= \{(channels?)\}/g)].map((found) => found[1]);
-  assert.equal(new Set(words).size, 1);
+  // Both entries say the same word once the merge is on the disk.
+  await until(async () => {
+    const words = [...(await read(file)).matchAll(/keywords\s+= \{(channels?)\}/g)].map((found) => found[1]);
+    return words.length === 2 && words[0] === words[1];
+  }, "one keyword");
   // The button went with what it did: the keyboard is on the next one, not on nothing.
   await until(() => page.evaluate(() => document.activeElement?.closest(".keywords") !== null && document.activeElement?.tagName === "BUTTON"), "the keyboard in the keywords");
   await page.close();

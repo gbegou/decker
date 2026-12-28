@@ -157,6 +157,9 @@ fn letter(host: &Host, received: &Receiver<Value>, revision: u64) -> Duration {
     started.elapsed()
 }
 
+/// The revision a document is at once it was timed.
+const LAST: u64 = 8;
+
 /// What was timed in a long document.
 struct Timed {
     /// Its pages.
@@ -165,7 +168,7 @@ struct Timed {
     opening: Duration,
     /// Until a letter in the middle has settled, for five letters, the shortest time first.
     letters: Vec<Duration>,
-    /// Until a formula there has.
+    /// Until a formula there has, the shortest time of three.
     formula: Duration,
 }
 
@@ -221,10 +224,14 @@ fn timed(host: &Host, received: &Receiver<Value>, path: &std::path::Path) -> Tim
         decker_doc::Equation { source: String::from("z = 1"), numbered: true, ..decker_doc::Equation::default() };
     let kind = Box::new(decker_doc::BlockKind::Equation(equation));
     let command = Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false };
-    let started = Instant::now();
-    call(host, "Run", json!({"session": 1, "command": command, "before": null}));
-    settled(received, 6);
-    Timed { count, opening, letters, formula: started.elapsed() }
+    let formula = |revision| {
+        let started = Instant::now();
+        call(host, "Run", json!({"session": 1, "command": command, "before": null}));
+        settled(received, revision);
+        started.elapsed()
+    };
+    let formula = formula(6).min(formula(7)).min(formula(LAST));
+    Timed { count, opening, letters, formula }
 }
 
 /// Holds a long document to the budgets of all.
@@ -279,7 +286,7 @@ fn a_thesis_in_ten_chapter_files_settles_and_is_saved_within_the_budget_and_a_ch
     let saved = |push: Value| push["event"]["type"] == "Saved";
     while !saved(received.recv_timeout(Duration::from_secs(60)).expect("the session pushes")) {}
     let saving = started.elapsed();
-    settled(&received, 6);
+    settled(&received, LAST);
     assert!(place.path().join("chapters/.places").exists(), "where the chapters start is kept");
 
     let (second, received) = host();

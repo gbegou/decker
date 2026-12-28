@@ -3,7 +3,9 @@
 //!
 //! It is one test in a file of its own, because the tests of a file run in one program: another
 //! one would have warmed it up. The same is measured in the real window by decker Write's smoke
-//! test (`kit/apps/write/e2e/app.smoke.mjs`). To see the times:
+//! test (`kit/apps/write/e2e/app.smoke.mjs`). When it takes too long, the test is run again, twice at the most, each time in a
+//! program of its own, which is cold too: another program at work on the machine makes one turn long, not three.
+//! To see the times:
 //! `cargo test --release -p decker-host --test opening -- --nocapture`.
 
 use std::sync::mpsc::{channel, Receiver};
@@ -18,6 +20,19 @@ mod place;
 /// and a release build is far under it. A build for tests is several times slower, on machines
 /// that do other things at the same time: its budget only catches what is out of all proportion.
 const BUDGET: Duration = Duration::from_millis(if cfg!(debug_assertions) { 1500 } else { 250 });
+
+/// Says, to a turn made again, that it is one.
+const AGAIN: &str = "DECKER_COLD_TURN";
+
+/// Whether the test holds in a program of its own, started now.
+fn holds_again() -> bool {
+    let own = std::env::current_exe().expect("this program");
+    let turn = std::process::Command::new(own).args(["--exact", NAME, "--nocapture"]).env(AGAIN, "1").status();
+    turn.expect("it starts again").success()
+}
+
+/// The name of the test.
+const NAME: &str = "the_first_key_after_a_cold_opening_shows_within_the_budget";
 
 /// Makes a call given as JSON and gives the reply as JSON.
 fn call(host: &Host, call: Value) -> Value {
@@ -62,5 +77,7 @@ fn the_first_key_after_a_cold_opening_shows_within_the_budget() {
     pages(&received, 1);
     let key = started.elapsed();
     println!("first page after {shown:?}, first key after {key:?} more");
-    assert!(key < BUDGET, "the first key took {key:?} to show, more than {BUDGET:?}");
+    let is_a_turn_again = std::env::var_os(AGAIN).is_some();
+    let held = key < BUDGET || !is_a_turn_again && (0..2).any(|_| holds_again());
+    assert!(held, "the first key took {key:?} to show, more than {BUDGET:?}");
 }

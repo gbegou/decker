@@ -162,10 +162,11 @@ impl Reader<'_> {
         // The top is where a text stands that says nothing, unless its placeholder says another place.
         let usual = inherit.vertical.unwrap_or_default();
         let align = anchor.map_or(usual, vertical);
+        let inherited = std::mem::take(&mut self.shrinks);
         let mut text = TextBody {
             paragraphs: Vec::new(),
             align: (align != usual || usual != VerticalAlign::Top).then_some(align),
-            shrink: properties.is_some_and(|properties| child(properties, A, "normAutofit").is_some()),
+            shrink: super::fitted::shrinks(body).unwrap_or(inherited),
             not_bold: false,
             no_wrap: properties.and_then(|properties| properties.attribute("wrap")) == Some("none"),
         };
@@ -209,6 +210,9 @@ impl Reader<'_> {
         }
         self.usual_bold = false;
         super::lists::number_points(&mut text, &points);
+        if let Some(reached) = super::fitted::reached(body) {
+            self.reached.push((text.to_plain(), reached));
+        }
         text
     }
 

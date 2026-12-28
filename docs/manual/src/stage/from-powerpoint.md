@@ -35,6 +35,9 @@ Liberation Serif for Times New Roman.
 For the boxes that are left, turn on **Shrink to fit**, or make them wider. If a short label breaks over two lines, turn on **No
 line wrap**.
 
+A text that PowerPoint had shrunk to fit is shrunk here too. If it comes out at a very different size, decker names the slide:
+a font is probably missing.
+
 ### 2. Slide numbers and footers
 
 These are sometimes typed on every slide, so they don't follow when you move slides. If decker finds some, it offers

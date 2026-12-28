@@ -341,7 +341,14 @@ fn over_a_picture(changes: &[(&str, &str, &str)]) -> decker_slides::Presentation
 
 /// What the shapes `shapes` are read as, alone on the second slide.
 pub(super) fn with_shapes(shapes: &str) -> super::Imported {
+    with_shapes_on(shapes, ["", ""])
+}
+
+/// The same, on a master where the first of two texts was replaced with the other.
+pub(super) fn with_shapes_on(shapes: &str, [from, to]: [&str; 2]) -> super::Imported {
     let mut parts = powerpoint_parts();
+    let master = parts.iter_mut().find(|(name, _)| name == "ppt/slideMasters/slideMaster1.xml").expect("the master");
+    master.1 = String::from_utf8_lossy(&master.1).replace(from, to).into_bytes();
     let slide = parts.iter_mut().find(|(name, _)| name == "ppt/slides/slide2.xml").expect("the slide");
     let whole = format!(
         "<p:sld {NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>\

@@ -84,6 +84,7 @@
 //! | `pictures.rs` | pictures, videos and their files |
 //! | `recolored.rs` | pictures shown in one or two colors |
 //! | `spaces.rs` | the room above, under and between the lines of a paragraph |
+//! | `fitted.rs` | the texts that shrink to fit, and the size PowerPoint gave them |
 //! | `insets.rs` | the room between the frame of a box and its text |
 //! | `tables.rs` | tables |
 //! | `presets.rs` | the outlines of ready-made shapes, as paths |
@@ -96,6 +97,7 @@ mod backgrounds;
 mod builds;
 pub(crate) mod charts;
 mod drawings;
+mod fitted;
 mod guides;
 mod insets;
 mod lists;
@@ -119,6 +121,8 @@ mod xml;
 mod tests;
 #[cfg(test)]
 mod tests_colors;
+#[cfg(test)]
+mod tests_fitted;
 #[cfg(test)]
 mod tests_formulas;
 #[cfg(test)]
@@ -156,6 +160,8 @@ pub struct Imported {
     pub files: Vec<File>,
     /// What was not understood, and what was done instead.
     pub diagnostics: Vec<Diagnostic>,
+    /// The texts that shrink to fit whose size the file says, and that size, as a share of their own.
+    pub(crate) fitted: Vec<(ElementId, f64)>,
 }
 
 /// What the parts of this module share while a file is read.
@@ -189,6 +195,12 @@ struct Reader<'p> {
     in_number: bool,
     /// The room around the paragraphs of the placeholder being read, by level.
     spaces: spaces::Levels,
+    /// Whether a text in the placeholder being read shrinks to fit, when the text does not say.
+    shrinks: bool,
+    /// The texts of the slide being read that shrink, by their words, and the size each had reached.
+    reached: Vec<(String, f64)>,
+    /// Those of the slides read.
+    fitted: Vec<(ElementId, f64)>,
     /// Whether the words of the text being read that say nothing of it are bold, where decker would not know.
     usual_bold: bool,
 }
@@ -310,7 +322,8 @@ pub fn read(bytes: &[u8]) -> Result<Imported, ConvertError> {
     let usual = xml::child(tree.root_element(), xml::P, "defaultTextStyle");
     (reader.free, reader.free_rtl) = (master::aligned(usual), master::written_from_the_right(usual));
     reader.presentation_part(tree.root_element());
-    Ok(Imported { presentation: reader.presentation, files: reader.files, diagnostics: reader.diagnostics })
+    let Reader { presentation, files, diagnostics, fitted, .. } = reader;
+    Ok(Imported { presentation, files, diagnostics, fitted })
 }
 
 /// Reads the PowerPoint file `from` and writes the decker presentation in the folder
@@ -393,6 +406,9 @@ impl<'p> Reader<'p> {
             free_rtl: None,
             in_number: false,
             spaces: spaces::Levels::default(),
+            shrinks: false,
+            reached: Vec::new(),
+            fitted: Vec::new(),
             usual_bold: false,
         }
     }

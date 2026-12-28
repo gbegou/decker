@@ -229,6 +229,7 @@ pub fn import_presentation(
     let said = missing
         .iter()
         .map(|font| decker_doc::Diagnostic::warning("pptx.font", decker_doc::Place::Document, font.message()));
+    imported.compare_sizes(&engine);
     // First: a text that no longer fits its box is most often in another font.
     imported.diagnostics.splice(0..0, said);
     Ok((imported.presentation, imported.diagnostics))
