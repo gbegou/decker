@@ -1,4 +1,4 @@
-//! The lists: the nomenclature and the list of acronyms, as sections with sorted entries.
+//! The lists: the nomenclature and the list of acronyms, as sections, their entries in the order of the set.
 //!
 //! A list has the entries without a group first, then one section per group, and inside
 //! it one per subgroup. This file builds that tree once; the Typst and LaTeX writers print
@@ -17,24 +17,12 @@ pub(super) enum Listed<'a> {
     Acronym(&'a Acronym),
 }
 
-impl Listed<'_> {
-    /// What orders the entry in its section: its `sort` text when it has one, else its
-    /// name, in lower case; then its name, to tell apart two entries sorted alike.
-    pub(super) fn sort_key(&self) -> (String, String) {
-        let (sort, name) = match self {
-            Listed::Notation(notation) => (&notation.sort, &notation.name),
-            Listed::Acronym(acronym) => (&acronym.sort, &acronym.name),
-        };
-        (if sort.is_empty() { name } else { sort }.to_lowercase(), name.clone())
-    }
-}
-
-/// A section of a list: a group (none for the entries without one), its entries sorted,
+/// A section of a list: a group (none for the entries without one), its entries,
 /// its subsections.
 pub(super) struct Section<'a> {
     /// The group; `None` for the section of the entries that have none.
     pub(super) group: Option<&'a Group>,
-    /// The entries of the group itself, sorted.
+    /// The entries of the group itself.
     pub(super) entries: Vec<Listed<'a>>,
     /// The sections of its subgroups that have entries.
     pub(super) subsections: Vec<Section<'a>>,
@@ -54,9 +42,9 @@ pub struct ListSection {
     pub depth: usize,
     /// The group's title; `None` for the entries without a group.
     pub title: Option<Translated>,
-    /// The notations of the section, sorted; empty in a list of acronyms.
+    /// The notations of the section; empty in a list of acronyms.
     pub notations: Vec<Notation>,
-    /// The acronyms of the section, sorted; empty in a list of notations.
+    /// The acronyms of the section; empty in a list of notations.
     pub acronyms: Vec<Acronym>,
 }
 
@@ -88,8 +76,6 @@ impl NotationSet {
         if acronyms {
             entries.extend(self.acronyms.iter().filter(|a| a.group == key).map(Listed::Acronym));
         }
-        // The sort is "stable": entries with equal keys stay in the order of the file.
-        entries.sort_by_key(Listed::sort_key);
         let mut subsections = vec![];
         if let Some(parent) = group {
             let prefix = format!("{}.", parent.key);
@@ -105,7 +91,7 @@ impl NotationSet {
     /// The list of the notations (`notations` true) or of the acronyms (false), as its
     /// sections in reading order, for a writer that lays it out itself: the entries
     /// without a group first, then each group (depth 0) and its subgroups (depth 1 and
-    /// further), each sorted.
+    /// further). The entries are in the order of the set (`order.rs` gives others).
     ///
     /// ```
     /// use decker_science::NotationSet;
@@ -118,7 +104,7 @@ impl NotationSet {
     /// let list = set.list(true);
     /// assert_eq!(list.len(), 1);
     /// let names: Vec<&str> = list[0].notations.iter().map(|n| n.name.as_str()).collect();
-    /// assert_eq!(names, ["density", "viscosity"]);
+    /// assert_eq!(names, ["viscosity", "density"]);
     /// # Ok::<(), decker_science::NotationError>(())
     /// ```
     pub fn list(&self, notations: bool) -> Vec<ListSection> {
@@ -179,8 +165,7 @@ mod tests {
             shape(true),
             [
                 (0, None, names(&["norm"])),
-                // Sorted without regard to case, and by `sort` where there is one.
-                (0, Some("Symbols".into()), names(&["Depth", "width", "area"])),
+                (0, Some("Symbols".into()), names(&["width", "Depth", "area"])),
                 (1, Some("Greek".into()), names(&["nu"])),
             ],
             "a group without entries is left out"

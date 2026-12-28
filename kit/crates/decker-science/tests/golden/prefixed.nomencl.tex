@@ -19,15 +19,15 @@
 % Nomenclature (nomencl)
 \providecommand{\nomunit}[1]{\renewcommand{\nomentryend}{\hspace*{\fill}#1}}
 \newcommand{\notationnomenclature}{%
-  \nomenclature[blq.re]{$\blqre{\cdot}$}{}%
-  \nomenclature[blq.thickness]{$\blqthickness$}{Thickness}%
-  \nomenclature[jet.thickness]{$\jetthickness$}{}%
-  \nomenclature[ratio]{$\ratio$}{}%
-  \nomenclature[speed]{$\speed$}{}%
+  \nomenclature[001]{$\speed$}{}%
+  \nomenclature[002]{$\blqthickness$}{Thickness}%
+  \nomenclature[003]{$\blqre{\cdot}$}{}%
+  \nomenclature[004]{$\jetthickness$}{}%
+  \nomenclature[005]{$\ratio$}{}%
 }
 
 % Acronyms and abbreviations (acro)
-\DeclareAcronym{blqbl}{short = {BL}, long = {boundary layer}, tag = {notation-none}}
+\DeclareAcronym{blqbl}{short = {BL}, long = {boundary layer}, tag = {notation-none}, sort = {001}}
 \newcommand{\notationacronyms}{%
   \printacronyms[include=notation-none, heading=none, display=all]%
 }

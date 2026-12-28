@@ -431,15 +431,17 @@ export abstract class OpenFile {
    * project), at a file otherwise. Gives what could not be written as it is here (nothing,
    * most often). Throws `CallFailed` with the reason. `ask` is called when the document has drawings in
    * LaTeX code that nobody agreed to typeset yet, and gives the answer; null exports nothing, and gives null.
+   * `chapterOnly`, in the window of a chapter, writes this chapter and not the whole document.
    */
   async exportAs(
     format: ExportFormat,
     path: string,
     ask: (files: string[]) => Promise<DrawingsAsked | null>,
+    chapterOnly = false,
   ): Promise<Diagnostic[] | null> {
     this.flush();
     const written = (drawings: DrawingsAsked) =>
-      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings } });
+      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings, chapter_only: chapterOnly } });
     let reply = await written("Ask");
     if (reply.type === "DrawingsNeedConsent") {
       const answer = await ask(reply.value);

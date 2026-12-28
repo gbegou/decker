@@ -173,3 +173,40 @@ test("Close asks about the changes of a chapter, then its window goes and the wh
   await again.close();
   await page.close();
 });
+
+test("an export from a chapter's window asks for the chapter or the whole, and proposes the name of what is written", async () => {
+  const folder = await thesis();
+  const page = await rig.openAt(folder);
+  const chapter = await alone(page, "The tank");
+  /** Exports to Word with this answer, and gives the name that was proposed. */
+  const word = async (part, name) => {
+    await menu(chapter, "File", "exportWord");
+    let proposed;
+    chapter.once("dialog", (dialog) => {
+      proposed = basename(dialog.defaultValue());
+      void dialog.accept(join(folder, name));
+    });
+    await chapter.getByRole("alertdialog").locator(`[data-answer=${part}]`).click();
+    await until(() => readFile(join(folder, name)).catch(() => null), "the Word file");
+    return proposed;
+  };
+  assert.equal(await word("chapter", "one.docx"), "tank.docx");
+  assert.equal(await word("whole", "all.docx"), `${basename(folder)}.docx`);
+
+  // Escape writes nothing.
+  await menu(chapter, "File", "exportWord");
+  await chapter.getByRole("alertdialog").waitFor();
+  await chapter.keyboard.press("Escape");
+  await until(async () => (await chapter.getByRole("alertdialog").count()) === 0, "the question to go");
+
+  // The PDF takes the name of what the box says.
+  await chapter.keyboard.press("Control+Shift+E");
+  const box = chapter.locator("[data-pdf-dialog]");
+  await box.locator(".body:not([inert])").waitFor();
+  await box.locator("[data-field=part]").selectOption("chapter");
+  const [asked] = await Promise.all([chapter.waitForEvent("dialog"), box.getByRole("button", { name: "Export…" }).click()]);
+  assert.equal(basename(asked.defaultValue()), "tank.pdf");
+  await asked.dismiss();
+  await chapter.close();
+  await page.close();
+});

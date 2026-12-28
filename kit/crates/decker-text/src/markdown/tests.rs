@@ -148,11 +148,11 @@ fn references_and_acronyms_are_names_of_the_document() {
     check(vec![acronym(AcronymForm::Auto), plain(" and "), acronym(AcronymForm::Long)], "@dns and [@dns]{.long}");
     // In brackets by hand, a label is still a cross-reference.
     assert_eq!(read("[@fig:tank]", &names()), Text::from_inlines(vec![reference(ReferenceForm::Full)]));
-    // A name the document does not know is an entry of the bibliography.
-    assert_eq!(
-        read("@fig:other", &names()),
-        Text::from_inlines(vec![cite("fig:other", "", "", CitationForm::Narrative)])
-    );
+    // `fig:` says what is meant, before the figure is there. Any other name the document does not know is an entry of
+    // the bibliography.
+    let awaited = Reference { label: "fig:other".into(), form: ReferenceForm::Full };
+    assert_eq!(read("@fig:other", &names()), Text::from_inlines(vec![Inline::new(InlineKind::Reference(awaited))]));
+    assert_eq!(read("@other", &names()), Text::from_inlines(vec![cite("other", "", "", CitationForm::Narrative)]));
 }
 
 #[test]

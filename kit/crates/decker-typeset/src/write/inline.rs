@@ -81,6 +81,26 @@ impl Writer<'_> {
 
     /// Writes a stretch of a text that starts at a place of it.
     pub(super) fn stretch(&mut self, text: &Text, number: usize, start: usize) -> Content {
+        let units = super::units::units(text);
+        if units.is_empty() {
+            return self.elements(text, number, start);
+        }
+        let (mut out, mut done) = (Content::new(), 0);
+        for unit in units {
+            for (range, is_unit) in [(done..unit.start, false), (unit.clone(), true)] {
+                // The ranges are in the text: a slice is always given.
+                let part = text.slice(range.clone()).unwrap_or_default();
+                let written = self.elements(&part, number, start + range.start);
+                out.append(if is_unit { written.inside("box") } else { written });
+            }
+            done = unit.end;
+        }
+        out.append(self.elements(&text.slice(done..text.len()).unwrap_or_default(), number, start + done));
+        out
+    }
+
+    /// Writes the elements of a stretch, one after the other.
+    fn elements(&mut self, text: &Text, number: usize, start: usize) -> Content {
         let mut out = Content::new();
         let mut offset = start;
         // A copy, so that the writer can be changed while it is read.

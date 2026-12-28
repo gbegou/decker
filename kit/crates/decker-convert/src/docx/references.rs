@@ -23,8 +23,7 @@ impl Writer<'_> {
         let found = self.numbers.labels.get(&reference.label).cloned();
         let bookmark = self.bookmarks.get(&reference.label).cloned();
         let (Some(target), Some(bookmark)) = (found, bookmark) else {
-            let message =
-                format!("The cross-reference to {} has no target: the label does not exist.", reference.label);
+            let message = format!("The cross-reference to {} has no target: nothing has this label.", reference.label);
             self.warn("docx.reference", message);
             return self.words(&format!("??{}", reference.label));
         };

@@ -3017,6 +3017,13 @@
             },
             "value": {
               "properties": {
+                "chapter_only": {
+                  "default": null,
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
                 "drawings": {
                   "anyOf": [
                     {
@@ -5581,6 +5588,15 @@
         "figure_name": {
           "default": "",
           "type": "string"
+        },
+        "name_style": {
+          "$ref": "#/$defs/NameStyle",
+          "default": "plain"
+        },
+        "panel_size": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
         },
         "table_above": {
           "default": true,
@@ -9959,6 +9975,22 @@
       ],
       "type": "object"
     },
+    "IndentFirst": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "always",
+          "type": "string"
+        },
+        {
+          "const": "never",
+          "type": "string"
+        }
+      ]
+    },
     "IndexMark": {
       "properties": {
         "entry": {
@@ -11032,6 +11064,8 @@
           "$ref": "#/$defs/Captions",
           "default": {
             "figure_name": "",
+            "name_style": "plain",
+            "panel_size": 1.0,
             "table_above": true,
             "table_name": ""
           }
@@ -11145,7 +11179,9 @@
         "symbols": {
           "$ref": "#/$defs/Symbols",
           "default": {
-            "links": false
+            "links": false,
+            "order": "listed",
+            "title": ""
           }
         },
         "tables": {
@@ -11161,9 +11197,11 @@
             "font": "",
             "hyphenate": true,
             "indent": "0pt",
+            "indent_first": "auto",
             "justify": true,
             "leading": 0.65,
             "line_numbers": false,
+            "math_font": "",
             "paragraph_spacing": "auto",
             "size": "11pt"
           }
@@ -11691,6 +11729,22 @@
         "text"
       ],
       "type": "object"
+    },
+    "ListOrder": {
+      "oneOf": [
+        {
+          "const": "listed",
+          "type": "string"
+        },
+        {
+          "const": "alphabetical",
+          "type": "string"
+        },
+        {
+          "const": "first-use",
+          "type": "string"
+        }
+      ]
     },
     "Listing": {
       "oneOf": [
@@ -14185,6 +14239,22 @@
         "words"
       ],
       "type": "object"
+    },
+    "NameStyle": {
+      "oneOf": [
+        {
+          "const": "plain",
+          "type": "string"
+        },
+        {
+          "const": "bold",
+          "type": "string"
+        },
+        {
+          "const": "small-caps",
+          "type": "string"
+        }
+      ]
     },
     "NewElement": {
       "oneOf": [
@@ -23780,6 +23850,14 @@
         "links": {
           "default": false,
           "type": "boolean"
+        },
+        "order": {
+          "$ref": "#/$defs/ListOrder",
+          "default": "listed"
+        },
+        "title": {
+          "default": "",
+          "type": "string"
         }
       },
       "type": "object"
@@ -24015,6 +24093,10 @@
           "$ref": "#/$defs/Length",
           "default": "0pt"
         },
+        "indent_first": {
+          "$ref": "#/$defs/IndentFirst",
+          "default": "auto"
+        },
         "justify": {
           "default": true,
           "type": "boolean"
@@ -24027,6 +24109,10 @@
         "line_numbers": {
           "default": false,
           "type": "boolean"
+        },
+        "math_font": {
+          "default": "",
+          "type": "string"
         },
         "paragraph_spacing": {
           "anyOf": [

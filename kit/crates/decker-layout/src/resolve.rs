@@ -38,6 +38,8 @@ pub struct ResolvedLayout {
     pub figures_top: bool,
     /// Whether symbols link to their line in the list of symbols.
     pub symbol_links: bool,
+    /// The title of the list of symbols.
+    pub symbols_title: String,
     /// The head of every page but the first; of those on the right only, printed on both sides.
     pub header: ResolvedHeads,
     /// The head of the pages on the left, printed on both sides.
@@ -359,6 +361,7 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
         table_grid: layout.tables.grid,
         figures_top: layout.figures.top,
         symbol_links: layout.symbols.links,
+        symbols_title: name(&layout.symbols.title, &words.symbols),
         header,
         left_header,
         header_italic: running.header_italic,

@@ -18,7 +18,7 @@ const MOST_GROUPS: usize = 25;
 /// Writes the nomenclature: the titles of the groups, then `\notationnomenclature`, which
 /// declares every entry.
 ///
-/// nomencl sorts its entries by a text given with each (`[Bvelocity]`) and starts a new
+/// nomencl sorts its entries by a text given with each (`[B001]`) and starts a new
 /// group when the first letter of that text changes. So each section gets a letter, and a
 /// command named after the letter prints its title.
 pub(super) fn nomenclature(writer: &Writer<'_>, lines: &mut Vec<String>) -> Result<(), NotationError> {
@@ -43,9 +43,9 @@ pub(super) fn nomenclature(writer: &Writer<'_>, lines: &mut Vec<String>) -> Resu
         if leaf.section.group.is_some() {
             headings.push(heading(writer, &sections, leaf, &letter));
         }
-        for listed in &leaf.section.entries {
+        for (rank, listed) in leaf.section.entries.iter().enumerate() {
             if let Listed::Notation(notation) = listed {
-                entries.push(entry(writer, &letter, &listed.sort_key().0, notation));
+                entries.push(entry(writer, &letter, &super::sort_text(rank), notation));
             }
         }
     }
@@ -95,8 +95,8 @@ fn entry(writer: &Writer<'_>, letter: &str, sort: &str, notation: &Notation) -> 
 /// prints one list per group.
 pub(super) fn acronyms(writer: &Writer<'_>, lines: &mut Vec<String>) {
     lines.push("% Acronyms and abbreviations (acro)".into());
-    for acronym in &writer.set.acronyms {
-        lines.push(declaration(writer, acronym));
+    for (rank, acronym) in writer.set.acronyms.iter().enumerate() {
+        lines.push(declaration(writer, rank, acronym));
     }
     lines.push(r"\newcommand{\notationacronyms}{%".into());
     let sections = writer.set.sections(false, true);
@@ -107,8 +107,8 @@ pub(super) fn acronyms(writer: &Writer<'_>, lines: &mut Vec<String>) {
     lines.push("}".into());
 }
 
-/// The declaration of one acronym for acro.
-fn declaration(writer: &Writer<'_>, acronym: &Acronym) -> String {
+/// The declaration of one acronym for acro, which sorts them too. `rank` is its place in the set.
+fn declaration(writer: &Writer<'_>, rank: usize, acronym: &Acronym) -> String {
     let short = writer.used_text(&acronym.short);
     // acro adds the period at the end of a sentence itself.
     let short = match short.strip_suffix('.') {
@@ -120,9 +120,7 @@ fn declaration(writer: &Writer<'_>, acronym: &Acronym) -> String {
         format!("long = {{{}}}", writer.used_text(&acronym.long)),
         format!("tag = {{notation-{}}}", if acronym.group.is_empty() { "none" } else { &acronym.group }),
     ];
-    if !acronym.sort.is_empty() {
-        properties.push(format!("sort = {{{}}}", acronym.sort));
-    }
+    properties.push(format!("sort = {{{}}}", super::sort_text(rank)));
     if acronym.abbreviation {
         properties.push("first-style = short".into());
     }

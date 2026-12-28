@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use crate::inline::{Acronym, AcronymForm};
 use crate::inline::{Citation, CitationForm, CitationItem, Inline, InlineKind, Reference, ReferenceForm, Revision};
+use crate::label_kinds::kind_of_label;
 use crate::nesting::DEEPEST_TEXT;
 use crate::style::{CharStyle, Script};
 use crate::text::Text;
@@ -388,9 +389,10 @@ impl<'a> Reader<'a> {
     }
 
     /// What a name is when it is not an entry of the bibliography: a cross-reference if it
-    /// is a label of the document, an acronym if it is one of the notations.
+    /// is a label of the document or starts as one (`fig:`: the figure may come later), an acronym if it is one of
+    /// the notations.
     pub(super) fn named(&self, name: &str, minus: bool) -> Option<InlineKind> {
-        if self.names.labels.contains(name) {
+        if self.names.labels.contains(name) || kind_of_label(name).is_some() {
             let form = if minus { ReferenceForm::Number } else { ReferenceForm::Full };
             return Some(InlineKind::Reference(Reference { label: name.to_string(), form }));
         }

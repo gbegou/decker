@@ -113,6 +113,7 @@ mod lists;
 mod merge;
 mod model;
 mod names;
+mod order;
 mod placed;
 mod problems;
 mod read;

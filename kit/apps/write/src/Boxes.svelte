@@ -83,7 +83,7 @@
     onexport={(choices, _, keep) => {
       view.pdf = false;
       onback();
-      void work.exportWith(`${document.name}.pdf`, async (path) => {
+      void work.exportWith(`${choices.chapter ? document.partName : document.name}.pdf`, async (path) => {
         await keep();
         await document.exportPdf(path, choices);
         return [];

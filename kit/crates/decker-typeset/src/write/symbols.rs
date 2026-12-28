@@ -38,7 +38,7 @@ impl Writer<'_> {
     /// The call that prints the list of symbols. Only the first in the document is what symbols link to:
     /// a label is of one thing.
     pub(super) fn symbols_call(&mut self) -> Call {
-        let call = Call::new("notation-nomenclature").named("title", self.words().symbols.as_str());
+        let call = Call::new("notation-nomenclature").named("title", self.layout.symbols_title.as_str());
         if !self.symbol_links || std::mem::replace(&mut self.symbols_listed, true) {
             return call;
         }

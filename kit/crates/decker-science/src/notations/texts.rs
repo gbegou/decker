@@ -71,21 +71,24 @@ const RAISED: [(char, char); 12] = [
 ];
 
 /// Units as a Typst formula, their letters upright and their powers raised: `kg m^-3`, `m^(1/2)`,
-/// `s^{-1}`, `W/(m^2 K)`. `None` for units to print as they are typed: those without a power, and those
-/// that are already more than letters (a formula, a call of Typst).
+/// `s^{-1}`, `W/(m^2 K)`. `None` for what is to print as it is typed: words ("none"), and what is already
+/// more than letters (a formula, a call of Typst).
 ///
 /// ```
 /// use decker_science::notations::units_formula;
 ///
 /// assert_eq!(units_formula("kg m^-3").as_deref(), Some(r#""kg" thin "m"^(-3)"#));
 /// assert_eq!(units_formula("m^2/s").as_deref(), Some(r#""m"^(2)"/s""#));
-/// assert_eq!(units_formula("m/s"), None);
+/// assert_eq!(units_formula("m/s").as_deref(), Some(r#""m/s""#));
+/// assert_eq!(units_formula("without unit"), None);
 /// ```
 pub fn units_formula(units: &str) -> Option<String> {
     let mut parts: Vec<String> = Vec::new();
     // What is printed as it is, up to a power or a space.
     let mut letters = String::new();
-    let mut raised = false;
+    // Units have short names: a long word alone is a word of the language. A power or a quote says that it is a unit.
+    let is_word = |word: &str| word.chars().filter(|sign| sign.is_alphabetic()).count() > 4;
+    let mut is_unit = !units.split(|sign: char| sign.is_whitespace() || "/().·⋅*".contains(sign)).any(is_word);
     let mut signs = units.trim().chars().peekable();
     while let Some(sign) = signs.next() {
         let figure = |sign: char| RAISED.iter().find(|(raised, _)| *raised == sign).map(|(_, figure)| *figure);
@@ -116,7 +119,7 @@ pub fn units_formula(units: &str) -> Option<String> {
                 }
             }
             // Quotes are how a formula of Typst says that letters are upright: they are here anyway.
-            '"' => raised = true,
+            '"' => is_unit = true,
             _ if sign.is_alphanumeric() || "°%/().".contains(sign) => letters.push(sign),
             '·' | '⋅' | '*' | ' ' => {
                 flush(&mut letters, &mut parts);
@@ -133,12 +136,12 @@ pub fn units_formula(units: &str) -> Option<String> {
             if let Some(last) = parts.last_mut() {
                 last.push_str(&format!("^({})", power.trim().replace('−', "-").replace('/', " slash ")));
             }
-            raised = true;
+            is_unit = true;
         }
     }
     flush(&mut letters, &mut parts);
     // Nothing between a power and the letters after it: Typst would print a space there.
-    raised.then(|| parts.concat())
+    (is_unit && !parts.is_empty()).then(|| parts.concat())
 }
 
 /// Ends the letters typed so far: a text of the formula.
@@ -162,11 +165,14 @@ mod tests {
         assert_eq!(read("W/(m^2 K)"), "\"W/(m\"^(2) thin \"K)\"");
         assert_eq!(read("Pa*m^(1/2)"), "\"Pa\" dot.c \"m\"^(1 slash 2)");
         assert_eq!(read("\"Pa\""), "\"Pa\"");
+        // Units without a power are printed as the others: in the same font, with the same spaces.
+        assert_eq!(read("J/(kg K)"), "\"J/(kg\" thin \"K)\"");
+        assert_eq!(read("%"), "\"%\"");
     }
 
     #[test]
     fn what_is_more_than_units_is_left_as_typed() {
-        for typed in ["", "-", "m/s", "no unit", "$m^(-1)$", "kg/m#super[3]", "^2", "m^n", "m^", "\\si{m^2}"] {
+        for typed in ["", "-", "without unit", "$m^(-1)$", "kg/m#super[3]", "^2", "m^n", "m^", "\\si{m^2}"] {
             assert_eq!(units_formula(typed), None, "{typed}");
         }
     }

@@ -323,7 +323,8 @@ long = "approximately"
 - Write a value once if it's always the same, or list it by language: `{ en = "Velocity", fr = "Vitesse" }`.
 - When Typst and LaTeX need different code, give both: `{ typst = "theta", latex = "\\theta" }`.
 - `#1`, `#2`… stand for arguments. With the file above, `norm(x)` prints |*x*|.
-- `units`, `description` and `group` are for the printed lists. `sort` puts an entry elsewhere in its list: `sort = "a"`.
+- `units`, `description` and `group` are for the printed lists. The lists print the entries as
+  they come in the file. If the layout asks for alphabetical order, `sort = "a"` puts an entry where the letter a goes.
 - An acronym prints in full the first time. An abbreviation is always short.
 
 To change how several symbols look at once, define a style and use it:

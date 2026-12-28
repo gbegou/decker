@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use decker_convert::{from_latex, from_typst, latex, typst_project};
+use decker_convert::{docx, from_latex, from_typst, latex, typst_project};
 use decker_doc::Document;
 use decker_typeset::{Engine, Files, Options};
 
@@ -217,4 +217,49 @@ fn chapters_that_need_to_be_in_one_file_are_exported_so_and_it_is_said() {
     let codes: Vec<&str> = said.iter().map(|one| one.code).collect();
     assert_eq!((files[0].as_str(), files[1].as_str(), codes), ("main.typ", "decker.typ", vec!["typst.one-file"]));
     assert!(text(&to, "main.typ").contains("= Tank"));
+}
+
+/// The words of a Word file, with nothing between the paragraphs.
+fn words(file: &Path) -> String {
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(file).expect("a file")).expect("a Word file");
+    let xml = std::io::read_to_string(archive.by_name("word/document.xml").expect("the text")).expect("letters");
+    let pieces = xml.split('<').filter_map(|piece| piece.split_once('>').map(|(_, text)| text));
+    pieces.collect()
+}
+
+#[test]
+fn a_chapter_goes_to_word_alone_with_the_numbers_and_the_words_it_has_in_the_whole() {
+    let (place, document) =
+        thesis(&THESIS.replace("After @eq:a.", "After @eq:a and @fig:tank.").replace(
+            "[layout.numbering]",
+            "[layout.numbering]\nfigures_by_section = true\nequations_by_section = true",
+        ));
+    let (from, to) = (place.path().join("thesis"), place.path().join("more.docx"));
+    let problems = docx::export(&document, Some("chapters/more.md"), None, &from, &to).expect("exported");
+    assert!(problems.is_empty(), "{problems:?}");
+    let text = words(&to);
+    assert!(text.contains("More"), "{text}");
+    // What is in the other chapters is said in words: there is nothing to go to.
+    assert!(text.contains("Figure 1.1") || text.contains("Figure\u{a0}1.1"), "{text}");
+    assert!(!text.contains("Waves") && !text.contains("Words of the main file") && !text.contains("Theory"), "{text}");
+
+    docx::export(&document, Some("theory.md"), None, &from, &to).expect("exported");
+    let text = words(&to);
+    // The third chapter of the whole.
+    assert!(text.contains("3.1"), "the number of its formula: {text}");
+    let refused = docx::export(&document, Some("none.md"), None, &from, &to).expect_err("no such chapter");
+    assert_eq!(refused.to_string(), "none.md is not a chapter of this document.");
+}
+
+#[test]
+fn a_chapter_is_opened_and_not_imported() {
+    let (place, _) = thesis(THESIS);
+    let folder = place.path().join("thesis");
+    std::fs::create_dir_all(folder.join("chapters")).expect("made");
+    let file = folder.join("chapters/tank.md");
+    std::fs::write(&file, "+++\nmain = \"../document.md\"\n+++\n\n# Tank\n").expect("written");
+    let refused = decker_convert::import(&file, &place.path().join("new")).expect_err("a chapter");
+    let said = refused.to_string();
+    assert!(said.starts_with("tank.md is a chapter of the decker document") && said.contains("Open it"), "{said}");
+    assert!(!place.path().join("new").exists());
 }

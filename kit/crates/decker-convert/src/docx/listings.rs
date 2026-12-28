@@ -16,6 +16,11 @@ use super::formula::symbol_in;
 use super::markup::{paragraph, plain_run, style};
 use super::Writer;
 
+/// The bookmark of a block for the lists. Word names its own so.
+fn place_in_lists(block: decker_doc::BlockId) -> String {
+    format!("_Toc{}", block.0)
+}
+
 impl Writer<'_> {
     /// A list the document prints of itself, under its title.
     pub(super) fn listing(&mut self, listing: Listing) -> String {
@@ -48,9 +53,9 @@ impl Writer<'_> {
         format!("{title}{lines}")
     }
 
-    /// A table of contents (`caption` `None`) or a list of captions of one kind: a `TOC`
-    /// field under its title, showing the entries without their pages until Word
-    /// updates it.
+    /// A table of contents (`caption` `None`) or a list of captions of one kind: a `TOC` field under its title.
+    /// Each entry leads to its place, and ends with a `PAGEREF` field for its page. The page isn't known here: Word
+    /// fills them all as it opens the file, LibreOffice when it's asked to update the index.
     fn contents(&mut self, title: &str, instruction: &str, caption: Option<&str>) -> String {
         self.update_fields = true;
         // Each with its style, and its runs.
@@ -62,7 +67,8 @@ impl Writer<'_> {
                     let number =
                         self.numbers.blocks.get(&block.id).map(|number| number.text.clone()).unwrap_or_default();
                     let number = if number.is_empty() { number } else { format!("{number} ") };
-                    entries.push((format!("TOC{}", heading.level), self.entry_runs(number, &heading.text)));
+                    let runs = self.entry_runs(number, &heading.text);
+                    entries.push((format!("TOC{}", heading.level), self.entry_with_page(block.id, &runs)));
                 }
                 (BlockKind::Figure(figure), Some("Figure")) => entries.push(self.entry(block.id, &figure.caption)),
                 (BlockKind::Table(table), Some("Table")) => entries.push(self.entry(block.id, &table.caption)),
@@ -99,7 +105,24 @@ impl Writer<'_> {
     fn entry(&mut self, block: decker_doc::BlockId, caption: &Text) -> (String, String) {
         let number = self.numbers.blocks.get(&block);
         let name = number.map(|number| format!("{} {}", number.word, number.text)).unwrap_or_default();
-        (String::from("TableofFigures"), self.entry_runs(format!("{name}: "), caption))
+        let runs = self.entry_runs(format!("{name}: "), caption);
+        (String::from("TableofFigures"), self.entry_with_page(block, &runs))
+    }
+
+    /// The runs of an entry, leading to its block, then its page.
+    fn entry_with_page(&mut self, block: decker_doc::BlockId, runs: &str) -> String {
+        let place = place_in_lists(block);
+        let page = self.field(&format!("PAGEREF {place} \\h"), "");
+        format!("<w:hyperlink w:anchor=\"{place}\" w:history=\"1\">{runs}<w:r><w:tab/></w:r>{page}</w:hyperlink>")
+    }
+
+    /// The words of a heading or a caption, in the bookmark that the lists of the document lead to.
+    pub(super) fn placed_in_lists(&mut self, block: decker_doc::BlockId, content: String) -> String {
+        if self.has_lists {
+            self.bookmarked(&place_in_lists(block), &content)
+        } else {
+            content
+        }
     }
 
     /// The runs of an entry: its number, the words of its title and its formulas, without what only the
@@ -135,7 +158,7 @@ impl Writer<'_> {
                 .unwrap_or_default()
         };
         let mut rows = String::new();
-        for section in set.list(notations) {
+        for section in self.document.in_list_order(set).list(notations) {
             let heading = section.title.as_ref().map(text).unwrap_or_default();
             if !heading.trim().is_empty() {
                 let properties = if section.depth == 0 { "<w:b/>" } else { "<w:i/>" };
@@ -167,7 +190,7 @@ impl Writer<'_> {
             }
         }
         self.block_language = block_language;
-        let title = if notations { &words.symbols } else { &words.acronyms };
+        let title = if notations { &self.layout.symbols_title } else { &words.acronyms };
         let properties = format!("{}<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>", style("Heading1"));
         let mut out = paragraph(&properties, &plain_run("", title));
         if !rows.is_empty() {

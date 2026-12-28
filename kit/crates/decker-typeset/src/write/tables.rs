@@ -110,6 +110,8 @@ impl Writer<'_> {
             // A title is never cut inside a word.
             let is_title = row < table.header_rows;
             let least = |word: &str| if is_title { word.to_string() } else { cut_once(word) };
+            let plain: Vec<char> = text.to_plain().chars().collect();
+            words.extend(super::units::units(text).into_iter().map(|unit| plain[unit].iter().collect::<String>()));
             for inline in text.inlines() {
                 match &inline.kind {
                     InlineKind::Run(run) => words.extend(run.text.split([' ', '\n']).map(least)),

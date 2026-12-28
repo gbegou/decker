@@ -255,6 +255,17 @@ export const LAYOUT: Group[] = [
     fields: [
       { kind: "check", path: "notes.endnotes", words: "layout.endnotes" },
       { kind: "check", path: "symbols.links", words: "layout.symbolLinks" },
+      {
+        kind: "choice",
+        path: "symbols.order",
+        words: "layout.listOrder",
+        choices: [
+          { value: "listed", words: "layout.listOrderListed" },
+          { value: "alphabetical", words: "layout.listOrderAlphabetical" },
+          { value: "first-use", words: "layout.listOrderFirstUse" },
+        ],
+      },
+      { kind: "text", path: "symbols.title", words: "layout.symbolsTitle", short: true },
       { kind: "text", path: "citations.style", words: "layout.citations", hint: "layout.citationsHint" },
     ],
   },

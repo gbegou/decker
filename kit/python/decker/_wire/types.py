@@ -991,6 +991,7 @@ class Call_Choose(t.TypedDict):
 
 
 class _Call_Export_Value_Optional(t.TypedDict, total=False):
+    chapter_only: t.Optional[bool]
     drawings: t.Optional["DrawingsAsked"]
 
 
@@ -1915,6 +1916,8 @@ class CaptionPlace(t.TypedDict):
 
 class _Captions_Optional(t.TypedDict, total=False):
     figure_name: str
+    name_style: "NameStyle"
+    panel_size: float
     table_above: bool
     table_name: str
 
@@ -3262,6 +3265,9 @@ class ImportReport(t.TypedDict):
     renamed: t.List[t.Tuple[str, str]]
 
 
+IndentFirst = t.Literal["auto", "always", "never"]
+
+
 class IndexMark(t.TypedDict):
     entry: t.List[str]
 
@@ -3758,6 +3764,9 @@ class ListItem(_ListItem_Optional):
     level: int
     ordered: bool
     text: "Text"
+
+
+ListOrder = t.Literal["listed", "alphabetical", "first-use"]
 
 
 Listing = t.Literal["Contents", "Figures", "Tables", "Codes", "Index", "Symbols", "Acronyms", "Bibliography", "Credits"]
@@ -4521,6 +4530,9 @@ class MisspeltBlock(t.TypedDict):
 class MisspeltSlide(t.TypedDict):
     slide: "SlideId"
     words: t.List["SlideMisspelt"]
+
+
+NameStyle = t.Literal["plain", "bold", "small-caps"]
 
 
 class NewElement_Text(t.TypedDict):
@@ -7388,6 +7400,8 @@ class Suggestion(t.TypedDict):
 
 class _Symbols_Optional(t.TypedDict, total=False):
     links: bool
+    order: "ListOrder"
+    title: str
 
 
 class Symbols(_Symbols_Optional):
@@ -7459,9 +7473,11 @@ class _TextOptions_Optional(t.TypedDict, total=False):
     font: str
     hyphenate: bool
     indent: "Length"
+    indent_first: "IndentFirst"
     justify: bool
     leading: float
     line_numbers: bool
+    math_font: str
     paragraph_spacing: t.Union[float, t.Literal["auto"]]
     size: "Length"
 

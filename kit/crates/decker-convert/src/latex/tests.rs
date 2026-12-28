@@ -384,7 +384,7 @@ fn captions_and_first_paragraphs_follow_the_layout() {
              [layout.captions]\nname_style = \"bold\"\npanel_size = 0.9\n+++\n\n"
         )
     };
-    let panels = "::: {.panels}\n![Left.](a.png)\n![Right.](b.png)\n:::\n";
+    let panels = "::: {.subfigures}\n![Left.](a.png)\n![Right.](b.png)\n:::\n";
     let english = written(&(header("en", "always") + panels)).tex;
     assert!(english.contains("\\captionsetup{labelfont=bf}\n\\captionsetup[subfigure]{font=small}\n"), "{english}");
     assert!(english.contains("\\usepackage{indentfirst}\n"), "{english}");

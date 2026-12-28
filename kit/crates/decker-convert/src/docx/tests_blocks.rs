@@ -210,8 +210,8 @@ fn each_kind_of_theorem_has_its_own_counter_and_a_remark_none() {
 fn a_reference_to_nothing_is_reported() {
     let (written, parts) = exported("+++\n+++\n\nSee @fig:none.\n");
     let codes: Vec<&str> = written.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
-    // `@fig:none` names no label: it is read as a citation of an entry not in a bibliography.
-    assert!(codes.contains(&"docx.citation"), "{codes:?}");
+    // `fig:` says that it's a figure, and not an entry of the bibliography.
+    assert_eq!(codes, ["docx.reference"]);
     assert!(part(&parts, "word/document.xml").contains("?fig:none"));
 }
 
@@ -372,6 +372,13 @@ fn a_table_of_contents_is_a_field_word_fills() {
     let document = part(&parts, "word/document.xml");
     assert!(document.contains(" TOC \\o &quot;1-3&quot; \\h \\z \\u "), "{document}");
     assert!(document.contains("<w:pStyle w:val=\"TOC2\"/>"), "{document}");
+    // Each entry has a tab and its page, read from the bookmark of its heading.
+    let places: Vec<&str> = document.split("w:name=\"_Toc").skip(1).filter_map(|rest| rest.split('"').next()).collect();
+    assert_eq!(places.len(), 2, "{document}");
+    for place in places {
+        assert!(document.contains(&format!("<w:hyperlink w:anchor=\"_Toc{place}\"")), "{document}");
+        assert!(document.contains(&format!(" PAGEREF _Toc{place} \\h ")), "{document}");
+    }
     assert!(part(&parts, "word/settings.xml").contains("<w:updateFields w:val=\"true\"/>"));
 }
 

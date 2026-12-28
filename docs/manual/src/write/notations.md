@@ -32,12 +32,14 @@ If decker can't read one of your notations, it leaves that one out, or prints it
 In a formula, type the name. For an acronym, type **@** and its name in the text, or click **Insert** in the
 manager.
 
-To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**. In an
-English document, the list of symbols has the title "Nomenclature".
+To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**. Entries
+without a group come first, then each group. Inside a group, they come as you see them in the notations window:
+move one with **Move up** and **Move down**.
 
-<!-- COORDINATOR: the next paragraph says how the lists are ordered today. Check it against the rule the thesis agent settles. -->
-Entries without a group come first, then each group. Inside a group, they're in alphabetical order by name, not by
-symbol. To move one, give it a `sort` text in the [notations file](../source.md#the-notations-file).
+You can also have them in alphabetical order, or in the order you first use them: change **Symbol list order** in the
+[layout](layout.md#changing-the-layout). The alphabetical order goes by name, not by symbol. To place one elsewhere, give
+it a `sort` text in the [notations file](../source.md#the-notations-file). The title is **Symbol list title**, in the
+layout too.
 
 With **Symbol links** checked in the [layout](layout.md#changing-the-layout), each symbol in your formulas links to its
 line in the list, in the PDF and in LaTeX.

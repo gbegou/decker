@@ -43,7 +43,7 @@ pub(super) fn read_heading(reader: &Reader, line: &str) -> Draft {
     let (title, attrs) = split_attrs(&line[signs..]);
     let attrs = attrs.unwrap_or_default();
     let mut block = BlockAttrs::default();
-    read_common(&attrs, &["unnumbered", "-", "appendix"], &mut block);
+    read_common(&attrs, &["unnumbered", "-", "appendix", "section-lang"], &mut block);
     let heading = Heading {
         // At most six signs were counted, so the number fits.
         level: u8::try_from(signs).unwrap_or(DEEPEST),

@@ -204,6 +204,8 @@ export const editing = {
   "leave.hint": hint("If you don't save, you lose your changes."),
   "leave.first": hint("decker opens the chapter from its file."),
   "leave.drop": command("Don't save"),
+  "export.part": question("Export this chapter or the whole document?"),
+  "export.partHint": hint("Alone, the chapter keeps its number and those of its figures and equations."),
   "drawings.question": question("Typeset the LaTeX drawings with the LaTeX installed on this computer?"),
   "drawings.hint": hint("This document has drawings in LaTeX code (TikZ), which is a program. Typeset them only if you trust where the document came from. decker asks once for each document."),
   "drawings.leave": command("Export without drawings"),

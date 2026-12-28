@@ -417,7 +417,8 @@ impl Writer<'_> {
             return self.expand(name, &definition, vec![]);
         }
         if let Some(space) = space(name) {
-            return Ok(self.run(space));
+            // As a text (`nor`): LibreOffice leaves out a space that is alone in a run of math.
+            return Ok(format!("<m:r><m:rPr><m:nor/></m:rPr><m:t xml:space=\"preserve\">{space}</m:t></m:r>"));
         }
         match name {
             "dif" => return Ok(self.upright("d")),

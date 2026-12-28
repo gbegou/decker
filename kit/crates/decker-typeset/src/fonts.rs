@@ -28,7 +28,7 @@ pub fn stand_in(family: &str) -> Option<&'static str> {
     /// The fonts for text decker comes with.
     const OWN: [&str; 5] = [crate::SLIDE_FONT, DEFAULT_FONT, "New Computer Modern", "DejaVu Sans", CODE_FONT];
     /// Words in the names of the fonts whose letters are all as wide.
-    const EQUALS: [&str; 7] = [" mono", "courier", "consol", "menlo", "typewriter", " code", "terminal"];
+    const EQUALS: [&str; 8] = [" mono", "monospace", "courier", "consol", "menlo", "typewriter", " code", "terminal"];
     /// Words in the names of the fonts with serifs. Most of the others have none.
     const SERIFS: [&str; 25] = [
         "serif",

@@ -27,6 +27,9 @@ export class FileWork {
   /** The drawings in LaTeX code an export waits to be told about, until it is (`parts/DrawingsBox.svelte`). */
   drawings = $state<{ files: string[]; answer: (answer: DrawingsAsked | null) => void } | null>(null);
 
+  /** The export that waits to know what it writes, asked from the window of a chapter (`parts/ChapterBox.svelte`). */
+  part = $state<{ answer: (answer: "chapter" | "whole" | null) => void } | null>(null);
+
   constructor(
     private readonly backend: Backend,
     private readonly file: OpenFile,
@@ -109,8 +112,23 @@ export class FileWork {
     });
   }
 
+  /**
+   * Exports from the window of a chapter, once the person has said what: the chapter alone, under its own name,
+   * or the whole document. `name` makes the proposed name from that of either.
+   */
+  async exportPart(format: ExportFormat, names: { chapter: string; whole: string }, name: (of: string) => string): Promise<void> {
+    const part = await new Promise<"chapter" | "whole" | null>((resolve) => {
+      const answer = (given: "chapter" | "whole" | null) => {
+        this.part = null;
+        resolve(given);
+      };
+      this.part = { answer };
+    });
+    if (part) await this.exportAs(format, name(names[part]), part === "chapter");
+  }
+
   /** Asks where to write, under a proposed name, and exports in another format there. */
-  exportAs(format: ExportFormat, name: string): Promise<void> {
+  exportAs(format: ExportFormat, name: string, chapterOnly = false): Promise<void> {
     const ask = (files: string[]) =>
       new Promise<DrawingsAsked | null>((resolve) => {
         const answer = (given: DrawingsAsked | null) => {
@@ -120,7 +138,7 @@ export class FileWork {
         this.drawings = { files, answer };
       });
     return this.exportWith(name, async (path) => {
-      const problems = await this.file.exportAs(format, path, ask);
+      const problems = await this.file.exportAs(format, path, ask, chapterOnly);
       return problems && problems.map((problem) => problem.message);
     });
   }

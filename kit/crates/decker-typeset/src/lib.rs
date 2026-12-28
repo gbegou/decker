@@ -56,6 +56,7 @@ mod said;
 pub mod slides;
 pub mod source;
 mod spoken;
+mod svg_letters;
 mod symbol_links;
 mod timing;
 mod too_wide;

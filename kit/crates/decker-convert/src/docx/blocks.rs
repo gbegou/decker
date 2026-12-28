@@ -374,6 +374,7 @@ impl Writer<'_> {
         }
         let content = self.text(&heading.text);
         let content = self.labelled(block.attrs.label.as_ref(), content);
+        let content = self.placed_in_lists(block.id, content);
         self.paragraph(&properties, &content)
     }
 
@@ -427,7 +428,7 @@ impl Writer<'_> {
             let numbered = match self.numbers.blocks.get(&block.id).cloned() {
                 Some(number) => {
                     let shown = plain_run("<w:b/>", &number.count.to_string());
-                    let field = self.field(&format!("SEQ {} \\* ARABIC", sequence_name(&theorem.kind)), &shown);
+                    let field = self.counted(&sequence_name(&theorem.kind), number.count, "ARABIC", &shown);
                     plain_run("<w:b/>", &format!("{} ", number.word)) + &field
                 }
                 // A remark or an example: its word alone.

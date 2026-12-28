@@ -380,6 +380,23 @@ pub struct Symbols {
     /// In a document that prints its list of symbols, each symbol of a formula is a link to its line
     /// there, and each line says the page where the symbol is first used.
     pub links: bool,
+    /// The order of the list of symbols, and of the list of acronyms.
+    pub order: ListOrder,
+    /// The title of the list of symbols; empty for "List of Symbols" in the language of the document.
+    pub title: String,
+}
+
+/// The order of the entries in a list of symbols or of acronyms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ListOrder {
+    /// As the notations window lists them, where a person moves them up and down.
+    #[default]
+    Listed,
+    /// By the letters of the symbols, Latin then Greek.
+    Alphabetical,
+    /// As the text first uses them; those it does not use come last.
+    FirstUse,
 }
 
 /// What is printed at the head or at the foot of a page: three texts, at the left, the

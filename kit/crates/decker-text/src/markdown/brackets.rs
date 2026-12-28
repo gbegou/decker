@@ -19,7 +19,7 @@ use super::read::{Reader, Scope};
 const MARK: Color = Color { red: 0xff, green: 0xff, blue: 0x00 };
 
 /// The classes that say what a name in a span prints.
-const ATOM_CLASSES: [&str; 4] = ["page", "short", "long", "plural"];
+const ATOM_CLASSES: [&str; 5] = ["page", "parens", "short", "long", "plural"];
 /// The classes and the names a span may have.
 const KNOWN: [&str; 17] = [
     "underline",

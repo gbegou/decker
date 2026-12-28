@@ -40,8 +40,8 @@ fn made(document: &Document) -> Typeset {
     done
 }
 
-/// How many links the PDF of a document has.
-fn links(document: &Document, standard: &str) -> usize {
+/// How many links each page of the PDF of a document has.
+fn links_by_page(document: &Document, standard: &str) -> Vec<usize> {
     let (done, symbols, metadata) = (made(document), SymbolLinks::of(document, &options()), document.meta.written());
     let pdf = done
         .compiled
@@ -51,16 +51,21 @@ fn links(document: &Document, standard: &str) -> usize {
     let has_tags = pdf.windows(15).any(|bytes| bytes == b"/StructTreeRoot");
     assert!(has_tags, "the PDF is not tagged");
     let pages = decker_typeset::pdf_pages::PdfPages::read(pdf).expect("it is read");
-    pages.layout().pages.iter().map(|page| page.links.len()).sum()
+    pages.layout().pages.iter().map(|page| page.links.len()).collect()
 }
 
 #[test]
 fn each_symbol_of_a_formula_links_to_its_line_which_says_the_first_page() {
     let linked = made(&document(true));
-    // speed three times, depth twice, mean once; ratio, which is speed, a line and depth, here and in the
+    // speed three times, depth twice, mean once, and once more for the 0 of h_0^2, which the power cuts from its h; ratio, which is speed, a line and depth, here and in the
     // list, where the line of the fraction leads nowhere; then the four pages the list gives.
     for standard in ["", "ua-1"] {
-        assert_eq!(links(&document(true), standard) - links(&document(false), standard), 6 + 3 + 2 + 4, "{standard}");
+        let (with, without) = (links_by_page(&document(true), standard), links_by_page(&document(false), standard));
+        assert_eq!(
+            with.iter().sum::<usize>() - without.iter().sum::<usize>(),
+            7 + 3 + 2 + 4,
+            "{standard}: {with:?} {without:?}"
+        );
     }
     let list = linked.compiled.page_text(1).expect("a page");
     let page = |name: &str| {
@@ -86,4 +91,29 @@ fn a_document_without_the_list_has_no_link() {
     text = text.replace("::: {.symbols}\n:::", "Text.");
     let without = decker_doc::format::read(&text, &BTreeSet::new()).expect("a valid text");
     assert!(!made(&without).written.source.contains("decker-symbol"));
+}
+
+#[test]
+fn the_list_has_the_title_and_the_order_of_the_layout() {
+    let page = |layout: &str| {
+        let text = format!("+++\n[layout.symbols]\n{layout}+++\n\n::: {{.symbols}}\n:::\n\nWith $flow.depth$.\n");
+        let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("a valid text");
+        let set = NotationSet::from_toml(NOTATIONS).expect("valid notations");
+        let options = Options::default().with_notations(&document.in_list_order(&set), "en");
+        let done = typeset(&Engine::new(), &document, &Files::none(), &options).expect("pages");
+        done.compiled.page_text(0).unwrap_or_default()
+    };
+    // The entries by their place, told by what the list says of each.
+    let order = |page: &str| {
+        let mut found: Vec<(usize, &str)> =
+            ["Speed", "Depth", "Ratio"].into_iter().filter_map(|name| Some((page.find(name)?, name))).collect();
+        found.sort_unstable();
+        found.into_iter().map(|(_, name)| name).collect::<Vec<_>>()
+    };
+    let listed = page("");
+    assert!(listed.contains("List of Symbols"), "{listed}");
+    assert_eq!(order(&listed), ["Speed", "Depth", "Ratio"]);
+    let used = page("order = \"first-use\"\ntitle = \"Notation\"\n");
+    assert_eq!(order(&used), ["Depth", "Speed", "Ratio"]);
+    assert!(used.contains("Notation") && !used.contains("List of Symbols"), "{used}");
 }

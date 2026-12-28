@@ -21,6 +21,9 @@ numbers when things move.
 You can also open the list with **Insert, Citation or cross-reference**. Changed your mind? Press **Escape**: the list
 closes and nothing stays in your text.
 
+You can refer to something you haven't written yet: type `[@fig:tank]`, and the reference gets its number as soon as a
+figure has the label `fig:tank`. Until then it's red on the page, and the problems say that no figure has this label.
+
 ## Labels
 
 Everything you refer to has a label: a name that never prints. You don't need to write one first. Things without a

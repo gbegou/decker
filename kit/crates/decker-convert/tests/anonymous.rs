@@ -85,7 +85,7 @@ fn everything(at: &Path) -> String {
 fn exports(folder: &Path, document: &Document) -> Vec<(&'static str, String, Vec<Diagnostic>)> {
     let to = tempfile::tempdir().expect("a folder");
     let place = |name: &str| to.path().join(name);
-    let word = docx::export(document, None, folder, &place("paper.docx")).expect("a Word file");
+    let word = docx::export(document, None, None, folder, &place("paper.docx")).expect("a Word file");
     let (tex, _) = latex::export(document, None, folder, &place("latex")).expect("LaTeX");
     let (markdown, _) = pandoc::export(document, None, folder, &place("pandoc/main.md")).expect("Markdown");
     let (files, options) = (Files::folder(folder), Options::default());

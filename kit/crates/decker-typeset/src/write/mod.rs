@@ -32,6 +32,7 @@ mod setup;
 pub(crate) mod symbols;
 mod tables;
 mod text_writer;
+mod units;
 pub use tables::is_long;
 pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 

@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use decker_science::notations::{NotationSet, Rendered, Translated, NOTATIONS_MODULE};
 
-use typst::syntax::Source;
+use typst::syntax::{Source, SyntaxKind};
 
 use crate::engine::{Diagnostic, Engine};
 use crate::files::Files;
@@ -45,6 +45,12 @@ pub fn readable_notations(set: &NotationSet) -> Option<(NotationSet, Vec<BrokenN
     let mut set = set.clone();
     let mut broken = Vec::new();
     let mut done = BTreeSet::new();
+    // An unclosed `$` would swallow the entries after it, and Typst would complain of them: each text is read alone first.
+    for (found, message) in unclosed(&set) {
+        done.insert(found.clone());
+        broken.push(told(&found, message));
+        put_right(&mut set, &found);
+    }
     for language in set.languages.clone() {
         // Each round puts one thing right: what is left when nothing more can be is for `typeset.rs`.
         while let Some((found, message)) = first_mistake(&set, &language) {
@@ -52,9 +58,7 @@ pub fn readable_notations(set: &NotationSet) -> Option<(NotationSet, Vec<BrokenN
                 break;
             }
             put_right(&mut set, &found);
-            let is_definition = matches!(found, Found::Definition(_));
-            let (Found::Definition(name) | Found::Entry(name) | Found::Title(name)) = found;
-            broken.push(BrokenNotation { name, message, is_definition });
+            broken.push(told(&found, message));
         }
     }
     (!broken.is_empty()).then_some((set, broken))
@@ -69,6 +73,58 @@ enum Found {
     Entry(String),
     /// In the title of a group, by its key.
     Title(String),
+}
+
+/// A mistake as it is given to the person.
+fn told(found: &Found, message: String) -> BrokenNotation {
+    let is_definition = matches!(found, Found::Definition(_));
+    let (Found::Definition(name) | Found::Entry(name) | Found::Title(name)) = found;
+    BrokenNotation { name: name.clone(), message, is_definition }
+}
+
+/// The entries with a text that Typst cannot read to its end, each with what is wrong.
+fn unclosed(set: &NotationSet) -> Vec<(Found, String)> {
+    use decker_science::notations::{flat_name, units_formula};
+    let mut out = Vec::new();
+    let mut look = |found: Found, texts: &[&Translated], in_math: bool| {
+        let forms = texts.iter().flat_map(|text| &text.0);
+        if let Some(message) = forms.into_iter().find_map(|(_, form)| not_whole(&form.typst, in_math)) {
+            out.push((found, message));
+        }
+    };
+    for style in &set.styles {
+        look(Found::Definition(flat_name(&style.name)), &[&Translated::single("en", style.template.clone())], true);
+    }
+    for one in &set.notations {
+        look(Found::Definition(flat_name(&one.name)), &[&one.symbol], true);
+        // Units that are read as units are written by decker.
+        let mut units = one.units.clone();
+        units.0.retain(|(_, form)| units_formula(&form.typst).is_none());
+        look(Found::Entry(one.name.clone()), &[&one.description, &units], false);
+    }
+    for one in &set.acronyms {
+        look(Found::Definition(flat_name(&one.name)), &[&one.short, &one.long], false);
+        look(Found::Entry(one.name.clone()), &[&one.description], false);
+    }
+    for group in &set.groups {
+        look(Found::Title(group.key.clone()), &[&group.title], false);
+    }
+    out
+}
+
+/// What is wrong in a text that Typst cannot read alone; `None` when it can.
+fn not_whole(text: &str, in_math: bool) -> Option<String> {
+    let root = if in_math { typst::syntax::parse(&format!("${text}$")) } else { typst::syntax::parse(text) };
+    if root.erroneous() {
+        return Some(said(&root.errors()[0].message));
+    }
+    // `//` would hide what decker writes after the text.
+    let is_comment =
+        |node: &typst::syntax::SyntaxNode| matches!(node.kind(), SyntaxKind::LineComment | SyntaxKind::BlockComment);
+    fn any(node: &typst::syntax::SyntaxNode, test: &dyn Fn(&typst::syntax::SyntaxNode) -> bool) -> bool {
+        test(node) || node.children().any(|child| any(child, test))
+    }
+    any(&root, &is_comment).then(|| String::from("`//` and `/*` start a comment in it"))
 }
 
 /// The first thing Typst refuses in the module of a set.
@@ -88,6 +144,9 @@ fn first_mistake(set: &NotationSet, language: &str) -> Option<(Found, String)> {
 fn said(message: &str) -> String {
     if message.starts_with("missing argument: arg") {
         return String::from("a notation in it needs an argument, as in `vect(u)`");
+    }
+    if message.starts_with("unclosed") {
+        return String::from("a `$`, a bracket or a quote in it isn't closed");
     }
     message.to_string()
 }
@@ -179,6 +238,25 @@ mod tests {
             mended.notations.iter().find(|one| one.name == "good"),
             set.notations.iter().find(|one| one.name == "good")
         );
+    }
+
+    #[test]
+    fn an_unclosed_dollar_costs_its_own_entry_only() {
+        let set = NotationSet::from_toml(
+            "[notations.before]\nsymbol = 'x'\ndescription = 'With $x$'\n\
+             [notations.bad]\nsymbol = 'y'\ndescription = 'Rate of $x'\n\
+             [notations.unit]\nsymbol = 'z'\nunits = '$m'\n\
+             [notations.hidden]\nsymbol = 'w'\ndescription = 'A // B'\n\
+             [notations.open]\nsymbol = '\"v'\n\
+             [notations.after]\nsymbol = 'u'\ndescription = 'See https://a.org and $u$'\n",
+        )
+        .expect("a valid set");
+        let (mended, broken) = readable_notations(&set).expect("some are broken");
+        let names: Vec<&str> = broken.iter().map(|one| one.name.as_str()).collect();
+        assert_eq!(names, ["bad", "unit", "hidden", "open"], "{broken:?}");
+        assert!(broken[0].message.contains("isn't closed"), "{broken:?}");
+        assert_eq!(first_mistake(&mended, "en"), None);
+        assert_eq!((&mended.notations[0], &mended.notations[5]), (&set.notations[0], &set.notations[5]));
     }
 
     #[test]

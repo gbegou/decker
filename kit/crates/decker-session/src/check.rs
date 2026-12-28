@@ -12,7 +12,7 @@ mod unread;
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Part, Place};
-use decker_text::{InlineKind, Text};
+use decker_text::{kind_of_label, InlineKind, Text};
 
 use crate::companions::Companions;
 use crate::folder::Folder;
@@ -136,6 +136,13 @@ fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     for atom in atoms(checked.document) {
         let InlineKind::Citation(citation) = atom.kind else { continue };
         for item in citation.items.iter().filter(|item| !entries.contains(item.key.as_str())) {
+            // Several names in one pair of brackets are read as entries, whatever they are.
+            if let Some(kind) = kind_of_label(&item.key) {
+                let message = format!("\"{}\" is the label of {}, not an entry.", item.key, with_article(kind));
+                let hint = "Write each reference in its own brackets: [@fig:a] and [@fig:b].";
+                found.push(Diagnostic::error("citation.label", atom.place(), message).with_hint(hint));
+                continue;
+            }
             let message = format!("The entry \"{}\" is not in the bibliography.", item.key);
             let hint = if named {
                 "Add the entry to a bibliography file, or correct the citation key."
@@ -153,10 +160,18 @@ fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     for atom in atoms(checked.document) {
         let InlineKind::Reference(reference) = atom.kind else { continue };
         if !labels.contains(&reference.label) {
-            let message = format!("The label \"{}\" does not exist.", reference.label);
-            found.push(Diagnostic::error("reference.unknown", atom.place(), message));
+            let kind = kind_of_label(&reference.label).unwrap_or("figure, section, table or equation");
+            let message = format!("No {kind} has the label \"{}\".", reference.label);
+            let hint = "Give the label to what you mean, in its Properties, or correct the reference.";
+            found.push(Diagnostic::error("reference.unknown", atom.place(), message).with_hint(hint));
         }
     }
+}
+
+/// "a figure", "an equation".
+fn with_article(kind: &str) -> String {
+    let article = if kind.starts_with('e') { "an" } else { "a" };
+    format!("{article} {kind}")
 }
 
 /// A label that two blocks have: references to it reach the first only.
@@ -250,8 +265,6 @@ fn rules_for_nothing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use decker_doc::Paragraph;
-    use decker_text::{Inline, Reference, ReferenceForm};
     use std::collections::BTreeSet;
 
     /// The codes of what the checks find in a document given as its text, with the
@@ -331,16 +344,21 @@ mod tests {
 
     #[test]
     fn a_reference_to_a_label_that_is_gone_is_reported() {
-        // Read from a file, `@sec:b` with no such label would be a citation: a reference
-        // loses its target when the block that had the label is removed.
-        let reference = Reference { label: "sec:b".into(), form: ReferenceForm::default() };
-        let text = Text::from_inlines(vec![Inline::new(InlineKind::Reference(reference))]);
-        let mut document = Document::new();
-        document.push(BlockKind::Paragraph(Paragraph { text }));
+        let text = "See @sec:b, [@eq:c] and [@fig:a; @fig:b].\n";
+        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let companions = Companions::default();
         let found =
             check(&Checked { document: &document, others: Others::default(), companions: &companions, folder: None });
-        assert_eq!(found.iter().map(|one| one.code).collect::<Vec<_>>(), ["reference.unknown"]);
+        let said: Vec<&str> = found.iter().map(|one| one.message.as_str()).collect();
+        assert_eq!(
+            said,
+            [
+                "\"fig:a\" is the label of a figure, not an entry.",
+                "\"fig:b\" is the label of a figure, not an entry.",
+                "No section has the label \"sec:b\".",
+                "No equation has the label \"eq:c\".",
+            ]
+        );
     }
 
     #[test]

@@ -13,6 +13,10 @@ const RAISED: &str = "<w:vertAlign w:val=\"superscript\"/>";
 impl Writer<'_> {
     /// The paragraphs of the title block; empty for a document without one.
     pub(super) fn title_block(&mut self) -> String {
+        if self.starts.is_some() {
+            // A chapter alone starts with its own title.
+            return String::new();
+        }
         let meta = &self.document.meta;
         let mut out = String::new();
         if !meta.title.is_empty() {

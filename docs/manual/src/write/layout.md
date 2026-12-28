@@ -63,6 +63,10 @@ Useful ones:
 - **Symbol links**: click a symbol in a formula of the PDF, and you go to its line in the
   [list of symbols](notations.md#using-them). The list also gives the page where each symbol first appears. It's on in
   the thesis layout, and does nothing if your document doesn't print the list.
+- **Symbol list order**: the list of symbols follows the notations window, where you move entries up and down. You can
+  also have it in **Alphabetical** order, Latin letters first and then Greek, or by **First use** in the text. The list
+  of acronyms does the same.
+- **Symbol list title**: leave it empty for "List of Symbols", or type your own, such as "Nomenclature".
 - **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
   chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
   The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,

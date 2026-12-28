@@ -9,9 +9,12 @@
 //! One change was made on purpose: the Typst modules (`*.typ`) now let a symbol or an
 //! acronym that differs between languages follow the language of the passage where it is
 //! printed (`notation-in-language`), so they were written again by
-//! `regenerate_the_typst_goldens`. The module of all definitions is also named
+//! `regenerate_the_goldens`. The module of all definitions is also named
 //! `notations-one-word.typ` where it was `notations-defs.typ`, a name a prefix could take. The
-//! LaTeX and TOML files are still the first decker's.
+//! TOML files are still the first decker's.
+//!
+//! Another was made on purpose too: the lists print their entries as the notation file has them, where the
+//! first decker sorted them by their names, which nobody sees. The LaTeX files were written again for it.
 
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -41,11 +44,20 @@ fn a_file_the_old_code_wrote_is_read_and_written_the_same() {
 
 #[test]
 #[ignore = "writes the golden files again: run it after a deliberate change"]
-fn regenerate_the_typst_goldens() {
+fn regenerate_the_goldens() {
     let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
     let set = read(EXAMPLE);
     std::fs::write(golden.join("example.en.typ"), set.to_typst("en")).expect("written");
     std::fs::write(golden.join("example.fr.typ"), set.to_typst("fr")).expect("written");
+    let latex = |set: &NotationSet, language: &str, target, definition: &str| {
+        set.to_latex(language, target, definition, &|_| None).expect("the examples have few groups")
+    };
+    let nomencl = latex(&set, "fr", LatexTarget::NomenclAcro, "");
+    std::fs::write(golden.join("example.fr.nomencl.tex"), nomencl).expect("written");
+    let glossaries = latex(&set, "en", LatexTarget::Glossaries, "providecommand");
+    std::fs::write(golden.join("example.en.glossaries.tex"), glossaries).expect("written");
+    let prefixed = latex(&read(PREFIXED), "", LatexTarget::NomenclAcro, "");
+    std::fs::write(golden.join("prefixed.nomencl.tex"), prefixed).expect("written");
     for (name, text) in read(PREFIXED).to_typst_files("") {
         std::fs::write(golden.join(format!("prefixed.{name}")), text).expect("written");
     }

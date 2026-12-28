@@ -224,7 +224,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "exportTypst", run: window.exportTypst },
     { id: "exportLatex", run: window.exportLatex },
     { id: "exportWord", run: window.exportWord },
-    { id: "exportPandoc", run: window.exportPandoc },
+    { id: "exportPandoc", run: window.exportPandoc, enabled: whole },
     { id: "mergeWord", run: window.mergeWord, enabled: whole },
     {
       id: "undo",

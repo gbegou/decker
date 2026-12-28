@@ -183,17 +183,9 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
             }
             // A listing is numbered when it has a caption or a label, as a figure of code.
             BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => {
-                counters.codes += 1;
-                let count = counters.codes;
-                Some(Number::new(Counted::Code, count.to_string(), count, layout.words.listing.clone()))
+                Some(counters.code(layout))
             }
-            BlockKind::Theorem(theorem) if theorem.is_numbered() => {
-                // `entry` gives the count of the kind, made at 0 the first time.
-                let count = counters.theorems.entry(theorem.kind.clone()).or_default();
-                *count += 1;
-                let word = layout.words.theorem(&theorem.kind);
-                Some(Number::new(Counted::Theorem, count.to_string(), *count, word))
-            }
+            BlockKind::Theorem(theorem) if theorem.is_numbered() => Some(counters.theorem(&theorem.kind, layout)),
             _ => None,
         };
         let found = match earlier {
@@ -312,6 +304,20 @@ impl Number {
 }
 
 impl Counters {
+    /// The number of the next listing.
+    fn code(&mut self, layout: &ResolvedLayout) -> Number {
+        self.codes += 1;
+        Number::new(Counted::Code, self.codes.to_string(), self.codes, layout.words.listing.clone())
+    }
+
+    /// The number of the next theorem of a kind: each kind counts its own.
+    fn theorem(&mut self, kind: &str, layout: &ResolvedLayout) -> Number {
+        // `entry` gives the count of the kind, made at 0 the first time.
+        let count = self.theorems.entry(kind.to_string()).or_default();
+        *count += 1;
+        Number::new(Counted::Theorem, count.to_string(), *count, layout.words.theorem(kind))
+    }
+
     /// The number of the current section of level 1 as it is printed in a number within
     /// sections: `2`, or `B` in the appendices.
     fn section(&self) -> String {

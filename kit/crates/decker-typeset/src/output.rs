@@ -137,7 +137,7 @@ impl Moment {
 impl Compiled {
     /// A page as an SVG picture; `None` when there is no such page.
     pub fn svg(&self, page: usize) -> Option<String> {
-        self.document.pages.get(page).map(typst_svg::svg)
+        self.document.pages.get(page).map(|page| typst_svg::svg(&crate::svg_letters::page_with_shapes(page)))
     }
 
     /// A page painted in pixels, as a PNG picture, `pixels` pixels to a point; `None`

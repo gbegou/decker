@@ -275,6 +275,11 @@ impl Writer<'_> {
     }
 }
 
+/// What the packages sort an entry by, for it to stay at its place in the list.
+fn sort_text(rank: usize) -> String {
+    format!("{:03}", rank + 1)
+}
+
 impl NotationSet {
     /// The LaTeX file of the set, in `language` (the default one when empty or unknown):
     /// each style a command of one argument, each notation a command usable in text and
@@ -292,7 +297,7 @@ impl NotationSet {
     /// let set = NotationSet::from_toml("[notations.depth]\nsymbol = 'h'\ndescription = 'Depth'\n")?;
     /// let latex = set.to_latex("en", LatexTarget::NomenclAcro, "", &|_| None)?;
     /// assert!(latex.contains(r"\newcommand{\depth}{\ensuremath{h}}"));
-    /// assert!(latex.contains(r"\nomenclature[depth]{$\depth$}{Depth}%"));
+    /// assert!(latex.contains(r"\nomenclature[001]{$\depth$}{Depth}%"));
     /// # Ok::<(), decker_science::NotationError>(())
     /// ```
     ///

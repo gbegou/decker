@@ -96,8 +96,8 @@ impl Writer<'_> {
         let words = &self.layout.words;
         let (chapter, appendix) =
             if self.layout.headings.chapters { (words.chapter.as_str(), words.appendix.as_str()) } else { ("", "") };
-        out.push_str(&headings(0, &pattern, Some("Heading"), own, chapter));
-        out.push_str(&headings(3, &self.layout.headings.appendices, None, false, appendix));
+        out.push_str(&headings((0, self.starts), &pattern, Some("Heading"), own, chapter));
+        out.push_str(&headings((3, self.starts), &self.layout.headings.appendices, None, false, appendix));
         let step = list_step(&self.layout);
         let indent = |level: usize| {
             format!(
@@ -151,12 +151,19 @@ impl Writer<'_> {
     }
 }
 
-/// An abstract numbering of headings, of id `id`, by a pattern, each printing its `own`
+/// An abstract numbering of headings, of id `id`, whose levels count from `starts` when only a chapter is written,
+/// by a pattern, each printing its `own`
 /// number only or those above it too. With a `style`, each level is tied to the style of the
 /// headings of that level (`Heading2`), which then numbers them; a style can be tied to one
 /// numbering only, so the appendices' is not. `word` comes before the number of the first level;
 /// empty for none.
-fn headings(id: usize, pattern: &Pattern, style: Option<&str>, own: bool, word: &str) -> String {
+fn headings(
+    (id, starts): (usize, Option<[usize; 6]>),
+    pattern: &Pattern,
+    style: Option<&str>,
+    own: bool,
+    word: &str,
+) -> String {
     let mut out = format!("<w:abstractNum w:abstractNumId=\"{id}\"><w:multiLevelType w:val=\"multilevel\"/>");
     for level in 0..LEVELS {
         let (numeral, mut text) = heading_level(pattern, level, own);
@@ -164,8 +171,9 @@ fn headings(id: usize, pattern: &Pattern, style: Option<&str>, own: bool, word: 
             text = format!("{word} {text}");
         }
         let style = style.map(|name| format!("<w:pStyle w:val=\"{name}{}\"/>", level + 1)).unwrap_or_default();
+        let start = starts.and_then(|starts| starts.get(level).copied()).unwrap_or(1);
         out.push_str(&format!(
-            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{}\"/>{style}\
+            "<w:lvl w:ilvl=\"{level}\"><w:start w:val=\"{start}\"/><w:numFmt w:val=\"{}\"/>{style}\
              <w:suff w:val=\"space\"/><w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"left\"/>\
              <w:pPr><w:ind w:left=\"0\" w:firstLine=\"0\"/></w:pPr></w:lvl>",
             format(numeral),

@@ -57,7 +57,7 @@ impl Writer<'_> {
         let mut counted = if self.layout.numbering.equations_by_section {
             shown
         } else {
-            self.field("SEQ Equation \\* ARABIC", &shown)
+            self.counted("Equation", number.count, "ARABIC", &shown)
         };
         counted = self.labelled(block.attrs.label.as_ref(), counted);
         let number = format!("{}{counted}{}", plain_run("", "("), plain_run("", ")"));
@@ -160,6 +160,14 @@ impl Writer<'_> {
         out
     }
 
+    /// A number that Word counts itself: a field of the counter `sequence`, whose number is `count`.
+    pub(super) fn counted(&mut self, sequence: &str, count: usize, format: &str, shown: &str) -> String {
+        let first = self.sequences.insert(sequence.to_string());
+        // `\r` starts the counter from a number.
+        let from = if first && self.starts.is_some() { format!(" \\r {count}") } else { String::new() };
+        self.field(&format!("SEQ {sequence}{from} \\* {format}"), shown)
+    }
+
     /// The caption of a block that has a number: its word and number in a bookmark, then
     /// its text. Empty for a block without a number.
     pub(super) fn caption(&mut self, block: &Block, caption: &Text) -> String {
@@ -177,7 +185,7 @@ impl Writer<'_> {
         } else {
             let roman = number.kind == Counted::Table && self.layout.numbering.roman_tables;
             let format = if roman { "ROMAN" } else { "ARABIC" };
-            self.field(&format!("SEQ {sequence} \\* {format}"), &shown)
+            self.counted(sequence, number.count, format, &shown)
         };
         // The journals that number their tables I, II, III write TABLE I over them. The capitals
         // are a style of the word, so that a reference to the caption still says Table I.
@@ -192,7 +200,8 @@ impl Writer<'_> {
         let name = self.labelled(block.attrs.label.as_ref(), name);
         let text = self.text(caption);
         let separator = if text.is_empty() { String::new() } else { plain_run("", ": ") };
-        self.paragraph(&style("Caption"), &format!("{name}{separator}{text}"))
+        let whole = self.placed_in_lists(block.id, format!("{name}{separator}{text}"));
+        self.paragraph(&style("Caption"), &whole)
     }
 
     /// A listing of code: one paragraph of the code style per line, then its caption.

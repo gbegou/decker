@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use decker_text::markdown::{self, Names};
 use decker_text::{Change, Revision, Text};
 
-use super::{read, write};
+use super::{read, write, write_block};
 use crate::block::{
     BlockAttrs, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Quote, Raw, Styled, Theorem,
 };
@@ -573,4 +573,15 @@ fn what_decker_does_not_know_is_kept_where_it_was() {
     turned.apply(Operation::SetKind { block: title, kind }).expect("turned");
     let written = write(&turned).expect("written");
     assert!(written.contains("::: {#sec:one level=\"3\" class=\"boxed\"}\nOne\n:::"), "{written}");
+}
+
+#[test]
+fn the_language_of_a_section_is_a_name_decker_knows() {
+    let source = "# Results {#sec:results section-lang=\"en\"}\n\nWords.\n";
+    let document = read(source, &BTreeSet::new()).expect("a document");
+    let block = &document.blocks()[0];
+    assert_eq!(block.attrs.unread, None);
+    let BlockKind::Heading(heading) = &block.kind else { panic!("a heading") };
+    assert_eq!(heading.section_language.as_deref(), Some("en"));
+    assert_eq!(write_block(block).trim(), source.lines().next().unwrap_or_default());
 }
