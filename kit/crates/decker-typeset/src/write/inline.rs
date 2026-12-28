@@ -195,6 +195,7 @@ impl Writer<'_> {
     fn formula(&mut self, source: &str, language: &str, origin: Origin, out: &mut Content) {
         let message = math::formula_problem(source).or_else(|| self.options.refused.get(source.trim()).cloned());
         let Some(message) = message else {
+            self.mark_first_uses(source, out);
             out.math(&math::printed(source, has_decimal_comma(language)), false);
             return;
         };

@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Part, Place, Theorem};
+use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Part, Place};
 use decker_text::{InlineKind, Text};
 
 use crate::companions::Companions;
@@ -208,19 +208,19 @@ fn missing_pictures(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     }
 }
 
-/// A `:::` block of a kind decker does not know: it is printed as a theorem of that name, which is
-/// right for a kind the author made up, and not for a slip (`::: {.toc}`).
+/// A `:::` block of a kind decker does not know, `::: {.toc}`: its text is printed, and nothing else.
 fn unknown_blocks(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     for block in checked.document.blocks() {
         let BlockKind::Theorem(theorem) = &block.kind else { continue };
-        if Theorem::KINDS.contains(&theorem.kind.as_str()) {
+        if !theorem.is_plain() {
             continue;
         }
         let kind = &theorem.kind;
-        let message = format!("decker doesn't know the block `::: {{.{kind}}}` and prints it like a theorem.");
+        let message =
+            format!("decker doesn't know the block `::: {{.{kind}}}` and prints what is in it as plain text.");
         let hint = match kind.as_str() {
             "toc" | "table-of-contents" | "tableofcontents" => "For a table of contents, write `.contents`.",
-            _ => "If you made up this kind of theorem, nothing is wrong. Otherwise check how it is spelled.",
+            _ => &format!("Check how it is spelled. For a theorem of your own kind, write `.theorem kind=\"{kind}\"`."),
         };
         found.push(Diagnostic::warning("block.unknown", Place::Block(block.id), message).with_hint(hint));
     }
@@ -271,7 +271,8 @@ mod tests {
 
     #[test]
     fn a_block_of_an_unknown_kind_is_reported_and_kept_as_written() {
-        let text = "::: {.toc}\nHere.\n:::\n\n::: {.lemma}\nThere.\n:::\n";
+        let text =
+            "::: {.toc}\nHere.\n:::\n\n::: {.lemma}\nThere.\n:::\n\n::: {.theorem kind=\"postulate\"}\nSo.\n:::\n";
         assert_eq!(codes(text, &[]), ["block.unknown"]);
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         assert!(decker_doc::format::write(&document).expect("written").contains("::: {.toc}\nHere.\n:::"));

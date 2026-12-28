@@ -83,3 +83,11 @@ fn french_numbers_and_quotation_marks_are_written_for_latex() {
     assert!(english.tex.contains("Here $0,25$"), "{}", english.tex);
     assert!(english.tex.contains("$0{,}25$"), "{}", english.tex);
 }
+
+/// A `:::` block of a kind nobody declared is its text, in every export.
+#[test]
+fn a_block_of_an_unknown_kind_is_its_text() {
+    let written = tex("::: {.toc}\nHere.\n\nThere.\n:::\n\nAfter.\n");
+    assert!(written.tex.contains("Here.\n\nThere.\n\nAfter."), "{}", written.tex);
+    assert!(!written.tex.contains("toc"), "{}", written.tex);
+}

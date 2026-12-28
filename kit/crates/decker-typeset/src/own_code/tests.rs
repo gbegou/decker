@@ -129,6 +129,10 @@ fn the_notations_of_a_document_are_plain() {
     let text = set.to_typst("en");
     let import = format!("#import \"{NOTATIONS_MODULE}\": *\n$ vel + at(vel, 2) $ #pde #notation-nomenclature()");
     assert!(found(&import, &[(NOTATIONS_MODULE, text.as_str())]).is_empty());
+    // With the page of the first use of each symbol too.
+    let marked = "#import \"decker.typ\"\n#import \"notations.typ\": *\n#decker.first-use(\"vel\")$ vel $ \
+                  #notation-nomenclature(marked: true, page: decker.first-page)";
+    assert_eq!(found(marked, &[(NOTATIONS_MODULE, text.as_str())]), [""; 0]);
     // Not one with code in its symbol.
     let text = text.replace("bold", "#range(9)");
     assert!(!found(&import, &[(NOTATIONS_MODULE, text.as_str())]).is_empty());

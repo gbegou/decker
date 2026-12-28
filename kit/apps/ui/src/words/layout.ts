@@ -91,6 +91,7 @@ export const layout = {
   "layout.figuresTop": label("Floating figures"),
   "layout.tableAbove": label("Captions above tables"),
   "layout.endnotes": label("Endnotes"),
+  "layout.symbolLinks": label("Symbol links"),
   "layout.citations": label("Citation style"),
   "layout.citationsHint": example("ieee, apa or a .csl file"),
 } satisfies Table;

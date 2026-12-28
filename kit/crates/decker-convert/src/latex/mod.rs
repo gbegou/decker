@@ -44,7 +44,7 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::Path;
 
-use decker_doc::{BlockId, Diagnostic, Document, Place};
+use decker_doc::{Block, BlockId, BlockKind, Diagnostic, Document, Listing, Place};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -379,7 +379,12 @@ fn commands(document: &Document, set: &NotationSet, languages: &BTreeSet<&'stati
     // A symbol that differs per language switches between the languages loaded.
     let loaded =
         |language: &str| crate::languages::babel(language).filter(|name| languages.contains(name)).map(String::from);
-    let made = set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &loaded);
+    let is_list = |block: &Block| matches!(block.kind, BlockKind::Listing(Listing::Symbols));
+    let made = if document.layout.symbols.links && document.blocks().iter().any(is_list) {
+        set.to_linked_latex(&document.meta.language, &loaded)
+    } else {
+        set.to_latex(&document.meta.language, LatexTarget::NomenclAcro, "", &loaded)
+    };
     let commands = made.map_err(|error| format!("Could not convert the notations to LaTeX: {error}."))?;
     Ok(letters::known(&commands, |command| command))
 }

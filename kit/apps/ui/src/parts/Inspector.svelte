@@ -395,7 +395,10 @@
         value={theorem.kind}
         onchange={(event) => {
           changeBlock((copy) => {
-            if (copy.kind.type === "Theorem") copy.kind.value.kind = event.currentTarget.value;
+            if (copy.kind.type !== "Theorem") return;
+            copy.kind.value.kind = event.currentTarget.value;
+            // A kind chosen here is one the document knows.
+            copy.kind.value.undeclared = false;
           });
           onwent?.();
         }}

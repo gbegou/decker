@@ -113,6 +113,7 @@ impl Writer<'_> {
             BlockKind::Code(code) => self.code(&code.source, &code.language),
             BlockKind::Table(table) => self.table(table),
             BlockKind::Figure(figure) => self.figure(figure),
+            BlockKind::Theorem(theorem) if theorem.is_plain() => self.element("p", &theorem.text),
             BlockKind::Theorem(theorem) => self.theorem(theorem),
             BlockKind::PageBreak => self.out.push_str("<hr>"),
             // A list built from the document, or markup for another program: nothing a

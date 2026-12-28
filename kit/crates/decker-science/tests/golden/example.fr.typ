@@ -141,11 +141,17 @@
   )
 }
 
-/// The nomenclature: symbol, description and units of each notation, by group.
-#let notation-nomenclature(title: [Nomenclature], ..options) = notation-list(
+/// The nomenclature: symbol, description and units of each notation, by group. With `marked`, each line has
+/// the label that the symbols of the text lead to in a PDF. `page` gives the page where a
+/// notation is first used, by its name: one more column.
+#let notation-nomenclature(title: [Nomenclature], marked: false, page: none, ..options) = notation-list(
   notation-groups,
-  entry => (entry.symbol, entry.description, entry.units),
+  entry => {
+    let mark = if marked [#std.metadata(entry.name)#std.label("decker-symbol-" + entry.name)]
+    (mark + entry.symbol, entry.description, entry.units, ..if page == none { () } else { (page(entry.name),) })
+  },
   title: title,
+  ..if page == none { (:) } else { (columns: (auto, 1fr, auto, auto), align: (left, left, right, right)) },
   ..options,
 )
 

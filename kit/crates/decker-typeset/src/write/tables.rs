@@ -86,10 +86,13 @@ impl Writer<'_> {
             !table.is_covered(*row, column) && table.merge_at(*row, column).is_none_or(|merge| merge.columns == 1)
         });
         let (mut words, mut found) = (BTreeSet::new(), Vec::new());
-        for text in cells.filter_map(|row| table.rows[row].get(column)) {
+        for (row, text) in cells.filter_map(|row| Some((row, table.rows[row].get(column)?))) {
+            // A title is never cut inside a word.
+            let is_title = row < table.header_rows;
+            let least = |word: &str| if is_title { word.to_string() } else { cut_once(word) };
             for inline in text.inlines() {
                 match &inline.kind {
-                    InlineKind::Run(run) => words.extend(run.text.split([' ', '\n']).map(cut_once)),
+                    InlineKind::Run(run) => words.extend(run.text.split([' ', '\n']).map(least)),
                     InlineKind::Math(formula) if super::math::is_sound(&formula.source) => {
                         let mut content = Content::new();
                         let refused = self.options.refused.contains_key(formula.source.trim());
@@ -110,7 +113,8 @@ impl Writer<'_> {
     }
 }
 
-/// The longest word that is not cut at the end of a line in a table that has no room.
+/// The longest word that is not cut at the end of a line in a table that has no room (`whole-words` in
+/// the template knows it too).
 const UNCUT: usize = 12;
 
 /// What must stand on one line of a word: all of it, or, for a long one with letters only, which can be

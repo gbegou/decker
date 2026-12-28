@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "10d2033722d8d36c"
+SCHEMA_FINGERPRINT = "c97369204e6a68d5"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -956,11 +956,23 @@ class Call_Import(t.TypedDict):
 class Call_MergeWord_Value(t.TypedDict):
     path: str
     session: "SessionId"
+    signer: "Signer"
 
 
 class Call_MergeWord(t.TypedDict):
     type: t.Literal["MergeWord"]
     value: "Call_MergeWord_Value"
+
+
+class Call_Choose_Value(t.TypedDict):
+    difference: int
+    keep: "Keep"
+    session: "SessionId"
+
+
+class Call_Choose(t.TypedDict):
+    type: t.Literal["Choose"]
+    value: "Call_Choose_Value"
 
 
 class _Call_Export_Value_Optional(t.TypedDict, total=False):
@@ -1862,7 +1874,7 @@ class Call_PdfSetNote(t.TypedDict):
     value: "Call_PdfSetNote_Value"
 
 
-Call = t.Union["Call_Open", "Call_ChapterPath", "Call_Create", "Call_Bases", "Call_Fonts", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_ReloadChapters", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_LeftAt", "Call_Outline", "Call_Block", "Call_LabelHints", "Call_LabelMarks", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SourceView", "Call_SetSource", "Call_Find", "Call_FoundBoxes", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_NextChange", "Call_AddPicture", "Call_PictureSays", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_UpdateNumbers", "Call_AnswerLong", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Export", "Call_SayFormula", "Call_PdfCheck", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_LayoutPictures", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_BibEntries", "Call_ChangeBibEntries", "Call_MakeKey", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_LookOutside", "Call_FieldHolds", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_SlideFields", "Call_ChangeSlideFields", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_LayoutProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
+Call = t.Union["Call_Open", "Call_ChapterPath", "Call_Create", "Call_Bases", "Call_Fonts", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_ReloadChapters", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_LeftAt", "Call_Outline", "Call_Block", "Call_LabelHints", "Call_LabelMarks", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SourceView", "Call_SetSource", "Call_Find", "Call_FoundBoxes", "Call_Copy", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_NextChange", "Call_AddPicture", "Call_PictureSays", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_UpdateNumbers", "Call_AnswerLong", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Choose", "Call_Export", "Call_SayFormula", "Call_PdfCheck", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_LayoutPictures", "Call_SlidesPictureSize", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_BibEntries", "Call_ChangeBibEntries", "Call_MakeKey", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_LookOutside", "Call_FieldHolds", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_SlideFields", "Call_ChangeSlideFields", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_LayoutProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
 
 
 class Candidate(t.TypedDict):
@@ -2638,6 +2650,23 @@ class Diagnostic(_Diagnostic_Optional):
     message: str
     place: "Place"
     severity: "Severity"
+
+
+class _Difference_Optional(t.TypedDict, total=False):
+    author: str
+    date: str
+    file: str
+    id: int
+    name: str
+    of: "DifferenceOf"
+    theirs: t.Optional[str]
+
+
+class Difference(_Difference_Optional):
+    pass
+
+
+DifferenceOf = t.Literal["entry", "notation", "file", "title", "picture"]
 
 
 Direction = t.Literal["Up", "Down"]
@@ -3417,6 +3446,9 @@ class Interpreter(_Interpreter_Optional):
     chosen: bool
 
 
+Keep = t.Literal["Mine", "Theirs", "Both"]
+
+
 Key = t.Literal["Left", "Right", "Up", "Down", "LineStart", "LineEnd", "DocumentStart", "DocumentEnd", "Backspace", "Delete", "Enter", "Tab", "Escape"]
 
 
@@ -3498,6 +3530,7 @@ class _Layout_Optional(t.TypedDict, total=False):
     output: "Output"
     page: "Page"
     running: "Running"
+    symbols: "Symbols"
     tables: "Tables"
     text: "TextOptions"
 
@@ -5392,9 +5425,10 @@ _Received_Optional = t.TypedDict("_Received_Optional", {"from": t.Optional[str]}
 class Received(_Received_Optional):
     conflict_files: t.List[str]
     conflicts: int
-    kept: t.List[str]
+    differences: int
     moved: t.List[str]
     same_sentence: int
+    told_apart: t.List[t.Tuple[str, str]]
 
 
 class Rect(t.TypedDict):
@@ -5615,7 +5649,7 @@ class Reply_Imported(t.TypedDict):
     value: t.List["Diagnostic"]
 
 
-Reply_Merged_Value = t.TypedDict("Reply_Merged_Value", {"conflicts": int, "from": str, "moved": t.List[str], "problems": t.List["Diagnostic"], "same_sentence": int})
+Reply_Merged_Value = t.TypedDict("Reply_Merged_Value", {"conflicts": int, "differences": int, "from": str, "moved": t.List[str], "problems": t.List["Diagnostic"], "same_sentence": int, "told_apart": t.List[t.Tuple[str, str]]})
 
 
 class Reply_Merged(t.TypedDict):
@@ -5884,6 +5918,7 @@ RevealBy = t.Union["RevealBy_Paragraphs", "RevealBy_Rows", "RevealBy_Columns", "
 class Review(t.TypedDict):
     changes: t.List["TrackedChange"]
     comments: t.List["PlacedComment"]
+    differences: t.List["ShownDifference"]
     layouts: t.List["ProposedLayout"]
     tracking: bool
 
@@ -6139,6 +6174,14 @@ class Shown(_Shown_Optional):
     empty_caption: bool
     selection: "Selection"
     style: "CharStyle"
+
+
+class _ShownDifference_Optional(t.TypedDict, total=False):
+    ours: t.Optional[str]
+
+
+class ShownDifference(_ShownDifference_Optional):
+    difference: "Difference"
 
 
 class Signer(t.TypedDict):
@@ -7196,7 +7239,20 @@ class Suggestion(t.TypedDict):
     word: str
 
 
-class Table(t.TypedDict):
+class _Symbols_Optional(t.TypedDict, total=False):
+    links: bool
+
+
+class Symbols(_Symbols_Optional):
+    pass
+
+
+class _Table_Optional(t.TypedDict, total=False):
+    revised_columns: t.List[int]
+    revised_rows: t.List[int]
+
+
+class Table(_Table_Optional):
     caption: "Text"
     columns: t.List["Column"]
     header_rows: int
@@ -7289,7 +7345,11 @@ class Theme(_Theme_Optional):
     style: "Style"
 
 
-class Theorem(t.TypedDict):
+class _Theorem_Optional(t.TypedDict, total=False):
+    undeclared: bool
+
+
+class Theorem(_Theorem_Optional):
     kind: str
     name: str
     text: "Text"

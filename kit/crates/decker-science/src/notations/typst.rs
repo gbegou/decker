@@ -13,6 +13,7 @@ use super::lists::{Listed, Section};
 use super::model::{Notation, NotationSet, Rendered, Translated};
 use super::names::{flat_name, namespace_of};
 use super::references::{next_reference, Item};
+use super::texts::units_formula;
 use super::{NOTATIONS_FILE, NOTATIONS_MODULE};
 
 /// The Typst code every module starts with: how an acronym prints itself.
@@ -70,11 +71,17 @@ const LISTS: &str = r#"/// A list of sections: a heading, then a grid with a row
   )
 }
 
-/// The nomenclature: symbol, description and units of each notation, by group.
-#let notation-nomenclature(title: [Nomenclature], ..options) = notation-list(
+/// The nomenclature: symbol, description and units of each notation, by group. With `marked`, each line has
+/// the label that the symbols of the text lead to in a PDF. `page` gives the page where a
+/// notation is first used, by its name: one more column.
+#let notation-nomenclature(title: [Nomenclature], marked: false, page: none, ..options) = notation-list(
   notation-groups,
-  entry => (entry.symbol, entry.description, entry.units),
+  entry => {
+    let mark = if marked [#std.metadata(entry.name)#std.label("decker-symbol-" + entry.name)]
+    (mark + entry.symbol, entry.description, entry.units, ..if page == none { () } else { (page(entry.name),) })
+  },
   title: title,
+  ..if page == none { (:) } else { (columns: (auto, 1fr, auto, auto), align: (left, left, right, right)) },
   ..options,
 )
 
@@ -162,6 +169,12 @@ impl Writer<'_> {
         Self::content_of(self.set, self.set.text_in(text, self.language))
     }
 
+    /// The units of a notation as Typst content, or `none`.
+    fn units(&self, text: &Translated) -> String {
+        let formula = self.set.text_in(text, self.language).and_then(|found| units_formula(&found.typst));
+        formula.map_or_else(|| self.content(text), |formula| format!("${formula}$"))
+    }
+
     /// One text as Typst content, or `none`.
     fn content_of(set: &NotationSet, found: Option<&Rendered>) -> String {
         match found {
@@ -206,7 +219,7 @@ impl Writer<'_> {
                     let dots = vec!["std.sym.dot.c"; usize::from(notation.arguments)].join(", ");
                     call = format!("{call}({dots})");
                 }
-                let units = self.content(&notation.units);
+                let units = self.units(&notation.units);
                 format!(
                     "(name: {}, symbol: {call}, description: {}, units: {units})",
                     string(&notation.name),

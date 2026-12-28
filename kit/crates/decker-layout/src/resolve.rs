@@ -35,6 +35,8 @@ pub struct ResolvedLayout {
     pub table_grid: bool,
     /// Whether figures and tables with a caption move to the top of a page or a column.
     pub figures_top: bool,
+    /// Whether symbols link to their line in the list of symbols.
+    pub symbol_links: bool,
     /// The head of every page but the first.
     pub header: ResolvedHeads,
     /// The foot of every page.
@@ -265,6 +267,7 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
         },
         table_grid: layout.tables.grid,
         figures_top: layout.figures.top,
+        symbol_links: layout.symbols.links,
         header: heads(&layout.running.header),
         footer,
         notes: ResolvedNotes {

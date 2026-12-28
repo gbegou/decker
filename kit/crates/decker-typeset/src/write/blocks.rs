@@ -130,6 +130,7 @@ impl Writer<'_> {
     /// Writes what a block is.
     fn kind(&mut self, block: &Block, inside: &[Block]) -> Content {
         let mut out = Content::new();
+        self.in_flow = !matches!(block.kind, BlockKind::Heading(_) | BlockKind::Figure(_) | BlockKind::Table(_));
         let body = |writer: &mut Writer, text| {
             let number = writer.text_number(block.id, Part::Body);
             writer.text_or_anchor(text, number)
@@ -144,6 +145,7 @@ impl Writer<'_> {
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
             BlockKind::Equation(equation) => {
                 let printed = math::printed(&equation.source, has_decimal_comma(&self.language));
+                self.mark_first_uses(&equation.source, &mut out);
                 equation_content(equation, &printed, self.held_number(block.id), &mut out);
             }
             BlockKind::Figure(figure) => {
@@ -161,6 +163,9 @@ impl Writer<'_> {
             BlockKind::Theorem(theorem) => {
                 let text = body(self, &theorem.text);
                 let whole = self.with_inside(text, inside);
+                if theorem.is_plain() {
+                    return whole;
+                }
                 out.value(self.with_held_number(self.theorem_call(theorem), block.id).arg(whole));
             }
             BlockKind::Quote(quote) => {
@@ -170,13 +175,7 @@ impl Writer<'_> {
             BlockKind::Styled(styled) => {
                 let text = body(self, &styled.text);
                 let whole = self.with_inside(text, inside);
-                let call = Call::new("decker.styled-block").arg(styled.style.as_str());
-                // With definitions of the document, a function of that name is the style.
-                let call = match self.options.definitions {
-                    Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
-                    None => call,
-                };
-                out.value(call.arg(whole));
+                out.value(self.styled_call(&styled.style).arg(whole));
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => {
@@ -197,6 +196,16 @@ impl Writer<'_> {
         out
     }
 
+    /// The call that prints a block in a style of one's own, without its text.
+    fn styled_call(&self, style: &str) -> Call {
+        let call = Call::new("decker.styled-block").arg(style);
+        // With definitions of the document, a function of that name is the style.
+        match self.options.definitions {
+            Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
+            None => call,
+        }
+    }
+
     /// The call that prints a list the document builds from itself; `None` when there
     /// is nothing to build it from.
     fn listing(&mut self, listing: Listing) -> Option<Call> {
@@ -209,7 +218,7 @@ impl Writer<'_> {
             Listing::Credits => Some(Call::new("decker.picture-credits").arg(Value::Array(self.credits()))),
             Listing::Index => Some(Call::new("decker.listing").arg("index")),
             // The lists of the notations are printed by functions of their module.
-            Listing::Symbols => notations.then(|| Call::new("notation-nomenclature")),
+            Listing::Symbols => notations.then(|| self.symbols_call()),
             Listing::Acronyms => notations.then(|| Call::new("notation-acronyms")),
             Listing::Bibliography => {
                 let wanted = !self.listed && !self.document.meta.bibliography.is_empty();

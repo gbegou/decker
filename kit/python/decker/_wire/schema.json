@@ -10923,6 +10923,12 @@
             "page_numbers": true
           }
         },
+        "symbols": {
+          "$ref": "#/$defs/Symbols",
+          "default": {
+            "links": false
+          }
+        },
         "tables": {
           "$ref": "#/$defs/Tables",
           "default": {
@@ -23246,6 +23252,16 @@
       ],
       "type": "object"
     },
+    "Symbols": {
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "Table": {
       "properties": {
         "caption": {
@@ -23599,6 +23615,10 @@
         },
         "text": {
           "$ref": "#/$defs/Text"
+        },
+        "undeclared": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [

@@ -270,6 +270,72 @@ impl NotationSet {
         }
     }
 
+    /// Reads a notation file's text as [`NotationSet::from_toml`] does, and leaves out the entries that
+    /// are wrong instead of refusing them all: a document is shown with the others. Gives what is wrong.
+    ///
+    /// ```
+    /// use decker_science::NotationSet;
+    ///
+    /// let (set, problems) = NotationSet::sound_in("[notations.speed]\nsymbol = 'u'\n[notations.u2]\nsymbol = 'v'\n")?;
+    /// assert_eq!((set.notations.len(), problems.len()), (1, 1));
+    /// assert_eq!(problems[0].place.name(), "u2");
+    /// # Ok::<(), decker_science::NotationError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Those of [`NotationSet::from_toml`], when the file is not TOML or says no language.
+    pub fn sound_in(text: &str) -> Result<(NotationSet, Vec<Problem>), NotationError> {
+        let (mut set, mut said) = Self::read(text, None)?;
+        // An entry left out can be what another refers to: until nothing is wrong.
+        loop {
+            said.extend(set.leave_missing_groups());
+            let problems = set.problems();
+            if problems.is_empty() {
+                return Ok((set, said));
+            }
+            let left: Vec<bool> = problems.iter().map(|problem| set.leave_out(&problem.place)).collect();
+            said.extend(problems);
+            if !left.contains(&true) {
+                return Err(NotationError::Invalid(said));
+            }
+        }
+    }
+
+    /// Takes the entries whose group is not in the file out of it. Gives what was wrong.
+    fn leave_missing_groups(&mut self) -> Vec<Problem> {
+        let mut said = Vec::new();
+        let groups: Vec<String> = self.groups.iter().map(|group| group.key.clone()).collect();
+        let notations = self.notations.iter_mut().map(|one| (&one.name, &mut one.group));
+        let acronyms = self.acronyms.iter_mut().map(|one| (&one.name, &mut one.group));
+        for (name, group) in notations.chain(acronyms).filter(|(_, group)| !group.is_empty()) {
+            if !groups.contains(group) {
+                said.push(Problem::new(Place::Entry(name.clone()), format!("its group {group:?} does not exist")));
+                group.clear();
+            }
+        }
+        said
+    }
+
+    /// Leaves out what is at a place: the last entry of a name, which is the one too many when it is
+    /// used twice. Gives whether there was one.
+    fn leave_out(&mut self, place: &Place) -> bool {
+        /// Removes the last of `entries` that is named so.
+        fn last<T>(entries: &mut Vec<T>, is_it: impl Fn(&T) -> bool) -> bool {
+            entries.iter().rposition(is_it).map(|at| entries.remove(at)).is_some()
+        }
+        let name = place.name();
+        match place {
+            Place::Key(_) => false,
+            Place::Group(_) => last(&mut self.groups, |group| group.key == name),
+            _ => {
+                last(&mut self.acronyms, |one| one.name == name)
+                    || last(&mut self.notations, |one| one.name == name)
+                    || last(&mut self.styles, |one| one.name == name)
+            }
+        }
+    }
+
     /// Reads a text, and what is wrong with its shape. `languages` takes the place of those it lists.
     fn read(text: &str, languages: Option<Vec<String>>) -> Result<(NotationSet, Vec<Problem>), NotationError> {
         // `parse` reads the text as the type the variable asks for. `map_err` turns the
@@ -298,14 +364,27 @@ impl NotationSet {
     /// [`NotationError::Io`] when the file is there but cannot be read, and the errors of
     /// [`NotationSet::from_toml`].
     pub fn load(folder: &Path) -> Result<Option<NotationSet>, NotationError> {
-        let path = folder.join(NOTATIONS_FILE);
-        if !path.exists() {
-            return Ok(None);
-        }
-        let text =
-            std::fs::read_to_string(&path).map_err(|error| NotationError::Io(path.display().to_string(), error))?;
-        Self::from_toml(&text).map(Some)
+        text_in(folder)?.map(|text| Self::from_toml(&text)).transpose()
     }
+
+    /// Reads the notation file of a folder as [`NotationSet::sound_in`] does: with what is wrong in it.
+    ///
+    /// # Errors
+    ///
+    /// As [`NotationSet::load`], but for the entries that are wrong.
+    pub fn load_sound(folder: &Path) -> Result<Option<(NotationSet, Vec<Problem>)>, NotationError> {
+        // `transpose` turns an optional result into the result of an option, which `?` and the caller take.
+        text_in(folder)?.map(|text| Self::sound_in(&text)).transpose()
+    }
+}
+
+/// The text of the notation file of a folder, when there is one.
+fn text_in(folder: &Path) -> Result<Option<String>, NotationError> {
+    let path = folder.join(NOTATIONS_FILE);
+    if !path.exists() {
+        return Ok(None);
+    }
+    std::fs::read_to_string(&path).map(Some).map_err(|error| NotationError::Io(path.display().to_string(), error))
 }
 
 /// The highest argument a symbol names (`#1` to `#9`); 0 when it names none.

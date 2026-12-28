@@ -102,6 +102,7 @@ impl OpenPresentation {
             pages: ranks.as_deref(),
             metadata: Some(&metadata),
             now: Moment::now(),
+            symbols: None,
         };
         let pdf = done.compiled.pdf_as(&asked).map_err(|error| error.to_string())?;
         let pages = ranks.as_ref().map_or(done.compiled.page_count(), Vec::len);

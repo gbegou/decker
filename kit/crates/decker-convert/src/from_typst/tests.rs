@@ -228,7 +228,7 @@ fn a_document_that_was_exported_comes_back_with_its_blocks_its_labels_and_its_ti
 fn what_is_inside_a_theorem_or_an_item_comes_back_in_it() {
     let text = "::: {#thm:a .theorem}\nA wave:\n\n$$ x $$ {#eq:in}\n\n1. One\n2. Two\n\nLast.\n:::\n\n\
                 - An item:\n\n  $$ y $$ {#eq:item alt=\"y\"}\n\n  Its end.\n- Another\n\n\
-                ![Wide.](tank.png){#fig:wide .wide}\n\n::: {.quote}\nSaid.\n:::\n";
+                ![Wide.](tank.png){#fig:wide .wide}\n\n::: {.theorem kind=\"postulate\"}\nSaid.\n:::\n";
     let (there, back) = there_and_back(text);
     let written = |document| decker_doc::format::write(document).expect("written");
     let (one, two) = (written(&there), written(&back.document));

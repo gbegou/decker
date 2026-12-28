@@ -1,7 +1,7 @@
 //! An open document as a PDF: the file that is exported, and what can be asked of it before.
 
 use decker_doc::Document;
-use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest};
+use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest, SymbolLinks};
 
 use super::OpenDocument;
 use crate::companions::read_template;
@@ -37,13 +37,15 @@ impl OpenDocument {
         let same_pages = changed.as_ref().is_none_or(|meta| meta.hide_authors == self.document.meta.hide_authors);
         let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
+        let symbols = SymbolLinks::of(shown, &self.companions.options(&self.document.meta.language));
         let write = |compiled: &Compiled, geometry: Option<&Geometry>| {
             let pages = match (&choices.chapter, geometry) {
                 (Some(file), Some(geometry)) => Some(pages_of_chapter(&self.document, geometry, file)?),
                 _ => choices.ranks(compiled.page_count())?,
             };
             let (pages, metadata, now) = (pages.as_deref(), Some(&metadata), Moment::now());
-            let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now };
+            let symbols = symbols.as_ref();
+            let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now, symbols };
             Ok(compiled.pdf_as(&asked))
         };
         // Numbers that wait are not exported.

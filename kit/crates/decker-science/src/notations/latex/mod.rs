@@ -38,6 +38,15 @@ const HEADINGS: &str = r"\providecommand{\notationtoplevel}{section}
 \providecommand{\notationsublevel}{subsection}
 \providecommand{\notationheading}[2]{\csname #1\endcsname*{#2}}";
 
+/// The link of a symbol to its line in the nomenclature, with `hyperref`, and what it leads to there. A symbol made of others is one
+/// link: inside it, and in the bookmarks of the PDF, the command prints what it is given and no more.
+const LINKS: &str = r"\makeatletter
+\DeclareRobustCommand{\notationlink}[2]{{\let\notationlink\@secondoftwo\hyperlink{#1}{#2}}}
+\DeclareRobustCommand{\notationline}[2]{\hypertarget{#1}{{\let\notationlink\@secondoftwo#2}}}
+\AtBeginDocument{%
+  \@ifundefined{hyperlink}{\let\notationlink\@secondoftwo\let\notationline\@secondoftwo}{\pdfstringdefDisableCommands{\let\notationlink\@secondoftwo}}}
+\makeatother";
+
 /// A section that is printed, with where it stands in the list.
 ///
 /// LaTeX lists have two levels: the top-level sections, and the subsections of each.
@@ -96,6 +105,8 @@ struct Writer<'a> {
     definition: &'a str,
     /// The babel names of the languages, for the texts that differ between them.
     babel: BabelNames<'a>,
+    /// Whether each symbol is a link to its line in the nomenclature.
+    links: bool,
 }
 
 impl Writer<'_> {
@@ -229,6 +240,12 @@ impl Writer<'_> {
                     } else {
                         format!("\\{}{{{body}}}", flat_name(&notation.style))
                     };
+                    // `\notationlink` is in `LINKS`, with what it leads to.
+                    let body = if self.links {
+                        format!("\\notationlink{{decker-symbol-{}}}{{{body}}}", notation.name)
+                    } else {
+                        body
+                    };
                     let arguments =
                         if notation.arguments > 0 { format!("[{}]", notation.arguments) } else { String::new() };
                     lines.push(format!(
@@ -290,6 +307,28 @@ impl NotationSet {
         definition: &str,
         babel: BabelNames<'_>,
     ) -> Result<String, NotationError> {
+        self.latex_file(language, target, definition, babel, false)
+    }
+
+    /// The LaTeX file for nomencl and acro, as [`NotationSet::to_latex`] gives it, where each symbol is a
+    /// link to its line in the nomenclature: for a document that prints it and loads `hyperref`.
+    ///
+    /// # Errors
+    ///
+    /// As [`NotationSet::to_latex`].
+    pub fn to_linked_latex(&self, language: &str, babel: BabelNames<'_>) -> Result<String, NotationError> {
+        self.latex_file(language, LatexTarget::NomenclAcro, "", babel, true)
+    }
+
+    /// Writes the file; `links` says whether symbols are links.
+    fn latex_file(
+        &self,
+        language: &str,
+        target: LatexTarget,
+        definition: &str,
+        babel: BabelNames<'_>,
+        links: bool,
+    ) -> Result<String, NotationError> {
         let default = self.default_language();
         let writer = Writer {
             set: self,
@@ -298,6 +337,7 @@ impl NotationSet {
             acronym_command: if target == LatexTarget::NomenclAcro { "ac" } else { "gls" },
             definition: if definition.is_empty() { "newcommand" } else { definition },
             babel,
+            links,
         };
         let mut lines = writer.header(target);
         if self.items().iter().any(|item| writer.switches(item)) {
@@ -305,6 +345,10 @@ impl NotationSet {
                 .push(r"\providecommand{\iflanguage}[3]{#3}% without babel or polyglossia: the document's text".into());
         }
         lines.push(String::new());
+        if links {
+            lines.push(LINKS.into());
+            lines.push(String::new());
+        }
         lines.push("% Styles and notations".into());
         writer.definitions(&mut lines);
         lines.push(String::new());

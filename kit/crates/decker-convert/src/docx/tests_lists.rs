@@ -87,6 +87,18 @@ fn the_notations_and_acronyms_are_listed_in_the_language_of_the_document() {
 }
 
 #[test]
+fn a_symbol_made_of_others_is_a_formula_of_their_symbols() {
+    let notations = "[notations.speed]\nsymbol = 'u'\n[notations.flow.depth]\nsymbol = 'h'\n\
+                     [notations.ratio]\nsymbol = '2@{speed} / @{flow.depth}'\n";
+    let set = NotationSet::from_toml(notations).expect("notations");
+    let text = format!("$ratio$\n{}", list("symbols"));
+    let written = write(&read(&text), Some(&set), folder().path()).expect("written");
+    let document = part(&parts(&written.bytes), "word/document.xml");
+    assert_eq!(document.matches("<m:f>").count(), 2, "{document}");
+    assert!(!document.contains('@') && written.diagnostics.is_empty(), "{document}");
+}
+
+#[test]
 fn without_notations_their_list_is_left_out_and_said_so() {
     let written = write(&read(&format!("Text.\n{}", list("symbols"))), None, Path::new(".")).expect("written");
     let codes: Vec<_> = written.diagnostics.iter().map(|one| one.code).collect();

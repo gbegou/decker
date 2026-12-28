@@ -28,6 +28,7 @@ mod lists;
 mod math;
 mod options;
 mod setup;
+pub(crate) mod symbols;
 mod tables;
 mod text_writer;
 pub use tables::is_long;
@@ -181,6 +182,14 @@ struct Writer<'a> {
     /// What stands for the rest of the document when a few of its blocks are written alone
     /// (`alone.rs`); `None` when the document is written whole.
     alone: Option<alone::Alone<'a>>,
+    /// Whether each symbol links to its line in the list of symbols (`symbols.rs`).
+    symbol_links: bool,
+    /// Whether the list of symbols is written already.
+    symbols_listed: bool,
+    /// The notations that no formula written so far uses, when the list says where each is first used.
+    unused: BTreeSet<String>,
+    /// Whether what is written is the text itself: not a title or a caption, which a list may print again.
+    in_flow: bool,
 }
 
 impl Writer<'_> {
@@ -333,6 +342,7 @@ impl<'a> Writer<'a> {
         layout.figures_top &= !spanned;
         let labels = blocks::referable_labels(document, &options.failed);
         let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
+        let symbol_links = symbols::links(document, &layout, options);
         Writer {
             document,
             layout,
@@ -355,6 +365,10 @@ impl<'a> Writer<'a> {
             appendices: false,
             notes: None,
             alone: None,
+            symbol_links,
+            symbols_listed: false,
+            unused: if symbol_links { options.symbols.as_ref().clone() } else { BTreeSet::new() },
+            in_flow: false,
         }
     }
 }
