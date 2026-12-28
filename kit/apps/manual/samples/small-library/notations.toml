@@ -1,0 +1,13 @@
+# A library that has two of the four notations and acronyms of the pendulum paper.
+version = 1
+languages = ["en", "fr"]
+
+[notations.period]
+symbol = "T"
+description = { en = "Period", fr = "Période" }
+units = "s"
+
+[notations.length]
+symbol = { typst = "ell", latex = "\\ell" }
+description = { en = "Length of the pendulum", fr = "Longueur du pendule" }
+units = "m"

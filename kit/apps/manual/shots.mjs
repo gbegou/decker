@@ -234,6 +234,7 @@ const pictures = {
     return page;
   },
   "write-bibliography": async (rig) => {
+    await rig.smallLibrary();
     const page = await rig.open("write", await rig.copy("pendulum"));
     const manager = await popup(page, () => menu(page, "View", "toggleBibliography"));
     await button(manager, "Edit").click();
@@ -241,6 +242,7 @@ const pictures = {
     return manager;
   },
   "write-notations": async (rig) => {
+    await rig.smallLibrary();
     const page = await rig.open("write", await rig.copy("pendulum"));
     const manager = await popup(page, () => menu(page, "View", "toggleNotations"));
     await manager.getByRole("button", { name: "Edit", exact: true }).nth(1).click();
@@ -407,6 +409,8 @@ const pictures = {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await page.keyboard.press("Control+f");
     await page.keyboard.type("swing");
+    // Enter goes to a result once there are some.
+    await page.getByText("7 results", { exact: true }).waitFor();
     await page.keyboard.press("Enter");
     await settle(page);
     return { page, clip: { x: 0, y: 0, width: 1280, height: 420 } };
@@ -678,10 +682,14 @@ const pictures = {
 const wanted = process.argv.slice(2);
 const chosen = Object.entries(pictures).filter(([name]) => wanted.length === 0 || wanted.some((part) => name.includes(part)));
 await mkdir(images, { recursive: true });
-const rig = await start();
+const rig = await start().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});
 let failed = 0;
 for (const [name, steps] of chosen) {
   try {
+    await rig.forgetSettings();
     const result = await steps(rig);
     const { page, clip, after } = "page" in result ? result : { page: result };
     // The caret blinks: it is shown steady, so that a picture does not depend on the moment.
