@@ -9,6 +9,9 @@ Keep typing to shorten the list: a few letters of the label or the caption, or t
 or `@2`. Choose with **↑** and **↓**, and press **Enter**. decker writes "Equation (2)", "Figure 1" or "[3]", and
 corrects the numbers when things move.
 
+You can also open the list with **Insert, Citation or cross-reference**. Changed your mind? Press **Escape**: the list
+closes and nothing stays in your text.
+
 ## Labels
 
 Everything you refer to has a label: a name that never prints. You don't need to write one first. Things without a

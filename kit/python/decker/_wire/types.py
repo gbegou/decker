@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "c97369204e6a68d5"
+SCHEMA_FINGERPRINT = "ec004e7d96d07cff"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1883,6 +1883,11 @@ class Candidate(t.TypedDict):
     label: str
 
 
+class CaptionPlace(t.TypedDict):
+    block: "BlockId"
+    caret: "Caret"
+
+
 class _Captions_Optional(t.TypedDict, total=False):
     figure_name: str
     table_above: bool
@@ -1912,6 +1917,12 @@ class CellFill(t.TypedDict):
     color: "Paint"
     column: int
     row: int
+
+
+class CellPlace(t.TypedDict):
+    empty: bool
+    header: bool
+    place: "Spot"
 
 
 Change = t.Literal["Inserted", "Deleted"]
@@ -6160,6 +6171,7 @@ Showing = t.Union["Showing_Slide", "Showing_Page"]
 
 class _Shown_Optional(t.TypedDict, total=False):
     atom: t.Optional["InlineKind"]
+    caption_place: t.Optional["CaptionPlace"]
     caret: t.Optional["Caret"]
     chapter_file: t.Optional[str]
     heading: t.Optional["BlockId"]
@@ -6171,6 +6183,7 @@ class _Shown_Optional(t.TypedDict, total=False):
 
 class Shown(_Shown_Optional):
     boxes: t.List["Spot"]
+    cells: t.List["CellPlace"]
     empty_caption: bool
     selection: "Selection"
     style: "CharStyle"

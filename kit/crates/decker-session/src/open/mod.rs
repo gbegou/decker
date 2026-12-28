@@ -66,7 +66,7 @@ mod stretch;
 pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError, OnClash};
 pub use changes::FoundChange;
-pub use input::{Copied, Input, Key, Selection, Shown, TitlePart};
+pub use input::{CaptionPlace, Copied, Input, Key, Selection, Shown, TitlePart};
 pub use label_marks::LabelMark;
 pub use labels::LabelHints;
 pub use left_at::{FoundAgain, LeftAt};

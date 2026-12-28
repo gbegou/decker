@@ -38,8 +38,8 @@ and ignores accents. To search in one field only:
 | `type:book` | the entry type |
 | `key:roe2001` | the citation key |
 
-You can also click a filter on the left: a keyword, a type, **Incomplete** entries, entries with **No summary**, or
-**Duplicates**. Under **Cited in**, you'll find the entries cited in an open document, or in any other document you
+You can also click a filter on the left: a keyword, a type, **Incomplete** entries, entries with a **PDF without summary**,
+or **Duplicates**. Under **Cited in**, you'll find the entries cited in an open document, or in any other document you
 choose.
 
 ## Keyboard

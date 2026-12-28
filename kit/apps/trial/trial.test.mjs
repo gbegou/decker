@@ -102,6 +102,10 @@ test("a menu is read and used, a list is picked from, and what is grey is not cl
   assert.match(await good("click", "Paragraph style"), /A list opened[\s\S]*Heading 1/);
   assert.match(await bad("pick", "Heading 99"), /has no/);
   assert.match(await good("pick", "Heading 1"), /Heading 1/);
+  // Escape closes the list, and is not heard by the page.
+  await good("click", "Paragraph style");
+  await good("press", "Escape");
+  assert.match(await bad("pick", "Heading 1"), /No list is open/);
   assert.match(await bad("menu", "Edit", "Redo"), /grey/);
   await good("press", "Escape");
   assert.match(await good("under", "253", "46"), /tooltip: Bold/);

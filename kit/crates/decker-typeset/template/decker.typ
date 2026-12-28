@@ -473,7 +473,7 @@
     std.layout(room => {
       let (fitted, size) = fitting(cells, words, columns, header, 1.4em.to-absolute(), room.width)
       set text(size: size * 1em)
-      if fitted == none { printed(()) } else { whole-words(printed(fitted)) }
+      if fitted == none { printed(widths) } else { whole-words(printed(fitted)) }
     })
   }
   // The line of a cell is not filled up to its end: in so little room, that would leave holes.

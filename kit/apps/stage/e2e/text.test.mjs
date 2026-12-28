@@ -20,6 +20,13 @@ async function typingIn() {
   return opened;
 }
 
+/** Opens the sample with places in its ordinary layout, which has none: those of its theme. */
+function openWithPlaces() {
+  const places = ["title", "body"].map((name) => `[[layouts.placeholders]]\nname = "${name}"\n`).join("\n");
+  const ordinary = 'name = "Title and content"\ntheme = "Ocean"\n';
+  return rig.open(1, undefined, (text) => text.replace(ordinary, `${ordinary}\n${places}`));
+}
+
 /** Shows the second slide and puts the caret at the end of its text. */
 async function typeOnSecond(page) {
   await page.locator("[data-slide-item]").nth(1).click();
@@ -199,10 +206,7 @@ test("what is typed right after a double click goes in the text", async () => {
 });
 
 test("a new slide takes the layout of an ordinary slide, says what to do, and is typed in at once", async () => {
-  // The sample's ordinary layout has no places of its own: it is given those of its theme.
-  const places = ["title", "body"].map((name) => `[[layouts.placeholders]]\nname = "${name}"\n`).join("\n");
-  const ordinary = 'name = "Title and content"\ntheme = "Ocean"\n';
-  const { page, file } = await rig.open(1, undefined, (text) => text.replace(ordinary, `${ordinary}\n${places}`));
+  const { page, file } = await openWithPlaces();
   // The first slide of the sample is its title slide.
   await page.locator("[data-slide-item]").first().click();
   await page.locator("rect.frame[data-element]").first().waitFor({ state: "attached" });
@@ -233,6 +237,37 @@ test("a formula typed in the notes is a formula, and the notes stay editable whe
   assert.match(await saved(page, file), /notes = """\nStart with the photograph\.\nSay that \$E = m c\^2\$ first\."""/);
   // Still written as it was typed, and still open to the keyboard.
   assert.equal(await notes.inputValue(), "Start with the photograph. Say that $E = m c^2$ first.");
+  await page.close();
+});
+
+test("a new slide is asked for from the notes, and its title takes what is typed next", async () => {
+  const { page, file } = await openWithPlaces();
+  await page.locator("[data-slide-item]").nth(1).click();
+  const count = await page.locator("[data-slide-item]").count();
+  const notes = page.locator("textarea[data-notes]");
+  await notes.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" Then wait.");
+  await page.keyboard.press("Control+Shift+N");
+  await page.keyboard.type("After the notes");
+  await until(async () => (await page.locator("[data-slide-item]").count()) === count + 1, "the new slide");
+  // Nothing of the title went in the notes, which were kept with their slide.
+  assert.equal(await notes.inputValue(), "");
+  const text = await saved(page, file);
+  assert.match(text, /Then wait\./);
+  assert.match(text, /After the notes/);
+  assert.doesNotMatch(text, /wait\. ?After/);
+  await page.close();
+});
+
+test("a citation asked for in the menu and given up leaves nothing on the slide", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" one");
+  await page.keyboard.press("Control+Shift+R");
+  await page.locator(".offers, [role=status]").first().waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.type(" two");
+  assert.match(await saved(page, file), / one two/);
   await page.close();
 });
 

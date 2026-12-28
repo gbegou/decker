@@ -15,6 +15,9 @@ You type straight onto the pages, and they look the way they'll print.
 A document opens at the first page, with a **Continue at** button that takes you back to the section where you
 stopped. decker remembers that place on your computer, not in the document, so your co-authors won't see it.
 
+Double-click a word to select it. A number counts as one word, with its unit sign: `0.8`, `1e-3`, `12 %`. Triple-click
+to select the paragraph.
+
 ## Paragraph styles
 
 Use the list in the toolbar to turn a paragraph into a heading (three levels), a bulleted or

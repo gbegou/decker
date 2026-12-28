@@ -33,6 +33,9 @@ function take(field: HTMLElement): void {
   if (field instanceof HTMLInputElement || oneLine) field.select();
 }
 
+/** The pane whose first field is waited for; `null` when none is. */
+let awaited: HTMLElement | null = null;
+
 /** How long a pane still empty may take to show its fields, in milliseconds. */
 const PATIENCE = 3000;
 
@@ -49,16 +52,21 @@ function enter(pane: HTMLElement): void {
     pane.tabIndex = -1;
     pane.focus();
   }
+  awaited = pane;
+  const stop = (): void => {
+    watch.disconnect();
+    if (awaited === pane) awaited = null;
+  };
   const watch = new MutationObserver(() => {
     const now = document.activeElement;
     // A field that goes away leaves the keyboard to nobody.
     const waits = now === pane || nobodyHasKeyboard();
-    if (!waits && !pane.contains(now)) return watch.disconnect();
+    if (!waits && !pane.contains(now)) return stop();
     const come = pane.querySelector<HTMLElement>(FOCUSABLE);
     if (waits && come) take(come);
   });
   watch.observe(pane, { childList: true, subtree: true, attributes: true });
-  setTimeout(() => watch.disconnect(), PATIENCE);
+  setTimeout(stop, PATIENCE);
 }
 
 /**
@@ -132,4 +140,17 @@ export function leavesPane(event: KeyboardEvent): boolean {
 export function nobodyHasKeyboard(): boolean {
   const nowhere = !document.activeElement || document.activeElement === document.body;
   return nowhere && !document.querySelector("[role=dialog], dialog[open]");
+}
+
+/**
+ * Whether what is typed with this key would be lost: the keyboard is in nothing, or the person clicked in a
+ * panel that has no field at all. A panel whose fields are still to come keeps it.
+ */
+export function typedNowhere(event: KeyboardEvent): boolean {
+  if (nobodyHasKeyboard()) return true;
+  const letter = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+  const at = document.activeElement;
+  const pane = at?.closest<HTMLElement>("[data-pane]");
+  if (!letter || !at || !pane || pane.dataset.pane === TEXT_PANE || pane === awaited || at.matches(FOCUSABLE)) return false;
+  return pane.querySelector(FOCUSABLE) === null;
 }

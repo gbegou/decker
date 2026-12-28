@@ -42,7 +42,10 @@ credit is for, and includes the ones you don't show under a figure.
 ## A table
 
 **Insert, Table** gives you three columns and three rows. Type in the cells and press **Tab** to move to the next one;
-in the last cell, Tab adds a row. The caption goes above the table: press **↑** in the first row to get to it.
+in the last cell, Tab adds a row. While you work in a table, dotted lines show its cells and the header row is tinted.
+They don't print.
+
+To add a caption, click **Caption** above the table, or press **↑** in the first row.
 
 ![A table and its panel](../images/write-table.png)
 

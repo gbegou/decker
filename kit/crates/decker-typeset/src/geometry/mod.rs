@@ -15,7 +15,11 @@
 //! Lengths are in points, from the top left corner of the page.
 
 mod by_part;
+mod cells;
 mod read;
+
+pub(crate) use cells::is_empty as is_empty_column;
+pub use cells::CellPlace;
 
 pub(crate) use by_part::{Kept, Piece};
 pub(crate) use read::{read_pages, span_starts, start_among, Starts, Traces, COPY_LABEL, ELEMENT_LABEL};
@@ -119,10 +123,19 @@ pub struct Geometry {
     ///
     /// A `HashMap` finds a value by its key without going through the list.
     by_part: HashMap<(BlockId, Part), usize>,
+    /// Whether the caption of a table is above it, as the layout says.
+    table_captions_above: bool,
 }
 
 /// How tall a caret is where nothing says: in an empty block.
 const DEFAULT_CARET: f64 = 12.0;
+
+/// The room between an empty cell of the first or last row of a table and its rules, in points; the boxes of
+/// letters take half of it.
+const BESIDE_ROWS: f64 = 5.0;
+
+/// How tall the caret is in the caption of a table that has none: there is less room than a line has.
+const CAPTION_CARET: f64 = 10.0;
 
 impl Geometry {
     /// Reads where everything is from compiled pages and what they were written from.
@@ -132,19 +145,20 @@ impl Geometry {
 
     /// Reads as [`Geometry::read`] does, given where the nodes of the source start.
     pub(crate) fn read_with(compiled: &Compiled, written: &Written, starts: &Starts) -> Geometry {
+        let table_captions_above = written.table_captions_above;
         if let Origin::Parts(parts) = &compiled.origin {
             if let Some((texts, blocks)) = by_part::read(compiled, written, starts, &parts.pieces()) {
-                return Geometry::of(texts, blocks);
+                return Geometry { table_captions_above, ..Geometry::of(texts, blocks) };
             }
         }
         let (texts, blocks) = read::read(compiled, written, starts);
-        Geometry::of(texts.into_iter().map(Arc::new).collect(), blocks)
+        Geometry { table_captions_above, ..Geometry::of(texts.into_iter().map(Arc::new).collect(), blocks) }
     }
 
     /// A geometry of these texts and blocks.
     fn of(texts: Vec<Arc<TextGeometry>>, blocks: Vec<BlockGeometry>) -> Geometry {
         let by_part = texts.iter().enumerate().map(|(rank, text)| ((text.block, text.part.clone()), rank)).collect();
-        Geometry { texts, blocks, by_part }
+        Geometry { texts, blocks, by_part, table_captions_above: false }
     }
 
     /// This geometry with the texts and boxes of the blocks `old` replaced by others, and what
@@ -182,7 +196,7 @@ impl Geometry {
             }
         }
         boxes.extend(blocks);
-        Geometry::of(all, boxes)
+        Geometry { table_captions_above: self.table_captions_above, ..Geometry::of(all, boxes) }
     }
 
     /// Where texts are, with no blocks around them: what a presentation gives for the
@@ -194,6 +208,11 @@ impl Geometry {
     /// The texts, in the order they were written.
     pub fn texts(&self) -> &[Arc<TextGeometry>] {
         &self.texts
+    }
+
+    /// Whether the captions of tables are above them.
+    pub fn table_captions_above(&self) -> bool {
+        self.table_captions_above
     }
 
     /// Where a block is; `None` for a block that is not on the pages.
@@ -241,18 +260,25 @@ impl Geometry {
 
     /// Where the caret stands in a caption without words, which nothing on the page shows: in
     /// the middle of the room the caption will take. That is under a figure, and above a
-    /// table, as journals want it: in a cell the caret would seem to be in the cell.
+    /// table unless the layout says otherwise: in a cell the caret would seem to be in the cell.
     fn empty_caption(&self, id: BlockId) -> Option<Caret> {
         let boxes = &self.block(id)?.boxes;
-        let is_table = self.texts.iter().any(|text| text.block == id && matches!(text.part, Part::Cell { .. }));
-        let (Spot { page, left, right, .. }, top) = if is_table {
-            let first = boxes.first()?;
-            (*first, first.top - DEFAULT_CARET)
-        } else {
-            let last = boxes.last()?;
-            (*last, last.bottom)
+        let above = self.table_captions_above;
+        // The row beside the caption: whether it is there at all, and whether something is written in it.
+        let row_of = |text: &TextGeometry| match text.part {
+            Part::Cell { row, .. } if text.block == id => Some((row, !text.spots.is_empty())),
+            _ => None,
         };
-        Some(Caret { page, x: f64::midpoint(left, right), top, bottom: top + DEFAULT_CARET })
+        let rows = || self.texts.iter().filter_map(|text| row_of(text));
+        let Some(beside) = (if above { rows().map(|(row, _)| row).min() } else { rows().map(|(row, _)| row).max() })
+        else {
+            let Spot { page, left, right, bottom, .. } = *boxes.last()?;
+            return Some(Caret { page, x: f64::midpoint(left, right), top: bottom, bottom: bottom + DEFAULT_CARET });
+        };
+        let gap = if rows().any(|(row, written)| written && row == beside) { BESIDE_ROWS / 2.0 } else { BESIDE_ROWS };
+        let Spot { page, left, right, top, bottom, .. } = if above { *boxes.first()? } else { *boxes.last()? };
+        let top = if above { top - gap - CAPTION_CARET } else { bottom + gap };
+        Some(Caret { page, x: f64::midpoint(left, right), top, bottom: top + CAPTION_CARET })
     }
 
     /// The boxes of a stretch of a text, one for each line it runs over: what is

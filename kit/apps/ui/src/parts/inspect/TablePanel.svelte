@@ -1,6 +1,7 @@
 <!--
   The panel of the table the caret is in: the alignment and the width of the column
-  of the caret, the header rows, merged cells, and where the table goes.
+  of the caret, the header rows, merged cells, and where the table goes. With the caret in the
+  caption, or the table selected whole, what is of one cell is not there.
 -->
 <script lang="ts">
   import { keptFields } from "../../document/kept.svelte";
@@ -19,8 +20,8 @@
     document: OpenDocument;
     block: Block;
     table: Table;
-    /** The cell of the caret. */
-    cell: Cell;
+    /** The cell of the caret; `null` when it is in none. */
+    cell: Cell | null;
     /** Changes the block: `change` gets a copy to modify. */
     onchange: (change: (copy: Block) => void) => void;
     /** Changes a column, by its rank. */
@@ -38,8 +39,8 @@
     Center: "table.center",
     Right: "table.right",
   };
-  const column = $derived(table.columns[cell.column]);
-  const merged = $derived(mergeAt(table, cell));
+  const column = $derived(cell ? table.columns[cell.column] : undefined);
+  const merged = $derived(cell ? mergeAt(table, cell) : null);
 
   /** The buttons of the rows and the columns, two on a line, as in the Table menu. */
   const LINES: TableAction[] = ["rowAbove", "rowBelow", "columnLeft", "columnRight", "removeRow", "removeColumn"];
@@ -49,6 +50,7 @@
 
   /** Merges the cell of the caret with the next one, to the right or below. */
   function merge(way: "right" | "down"): void {
+    if (!cell) return;
     const grown = widerMerge(table, cell, way);
     if (grown) document.run({ type: "MergeCells", value: { block: cell.block, merge: grown } });
     onwent?.();
@@ -56,7 +58,7 @@
 </script>
 
 <h2>{say("inspector.table")}</h2>
-{#if column}
+{#if cell && column}
   <label>
     <span>{say("table.align")}</span>
     <select
@@ -100,43 +102,45 @@
     min="0"
     max={table.rows.length}
     {@attach kept(() => table.header_rows, (typed) =>
-      document.run({ type: "SetHeaderRows", value: { block: cell.block, rows: Number(typed) } }),
+      document.run({ type: "SetHeaderRows", value: { block: block.id, rows: Number(typed) } }),
     )}
   />
 </label>
-<div class="buttons lines" role="group" aria-label={say("inspect.rowsAndColumns")}>
-  {#each LINES as action (action)}
+{#if cell}
+  <div class="buttons lines" role="group" aria-label={say("inspect.rowsAndColumns")}>
+    {#each LINES as action (action)}
+      <button
+        type="button"
+        data-table={action}
+        disabled={!may(action)}
+        onclick={() => {
+          document.run(tableCommand(action, cell));
+          onwent?.();
+        }}
+      >
+        {say(action)}
+      </button>
+    {/each}
+  </div>
+  <div class="buttons" role="group" aria-label={say("table.cells")}>
+    <button type="button" disabled={!widerMerge(table, cell, "right")} onclick={() => merge("right")}>
+      {say("mergeRight")}
+    </button>
+    <button type="button" disabled={!widerMerge(table, cell, "down")} onclick={() => merge("down")}>
+      {say("mergeDown")}
+    </button>
     <button
       type="button"
-      data-table={action}
-      disabled={!may(action)}
+      disabled={!merged}
       onclick={() => {
-        document.run(tableCommand(action, cell));
+        if (merged) document.run({ type: "UnmergeCells", value: { block: cell.block, row: merged.row, column: merged.column } });
         onwent?.();
       }}
     >
-      {say(action)}
+      {say("splitCell")}
     </button>
-  {/each}
-</div>
-<div class="buttons" role="group" aria-label={say("table.cells")}>
-  <button type="button" disabled={!widerMerge(table, cell, "right")} onclick={() => merge("right")}>
-    {say("mergeRight")}
-  </button>
-  <button type="button" disabled={!widerMerge(table, cell, "down")} onclick={() => merge("down")}>
-    {say("mergeDown")}
-  </button>
-  <button
-    type="button"
-    disabled={!merged}
-    onclick={() => {
-      if (merged) document.run({ type: "UnmergeCells", value: { block: cell.block, row: merged.row, column: merged.column } });
-      onwent?.();
-    }}
-  >
-    {say("splitCell")}
-  </button>
-</div>
+  </div>
+{/if}
 <Placement attrs={block.attrs} onchange={(change) => onchange((copy) => change(copy.attrs))} />
 {@render children()}
 

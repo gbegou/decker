@@ -12,7 +12,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { onMac } from "../commands/shortcut";
-  import { nobodyHasKeyboard } from "../commands/panes";
+  import { nobodyHasKeyboard, typedNowhere } from "../commands/panes";
   import { Naming } from "../document/naming.svelte";
   import type { Line } from "../document/place";
   import { inputOf } from "../document/keys";
@@ -25,6 +25,7 @@
   import type { TitlePart } from "../wire/TitlePart";
   import { say } from "../words/words";
   import PageLabels from "./PageLabels.svelte";
+  import PageTable from "./PageTable.svelte";
   import Offers from "./Offers.svelte";
 
   interface Props {
@@ -82,6 +83,9 @@
   const naming = new Naming(
     (typed) => document.complete(typed),
     (back, offer) => document.input({ type: "Complete", value: { back, offer } }),
+    (back) => {
+      for (let gone = 0; gone < back; gone++) document.input({ type: "Key", value: { key: "Backspace", extend: false, word: false } });
+    },
   );
 
   /** The line of the caret in the window, for the list of offers; moves as the pages scroll. */
@@ -107,7 +111,7 @@
   export function name(): void {
     focus();
     document.input({ type: "Type", value: "@" });
-    naming.typed("@");
+    naming.begin();
   }
 
   /** The pages on screen, first and last; `null` until measured. Only these get red lines. */
@@ -394,7 +398,7 @@
    * a button that went away) is for the document: it takes the keyboard back, and the key.
    */
   function strayKey(event: KeyboardEvent): void {
-    if (readonly || event.defaultPrevented || event.target === field || !nobodyHasKeyboard()) return;
+    if (readonly || event.defaultPrevented || event.target === field || !typedNowhere(event)) return;
     focus();
     keyDown(event);
   }
@@ -481,6 +485,20 @@
             ></div>
           {/if}
         {/each}
+        {#if !readonly && document.shown}
+          <PageTable
+            cells={document.shown.cells}
+            caption={document.shown.caption_place}
+            page={index}
+            {scale}
+            {caret}
+            oncaption={(block) => {
+              const at = { block, part: { type: "Caption" as const }, offset: 0 };
+              document.input({ type: "Select", value: { type: "Text", value: { anchor: at, focus: at } } });
+              focus();
+            }}
+          />
+        {/if}
         {#if caret && caret.page === index}
           <!-- The key makes the caret a new element when it moves, which restarts
                its blinking: a caret that was just moved is always visible. -->

@@ -5492,6 +5492,21 @@
       ],
       "type": "object"
     },
+    "CaptionPlace": {
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/BlockId"
+        },
+        "caret": {
+          "$ref": "#/$defs/Caret"
+        }
+      },
+      "required": [
+        "block",
+        "caret"
+      ],
+      "type": "object"
+    },
     "Captions": {
       "additionalProperties": false,
       "properties": {
@@ -5599,6 +5614,25 @@
         "row",
         "column",
         "color"
+      ],
+      "type": "object"
+    },
+    "CellPlace": {
+      "properties": {
+        "empty": {
+          "type": "boolean"
+        },
+        "header": {
+          "type": "boolean"
+        },
+        "place": {
+          "$ref": "#/$defs/Spot"
+        }
+      },
+      "required": [
+        "place",
+        "header",
+        "empty"
       ],
       "type": "object"
     },
@@ -19612,6 +19646,16 @@
           },
           "type": "array"
         },
+        "caption_place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CaptionPlace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "caret": {
           "anyOf": [
             {
@@ -19621,6 +19665,12 @@
               "type": "null"
             }
           ]
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/CellPlace"
+          },
+          "type": "array"
         },
         "chapter_file": {
           "type": [
@@ -19692,7 +19742,8 @@
         "selection",
         "boxes",
         "style",
-        "empty_caption"
+        "empty_caption",
+        "cells"
       ],
       "type": "object"
     },

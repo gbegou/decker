@@ -203,6 +203,10 @@ export function startVerbs(folder, desk, log) {
     async press(window, words) {
       if (words.length === 0) refuse("Usage: press KEY [KEY…]");
       for (const word of words) {
+        // The system's list takes Escape: the page under it never hears of it.
+        const hadList = window.list !== null && window.list !== undefined;
+        window.list = null;
+        if (hadList && keyOf(word) === "Escape") continue;
         await window.page.keyboard.press(keyOf(word)).catch((error) => (/Unknown key/.test(error.message) ? refuse(`There is no key “${word}”.`) : Promise.reject(error)));
       }
       return `Pressed ${words.join(", ")}.`;
@@ -390,7 +394,7 @@ export function startVerbs(folder, desk, log) {
     if (person.isGone) refuse(`${person.isGone} Its windows can only be closed.`);
     if (ANSWERS[verb]) return ANSWERS[verb](person, words, options, person.box ?? refuse("No box of the system is open."));
     if (person.box) refuse(boxLine(person.box));
-    if (verb !== "pick" && !EYES[verb]) window.list = null;
+    if (verb !== "pick" && verb !== "press" && !EYES[verb]) window.list = null;
     return unlessBox(person, (HANDS[verb] ?? EYES[verb])(window, words, options, marks));
   };
 

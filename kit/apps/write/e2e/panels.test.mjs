@@ -24,6 +24,28 @@ async function picture(name) {
   return path;
 }
 
+test("F4 in ordinary text shows the panel, and what is typed next is still in the text", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("F4");
+  const panel = page.getByRole("region", { name: "Properties" });
+  await panel.getByText("Select a formula").waitFor();
+  await page.keyboard.type(" One.");
+  // After a click in the panel, which has no field, too.
+  await panel.getByText("Select a formula").click();
+  await page.keyboard.type(" Two.");
+  // From a field of the panel of the document, F4 is the way back to the text.
+  await menu(page, "View", "toggleDocument");
+  await page.getByRole("region", { name: "Document" }).getByLabel("Date").click();
+  await page.keyboard.press("F4");
+  await page.keyboard.type(" Three.");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /The second paragraph\.\sOne\.\sTwo\.\sThree\./);
+  await page.close();
+});
+
 test("the status bar offers the properties of a heading, and F4 goes to them and back", async () => {
   const { page } = await rig.open(TEXT);
   const panel = page.getByRole("region", { name: "Properties" });

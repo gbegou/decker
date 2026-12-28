@@ -416,5 +416,23 @@ test("Save of a long form is always on the window", async () => {
   await save.waitFor();
   const bottom = await save.evaluate((button) => button.getBoundingClientRect().bottom);
   assert.ok(bottom < 600, `the button ends at ${bottom}`);
+  // The keyboard goes through the fields, and each one stops above the button, also when keywords come over it.
+  const top = await page.locator(".bib-entry-form .form-end").evaluate((row) => row.getBoundingClientRect().top);
+  const atFocus = () => page.evaluate(() => ({ name: document.activeElement.getAttribute("aria-label") ?? `${document.activeElement.tagName} ${document.activeElement.closest("label")?.textContent} ${getComputedStyle(document.activeElement).scrollMarginBottom}`, bottom: document.activeElement.getBoundingClientRect().bottom }));
+  const above = async () => {
+    const at = await atFocus();
+    assert.ok(at.bottom <= top, `${at.name} ends at ${at.bottom}, under the buttons that begin at ${top}`);
+    return at;
+  };
+  await page.getByLabel("Author *").click();
+  for (let count = 0; (await above()).name !== "Add keyword"; count += 1) {
+    assert.ok(count < 30, "the keywords are reached");
+    await page.keyboard.press("Tab");
+  }
+  for (const word of ["tides", "a long keyword of an estuary", "another long keyword of a river", "sand"]) {
+    await page.keyboard.type(word);
+    await page.keyboard.press("Enter");
+    await until(async () => (await atFocus()).bottom <= top, "the box of the keywords in sight");
+  }
   await page.close();
 });

@@ -20,7 +20,7 @@ export function isSame(one: Filter, other: Filter): boolean {
 }
 
 /** Whether an entry has a PDF and no summary yet. */
-export const isToRead = (entry: BibEntryRow): boolean => entry.attached.length > 0 && entry.summary === "";
+export const isToRead = (entry: BibEntryRow): boolean => entry.summary === "" && (entry.attached[0] ?? "").toLowerCase().endsWith(".pdf");
 
 /** The entries a filter keeps; copies of one entry stand beside each other. */
 export function reduced(entries: BibEntries, filter: Filter): BibEntryRow[] {

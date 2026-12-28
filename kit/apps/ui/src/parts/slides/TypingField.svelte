@@ -45,6 +45,9 @@
   const naming = new Naming(
     async (typed) => (await source.complete?.(typed)) ?? [],
     (back, offer) => source.input({ type: "Complete", value: { back, offer } }),
+    (back) => {
+      for (let gone = 0; gone < back; gone++) source.input({ type: "Key", value: { key: "Backspace", extend: false, word: false } });
+    },
   );
   /** The line of the caret in the window, for the list of offers. */
   let line: Line | null = $state(null);
@@ -54,7 +57,7 @@
     if (editing === null) return;
     focus();
     source.input({ type: "Type", value: "@" });
-    naming.typed("@");
+    naming.begin();
   }
 
   /** Does what a key asks, after the commands asked before it (see `document/order.ts`). */
@@ -87,7 +90,7 @@
 
   // The caret went somewhere else (a click in the text): what was being named is let go.
   $effect(() => {
-    if (editing === null) naming.close();
+    if (editing === null) naming.forget();
   });
 
   /** A key in the text being typed: sent to the session, or Escape, which leaves. */

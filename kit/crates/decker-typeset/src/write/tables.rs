@@ -5,13 +5,30 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Align, Block, BlockKind, Document, Part, Table};
+use decker_doc::{Align, Block, BlockKind, Column, Document, Part, Table};
 use decker_layout::ResolvedLayout;
 
 use decker_text::InlineKind;
 
 use super::Writer;
+use crate::geometry::is_empty_column;
 use crate::source::{Call, Content, Value};
+
+/// How far the text of a cell is from its left and right edges, in the size of the text, as `template/decker.typ`
+/// sets it.
+pub(crate) const INSET_ACROSS: f64 = 0.7;
+/// How far the text of a cell is from its top and bottom edges, in the size of the text.
+pub(crate) const INSET_ALONG: f64 = 0.45;
+
+/// How wide a column is while nothing is written in it, in the size of the text.
+const EMPTY_COLUMN: f64 = 6.0;
+
+/// How wide a column with nothing in it is, in points: a table just made has cells to write in. All of them
+/// fit in the page.
+pub(crate) fn empty_column_width(table: &Table, layout: &ResolvedLayout) -> f64 {
+    let even = layout.page.column_width / table.columns.len().max(1) as f64;
+    (EMPTY_COLUMN * layout.text.size).min(even)
+}
 
 impl Writer<'_> {
     /// The call that prints a table: its cells in reading order, each with how far it
@@ -42,18 +59,21 @@ impl Writer<'_> {
             })
         });
         // Widths are given for all columns or for none: a column without one takes what
-        // its content needs.
-        let widths: Vec<Value> = if table.columns.iter().any(|column| column.width.is_some()) {
-            table
-                .columns
-                .iter()
-                .map(|column| column.width.map_or(Value::Auto, |share| Value::Percent(share * 100.0)))
-                .collect()
+        // its content needs, and one with nothing in it has room to write.
+        let chosen = table.columns.iter().any(|column| column.width.is_some());
+        let empty = |column: usize| is_empty_column(table, column);
+        let widths: Vec<Value> = if chosen || (0..table.columns.len()).any(empty) {
+            let width = |(rank, column): (usize, &Column)| match column.width {
+                Some(share) => Value::Percent(share * 100.0),
+                None if empty(rank) => Value::Pt(empty_column_width(table, &self.layout)),
+                None => Value::Auto,
+            };
+            table.columns.iter().enumerate().map(width).collect()
         } else {
             Vec::new()
         };
         // Widths someone chose are kept. The others are worked out when the table may be too wide.
-        let words = if widths.is_empty() && may_be_wide(table, block.attrs.wide, &self.layout) {
+        let words = if !chosen && may_be_wide(table, block.attrs.wide, &self.layout) {
             (0..table.columns.len()).map(|column| Value::Array(self.longest_words(table, column))).collect()
         } else {
             Vec::new()

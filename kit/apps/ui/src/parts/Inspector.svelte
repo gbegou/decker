@@ -339,7 +339,7 @@
           if (copy.kind.type === "Equation") copy.kind.value.alt = alt;
         })}
     />
-  {:else if block?.kind.type === "Table" && cell}
+  {:else if block?.kind.type === "Table"}
     <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} oncolumn={changeColumn} {onwent}>
       {@render labelField(block)}
     </TablePanel>

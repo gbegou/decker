@@ -500,11 +500,20 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
   await page.close();
 });
 
+/** Whether all of something shows on the screen, with nothing over it. */
+const inSight = (found) =>
+  found.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const at = (y) => element.contains(document.elementFromPoint(box.left + 4, y));
+    return at(box.top + 2) && at(box.bottom - 2);
+  });
+
 test("two people share a document: one joins, edits and sends, the other receives tracked changes", async () => {
   const shared = join(await mkdtemp(join(tmpdir(), "decker-shared-")), "place");
 
   // Ana shares her document with a folder both reach, and sends it there.
   const ana = await rig.open(TEXT);
+  await ana.page.setViewportSize({ width: 1024, height: 640 });
   await menu(ana.page, "View", "toggleVersions");
   const hers = ana.page.getByRole("region", { name: "Sharing" });
   await hers.getByPlaceholder("Folder or web address").fill(shared);
@@ -537,7 +546,10 @@ test("two people share a document: one joins, edits and sends, the other receive
 
   // Ana receives: Ben's words are a tracked change under his name, which she accepts.
   await hers.getByRole("button", { name: "Receive changes" }).click();
-  await hers.getByText("Received the changes from Ben.").waitFor();
+  const received = hers.getByText("Received the changes from Ben.");
+  await received.waitFor();
+  // It is in sight, though the changes opened beside it and took room.
+  await until(() => inSight(received), "what was received to be in sight");
   const change = ana.page.getByRole("article", { name: "Tracked change" });
   await change.getByText("Methods and means").waitFor();
   assert.match(await change.first().innerText(), /Ben/);

@@ -44,6 +44,7 @@ export const write = {
   "index.entryHint": example("tide!spring (! before a subentry)"),
   "index.new": example("term"),
   "caption.here": example("Caption"),
+  "table.headerHere": example("Header"),
   "drawing.title": heading("Drawing"),
   "drawing.size": heading("Drawing size"),
   "drawing.width": label("Width (pt)"),

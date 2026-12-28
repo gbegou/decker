@@ -188,17 +188,21 @@ const pictures = {
     await settle(page);
     const cells = ["Clock", "Swing", "Error", "Wall", "4°", "0.03 %", "Tower", "2°", "0.01 %"];
     for (const [rank, cell] of cells.entries()) {
-      // Tab after the last cell would add a row; the arrow goes on to the caption.
+      // Tab after the last cell would add a row.
       if (rank > 0) await page.keyboard.press("Tab");
       await page.keyboard.type(cell);
       await settle(page, 200);
     }
-    await page.keyboard.press("ArrowDown");
+    // The caption, two rows up and over the header.
+    for (let row = 0; row < 3; row += 1) {
+      await page.keyboard.press("ArrowUp");
+      await settle(page, 200);
+    }
     await page.keyboard.type("Two clocks.");
     await menu(page, "View", "toggleInspector");
     await settle(page);
     // Back into a cell: the panel of tables shows while the caret is in one.
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("ArrowDown");
     await settle(page);
     if ((await page.getByText("Header rows").count()) === 0) throw new Error("the caret is in no cell");
     return page;

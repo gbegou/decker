@@ -143,6 +143,37 @@ fn the_caret_of_an_empty_caption_is_where_the_caption_will_be() {
     assert!(caret.x > place.left && caret.x < place.right);
 }
 
+#[test]
+fn the_cells_of_a_table_are_side_by_side_and_hold_what_is_in_them() {
+    let mut table = decker_doc::Table::new(3, 3);
+    table.rows[0][0] = Text::plain("A name");
+    table.rows[1][2] = Text::plain("deep water");
+    table.columns[2].align = decker_doc::Align::Right;
+    table.columns[1].align = decker_doc::Align::Center;
+    let mut document = Document::new();
+    let id = document.push(BlockKind::Table(table));
+    let geometry = geometry(&document);
+    let cells = geometry.cells(&document, id);
+    assert_eq!(cells.len(), 9);
+    assert_eq!(cells.iter().filter(|cell| cell.header).count(), 3);
+    assert_eq!(cells.iter().filter(|cell| !cell.empty).count(), 2);
+    let table = geometry.block(id).unwrap().boxes[0];
+    for (rank, cell) in cells.iter().enumerate() {
+        let (row, column) = (rank / 3, rank % 3);
+        let at = Position { block: id, part: Part::Cell { row, column }, offset: 0 };
+        let caret = geometry.caret(&at).unwrap();
+        assert!(cell.place.left < caret.x && caret.x < cell.place.right, "{row} {column}: {cell:?} {caret:?}");
+        assert!(cell.place.top < caret.top + 1.0 && caret.bottom < cell.place.bottom + 1.0, "{row} {column}: {cell:?}");
+        if column > 0 {
+            assert!((cells[rank - 1].place.right - cell.place.left).abs() < 1e-9);
+        }
+    }
+    // Around what is in them, at the left of the first and at the right of the last, set against that side.
+    let around = 0.7 * 11.0;
+    assert!((cells[0].place.left - (table.left - around)).abs() < 0.5, "{:?} {table:?}", cells[0]);
+    assert!((cells[8].place.right - (table.right + around)).abs() < 0.5, "{:?} {table:?}", cells[8]);
+}
+
 /// Every document there is to try: the samples, the texts of the corpus, and one of the
 /// benchmark of each kind.
 pub(crate) fn all_documents() -> Vec<(String, Document)> {

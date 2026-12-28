@@ -32,6 +32,7 @@ pub(crate) mod symbols;
 mod tables;
 mod text_writer;
 pub use tables::is_long;
+pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
@@ -79,6 +80,8 @@ pub struct Written {
     pub texts: Vec<WrittenText>,
     /// Where the characters of those texts went in the source, in its order.
     pub placed: Vec<Placed>,
+    /// Whether the layout puts the caption of a table above it.
+    pub(crate) table_captions_above: bool,
     /// Where the start of the source ends: what brings the template and sets the layout.
     pub(crate) start: usize,
     /// Where the source can be cut into parts that each start a page (`parts/`): before the
@@ -229,6 +232,7 @@ pub fn write(document: &Document, options: &Options) -> Written {
     Written {
         start: marks.next().unwrap_or(0),
         chapters: marks.collect(),
+        table_captions_above: writer.layout.captions.table_above,
         source: rendered.text,
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,

@@ -10,6 +10,7 @@
   import { figureOf } from "$ui/document/figures";
 import { loadFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane, WayBack } from "$ui/commands/panes";
+  import { propertiesOf } from "$ui/document/properties";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentFinder } from "$ui/document/finder";
@@ -223,7 +224,10 @@ import { loadFonts } from "$ui/document/fonts.svelte";
       if (window.document.activeElement?.closest("[data-pane=inspector]")) pages?.focus();
       else {
         view.inspector = true;
-        void tick().then(() => enterPane("inspector"));
+        // In ordinary text there is nothing to set: the keyboard is where one types, and back there from
+        // another panel.
+        if (propertiesOf(document.shown)) void tick().then(() => enterPane("inspector"));
+        else pages?.focus();
       }
     },
     gotoMisspelt: (forward) => {

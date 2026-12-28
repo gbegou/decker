@@ -259,6 +259,7 @@ pub(crate) fn write_alone(
     let written = Written {
         start: 0,
         chapters: Vec::new(),
+        table_captions_above: writer.layout.captions.table_above,
         source: rendered.text,
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,
