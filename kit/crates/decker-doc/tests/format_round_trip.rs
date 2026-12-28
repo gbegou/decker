@@ -121,7 +121,8 @@ fn table() -> impl Strategy<Value = Table> {
             text(),
         )
             .prop_map(|(columns, rows, header_rows, merges, caption)| {
-                Table { columns, rows, header_rows, merges, caption }.settled()
+                let (revised_rows, revised_columns) = ((0..header_rows).collect(), vec![columns.len() - 1]);
+                Table { columns, rows, header_rows, merges, revised_rows, revised_columns, caption }.settled()
             })
     })
 }

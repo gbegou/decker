@@ -12,6 +12,7 @@ import type { ExportFormat } from "./ExportFormat";
 import type { FieldsOf } from "./FieldsOf";
 import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
+import type { Keep } from "./Keep";
 import type { LibraryChange } from "./LibraryChange";
 import type { LibraryKind } from "./LibraryKind";
 import type { MacroScope } from "./MacroScope";
@@ -445,7 +446,23 @@ session: SessionId,
 /**
  * The Word file.
  */
-path: string, } } | { "type": "Export", "value": { 
+path: string, 
+/**
+ * Who merges: signs the version this makes.
+ */
+signer: Signer, } } | { "type": "Choose", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The difference.
+ */
+difference: number, 
+/**
+ * What to keep.
+ */
+keep: Keep, } } | { "type": "Export", "value": { 
 /**
  * The session of the document or presentation.
  */

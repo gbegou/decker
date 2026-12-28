@@ -10,7 +10,7 @@ use decker_doc::{Diagnostic, Document, FileMetadata};
 use decker_typeset::{typeset_picture, Engine, Files, Moment, Options};
 
 /// A document with names in the title block, in a comment, in a tracked change, in a comment whose
-/// passage is gone, and in the metadata typed for ordinary files.
+/// passage is gone, in what waits for a choice, and in the metadata typed for ordinary files.
 const SOURCE: &str = "+++\n\
     title = \"Tides in a tank\"\nkeywords = [\"tides\"]\naffiliations = [\"Quimper Institute\"]\n\
     bibliography = [\"works.bib\"]\n\
@@ -19,7 +19,10 @@ const SOURCE: &str = "+++\n\
     [file]\nsubject = \"Zebulon project\"\n\
     [[comments]]\nid = 3\ntext = \"Is it?\"\nauthor = \"Bertille\"\ndate = \"2026-12-07T14:30:00Z\"\n\
     [[comments.replies]]\ntext = \"Yes.\"\nauthor = \"Corentin\"\n\
-    [[comments]]\nid = 4\ntext = \"Ask Dorothee.\"\n+++\n\n\
+    [[comments]]\nid = 4\ntext = \"Ask Dorothee.\"\n\
+    [[differences]]\nid = 1\nof = \"title\"\nname = \"title\"\nauthor = \"Herveline\"\ntheirs = \"title = 'Ice'\"\n\
+    [[proposals]]\nid = 1\nlabel = \"Wide\"\nauthor = \"Ildut\"\n\
+    [[proposals.changes]]\npath = [\"page\", \"width\"]\nto = \"10cm\"\n+++\n\n\
     The [water]{.comment id=\"3\"} is [deep]{.insertion author=\"Enora\" date=\"2026-12-08T09:00:00Z\"} \
     [@tide].\n\n![One](wave.jpg)\n\n![Two](wave.svg)\n\n![Three](wave.pdf)\n";
 
@@ -113,6 +116,8 @@ fn an_anonymous_export_names_nobody_in_any_format() {
             "Barnabe",
             "fanch",
             "Gwenn",
+            "Herveline",
+            "Ildut",
         ] {
             assert!(!all_small.contains(&secret.to_lowercase()), "{format} says {secret}");
         }

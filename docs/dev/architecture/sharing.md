@@ -34,10 +34,7 @@ The rule everything below serves: **no word, entry, notation, comment, reply or 
 gone unless one of them was asked.** Where `git merge` would join the two files without a conflict, Receive must
 do at least as well. `decker-doc/tests/merge_laws.rs` tests both on documents made at random, the second beside
 the `git` program itself; `decker-doc/tests/merge.rs` has the cases below, one by one, and
-`decker-host/tests/two_people.rs` two people who send and receive.
-
-Not done yet: the second table below (but for the title block and the captions of pictures), and the refusal to
-send while received changes wait.
+`decker-host/tests/two_people.rs` and `two_people_files.rs` two people who send and receive.
 
 `decker_doc::merge` (`diff/merge/`) reads three documents: the last version both had (the *base*), *ours*, open
 here, and *theirs*, received. Ours is the spine. Each change they made since the base is made in ours as a tracked
@@ -54,7 +51,7 @@ block the words are compared, and sentences say how far a change reaches.
 | The same sentence, words apart from each other | Both apply, and the answer counts a sentence to read again. |
 | The same words, or words next to each other | A choice: ours struck, theirs inserted. Accept takes theirs, reject keeps ours. |
 | A number, or a number and its unit | A choice when both changed it. Never half of each. |
-| A table | Rows and columns are matched by content. Their new row is put in our order of columns. A cell both changed is a choice, that cell alone. |
+| A table | Rows and columns are matched by content. Their new row is put in our order of columns. A cell both changed is a choice, that cell alone. The rows they added or removed are listed in `revised-rows`: refused, a new one goes, and a blank row they filled is blank again. |
 | A section they moved | Moved at once, with what we changed in it. The answer says "Section 3.2 moved after Section 4.1", and one Undo takes it back. |
 | They replaced a picture, we changed its caption | The old figure struck, the new one inserted with our caption. |
 | One deleted, the other changed or commented | Kept, as a choice. The comment keeps its place. |
@@ -71,24 +68,41 @@ What has no words to mark a change in:
 
 | What | Merged by |
 |---|---|
-| Title block | field; the title and the abstract by words |
-| Layout | option |
-| Captions and credits of pictures | picture, then field |
-| Bibliography | entry, found by its key |
-| Notations and acronyms | name |
+| Title block | field; lists (keywords, bibliography files) are united |
+| Layout | option; of an option both changed, theirs waits as a proposal (`[[proposals]]`) |
+| Captions and credits of pictures (`[[pictures]]`) | picture, then field |
+| Bibliography (`.bib`) | entry, found by its key, then field. A key renamed is followed in both texts |
+| Notations and acronyms (`notations.toml`) | name; the lists and the languages of the file by theirs |
 | Chapters in files of their own | with the text |
-| `definitions.typ`, macros, other text files | line, as git does |
-| Pictures and other files | the whole file |
+| `definitions.typ` and `.typ`, macros (`.py`), `.csv`, `.tsv`, `.txt`, `.md`, `.tex`, `.yml`, `.yaml` | line, as git does |
+| `presentation.toml` in the folder of a document | line, if the result is still a presentation; otherwise the whole file |
+| Pictures, drawings and any other file | the whole file |
 
-When both changed the same one of these, ours stays in use and theirs is kept as a *difference*, in the header of
-the document beside `[[proposals]]`. The Review panel and `decker check` show it until somebody chooses "Keep
-mine", "Take theirs" or, for an entry or a notation, "Keep both".
+A deletion against a change of the same thing is a clash, as two changes are.
+
+When both changed the same one of these, ours stays in use and theirs is kept as a *difference*
+(`decker_doc::Difference`), in the header of the document beside `[[proposals]]`: `[[differences]]`. For a file, theirs
+is written beside ours with the name of its author, `tank-ben.png`, and the difference names that copy. The Review
+panel, `decker check` and the assistants' `read_review` show it until somebody chooses "Keep mine", "Take theirs" or, for
+an entry, a notation or a file, "Keep both".
+
+**One name for two things** is no clash: both are wanted. An entry both added under one key with another title, and a
+picture both added under one file name, take a free name on their side, and what they wrote that names it follows. The
+answer to Receive says which.
+
+Text and files change in one step of the undo list (`decker-session/src/open/receive.rs`): Undo puts back the files too.
+
+Known limit: a notation renamed on one side is not renamed in the formulas the other side writes meanwhile. Problems
+shows each formula that uses the old name.
 
 Three more rules:
 
 - **What you had is saved as a version before each Receive**, as before going back to a version, and the answer says so.
+  A Word file that comes back is merged by the same rules, and a version is saved first too.
 - **Send is refused while received changes wait**, as they would reach the others as if you had written them. Your own
-  tracked changes can be sent.
+  tracked changes can be sent, and so can those of a third person that came to you marked. Which marks were made by
+  receiving is read in the versions: they are in the version that says "Received changes" and in neither of the two it
+  joins (`sharing.rs`, `waiting`).
 - **Track changes is a setting of each person.** It does not travel.
 
 Presentations cannot be shared yet.
@@ -104,9 +118,19 @@ Each kind of thing merged has its file:
 | `words.rs`, `tokens.rs`, `spots.rs` | a text, word by word: what is a word or a sentence, and which changes touch |
 | `table.rs` | a table |
 | `comments.rs` | comments and their replies |
-| `title.rs` | the title block |
+| `title.rs` | the title block, and the captions and credits of pictures |
+| `layout.rs` | the layout, option by option |
 | `renamed.rs` | labels that changed name |
 | `moved.rs` | what moved, in a sentence |
+
+What is not text is merged where its format is known, and `decker-session/src/receiving/` brings it together: `mod.rs`
+plans what each file becomes, `names.rs` finds the names both used.
+
+| Kind of file | Merged in |
+|---|---|
+| Bibliography | `decker-science/src/bib/merge.rs` |
+| Notations | `decker-science/src/notations/merge.rs` |
+| Files by lines | `decker-history/src/received.rs`, with libgit2 |
 
 ## The address of the shared place
 

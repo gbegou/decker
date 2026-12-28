@@ -182,6 +182,22 @@ fn a_row_each_added_to_a_table_are_both_there_and_can_be_refused() {
 }
 
 #[test]
+fn a_blank_row_they_filled_is_blank_again_when_it_is_refused() {
+    let before = table("| Pressure | 2 kPa | 3 Pa |\n|  |  |  |\n| Heat | 300 K | 0.2 K |");
+    let after = table("| Pressure | 2 kPa | 3 Pa |\n| Shear | 10 kHz | none |\n| Heat | 300 K | 0.2 K |");
+    let merged = both_apply(&before, &before, &after, &after);
+    // The file says which rows are new: the same holds once it was read again.
+    let merged = Merged { document: read(&write(&merged.document)), ..merged };
+    assert_eq!(decided(&merged, Decision::Reject), as_written(&before));
+    let more = table("| Pressure | 2 kPa | 3 Pa |\n|  |  |  |\n| Angle | 10 deg | 1 deg |\n| Heat | 300 K | 0.2 K |");
+    let merged = both_apply(&before, &before, &more, &more);
+    assert!(write(&merged.document).contains("revised-rows=\"3\""), "{}", write(&merged.document));
+    let merged = Merged { document: read(&write(&merged.document)), ..merged };
+    assert_eq!(decided(&merged, Decision::Reject), as_written(&before));
+    assert!(!decided(&merged, Decision::Accept).contains("revised-rows"), "decided, it is a row like the others");
+}
+
+#[test]
 fn their_new_row_follows_our_order_of_columns() {
     let rows = "| Pressure | 2 kPa | 3 Pa |\n| Heat | 300 K | 0.2 K |";
     let turned = |more: &str| {

@@ -31,6 +31,9 @@ pub enum SourceError {
     /// The document could not be changed into the one that was read.
     #[error(transparent)]
     Edit(#[from] EditError),
+    /// What a co-author has cannot take the place of ours.
+    #[error("{0}")]
+    Choice(String),
 }
 
 impl OpenDocument {
@@ -79,41 +82,9 @@ impl OpenDocument {
         self.turn_into(&compared)
     }
 
-    /// The open document with the changes a co-author made in their copy, as tracked changes signed `author`:
-    /// `base` is the text both started from, `theirs` the text received (see [`decker_doc::merge`]). Nothing is
-    /// changed: this tells what receiving would do, and where both changed the same words.
-    ///
-    /// # Errors
-    ///
-    /// [`SourceError::Read`] when one of the texts is not a document.
-    pub fn with_theirs(&self, base: &str, theirs: &str, author: &str) -> Result<decker_doc::Merged, SourceError> {
-        let acronyms = self.companions.acronyms();
-        let (base, theirs) = (self.folder.parse(base, &acronyms)?, self.folder.parse(theirs, &acronyms)?);
-        Ok(decker_doc::merge(
-            &base,
-            &self.document,
-            &theirs,
-            &Stamp { author: author.to_string(), date: crate::clock::now() },
-        ))
-    }
-
-    /// Receives the changes of a co-author: what they changed since `base` shows in
-    /// the document as tracked changes signed `author`, to accept or reject. Where
-    /// both changed the same words, their wording is the change and ours what
-    /// rejecting it keeps. What they moved is moved. It is one step to undo. `None` when they changed nothing we do
-    /// not have.
-    ///
-    /// # Errors
-    ///
-    /// [`SourceError::Read`] when one of the texts is not a document.
-    pub fn receive(&mut self, base: &str, theirs: &str, author: &str) -> Result<Option<Done>, SourceError> {
-        let merged = self.with_theirs(base, theirs, author)?;
-        self.turn_into(&merged.document)
-    }
-
     /// Changes the document into `wanted`, as one command that undo takes back. `None`
     /// when the document is `wanted` already.
-    fn turn_into(&mut self, wanted: &decker_doc::Document) -> Result<Option<Done>, SourceError> {
+    pub(super) fn turn_into(&mut self, wanted: &decker_doc::Document) -> Result<Option<Done>, SourceError> {
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let change = Editor::new(&mut self.document, stamp).rewrite(wanted)?;
         self.document.put_right.clone_from(&wanted.put_right);

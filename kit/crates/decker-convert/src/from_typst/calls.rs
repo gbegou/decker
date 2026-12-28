@@ -232,7 +232,7 @@ impl Importer<'_> {
                 row
             })
             .collect();
-        Some(BlockKind::Table(Table { columns, rows, header_rows, merges: Vec::new(), caption }))
+        Some(BlockKind::Table(Table { columns, rows, header_rows, caption, ..Table::default() }))
     }
 
     /// The text of a cell: content in brackets, `table.cell(…)[…]`, or a value.

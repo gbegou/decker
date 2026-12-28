@@ -59,6 +59,13 @@ pub struct Table {
     pub header_rows: usize,
     /// The merged cells.
     pub merges: Vec<Merge>,
+    /// The rows that a tracked change adds or removes, by their ranks from 0. Once a decision leaves no words in one
+    /// of them, the row goes; any other row stays, blank.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revised_rows: Vec<usize>,
+    /// The columns that a tracked change adds or removes, likewise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revised_columns: Vec<usize>,
     /// The caption; empty for none.
     pub caption: Text,
 }
@@ -72,6 +79,8 @@ impl Table {
             rows: vec![vec![Text::new(); columns]; rows],
             header_rows: usize::from(rows > 1),
             merges: Vec::new(),
+            revised_rows: Vec::new(),
+            revised_columns: Vec::new(),
             caption: Text::new(),
         }
     }

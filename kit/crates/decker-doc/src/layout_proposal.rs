@@ -49,7 +49,7 @@ pub struct ProposedLayout {
 }
 
 /// The options of a layout as the file has them.
-fn written(layout: &Layout) -> Value {
+pub(crate) fn written(layout: &Layout) -> Value {
     layout
         .to_table()
         .ok()
@@ -121,13 +121,15 @@ impl Document {
         proposals
     }
 
-    /// Our proposals and those of a co-author that we do not have, without those that would change nothing
-    /// any more: one of us accepted them.
-    pub(crate) fn proposals_of_both(&self, ours: &Document, theirs: &Document) -> Vec<LayoutProposal> {
+    /// Our proposals and those of a co-author that we do not have, without those that one of us decided since `base`,
+    /// nor those that would change nothing any more.
+    pub(crate) fn proposals_of_both(&self, base: &Document, ours: &Document, theirs: &Document) -> Vec<LayoutProposal> {
         let same =
             |one: &LayoutProposal, other: &LayoutProposal| LayoutProposal { id: other.id, ..one.clone() } == *other;
+        let has = |document: &Document, one: &LayoutProposal| document.proposals.iter().any(|own| same(one, own));
         let mut all = ours.proposals.clone();
-        for one in &theirs.proposals {
+        all.retain(|one| !has(base, one) || has(theirs, one));
+        for one in theirs.proposals.iter().filter(|one| !has(base, one)) {
             if !all.iter().any(|own| same(one, own)) {
                 let id = all.iter().map(|own| own.id).max().unwrap_or(0) + 1;
                 all.push(LayoutProposal { id, ..one.clone() });

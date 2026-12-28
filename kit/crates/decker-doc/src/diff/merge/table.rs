@@ -1,7 +1,8 @@
 //! Two copies of a table made one: rows and columns first, then each cell as a text.
 //!
-//! A row they added is one whose cells are all inserted by them, and one they removed has them all struck; when
-//! nothing is left of it after a decision, the row goes (see `edit/review.rs`). So does a column.
+//! A row they added is one whose cells are all inserted by them, and one they removed has them all struck. The table
+//! lists both (`Table::revised_rows`): when nothing is left of one after a decision, the row goes (see
+//! `edit/review.rs`). So does a column. A blank row they filled is not in the list, and stays.
 
 use decker_text::Text;
 
@@ -64,6 +65,8 @@ pub(super) fn merged(
         columns: columns.iter().map(|column| look(tables, column.slot, &mut clash)).collect(),
         header_rows: header_rows(tables, &rows),
         merges: merges(tables, &rows, &columns)?,
+        revised_rows: revised(&rows, (&ours.revised_rows, &theirs.revised_rows)),
+        revised_columns: revised(&columns, (&ours.revised_columns, &theirs.revised_columns)),
         caption: words::merged(by, &base.caption, &ours.caption, &theirs.caption, tally),
     };
     tally.choices += usize::from(clash);
@@ -151,6 +154,14 @@ fn cell(by: &By, (base, ours, theirs): (&Table, &Table, &Table), row: Line, colu
         (None, Some(their)) if row.is_theirs || column.is_theirs => words::inserted(by, &their),
         _ => Text::new(),
     }
+}
+
+/// The ranks of the lines that a tracked change adds or removes: this merge, or one before it in either copy.
+fn revised(lines: &[Line], (ours, theirs): (&[usize], &[usize])) -> Vec<usize> {
+    let has = |list: &[usize], at: Option<usize>| at.is_some_and(|at| list.contains(&at));
+    let is_revised =
+        |line: &Line| line.is_struck || line.is_theirs || has(ours, line.slot.ours) || has(theirs, line.slot.theirs);
+    (0..lines.len()).filter(|rank| is_revised(&lines[*rank])).collect()
 }
 
 /// How a column looks: its alignment and its width, each as whoever changed it left it.

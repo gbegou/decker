@@ -123,9 +123,17 @@ conflicts: number,
  */
 same_sentence: number, 
 /**
- * What they moved, each in a sentence without its full stop.
+ * What they did that nothing marks in the text, each in a sentence without its full stop.
  */
 moved: Array<string>, 
+/**
+ * How many things outside the text both sides changed differently, which wait for a choice.
+ */
+differences: number, 
+/**
+ * What they added under a name we gave to something else, with the name it has here.
+ */
+told_apart: Array<[string, string]>, 
 /**
  * What was not understood in the file, and what was done instead.
  */

@@ -69,6 +69,7 @@ mod places;
 mod project;
 mod put_whole;
 mod queue;
+mod receiving;
 mod recovery;
 mod requests;
 mod room;
@@ -113,8 +114,8 @@ pub use notations::{
 };
 pub use open::{
     BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, FoundAgain, FoundChange, Input,
-    Key, LabelHints, LabelMark, LeftAt, NotationsChanged, NotationsError, OnClash, OpenDocument, Outside, Selection,
-    Shown, SourceError, Squiggle, TitlePart,
+    Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged, NotationsError, OnClash, OpenDocument, Outside,
+    Selection, Shown, SourceError, Squiggle, TitlePart,
 };
 pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};
@@ -122,6 +123,7 @@ pub use pdf_check::{check_pdf, check_slides_pdf};
 pub use decker_slides::{Sheets, SlidesPdf};
 pub use pdf_choices::{pages_of, slides_of, GivenMetadata, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
+pub use receiving::{TheirCopy, TheirFile, Told};
 pub use recovery::has_unsaved_work;
 pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{

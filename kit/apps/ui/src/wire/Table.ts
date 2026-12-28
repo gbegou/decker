@@ -28,6 +28,15 @@ header_rows: number,
  */
 merges: Array<Merge>, 
 /**
+ * The rows that a tracked change adds or removes, by their ranks from 0. Once a decision leaves no words in one
+ * of them, the row goes; any other row stays, blank.
+ */
+revised_rows?: Array<number>, 
+/**
+ * The columns that a tracked change adds or removes, likewise.
+ */
+revised_columns?: Array<number>, 
+/**
  * The caption; empty for none.
  */
 caption: Text, };

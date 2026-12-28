@@ -14,6 +14,7 @@ use ts_rs::TS;
 
 use crate::block::{Block, Part};
 use crate::comment::Comment;
+use crate::difference::ShownDifference;
 use crate::document::Document;
 use crate::edit::{Scope, Span};
 use crate::layout_proposal::ProposedLayout;
@@ -34,6 +35,8 @@ pub struct Review {
     pub comments: Vec<PlacedComment>,
     /// The changes proposed for the layout, oldest first.
     pub layouts: Vec<ProposedLayout>,
+    /// What a co-author changed otherwise than we did outside the text: entries, notations, files, the title block.
+    pub differences: Vec<ShownDifference>,
 }
 
 /// One tracked change.
@@ -107,6 +110,7 @@ pub fn review(document: &Document) -> Review {
         changes,
         comments: placed(document, places),
         layouts: document.proposed_layouts(),
+        differences: document.shown_differences(),
     }
 }
 

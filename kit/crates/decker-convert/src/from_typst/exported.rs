@@ -291,7 +291,9 @@ impl Importer<'_> {
             }
         }
         let header_rows = count(named(args, "header")).unwrap_or(0);
-        BlockKind::Table(Table { columns, rows, header_rows, merges, caption: self.caption(args) }.settled())
+        BlockKind::Table(
+            Table { columns, rows, header_rows, merges, caption: self.caption(args), ..Table::default() }.settled(),
+        )
     }
 
     /// A list the document makes of itself, in the block decker puts it in.

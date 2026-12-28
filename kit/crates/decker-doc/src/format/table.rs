@@ -17,6 +17,8 @@
 //! | `widths="30% -"` | the width of each column, `-` for one as wide as its content |
 //! | `header=2` | how many rows are header rows, when not one |
 //! | `spans="0,1,2,2"` | merged cells: row, column, rows and columns covered, from 0 |
+//! | `revised-rows="3 4"` | rows that a tracked change adds or removes, from 0 |
+//! | `revised-columns="1"` | columns, likewise |
 //!
 //! Markdown wants a first row above the dashes. A table with no header row is written
 //! with an empty one, which is not a row of the table.
@@ -57,6 +59,11 @@ pub(super) fn write(table: &Table, block: &BlockAttrs) -> Vec<String> {
         let spans: Vec<String> =
             table.merges.iter().map(|m| format!("{},{},{},{}", m.row, m.column, m.rows, m.columns)).collect();
         attrs.pair("spans", &spans.join(" "));
+    }
+    for (name, revised) in [("revised-rows", &table.revised_rows), ("revised-columns", &table.revised_columns)] {
+        if !revised.is_empty() {
+            attrs.pair(name, &revised.iter().map(usize::to_string).collect::<Vec<_>>().join(" "));
+        }
     }
     if let Some(caption) = caption_line(&table.caption, &attrs) {
         lines.extend([String::new(), caption]);
@@ -139,7 +146,12 @@ pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<
     let widths = attrs.get("widths").unwrap_or_default().split_whitespace().map(read_percent);
     columns.iter_mut().zip(widths).for_each(|(column, width)| column.width = width);
     let merges = attrs.get("spans").unwrap_or_default().split_whitespace().filter_map(read_merge).collect();
-    let table = Table { columns, rows, header_rows, merges, caption: reader.text(caption) };
+    let ranks = |name: &str| {
+        attrs.get(name).unwrap_or_default().split_whitespace().filter_map(|rank| rank.parse().ok()).collect()
+    };
+    let (revised_rows, revised_columns) = (ranks("revised-rows"), ranks("revised-columns"));
+    let caption = reader.text(caption);
+    let table = Table { columns, rows, header_rows, merges, revised_rows, revised_columns, caption };
     drafts.push((block, BlockKind::Table(table.settled())));
     next
 }

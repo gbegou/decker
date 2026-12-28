@@ -24,11 +24,16 @@ conflict_files: Array<string>,
  */
 same_sentence: number, 
 /**
- * What they moved, each in a sentence without its full stop: "Section 3.2 moved after Section 4.1". It is
- * moved here too, and nothing marks it in the text.
+ * What they did that nothing marks in the text, each in a sentence without its full stop: "Section 3.2 moved
+ * after Section 4.1", "The layout has changed". It is done here too.
  */
 moved: Array<string>, 
 /**
- * The files, other than the text, that both sides changed: ours were kept.
+ * How many things outside the text both sides changed differently: entries of the bibliography, notations,
+ * files, lines of the title block, options of the layout. Ours stay, and the Review panel asks.
  */
-kept: Array<string>, };
+differences: number, 
+/**
+ * What they added under a name we gave to something else, with the name it has here: entries and pictures.
+ */
+told_apart: Array<[string, string]>, };

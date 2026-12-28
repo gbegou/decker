@@ -15,6 +15,7 @@ use decker_text::Text;
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
 use crate::comment::Comment;
 use crate::diagnostic::Diagnostic;
+use crate::difference::Difference;
 use crate::layout_proposal::LayoutProposal;
 use crate::meta::Metadata;
 
@@ -58,6 +59,8 @@ pub struct Document {
     pub comments: Vec<Comment>,
     /// The changes of the layout that wait for a decision, oldest first.
     pub proposals: Vec<LayoutProposal>,
+    /// What a co-author changed otherwise than we did outside the text, until somebody chooses.
+    pub differences: Vec<Difference>,
     /// What was written in the file and could not be used, such as a page 0 points wide, with what
     /// is used instead: for the person to see. Empty for a document that was not just read.
     pub put_right: Vec<Diagnostic>,
@@ -76,6 +79,7 @@ impl PartialEq for Document {
             && self.blocks == other.blocks
             && self.comments == other.comments
             && self.proposals == other.proposals
+            && self.differences == other.differences
     }
 }
 
@@ -117,6 +121,7 @@ impl Document {
             blocks: blocks.to_vec(),
             comments: Vec::new(),
             proposals: Vec::new(),
+            differences: Vec::new(),
             put_right: Vec::new(),
             next_id: self.next_id,
         }

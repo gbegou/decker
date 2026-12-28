@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, Document, Part, Place, Theorem};
+use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Part, Place, Theorem};
 use decker_text::{InlineKind, Text};
 
 use crate::companions::Companions;
@@ -32,8 +32,15 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 6] =
-    [unknown_citations, unknown_references, labels_used_twice, unusable_labels, missing_pictures, unknown_blocks];
+const CHECKS: [Check; 7] = [
+    differences,
+    unknown_citations,
+    unknown_references,
+    labels_used_twice,
+    unusable_labels,
+    missing_pictures,
+    unknown_blocks,
+];
 
 /// Runs every check. The findings are in the order of the document within each check.
 pub fn check(checked: &Checked<'_>) -> Vec<Diagnostic> {
@@ -91,6 +98,24 @@ fn atoms_of<'a>(block: BlockId, part: &Part, text: &'a Text, found: &mut Vec<Ato
             atoms_of(block, &inner, &note.content, found);
         }
         offset += inline.len();
+    }
+}
+
+/// What a co-author changed otherwise than we did, and nobody chose yet: the document has ours meanwhile.
+fn differences(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    for one in &checked.document.differences {
+        let what = match one.of {
+            DifferenceOf::Entry => format!("the entry \"{}\"", one.name),
+            DifferenceOf::Notation => format!("the notation \"{}\"", one.name),
+            DifferenceOf::File => format!("the file {}", one.name),
+            DifferenceOf::Title => format!("the field \"{}\" of the title block", one.name),
+            DifferenceOf::Picture => format!("the caption or the credit of {}", one.name),
+        };
+        let message = format!("You and {} both changed {what}. Yours is used.", one.author);
+        found.push(
+            Diagnostic::warning("difference.waits", Place::Document, message)
+                .with_hint("Choose which to keep in Review ▸ Changes and comments."),
+        );
     }
 }
 

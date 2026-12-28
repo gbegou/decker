@@ -233,9 +233,10 @@ fn decide_block(block: &Block, decision: Decision, operations: &mut Vec<Operatio
     in_texts(block, &|text| decision.settle(text), operations);
 }
 
-/// Takes out of a table the rows and the columns that a decision emptied, and says whether there were some. A row
-/// somebody added has no mark of its own: all its words are inserted, and once they are refused nothing of it stays.
-/// So does a row removed, once that is accepted. A table keeps one row and one column at least.
+/// Takes out of a table the rows and the columns that a tracked change added or removed and that a decision emptied,
+/// and says whether the table is changed. A row somebody added has no mark of its own: all its words are inserted, and
+/// once they are refused nothing of it stays. So does a row removed, once that is accepted. A table keeps one row and
+/// one column at least.
 fn without_emptied(old: &Table, table: &mut Table) -> bool {
     let (height, width) = (table.rows.len(), table.columns.len());
     // Whether some cells, given by their row and their column, had words and have none left.
@@ -245,10 +246,19 @@ fn without_emptied(old: &Table, table: &mut Table) -> bool {
     };
     let row_of = |row: usize| (0..width).map(|column| (row, column)).collect::<Vec<_>>();
     let column_of = |column: usize| (0..height).map(|row| (row, column)).collect::<Vec<_>>();
-    let rows: Vec<usize> = (0..height).filter(|row| is_emptied(&row_of(*row))).collect();
-    let columns: Vec<usize> = (0..width).filter(|column| is_emptied(&column_of(*column))).collect();
+    let rows: Vec<usize> = old.revised_rows.iter().copied().filter(|row| is_emptied(&row_of(*row))).collect();
+    let columns: Vec<usize> =
+        old.revised_columns.iter().copied().filter(|column| is_emptied(&column_of(*column))).collect();
+    // One with no change left to decide is a row like the others from now on.
+    let waits = |cells: &[(usize, usize)]| cells.iter().any(|(row, column)| table.rows[*row][*column].has_revisions());
+    let still_rows =
+        old.revised_rows.iter().copied().filter(|row| rows.contains(row) || waits(&row_of(*row))).collect();
+    let still_columns =
+        old.revised_columns.iter().copied().filter(|one| columns.contains(one) || waits(&column_of(*one))).collect();
+    (table.revised_rows, table.revised_columns) = (still_rows, still_columns);
+    let is_changed = old.revised_rows != table.revised_rows || old.revised_columns != table.revised_columns;
     if rows.len() == height || columns.len() == width {
-        return false;
+        return is_changed;
     }
     // From the last: taking one out changes the ranks of those after it.
     rows.iter().rev().for_each(|row| {
@@ -257,5 +267,5 @@ fn without_emptied(old: &Table, table: &mut Table) -> bool {
     columns.iter().rev().for_each(|column| {
         table.remove_column(*column);
     });
-    !rows.is_empty() || !columns.is_empty()
+    is_changed || !rows.is_empty() || !columns.is_empty()
 }

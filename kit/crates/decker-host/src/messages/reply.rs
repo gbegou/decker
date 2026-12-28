@@ -148,8 +148,12 @@ pub enum Reply {
         conflicts: usize,
         /// How many sentences both sides changed, each in other words.
         same_sentence: usize,
-        /// What they moved, each in a sentence without its full stop.
+        /// What they did that nothing marks in the text, each in a sentence without its full stop.
         moved: Vec<String>,
+        /// How many things outside the text both sides changed differently, which wait for a choice.
+        differences: usize,
+        /// What they added under a name we gave to something else, with the name it has here.
+        told_apart: Vec<(String, String)>,
         /// What was not understood in the file, and what was done instead.
         problems: Vec<Diagnostic>,
     },

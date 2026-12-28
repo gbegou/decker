@@ -32,7 +32,8 @@ pub(crate) fn repacked_by(call: &Call) -> Option<SessionId> {
         | Call::RestoreVersion { session, .. }
         | Call::ShareWith { session, .. }
         | Call::Send { session, .. }
-        | Call::Receive { session, .. } => Some(*session),
+        | Call::Receive { session, .. }
+        | Call::MergeWord { session, .. } => Some(*session),
         _ => None,
     }
 }

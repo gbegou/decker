@@ -249,12 +249,35 @@ impl NotationSet {
     /// [`NotationError::Invalid`] when it is TOML but not a valid notation file, with
     /// every [`Problem`] found.
     pub fn from_toml(text: &str) -> Result<NotationSet, NotationError> {
+        let (set, mut problems) = Self::read(text, None)?;
+        // A file of the right shape can still be wrong: a name used twice, a reference to
+        // nothing.
+        problems.extend(set.problems());
+        if problems.is_empty() {
+            Ok(set)
+        } else {
+            Err(NotationError::Invalid(problems))
+        }
+    }
+
+    /// Reads some sections of a file that lists these languages. What they need and is not among them is no error.
+    pub(super) fn part_of_toml(text: &str, languages: Vec<String>) -> Result<NotationSet, NotationError> {
+        let (set, problems) = Self::read(text, Some(languages))?;
+        if problems.is_empty() {
+            Ok(set)
+        } else {
+            Err(NotationError::Invalid(problems))
+        }
+    }
+
+    /// Reads a text, and what is wrong with its shape. `languages` takes the place of those it lists.
+    fn read(text: &str, languages: Option<Vec<String>>) -> Result<(NotationSet, Vec<Problem>), NotationError> {
         // `parse` reads the text as the type the variable asks for. `map_err` turns the
         // `toml` crate's error into ours, and `?` returns it to the caller at once if
         // there is one.
         let top: Table = text.parse().map_err(|error: toml::de::Error| NotationError::Toml(error.to_string()))?;
         let mut problems = vec![];
-        let languages = read_languages(&top, &mut problems);
+        let languages = languages.unwrap_or_else(|| read_languages(&top, &mut problems));
         let default = languages.first().cloned().unwrap_or_else(|| "en".into());
         let mut reader = Reader { default, problems };
         let mut set = NotationSet { languages, styles: vec![], groups: vec![], notations: vec![], acronyms: vec![] };
@@ -264,15 +287,7 @@ impl NotationSet {
         reader.notations(&top, &mut set.notations);
         reader.acronyms(&top, false, &mut set.acronyms);
         reader.acronyms(&top, true, &mut set.acronyms);
-        // A file of the right shape can still be wrong: a name used twice, a reference to
-        // nothing.
-        let mut problems = reader.problems;
-        problems.extend(set.problems());
-        if problems.is_empty() {
-            Ok(set)
-        } else {
-            Err(NotationError::Invalid(problems))
-        }
+        Ok((set, reader.problems))
     }
 
     /// Reads the notation file of a folder ([`NOTATIONS_FILE`]); `None` when the folder

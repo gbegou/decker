@@ -14,8 +14,10 @@ use std::collections::BTreeSet;
 use decker_doc::edit::{Command, EditError};
 use decker_doc::Transaction;
 use decker_science::bib::{AttachedFile, BibSource, ImportReport};
+use decker_science::notations::NOTATIONS_FILE;
 use decker_science::BibError;
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
+use decker_typeset::DEFINITIONS_FILE;
 
 use super::apply::{apply, Applied, Context, RENAME_KEYS};
 use super::{Done, Input, OpenDocument};
@@ -332,7 +334,7 @@ impl OpenDocument {
             return Err(error.into());
         }
         let nothing = super::Selection::Nothing;
-        let file_edit = FileEdit { name: name.clone(), before, after: Some(after) };
+        let file_edit = FileEdit::of_text(&name, before, after);
         self.history.did_file(Transaction { name: applied.name.to_string(), operations: vec![] }, nothing, file_edit);
         self.history.join_since(depth, applied.name);
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
@@ -413,7 +415,7 @@ impl OpenDocument {
     /// knows the whole of what they held.
     pub(super) fn may_step(&self, undoing: bool) -> Result<(), EditError> {
         for (name, held) in self.history.files_to_step(undoing) {
-            let there = self.folder.read_beside(name).map_err(|error| EditError::File(error.to_string()))?;
+            let there = self.folder.bytes_beside(name).map_err(|error| EditError::File(error.to_string()))?;
             if there.as_deref() != held {
                 let what = if undoing { "undo" } else { "redo" };
                 return Err(EditError::File(format!("Could not {what}: another program has changed {name} since.")));
@@ -422,20 +424,26 @@ impl OpenDocument {
         Ok(())
     }
 
+    /// Reads again what is made of these files, which were just written here.
+    pub(super) fn read_files_changed<'a>(&mut self, mut names: impl Iterator<Item = &'a str>) {
+        if names.any(|name| [NOTATIONS_FILE, DEFINITIONS_FILE].contains(&name)) {
+            self.companions.read_notations(&self.folder);
+        }
+        self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
+        self.files_changed();
+        self.seen = self.stamps();
+    }
+
     /// After an undo or a redo: the files the step changed are written as they were, and read
     /// again.
     pub(super) fn after_step(&mut self, stepped: &Stepped) -> Result<(), EditError> {
         if stepped.files.is_empty() {
             return Ok(());
         }
-        for (name, text) in &stepped.files {
-            self.folder.write_beside(name, text.as_deref()).map_err(|error| EditError::File(error.to_string()))?;
+        for (name, content) in &stepped.files {
+            self.folder.put_beside(name, content.as_deref()).map_err(|error| EditError::File(error.to_string()))?;
         }
-        if stepped.files.iter().any(|(name, _)| name == decker_science::notations::NOTATIONS_FILE) {
-            self.companions.read_notations(&self.folder);
-        }
-        self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);
-        self.seen = self.stamps();
+        self.read_files_changed(stepped.files.iter().map(|(name, _)| name.as_str()));
         Ok(())
     }
 }

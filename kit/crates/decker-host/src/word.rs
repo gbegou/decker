@@ -12,42 +12,51 @@
 use std::path::Path;
 
 use decker_doc::Diagnostic;
-use decker_session::{OpenDocument, Request};
+use decker_history::{HistoryError, Signer};
+use decker_session::{OpenDocument, TheirCopy, TheirFile, Told};
 
 use crate::host::{unknown, Host};
 use crate::messages::{Reply, SessionId};
+use crate::sharing::received;
 
 /// What a session found in a Word file that comes back.
 struct Found {
-    /// The text both started from.
-    base: String,
-    /// The text the co-author has now.
-    theirs: String,
-    /// Who saved the file last.
-    from: String,
-    /// What the merge says of itself: the places to choose, the sentences to read again, what moved.
-    merged: decker_doc::Merged,
+    /// The copy of who saved the file last.
+    copy: TheirCopy,
     /// What was not understood in the file.
     problems: Vec<Diagnostic>,
 }
 
 impl Host {
     /// Merges a Word file into the document of a session: what its author changed shows
-    /// as tracked changes under their name. Answered by [`Reply::Merged`].
-    pub(crate) fn merge_word(&self, session: SessionId, path: String) -> Reply {
+    /// as tracked changes under their name. What we have is saved as a version first. Answered by [`Reply::Merged`].
+    pub(crate) fn merge_word(&self, session: SessionId, path: String, signer: Signer) -> Reply {
+        // The file is read first: one that cannot be merged leaves no version behind.
         let found = match self.ask_for(session, move |open| read(open, Path::new(&path))) {
             Some(Ok(found)) => found,
             Some(Err(why)) => return Reply::Failed(why),
             None => return unknown(session),
         };
-        self.send(session, Request::Receive { base: found.base, theirs: found.theirs, author: found.from.clone() });
-        let decker_doc::Merged { conflicts, same_sentence, moved, .. } = found.merged;
-        Reply::Merged { from: found.from, conflicts, same_sentence, moved, problems: found.problems }
+        match self.up_to_date(session, signer, "Before merging a Word file") {
+            // A folder whose versions are kept elsewhere, by git, is merged into all the same.
+            Some(Ok(_) | Err(HistoryError::Inside(_))) => {}
+            Some(Err(error)) => return Reply::Failed(error.to_string()),
+            None => return unknown(session),
+        }
+        let Found { copy, problems } = found;
+        let from = copy.author.clone();
+        match self.change_for(session, move |open| received(open, &copy)) {
+            Some(Ok(told)) => {
+                let Told { conflicts, same_sentence, moved, differences, told_apart, .. } = told;
+                Reply::Merged { from, conflicts, same_sentence, moved, differences, told_apart, problems }
+            }
+            Some(Err(why)) => Reply::Failed(why),
+            None => unknown(session),
+        }
     }
 }
 
-/// Reads the Word file for a merge with the open document, and brings the pictures its
-/// author added into the folder. Runs on the session's thread.
+/// Reads the Word file for a merge with the open document. Runs on the session's thread.
 fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
     let bytes = std::fs::read(path).map_err(|error| decker_disk::not_opened(path, &error))?;
     let folder = open.folder().path();
@@ -59,18 +68,9 @@ fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
         Some(base) => base,
         None => open.source().map_err(|error| error.to_string())?,
     };
-    let merged = open.with_theirs(&base, &back.theirs, &back.from).map_err(|error| error.to_string())?;
-    for file in &back.files {
-        // A file that is there is ours, and stays: only what is new is written.
-        let target = folder.join(&file.name);
-        if target.exists() {
-            continue;
-        }
-        let written = target
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(&target, &file.content));
-        written.map_err(|error| decker_disk::not_saved(&target, &error))?;
-    }
-    Ok(Found { base, theirs: back.theirs, from: back.from, merged, problems: back.diagnostics })
+    // A file that is there is ours, and stays: Word may have written the same picture in another way.
+    let new = back.files.into_iter().filter(|file| !folder.join(&file.name).exists());
+    let files = new.map(|file| TheirFile { name: file.name, theirs: Some(file.content), ..TheirFile::default() });
+    let copy = TheirCopy { base, theirs: back.theirs, author: back.from, files: files.collect() };
+    Ok(Found { copy, problems: back.diagnostics })
 }

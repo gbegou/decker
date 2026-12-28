@@ -78,13 +78,11 @@ Asked by the owner. Agents that have only the manual and the installed program d
 ### Two people on one document
 
 Found by the trial of a report by two engineers. [How two copies are made one](architecture/sharing.md#receive-two-copies-made-one)
-is written, and done for texts, tables, comments, the title block and what moves. Left, in this order:
+is written, and done for a document and every file beside it. Left, in this order:
 
-1. The bibliography, the notations, the layout and the other files, entry by entry: what both changed is kept beside ours and
-   shown until somebody chooses. Send refused while received changes wait.
-2. Compare as a view that changes nothing; a block that is removed takes no number from those after it; every edit made
+1. Compare as a view that changes nothing; a block that is removed takes no number from those after it; every edit made
    from Python is tracked when Track changes is on.
-3. Smaller faults of joining and of git folders, a Word file that comes back, and the same calls from the command line, Python and assistants.
+2. Smaller faults of joining and of git folders, a Word file that comes back, and the same calls from the command line, Python and assistants.
 
 ### Exam papers
 
@@ -95,6 +93,14 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
 - **Named values**: a file `values.toml` in the document, whose values are used in the text and in formulas, and written out in every
   export. Numbers and units are formatted: significant figures, a decimal comma where the language has one. A variant of a
   paper is the same document with other values.
+- **Four outputs from one source**, with the same question numbers, points and variant letter in all of them:
+  - a questions booklet;
+  - an answer booklet: each question number with its points and an answer space. Its first page comes from the template
+    of the school (student number, name). The owner gives that template later, so the cover is a page that can be replaced;
+  - a single booklet, with the answer space below each question;
+  - the key, which can also be laid out like the answer booklet, with the solutions in the spaces.
+- **Answer spaces**: a question, or a part of one (a, b, c), says once what space it gets: lines, a height, a blank box, squared
+  paper, or none. Ruled lines are the default. A space never splits across pages.
 - **A heading, its text and its figure kept together** on a page: an option of the layout.
 - **A template "Exam"**: a bank of questions, variants made from a seed, the total of the points, a marking grid, and a check that the
   paper and its key agree. Tested by the CI, with a page in the manual.

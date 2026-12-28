@@ -464,7 +464,8 @@ impl<'a> Reader<'a> {
         let merge = |[row, column, rows, columns]: [usize; 4]| Merge { row, column, rows, columns };
         let merges = record.merges.into_iter().map(merge).collect();
         let caption = self.text(&record.caption);
-        let table = Table { columns, rows, header_rows: record.header_rows, merges, caption }.settled();
+        let table =
+            Table { columns, rows, header_rows: record.header_rows, merges, caption, ..Table::default() }.settled();
         let mut fills = Vec::new();
         for fill in record.fills {
             let color = Paint::parse(&fill.color).ok_or(FormatError::Color(fill.color))?;

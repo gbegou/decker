@@ -14,7 +14,7 @@ use decker_doc::edit::{Command, Query};
 use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
-    BibChange, BibEntryEdit, FieldsOf, InkChange, Input, LibraryChange, LibraryKind, NotationChange,
+    BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
     NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled,
     WindowRequest,
 };
@@ -452,12 +452,25 @@ pub enum Call {
         path: String,
     },
     /// Merge a Word file a co-author sent back into the document: what they changed
-    /// shows as tracked changes under their name. Answered by [`Reply::Merged`].
+    /// shows as tracked changes under their name. What the document was before is saved as a version. Answered by
+    /// [`Reply::Merged`].
     MergeWord {
         /// The session of the document.
         session: SessionId,
         /// The Word file.
         path: String,
+        /// Who merges: signs the version this makes.
+        signer: Signer,
+    },
+    /// Choose between ours and a co-author's, for something both changed outside the text (see
+    /// [`decker_doc::Difference`]). One step to undo. Answered by [`Reply::Done`].
+    Choose {
+        /// The session of the document.
+        session: SessionId,
+        /// The difference.
+        difference: u64,
+        /// What to keep.
+        keep: Keep,
     },
     /// Write the document in another format. Answered by [`Reply::Exported`]. Each
     /// format says whether it is for documents, for presentations or for both.

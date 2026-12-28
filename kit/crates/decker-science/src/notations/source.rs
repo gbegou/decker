@@ -237,7 +237,7 @@ impl NotationSource {
 
     /// Makes `edit` on the set the text means, and writes the sections that differ.
     /// `renamed` is an entry whose name changed: (old name, new name).
-    fn change(
+    pub(super) fn change(
         &mut self,
         edit: impl FnOnce(&mut NotationSet) -> Result<(), NotationError>,
         renamed: Option<(String, String)>,

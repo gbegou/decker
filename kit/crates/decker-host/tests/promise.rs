@@ -458,7 +458,7 @@ fn versions_are_compared_brought_back_and_received_with_their_chapters() {
     let mine = start.replace("twice", "two times");
     write(&host, ana, &mine);
     let received = receive(ana);
-    assert_eq!((&received["conflicts"], &received["kept"]), (&json!(0), &json!([])), "{received}");
+    assert_eq!((&received["conflicts"], &received["differences"]), (&json!(0), &json!(0)), "{received}");
     let accept = json!({"type": "Decide", "value": {"scope": {"type": "All"}, "decision": "Accept"}});
     call(&host, json!({"type": "Run", "value": {"session": ana, "command": accept, "before": null}}));
     assert_eq!(source(&host, ana), theirs.replace("twice", "two times"));

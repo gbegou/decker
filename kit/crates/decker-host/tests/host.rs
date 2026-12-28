@@ -210,7 +210,7 @@ fn two_people_revise_one_document_and_their_work_is_merged() {
     };
     assert_eq!(
         receive(1, "Ana")["value"],
-        json!({"from": "Ben", "conflicts": 0, "conflict_files": [], "same_sentence": 0, "moved": [], "kept": []})
+        json!({"from": "Ben", "conflicts": 0, "conflict_files": [], "same_sentence": 0, "moved": [], "differences": 0, "told_apart": []})
     );
 
     // Ben's change is a tracked change under his name; Ana accepts it and sends.

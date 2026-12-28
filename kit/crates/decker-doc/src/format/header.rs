@@ -39,6 +39,7 @@ use serde::{Deserialize, Serialize};
 
 use super::FormatError;
 use crate::comment::{Comment, CommentId, Message};
+use crate::difference::Difference;
 use crate::document::Document;
 use crate::layout_proposal::LayoutProposal;
 use crate::meta::{Author, Metadata};
@@ -63,7 +64,7 @@ fn is_default<T: Default + PartialEq>(value: &T) -> bool {
 /// misspelled name rather than dropping it silently.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-struct Header {
+pub(super) struct Header {
     /// The title, as Markdown.
     #[serde(skip_serializing_if = "is_default")]
     title: String,
@@ -102,7 +103,7 @@ struct Header {
     file: FileMetadataEntry,
     /// What is known of the pictures.
     #[serde(skip_serializing_if = "is_default")]
-    pictures: Vec<PictureEntry>,
+    pub pictures: Vec<PictureEntry>,
     /// The layout: its base and what differs from it. `toml::Table` is TOML that is not
     /// read into a structure yet; `decker-layout` does that.
     #[serde(skip_serializing_if = "is_default")]
@@ -113,6 +114,9 @@ struct Header {
     /// The changes of the layout that wait for a decision.
     #[serde(skip_serializing_if = "is_default")]
     proposals: Vec<LayoutProposal>,
+    /// What a co-author changed otherwise than we did, and waits for a choice.
+    #[serde(skip_serializing_if = "is_default")]
+    differences: Vec<Difference>,
 }
 
 /// An author as written.
@@ -226,10 +230,24 @@ pub(super) fn with_comments(source: &str, comments: &[Comment]) -> Result<String
 /// Writes the header, with its `+++` lines and these comments; nothing when there is nothing
 /// to say.
 pub(super) fn write(document: &Document, comments: &[Comment]) -> Result<String, FormatError> {
-    let meta = &document.meta;
     // The usual layout is not written: a plain document has no header at all.
     let layout = if document.layout == Layout::default() { toml::Table::new() } else { document.layout.to_table()? };
     let header = Header {
+        layout,
+        comments: comments.iter().map(comment_entry).collect(),
+        proposals: document.proposals.clone(),
+        differences: document.differences.clone(),
+        ..title_block(&document.meta)
+    };
+    if header == Header::default() {
+        return Ok(String::new());
+    }
+    Ok(format!("{FENCE}\n{}{FENCE}\n", toml::to_string(&header)?))
+}
+
+/// The header of a title block alone.
+pub(super) fn title_block(meta: &Metadata) -> Header {
+    Header {
         title: markdown::write_on_one_line(&meta.title),
         date: meta.date.clone(),
         language: meta.language.clone(),
@@ -243,14 +261,8 @@ pub(super) fn write(document: &Document, comments: &[Comment]) -> Result<String,
         authors: meta.authors.iter().map(author_entry).collect(),
         file: (&meta.file).into(),
         pictures: meta.pictures.iter().map(PictureEntry::from).collect(),
-        layout,
-        comments: comments.iter().map(comment_entry).collect(),
-        proposals: document.proposals.clone(),
-    };
-    if header == Header::default() {
-        return Ok(String::new());
+        ..Header::default()
     }
-    Ok(format!("{FENCE}\n{}{FENCE}\n", toml::to_string(&header)?))
 }
 
 /// An author as it is written.
@@ -290,11 +302,21 @@ pub(super) struct Read {
     pub comments: Vec<Comment>,
     /// The changes proposed for the layout.
     pub proposals: Vec<LayoutProposal>,
+    /// What waits for a choice between ours and a co-author's.
+    pub differences: Vec<Difference>,
 }
 
 /// Reads a header from the TOML between the `+++` lines.
 pub(super) fn read(source: &str, names: &Names) -> Result<Read, FormatError> {
-    let header: Header = toml::from_str(source)?;
+    let mut header: Header = toml::from_str(source)?;
+    let (layout, refused) = Layout::from_table_checked(&header.layout)?;
+    let comments = std::mem::take(&mut header.comments).into_iter().map(comment).collect();
+    let (proposals, differences) = (std::mem::take(&mut header.proposals), std::mem::take(&mut header.differences));
+    Ok(Read { meta: metadata(header, names), layout, refused, comments, proposals, differences })
+}
+
+/// The title block a header says.
+pub(super) fn metadata(header: Header, names: &Names) -> Metadata {
     let author = |entry: AuthorEntry| Author {
         name: entry.name,
         // Counted from 1 in the file, from 0 in the model.
@@ -303,7 +325,7 @@ pub(super) fn read(source: &str, names: &Names) -> Result<Read, FormatError> {
         orcid: entry.orcid,
         corresponding: entry.corresponding,
     };
-    let meta = Metadata {
+    Metadata {
         title: markdown::read(header.title.trim(), names),
         authors: header.authors.into_iter().map(author).collect(),
         affiliations: header.affiliations,
@@ -317,10 +339,7 @@ pub(super) fn read(source: &str, names: &Names) -> Result<Read, FormatError> {
         hide_authors: header.hide_authors,
         file: header.file.into(),
         pictures: header.pictures.into_iter().map(|entry| entry.read(names)).collect(),
-    };
-    let (layout, refused) = Layout::from_table_checked(&header.layout)?;
-    let comments = header.comments.into_iter().map(comment).collect();
-    Ok(Read { meta, layout, refused, comments, proposals: header.proposals })
+    }
 }
 
 /// A comment from what is written.

@@ -17,6 +17,7 @@
 mod blocks;
 mod comments;
 mod fields;
+mod layout;
 mod moved;
 mod order;
 mod pairs;
@@ -34,6 +35,7 @@ use decker_text::{Change, Inline, Revision, Text};
 use super::{each_text, exact, Draft};
 use crate::block::{Block, BlockId, BlockKind};
 use crate::comment_ids::SharedIds;
+use crate::difference::Difference;
 use crate::document::Document;
 use crate::edit::Stamp;
 use crate::operation::Operation;
@@ -47,13 +49,16 @@ pub struct Merged {
     /// How many places both changed in ways that cannot be joined: ours and theirs both show there, and somebody has
     /// to choose.
     pub conflicts: usize,
+    /// How many things outside the text both changed differently: lines of the title block, pictures, the options of
+    /// the layout. Ours stay, and theirs wait in [`Document::differences`] and [`Document::proposals`].
+    pub differences: usize,
     /// The files of the chapters those places are in, each once: with many chapters, a number
     /// alone does not say where to look.
     pub conflict_files: Vec<String>,
     /// How many sentences have changes of both, each in other words: right word by word, and worth reading again.
     pub same_sentence: usize,
-    /// What they moved, each in a sentence without its full stop: "Section 3.2 moved after Section 4.1". It is done,
-    /// and nothing marks it in the text.
+    /// What they did that nothing marks in the text, each in a sentence without its full stop: "Section 3.2 moved
+    /// after Section 4.1", "The layout has changed". It is done here too.
     pub moved: Vec<String>,
 }
 
@@ -138,7 +143,8 @@ impl By {
 /// );
 /// ```
 ///
-/// Each field of the title block, and the layout, is theirs if only they changed it, ours otherwise.
+/// Each field of the title block, and each option of the layout, is theirs if only they changed it, ours otherwise.
+/// Theirs is not lost when both did: see [`Merged::differences`].
 ///
 /// So is the file a chapter is kept in, apart from the rest of its heading: a co-author who
 /// corrects a title in Word, which knows no files, does not put the chapter back in the main one.
@@ -162,9 +168,16 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document, stamp: &Stamp)
     let mut tally = Tally::default();
     let mut found = Found { by: &by, base: &base, ours: &ours, theirs: &theirs, files: Vec::new() };
     let mut document = Document::new();
-    document.meta = title::merged(&by, &base.meta, &ours.meta, &theirs.meta, &mut tally);
-    document.layout = if theirs.layout == base.layout { ours.layout.clone() } else { theirs.layout.clone() };
-    document.proposals = document.proposals_of_both(&ours, &theirs);
+    let (meta, clashes) = title::merged(&by, (&base.meta, &ours.meta, &theirs.meta), &mut tally);
+    document.meta = meta;
+    document.differences.clone_from(&ours.differences);
+    // One that was in the base was chosen here since, or waits here still.
+    let is_known =
+        |one: &Difference| base.differences.iter().any(|old| Difference { id: old.id, ..one.clone() } == *old);
+    document.add_differences(theirs.differences.iter().filter(|one| !is_known(one)).cloned().collect());
+    let mut differences = clashes.len();
+    document.add_differences(clashes);
+    differences += usize::from(layout::merge(&mut document, (&base, &ours, &theirs), stamp));
     for slot in &ordered.slots {
         for (attrs, kind) in found.drafts(slot, &mut tally) {
             document.insert(usize::MAX, attrs, kind);
@@ -184,7 +197,17 @@ pub fn merge(base: &Document, ours: &Document, theirs: &Document, stamp: &Stamp)
     }
     let mut moved = moved::told(&ordered.slots, &ours);
     moved.extend(moved::reordered(&ours, &tally.reordered));
-    Merged { document, conflicts: tally.choices, conflict_files: found.files, same_sentence: tally.close, moved }
+    // Neither can hold a tracked change.
+    let unmarked = [(document.meta != ours.meta, "The title block"), (document.layout != ours.layout, "The layout")];
+    moved.extend(unmarked.iter().filter(|(is_changed, _)| *is_changed).map(|(_, what)| format!("{what} has changed")));
+    Merged {
+        document,
+        conflicts: tally.choices,
+        differences,
+        conflict_files: found.files,
+        same_sentence: tally.close,
+        moved,
+    }
 }
 
 /// Makes the labels that one of us renamed the same in the three documents, with the references to them.

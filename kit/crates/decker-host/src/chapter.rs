@@ -210,6 +210,7 @@ impl Host {
         let (session, what) = match call {
             Call::Receive { session, .. } => (session, "receive changes"),
             Call::MergeWord { session, .. } => (session, "merge a Word file"),
+            Call::Choose { session, .. } => (session, "choose between two versions"),
             Call::SaveAs { session, .. } => (session, "save the document under another name"),
             _ => return None,
         };

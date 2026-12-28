@@ -53,9 +53,7 @@ impl Host {
                 (session, Box::new(move |open| Reply::FoundBoxes(open.found_boxes(&query, first, last))))
             }
             Call::Copy { session } => (session, Box::new(|open| Reply::Copied(open.copied()))),
-            Call::Review { session } => {
-                (session, Box::new(|open| Reply::Review(Box::new(decker_doc::review(open.document())))))
-            }
+            Call::Review { session } => (session, Box::new(|open| Reply::Review(Box::new(open.review())))),
             Call::NextChange { session, forward } => {
                 (session, Box::new(move |open| Reply::NextChange(open.next_change(forward))))
             }

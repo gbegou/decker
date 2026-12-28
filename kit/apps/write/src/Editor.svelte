@@ -419,7 +419,8 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     void document.review().then((found) => {
       review = found;
       view.tracking = found?.tracking ?? false;
-      const layouts = found?.layouts.length ?? 0;
+      // What nothing on the pages says: a layout proposed, and a choice between two versions of something outside the text.
+      const layouts = (found?.layouts.length ?? 0) + (found?.differences.length ?? 0);
       view.changes = (found?.changes.length ?? 0) + layouts;
       // A layout that is proposed shows nowhere on the pages: the panel opens by itself.
       if (layouts > proposed) view.review = true;

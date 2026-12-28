@@ -62,6 +62,7 @@ mod blocks;
 mod code;
 mod containers;
 mod equation;
+pub(crate) mod field;
 mod figure;
 mod files;
 mod header;
@@ -245,6 +246,7 @@ pub fn read_among(
     limits::blocks(&mut document);
     limits::items(&mut document, swallowed.into_inner());
     document.proposals = read.proposals;
+    document.differences = read.differences;
     for comment in read.comments {
         // Putting a comment cannot fail.
         let _ = document.apply(Operation::PutComment { comment });

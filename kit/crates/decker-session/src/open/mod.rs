@@ -56,6 +56,7 @@ mod numbers;
 mod outside;
 mod pages;
 mod pdf;
+mod receive;
 mod save;
 mod script;
 mod source;
@@ -72,6 +73,7 @@ pub use left_at::{FoundAgain, LeftAt};
 pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};
 pub use notations::{NotationsChanged, NotationsError};
 pub use pages::{Delta, EchoDelta};
+pub use receive::Keep;
 pub use source::SourceError;
 pub use spell::Squiggle;
 

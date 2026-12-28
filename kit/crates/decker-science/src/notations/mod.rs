@@ -110,6 +110,7 @@
 mod edit;
 mod latex;
 mod lists;
+mod merge;
 mod model;
 mod names;
 mod placed;

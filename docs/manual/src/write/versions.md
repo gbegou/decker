@@ -58,11 +58,44 @@ After **Receive changes**, the panel tells you what to look at:
   it may need a third touch.
 - **Ben moved a section.** The panel says so ("Section 3.2 moved after Section 4.1"), and it's
   already moved in your copy, with your edits in it. Nothing marks it on the page, so use Undo if you disagree.
-- **You both changed a file**, such as a picture. Yours stays as it was, and the panel names it.
+  The panel tells you the same way when he changed the title block or the layout.
+- **You both changed something outside the text**, such as an entry in the bibliography. Yours stays, and you choose
+  under **Review, Changes and comments**. The next section shows how.
+- **You both used one name for two things.** You added a paper as `ito2001`, and so did Ben, but his is another
+  paper. Both are in, and his is now `ito2001ice`. His citations follow. decker does the same with two pictures.
 
 If one of you deletes a paragraph that the other edits or comments on, it stays until you choose.
 
 Comments travel too, with their replies. Once one of you resolves a comment, it's resolved for both.
+
+**Send** waits until you've accepted or rejected what you received. Otherwise Ben would get his own words back as if you
+were proposing them. Your own tracked changes can go at any time: that's how you suggest something to him.
+
+## What happens to the files beside the text
+
+Entries and notations you add on both sides are all there after **Receive changes**. Here is how each kind of file is
+brought together:
+
+| What | How your copies are combined |
+|---|---|
+| Bibliography (`.bib`) | entry by entry, and field by field: you add the DOI, Ben corrects the year, you get both |
+| Notations and acronyms | one by one, by name |
+| Title, authors, keywords and other fields at the top | field by field |
+| Layout | option by option. The panel tells you that the layout has changed. When you both set the same option, Ben's waits as a [proposal](review.md) |
+| Captions and credits kept with a picture | picture by picture |
+| Chapters in files of their own | with the text, as tracked changes |
+| Python macros, data (`.csv`), text and LaTeX files, `definitions.typ` | line by line |
+| Pictures, drawings, PDFs and anything else | the whole file |
+
+When you both changed the same entry, notation, field, line or picture, decker doesn't pick a winner. It keeps yours for
+now and shows a card with both under **Review, Changes and comments**:
+
+- **Keep mine** drops Ben's.
+- **Take theirs** replaces yours.
+- **Keep both** adds Ben's beside yours under another name. You'll find it for entries, notations and files.
+
+Suppose you both replaced `tank.png`. Until you choose, Ben's picture sits next to yours as `tank-ben.png`, so you can
+open both and compare. Undo takes back a choice, and it takes back everything you received, files included.
 
 ## Signing in, and addresses
 

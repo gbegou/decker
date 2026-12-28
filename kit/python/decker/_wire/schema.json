@@ -2916,11 +2916,49 @@
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
+                },
+                "signer": {
+                  "$ref": "#/$defs/Signer"
                 }
               },
               "required": [
                 "session",
-                "path"
+                "path",
+                "signer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Choose",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "difference": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "keep": {
+                  "$ref": "#/$defs/Keep"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "difference",
+                "keep"
               ],
               "type": "object"
             }
@@ -7840,6 +7878,66 @@
       ],
       "type": "object"
     },
+    "Difference": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "default": "",
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "of": {
+          "$ref": "#/$defs/DifferenceOf",
+          "default": "file"
+        },
+        "theirs": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "DifferenceOf": {
+      "oneOf": [
+        {
+          "const": "entry",
+          "type": "string"
+        },
+        {
+          "const": "notation",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "type": "string"
+        },
+        {
+          "const": "title",
+          "type": "string"
+        },
+        {
+          "const": "picture",
+          "type": "string"
+        }
+      ]
+    },
     "Direction": {
       "oneOf": [
         {
@@ -10431,6 +10529,22 @@
         "chosen"
       ],
       "type": "object"
+    },
+    "Keep": {
+      "oneOf": [
+        {
+          "const": "Mine",
+          "type": "string"
+        },
+        {
+          "const": "Theirs",
+          "type": "string"
+        },
+        {
+          "const": "Both",
+          "type": "string"
+        }
+      ]
     },
     "Key": {
       "oneOf": [
@@ -16914,17 +17028,16 @@
           "minimum": 0,
           "type": "integer"
         },
+        "differences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "from": {
           "type": [
             "string",
             "null"
           ]
-        },
-        "kept": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         },
         "moved": {
           "items": {
@@ -16936,6 +17049,22 @@
           "format": "uint",
           "minimum": 0,
           "type": "integer"
+        },
+        "told_apart": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -16943,7 +17072,8 @@
         "conflict_files",
         "same_sentence",
         "moved",
-        "kept"
+        "differences",
+        "told_apart"
       ],
       "type": "object"
     },
@@ -17725,6 +17855,11 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "differences": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "from": {
                   "type": "string"
                 },
@@ -17744,6 +17879,22 @@
                   "format": "uint",
                   "minimum": 0,
                   "type": "integer"
+                },
+                "told_apart": {
+                  "items": {
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": "array"
                 }
               },
               "required": [
@@ -17751,6 +17902,8 @@
                 "conflicts",
                 "same_sentence",
                 "moved",
+                "differences",
+                "told_apart",
                 "problems"
               ],
               "type": "object"
@@ -18669,6 +18822,12 @@
           },
           "type": "array"
         },
+        "differences": {
+          "items": {
+            "$ref": "#/$defs/ShownDifference"
+          },
+          "type": "array"
+        },
         "layouts": {
           "items": {
             "$ref": "#/$defs/ProposedLayout"
@@ -18683,7 +18842,8 @@
         "tracking",
         "changes",
         "comments",
-        "layouts"
+        "layouts",
+        "differences"
       ],
       "type": "object"
     },
@@ -19527,6 +19687,23 @@
         "boxes",
         "style",
         "empty_caption"
+      ],
+      "type": "object"
+    },
+    "ShownDifference": {
+      "properties": {
+        "difference": {
+          "$ref": "#/$defs/Difference"
+        },
+        "ours": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "difference"
       ],
       "type": "object"
     },
@@ -23072,6 +23249,22 @@
         "merges": {
           "items": {
             "$ref": "#/$defs/Merge"
+          },
+          "type": "array"
+        },
+        "revised_columns": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "revised_rows": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
           },
           "type": "array"
         },

@@ -56,6 +56,9 @@ pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
         for comment in &mut copy.comments {
             comment.replies.iter_mut().chain([&mut comment.note]).for_each(unsign);
         }
+        // What waits for a choice is signed too, and is for the people who work on the document.
+        copy.proposals.clear();
+        copy.differences.clear();
         unsign_changes(copy);
     }
     shown

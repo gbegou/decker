@@ -378,6 +378,33 @@ impl Folder {
         put_whole(&path, text.as_bytes(), true).map_err(|source| self.io(&path, source))
     }
 
+    /// What a file beside the document holds, whatever it is; `None` when it is not there.
+    ///
+    /// # Errors
+    ///
+    /// As [`Folder::read_beside`].
+    pub fn bytes_beside(&self, name: &str) -> Result<Option<Vec<u8>>, FolderError> {
+        let path = self.inside(name)?;
+        match std::fs::read(&path) {
+            Ok(content) => Ok(Some(content)),
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(source) => Err(self.io(&path, source)),
+        }
+    }
+
+    /// Writes a file beside the document as [`Folder::write_beside`] does, whatever it holds, and makes the folders
+    /// it is in.
+    ///
+    /// # Errors
+    ///
+    /// As [`Folder::write_beside`].
+    pub fn put_beside(&self, name: &str, content: Option<&[u8]>) -> Result<(), FolderError> {
+        let path = self.inside(name)?;
+        let Some(content) = content else { return self.write_beside(name, None) };
+        let parent = path.parent().map_or(Ok(()), std::fs::create_dir_all);
+        parent.and_then(|()| put_whole(&path, content, true)).map_err(|source| self.io(&path, source))
+    }
+
     /// The path of a file named relative to the folder; an error for a name that is
     /// absolute or climbs out with `..`.
     fn inside(&self, name: &str) -> Result<PathBuf, FolderError> {
