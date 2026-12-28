@@ -3,6 +3,8 @@
 //! ```text
 //! cargo run --release -p decker-session --example speed                       every document
 //! cargo run --release -p decker-session --example speed -- thesis 300         one of them
+//! cargo run --release -p decker-session --example speed -- thesis 300 symbols   its formulas use notations
+//! cargo run --release -p decker-session --example speed -- thesis 300 links     and link to the list of symbols
 //! cargo run --release -p decker-session --example speed -- places chapters 270   where the edit is
 //! cargo run --release -p decker-session --example speed -- places chapters 270 on-demand   its numbers wait
 //! cargo run --release -p decker-session --example speed -- places book-files 300 alone   one chapter, open alone
@@ -17,6 +19,8 @@
 //! What is measured is what a window sees of a session: a key is sent, and the time is taken
 //! when the first pages come back (**visible**) and when everything is right, numbers and page
 //! breaks included (**settled**). Each action is done several times and the median is printed.
+//! **cpu** is the time the processor worked until then, on all its cores together: other programs
+//! change it much less than the time on the clock, so two versions are compared by it.
 //! `write` only writes a document in a folder, for the measure in the browser
 //! (`apps/write/e2e/speed.mjs`). How to read the table: `docs/dev/speed.md`.
 
@@ -35,6 +39,7 @@ use decker_typeset::Engine;
 
 mod places;
 mod slides;
+mod symbols;
 
 /// How many times each action is done.
 const TIMES: usize = 7;
@@ -82,18 +87,23 @@ fn main() -> Result<(), Box<dyn Error>> {
         return places::keep(Path::new(folder));
     }
     println!(
-        "{:<11}{:>6}{:>8}{:>8}  {:<11}{:>9}{:>9}{:>9}{:>7}",
-        "document", "pages", "first", "all", "action", "visible", "settled", "worst", "MB"
+        "{:<11}{:>6}{:>8}{:>8}  {:<11}{:>9}{:>9}{:>9}{:>9}{:>7}",
+        "document", "pages", "first", "all", "action", "visible", "settled", "cpu", "worst", "MB"
     );
     if let ["talk", slides] = words[..] {
         return slides::measure(slides.parse()?);
     }
+    if let [name, pages, links @ ("symbols" | "links")] = words[..] {
+        let folder = tempfile::tempdir()?;
+        symbols::write_to(&long(name, pages)?, folder.path(), links == "links")?;
+        return measure(name, long(name, pages)?, folder);
+    }
     if let [name, pages] = words[..] {
-        return measure(name, long(name, pages)?);
+        return measure_as_is(name, long(name, pages)?);
     }
     for pages in ["10", "100", "300"] {
         for (name, _) in Filling::ALL {
-            measure(name, long(name, pages)?)?;
+            measure_as_is(name, long(name, pages)?)?;
         }
     }
     slides::measure(200)
@@ -115,6 +125,18 @@ struct Took {
     visible: f64,
     /// Until everything is right.
     settled: f64,
+    /// What the processor worked until then.
+    cpu: f64,
+}
+
+/// How long the processor has worked for this program, in milliseconds, where the system says it (Linux);
+/// 0 elsewhere.
+fn cpu() -> f64 {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+    // The fields after the name, which is in brackets: the 12th is the time in the program, the 13th in the
+    // system for it, in hundredths of a second.
+    let fields = stat.rsplit(')').next().unwrap_or_default().split_whitespace();
+    fields.skip(11).take(2).filter_map(|field| field.parse::<f64>().ok()).sum::<f64>() * 10.0
 }
 
 /// Milliseconds since a moment.
@@ -126,7 +148,7 @@ impl Watched {
     /// Sends something and waits for the first pages, then until all is settled.
     fn time(&self, input: Input) -> Result<Took, Box<dyn Error>> {
         while self.events.try_recv().is_ok() {}
-        let start = Instant::now();
+        let (start, worked) = (Instant::now(), cpu());
         self.session.send(Request::Input(input));
         let visible = loop {
             let (at, event) = self.events.recv_timeout(PATIENCE)?;
@@ -140,7 +162,7 @@ impl Watched {
             }
         };
         self.session.settle().ok_or("the session is closed")?;
-        Ok(Took { visible, settled: since(start) })
+        Ok(Took { visible, settled: since(start), cpu: cpu() - worked })
     }
 
     /// Puts the caret somewhere.
@@ -200,8 +222,15 @@ fn open_in(folder: tempfile::TempDir, file: &str) -> Result<Opened, Box<dyn Erro
 }
 
 /// Measures one document.
-fn measure(name: &str, long: Long) -> Result<(), Box<dyn Error>> {
-    let Opened { watched, pages, first, all } = open(&long)?;
+fn measure_as_is(name: &str, long: Long) -> Result<(), Box<dyn Error>> {
+    let folder = tempfile::tempdir()?;
+    long.write_to(folder.path())?;
+    measure(name, long, folder)
+}
+
+/// Measures the document written in a folder.
+fn measure(name: &str, long: Long, folder: tempfile::TempDir) -> Result<(), Box<dyn Error>> {
+    let Opened { watched, pages, first, all } = open_in(folder, "")?;
     print(&format!("{name:<11}{pages:>6}{first:>8.0}{all:>8.0}"), &actions(&watched, long.filling)?);
     watched.session.close();
     Ok(())
@@ -212,9 +241,10 @@ fn print(head: &str, timed: &[Timed]) {
     let mut head = head.to_string();
     for (action, took) in timed {
         println!(
-            "{head}  {action:<11}{:>9.1}{:>9.1}{:>9.1}{:>7}",
+            "{head}  {action:<11}{:>9.1}{:>9.1}{:>9.1}{:>9.1}{:>7}",
             median(took.iter().map(|one| one.visible)),
             median(took.iter().map(|one| one.settled)),
+            median(took.iter().map(|one| one.cpu)),
             took.iter().map(|one| one.visible).fold(0.0, f64::max),
             memory()
         );
