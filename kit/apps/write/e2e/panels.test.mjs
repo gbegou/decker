@@ -68,6 +68,27 @@ test("what is typed right after F4 in a field of a panel is in the text, however
   await page.close();
 });
 
+test("two F4 pressed before the session answers the first each go back to the text from the properties", async () => {
+  const { page, file } = await rig.open(TEXT, {}, { prepare: (page) => lateMessages(page, '"type":"(Now|Shown|Delta)"', 400) });
+  await atEndOfMethod(page);
+  // F4 goes to the properties of the heading, and its label is typed there.
+  await page.keyboard.press("F4");
+  const label = page.getByRole("region", { name: "Properties" }).getByLabel("Label", { exact: true });
+  await label.waitFor();
+  for (const [name, word] of [["sec:one", " One"], ["sec:two", " Two"]]) {
+    await label.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(name);
+    await page.keyboard.press("F4");
+    // At once: the answer of the session is still on its way.
+    await page.keyboard.type(word);
+  }
+  await page.keyboard.press("Control+s");
+  const written = /## Method One Two \{#sec:two\}/;
+  await until(async () => written.test(await readFile(file, "utf8")), "both words in the heading and the second label");
+  await page.close();
+});
+
 test("the status bar offers the properties of a heading, and F4 goes to them and back", async () => {
   const { page } = await rig.open(TEXT);
   const panel = page.getByRole("region", { name: "Properties" });
