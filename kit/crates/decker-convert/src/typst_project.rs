@@ -12,7 +12,7 @@
 //!   decker.typ       decker's template: the functions main.typ calls
 //!   slides.typ       those of slides, for a presentation
 //!   notations.typ    the notations, when the document has some
-//!   fonts/           Fira Sans and Fira Math, for a presentation that uses them
+//!   fonts/           Fira Sans and Fira Math, when a page or an SVG picture uses them
 //!   references.bib   the bibliography, and every picture, at the paths the
 //!   figures/…        document names them by
 //! ```
@@ -91,7 +91,7 @@ fn write(
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     let (to, mut cleaner) = out;
     let Exported { source, without_notations, file_problems, borrowed, chapters, in_one_file, .. } = exported;
-    let source_names_slide_font = source.contains(&format!("\"{SLIDE_FONT}\""));
+    let source_names_font = source.contains(&format!("\"{SLIDE_FONT}\""));
     let mut written = vec![(MAIN_FILE.to_string(), source.into_bytes())];
     written.extend(chapters.into_iter().map(|(name, text)| (name, text.into_bytes())));
     written.extend(templates.iter().map(|(name, text)| ((*name).to_string(), text.as_bytes().to_vec())));
@@ -106,13 +106,17 @@ fn write(
     if let Some(template) = options.template.as_ref().filter(|template| !refused(&template.file)) {
         written.push((template.file.clone(), template.text.clone().into_bytes()));
     }
-    written.extend(files.used().into_iter().map(|(name, content)| {
+    let used = files.used();
+    // The letters of an SVG picture: decker names its font for those that ask for one without serifs.
+    let picture_names_font =
+        used.iter().any(|(name, content)| name.to_lowercase().ends_with(".svg") && has(content, SLIDE_FONT));
+    written.extend(used.into_iter().map(|(name, content)| {
         let content = cleaner.file(&name, content);
         (name, content)
     }));
-    // Typst alone has not the font of new presentations. A document uses it when its layout
-    // or a slide names it, and the source then holds its name.
-    if source_names_slide_font {
+    // Typst alone has not the font of new presentations. A document uses it when its layout, a slide or a picture
+    // names it.
+    if source_names_font || picture_names_font {
         let fonts = slide_font_files().map(|(name, content)| (format!("{FONTS_FOLDER}/{name}"), content.to_vec()));
         written.extend(fonts);
     }
@@ -131,6 +135,11 @@ fn write(
             .with_hint("The pages are the same where this font is installed.")
     }));
     Ok((written.into_iter().map(|(name, _)| name).collect(), said))
+}
+
+/// Whether a file holds these words.
+fn has(content: &[u8], words: &str) -> bool {
+    content.windows(words.len()).any(|here| here == words.as_bytes())
 }
 
 #[cfg(test)]
@@ -177,8 +186,9 @@ mod tests {
         let place = tempfile::tempdir().expect("a folder");
         let document = decker_doc::format::read("![A letter.](a.svg)\n", &BTreeSet::new()).expect("a document");
         let files = Files::none().with("a.svg", svg.as_bytes().to_vec());
-        export(&Engine::new(), &document, &files, &Options::default(), place.path()).expect("exported");
+        let done = export(&Engine::new(), &document, &files, &Options::default(), place.path()).expect("exported");
         let written = std::fs::read_to_string(place.path().join("a.svg")).expect("read");
+        assert!(done.0.iter().any(|name| name.starts_with("fonts/")), "Typst alone has not this font: {:?}", done.0);
         assert!(written.contains(r#"font-family="Arial, Fira Sans""#), "{written}");
     }
 

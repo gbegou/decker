@@ -79,6 +79,9 @@ decker prints Japanese, Arabic, emoji and other scripts it has no font for with 
 `main.typ` names that font, and the export tells you so. Install it on any other computer where you want the same
 pages.
 
+If the project has a `fonts` folder, tell Typst about it: `typst compile --font-path fonts main.typ`. Otherwise it
+prints some letters in another font, for example in your SVG pictures.
+
 You can [import](import.md) the project back into decker. The text, labels, figures and tables come back. The layout and
 the comments don't, nor does the record of who changed what, so you'll have to choose the layout again.
 
