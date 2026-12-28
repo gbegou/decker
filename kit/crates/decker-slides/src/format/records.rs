@@ -28,7 +28,9 @@ use crate::kinds::Play;
 use crate::reveal::{Reveal, RevealBy};
 use crate::shape::{Arrowheads, ShapeKind};
 use crate::slide::Effect;
+use crate::style::Dash;
 use crate::text::VerticalAlign;
+use crate::visibility::SlideNumbers;
 use crate::visibility::Visibility;
 
 /// Whether a value is the default of its type: what is not written.
@@ -88,9 +90,13 @@ pub(super) struct FileRecord {
     /// The standard its PDF meets: `a-2b`, `ua-1`…
     #[serde(skip_serializing_if = "is_default")]
     pub pdf_standard: String,
-    /// The slides its PDF is made of: `talk`, `everything`, `notes`; nothing for the handout.
+    /// The slides its PDF is made of: `talk`, `everything`, `notes`, `handout-4` (4 slides on a page of paper, or 2
+    /// or 6), `handout-4-lines` (with lines to write on); nothing for the handout, a page for each slide.
     #[serde(skip_serializing_if = "is_default")]
     pub pdf_slides: String,
+    /// How the slides are numbered: `each` when the handout counts its own; nothing for the numbers of the talk.
+    #[serde(skip_serializing_if = "is_default")]
+    pub slide_numbers: SlideNumbers,
     /// The metadata of its PDFs; what is left out is as the title block.
     #[serde(skip_serializing_if = "is_default")]
     pub file: FileMetadataEntry,
@@ -191,6 +197,15 @@ pub(super) struct PlaceholderRecord {
     /// Where its text sits.
     #[serde(skip_serializing_if = "is_default")]
     pub vertical: Option<VerticalAlign>,
+    /// The space above each paragraph, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_before: Option<f64>,
+    /// The space under each paragraph, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_after: Option<f64>,
+    /// How far its lines are from one another, 1 for the usual distance.
+    #[serde(skip_serializing_if = "is_default")]
+    pub line_spacing: Option<f64>,
     /// The sign before a point of the first level.
     #[serde(skip_serializing_if = "is_default")]
     pub mark: Option<String>,
@@ -366,12 +381,24 @@ pub(super) struct ParagraphRecord {
     /// Whether it is written from right to left.
     #[serde(skip_serializing_if = "is_default")]
     pub rtl: Option<bool>,
+    /// The space above it, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_before: Option<f64>,
+    /// The space under it, in points.
+    #[serde(skip_serializing_if = "is_default")]
+    pub space_after: Option<f64>,
+    /// How far its lines are from one another, 1 for the usual distance.
+    #[serde(skip_serializing_if = "is_default")]
+    pub line_spacing: Option<f64>,
     /// Its size.
     #[serde(skip_serializing_if = "is_default")]
     pub size: Option<f64>,
     /// Its font.
     #[serde(skip_serializing_if = "is_default")]
     pub font: Option<String>,
+    /// The click it comes at.
+    #[serde(skip_serializing_if = "is_default")]
+    pub click: Option<u32>,
 }
 
 /// A line around something, as written.
@@ -382,6 +409,9 @@ pub(super) struct StrokeRecord {
     pub color: String,
     /// Its width.
     pub width: f64,
+    /// Whether it is dashed or dotted; nothing for a line in one piece.
+    #[serde(skip_serializing_if = "is_default")]
+    pub dash: Dash,
 }
 
 /// A build step, as written.
@@ -517,7 +547,7 @@ pub(super) struct FillRecord {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ElementRecord {
     /// The kind: `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`,
-    /// `outline`, `group`.
+    /// `outline`, `references`, `credits`, `group`.
     #[serde(rename = "type")]
     pub kind: String,
     /// Its name.
@@ -551,6 +581,12 @@ pub(super) struct ElementRecord {
     /// Text box, shape: whether the text shrinks to fit.
     #[serde(skip_serializing_if = "is_default")]
     pub shrink: bool,
+    /// Text box, shape: whether a long line goes past the sides of the box instead of going on under itself.
+    #[serde(skip_serializing_if = "is_default")]
+    pub no_wrap: bool,
+    /// Text box: whether its words are bold only where they say so, when its placeholder makes them all bold.
+    #[serde(skip_serializing_if = "is_default")]
+    pub not_bold: bool,
     /// Text box, shape: the color inside.
     #[serde(skip_serializing_if = "is_default")]
     pub fill: Option<String>,

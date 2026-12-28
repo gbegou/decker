@@ -115,9 +115,20 @@ export class CanvasDrag {
     return this.drag !== null;
   }
 
+  /** Whether one of some frames is locked: it stays where it is (the session would refuse to move it), and those chosen with it. */
+  private isHeld(frames: ElementFrame[]): boolean {
+    return frames.some((frame) => this.view.source.element(frame.element)?.attrs.locked === true);
+  }
+
+  /** Whether what is selected cannot be dragged: it has no handles. */
+  get held(): boolean {
+    return this.isHeld(this.view.chosen);
+  }
+
   /** What a press at a point would take: a handle or the knob of what is selected. */
   grabbed(point: Point): Grab | null {
     const { chosen, scale } = this.view;
+    if (this.held) return null;
     const [reach, stem] = [REACH / scale, STEM / scale];
     if (chosen.length === 1) {
       const frame = chosen[0]!;
@@ -137,12 +148,13 @@ export class CanvasDrag {
     const grab = this.grabbed(point);
     if (grab?.kind === "rotate") return "grab";
     if (grab?.handle) return CURSORS[grab.handle];
-    return hitAt(this.view.source.frames, point) ? "move" : "default";
+    const hit = hitAt(this.view.source.frames, point);
+    return hit && !this.isHeld([hit]) ? "move" : "default";
   }
 
-  /** Starts a drag of some frames. Gives whether it did: a locked element stays where it is (the session would refuse to move it). */
+  /** Starts a drag of some frames. Gives whether it did: a locked element stays where it is. */
   begin(kind: Drag["kind"], event: PointerEvent, frames: ElementFrame[], handle: Handle | null): boolean {
-    if (frames.some((frame) => this.view.source.element(frame.element)?.attrs.locked === true)) return false;
+    if (this.isHeld(frames)) return false;
     const box = boundsOf(frames.map((frame) => frame.rect));
     const start = { x: event.clientX, y: event.clientY };
     this.drag = { kind, start, handle, frames, box, begun: false, angle: frames[0]?.rotation ?? 0 };

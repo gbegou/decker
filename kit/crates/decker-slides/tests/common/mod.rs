@@ -8,7 +8,7 @@
 
 use decker_doc::{Align, Crop, Merge, Picture, Table};
 use decker_slides::{
-    Arrowheads, CellFill, Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout,
+    Arrowheads, CellFill, Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout,
     LevelStyle, Mask, Outline, Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point,
     Presentation, Rect, References, Reveal, RevealBy, Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke,
     Style, TableBox, TextBody, TextBox, Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
@@ -67,9 +67,10 @@ pub fn rect() -> impl Strategy<Value = Rect> {
 
 /// A line, or none.
 fn stroke() -> impl Strategy<Value = Option<Stroke>> {
-    proptest::option::of((color(), length())).prop_map(|stroke| {
-        stroke
-            .map(|(color, width)| Stroke { color: color.unwrap_or(Color { red: 0, green: 0, blue: 0 }).into(), width })
+    let dash = prop_oneof![Just(Dash::Solid), Just(Dash::Dashed), Just(Dash::Dotted), Just(Dash::DashDotted)];
+    proptest::option::of((color(), length(), dash)).prop_map(|stroke| {
+        let black = Color { red: 0, green: 0, blue: 0 };
+        stroke.map(|(color, width, dash)| Stroke { color: color.unwrap_or(black).into(), width, dash })
     })
 }
 
@@ -89,15 +90,19 @@ pub fn body() -> impl Strategy<Value = TextBody> {
         proptest::option::of(letters()),
         numbers,
         start,
+        proptest::option::of(0u32..4),
     )
-        .prop_map(|(text, align, bullet, size, numbers, start)| {
+        .prop_map(|(text, align, bullet, size, numbers, start, click)| {
             let paragraph = Paragraph { text, align, bullet, size, ..Paragraph::default() };
-            Paragraph { numbers, start, ..paragraph }
+            // A spacing goes with a size, whatever it is.
+            let (space_before, line_spacing) = (size, size.map(|size| (size / 100.0).max(0.5)));
+            Paragraph { numbers, start, click, space_before, space_after: space_before, line_spacing, ..paragraph }
         });
     let vertical = prop_oneof![Just(VerticalAlign::Top), Just(VerticalAlign::Middle), Just(VerticalAlign::Bottom)];
     let vertical = proptest::option::of(vertical);
-    (proptest::collection::vec(paragraph, 0..3), vertical, any::<bool>())
-        .prop_map(|(paragraphs, align, shrink)| TextBody { paragraphs, align, shrink })
+    (proptest::collection::vec(paragraph, 0..3), vertical, any::<[bool; 3]>()).prop_map(
+        |(paragraphs, align, [shrink, no_wrap, not_bold])| TextBody { paragraphs, align, shrink, no_wrap, not_bold },
+    )
 }
 
 /// A table of up to three rows and columns.
@@ -274,7 +279,13 @@ fn theme(name: &'static str) -> impl Strategy<Value = Theme> {
     (color(), proptest::option::of(letters()), proptest::option::of(rect())).prop_map(
         move |(background, size, rect)| {
             let level = LevelStyle { size, color: background.map(Paint::Fixed), mark: Some("–".into()) };
-            let style = PlaceholderStyle { size, bold: Some(true), ..PlaceholderStyle::default() };
+            let style = PlaceholderStyle {
+                size,
+                bold: Some(true),
+                space_before: size,
+                space_after: size,
+                ..PlaceholderStyle::default()
+            };
             let style = PlaceholderStyle { mark: Some("▪".into()), levels: vec![level], ..style };
             let behind = |from| {
                 let middle = Paint::Fixed(from).seen_at(30);

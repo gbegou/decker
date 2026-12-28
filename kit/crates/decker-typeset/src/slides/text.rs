@@ -15,11 +15,11 @@
 
 use decker_doc::Align;
 use decker_layout::Pattern;
-use decker_slides::{ElementId, Part, PlaceholderStyle, TextBody, TextBox, VerticalAlign};
-use decker_text::Paint;
+use decker_slides::{ElementId, Paragraph, Part, PlaceholderStyle, TextBody, TextBox, VerticalAlign};
+use decker_text::{InlineKind, Paint};
 
 use super::elements::Shown;
-use super::page::{font_value, Scene};
+use super::page::Scene;
 use super::{maybe_color, stroke, Writer};
 use crate::source::{Call, Content, Value};
 
@@ -120,6 +120,7 @@ impl Writer<'_> {
         // The bullet of a placeholder nobody has written in yet is not printed: it keeps its room only.
         let blank = body.paragraphs.iter().all(|paragraph| paragraph.text.is_empty());
         let counts = body.counts();
+        let gaps = gaps(&body.paragraphs, &text_style.placeholder);
         for (index, paragraph) in body.paragraphs.iter().enumerate() {
             // A paragraph not reached yet keeps its room, unseen; its notes are not printed.
             let there = shown.has(index);
@@ -135,8 +136,13 @@ impl Writer<'_> {
             };
             content.append(text);
             let call = paragraph_call(scene, paragraph, counts.get(index).copied().flatten(), text_style, shown);
+            let call = self.in_own_font(call, paragraph.font.as_ref(), text_style.font.as_ref());
             self.texts.print_notes(printing);
-            let call = call.arg(content);
+            let gap = |call: Call, name, rank: Option<usize>| match rank.and_then(|rank| gaps.get(rank).copied()?) {
+                Some(gap) => call.named(name, Value::Pt(gap)),
+                None => call,
+            };
+            let call = gap(gap(call, "above", index.checked_sub(1)), "below", Some(index)).arg(content);
             paragraphs.push(Value::Call(if there && !(blank && paragraph.bullet.is_some()) {
                 call
             } else {
@@ -148,13 +154,22 @@ impl Writer<'_> {
             .arg(paragraphs)
             .named("vertical", vertical_value(vertical))
             .named("shrink", body.shrink)
-            .named("bold", text_style.bold);
+            .named("bold", text_style.bold && !body.not_bold);
+        if body.no_wrap {
+            // Which way the lines go past the box: where the first of them stands.
+            let first = body.paragraphs.first();
+            let place = first.and_then(|first| first.align).or(text_style.align).unwrap_or_default();
+            let place = if place == Align::Left && first.is_some_and(decker_slides::Paragraph::is_rtl) {
+                Align::Right
+            } else {
+                place
+            };
+            call = call.named("past", align_value(place));
+        }
         if let Some(size) = text_style.size {
             call = call.named("size", Value::Pt(size));
         }
-        if let Some(font) = &text_style.font {
-            call = call.named("font", font_value(font));
-        }
+        call = self.in_font(call, text_style.font.as_ref());
         if let Some(color) = shown.appearance.color.or(text_style.color) {
             call = call.named("color", super::color(color));
         }
@@ -162,11 +177,30 @@ impl Writer<'_> {
     }
 }
 
+/// The space between each paragraph of a box and the next, in points, besides that between two lines: `None` for the
+/// usual one, where neither says any.
+fn gaps(paragraphs: &[Paragraph], placeholder: &PlaceholderStyle) -> Vec<Option<f64>> {
+    let between = |pair: &[Paragraph]| {
+        let after = pair[0].space_after.or(placeholder.space_after);
+        let before = pair[1].space_before.or(placeholder.space_before);
+        after.or(before).map(|_| after.unwrap_or(0.0) + before.unwrap_or(0.0))
+    };
+    paragraphs.windows(2).map(between).collect()
+}
+
+/// Whether a paragraph is one formula set as a displayed one (`display(sum_i x_i)`, in a color or not).
+fn is_displayed(paragraph: &decker_slides::Paragraph) -> bool {
+    let [only] = paragraph.text.inlines() else { return false };
+    let InlineKind::Math(math) = &only.kind else { return false };
+    let source = math.source.trim_start();
+    source.starts_with("display(") || source.starts_with("text(") && source.contains("display(")
+}
+
 /// The call that prints a paragraph of a box, without its text: how it is aligned, its sign, its look. `count`
 /// is its number in its list.
 fn paragraph_call(
     scene: &Scene,
-    paragraph: &decker_slides::Paragraph,
+    paragraph: &Paragraph,
     count: Option<u32>,
     text_style: &TextStyle,
     shown: &Shown,
@@ -190,11 +224,14 @@ fn paragraph_call(
     if let Some(size) = paragraph.size.or(level.size) {
         call = call.named("size", Value::Pt(size));
     }
+    if is_displayed(paragraph) {
+        call = call.named("displayed", true);
+    }
     if rtl {
         call = call.named("rtl", true);
     }
-    if let Some(font) = &paragraph.font {
-        call = call.named("font", font_value(font));
+    if let Some(spacing) = paragraph.line_spacing.or(text_style.placeholder.line_spacing) {
+        call = call.named("lines", spacing);
     }
     call
 }

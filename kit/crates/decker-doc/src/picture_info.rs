@@ -11,11 +11,15 @@
 //!
 //! The design is told in `docs/dev/architecture/pictures.md`.
 
+use std::collections::BTreeSet;
+
 use decker_text::markdown::{self, Names};
 use decker_text::{CharStyle, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::block::BlockKind;
+use crate::document::Document;
 use crate::meta::Metadata;
 
 /// What is known of one picture, wherever it is used.
@@ -230,6 +234,36 @@ impl Metadata {
             (None, true) => {}
             (None, false) => self.pictures.push(info),
         }
+    }
+}
+
+impl Document {
+    /// Gives pictures other names, where they are shown and where something is known of them: the name each had and
+    /// the one it has.
+    pub fn rename_pictures(&mut self, names: &[(String, String)]) {
+        let new = |file: &mut String| {
+            if let Some((_, to)) = names.iter().find(|(from, _)| from == file) {
+                file.clone_from(to);
+            }
+        };
+        self.meta.pictures.iter_mut().for_each(|info| new(&mut info.file));
+        for kind in self.kinds_mut() {
+            if let BlockKind::Figure(figure) = kind {
+                figure.pictures.iter_mut().for_each(|picture| new(&mut picture.source));
+            }
+        }
+    }
+
+    /// The names of the pictures the document shows, or says something of.
+    pub fn picture_names(&self) -> BTreeSet<&str> {
+        let shown = self.blocks().iter().flat_map(|block| match &block.kind {
+            BlockKind::Figure(figure) => figure.pictures.as_slice(),
+            _ => &[],
+        });
+        shown
+            .map(|picture| picture.source.as_str())
+            .chain(self.meta.pictures.iter().map(|one| one.file.as_str()))
+            .collect()
     }
 }
 

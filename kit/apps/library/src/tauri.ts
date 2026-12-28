@@ -12,6 +12,7 @@ import { inPlace } from "$ui/backend/aside";
 import { exportFilter, fileFilter, withExtension } from "$ui/backend/files";
 import { Pushes } from "$ui/backend/pushes";
 import { showLibrary } from "$ui/library/open.svelte";
+import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
 import type { Push } from "$ui/wire/Push";
@@ -157,5 +158,9 @@ export class TauriBackend implements LibraryBackend {
 
   closeSelf(): void {
     void getCurrentWindow().close();
+  }
+
+  openExported(path: string, show: boolean): Promise<void> {
+    return openWritten((call) => this.call(call), path, show);
   }
 }

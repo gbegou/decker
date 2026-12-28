@@ -16,14 +16,16 @@
 //!
 //! Only the page of one slide is read: the slide shown.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::BlockId;
 use decker_slides::edit::Position;
-use decker_slides::{ElementId, Part, Point, SlideId};
+use decker_slides::{Element, ElementId, ElementKind, Part, Point, Size, Slide, SlideId, TextBody};
+
+use typst::layout::{Frame, FrameItem};
 
 use super::Typeset;
-use crate::geometry::{read_pages, Traces};
+use crate::geometry::{read_pages, Traces, ELEMENT_LABEL};
 use crate::{Caret, Geometry, Spot, TextGeometry};
 
 /// Where the letters of the elements of one slide are.
@@ -109,6 +111,74 @@ impl ElementGeometry {
     /// near as can be to `x`; `None` from the first line up, or from the last down.
     pub fn vertical(&self, at: &Position, down: bool, x: f64) -> Option<Position> {
         self.outer(&self.geometry.vertical(&self.inner(&at.part, at.offset)?, down, x)?)
+    }
+}
+
+/// How large the words of the text boxes and the shapes of a slide are on its page, all their lines together.
+pub fn sizes_of_words(typeset: &Typeset, slide: &Slide) -> Vec<(ElementId, Size)> {
+    let found = geometry(typeset, slide.id);
+    let sized = |element: &Element| {
+        let (body, _) = body_of(element)?;
+        let letters = found.element(element.id)?;
+        let lines = body
+            .paragraphs
+            .iter()
+            .enumerate()
+            .flat_map(|(rank, paragraph)| letters.stretch(&Part::Paragraph(rank), 0, paragraph.text.len()));
+        let all = lines.reduce(|all, line| Spot {
+            left: all.left.min(line.left),
+            top: all.top.min(line.top),
+            right: all.right.max(line.right),
+            bottom: all.bottom.max(line.bottom),
+            ..all
+        })?;
+        Some((element.id, Size { width: all.right - all.left, height: all.bottom - all.top }))
+    };
+    slide.elements.iter().filter_map(sized).collect()
+}
+
+/// How much smaller the texts are that did not fit in a box that shrinks its text: 0.7 for one at 70 % of its size.
+/// Those that fit are not there.
+pub fn scales(typeset: &Typeset) -> BTreeMap<ElementId, f64> {
+    /// Looks in a frame; `element` is the box it is in, until its scale is found.
+    fn look(frame: &Frame, element: Option<ElementId>, found: &mut BTreeMap<ElementId, f64>) {
+        for (_, item) in frame.items() {
+            let FrameItem::Group(group) = item else { continue };
+            let label = group.label.map(|label| label.resolve());
+            let number = label.and_then(|label| label.as_str().strip_prefix(ELEMENT_LABEL)?.parse().ok());
+            let element = number.map(ElementId).or(element);
+            let scale = group.transform.sx.get();
+            match element {
+                Some(id)
+                    if group.transform.sx == group.transform.sy && group.transform.kx.is_zero() && scale < 0.999 =>
+                {
+                    found.entry(id).or_insert(scale);
+                }
+                _ => look(&group.frame, element, found),
+            }
+        }
+    }
+    let mut found = BTreeMap::new();
+    typeset.compiled.document.pages.iter().for_each(|page| look(&page.frame, None, &mut found));
+    found
+}
+
+/// Whether words of a size go past the box of their element: higher than it, or wider when they do not wrap and its
+/// edges are seen. A box that shrinks its text holds it.
+pub fn goes_past(element: &Element, words: Size) -> bool {
+    /// By how much words may go past a box without a word, in points: the room above the letters of a line.
+    const LITTLE: f64 = 4.0;
+    let Some((body, framed)) = body_of(element).filter(|(body, _)| !body.shrink) else { return false };
+    let rect = element.attrs.rect;
+    words.height > rect.height + LITTLE || body.no_wrap && framed && words.width > rect.width + LITTLE
+}
+
+/// The text of a text box or of a shape, and whether its edges are seen.
+fn body_of(element: &Element) -> Option<(&TextBody, bool)> {
+    match &element.kind {
+        ElementKind::Text(text_box) => Some((&text_box.body, text_box.fill.is_some() || text_box.stroke.is_some())),
+        ElementKind::Shape(shape) => Some((&shape.body, shape.fill.is_some() || shape.stroke.is_some())),
+        _ => None,
     }
 }
 

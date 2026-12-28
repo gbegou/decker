@@ -28,6 +28,8 @@
     frames: ElementFrame[];
     /** The frames of the elements selected. */
     chosen: ElementFrame[];
+    /** Whether something selected is locked: it stays where it is, so there is no handle to drag. */
+    held?: boolean;
     /** The outlines of what is being dragged, where it would go. */
     ghosts: Rotated[];
     /** The lines a drag snapped to. */
@@ -52,7 +54,7 @@
     /** The placeholders of the layout being edited, outlined with their names. */
     places?: { name: string; rect: Rect }[];
   }
-  let { size, scale, frames, chosen, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], finds = [], grid = null, places = [] }: Props = $props();
+  let { size, scale, frames, chosen, held = false, ghosts, guides, handle, stem, edited, text, blinking, band = null, squiggles = [], finds = [], grid = null, places = [] }: Props = $props();
 
   /** The frame the handles are on: that of the one element chosen, or the box around several. */
   const handled = $derived.by((): Rotated | null => {
@@ -104,7 +106,7 @@
   {#if handled && ghosts.length === 0}
     <g transform={rotate(handled)}>
       <rect class="selection" x={handled.rect.x} y={handled.rect.y} width={handled.rect.width} height={handled.rect.height} />
-      {#each HANDLES as name}
+      {#each held ? [] : HANDLES as name}
         {@const at = handlePoint(handled.rect, name)}
         <rect
           class="handle"
@@ -116,7 +118,13 @@
         />
       {/each}
     </g>
-    {#if chosen.length === 1}
+    {#if held}
+      <!-- A padlock at the corner, for who wonders why it does not move. -->
+      <g class="padlock" data-padlock transform="{rotate(handled)} translate({handled.rect.x + handled.rect.width} {handled.rect.y}) scale({points(1)})">
+        <circle r="10" />
+        <path d="M-4 -1h8v5.5h-8z M-2.5 -1v-2a2.5 2.5 0 0 1 5 0v2" />
+      </g>
+    {:else if chosen.length === 1}
       {@const knob = rotateKnob(handled, points(stem))}
       {@const top = rotateKnob(handled, 0)}
       <line class="stem" x1={top.x} y1={top.y} x2={knob.x} y2={knob.y} />
@@ -200,6 +208,15 @@
     stroke: var(--paper-accent);
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
+  }
+  .padlock {
+    fill: var(--paper);
+    stroke: var(--paper-accent);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .padlock path {
+    fill: none;
   }
   .stem {
     stroke: var(--paper-accent);

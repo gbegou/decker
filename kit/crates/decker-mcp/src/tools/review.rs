@@ -124,6 +124,11 @@ fn in_document(document: &Document, all: bool) -> Vec<String> {
         let (fields, by) = (all_in_words(&proposal.changes), signed(&proposal.author));
         format!("Waits: the layout to be changed ({fields}), by {by}: \"{}\"{late}", proposal.label)
     }));
+    lines.extend(review.differences.iter().map(|shown| {
+        let one = &shown.difference;
+        let theirs = one.theirs.as_deref().map_or("deleted", str::trim);
+        format!("Waits for a choice of the person: {} changed otherwise by {}: {theirs}", one.name, signed(&one.author))
+    }));
     lines.extend(review.changes.iter().map(|change| {
         let block = match &change.scope {
             Scope::Span(span) => span.block.0,

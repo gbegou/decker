@@ -34,7 +34,7 @@ export function menusOf(macros: Macros): Menu[] {
         "insertFreehand", "insertPath", "|",
         "insertTypstFigure", "insertChart", "insertPlot", "insertCodeListing", "|",
         "insertOutline", "insertReferences", "insertCredits", "|",
-        "insertSlideNumber", "insertDateField", "insertFooterField",
+        "insertSlideNumber", "insertDateField", "insertFooterField", "shareRepeated",
       ],
     },
     {

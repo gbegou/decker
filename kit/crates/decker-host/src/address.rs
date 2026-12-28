@@ -100,6 +100,49 @@ pub(crate) fn open_file(file: &std::path::Path) -> Result<(), String> {
     open_folder(file)
 }
 
+/// Answers `OpenExported`: opens what an export wrote, or shows it in its folder.
+pub(crate) fn exported_call(path: &str, show: bool) -> crate::messages::Reply {
+    let open = if show { show_file } else { open_exported };
+    open(std::path::Path::new(path)).map_or_else(crate::messages::Reply::Failed, |()| crate::messages::Reply::Done)
+}
+
+/// Opens what an export wrote: a document, as [`open_file`] does, or the folder of a project.
+///
+/// # Errors
+///
+/// A sentence for the person when it is not there anymore, is no document, or the opener cannot be started.
+fn open_exported(path: &std::path::Path) -> Result<(), String> {
+    match exported(path) {
+        Exported::Missing => Err(format!("Could not find {}. It was moved or deleted.", path.display())),
+        Exported::File => open_file(path),
+        Exported::Folder => open_folder(path),
+        Exported::Bundle => show_file(path),
+    }
+}
+
+/// What an export wrote, for whoever opens it.
+#[derive(Debug, PartialEq, Eq)]
+enum Exported {
+    /// It is not there anymore.
+    Missing,
+    /// A file.
+    File,
+    /// A folder.
+    Folder,
+    /// A folder whose name has an ending: macOS may take it for a program, and run it.
+    Bundle,
+}
+
+/// What is at a path.
+fn exported(path: &std::path::Path) -> Exported {
+    match (path.is_dir(), path.exists()) {
+        (true, _) if path.extension().is_some() => Exported::Bundle,
+        (true, _) => Exported::Folder,
+        (_, true) => Exported::File,
+        _ => Exported::Missing,
+    }
+}
+
 /// Shows a file in its folder, in the file manager of the computer. The file is chosen there, except on
 /// Linux, where only the folder opens: its file managers agree on no way to say it.
 ///
@@ -162,6 +205,22 @@ mod tests {
         for refused in ["file:///etc/passwd", "mailto:ana@a.org", "a.org", "javascript:alert(1)", "\\\\server\\x"] {
             assert!(page_to_open(refused).is_err(), "{refused}");
         }
+    }
+
+    #[test]
+    fn what_was_exported_is_opened_when_it_is_a_document_or_a_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        let project = folder.path().join("paper-latex");
+        let bundle = folder.path().join("paper.app");
+        let script = folder.path().join("run.sh");
+        std::fs::create_dir(&project).unwrap();
+        std::fs::create_dir(&bundle).unwrap();
+        std::fs::write(&script, "").unwrap();
+        assert_eq!(exported(&project), Exported::Folder);
+        assert_eq!(exported(&bundle), Exported::Bundle, "shown, never run");
+        assert_eq!(exported(&script), Exported::File);
+        assert!(open_exported(&script).unwrap_err().contains("Show in folder"));
+        assert!(open_exported(&folder.path().join("gone.pdf")).unwrap_err().contains("moved or deleted"));
     }
 
     #[test]

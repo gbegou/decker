@@ -134,10 +134,17 @@ impl Reader<'_> {
         if look.is_dark() {
             slide.elements.iter_mut().for_each(super::pictures::plate_said);
         }
+        self.found_again(&slide.elements);
         slide.notes = notes_part.map(|notes| self.notes(&sheet, &notes)).unwrap_or_default();
         let index = self.presentation.slides().len();
         // Inserting a new slide at the end cannot fail.
         let _ = self.presentation.apply(Operation::InsertSlide { index, slide });
+    }
+
+    /// Remembers which elements of a slide the texts that shrink became.
+    fn found_again(&mut self, elements: &[Element]) {
+        let read = std::mem::take(&mut self.reached);
+        self.fitted.extend(super::fitted::found(elements, read));
     }
 
     /// The speaker notes of a slide: the text of the body placeholder of its notes part.

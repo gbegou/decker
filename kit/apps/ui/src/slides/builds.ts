@@ -12,7 +12,7 @@ import type { Step } from "../wire/Step";
 import type { Words } from "../words/en";
 import type { RevealBy } from "../wire/RevealBy";
 import { labelOf } from "./arrange";
-import { revealParts } from "./timeline";
+import { revealClicks } from "./timeline";
 
 /** A step at a click that changes what is given, over 0.4 s with the step before. */
 export function stepAt(at: number, changes: Partial<Step["changes"]>): Step {
@@ -81,8 +81,8 @@ function partEntries(element: Element): (Entry & { click: number })[] {
   const reveal = element.attrs.reveal;
   if (!reveal) return [];
   const what = `reveal.${reveal.by.type}Part` as const;
-  return Array.from({ length: revealParts(element) }, (_, part) => ({
-    element: element.id, label: labelOf(element), index: null, what, part: part + 1, after: false, click: reveal.from + part,
+  return revealClicks(element).map((click, part) => ({
+    element: element.id, label: labelOf(element), index: null, what, part: part + 1, after: false, click,
   })).filter((entry) => entry.click > 0);
 }
 

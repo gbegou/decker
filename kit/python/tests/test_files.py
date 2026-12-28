@@ -47,19 +47,18 @@ def test_a_file_changed_by_someone_else_is_not_overwritten_unless_asked(tmp_path
         assert again.title == "Ours"
 
 
-def test_the_same_file_opened_twice_is_refused(tmp_path: Path, program: str):
-    file = tmp_path / "once.dkw"
-    with decker.create(file, title="Once"):
+@pytest.mark.parametrize("name", ["once.dkw", "once"])
+def test_a_file_or_a_folder_the_script_opens_again_is_the_same_document(tmp_path: Path, program: str, name: str):
+    place = tmp_path / name
+    with decker.create(place, title="Once") as document:
+        with decker.open(place if place.is_file() else place / "document.md") as again:
+            assert again is document
+        # Closed as many times as it was opened: not before.
+        document.save()
+        # The program itself has it open once: whoever asks for it otherwise is refused.
         with pytest.raises(decker.Refused, match="already open"):
-            decker.open(file)
-
-
-def test_a_folder_opened_twice_is_refused_as_a_file_is(tmp_path: Path, program: str):
-    folder = tmp_path / "once"
-    with decker.create(folder, title="Once"):
-        with pytest.raises(decker.Refused, match="already open"):
-            decker.open(folder / "document.md")
-    decker.open(folder).close()
+            document._host.call({"type": "Open", "value": {"path": str(place), "author": "Test"}})
+    decker.open(place).close()
 
 
 def test_a_presentation_file_and_a_folder_are_opened_the_same_way(tmp_path: Path, program: str):

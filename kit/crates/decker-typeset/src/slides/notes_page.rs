@@ -18,7 +18,7 @@ impl Writer<'_> {
             .named("width", Value::Pt(size.width))
             .named("height", Value::Pt(size.height))
             .named("section", Value::string(&variables.section))
-            .named("number", Value::string(&variables.slide.to_string()));
+            .named("number", Value::string(&variables.slide));
         if !slide.notes.is_empty() {
             call = call.named("notes", self.notes(slide));
         }

@@ -241,9 +241,12 @@ impl Element {
         if !self.attrs.name.is_empty() {
             return self.attrs.name.clone();
         }
+        let first = |body: &crate::text::TextBody| {
+            body.paragraphs.first().map_or_else(String::new, |paragraph| paragraph.text.to_words())
+        };
         let start = match &self.kind {
-            ElementKind::Text(text_box) => text_box.body.to_plain(),
-            ElementKind::Shape(shape) => shape.body.to_plain(),
+            ElementKind::Text(text_box) => first(&text_box.body),
+            ElementKind::Shape(shape) => first(&shape.body),
             ElementKind::Formula(formula) => formula.source.clone(),
             _ => String::new(),
         };

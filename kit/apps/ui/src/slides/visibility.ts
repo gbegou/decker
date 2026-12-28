@@ -5,6 +5,7 @@
 
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
+import type { SlideNumbers } from "../wire/SlideNumbers";
 import type { Visibility } from "../wire/Visibility";
 import type { Words } from "../words/en";
 
@@ -28,33 +29,35 @@ export const VISIBILITIES: { value: Visibility; words: keyof Words }[] = [
 ];
 
 /** The numbers of one slide: in the talk and in the handout; `null` where it is not shown. */
-export interface SlideNumbers {
-  /** Its number among the slides of the talk. */
-  talk: number | null;
-  /** Its number among the slides of the handout. */
-  handout: number | null;
+export interface NumbersOfSlide {
+  /** Its number in the talk. */
+  talk: string | null;
+  /** Its number in the handout: that of the talk, or one between two of them ("12.1"), or its own. */
+  handout: string | null;
 }
 
 /**
- * The numbers of each slide in the talk and in the handout. The sorter shows the talk's
- * number beside a thumbnail, and the handout's inside the mark of a slide that is only
- * in the handout, so two slides never show the same number side by side.
+ * The numbers of each slide in the talk and in the handout, as Rust counts them
+ * (`decker_slides::slide_label`). The sorter shows the talk's number beside a thumbnail, and
+ * the handout's inside the mark of a slide that is only in the handout, so two slides never
+ * show the same number side by side.
  */
-export function slideNumbers(
-  slides: readonly Slide[],
-): Map<SlideId, SlideNumbers> {
-  const numbers = new Map<SlideId, SlideNumbers>();
+export function slideNumbers(slides: readonly Slide[], way: SlideNumbers): Map<SlideId, NumbersOfSlide> {
+  const numbers = new Map<SlideId, NumbersOfSlide>();
+  const own = way === "each" || !slides.some((slide) => isIn(slide.attrs.visibility, "Talk"));
   let talk = 0;
   let handout = 0;
+  let between = 0;
   for (const slide of slides) {
     const inTalk = isIn(slide.attrs.visibility, "Talk");
     const inHandout = isIn(slide.attrs.visibility, "Handout");
-    if (inTalk) talk += 1;
+    if (inTalk) {
+      talk += 1;
+      between = 0;
+    } else if (inHandout) between += 1;
     if (inHandout) handout += 1;
-    numbers.set(slide.id, {
-      talk: inTalk ? talk : null,
-      handout: inHandout ? handout : null,
-    });
+    const onPaper = own ? `${handout}` : inTalk ? `${talk}` : `${talk}.${between}`;
+    numbers.set(slide.id, { talk: inTalk ? `${talk}` : null, handout: inHandout ? onPaper : null });
   }
   return numbers;
 }
@@ -62,18 +65,17 @@ export function slideNumbers(
 /** The words of the status bar for the slide shown, before they are filled: a name and its holes. */
 export interface ShownWords {
   words: keyof Words;
-  values: Record<string, number>;
+  values: Record<string, number | string>;
 }
 
 /**
  * What the status bar says of the slide shown, the editor's rule: its number in the talk
- * and how many slides the talk has, with its number in the handout beside when that differs
- * ("Slide 7 (handout 9) of 12": slides of the talk only come before it); a slide of the
- * handout only by its handout number; a draft by no number. With every slide in both, the
- * number is the slide's rank, as before visibilities. `null` for a slide not in the list.
+ * and how many slides the talk has, with its number in the handout beside when that is another
+ * one ("Slide 7 (handout 9) of 12", when each counts its own); a slide of the handout only by
+ * its handout number; a draft by no number. `null` for a slide not in the list.
  */
-export function shownNumber(slides: readonly Slide[], id: SlideId): ShownWords | null {
-  const numbers = slideNumbers(slides).get(id);
+export function shownNumber(slides: readonly Slide[], way: SlideNumbers, id: SlideId): ShownWords | null {
+  const numbers = slideNumbers(slides, way).get(id);
   if (!numbers) return null;
   const count = (output: Output) => slides.filter((slide) => isIn(slide.attrs.visibility, output)).length;
   const { talk, handout } = numbers;
@@ -81,6 +83,8 @@ export function shownNumber(slides: readonly Slide[], id: SlideId): ShownWords |
     return { words: "slideStatus.shownBoth", values: { number: talk, handout, count: count("Talk") } };
   }
   if (talk !== null) return { words: "slideStatus.shown", values: { number: talk, count: count("Talk") } };
+  // "12.1 of 50" would say that it is one of the 50.
+  if (handout?.includes(".")) return { words: "slideStatus.shownBetween", values: { number: handout } };
   if (handout !== null) return { words: "slideStatus.shownHandout", values: { number: handout, count: count("Handout") } };
   return { words: "slideStatus.shownDraft", values: {} };
 }

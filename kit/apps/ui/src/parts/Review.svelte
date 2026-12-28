@@ -2,8 +2,8 @@
   The tracked changes and the comments of the document, in a list beside the pages.
 
   A click on one goes to its place. A change is accepted or rejected, one proposed for the
-  layout too, with a page as it would be; a comment is answered, marked as dealt with, or deleted. The list itself is worked out on the
-  Rust side (decker-doc, review.rs) and handed over by the window.
+  layout too, with a page as it would be; a choice between ours and theirs is made (Differences.svelte); a comment is
+  answered, marked as dealt with, or deleted. The list itself is worked out on the Rust side (decker-doc, review.rs) and handed over by the window.
 -->
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
@@ -21,6 +21,7 @@
   import type { Span } from "../wire/Span";
   import type { TrackedChange } from "../wire/TrackedChange";
   import { say } from "../words/words";
+  import Differences from "./Differences.svelte";
   import ProposedFields from "./ProposedFields.svelte";
 
   interface Props {
@@ -204,6 +205,8 @@
     </article>
   {/each}
 
+  <Differences {document} differences={review?.differences ?? []} />
+
   {#each review?.layouts ?? [] as { proposal, stale } (proposal.id)}
     {@const preview = previews[proposal.id]}
     <article class="card change" aria-label={say("review.pagesChanged")} data-layout-proposal={proposal.id}>
@@ -237,7 +240,7 @@
     </article>
   {/each}
 
-  {#if !commenting && !review?.comments.length && !review?.changes.length && !review?.layouts.length}
+  {#if !commenting && !review?.comments.length && !review?.changes.length && !review?.layouts.length && !review?.differences.length}
     <p class="empty">{say("review.empty")}</p>
   {/if}
 </section>

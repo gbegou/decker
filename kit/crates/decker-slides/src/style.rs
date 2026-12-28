@@ -12,6 +12,31 @@ pub struct Stroke {
     pub color: Paint,
     /// Its width, in points.
     pub width: f64,
+    /// Whether it is broken into dashes or dots.
+    #[serde(default)]
+    pub dash: Dash,
+}
+
+impl Stroke {
+    /// A line in one piece.
+    pub fn new(color: impl Into<Paint>, width: f64) -> Stroke {
+        Stroke { color: color.into(), width, dash: Dash::Solid }
+    }
+}
+
+/// How a line is broken. The dashes and the dots are as long as the line is wide says, as in PowerPoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Dash {
+    /// In one piece.
+    #[default]
+    Solid,
+    /// Dashes: `- - -`.
+    Dashed,
+    /// Round dots: `. . .`.
+    Dotted,
+    /// A dash, a dot: `- . -`.
+    DashDotted,
 }
 
 /// The fonts and colors of text that sets none of its own, and the colors offered to

@@ -331,8 +331,9 @@ impl Writer<'_> {
     /// revealed step by step, or its markup speaks of `step`, the variable is defined
     /// before it: how many of its steps have come (all of them on a page that plays no
     /// build). A preamble that defines a `step` of its own keeps it. So it is with `theme`, the
-    /// colors of the theme by their roles: `theme.accent` follows it, as in a shape.
-    pub(super) fn typst(&self, scene: &Scene, typst: &TypstBox, shown: &Shown) -> Content {
+    /// colors of the theme by their roles: `theme.accent` follows it, as in a shape; and with
+    /// `frame`, the size of the box: `frame.width`, `frame.height`.
+    pub(super) fn typst(&self, scene: &Scene, typst: &TypstBox, shown: &Shown, size: Size) -> Content {
         let mut markup = Content::new();
         let speaks = typst.source.contains("step") && !self.presentation.settings.preamble.contains("let step");
         if shown.revealed_by.is_some() || speaks {
@@ -347,6 +348,10 @@ impl Writer<'_> {
                 .iter()
                 .map(|role| format!("{}: rgb(\"{}\"), ", role.name(), scene.colors.role(*role).to_hex()));
             markup.pieces.push(Piece::Markup(format!("#let theme = ({})\n", roles.collect::<String>().trim_end())));
+        }
+        if typst.source.contains("frame.") && !self.presentation.settings.preamble.contains("let frame") {
+            let frame = format!("#let frame = (width: {}pt, height: {}pt)\n", size.width, size.height);
+            markup.pieces.push(Piece::Markup(frame));
         }
         markup.pieces.push(Piece::Own(typst.source.clone()));
         // Its words are in the font and color of the slide's text, until it says otherwise: black

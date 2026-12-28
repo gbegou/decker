@@ -15,6 +15,7 @@ use decker_doc::{BlockId, Document};
 use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
 use crate::parts::{can_be_cut, Apart, Cutting, Early};
+use crate::said::{said_in, typed_in};
 use crate::source::Placed;
 use crate::write::{write, ByParts, Held, Options, Written, DEFINITIONS_FILE};
 
@@ -168,7 +169,7 @@ pub fn typeset_showing(
             continue;
         }
         let known = options.failed.len() + options.refused.len();
-        set_aside(&errors, &written, &mut options);
+        set_aside(&errors, document, &written, &mut options);
         let stuck = options.failed.len() + options.refused.len() == known || round >= ROUNDS;
         if stuck && parted {
             // It may be that only a part of the document is wrong without the rest.
@@ -369,7 +370,7 @@ fn pictures<'a>(document: &'a Document, written: &'a Written) -> impl Iterator<I
 
 /// Notes in the options what Typst refused, each at its place: a formula alone, else the
 /// block around it.
-pub(crate) fn set_aside(errors: &CompileError, written: &Written, options: &mut Options) {
+pub(crate) fn set_aside(errors: &CompileError, document: &Document, written: &Written, options: &mut Options) {
     // A block that refers to a block Typst refused fails too, only because the
     // label is not on the page: it is set aside only when nothing else is wrong.
     // Once the refused block is set aside, its references are written as missing.
@@ -380,10 +381,12 @@ pub(crate) fn set_aside(errors: &CompileError, written: &Written, options: &mut 
     for error in errors.0.iter().filter(|error| causes == 0 || !is_missing_label(&error.message)) {
         let Some(at) = error.source.as_ref().map(|range| range.start) else { continue };
         if let Some(formula) = formula_at(&written.source, &written.placed, at) {
-            options.refused.entry(formula).or_insert_with(|| error.message.clone());
+            let message = said_in(error, &written.source, &formula);
+            options.refused.entry(formula).or_insert(message);
         } else if let Some(block) = block_at(written, at) {
             // `entry(…).or_insert_with(…)` keeps the first thing said of a block.
-            options.failed.entry(block).or_insert_with(|| error.message.clone());
+            let said = || said_in(error, &written.source, typed_in(document, block));
+            options.failed.entry(block).or_insert_with(said);
         }
     }
 }
@@ -418,7 +421,7 @@ pub(crate) fn formula_at(source: &str, placed: &[Placed], at: usize) -> Option<S
     // The innermost: a formula of a note is inside the atom of the note.
     let atom = holding.min_by_key(|one| one.source.len())?;
     let formula = source.get(atom.source.clone())?.strip_prefix('$')?.strip_suffix('$')?;
-    Some(formula.trim().to_string())
+    Some(crate::write::formula_as_typed(formula.trim()))
 }
 
 /// The block whose source holds a place of the source: the innermost one, when a block

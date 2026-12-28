@@ -112,11 +112,11 @@ impl Importer<'_> {
     fn math(&mut self, node: Node<'_, '_>, line: &mut Line) {
         match node.tag_name().name() {
             "oMathPara" => {
-                let source = from_omml::formula(node);
+                let source = from_omml::colored(node, &math_color, None);
                 line.display.push(self.checked(source));
             }
             "oMath" => {
-                let source = from_omml::formula(node);
+                let source = from_omml::colored(node, &math_color, None);
                 let source = self.checked(source);
                 self.emit(line, InlineKind::Math(decker_text::Math { source }));
             }
@@ -462,4 +462,9 @@ fn settle_languages(inlines: &mut [Inline]) {
         }
         start = end;
     }
+}
+
+/// The color that a run of a formula has of its own.
+fn math_color(run: Node<'_, '_>) -> Option<Color> {
+    Color::from_hex(&format!("#{}", value(child(run, "rPr"), "color")?))
 }

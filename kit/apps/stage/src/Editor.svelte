@@ -8,7 +8,7 @@
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
   import { loadFonts } from "$ui/document/fonts.svelte";
-  import { enterPane, leavesPane, movePane, nobodyHasKeyboard, WayBack } from "$ui/commands/panes";
+  import { enterPane, leavesPane, movePane, nobodyHasKeyboard, typedNowhere, WayBack } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import { Assistants } from "$ui/assistants/assistants.svelte";
   import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
@@ -148,10 +148,9 @@
     importFile: () => onimport(),
     settings: () => onsettings(),
     movePane: (forward) => movePane(forward, () => canvas?.focus()),
-    propertiesKey: new WayBack("inspector"),
+    propertiesKey: new WayBack("inspector", () => canvas?.focus()),
     toggleProperties: () => {
-      if (view.propertiesKey.wentThere()) return;
-      if (window.document.activeElement?.closest("[data-pane=inspector]")) return canvas?.focus();
+      if (view.propertiesKey.isSettled()) return;
       view.inspector = true;
       void tick().then(() => enterPane("inspector"));
     },
@@ -220,7 +219,7 @@
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     work.dismiss(event);
     if (commands.press(event, onMac(), inField)) event.preventDefault();
-    else if (nobodyHasKeyboard()) canvas?.strayKey(event);
+    else if (typedNowhere(event)) canvas?.strayKey(event);
     else if (leavesPane(event)) canvas?.focus();
   }
 
@@ -274,12 +273,12 @@
   onDestroy(onPresented(backend, presentation));
 
   /** The end of the name proposed for the PDF of each choice of slides. */
-  const PDF_NAMES: Record<SlidesPdf, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
+  const PDF_NAMES: Record<Extract<SlidesPdf, string>, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
 
   /** Asks where, keeps the choices in the presentation, and writes the PDF. */
   function exportPdf(choices: PdfChoices, slides: SlidesPdf, keep: () => void): void {
     closePdf();
-    void work.exportWith(`${presentation.name}${PDF_NAMES[slides]}.pdf`, async (path) => {
+    void work.exportWith(`${presentation.name}${typeof slides === "string" ? PDF_NAMES[slides] : "-handout"}.pdf`, async (path) => {
       keep();
       await presentation.exportPdf(path, slides, choices);
       return [];
@@ -355,7 +354,7 @@
     const slides = say(talk === count ? "slideStatus.slides" : "slideStatus.slidesTalk", { count, talk });
     const all = [{ name: "slides", text: slides }];
     // The talk's number, and the handout's when it differs (see `shownNumber`).
-    const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.slide);
+    const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.model?.settings.slide_numbers ?? "talk", presentation.slide);
     if (shown) all.push({ name: "shown", text: say(shown.words, shown.values) });
     // A talk just imported takes seconds before its first page: a white slide alone would look like a failure.
     if (presentation.slide !== null && !presentation.page) all.push({ name: "laying", text: say("status.laying") });

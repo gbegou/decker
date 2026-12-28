@@ -146,10 +146,18 @@ fn line(stroke: &mut Option<Stroke>, see: &mut dyn FnMut(&mut Paint)) {
     stroke.iter_mut().for_each(|stroke| see(&mut stroke.color));
 }
 
-/// Calls `see` for every paint of a text, its notes included.
+/// Calls `see` for every paint of a formula.
+fn of_formula(source: &mut String, see: &mut dyn FnMut(&mut Paint)) {
+    if let Some(painted) = crate::formula_colors::each_paint(source, see) {
+        *source = painted;
+    }
+}
+
+/// Calls `see` for every paint of a text, its formulas and its notes included.
 fn of_text(text: &mut Text, see: &mut dyn FnMut(&mut Paint)) {
     let painted = |inline: &Inline| match &inline.kind {
         InlineKind::Run(run) => run.style.color.is_some() || run.style.highlight.is_some(),
+        InlineKind::Math(math) => math.source.contains("theme."),
         kind => matches!(kind, InlineKind::Note(_)),
     };
     if !text.inlines().iter().any(painted) {
@@ -162,6 +170,7 @@ fn of_text(text: &mut Text, see: &mut dyn FnMut(&mut Paint)) {
                 maybe(&mut run.style.color, see);
                 maybe(&mut run.style.highlight, see);
             }
+            InlineKind::Math(math) => of_formula(&mut math.source, see),
             InlineKind::Note(note) => of_text(&mut note.content, see),
             _ => {}
         }
@@ -200,7 +209,10 @@ impl Element {
                 of_text(&mut table.table.caption, see);
             }
             ElementKind::Picture(picture) => of_text(&mut picture.picture.caption, see),
-            ElementKind::Formula(formula) => maybe(&mut formula.color, see),
+            ElementKind::Formula(formula) => {
+                maybe(&mut formula.color, see);
+                of_formula(&mut formula.source, see);
+            }
             ElementKind::Outline(outline) => {
                 maybe(&mut outline.color, see);
                 maybe(&mut outline.highlight, see);

@@ -12,17 +12,20 @@
 
 use decker_doc::Align;
 use decker_slides::{
-    Arrowheads, Changes, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder, PlaceholderStyle,
-    Point, Rect, Shape, ShapeKind, Step, Stroke, TextBody, TextBox, TypstBox, VerticalAlign,
+    Arrowheads, Changes, Dash, ElementAttrs, ElementKind, Formula, Group, Operation, PathNode, Placeholder,
+    PlaceholderStyle, Point, Rect, Shape, ShapeKind, Step, Stroke, TextBody, TextBox, TypstBox, VerticalAlign,
 };
 use decker_text::Paint;
 use roxmltree::Node;
 
 use super::guides::{text_area, Guides};
+use super::insets::Insets;
 use super::master::{aligned, kind_of, placeholder_of, written_from_the_right, Spot};
 use super::pen::{fraction, Pen, Piece};
+use super::text::math_color;
 use super::xml::{child, children, descendant, is, number, on, A, P};
 use super::{presets, Reader, Sheet};
+use crate::math::from_omml;
 
 /// The space the frames of a shape tree are measured in: a length `v` is
 /// `(v - offset) / unit` there. On a slide the unit is the point; in a group it is the
@@ -115,6 +118,15 @@ pub(super) fn identity(node: Node<'_, '_>) -> (u32, ElementAttrs, String) {
     (id, attrs, own.attribute("descr").unwrap_or_default().to_string())
 }
 
+/// The smallest rectangle around others; `None` without one.
+fn around(rects: impl Iterator<Item = Rect>) -> Option<Rect> {
+    rects.reduce(|a, b| {
+        let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+        let (right, bottom) = ((a.x + a.width).max(b.x + b.width), (a.y + a.height).max(b.y + b.height));
+        Rect::new(x, y, right - x, bottom - y)
+    })
+}
+
 /// The text of a shape, whose places are said: decker centers what says none, and PowerPoint puts it at the top left.
 fn in_a_shape(mut body: TextBody) -> TextBody {
     if body.paragraphs.is_empty() {
@@ -143,7 +155,7 @@ fn colored(body: &mut TextBody, sheet: &Sheet, node: Node<'_, '_>, usual: Option
     });
     let Some(color) = color else { return };
     for paragraph in &mut body.paragraphs {
-        super::text::dress(&mut paragraph.text, Some(color), false);
+        super::text::dress(sheet, &mut paragraph.text, Some(color), false);
     }
 }
 
@@ -158,7 +170,7 @@ impl Reader<'_> {
                     self.sp(sheet, *node, space)
                 }
                 "cxnSp" => self.connector(sheet, *node, space),
-                "pic" => self.picture(sheet, *node, space),
+                "pic" => self.filled_with_a_picture(sheet, *node, space),
                 "graphicFrame" => self.graphic_frame(sheet, *node, space),
                 "grpSp" => self.group(sheet, *node, space),
                 // The tree's own properties, and extensions.
@@ -175,6 +187,30 @@ impl Reader<'_> {
             out.extend(read);
         }
         out
+    }
+
+    /// A `p:sp` that is a text box, or a formula when it holds nothing else.
+    fn text_box(
+        &mut self,
+        sheet: &Sheet,
+        node: Node<'_, '_>,
+        space: &Space,
+        (id, mut attrs): (u32, ElementAttrs),
+    ) -> Read {
+        let body = child(node, P, "txBody");
+        let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
+        // Of a formula with a frame, the frame is the box.
+        let bare = body.filter(|_| fill.is_none() && stroke.is_none());
+        if let Some(formula) = bare.and_then(|body| self.lone_formula(sheet, body)) {
+            return Read { id, attrs, kind: ElementKind::Formula(formula) };
+        }
+        if let Some(bare) = bare {
+            attrs.rect = Insets::of(bare).outside(attrs.rect, space);
+        }
+        let mut body = body.map(|body| self.free_body(sheet, body)).unwrap_or_default();
+        colored(&mut body, sheet, node, None);
+        let kind = ElementKind::Text(TextBox { placeholder: None, body, fill, stroke });
+        Read { id, attrs, kind }
     }
 
     /// A `p:sp`: a text box, a placeholder, a formula, a Typst element's placeholder, a
@@ -200,29 +236,28 @@ impl Reader<'_> {
             .is_some_and(|own| on(own, "txBox") == Some(true));
         // A placeholder. What it does not say (place, style) is the layout's.
         if let Some(spot) = spot {
+            let framed = self.fill(sheet, node).is_some() || self.stroke(sheet, node).is_some();
             if xfrm.is_none() {
                 attrs.rect = spot.as_ref().and_then(|spot| spot.rect).unwrap_or_default();
+            } else if let Some(own) = body.filter(|_| !framed) {
+                let of_spot = spot.as_ref().map(|spot| spot.insets).unwrap_or_default();
+                attrs.rect = Insets::of(own).over(of_spot).outside(attrs.rect, space);
             }
             let inherit = spot.as_ref().map(|spot| spot.style.clone()).unwrap_or_default();
             let rtl = spot.as_ref().and_then(|spot| spot.rtl);
+            self.spaces = spot.as_ref().map(|spot| spot.spaces).unwrap_or_default();
+            self.shrinks = spot.as_ref().is_some_and(|spot| spot.shrinks == Some(true));
             self.in_number = spot.as_ref().is_some_and(|spot| spot.kind == "sldNum");
             let mut body = body.map(|body| self.body(sheet, body, &inherit, rtl)).unwrap_or_default();
             colored(&mut body, sheet, node, inherit.color);
-            self.in_number = false;
+            (self.in_number, self.shrinks) = (false, false);
             let placeholder = spot.map(|spot| spot.name);
             let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
             let kind = ElementKind::Text(TextBox { placeholder, body, fill, stroke });
             return Some(Read { id, attrs, kind });
         }
         if text_box {
-            if let Some(formula) = body.and_then(|body| self.lone_formula(sheet, body)) {
-                return Some(Read { id, attrs, kind: ElementKind::Formula(formula) });
-            }
-            let mut body = body.map(|body| self.free_body(sheet, body)).unwrap_or_default();
-            colored(&mut body, sheet, node, None);
-            let (fill, stroke) = (self.fill(sheet, node), self.stroke(sheet, node));
-            let kind = ElementKind::Text(TextBox { placeholder: None, body, fill, stroke });
-            return Some(Read { id, attrs, kind });
+            return Some(self.text_box(sheet, node, space, (id, attrs)));
         }
         let mut body = body.map(|body| self.free_body(sheet, body)).unwrap_or_default();
         colored(&mut body, sheet, node, None);
@@ -260,10 +295,13 @@ impl Reader<'_> {
         Some(read)
     }
 
-    /// A shape filled with a picture: the picture cut to its outline, with the line and the words of the shape over it
-    /// when it has some.
+    /// A picture with a line around it, or a shape filled with one: the picture cut to its outline, with the line and
+    /// the words of the shape over it when it has some.
     fn filled_with_a_picture(&mut self, sheet: &Sheet, node: Node<'_, '_>, space: &Space) -> Option<Read> {
         let mut read = self.picture(sheet, node, space)?;
+        if !matches!(read.kind, ElementKind::Picture(_)) {
+            return Some(read);
+        }
         let mut body = child(node, P, "txBody").map(|body| self.free_body(sheet, body)).unwrap_or_default();
         colored(&mut body, sheet, node, None);
         if body.to_plain().trim().is_empty() {
@@ -280,6 +318,8 @@ impl Reader<'_> {
             last.body = in_a_shape(body);
             last.area = area_of(node, orientation);
         }
+        // What is behind a picture is not over it.
+        shapes.iter_mut().for_each(|shape| shape.fill = None);
         shapes.retain(|shape| shape.stroke.is_some() || !shape.body.paragraphs.is_empty());
         let whole = ElementAttrs { rect: Rect::new(0.0, 0.0, 1.0, 1.0), ..ElementAttrs::default() };
         let kinds = std::iter::once(read.kind).chain(shapes.into_iter().map(ElementKind::Shape));
@@ -329,11 +369,12 @@ impl Reader<'_> {
             .collect();
         let [math] = content.as_slice() else { return None };
         let display = math.children().find(|node| node.tag_name().name() == "oMathPara")?;
-        let source = self.formula_source(sheet, display);
+        // One color is the color of the element; several are in its source.
+        let one = from_omml::one_color(display, &|run| math_color(sheet, run).map(|paint| sheet.color_of(paint)));
+        let source = self.formula_source(sheet, display, one);
         let run = descendant(display, A, "rPr");
         let size = run.and_then(|run| number(run, "sz")).map(|size| size / 100.0);
-        let color = run.and_then(|run| child(run, A, "solidFill")).and_then(|fill| sheet.scheme.paint_in(fill));
-        let color = sheet.chosen(color);
+        let color = one.and_then(|_| display.descendants().find_map(|run| math_color(sheet, run)));
         Some(Formula { source, size, color, ..Formula::default() })
     }
 
@@ -400,13 +441,24 @@ impl Reader<'_> {
         let value =
             |tag: &str, name: &str| xfrm.and_then(|xfrm| child(xfrm, A, tag)).and_then(|node| number(node, name));
         let extent = (value("ext", "cx").unwrap_or(0.0), value("ext", "cy").unwrap_or(0.0));
+        let nodes = super::xml::elements(node);
+        // A group of no size has its elements where they are said to be, as if there were none.
+        if extent == (0.0, 0.0) {
+            let read = self.shapes(sheet, &nodes, space);
+            attrs.rect = around(read.iter().map(|one| one.attrs.rect))?;
+            let place = |mut one: Read| {
+                one.attrs.rect = one.attrs.rect.inside(&attrs.rect);
+                self.presentation.new_element(one.attrs, one.kind)
+            };
+            let elements = read.into_iter().map(place).collect();
+            return Some(Read { id, attrs, kind: ElementKind::Group(Group { elements }) });
+        }
         // A group that does not say its own space has the space of its frame.
         let unit = |own: Option<f64>, outer: f64| own.filter(|own| *own > 0.0).unwrap_or(outer).max(1.0);
         let inner = Space {
             offset: (value("chOff", "x").unwrap_or(0.0), value("chOff", "y").unwrap_or(0.0)),
             unit: (unit(value("chExt", "cx"), extent.0), unit(value("chExt", "cy"), extent.1)),
         };
-        let nodes = super::xml::elements(node);
         let read = self.shapes(sheet, &nodes, &inner);
         let elements = read.into_iter().map(|one| self.presentation.new_element(one.attrs, one.kind)).collect();
         Some(Read { id, attrs, kind: ElementKind::Group(Group { elements }) })
@@ -498,10 +550,10 @@ impl Reader<'_> {
             let fill = child(line, A, "solidFill").and_then(|fill| sheet.scheme.softened(fill));
             let fill = fill.or_else(|| super::backgrounds::gradient(child(line, A, "gradFill")?, sheet));
             if let Some(color) = fill {
-                return Some(Stroke { color: sheet.drawn(color), width });
+                return Some(Stroke { dash: dash(line), ..Stroke::new(sheet.drawn(color), width) });
             }
         }
-        sheet.scheme.softened(reference?).map(|color| Stroke { color: sheet.drawn(color), width })
+        sheet.scheme.softened(reference?).map(|color| Stroke::new(sheet.drawn(color), width))
     }
 
     /// The width of the line of the theme part a reference means (`a:lnStyleLst`, counted from 1).
@@ -511,6 +563,18 @@ impl Reader<'_> {
         let tree = roxmltree::Document::parse(&text).ok()?;
         let line = descendant(tree.root_element(), A, "lnStyleLst")?.children().filter(Node::is_element).nth(rank)?;
         number(line, "w")
+    }
+}
+
+/// How a line is broken (`a:prstDash`): long dashes and short ones are dashes, and one of its own (`a:custDash`) too.
+pub(super) fn dash(line: Node<'_, '_>) -> Dash {
+    let named = child(line, A, "prstDash").and_then(|dash| dash.attribute("val")).unwrap_or("solid");
+    match named {
+        "dot" | "sysDot" => Dash::Dotted,
+        "dash" | "lgDash" | "sysDash" => Dash::Dashed,
+        "solid" if child(line, A, "custDash").is_some() => Dash::Dashed,
+        dotted if dotted.contains("DashDot") || dotted == "dashDot" => Dash::DashDotted,
+        _ => Dash::Solid,
     }
 }
 

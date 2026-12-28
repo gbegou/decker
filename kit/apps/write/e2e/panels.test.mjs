@@ -24,6 +24,71 @@ async function picture(name) {
   return path;
 }
 
+test("F4 in ordinary text shows the panel, and what is typed next is still in the text", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("F4");
+  const panel = page.getByRole("region", { name: "Properties" });
+  await panel.getByText("Select a formula").waitFor();
+  await page.keyboard.type(" One.");
+  // After a click in the panel, which has no field, too.
+  await panel.getByText("Select a formula").click();
+  await page.keyboard.type(" Two.");
+  // From a field of the panel of the document, F4 is the way back to the text.
+  await menu(page, "View", "toggleDocument");
+  await page.getByRole("region", { name: "Document" }).getByLabel("Date").click();
+  await page.keyboard.press("F4");
+  await page.keyboard.type(" Three.");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /The second paragraph\.\sOne\.\sTwo\.\sThree\./);
+  await page.close();
+});
+
+test("what is typed right after F4 in a field of a panel is in the text, however late the session answers", async () => {
+  const { page, file } = await rig.open(TEXT, {}, { prepare: (page) => lateMessages(page, '"type":"(Now|Shown|Delta)"', 400) });
+  await atEndOfMethod(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await menu(page, "View", "toggleDocument");
+  const date = page.getByRole("region", { name: "Document" }).getByLabel("Date");
+  for (const [day, word] of [["1 May", " One."], ["2 May", " Two."]]) {
+    await date.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(day);
+    await page.keyboard.press("F4");
+    // At once: the answer of the session is still on its way.
+    await page.keyboard.type(word);
+  }
+  // The status is late here too: the file is what tells that it was saved.
+  await page.keyboard.press("Control+s");
+  const written = /date = "2 May"[^]*The second paragraph\.\sOne\.\sTwo\./;
+  await until(async () => written.test(await readFile(file, "utf8")), "both words in the text and the second date");
+  await page.close();
+});
+
+test("two F4 pressed before the session answers the first each go back to the text from the properties", async () => {
+  const { page, file } = await rig.open(TEXT, {}, { prepare: (page) => lateMessages(page, '"type":"(Now|Shown|Delta)"', 400) });
+  await atEndOfMethod(page);
+  // F4 goes to the properties of the heading, and its label is typed there.
+  await page.keyboard.press("F4");
+  const label = page.getByRole("region", { name: "Properties" }).getByLabel("Label", { exact: true });
+  await label.waitFor();
+  for (const [name, word] of [["sec:one", " One"], ["sec:two", " Two"]]) {
+    await label.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(name);
+    await page.keyboard.press("F4");
+    // At once: the answer of the session is still on its way.
+    await page.keyboard.type(word);
+  }
+  await page.keyboard.press("Control+s");
+  const written = /## Method One Two \{#sec:two\}/;
+  await until(async () => written.test(await readFile(file, "utf8")), "both words in the heading and the second label");
+  await page.close();
+});
+
 test("the status bar offers the properties of a heading, and F4 goes to them and back", async () => {
   const { page } = await rig.open(TEXT);
   const panel = page.getByRole("region", { name: "Properties" });

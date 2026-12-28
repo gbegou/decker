@@ -97,6 +97,7 @@ fn slides_bring_all_they_need() {
     let carried = ours.bring_slides(&from, &[1], BroughtFormatting::Ours).expect("brought");
     assert_eq!(carried.missing, ["clips/lost.mp4"]);
     assert_eq!((carried.notations.len(), carried.definitions.len()), (0, 0));
+    assert_eq!((carried.layouts.len(), carried.kept), (0, 0), "both have the layouts of a new presentation");
     assert_eq!(ours.presentation().slides().len(), 2);
     assert_eq!(ours.presentation().slides()[1].attrs.section, None, "it continues our section");
     for file in ["figures/tank.svg", "figures/sketch.drawing/presentation.toml", "definitions.typ", "references.bib"] {
@@ -179,7 +180,7 @@ fn layouts_go_through_a_file_to_other_presentations() {
     assert_eq!(layouts.presentation().layouts().len(), 7);
 
     let started = home.path().join("started");
-    create_with_layouts(&started, "Why the sea rises", &layouts).expect("made");
+    create_with_layouts(&started, "Why the sea rises", "", &layouts).expect("made");
     let started = open(&started);
     assert_eq!(started.presentation().slides()[0].title(), "Why the sea rises");
     assert_eq!(started.presentation().layouts().len(), 7);

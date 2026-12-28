@@ -100,8 +100,7 @@ impl Editor<'_> {
     pub fn draw_path(&mut self, selection: &Selection, nodes: &[PathNode], closed: bool) -> Result<Change, EditError> {
         let container = selection.container(self.presentation).ok_or(EditError::Unfit("Open a slide first."))?;
         let (rect, path) = fitted(nodes, closed)?;
-        let (fill, stroke) =
-            if closed { (Some(ACCENT), None) } else { (None, Some(Stroke { color: ACCENT, width: LINE })) };
+        let (fill, stroke) = if closed { (Some(ACCENT), None) } else { (None, Some(Stroke::new(ACCENT, LINE))) };
         let shape = Shape { kind: ShapeKind::Path, path, closed, fill, stroke, ..Shape::default() };
         let attrs = ElementAttrs { rect, ..ElementAttrs::default() };
         let element = self.presentation.new_element(attrs, ElementKind::Shape(shape));

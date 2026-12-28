@@ -61,21 +61,46 @@ pub(super) fn notes_in(text: &Text) -> usize {
 /// letters of a book would look like another talk.
 pub(super) fn font_value(family: &str) -> Value {
     match crate::fonts::stand_in(family) {
-        Some(other) => Value::Array(vec![Value::string(family), Value::string(other)]),
+        Some(other) => {
+            let same = crate::fonts::as_wide(family).iter().copied();
+            Value::Array(std::iter::once(family).chain(same).chain([other]).map(Value::string).collect())
+        }
         None => Value::string(family),
     }
 }
 
-/// The call of a page with the font of its layout, which everything on it that names no
-/// font of its own is set in.
-pub(super) fn in_layout_font(call: Call, layout: &Layout) -> Call {
-    match &layout.style.font {
-        Some(font) => call.named("font", font_value(font)),
-        None => call,
-    }
-}
-
 impl Writer<'_> {
+    /// A call with a font, when there is one, and how far apart its lines are.
+    pub(super) fn in_font(&self, call: Call, font: Option<&String>) -> Call {
+        let Some(font) = font else { return call };
+        let call = call.named("font", font_value(font));
+        match self.options.leadings.of(font) {
+            Some(leading) => call.named("leading", Value::Em(leading)),
+            None => call,
+        }
+    }
+
+    /// The call of a paragraph with the font it chose, when it did, and how much farther apart its lines are than
+    /// those of the box, in another font.
+    pub(super) fn in_own_font(&self, call: Call, font: Option<&String>, of_the_box: Option<&String>) -> Call {
+        let Some(font) = font else { return call };
+        let call = call.named("font", font_value(font));
+        let leadings = &self.options.leadings;
+        let farther = leadings.whole(Some(font)) - leadings.whole(of_the_box);
+        let farther = (farther * 1000.0).round() / 1000.0;
+        if farther == 0.0 {
+            call
+        } else {
+            call.named("farther", Value::Em(farther))
+        }
+    }
+
+    /// The call of a page with the font of its layout, which everything on it that names no
+    /// font of its own is set in.
+    pub(super) fn in_layout_font(&self, call: Call, layout: &Layout) -> Call {
+        self.in_font(call, layout.style.font.as_ref())
+    }
+
     /// Writes the pages of a slide: one, one a click, or its layers (see [`Pages`]).
     pub(super) fn write_slide(&mut self, index: usize, slide: &Slide, out: &mut Content) {
         let look = self.presentation.look_of(slide);
@@ -100,13 +125,13 @@ impl Writer<'_> {
             prints_notes: true,
             draft: false,
         };
-        if self.options.pages == Pages::Elements {
-            return self.write_each(&scene, slide, out);
+        if let Pages::Elements(margin) = self.options.pages {
+            return self.write_each(&scene, slide, f64::from(margin), out);
         }
         let layered = self.options.pages == Pages::Layers && slide.last_step() > 0;
         let clicks: Vec<Option<u32>> = match self.options.pages {
             Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),
-            Pages::Slides | Pages::Layers | Pages::Notes | Pages::Elements => vec![None],
+            Pages::Slides | Pages::Sheets(_) | Pages::Layers | Pages::Notes | Pages::Elements(_) => vec![None],
         };
         for (rank, click) in clicks.into_iter().enumerate() {
             let scene = Scene { click, draft: layered, ..scene };
@@ -123,10 +148,15 @@ impl Writer<'_> {
             let marks = if rank == 0 { self.marks(slide) } else { Vec::new() };
             let call = match self.options.pages {
                 Pages::Notes => self.notes_page(slide, &variables),
-                Pages::Slides | Pages::Clicks | Pages::Layers | Pages::Elements => Call::new("slides.slide"),
+                Pages::Sheets(sheets) => Call::new("slides.on-sheet")
+                    .named("sheets", super::sheet(sheets))
+                    .named("rank", self.pages.len())
+                    .named("width", Value::Pt(self.presentation.settings.size.width))
+                    .named("height", Value::Pt(self.presentation.settings.size.height)),
+                Pages::Slides | Pages::Clicks | Pages::Layers | Pages::Elements(_) => Call::new("slides.slide"),
             };
             // What the page holds comes last: see `on_last_page`.
-            let call = in_layout_font(call, &layout);
+            let call = self.in_layout_font(call, &layout);
             out.value(call.named("background", background(&scene, slide)).named("marks", marks).arg(body));
             self.pages.push(PageOf { slide: slide.id, click, layer: None });
         }
@@ -189,7 +219,8 @@ impl Writer<'_> {
     /// Tells the writer of texts the number of the next note, before an element is written.
     pub(super) fn begin_notes(&mut self, element: &Element, printed: bool) {
         let next = self.first_notes.get(&element.id).copied().unwrap_or(1);
-        self.texts.number_notes(NumberedNotes { next, printed });
+        let on_sheet = matches!(self.options.pages, Pages::Sheets(_));
+        self.texts.number_notes(NumberedNotes { next, printed, on_sheet });
     }
 }
 

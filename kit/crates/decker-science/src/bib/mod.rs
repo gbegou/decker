@@ -64,6 +64,7 @@ mod keys;
 mod keywords;
 #[cfg(test)]
 mod keywords_tests;
+mod merge;
 mod parse;
 mod patterns;
 mod personal;
@@ -86,6 +87,7 @@ pub use identity::{duplicates, Known};
 pub use import::{Duplicate, DuplicateReason, ImportReport};
 pub use keys::bib_keys;
 pub use keywords::{count_keywords, fold, keywords_of, near_duplicates, normal_form, Keywords};
+pub use merge::{Followed, MergedEntries};
 pub use patterns::{is_key_pattern, key_by, KeyClash, KeyRule, KEY_PARTS, KEY_PATTERN, KEY_PATTERNS};
 pub use personal::{is_private, PRIVATE_FIELDS};
 pub use plain::plain;

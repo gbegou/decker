@@ -39,6 +39,10 @@ a font of your computer, and a note names it: put the file of that font in the `
 get the same pages everywhere. A warning lists the characters that no font has, and those of Arabic when there is only the font
 of code for them, whose letters are all as wide.
 
+Write a **number format** the way you want the first number to look: `1.1`, `1.1.`, `I.A.1`, `(a)`. A lone 1, a, A, i or
+I counts, and everything else is printed as it is. So `Exercise 1` gives "Exercise 1", "Exercise 2", and
+`Annexe A` gives "Annexe A", "Annexe B". References then say "Exercise 2" instead of "Section 2".
+
 Useful ones:
 
 - **Line numbers**.
@@ -49,6 +53,9 @@ Useful ones:
 - **Floating figures**: each figure and table with a caption moves to the top of its page, or of its column,
   as in most journals, and the text fills the place it left. Unchecked, they stay where you put them. In a document
   of two columns or more where a figure or a table spans the columns, only those that span them move.
+- **Symbol links**: click a symbol in a formula of the PDF, and you go to its line in the
+  [list of symbols](notations.md#using-them). The list also gives the page where each symbol first appears. It's on in
+  the thesis layout, and does nothing if your document doesn't print the list.
 - **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
   chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
   The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,

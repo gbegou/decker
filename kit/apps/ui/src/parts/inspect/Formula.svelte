@@ -11,7 +11,9 @@
   import { nameBefore, nextChoice } from "../../document/completion";
   import { hasLatex } from "../../document/latex";
   import type { Offer } from "../../wire/Offer";
+  import type { Stretch } from "../../slides/formulaLooks";
   import { say } from "../../words/words";
+  import FormulaLooks from "./FormulaLooks.svelte";
 
   interface Props {
     /** The formula as the document has it. */
@@ -24,8 +26,10 @@
     names?: (typed: string) => Promise<Offer[]>;
     /** Reads a formula written in LaTeX as Typst math; `null` when it cannot. */
     latex?: (source: string) => Promise<string | null>;
+    /** The looks to choose, on a slide: a color, and in a line of text whether it is displayed. */
+    looks?: "color" | "all";
   }
-  let { source, onchange, ondone, names, latex }: Props = $props();
+  let { source, onchange, ondone, names, latex, looks }: Props = $props();
 
   /** The fields of the window that hold something back: a save sends the formula first. */
   const unsent = unsentFields();
@@ -39,6 +43,9 @@
   // The first value is the formula of the document; the effect below keeps it so.
   // svelte-ignore state_referenced_locally
   let typed = $state(source);
+  /** What is selected in the field: the part that takes a color. */
+  let selected: Stretch = $state.raw({ start: 0, end: 0 });
+  const noteSelected = () => field && (selected = { start: field.selectionStart, end: field.selectionEnd });
   let waiting: ReturnType<typeof setTimeout> | undefined;
   /** Whether the field was taken away. */
   let gone = false;
@@ -76,7 +83,16 @@
     send();
   }
 
+  /** Puts in a formula whose look was changed. */
+  function looked(changed: string): void {
+    typed = changed;
+    selected = { start: changed.length, end: changed.length };
+    clearTimeout(waiting);
+    waiting = setTimeout(send, 0);
+  }
+
   function changed(): void {
+    noteSelected();
     clearTimeout(waiting);
     waiting = setTimeout(send, PAUSE);
     unsent.noted();
@@ -165,6 +181,9 @@
     autocapitalize="off"
     oninput={changed}
     onkeydown={keyDown}
+    onselect={noteSelected}
+    onkeyup={noteSelected}
+    onpointerup={noteSelected}
     onpaste={() => setTimeout(() => void finish())}
     onblur={() => {
       void finish();
@@ -190,6 +209,9 @@
   {/if}
   <small id="formula-hint">{say(offers.length > 0 ? "formula.takeName" : "formula.hint")}</small>
 </label>
+{#if looks}
+  <FormulaLooks source={typed} {selected} displays={looks === "all"} onchange={looked} />
+{/if}
 
 <style>
   label {

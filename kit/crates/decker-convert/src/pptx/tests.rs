@@ -170,7 +170,7 @@ fn figures(presentation: &mut Presentation, slide: &Container) {
     table.rows = vec![vec![Text::plain("Run"), Text::plain("Depth")], vec![Text::plain("1"), Text::plain("0.4")]];
     table.columns[1].align = Align::Right;
     let fills = vec![CellFill { row: 0, column: 0, color: color(0xdd, 0xee, 0xff).into() }];
-    let stroke = Some(Stroke { color: color(0, 0, 0).into(), width: 1.0 });
+    let stroke = Some(Stroke::new(color(0, 0, 0), 1.0));
     let table = TableBox { table, fills, stroke, size: Some(18.0), heights: vec![0.25, 0.75], rtl: true };
     let attrs = ElementAttrs { rect: Rect::new(520.0, 260.0, 300.0, 80.0), ..ElementAttrs::default() };
     presentation.push_element(slide, attrs, ElementKind::Table(table));
@@ -199,11 +199,11 @@ fn third_slide(presentation: &mut Presentation) {
     let ellipse = Shape {
         kind: ShapeKind::Ellipse,
         fill: Some(color(0x20, 0x60, 0xa0).into()),
-        stroke: Some(Stroke { color: color(0, 0, 0).into(), width: 2.0 }),
+        stroke: Some(Stroke::new(color(0, 0, 0), 2.0)),
         body: TextBody {
             paragraphs: vec![Paragraph { align: Some(Align::Center), ..Paragraph::plain("Crest") }],
             align: Some(VerticalAlign::Middle),
-            shrink: false,
+            ..TextBody::default()
         },
         // Where PowerPoint puts the words of any ellipse.
         area: Some(Rect::new(0.14645, 0.14645, 1.0 - 0.29289, 1.0 - 0.29289)),
@@ -211,7 +211,7 @@ fn third_slide(presentation: &mut Presentation) {
     };
     let arrow = Shape {
         kind: ShapeKind::Arrow,
-        stroke: Some(Stroke { color: color(0x80, 0, 0).into(), width: 1.5 }),
+        stroke: Some(Stroke::new(color(0x80, 0, 0), 1.5)),
         flip: true,
         ..Shape::default()
     };
@@ -315,8 +315,8 @@ fn an_svg_goes_with_a_png_of_it() {
     presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
     let written = write(&presentation, None, place.path()).expect("written");
     let parts = parts(&written.bytes);
-    assert!(parts["ppt/media/image2.png"].starts_with(b"\x89PNG"), "{:?}", parts.keys());
-    assert_eq!(parts["ppt/media/image2.svg"], drawing.as_bytes());
+    let svg = parts.iter().find(|(_, content)| *content == drawing.as_bytes()).expect("the drawing").0;
+    assert!(parts[&svg.replace(".svg", ".png")].starts_with(b"\x89PNG"), "{:?}", parts.keys());
     let slide = part(&parts, "ppt/slides/slide3.xml");
     assert!(slide.contains(":svgBlip"), "{slide}");
     assert!(part(&parts, "[Content_Types].xml").contains("image/svg+xml"));

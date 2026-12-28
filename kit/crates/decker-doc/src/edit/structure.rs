@@ -217,9 +217,9 @@ impl Editor<'_> {
             }
             (Shape::Quote, _) => BlockKind::Quote(Quote { text }),
             (Shape::Theorem(kind), BlockKind::Theorem(old)) => {
-                BlockKind::Theorem(Theorem { kind: kind.clone(), text, ..old.clone() })
+                BlockKind::Theorem(Theorem { kind: kind.clone(), undeclared: false, text, ..old.clone() })
             }
-            (Shape::Theorem(kind), _) => BlockKind::Theorem(Theorem { kind: kind.clone(), name: String::new(), text }),
+            (Shape::Theorem(kind), _) => BlockKind::Theorem(Theorem { kind: kind.clone(), text, ..Theorem::default() }),
             (Shape::Styled(style), _) => BlockKind::Styled(Styled { style: style.clone(), text }),
         };
         self.commit("Change style", vec![Operation::SetKind { block, kind }], None)

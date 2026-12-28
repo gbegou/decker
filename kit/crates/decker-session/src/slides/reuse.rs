@@ -123,18 +123,18 @@ impl OpenPresentation {
         if brought.slides.is_empty() {
             return Err(ReuseError::Nothing);
         }
-        let mut needed = brought.clone();
+        let (mut needed, mut count, mut names) = (brought.clone(), 0, Vec::new());
         if formatting == BroughtFormatting::Ours {
-            // Only what comes needs its files: a layout there is one of already stays there,
-            // and so do the themes when there is one here.
-            let known = |name: &str| self.presentation.layouts().iter().any(|own| same_name(&own.name, name));
-            needed.layouts.retain(|layout| !known(&layout.name));
-            needed.themes.retain(|_| self.presentation.themes().is_empty());
+            // Only what comes needs its files: a layout there is one of already stays there.
+            let Brought { layouts, themes, .. } = brought.unmatched(&self.presentation);
+            needed = Brought { layouts, themes, ..needed };
+            (count, names) = (brought.count_unmatched(&self.presentation), used_names(&needed));
         }
         let needs = needed.needs();
-        self.bring(from, brought, &needs, |editor, selected, brought| {
+        let carried = self.bring(from, brought, &needs, |editor, selected, brought| {
             editor.bring_slides(place.as_ref().unwrap_or(selected), brought, formatting)
-        })
+        })?;
+        Ok(Carried { layouts: names, kept: count, ..carried })
     }
 
     /// Gives this presentation the layouts and themes of another, or of a file of layouts.
@@ -178,7 +178,8 @@ impl OpenPresentation {
     }
 
     /// Writes the layouts and themes of the presentation, with the pictures they show, in an
-    /// empty folder: what a file of layouts holds.
+    /// empty folder: what a file of layouts holds. The language goes with them, for the
+    /// presentations started from it.
     ///
     /// # Errors
     ///
@@ -188,13 +189,15 @@ impl OpenPresentation {
         if brought.layouts.is_empty() && brought.themes.is_empty() {
             return Err(ReuseError::Nothing);
         }
-        write_with(self, folder, brought, |_| {})
+        write_with(self, folder, brought, |design| design.meta.language.clone_from(&self.presentation.meta.language))
     }
 }
 
-/// Whether two names are the same, whatever the capitals: as the commands match layouts.
-fn same_name(one: &str, other: &str) -> bool {
-    one.to_lowercase() == other.to_lowercase()
+/// The names of the layouts brought that the slides use, and of the themes they are drawn with directly.
+fn used_names(brought: &Brought) -> Vec<String> {
+    let used = |name: &&String| brought.slides.iter().any(|slide| slide.attrs.layout.as_ref() == Some(*name));
+    let layouts = brought.layouts.iter().map(|layout| &layout.name);
+    layouts.chain(brought.themes.iter().map(|theme| &theme.name)).filter(used).cloned().collect()
 }
 
 /// Makes a new presentation in a folder, with the layouts and themes of another (or of a
@@ -204,14 +207,22 @@ fn same_name(one: &str, other: &str) -> bool {
 ///
 /// [`FolderError::Taken`] when the folder already holds a presentation or a document;
 /// [`ReuseError::Nothing`] when `from` has no layout.
-pub fn create_with_layouts(path: &Path, title: &str, from: &OpenPresentation) -> Result<(), ReuseError> {
+pub fn create_with_layouts(
+    path: &Path,
+    title: &str,
+    language: &str,
+    from: &OpenPresentation,
+) -> Result<(), ReuseError> {
     let brought = Brought::design(&from.presentation);
     if brought.layouts.is_empty() {
         return Err(ReuseError::Nothing);
     }
     write_with(from, path, brought, |presentation| {
         presentation.meta.title = decker_text::Text::plain(title);
-        presentation.meta.language.clone_from(&from.presentation.meta.language);
+        presentation.meta.language = match language {
+            "" => from.presentation.meta.language.clone(),
+            asked => decker_layout::starting_for(asked).language,
+        };
         add_title_slide(presentation, title);
     })
 }

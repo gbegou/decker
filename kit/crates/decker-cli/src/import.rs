@@ -34,6 +34,10 @@ pub struct Arguments {
     /// source; for LaTeX, next to the source folder]
     #[arg(short, long)]
     output: Option<PathBuf>,
+    /// If slide numbers and footers are typed on every slide, put them in the layouts, so they follow when you move
+    /// slides
+    #[arg(long)]
+    automatic_numbers: bool,
     /// Also count the problems by type, one type per line
     #[arg(long)]
     tally: bool,
@@ -49,7 +53,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         Some(output) => output.clone(),
         None => default_file(source, format)?,
     };
-    let diagnostics = write(source, format, &output)?;
+    let diagnostics = write(source, format, &output, arguments.automatic_numbers)?;
     println!("{} ({})", output.display(), counted(diagnostics.len(), "problem"));
     if arguments.tally {
         // A `BTreeMap` keeps its keys in order: the kinds are printed sorted.
@@ -67,7 +71,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 /// Reads the source and writes the new document or presentation at `output`, a file when it
 /// ends in `.dkw` or `.dks`, a folder otherwise. Prints what the reader says of the source
 /// and gives it.
-fn write(source: &Path, format: SourceFormat, output: &Path) -> Result<Vec<Diagnostic>, String> {
+fn write(source: &Path, format: SourceFormat, output: &Path, automatic: bool) -> Result<Vec<Diagnostic>, String> {
     let presentation = format.is_presentation();
     let kind = if presentation { Kind::Presentation } else { Kind::Document };
     let into_file = matches!(Home::of(output), Home::File { .. });
@@ -86,7 +90,7 @@ fn write(source: &Path, format: SourceFormat, output: &Path) -> Result<Vec<Diagn
     let mut read = |to: &Path| -> Result<(), ConvertError> {
         if presentation {
             // A presentation's problems name their slide in their message.
-            let (read, found) = decker_convert::import_presentation(source, to)?;
+            let (read, found) = decker_convert::import_presentation(source, to, automatic)?;
             report::print_presentation(&read, &found);
             problems = found;
         } else {

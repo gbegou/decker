@@ -26,7 +26,7 @@ use decker_slides::{
 use decker_text::{Paint, Role};
 
 use super::markup::{
-    hex, hundredths, slot, solid, xml, Relations, DRAWING, HEAD, NAMESPACES, OFFICE, OWN_COLORS, TREE_START,
+    hex, hundredths, slot, solid, spacing, xml, Relations, DRAWING, HEAD, NAMESPACES, OFFICE, OWN_COLORS, TREE_START,
 };
 use super::{Part, Writer};
 
@@ -411,7 +411,8 @@ fn level_style(style: &PlaceholderStyle) -> String {
         None => String::new(),
     };
     let (run, children) = characters(style, &LevelStyle::default());
-    if attributes.is_empty() && bullet.is_empty() && run.is_empty() && children.is_empty() {
+    let spaces = spacing(style.line_spacing, style.space_before, style.space_after);
+    if attributes.is_empty() && spaces.is_empty() && bullet.is_empty() && run.is_empty() && children.is_empty() {
         return String::new();
     }
     // The deeper levels have the same characters, but for what they change: without them, PowerPoint gives them its
@@ -421,10 +422,10 @@ fn level_style(style: &PlaceholderStyle) -> String {
         let (run, children) = characters(style, &own);
         let bullet = own.mark.filter(|_| style.bullets == Some(true)).map(|mark| super::lists::bullet(&mark));
         let tag = format!("a:lvl{}pPr", level + 1);
-        format!("<{tag}>{}<a:defRPr{run}>{children}</a:defRPr></{tag}>", bullet.unwrap_or_default())
+        format!("<{tag}>{spaces}{}<a:defRPr{run}>{children}</a:defRPr></{tag}>", bullet.unwrap_or_default())
     };
     let deeper: String = (1..LEVELS).map(deeper).collect();
-    format!("<a:lvl1pPr{attributes}>{bullet}<a:defRPr{run}>{children}</a:defRPr></a:lvl1pPr>{deeper}")
+    format!("<a:lvl1pPr{attributes}>{spaces}{bullet}<a:defRPr{run}>{children}</a:defRPr></a:lvl1pPr>{deeper}")
 }
 
 /// The text of the boxes that fill no placeholder and of the tables (`p:defaultTextStyle` of the

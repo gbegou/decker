@@ -96,7 +96,12 @@ fn tables() {
 fn other_blocks() {
     let quote = BlockKind::Quote(Quote { text: Text::plain("q") });
     let code = BlockKind::Code(Code { source: "a<b".into(), language: "rust".into(), caption: Text::new() });
-    let theorem = BlockKind::Theorem(Theorem { kind: "lemma".into(), name: "Zorn".into(), text: Text::plain("t") });
+    let theorem = BlockKind::Theorem(Theorem {
+        kind: "lemma".into(),
+        name: "Zorn".into(),
+        text: Text::plain("t"),
+        ..Theorem::default()
+    });
     let picture = Picture { source: "figures/a.png".into(), alt: "A tank".into(), ..Picture::default() };
     let figure = BlockKind::Figure(Figure { pictures: vec![picture], caption: Text::plain("cap"), width: None });
     let html = write_blocks(&[quote, code, theorem, figure]);

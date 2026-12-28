@@ -18,6 +18,7 @@ const FIELDS: Record<string, Name> = {
   bullets: "placeholder.bullets",
   color: "inspect.textColor",
   font: "inspect.font",
+  line_spacing: "inspect.lineSpacing",
   hide_theme_elements: "design.hideTheme",
   palette: "inspect.palette",
   placeholders: "placeholder.heading",
@@ -25,6 +26,8 @@ const FIELDS: Record<string, Name> = {
   quiet: "inspect.quiet",
   rect: "inspect.place",
   size: "inspect.textSize",
+  space_after: "inspect.spaceAfter",
+  space_before: "inspect.spaceBefore",
   vertical: "inspect.vertical",
 };
 
@@ -42,6 +45,7 @@ const HEAD: Record<string, Name> = {
   language: "whole.language",
   pdf_standard: "pdf.standard",
   preamble: "review.preamble",
+  slide_numbers: "whole.slideNumbers",
   title: "whole.documentTitle",
   width: "review.slideWidth",
 };

@@ -12,6 +12,7 @@ import type { Container } from "../wire/Container";
 import type { Element } from "../wire/Element";
 import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
+import type { Citable } from "../wire/Citable";
 import type { Offer } from "../wire/Offer";
 import type { PageView } from "../wire/PageView";
 import type { Size } from "../wire/Size";
@@ -75,6 +76,8 @@ export interface SlideSource {
    * without it offers nothing.
    */
   complete?(typed: string): Promise<Offer[]>;
+  /** Where there are entries to cite, as the last answer to `complete` said. */
+  readonly citable?: Citable;
   /**
    * Makes a picture given as bytes (base64) part of the presentation, and gives the
    * path an element names it by. A source without it takes no dropped pictures.

@@ -12,13 +12,15 @@
 
 use decker_doc::Align;
 use decker_slides::{Paragraph, PlaceholderStyle, TextBody, VerticalAlign};
-use decker_text::{CharStyle, Inline, InlineKind, Paint, Script, Text};
+use decker_text::{CharStyle, Color, Inline, InlineKind, Paint, Script, Text};
 use roxmltree::Node;
 
-use super::master::{align, vertical};
-use super::xml::{child, children, number, on, relation, A};
+use super::master::{align, body_style, vertical};
+use super::xml::{child, children, descendant, number, on, relation, A};
 use super::{Reader, Sheet};
 use crate::languages::{from_office, same, NO_PROOFING};
+use crate::math::from_omml::MATH;
+use crate::math::looks;
 use crate::pptx::lists::usual_mark;
 use crate::symbol_fonts;
 
@@ -78,13 +80,68 @@ fn signs(properties: Option<Node<'_, '_>>, words: String) -> String {
     }
 }
 
+/// Whether a node is the properties of a run.
+fn is_run(node: Node<'_, '_>) -> bool {
+    super::xml::is(node, A, "rPr")
+}
+
+/// Takes the tabs a text starts with out of it, and gives how many there were: PowerPoint starts the text as many
+/// steps farther.
+fn tabs_before(text: &mut Text) -> usize {
+    let mut tabs = 0;
+    let mut inlines = text.inlines().to_vec();
+    for inline in &mut inlines {
+        let InlineKind::Run(run) = &mut inline.kind else { break };
+        let words = run.text.trim_start_matches('\t');
+        tabs += run.text.len() - words.len();
+        run.text = words.to_string();
+        if !run.text.is_empty() {
+            break;
+        }
+    }
+    if tabs > 0 {
+        *text = Text::from_inlines(inlines);
+    }
+    tabs
+}
+
+/// The color a run of a formula says, when it is not the one it would have by itself.
+pub(super) fn math_color(sheet: &Sheet, run: Node<'_, '_>) -> Option<Paint> {
+    let fill = child(child(run, A, "rPr")?, A, "solidFill")?;
+    sheet.chosen(sheet.scheme.paint_in(fill)).and_then(|paint| sheet.text_color(paint))
+}
+
+/// Whether a formula is displayed, on a line of its own (`m:oMathPara`).
+fn is_displayed(node: Node<'_, '_>) -> bool {
+    node.tag_name().name() == "oMathPara"
+}
+
+/// Where the formula of a paragraph stands when the paragraph is one displayed formula, whose place is its own and
+/// not the paragraph's.
+fn displayed_alone(paragraph: Node<'_, '_>) -> Option<Align> {
+    let mut content = super::xml::elements(paragraph)
+        .into_iter()
+        .filter(|node| !matches!(node.tag_name().name(), "pPr" | "endParaRPr"));
+    let (math, None) = (content.next()?, content.next()) else { return None };
+    let display = math.children().find(|node| is_displayed(*node))?;
+    let place = descendant(display, MATH, "oMathParaPr").and_then(|properties| child(properties, MATH, "jc"));
+    Some(match place.and_then(|place| place.attribute((MATH, "val"))) {
+        Some("left") => Align::Left,
+        Some("right") => Align::Right,
+        _ => Align::Center,
+    })
+}
+
 /// Gives the words of a text that say no color a color, and makes them bold when asked.
-pub(super) fn dress(text: &mut Text, color: Option<Paint>, bold: bool) {
+pub(super) fn dress(sheet: &Sheet, text: &mut Text, color: Option<Paint>, bold: bool) {
     let mut inlines = text.inlines().to_vec();
     for inline in &mut inlines {
         if let InlineKind::Run(run) = &mut inline.kind {
             run.style.color = run.style.color.or(color);
             run.style.bold |= bold;
+        }
+        if let (InlineKind::Math(math), Some(color)) = (&mut inline.kind, color) {
+            math.source = looks::painted(&math.source, sheet.color_of(color));
         }
     }
     *text = Text::from_inlines(inlines);
@@ -105,10 +162,13 @@ impl Reader<'_> {
         // The top is where a text stands that says nothing, unless its placeholder says another place.
         let usual = inherit.vertical.unwrap_or_default();
         let align = anchor.map_or(usual, vertical);
+        let inherited = std::mem::take(&mut self.shrinks);
         let mut text = TextBody {
             paragraphs: Vec::new(),
             align: (align != usual || usual != VerticalAlign::Top).then_some(align),
-            shrink: properties.is_some_and(|properties| child(properties, A, "normAutofit").is_some()),
+            shrink: super::fitted::shrinks(body).unwrap_or(inherited),
+            not_bold: false,
+            no_wrap: properties.and_then(|properties| properties.attribute("wrap")) == Some("none"),
         };
         let paragraphs: Vec<Node<'_, '_>> = children(body, A, "p").collect();
         // An empty body is written with one paragraph without text.
@@ -124,15 +184,35 @@ impl Reader<'_> {
             (super::lists::level(properties), super::lists::numbered(properties))
         };
         let points: Vec<_> = paragraphs.iter().map(list).collect();
+        let own = body_style(body, &sheet.scheme);
+        let says_light = |node: Node<'_, '_>| is_run(node) && on(node, "b") == Some(false);
+        // decker's words are bold where they say so, or where their placeholder makes them all: a text that is bold
+        // in part, in such a placeholder, says each.
+        text.not_bold = inherit.bold == Some(true) && body.descendants().any(says_light);
+        self.usual_bold = text.not_bold || own.bold == Some(true);
+        let spaces = super::spaces::Levels::of(child(body, A, "lstStyle")).over(std::mem::take(&mut self.spaces));
         for paragraph in paragraphs {
             let mut read = self.paragraph(sheet, paragraph, inherit, rtl);
+            super::lists::listed(&mut read, child(paragraph, A, "pPr"), &own, inherit);
+            let level = own.level(super::lists::level(child(paragraph, A, "pPr")));
+            read.size = read.size.or(level.size).or(own.size);
+            let properties = child(paragraph, A, "pPr");
+            spaces.give(&mut read, properties, super::lists::level(properties), inherit);
+            let is_plain = |font: &String| !font.starts_with('+') && !symbol_fonts::is_of_signs(font);
+            read.font = read.font.or_else(|| own.font.clone().filter(is_plain));
+            let color = sheet.chosen(level.color.or(own.color)).and_then(|color| sheet.text_color(color));
+            dress(sheet, &mut read.text, color, false);
             // In a placeholder with a color, the color of the other texts is a choice.
             if inherit.color.is_none() && sheet.plain.is_some() {
                 read.text = plainer(sheet, read.text);
             }
             text.paragraphs.push(read);
         }
+        self.usual_bold = false;
         super::lists::number_points(&mut text, &points);
+        if let Some(reached) = super::fitted::reached(body) {
+            self.reached.push((text.to_plain(), reached));
+        }
         text
     }
 
@@ -148,11 +228,12 @@ impl Reader<'_> {
         let level = super::lists::level(properties);
         // A deeper level may have a sign where the first has none, or room and no sign.
         let of_level = inherit.level(level).mark.filter(|_| level > 0);
+        let mut unsigned = false;
         let mut bullet = (inherit.bullets == Some(true) || of_level.is_some()).then_some(level);
         for mark in properties.into_iter().flat_map(|properties| properties.children().filter(Node::is_element)) {
             match mark.tag_name().name() {
                 "buChar" | "buAutoNum" | "buBlip" => bullet = Some(level),
-                "buNone" if of_level.as_deref() != Some("") => bullet = None,
+                "buNone" if of_level.as_deref() != Some("") => (bullet, unsigned) = (None, true),
                 _ => {}
             }
         }
@@ -160,6 +241,7 @@ impl Reader<'_> {
         let usual = || inherit.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
         let mark = properties.and_then(super::lists::mark).filter(|mark| bullet.is_some() && *mark != usual());
         let align = properties.and_then(|properties| properties.attribute("algn")).map(align);
+        let align = displayed_alone(node).or(align);
         let mut common = CommonStyle::default();
         let inlines = self.inlines(sheet, node, &mut common);
         if inlines.is_empty() {
@@ -172,7 +254,17 @@ impl Reader<'_> {
             let message = "A paragraph with several fonts or text sizes takes those of its first characters.";
             self.once(&sheet.place, "pptx.sizes", message);
         }
-        let text = Text::from_inlines(inlines);
+        let mut text = Text::from_inlines(inlines);
+        let mut tabs = if bullet.is_none() { tabs_before(&mut text) } else { 0 };
+        // A deeper level without a sign is as far as its level, unless it says that it is not.
+        if unsigned && tabs == 0 && properties.and_then(|properties| number(properties, "marL")) != Some(0.0) {
+            tabs = usize::from(level);
+        }
+        // Farther without a sign.
+        let mark = if tabs > 0 && !text.is_empty() { Some(String::new()) } else { mark };
+        if tabs > 0 && !text.is_empty() {
+            bullet = u8::try_from(tabs.min(8)).ok();
+        }
         // The file's word wins over the first letter: a name in Latin letters may start an Arabic sentence.
         let own = properties.and_then(|properties| on(properties, "rtl"));
         let rtl = own.or(rtl).filter(|rtl| !text.is_empty() && *rtl != text.is_rtl());
@@ -232,8 +324,13 @@ impl Reader<'_> {
                 }
                 "br" => inlines.push(Inline::new(InlineKind::LineBreak)),
                 "m" => {
+                    let sizes = node.descendants().filter(|run| is_run(*run)).filter_map(|run| number(run, "sz"));
+                    common.take(sizes.map(|size| size / 100.0).reduce(f64::max), None);
                     for math in node.children().filter(Node::is_element) {
-                        let source = self.formula_source(sheet, math);
+                        let mut source = self.formula_source(sheet, math, None);
+                        if is_displayed(math) && !source.is_empty() {
+                            source = looks::displayed(&source);
+                        }
                         inlines.push(Inline::math(&source));
                     }
                 }
@@ -243,10 +340,11 @@ impl Reader<'_> {
         inlines
     }
 
-    /// A formula of Office math (`m:oMath`, `m:oMathPara`) in Typst; when Typst cannot
-    /// read what comes out, its text in quotes, reported.
-    pub(super) fn formula_source(&mut self, sheet: &Sheet, node: Node<'_, '_>) -> String {
-        let source = crate::math::from_omml::formula(node);
+    /// A formula of Office math (`m:oMath`, `m:oMathPara`) in Typst, its characters in their colors but for those
+    /// of the color `around`; when Typst cannot read what comes out, its text in quotes, reported.
+    pub(super) fn formula_source(&mut self, sheet: &Sheet, node: Node<'_, '_>, around: Option<Color>) -> String {
+        let color = |run: Node<'_, '_>| math_color(sheet, run).map(|paint| sheet.color_of(paint));
+        let source = crate::math::from_omml::colored(node, &color, around);
         let Some(error) = crate::math::mistake(&source) else { return source };
         let short: String = source.chars().take(60).collect();
         let message = format!("Could not convert a formula to Typst ({error}). The formula text is kept: {short}");
@@ -272,10 +370,12 @@ impl Reader<'_> {
         sheet: &Sheet,
         properties: Option<Node<'_, '_>>,
     ) -> (CharStyle, Option<f64>, Option<String>) {
-        let Some(properties) = properties else { return (CharStyle::default(), None, None) };
+        let Some(properties) = properties else {
+            return (CharStyle { bold: self.usual_bold, ..CharStyle::default() }, None, None);
+        };
         let baseline = number(properties, "baseline").unwrap_or(0.0);
         let mut style = CharStyle {
-            bold: on(properties, "b").unwrap_or(false),
+            bold: on(properties, "b").unwrap_or(self.usual_bold),
             italic: on(properties, "i").unwrap_or(false),
             underline: properties.attribute("u").is_some_and(|line| line != "none"),
             strike: properties.attribute("strike").is_some_and(|line| line != "noStrike"),

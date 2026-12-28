@@ -9,9 +9,13 @@ import type { LibraryKind } from "../wire/LibraryKind";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 import type { Backend, ClipboardContents, Listener } from "./backend";
+import { openWritten } from "./written";
 import { contentsOf, writeRich } from "./clipboard";
 import { askPath, DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, exportFilter, fileFilter, withExtension, type FileKind } from "./files";
 import { say } from "../words/words";
+
+/** Whether the page only notes what it would open (see `addressOpener`). */
+const keepsAddresses = (search: string): boolean => new URLSearchParams(search).get("addresses") === "keep";
 
 /**
  * What opening an address (a link of the document) does in a browser, by the page's own
@@ -20,7 +24,7 @@ import { say } from "../words/words";
  * or reaches the network, and a test can read what would have been opened.
  */
 export function addressOpener(search: string): (address: string) => void {
-  if (new URLSearchParams(search).get("addresses") === "keep") {
+  if (keepsAddresses(search)) {
     return (address) => {
       const kept = globalThis as { deckerAddresses?: string[] };
       kept.deckerAddresses = [...(kept.deckerAddresses ?? []), address];
@@ -174,6 +178,12 @@ export class SocketBackend implements Backend {
 
   async openAddress(address: string): Promise<void> {
     this.opener(address);
+  }
+
+  async openExported(path: string, show: boolean): Promise<void> {
+    // The browser tests open nothing: what would be opened is noted with the addresses.
+    if (keepsAddresses(location.search)) return this.opener(`file://${show ? path.replace(/[^/\\]+$/, "") : path}`);
+    await openWritten((call) => this.call(call), path, show);
   }
 
   private receive(received: Received): void {

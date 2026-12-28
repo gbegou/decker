@@ -26,6 +26,9 @@ fn letters_symbols_and_words() {
     assert_eq!(typst(&r("a/b_c")), "a \\/ b \\_ c");
     assert_eq!(typst("<m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr><m:t>max flow</m:t></m:r>"), "max \"flow\"");
     assert_eq!(typst("<m:r><m:rPr><m:nor/></m:rPr><m:t>if x</m:t></m:r>"), "\"if x\"");
+    // Office cuts a word before its accented letters.
+    let cut = format!("<m:r><m:rPr><m:sty m:val=\"p\"/></m:rPr><m:t>calibr</m:t></m:r>{}", r("é)=a"));
+    assert_eq!(typst(&cut), "\"calibré\") = a");
     // Mathematical italic letters are letters.
     assert_eq!(typst(&r("𝑥𝑦")), "x y");
     assert_eq!(typst("<m:r><m:rPr><m:sty m:val=\"bi\"/></m:rPr><m:t>u</m:t></m:r>"), "bold(u)");
@@ -85,6 +88,72 @@ fn structures_are_their_functions() {
     );
     assert_eq!(typst(&lim), "lim_(x → 0) f");
     assert_eq!(typst(&format!("<m:sSup><m:e>{paren}</m:e><m:sup>{}</m:sup></m:sSup>", r("2"))), "(a + b)^2");
+}
+
+#[test]
+fn what_follows_a_script_is_not_in_it() {
+    let sub = |base: &str, script: &str| format!("<m:sSub><m:e>{}</m:e><m:sub>{}</m:sub></m:sSub>", r(base), r(script));
+    for (omml, expected) in [
+        (format!("{}{}", sub("R", "i"), r("(W)")), "R_i (W)"),
+        (format!("{}<m:d><m:e>{}</m:e></m:d>", sub("R", "i"), r("W")), "R_i (W)"),
+        (format!("{}{}", sub("R", "i+1"), r("(W)")), "R_(i + 1) (W)"),
+        (format!("{}{}", sub("x", "1"), r("2")), "x_1 2"),
+        (format!("{}{}", sub("x", "1"), r(".5")), "x_1 . 5"),
+        (format!("{}{}", sub("x", "i"), r("!")), "x_i !"),
+        (sub("a-b", "i"), "a - b_i"),
+        (sub("[a]", "i"), "[a]_i"),
+        // The base starts with what the script is not on.
+        (sub(",W", "i"), ", W_i"),
+    ] {
+        assert_eq!(typst(&omml), expected);
+    }
+    let prescripts =
+        format!("<m:sPre><m:sub>{}</m:sub><m:sup>{}</m:sup><m:e>{}</m:e></m:sPre>", r("a,b"), r("2"), r("x"));
+    assert_eq!(typst(&prescripts), "attach(x, tl: 2, bl: a\\, b)");
+}
+
+#[test]
+fn commas_stay_in_the_argument_they_are_in() {
+    let frac = format!("<m:f><m:num>{}</m:num><m:den>{}</m:den></m:f>", r("a,b;c"), r("f(x,y)"));
+    assert_eq!(typst(&frac), "frac(a\\, b\\; c, f(x, y))");
+    let hat = format!("<m:acc><m:e>{}</m:e></m:acc>", r("a,b"));
+    assert_eq!(typst(&hat), "hat(a\\, b)");
+}
+
+#[test]
+fn an_empty_cell_leaves_the_others_in_their_rows() {
+    let cell = |text: &str| format!("<m:e>{text}</m:e>");
+    let row = |a: &str, b: &str| format!("<m:mr>{}{}</m:mr>", cell(a), cell(b));
+    let matrix = format!("<m:m>{}{}</m:m>", row(&r("a"), ""), row("", &r("b")));
+    assert_eq!(typst(&matrix), "mat(delim: #none, a, \"\"; \"\", b)");
+}
+
+#[test]
+fn spaces_that_part_things_are_kept() {
+    assert_eq!(typst(&r("a\u{a0}\u{a0}\u{a0}\u{a0}b")), "a quad b");
+    assert_eq!(typst(&r("a\u{2003}\u{2003}b")), "a quad quad b");
+    assert_eq!(typst(&r("a b")), "a b");
+    assert_eq!(typst(&r("a\u{2009}b")), "a thin b");
+    let bar = |inside: &str| format!("<m:acc><m:accPr><m:chr m:val=\"\u{305}\"/></m:accPr><m:e>{inside}</m:e></m:acc>");
+    assert_eq!(typst(&bar(&bar(&r("τ")))), "overline(overline(τ))");
+}
+
+#[test]
+fn parts_of_a_formula_have_their_colors() {
+    let red = "<w:rPr><w:color w:val=\"C00000\"/></w:rPr>";
+    let xml =
+        format!("<m:oMath xmlns:m=\"{MATH}\" xmlns:w=\"{WORD}\"><m:r>{red}<m:t>a,b</m:t></m:r>{}</m:oMath>", r("=c"));
+    let tree = roxmltree::Document::parse(&xml).expect("well formed");
+    let color = |run: Node<'_, '_>| {
+        run.descendants().any(|node| node.tag_name().name() == "color").then_some(Color { red: 192, green: 0, blue: 0 })
+    };
+    let source = colored(tree.root_element(), &color, None);
+    assert_eq!(source, "text(fill: #rgb(\"#c00000\"), a\\, b) = c");
+    let omml = crate::math::omml::to_omml(&source, &|_: &str| None).expect("written");
+    assert_eq!(omml.matches("<w:color w:val=\"C00000\"/>").count(), 3, "{omml}");
+    let latex = crate::math::latex::convert(&source, &|_: &str| None).expect("written");
+    assert_eq!(latex.latex, "{\\color[HTML]{C00000} a, b} = c");
+    assert!(latex.packages.contains(&"xcolor"));
 }
 
 #[test]

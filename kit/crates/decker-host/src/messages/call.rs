@@ -14,8 +14,9 @@ use decker_doc::edit::{Command, Query};
 use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
-    BibChange, BibEntryEdit, InkChange, Input, LibraryChange, LibraryKind, NotationChange, NotationLibraryChange,
-    PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, WindowRequest,
+    BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
+    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled,
+    WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{BroughtFormatting, SampleWords, SlideId};
@@ -451,12 +452,25 @@ pub enum Call {
         path: String,
     },
     /// Merge a Word file a co-author sent back into the document: what they changed
-    /// shows as tracked changes under their name. Answered by [`Reply::Merged`].
+    /// shows as tracked changes under their name. What the document was before is saved as a version. Answered by
+    /// [`Reply::Merged`].
     MergeWord {
         /// The session of the document.
         session: SessionId,
         /// The Word file.
         path: String,
+        /// Who merges: signs the version this makes.
+        signer: Signer,
+    },
+    /// Choose between ours and a co-author's, for something both changed outside the text (see
+    /// [`decker_doc::Difference`]). One step to undo. Answered by [`Reply::Done`].
+    Choose {
+        /// The session of the document.
+        session: SessionId,
+        /// The difference.
+        difference: u64,
+        /// What to keep.
+        keep: Keep,
     },
     /// Write the document in another format. Answered by [`Reply::Exported`]. Each
     /// format says whether it is for documents, for presentations or for both.
@@ -529,6 +543,14 @@ pub enum Call {
     OpenAddress {
         /// The address, as the link has it.
         address: String,
+    },
+    /// Open what was just exported, a file with the person's program for it or a folder, or show it in its
+    /// folder. A program is never opened. Answered by [`Reply::Done`].
+    OpenExported {
+        /// The path of the file or of the folder.
+        path: String,
+        /// Whether to show it in its folder rather than open it.
+        show: bool,
     },
     // Finding the cause of a problem (see `diagnosis/`).
     /// The log, the debug mode, the diagnostics: answered by [`Reply::Diagnosis`], or as the
@@ -693,6 +715,9 @@ pub enum Call {
         title: String,
         /// The presentation, or the file of layouts, whose layouts it takes.
         layouts: String,
+        /// The locale whose language it is in; empty for the language of `layouts`.
+        #[serde(default)]
+        locale: String,
     },
     /// Write a PDF of a presentation at a path: the talk, the handout, or everything.
     SlidesExportPdf {
@@ -1041,6 +1066,25 @@ pub enum Call {
     SlidesSelection {
         /// The session of the presentation.
         session: SessionId,
+    },
+    /// A slide or an element as the fields `presentation.toml` would hold. Answered by
+    /// [`Reply::SlideFields`].
+    SlideFields {
+        /// The session of the presentation.
+        session: SessionId,
+        /// Which one.
+        of: FieldsOf,
+    },
+    /// Change some of these fields, as one step of undo. Answered by [`Reply::Done`], or
+    /// [`Reply::Failed`] with what a field lacks.
+    ChangeSlideFields {
+        /// The session of the presentation.
+        session: SessionId,
+        /// Of which slide or element.
+        of: FieldsOf,
+        /// The fields that change, by name; `null` for the usual value.
+        #[ts(type = "Record<string, unknown>")]
+        set: serde_json::Map<String, serde_json::Value>,
     },
     // Macros (see `macros/` and `docs/dev/python.md`).
     /// The macros of a document or presentation: its own and the person's. Answered by

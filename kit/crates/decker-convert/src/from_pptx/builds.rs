@@ -27,7 +27,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use decker_slides::{
-    Changes, Easing, Effect, Element, ElementId, Rect, Reveal, RevealBy, Size, Step, Transition, Trigger,
+    Changes, Easing, Effect, ElementKind, Rect, Reveal, RevealBy, Shape, Size, Step, TextBox, Transition, Trigger,
 };
 use decker_text::Paint;
 use roxmltree::Node;
@@ -127,17 +127,32 @@ impl Reader<'_> {
     fn reveal(&mut self, sheet: &Sheet, reads: &mut [Read], target: u32, clicks: &[(usize, u32)]) {
         let Some(read) = reads.iter_mut().find(|read| read.id == target) else { return };
         let Some(from) = clicks.iter().map(|(_, click)| *click).min() else { return };
-        // One paragraph a click, from the first: what decker's own reveal does.
-        let in_order = clicks.iter().enumerate().all(|(rank, (paragraph, click))| {
-            *paragraph == rank && u32::try_from(rank).is_ok_and(|rank| *click == from + rank)
-        });
-        let mut element = Element { id: ElementId(0), attrs: read.attrs.clone(), kind: read.kind.clone() };
-        element.attrs.reveal = Some(Reveal { by: RevealBy::Paragraphs, from });
-        if in_order && element.reveal_parts() as usize == clicks.len() {
-            read.attrs.reveal = element.attrs.reveal;
+        let of = |rank: usize| clicks.iter().filter(|(paragraph, _)| *paragraph == rank).map(|(_, click)| *click).min();
+        let mut kind = read.kind.clone();
+        let (ElementKind::Text(TextBox { body, .. }) | ElementKind::Shape(Shape { body, .. })) = &mut kind else {
+            return;
+        };
+        // A paragraph that nothing brings is there from the start; an empty one is not seen, and says nothing.
+        let mut before = None;
+        let mut in_order = true;
+        for (rank, paragraph) in body.paragraphs.iter_mut().enumerate() {
+            let empty = paragraph.text.is_empty();
+            let Some(at) = of(rank).or(before.filter(|_| empty)).or((!empty).then_some(0)) else {
+                (paragraph.click, before) = (Some(0), Some(0));
+                continue;
+            };
+            in_order &= before.is_none_or(|before| before <= at);
+            let usual = before.map_or(from, |before: u32| before + 1);
+            paragraph.click = (at != usual).then_some(at);
+            before = Some(at);
+        }
+        if in_order {
+            read.kind = kind;
+            read.attrs.reveal = Some(Reveal { by: RevealBy::Paragraphs, from });
             return;
         }
-        let message = "Paragraphs with an unsupported order of animation appear together, at the first click.";
+        let message = "The paragraphs of a text come in another order than they are written: decker shows them \
+                       together, at the first of their clicks.";
         self.warn(&sheet.place, "pptx.paragraphs", message);
         if from > 0 {
             read.attrs.steps.insert(0, Step { changes: hidden(), ..Step::default() });

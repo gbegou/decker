@@ -91,6 +91,7 @@
           }}
           names={(typed) => presentation.complete(typed, true)}
           latex={(source) => presentation.readLatex(source)}
+          looks
           library={{ summaries: (keys) => presentation.summaries(keys), draw: (symbols) => presentation.drawSymbols(symbols) }}
         />
       </div>
@@ -127,7 +128,7 @@
         <SlidePanel {slide} {presentation} run={(command) => presentation.run(command)} />
       {/key}
       {#if presentation.model}
-        <PresentationFields meta={presentation.model.meta} run={(command) => presentation.run(command)} />
+        <PresentationFields meta={presentation.model.meta} settings={presentation.model.settings} run={(command) => presentation.run(command)} />
       {/if}
     {:else}
       <p>{say("inspect.noSlide")}</p>

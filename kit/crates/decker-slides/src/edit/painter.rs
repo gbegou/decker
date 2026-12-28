@@ -54,7 +54,7 @@ fn copied_style(kind: &ElementKind) -> CopiedStyle {
     }
 }
 
-/// A body given the style of another: where the text sits, and the alignment, size and
+/// A body given the style of another: where the text sits, and the alignment, spacing, size and
 /// font of its first paragraph on every paragraph.
 fn painted_body(body: &mut TextBody, from: &TextBody) {
     body.align = from.align;
@@ -62,6 +62,9 @@ fn painted_body(body: &mut TextBody, from: &TextBody) {
         for paragraph in &mut body.paragraphs {
             paragraph.align = first.align;
             paragraph.size = first.size;
+            paragraph.space_before = first.space_before;
+            paragraph.space_after = first.space_after;
+            paragraph.line_spacing = first.line_spacing;
             paragraph.font.clone_from(&first.font);
         }
     }

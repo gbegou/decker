@@ -8,6 +8,7 @@
   import { decimalOf, GREY, type Group, type Rgb, valueAt, withValue } from "../../document/fields";
   import { fonts } from "../../document/fonts.svelte";
   import { PALETTE_SIZE, providedColors, WHITE } from "../../slides/colors";
+  import type { Dash } from "../../wire/Dash";
   import type { Paint } from "../../wire/Paint";
   import { say } from "../../words/words";
   import ColorField from "../ColorField.svelte";
@@ -37,8 +38,9 @@
   /** What the list of fonts is called, for the fields that offer it: several panels can be shown. */
   const unique = $props.id();
 
-  /** A line as a stroke field shows it: a color and a width. */
-  type Line = { color: Paint; width: number };
+  /** A line as a stroke field shows it: a color, a width, and whether it is dashed. */
+  type Line = { color: Paint; width: number; dash: Dash };
+  const DASHES: Dash[] = ["solid", "dashed", "dotted", "dash-dotted"];
 
   /** The rows of a field of code: enough for what it holds, up to `LONGEST`, where it scrolls. */
   const LONGEST = 24;
@@ -144,7 +146,7 @@
               data-field={field.path}
               checked={line !== null}
               onchange={(event) =>
-                onchange(withValue(of, field.path, event.currentTarget.checked ? { color: first(false), width: 1 } : null))}
+                onchange(withValue(of, field.path, event.currentTarget.checked ? { color: first(false), width: 1, dash: "solid" } : null))}
             />
             <span>{say(field.words)}</span>
           </label>
@@ -163,6 +165,17 @@
                 return String(width);
               })}
             />
+            <select
+              class="dash"
+              data-dash
+              aria-label={say("fields.dash")}
+              value={line.dash}
+              onchange={(event) => onchange(withValue(of, field.path, { ...line, dash: event.currentTarget.value as Dash }))}
+            >
+              {#each DASHES as dash}
+                <option value={dash}>{say(`dash.${dash}`)}</option>
+              {/each}
+            </select>
           {/if}
         </div>
       {:else if field.kind === "palette"}
@@ -250,12 +263,19 @@
     color: var(--ink-soft);
     font-size: var(--text-small);
   }
+  /* Its two buttons share a line. */
+  .palette button {
+    flex: 1 1 40%;
+  }
   .color .check {
     flex: 1;
   }
+  /* The width and the style of a line share a row, under its colors. */
   input.width {
-    width: 56px;
-    margin-left: auto;
+    flex: 0 0 64px;
+  }
+  select.dash {
+    flex: 1 1 140px;
   }
   fieldset > * {
     grid-column: 1 / -1;

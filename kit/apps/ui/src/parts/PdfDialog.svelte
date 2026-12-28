@@ -35,7 +35,12 @@
     { value: "Notes", words: "pdf.notes", hint: "pdf.notesHint" },
   ] as const;
 
-  let of = $state<SlidesPdf>("Handout");
+  /** The choices of the list; a handout on paper is the handout, with several slides on a page. */
+  let of = $state<(typeof SLIDES)[number]["value"]>("Handout");
+  /** How many slides of the handout are on a page: 1 is a page of the size of the slide. */
+  let perPage = $state(1);
+  let lines = $state(false);
+  const slides: SlidesPdf = $derived(of === "Handout" && perPage > 1 ? { Sheets: { per_page: perPage, lines } } : of);
   const slidesHint = $derived(SLIDES.find((one) => one.value === of)?.hint ?? "pdf.handoutHint");
 
   /** The part with the fields. */
@@ -62,7 +67,8 @@
       file = structuredClone(said.meta.file);
       hidden = said.meta.hide_authors;
     }
-    if (said.slides) of = said.slides;
+    if (said.slides && typeof said.slides === "object") ({ per_page: perPage, lines } = said.slides.Sheets);
+    else if (said.slides) of = said.slides;
     kept = said;
     // The fields can be reached from now on: the first one takes the keyboard.
     await tick();
@@ -114,7 +120,7 @@
   function keep(): void {
     if (!kept) return;
     const meta = kept.meta && { ...kept.meta, file: $state.snapshot(file), hide_authors: hidden };
-    subject.keep({ standard, meta, slides: kept.slides && of }, { ...kept, standard: Pdf.standardOf(kept.standard).value });
+    subject.keep({ standard, meta, slides: kept.slides && slides }, { ...kept, standard: Pdf.standardOf(kept.standard).value });
   }
 
   /** Today, for the field of the date when a date of one's own is first chosen. */
@@ -140,7 +146,7 @@
     <form
       onsubmit={(event) => {
         event.preventDefault();
-        if (kept && readable) onexport(choices, of, keep);
+        if (kept && readable) onexport(choices, slides, keep);
       }}
     >
       <div class="body" inert={!kept} bind:this={body}>
@@ -148,11 +154,25 @@
         {#if subject.hasSlides}
           <label class="row">
             <span>{say("pdf.slides")}</span>
-            <select bind:value={of} aria-describedby="pdf-slides">
+            <select bind:value={of} data-field="slides" aria-describedby="pdf-slides">
               {#each SLIDES as one}<option value={one.value}>{say(one.words)}</option>{/each}
             </select>
           </label>
-          {@render hint("pdf-slides", say(slidesHint))}
+          {@render hint("pdf-slides", say(perPage > 1 && of === "Handout" ? "pdf.paperHint" : slidesHint))}
+          {#if of === "Handout"}
+            <label class="row">
+              <span>{say("pdf.perPage")}</span>
+              <select bind:value={perPage} data-field="per-page">
+                {#each [1, 2, 4, 6] as count}<option value={count}>{count}</option>{/each}
+              </select>
+            </label>
+            {#if perPage > 1}
+              <label class="check">
+                <input type="checkbox" bind:checked={lines} />
+                <span>{say("pdf.lines")}</span>
+              </label>
+            {/if}
+          {/if}
         {:else}
           {#if subject.chapter}
             <label class="row">

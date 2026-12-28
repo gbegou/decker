@@ -3,9 +3,9 @@
 
 use decker_doc::{Align, Diagnostic, Merge, Picture, Table};
 use decker_slides::{
-    Changes, Container, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Mask, Outline, Paragraph,
-    PictureBox, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox, TextBody, TextBox,
-    Transition, Trigger, TypstBox, Video,
+    Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
+    Paragraph, PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox,
+    TextBody, TextBox, Transition, Trigger, TypstBox, Video, Visibility,
 };
 use decker_text::{CharStyle, Inline, Text};
 
@@ -76,6 +76,26 @@ fn the_slide_number_is_a_field() {
 }
 
 #[test]
+fn the_numbers_are_those_of_the_pdf_when_slides_are_hidden() {
+    let mut presentation = Presentation::new();
+    presentation.push_layout(Layout { name: "Foot".into(), ..Layout::default() });
+    let foot = text_box(vec![Paragraph::plain("{{slide}} of {{slides}}")]);
+    presentation.push_element(&Container::Layout("Foot".into()), at(0.0, 500.0, 80.0, 20.0), foot);
+    for visibility in [Visibility::Everywhere, Visibility::HandoutOnly, Visibility::Everywhere] {
+        presentation.push_slide(SlideAttrs { layout: Some("Foot".into()), visibility, ..SlideAttrs::default() });
+    }
+    let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+    let parts = parts(&written.bytes);
+    assert!(!part(&parts, "ppt/slideLayouts/slideLayout1.xml").contains("slidenum"), "on each slide instead");
+    for (rank, number) in ["1", "1.1", "2"].into_iter().enumerate() {
+        let slide = part(&parts, &format!("ppt/slides/slide{}.xml", rank + 1));
+        assert!(slide.contains(&format!("<a:t>{number}</a:t>")) && slide.contains("<a:t> of 2</a:t>"), "{slide}");
+        assert!(!slide.contains("slidenum"), "{slide}");
+    }
+    assert_eq!(written.diagnostics.iter().map(|one| one.code).collect::<Vec<_>>(), ["pptx.numbers"]);
+}
+
+#[test]
 fn a_picture_is_cropped_masked_flipped_and_rotated() {
     let picture = PictureBox {
         picture: Picture {
@@ -112,21 +132,37 @@ fn shapes_have_their_geometry_fill_and_outline() {
     let shape = Shape {
         kind: ShapeKind::Rectangle,
         fill: Some(color(0xff, 0, 0).into()),
-        stroke: Some(Stroke { color: color(0, 0, 0xff).into(), width: 3.0 }),
+        stroke: Some(Stroke::new(color(0, 0, 0xff), 3.0)),
         ..Shape::default()
     };
     let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(shape));
     assert!(slide.contains("<a:prstGeom prst=\"rect\">"), "{slide}");
     assert!(slide.contains("<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>"), "{slide}");
     assert!(slide.contains("<a:ln w=\"38100\"><a:solidFill><a:srgbClr val=\"0000FF\"/>"), "{slide}");
-    let line = Shape {
-        kind: ShapeKind::Line,
-        stroke: Some(Stroke { color: color(0, 0, 0).into(), width: 1.0 }),
-        ..Shape::default()
-    };
+    let stroke = Some(Stroke { dash: Dash::Dotted, ..Stroke::new(color(0, 0, 0), 1.0) });
+    let dotted = Shape { kind: ShapeKind::Arrow, stroke, ..Shape::default() };
+    let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(dotted));
+    assert!(slide.contains("</a:solidFill><a:prstDash val=\"sysDot\"/><a:tailEnd"), "the schema orders them: {slide}");
+    let line = Shape { kind: ShapeKind::Line, stroke: Some(Stroke::new(color(0, 0, 0), 1.0)), ..Shape::default() };
     let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), ElementKind::Shape(line));
     assert!(slide.contains("prst=\"line\""), "{slide}");
     assert!(!slide.contains("tailEnd"), "a line has no arrowhead: {slide}");
+}
+
+#[test]
+fn a_paragraph_has_its_spaces_before_its_sign() {
+    let spaced = Paragraph {
+        bullet: Some(0),
+        space_before: Some(6.0),
+        space_after: Some(12.5),
+        line_spacing: Some(1.5),
+        ..Paragraph::plain("Tide")
+    };
+    let (slide, _) = alone(at(0.0, 0.0, 100.0, 50.0), text_box(vec![spaced, Paragraph::plain("Wave")]));
+    let spaces = "<a:lnSpc><a:spcPct val=\"150000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"600\"/></a:spcBef>\
+                  <a:spcAft><a:spcPts val=\"1250\"/></a:spcAft><a:bu";
+    assert!(slide.contains(spaces), "{slide}");
+    assert_eq!(slide.matches("spcPts").count(), 2, "the other says none: {slide}");
 }
 
 #[test]
@@ -176,7 +212,7 @@ fn a_group_holds_its_elements_in_its_own_frame_and_rotates() {
 }
 
 #[test]
-fn a_formula_is_office_math_with_its_source_beside() {
+fn a_formula_is_office_math_with_a_picture_beside() {
     let formula = Formula { source: "x^2".into(), ..Formula::default() };
     let (slide, diagnostics) = alone(at(0.0, 0.0, 200.0, 50.0), ElementKind::Formula(formula));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
@@ -184,7 +220,8 @@ fn a_formula_is_office_math_with_its_source_beside() {
     assert!(slide.contains("<a14:m><m:oMathPara>"), "{slide}");
     assert!(slide.contains("<m:sSup>"), "{slide}");
     assert!(slide.contains("<mc:Fallback>"), "{slide}");
-    assert!(slide.contains("<a:t>x^2</a:t>"), "the source, for programs without Office math: {slide}");
+    let (_, beside) = slide.split_once("<mc:Fallback>").expect("a picture for programs without Office math");
+    assert!(beside.contains("<p:pic>") && beside.contains("<a:blip r:embed="), "{slide}");
 }
 
 #[test]
@@ -202,7 +239,8 @@ fn a_formula_in_text_is_office_math_in_the_paragraph() {
     let (slide, _) =
         alone(at(0.0, 0.0, 200.0, 50.0), text_box(vec![Paragraph { text: words, ..Paragraph::default() }]));
     assert!(slide.contains("<a14:m><m:oMath><m:f>"), "{slide}");
-    assert!(slide.contains("<a:t>a/b</a:t>"), "the source in the fallback: {slide}");
+    let (_, beside) = slide.split_once("<mc:Fallback>").expect("a picture for programs without Office math");
+    assert!(beside.contains("<p:pic>") && beside.contains("descr=\"so "), "{slide}");
 }
 
 #[test]
@@ -339,4 +377,51 @@ fn a_slide_on_a_missing_layout_is_reported() {
     let slide = SlideAttrs { layout: Some("Nowhere".into()), ..SlideAttrs::default() };
     let (_, diagnostics) = on_slide(slide, at(0.0, 0.0, 1.0, 1.0), ElementKind::Shape(Shape::default()));
     assert_eq!(codes(&diagnostics), ["pptx.layout"]);
+}
+
+#[test]
+fn a_line_is_attached_to_the_boxes_it_touches() {
+    let mut presentation = Presentation::new();
+    let on = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+    let shape = |kind| ElementKind::Shape(Shape { kind, ..Shape::default() });
+    presentation.push_element(&on, at(100.0, 100.0, 80.0, 40.0), shape(ShapeKind::Rectangle));
+    presentation.push_element(&on, at(300.0, 200.0, 80.0, 40.0), shape(ShapeKind::Ellipse));
+    // From the right side of the box to the left of the ellipse, and one that touches nothing.
+    presentation.push_element(&on, at(180.0, 120.0, 120.0, 100.0), shape(ShapeKind::Arrow));
+    presentation.push_element(&on, at(500.0, 120.0, 120.0, 100.0), shape(ShapeKind::Line));
+    let node = |x, y| PathNode { point: Point { x, y }, before: None, after: None };
+    let path = vec![node(0.0, 1.0), node(0.25, 1.0), node(0.25, 0.0), node(1.0, 0.0)];
+    let bent = Shape { kind: ShapeKind::Path, path, ..Shape::default() };
+    presentation.push_element(&on, at(500.0, 300.0, 100.0, 50.0), ElementKind::Shape(bent));
+    let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+    let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
+    let (first, second) = (id_of(&slide, "Shape 2"), id_of(&slide, "Shape 3"));
+    let ends = format!("<a:stCxn id=\"{first}\" idx=\"3\"/><a:endCxn id=\"{second}\" idx=\"2\"/>");
+    assert!(slide.contains(&ends), "{slide}");
+    assert_eq!((slide.matches("<p:cxnSp>").count(), slide.matches("<a:stCxn").count()), (3, 1));
+    assert!(slide.contains("bentConnector3\"><a:avLst><a:gd name=\"adj1\" fmla=\"val 25000\"/>"), "{slide}");
+}
+
+/// The id of the shape of a name.
+fn id_of(slide: &str, name: &str) -> String {
+    let before = slide.split(&format!("\" name=\"{name}\"")).next().expect("the shape");
+    before.rsplit('"').next().unwrap_or_default().to_string()
+}
+
+#[test]
+fn a_text_that_shrinks_says_how_much() {
+    let fit = |lines: usize| {
+        let mut presentation = Presentation::new();
+        let on = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+        let paragraphs =
+            vec![Paragraph { font: Some("Fira Sans".into()), size: Some(20.0), ..Paragraph::plain("tide") }; lines];
+        let body = TextBody { paragraphs, shrink: true, ..TextBody::default() };
+        let text = ElementKind::Text(TextBox { body, ..TextBox::default() });
+        presentation.push_element(&on, at(100.0, 100.0, 400.0, 400.0), text);
+        let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+        let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
+        slide.split("<a:normAutofit").nth(1).and_then(|rest| rest.split("/>").next()).map(String::from)
+    };
+    assert_eq!(fit(2).as_deref(), Some(""));
+    assert_eq!(fit(26).as_deref(), Some(" fontScale=\"77500\" lnSpcReduction=\"20000\""));
 }

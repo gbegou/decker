@@ -5,7 +5,7 @@ use decker_science::words::slide_word;
 
 use crate::element::{Element, ElementKind};
 use crate::presentation::Presentation;
-use crate::visibility::{editor_number, slide_number, Output};
+use crate::visibility::{slide_label, Output};
 
 /// The credits of the pictures of the slides an output has, with the numbers of the slides there; for the
 /// editor (`None`), those of all the slides but the drafts, with the numbers it shows. A credit is there once.
@@ -27,14 +27,9 @@ use crate::visibility::{editor_number, slide_number, Output};
 pub fn picture_credits(presentation: &Presentation, output: Option<Output>) -> Vec<Credited> {
     let word = slide_word(&presentation.meta.language);
     let (mut list, mut everywhere) = (CreditList::default(), CreditList::default());
-    let slides = presentation.slides();
-    for (rank, slide) in slides.iter().enumerate() {
-        let number = match output {
-            Some(output) => slide_number(slides, rank, output),
-            None => editor_number(slides, rank),
-        };
-        let Some(number) = number else { continue };
-        gather(presentation, &slide.elements, word, &number.to_string(), &mut list);
+    for (rank, slide) in presentation.slides().iter().enumerate() {
+        let Some(number) = slide_label(presentation, rank, output) else { continue };
+        gather(presentation, &slide.elements, word, &number, &mut list);
         gather(presentation, &presentation.look_of(slide).layout.elements, word, "", &mut everywhere);
     }
     let mut entries = list.entries();

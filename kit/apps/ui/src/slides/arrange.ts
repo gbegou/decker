@@ -32,8 +32,8 @@ export function keptRatio(before: Rect, after: Rect): Rect {
   return after;
 }
 
-/** A name for an element in a list: its own name, else its kind and the start of its text. */
-export function labelOf(element: Element): string {
+/** A name for an element in a list: its own name, else its kind and the start of its text, of `most` letters. */
+export function labelOf(element: Element, most = 24): string {
   if (element.attrs.name !== "") return element.attrs.name;
   const kind = element.kind;
   const words =
@@ -42,8 +42,8 @@ export function labelOf(element: Element): string {
       : kind.type === "Formula"
         ? kind.value.source
         : "";
-  const start = words.trim().slice(0, 24);
-  return start === "" ? kind.type : `${kind.type} “${start}${words.trim().length > 24 ? "…" : ""}”`;
+  const start = words.trim().slice(0, most);
+  return start === "" ? kind.type : `${kind.type} “${start}${words.trim().length > most ? "…" : ""}”`;
 }
 
 /** The letters of the runs of a text, whatever their style (formulas and notes left out). */

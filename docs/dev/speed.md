@@ -63,6 +63,29 @@ The talk of 200 slides: first slide 21, a letter 5 / 52, an element moved 5, a s
 
 In the browser, the whole way: a letter 58 in the middle of `plain` 100, 64 in `thesis` 100, of which some 16 are the wait for the next frame; the first page after 833, the loading of the app included.
 
+### Measured again, 28 December 2026
+
+In a release build, against the program of the morning before (by turns, each document in a process of its own), with other builds
+at work: a load of 15 to 24 on 4 cores. **The two programs are as fast as one another.** Ten turns of three documents, in milliseconds,
+*the fastest – the median*:
+
+| Document (pages) | | First page | All pages | A letter, shown | Settled | A formula, settled |
+|---|---|---|---|---|---|---|
+| plain (83) | 27 December | 59 – 87 | 1245 – 1612 | 10 – 11 | 160 – 183 | 173 – 203 |
+| | 28 December | 80 – 124 | 1406 – 1628 | 9 – 14 | 159 – 184 | 170 – 212 |
+| thesis (79) | 27 December | 250 – 402 | 2246 – 2476 | 14 – 19 | 243 – 291 | 873 – 1045 |
+| | 28 December | 253 – 348 | 2239 – 2656 | 19 – 28 | 281 – 322 | 926 – 1081 |
+| formulas (122) | 27 December | 114 – 182 | 3054 – 3416 | 17 – 26 | 461 – 564 | 1878 – 2181 |
+| | 28 December | 118 – 156 | 3103 – 3890 | 21 – 24 | 543 – 563 | 1885 – 2287 |
+
+Three turns of the whole table above gave some 1.4 times its figures, for both programs. The thesis of 226 pages: first page 407, all 7682, a letter
+in the middle 51 / 1011, a formula 42 / 3433, a citation 45 / 4279, 3454 MB; the talk of 200 slides: first slide 44, a letter 10 / 86, a slide
+added 18 / 1151. These are a loaded machine's: the table above stays the one to compare with.
+
+`cargo fuzz run code`, the same night, now that a drawing can be a figure of the text (`kind: image`): 361,000 pieces of Typst code in an hour, on
+two processors. Every piece that decker lets through [without a trial](architecture/own-code.md) came to its end within the 10 seconds and
+the 3 GB allowed.
+
 ### A thesis with chapters
 
 `chapters` as a window has it, [typeset by parts](architecture/typing.md#a-long-document-by-parts) and as one source,
@@ -129,6 +152,33 @@ as above on 24 December 2026 (mean of two or three turns; a load of 4 to 9). In 
 A PDF of 226 pages takes 380 to 570 ms (two runs) from the pages of the window (`budgets.rs`). It took 2.0 to 3.6 s when the whole
 was typeset again for it, and takes about 0.3 s from one source: what is left is giving each element its own name.
 
+### Long equations and the links from symbols
+
+An equation that may reach its number is measured, which takes a millisecond. Most are short: `at-most` in
+`decker.typ` counts their signs first, and only those that come near the number are measured. An equation that did not
+change is not measured again, since Typst keeps what a function gave for the same input.
+
+A document of 900 short equations, typeset whole by the program (a development build, processor time of three turns,
+27 December 2026): 1.7 to 2.1 s when each is measured, 1.5 s when their signs are counted, 1.3 to 1.4 s with no
+care of the number at all.
+
+While typing (medians of four turns of `formulas 100` and three of `thesis 300`, a load of 17 to 23, *shown / settled* in
+milliseconds). Tables with whole column headings are in the second version too:
+
+| Document (pages) | | Letter, middle | In a heading | Formula | Paragraph more |
+|---|---|---|---|---|---|
+| formulas (122) | each measured | 32 / 761 | 17 / 1249 | 35 / 2964 | 37 / 2874 |
+| | signs counted | 36 / 765 | 16 / 1167 | 32 / 2730 | 31 / 2921 |
+| thesis (226) | each measured | 52 / 888 | 22 / 3130 | 31 / 3125 | 43 / 3469 |
+| | signs counted | 56 / 980 | 34 / 3710 | 41 / 3380 | 54 / 3463 |
+
+The turns of one version differ by more than the two versions do: nothing is gained nor surely lost there. The
+processor time of all of `thesis 100` was 33 s (32 to 41) before and 36 s (33 to 42) after, that of `figures 100` the same.
+
+**The links from symbols** cost typing nothing but a mark at the first use of each symbol, since they are put in the PDF only. A thesis of
+63 pages and 135 symbols, with 1250 links to them, is made into a PDF in 4.5 s with them and 4.1 s without (six turns of a
+development build, processor time).
+
 ### Typst code tried first
 
 What it costs that the Typst code of a document [runs first in another process](architecture/own-code.md): the same documents
@@ -157,6 +207,22 @@ milliseconds.
 Several times what is measured, so that they fail on a cost that grows with the document, not on a slow
 machine.
 
+**None is held to one turn of the clock**, which another program on the machine can make as long as it likes. Each does one of these:
+
+- **It counts the work**, when what is feared can be counted: the paragraphs checked after a key, the pages sent, what is typeset.
+  That is the same on any machine, and in a build for tests too. First choice.
+- **It takes the best of several turns** (three, or nine for the spelling after a key), when the work can be done again
+  from nothing: other programs make a turn longer, never shorter, and a real cost is in all of them. For what is close to
+  its budget: the spelling (0.5 ms for 1), a formula in a thesis (0.8 s for 4, but 3.7 s once beside twenty other
+  programs), the dictionaries, the libraries. What is kept in memory from one turn to the next would hide the cost: each
+  has its own files, and a dictionary is read by itself.
+- **It takes the middle of five to eleven**, for a letter typed in the session or in the browser.
+- **It starts again in another program**, twice at the most, for the first key after a cold opening: the second in the same program
+  would be warm.
+- **Once, with a budget of four times the measure or more**, for what takes seconds or cannot be done again: opening a thesis (3.4 s
+  for 20), its PDF (0.4 s for 5). If one of these fails, look first at what else ran, then make it one of the above; a wider
+  budget would see less.
+
 | Test | Holds | Where |
 |---|---|---|
 | `decker-typeset`, `echo/tests.rs`: `what_is_typeset_for_a_key_does_not_grow_with_the_document` | what is typeset for a key, counted: no clock | everywhere |
@@ -165,6 +231,7 @@ machine.
 | `decker-session`, `tests/long_talk.rs` | one page sent for a letter, for a slide added, at the opening; a letter under 150 ms (1.5 s) | everywhere |
 | `decker-host`, `tests/budgets.rs` | a paper of 100 pages: first pages 2 s, all 15 s, a letter shown 150 ms, settled 3 s; a thesis of 226 pages with chapters: all 20 s, a letter settled 1.5 s, a formula 4 s, the PDF 5 s; one of 305 pages in chapter files: the same, a save 0.5 s, a chapter alone opened 5 s, a letter there 1 s, a formula 2 s; a place gone to while a thesis opens 2 s; a talk of 200 slides: opened 1 s, a letter 100 ms, a slide presented 50 ms | everywhere, and in a release build in the CI |
 | `decker-session`, `tests/settle.rs` | a program that waits for pages being typeset does not have them typeset twice: runs counted, no clock | everywhere |
+| `decker-session`, `tests/spelling.rs`, `tests/library_budget.rs`; `decker-spell`, `tests/budget.rs`; `decker-host`, `tests/opening.rs` | a key in 1500 paragraphs has one of them checked again, in under 1 ms; 5000 entries and 2000 notations read in 0.3 s, listed in 0.1 s; a dictionary read in 0.2 s; the first key after a cold opening shown in 0.25 s | the count everywhere, the times in a release build in the CI |
 | `write/e2e/speed.test.mjs` | in the browser, 30 pages: a letter under 700 ms, few pages drawn; a section clicked while the document opens stays where it is on the screen when the pages come | the browser tests |
 | `write/e2e/chapters.test.mjs` | in the browser, a thesis typeset by chapters: a letter leaves a later chapter as it was, a formula changes its numbers, the PDF has every page | the browser tests |
 | `write/e2e/app.smoke.mjs` | in the real window, some fifty pages: prints the time of a letter, under 1 s | the CI, Linux and Windows |

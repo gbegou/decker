@@ -309,7 +309,9 @@ impl Host {
             Call::OpenAddress { address } => {
                 crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
             }
-            Call::MergeWord { session, path } => self.merge_word(session, path),
+            Call::OpenExported { path, show } => crate::address::exported_call(&path, show),
+            Call::MergeWord { session, path, signer } => self.merge_word(session, path, signer),
+            Call::Choose { session, difference, keep } => self.choose(session, difference, keep),
             Call::CompareVersion { session, version } => {
                 match self.question(session, Box::new(move |open| versions::text_at(open.folder(), &version))) {
                     Reply::Source(earlier) => self.send(session, Request::ShowChangesSince(earlier)),

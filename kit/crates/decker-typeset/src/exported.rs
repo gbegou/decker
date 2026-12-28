@@ -168,6 +168,7 @@ pub fn slides_source_to_show(
 /// Puts in the options what had to be set aside for the presentation to be typeset.
 fn settle_slides(options: &mut slides::Options, done: &slides::Typeset) {
     options.failed.clone_from(&done.failed);
+    options.leadings.clone_from(&done.leadings);
     options.without_preamble |= done.preamble_problem.is_some();
     let wrong = done.written.texts.iter().flat_map(|text| &text.wrong);
     options.texts.refused.extend(wrong.map(|wrong| (wrong.source.trim().to_string(), wrong.message.clone())));

@@ -38,7 +38,8 @@ struct Bringing {
     /// The id of the slide they go after; left out for the end.
     #[serde(default)]
     after: Option<u64>,
-    /// Whether the slides keep their source formatting, instead of taking the layouts here.
+    /// Whether the slides keep their source formatting, instead of taking the layouts here. A
+    /// slide whose layout has no namesake here keeps it anyway.
     #[serde(default)]
     keep_formatting: bool,
 }
@@ -118,7 +119,17 @@ fn problems(carried: &Carried) -> String {
             format!("{what}: {}. ", names.join(", "))
         }
     };
+    let kept = if carried.kept == 0 {
+        String::new()
+    } else {
+        let names = carried.layouts.join(", ");
+        format!(
+            "{} of the slides kept their formatting, for want of layouts here of these names: {names}. ",
+            carried.kept
+        )
+    };
     [
+        kept,
         say(&carried.missing, "These files were not found beside the other presentation"),
         say(&carried.notations, "These notations mean something else here, and what they mean here is used"),
         say(

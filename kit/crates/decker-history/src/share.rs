@@ -8,17 +8,16 @@
 //!    without touching the files.
 //! 2. [`Versions::incoming`] says whether they have something we do not, and since which
 //!    version: the texts of the two are what shows it as tracked changes.
-//! 3. [`Versions::take_files`] brings their pictures and other files.
-//! 4. Once the document shows their changes, [`Versions::conclude`] saves a version
+//! 3. [`Versions::their_files`] says what they did to the pictures and the other files.
+//! 4. Once the document and its files have their changes, [`Versions::conclude`] saves a version
 //!    that has both histories behind it.
 //! 5. [`Versions::send`] gives the result to the others.
 
-use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
 use decker_disk::gits::is_gits;
-use git2::{AutotagOption, Cred, CredentialType, Delta, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks};
-use git2::{Remote, Repository, Tree};
+use git2::{AutotagOption, Cred, CredentialType, ErrorCode, FetchOptions, Oid, PushOptions, RemoteCallbacks};
+use git2::{Remote, Repository};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -139,51 +138,6 @@ impl Versions {
         }))
     }
 
-    /// Brings into the folder the files the others changed, added or removed since the
-    /// version both sides have, except the files in `texts`: the document and its chapters,
-    /// whose changes are shown as tracked changes instead. A file that we changed too is left as we have it; the names
-    /// of those files are returned.
-    ///
-    /// # Errors
-    ///
-    /// [`HistoryError::Io`] when a file cannot be written.
-    pub fn take_files(&self, incoming: &Incoming, texts: &BTreeSet<String>) -> Result<Vec<String>, HistoryError> {
-        let base = self.commit(&incoming.common)?.tree()?;
-        let theirs = self.commit(&incoming.version.id)?.tree()?;
-        let ours = self.repository.find_commit(self.latest()?)?.tree()?;
-        let mut kept = Vec::new();
-        // What changed between the common version and theirs, file by file.
-        let changes = self.repository.diff_tree_to_tree(Some(&base), Some(&theirs), None)?;
-        for change in changes.deltas() {
-            let Some(path) = change.new_file().path().or(change.old_file().path()) else { continue };
-            let name = path.to_string_lossy().replace('\\', "/");
-            if texts.contains(&name) {
-                continue;
-            }
-            // The id of a file's content is the same in two versions when the file is.
-            if id_in(&ours, path) != id_in(&base, path) {
-                kept.push(name);
-                continue;
-            }
-            // A co-author's program may name anything: `../notes`, or the settings of git itself.
-            let Some(place) = self.place_of(path) else {
-                log::warn!("a file of the co-authors has a name that leads out of the folder: left out");
-                continue;
-            };
-            let io = |source| HistoryError::Io { path: place.display().to_string(), source };
-            if change.status() == Delta::Deleted {
-                // Gone already is as good as removed.
-                let _ = std::fs::remove_file(&place);
-            } else if let Some(content) = self.file_at(&incoming.version.id, &name)? {
-                if let Some(parent) = place.parent() {
-                    std::fs::create_dir_all(parent).map_err(io)?;
-                }
-                std::fs::write(&place, content).map_err(io)?;
-            }
-        }
-        Ok(kept)
-    }
-
     /// Saves the folder as a version that follows both our latest version and
     /// `theirs`: the history records that their work was received.
     ///
@@ -262,7 +216,7 @@ impl Versions {
     }
 
     /// The id of our latest version.
-    fn latest(&self) -> Result<Oid, HistoryError> {
+    pub(crate) fn latest(&self) -> Result<Oid, HistoryError> {
         let head = self.repository.head().map_err(|_| HistoryError::NothingYet)?;
         head.target().ok_or(HistoryError::NothingYet)
     }
@@ -275,14 +229,14 @@ impl Versions {
 
     /// The id of the latest version of the shared place, as last fetched; `None` when
     /// it has none.
-    fn their_latest(&self) -> Result<Option<Oid>, HistoryError> {
+    pub(crate) fn their_latest(&self) -> Result<Option<Oid>, HistoryError> {
         let name = format!("refs/remotes/{SHARED}/{}", self.branch()?);
         Ok(self.repository.find_reference(&name).ok().and_then(|reference| reference.target()))
     }
 
     /// Where a file of a version goes in the folder; `None` for a name that leads out of it, through a link
     /// too, or into git's own files.
-    fn place_of(&self, path: &Path) -> Option<PathBuf> {
+    pub(crate) fn place_of(&self, path: &Path) -> Option<PathBuf> {
         let mut place = self.folder.clone();
         for part in path.components() {
             let Component::Normal(name) = part else { return None };
@@ -294,11 +248,6 @@ impl Versions {
         }
         Some(place)
     }
-}
-
-/// The id of the content of a file in a tree; `None` when the tree has no such file.
-fn id_in(tree: &Tree, path: &Path) -> Option<Oid> {
-    tree.get_path(path).ok().map(|entry| entry.id())
 }
 
 /// An error of git while talking to a shared place, as ours: a refusal to let us in is
@@ -346,7 +295,7 @@ mod tests {
     use std::path::Path;
 
     use super::{Access, Versions};
-    use crate::{HistoryError, Signer};
+    use crate::{HistoryError, Signer, TheirFile};
 
     /// A person with this name.
     fn signer(name: &str) -> Signer {
@@ -436,22 +385,63 @@ mod tests {
             ("One.\n".into(), "One.\n\nTwo, by Ben.\n".into())
         );
         let texts = std::collections::BTreeSet::from(["document.md".to_string()]);
-        // The picture comes; the document is left to the caller.
-        assert_eq!(ana.take_files(&incoming, &texts).expect("taken"), Vec::<String>::new());
-        assert_eq!(std::fs::read(ana_folder.join("figures/plot.png")).expect("read"), b"a picture");
-        assert_eq!(std::fs::read_to_string(ana_folder.join("document.md")).expect("read"), "One, by Ana.\n");
+        // The picture is told; the document is not, and nothing is written.
+        let files = ana.their_files(&incoming, &texts).expect("compared");
+        let picture = TheirFile {
+            name: "figures/plot.png".into(),
+            base: None,
+            theirs: Some(b"a picture".to_vec()),
+            joined: None,
+        };
+        assert_eq!(files, [picture]);
+        assert!(!ana_folder.join("figures").exists());
+        assert!(ana.received_since_sent().expect("walked").is_empty());
 
         // The caller writes the merged document; the version has both behind it.
         write(&ana_folder, "One, by Ana.\n\nTwo, by Ben.\n");
         ana.conclude(&incoming.version.id, "Received from Ben", &signer("Ana")).expect("concluded");
         assert_eq!(ana.incoming().expect("compared"), None);
+        let received = ana.received_since_sent().expect("walked");
+        assert_eq!((received.len(), &received[0].theirs), (1, &incoming.version.id));
         assert_eq!(ana.list().expect("listed").len(), 4);
         ana.send(&key).expect("sent");
+        assert!(ana.received_since_sent().expect("walked").is_empty());
 
         // Ben receives it all: he had nothing new, so there is nothing to choose.
         ben.fetch(&key).expect("fetched");
         let back = ben.incoming().expect("compared").expect("Ana has something");
         assert_eq!(text(&back.version.id), "One, by Ana.\n\nTwo, by Ben.\n");
         assert_eq!(text(&back.common), "One.\n\nTwo, by Ben.\n");
+    }
+
+    #[test]
+    fn the_lines_of_a_text_both_changed_are_joined_unless_they_are_the_same() {
+        let place = tempfile::tempdir().expect("a folder");
+        let (ana_folder, shared, ben_folder) =
+            (place.path().join("ana"), place.path().join("shared"), place.path().join("ben"));
+        std::fs::create_dir(&ana_folder).expect("made");
+        let key = Access::default();
+        let put = |folder: &Path, first: &str, last: &str| {
+            std::fs::write(folder.join("data.csv"), format!("{first}\n2\n3\n4\n{last}\n")).expect("written");
+        };
+        put(&ana_folder, "1", "5");
+        let mut ana = Versions::start(&ana_folder).expect("started");
+        ana.save("First", &signer("Ana")).expect("saved");
+        ana.share_with(&shared.display().to_string()).expect("shared");
+        ana.send(&key).expect("sent");
+        let ben = Versions::join(&shared.display().to_string(), &ben_folder, &key).expect("joined");
+        put(&ben_folder, "1", "5 by Ben");
+        ben.save("Ben", &signer("Ben")).expect("saved");
+        ben.send(&key).expect("sent");
+        let joined = |first: &str, last: &str| {
+            put(&ana_folder, first, last);
+            ana.save("Ana", &signer("Ana")).expect("saved");
+            ana.fetch(&key).expect("fetched");
+            let incoming = ana.incoming().expect("compared").expect("Ben has something");
+            let files = ana.their_files(&incoming, &std::collections::BTreeSet::new()).expect("compared");
+            files[0].joined.clone().map(|text| String::from_utf8(text).expect("a text"))
+        };
+        assert_eq!(joined("1 by Ana", "5").as_deref(), Some("1 by Ana\n2\n3\n4\n5 by Ben\n"));
+        assert_eq!(joined("1", "5 by Ana"), None);
     }
 }

@@ -12,7 +12,7 @@ Next, choose where to save the new document. Your original file doesn't change.
 When it's done, decker lists what it had to leave out, for example "The command \mybox is not supported: it was left
 out." Read this list: for most papers it's short, and it tells you where to look.
 
-For PowerPoint files, use [decker Stage](../stage/reuse.md#from-powerpoint). To import many files at once, use the
+For PowerPoint files, use [decker Stage](../stage/from-powerpoint.md). To import many files at once, use the
 [command line](../command-line.md):
 
 ```text

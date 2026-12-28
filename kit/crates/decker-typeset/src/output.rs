@@ -13,6 +13,7 @@ use typst::layout::{PageRanges, PagedDocument};
 use typst_pdf::{PdfOptions, PdfStandard, PdfStandards, Timestamp};
 
 use crate::engine::{Compiled, Origin};
+use crate::symbol_links::SymbolLinks;
 use crate::{pictures_clean, spoken};
 
 /// Why a PDF could not be written.
@@ -68,11 +69,13 @@ pub struct PdfRequest<'a> {
     pub metadata: Option<&'a WrittenMetadata>,
     /// The time of the export, written when the metadata wants it.
     pub now: Option<Moment>,
+    /// The links from the symbols to the list of symbols; `None` for none.
+    pub symbols: Option<&'a SymbolLinks>,
 }
 
 impl Default for PdfRequest<'_> {
     fn default() -> Self {
-        PdfRequest { standard: "", tagged: true, pages: None, metadata: None, now: None }
+        PdfRequest { standard: "", tagged: true, pages: None, metadata: None, now: None, symbols: None }
     }
 }
 
@@ -145,6 +148,15 @@ impl Compiled {
         typst_render::render(page, pixels).encode_png().ok()
     }
 
+    /// Whether each row of pixels of a page, white or see-through, has something dark on it, two rows to a point: for the tests that
+    /// look at the space between things.
+    #[cfg(test)]
+    pub(crate) fn inked_rows(&self, page: usize) -> Vec<bool> {
+        let picture = typst_render::render(&self.document.pages[page], 2.0);
+        let rows = picture.pixels().chunks(picture.width() as usize);
+        rows.map(|row| row.iter().any(|pixel| pixel.alpha() - pixel.red() > 55)).collect()
+    }
+
     /// The document as a PDF.
     ///
     /// `standard` is the standard the PDF must meet (`a-2b`, `ua-1`…), empty for none;
@@ -200,7 +212,15 @@ impl Compiled {
             // The id of the file, when it has no title and no author, comes from the pages alone.
             ident: Smart::Auto,
         };
-        let mut pdf = written(&document, options, asked.standard)?;
+        let mut pdf = match asked.symbols {
+            Some(symbols) => {
+                let mut linked = document.as_ref().clone();
+                symbols.put_on(&mut linked);
+                // PDF/UA refuses a link in what a table repeats at the top of a page: the file is then without.
+                written(&linked, &options, asked.standard).or_else(|_| written(&document, &options, asked.standard))?
+            }
+            None => written(&document, &options, asked.standard)?,
+        };
         if asked.metadata.is_some_and(|metadata| metadata.anonymous) {
             pictures_clean::clean(&mut pdf);
         }
@@ -209,12 +229,12 @@ impl Compiled {
 }
 
 /// Has Typst write the PDF.
-fn written(document: &PagedDocument, options: PdfOptions, standard: &str) -> Result<Vec<u8>, PdfError> {
+fn written(document: &PagedDocument, options: &PdfOptions, standard: &str) -> Result<Vec<u8>, PdfError> {
     let describe = |errors: &[typst::diag::SourceDiagnostic]| {
         errors.iter().map(|error| error.message.to_string()).collect::<Vec<_>>().join("; ")
     };
     // Typst stops short where a standard refuses a picture that is inside another.
-    let whole = catch_unwind(AssertUnwindSafe(|| typst_pdf::pdf(document, &options)));
+    let whole = catch_unwind(AssertUnwindSafe(|| typst_pdf::pdf(document, options)));
     let Ok(whole) = whole else {
         return Err(PdfError::Typst(String::from("this standard does not allow one of the pictures")));
     };
@@ -224,7 +244,12 @@ fn written(document: &PagedDocument, options: PdfOptions, standard: &str) -> Res
         // is sound. Unless an accessible PDF (PDF/UA) was asked for, the PDF is then
         // written without its tags.
         Err(errors) if !standard.contains("ua") && describe(&errors).contains("internal error") => {
-            let untagged = PdfOptions { tagged: false, ..options };
+            let untagged = PdfOptions {
+                tagged: false,
+                standards: options.standards.clone(),
+                page_ranges: options.page_ranges.clone(),
+                ..*options
+            };
             typst_pdf::pdf(document, &untagged).map_err(|errors| PdfError::Typst(describe(&errors)))
         }
         Err(errors) => Err(PdfError::Typst(describe(&errors))),

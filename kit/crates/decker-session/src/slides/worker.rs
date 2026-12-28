@@ -327,7 +327,13 @@ impl Worker {
         match request {
             SlideRequest::Run(command) => {
                 let command = self.open.measured(&self.engine, command);
+                let is_new = matches!(command, Command::InsertElement { .. });
                 let done = self.open.run(command).map(|()| true).map_err(|error| error.to_string());
+                // The page may take seconds, the first time a package is read: the place of what is new shows now.
+                if is_new && done.is_ok() {
+                    let shown = self.open.shown();
+                    self.emit(Event::SlideShown(shown));
+                }
                 self.did(done);
             }
             SlideRequest::Select(selection) => {

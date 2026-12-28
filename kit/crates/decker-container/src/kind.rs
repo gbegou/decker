@@ -21,9 +21,9 @@ pub const PRESENTATION_EXTENSION: &str = "dks";
 /// The extension of a file of layouts: the layouts and the themes of a presentation, without its slides.
 pub const LAYOUTS_EXTENSION: &str = "dkl";
 
-/// The highest format number this version of decker reads: a presentation with a gradient, a numbered list or a
-/// list whose levels have their own look.
-pub const FORMAT: u32 = 4;
+/// The highest format number this version of decker reads: a presentation with a dashed line, paragraphs
+/// with a spacing of their own, or a handout that counts its own slides.
+pub const FORMAT: u32 = 5;
 
 /// The format of a document whose chapters are in files of their own.
 pub(crate) const CHAPTERS_FORMAT: u32 = 2;

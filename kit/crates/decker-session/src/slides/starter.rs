@@ -140,7 +140,12 @@ fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
 
 /// The style of a body: what the text of most slides has.
 fn body() -> PlaceholderStyle {
-    PlaceholderStyle { size: Some(TEXT_SIZE), bullets: Some(true), ..PlaceholderStyle::default() }
+    PlaceholderStyle {
+        size: Some(TEXT_SIZE),
+        bullets: Some(true),
+        space_before: Some(decker_slides::BETWEEN_POINTS),
+        ..PlaceholderStyle::default()
+    }
 }
 
 /// One of two bodies side by side, from a height down to the foot.
@@ -172,7 +177,7 @@ fn filled() -> ElementKind {
 fn foot(words: &str, align: Align) -> ElementKind {
     let text = Text::styled(words, CharStyle { color: Some(Paint::Theme(Role::Quiet)), ..CharStyle::default() });
     let paragraph = Paragraph { text, align: Some(align), size: Some(13.0), ..Paragraph::default() };
-    let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
+    let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), ..TextBody::default() };
     ElementKind::Text(TextBox { body, ..TextBox::default() })
 }
 

@@ -2,7 +2,7 @@
   Working with others on the document: where it is shared, "Send" and "Receive
   changes". Shown at the foot of the Versions panel.
 
-  BibEntryRow goes by turns. A person receives what the others sent (it shows as tracked
+  Work goes by turns. A person receives what the others sent (it shows as tracked
   changes under their names), accepts or rejects, and sends the result. The shared
   place is a repository on a git host or a folder everyone reaches; the work is done
   on the Rust side (decker-host, sharing.rs).
@@ -24,6 +24,7 @@
   import { say } from "../words/words";
   import KeyFields from "./KeyFields.svelte";
   import WrappedField from "./WrappedField.svelte";
+  import { told } from "./merged";
 
   interface Props {
     document: OpenDocument;
@@ -49,6 +50,23 @@
   let refused = $state<string | null>(null);
   /** Whether something asked here is being done: the buttons wait. */
   let busy = $state(false);
+
+  /** What is said of the last thing done. */
+  let answer: HTMLElement | undefined = $state();
+  /** How long the panel is followed while others open beside it and take room from it, in milliseconds. */
+  const SETTLES = 1000;
+  // The buttons are at the foot of the panel: what they bring comes into sight by itself.
+  $effect(() => {
+    if (!answer || (refused === null && outcome === null)) return;
+    const [said, pane] = [answer, answer.closest(".pane")];
+    const watch = new ResizeObserver(() => said.scrollIntoView({ block: "nearest" }));
+    for (const box of [said, pane]) if (box) watch.observe(box);
+    const done = setTimeout(() => watch.disconnect(), SETTLES);
+    return () => {
+      clearTimeout(done);
+      watch.disconnect();
+    };
+  });
 
   /** Does something, and shows why if it cannot be done. */
   async function attempt(work: () => Promise<void>): Promise<void> {
@@ -138,31 +156,26 @@
     </div>
   {/if}
 
-  {#if refused}
-    <p class="refused" role="alert">{refused}</p>
-  {/if}
-  {#if outcome === "sent"}
-    <p class="soft" role="status">{say("sharing.sent")}</p>
-  {:else if outcome && outcome.from === null}
-    <p class="soft" role="status">{say("sharing.nothingNew")}</p>
-  {:else if outcome}
-    <p role="status">{say("sharing.received", { name: outcome.from ?? "" })}</p>
-    {#if outcome.conflicts > 0}
-      <p class="soft">
-        {say("sharing.conflicts", { count: outcome.conflicts })}
-        {#if outcome.conflict_files.length > 0}
-          {say("sharing.conflictFiles", { files: outcome.conflict_files.join(", ") })}
-        {/if}
-      </p>
+  <div class="answer" bind:this={answer}>
+    {#if refused}
+      <p class="refused" role="alert">{refused}</p>
     {/if}
-    {#if outcome.kept.length > 0}
-      <p class="soft">{say("sharing.kept", { files: outcome.kept.join(", ") })}</p>
+    {#if outcome === "sent"}
+      <p class="soft" role="status">{say("sharing.sent")}</p>
+    {:else if outcome && outcome.from === null}
+      <p class="soft" role="status">{say("sharing.nothingNew")}</p>
+    {:else if outcome}
+      <p role="status">{say("sharing.received", { name: outcome.from ?? "" })}</p>
+      {#each told(outcome) as sentence}
+        <p class="soft">{sentence}</p>
+      {/each}
     {/if}
-  {/if}
+  </div>
 </section>
 
 <style>
   section,
+  .answer,
   form {
     display: flex;
     flex-direction: column;

@@ -40,6 +40,7 @@ const BODY = [
       { value: "Bottom", words: "inspect.bottom" as const },
     ],
   },
+  { kind: "check" as const, path: "body.no_wrap", words: "inspect.noWrap" as const },
 ];
 
 /** A text box: fields of `TextBox`. */
@@ -199,6 +200,15 @@ export const CREDITS: Group[] = [
   },
 ];
 
+/** The space around the paragraphs and between their lines, of a paragraph or of a placeholder (`style.`). */
+function spacing(of: string): Field[] {
+  return [
+    { kind: "decimal", path: `${of}space_before`, words: "inspect.spaceBefore", min: 0, max: 1000, nullable: true },
+    { kind: "decimal", path: `${of}space_after`, words: "inspect.spaceAfter", min: 0, max: 1000, nullable: true },
+    { kind: "decimal", path: `${of}line_spacing`, words: "inspect.lineSpacing", min: 0.1, max: 10, nullable: true },
+  ];
+}
+
 /** The paragraphs of a text: fields of `SlideParagraph` (all paragraphs are set at once). */
 export const PARAGRAPHS: Group[] = [
   {
@@ -254,6 +264,7 @@ export const PARAGRAPHS: Group[] = [
         ],
       },
       { kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+      ...spacing(""),
       { kind: "font", path: "font", words: "inspect.font", hint: "inspect.themeFont", nullable: true },
     ],
   },
@@ -301,6 +312,7 @@ export const PLACEHOLDER_FIELDS: Group = {
   title: "inspect.design",
   fields: [
     { kind: "decimal", path: "style.size", words: "inspect.textSize", min: 1, max: 400, nullable: true },
+    ...spacing("style."),
     { kind: "font", path: "style.font", words: "inspect.font", hint: "inspect.designFont", nullable: true },
     { kind: "color", path: "style.color", words: "inspect.textColor" },
     { kind: "check", path: "style.bold", words: "placeholder.bold" },
@@ -379,6 +391,9 @@ export function paragraphChanges(before: SlideParagraph, after: SlideParagraph):
   if (before.start !== after.start) changes.push({ type: "Start", value: after.start === null ? null : Math.round(after.start) });
   if (before.mark !== after.mark) changes.push({ type: "Mark", value: after.mark });
   if (before.rtl !== after.rtl) changes.push({ type: "Direction", value: after.rtl });
+  if (before.space_before !== after.space_before) changes.push({ type: "SpaceBefore", value: after.space_before });
+  if (before.space_after !== after.space_after) changes.push({ type: "SpaceAfter", value: after.space_after });
+  if (before.line_spacing !== after.line_spacing) changes.push({ type: "LineSpacing", value: after.line_spacing });
   if (before.size !== after.size) changes.push({ type: "Size", value: after.size });
   if (before.font !== after.font) changes.push({ type: "Font", value: after.font });
   return changes;

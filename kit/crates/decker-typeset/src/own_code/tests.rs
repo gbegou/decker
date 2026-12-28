@@ -16,6 +16,7 @@ fn what_decker_writes_and_plain_code_are_let_through() {
     let plain = [
         "#import \"decker.typ\"\n#show: decker.document.with(meta: (\"title\": [T]), first: 1501)\n= One",
         "Hello $x^2 + arrow.r.long + vec(1, 2) + #text(red)[a]$",
+        "$display(text(fill: #rgb(\"#c00000\"), a + b) = c)$",
         "#let depth = $h$\nThe $depth$ and #depth.",
         "#rect(width: 2cm, fill: blue.lighten(50%))[a]",
         "#counter(page).update(1200)#counter(figure.where(kind: table)).update(2)",
@@ -128,6 +129,10 @@ fn the_notations_of_a_document_are_plain() {
     let text = set.to_typst("en");
     let import = format!("#import \"{NOTATIONS_MODULE}\": *\n$ vel + at(vel, 2) $ #pde #notation-nomenclature()");
     assert!(found(&import, &[(NOTATIONS_MODULE, text.as_str())]).is_empty());
+    // With the page of the first use of each symbol too.
+    let marked = "#import \"decker.typ\"\n#import \"notations.typ\": *\n#decker.first-use(\"vel\")$ vel $ \
+                  #notation-nomenclature(marked: true, page: decker.first-page)";
+    assert_eq!(found(marked, &[(NOTATIONS_MODULE, text.as_str())]), [""; 0]);
     // Not one with code in its symbol.
     let text = text.replace("bold", "#range(9)");
     assert!(!found(&import, &[(NOTATIONS_MODULE, text.as_str())]).is_empty());

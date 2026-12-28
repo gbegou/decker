@@ -28,7 +28,8 @@
   /** What a placeholder has where its fields are empty: its theme's, else the fonts and size of the layout or theme. */
   function fallback(base: Placeholder | null): object {
     const pick = (field: "size" | "font") => base?.style[field] ?? design.style[field] ?? theme?.style[field] ?? null;
-    return { style: { size: pick("size"), font: pick("font") } };
+    const { space_before = null, space_after = null, line_spacing = null } = base?.style ?? {};
+    return { style: { size: pick("size"), font: pick("font"), space_before, space_after, line_spacing } };
   }
 
   /** Puts another placeholder at a rank, or none. */

@@ -27,7 +27,7 @@ test("a placeholder added has a name of its own", () => {
 });
 
 test("the fields of a placeholder show what its theme gives, and only what is changed becomes its own", () => {
-  const none = { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null, mark: null, levels: [] };
+  const none = { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null, space_before: null, space_after: null, line_spacing: null, mark: null, levels: [] };
   const base = { name: "title", rect: rect(1), style: { ...none, bold: true, size: 34 }, prefix: "" };
   const own = { name: "title", rect: null, style: none, prefix: "" };
   const shown = shownOver(own, base);

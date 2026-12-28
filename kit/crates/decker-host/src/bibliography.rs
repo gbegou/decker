@@ -28,7 +28,8 @@ impl Host {
                 }),
             ),
             Call::Complete { session, typed, formula } => self.with_names(session, move |names| {
-                Reply::Offers(if formula { names.in_formula(&typed, OFFERS) } else { names.after_at(&typed, OFFERS) })
+                let offers = if formula { names.in_formula(&typed, OFFERS) } else { names.after_at(&typed, OFFERS) };
+                Reply::Offers { offers, citable: names.citable() }
             }),
             Call::Summaries { session, keys } => {
                 self.with_names(session, move |names| Reply::Summaries(names.summaries(&keys)))

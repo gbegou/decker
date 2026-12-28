@@ -14,7 +14,7 @@ import type { OpenPresentation } from "./open.svelte";
 
 /** Whether something did not come along, that the person should know of. */
 export function incomplete(carried: Carried): boolean {
-  return carried.missing.length + carried.notations.length + carried.definitions.length > 0;
+  return carried.missing.length + carried.notations.length + carried.definitions.length + carried.kept > 0;
 }
 
 /**
@@ -33,7 +33,7 @@ export function chosenAfter(chosen: ReadonlySet<number>, rank: number, from: num
 
 /** Makes a new presentation with the layouts of another, or of a file of layouts. */
 export async function createWithLayouts(backend: Backend, path: string, title: string, layouts: string): Promise<void> {
-  const reply = await backend.call({ type: "CreateWithLayouts", value: { path, title, layouts } });
+  const reply = await backend.call({ type: "CreateWithLayouts", value: { path, title, layouts, locale: "" } });
   if (reply.type === "Failed") throw new CallFailed(reply.value);
 }
 

@@ -52,10 +52,26 @@ pub struct Paragraph {
     /// Whether it is written from the right to the left; `None` for as its first letter says
     /// ([`Text::is_rtl`]).
     pub rtl: Option<bool>,
+    /// The space above it, in points, besides that between two lines; `None` as the placeholder says. Nothing is
+    /// left above the first paragraph of a box. The space between two paragraphs is the one after the first and
+    /// the one before the second, together; the usual one when neither is said.
+    #[serde(default)]
+    pub space_before: Option<f64>,
+    /// The space under it, in the same way.
+    #[serde(default)]
+    pub space_after: Option<f64>,
+    /// How far its lines are from one another, 1 for the usual distance, 1.5 for half as much again; `None` as the
+    /// placeholder says.
+    #[serde(default)]
+    pub line_spacing: Option<f64>,
     /// The size of its characters, in points; `None` for the size of the theme.
     pub size: Option<f64>,
     /// The font of its characters; `None` for the font of the theme.
     pub font: Option<String>,
+    /// The click it comes at, in a text that comes paragraph by paragraph ([`crate::RevealBy::Paragraphs`]):
+    /// `None` for the click after the paragraph before. It never comes before that one.
+    #[serde(default)]
+    pub click: Option<u32>,
 }
 
 impl Paragraph {
@@ -89,6 +105,11 @@ pub struct TextBody {
     /// Whether the text is drawn smaller when it does not fit (PowerPoint's "shrink text
     /// on overflow"). Its sizes stay what they are; only the drawing shrinks.
     pub shrink: bool,
+    /// Whether its lines end only where the writer ended them: a longer one goes past the sides of the box
+    /// (PowerPoint's "wrap text in shape", switched off).
+    pub no_wrap: bool,
+    /// Whether its words are bold only where they say so, in a placeholder that makes them all bold.
+    pub not_bold: bool,
 }
 
 impl TextBody {

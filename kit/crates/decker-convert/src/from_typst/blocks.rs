@@ -14,7 +14,7 @@ use decker_typeset::{DEFINITIONS_FILE, TEMPLATE_FILE};
 
 use super::calls::is_block_call;
 use super::inline::is_inline;
-use super::{arguments_of, callee, is_space, source_of, string, Importer};
+use super::{arguments_of, callee, formula_of, is_space, source_of, string, Importer};
 
 impl Importer<'_> {
     /// Reads markup as blocks. The elements of a text follow each other up to an empty
@@ -29,6 +29,8 @@ impl Importer<'_> {
         for expr in exprs.iter().copied() {
             match expr {
                 ast::Expr::Parbreak(_) => self.paragraph(&mut text),
+                // The mark of a first use says nothing: it must not make a sentence of the equation after it.
+                ast::Expr::FuncCall(call) if callee(call) == "decker.first-use" => {}
                 // A label after a block, on its line or the next, is the block's.
                 ast::Expr::Label(label) if text.iter().all(|expr| is_space(expr.to_untyped())) => {
                     text.clear();
@@ -98,7 +100,7 @@ impl Importer<'_> {
                 self.push(BlockKind::Paragraph(Paragraph { text }));
             }
             ast::Expr::Equation(equation) => {
-                let source = source_of(equation.body().to_untyped()).trim().to_string();
+                let source = formula_of(equation);
                 self.push(BlockKind::Equation(Equation {
                     source,
                     numbered: self.numbered_equations,

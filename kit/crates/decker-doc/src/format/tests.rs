@@ -280,7 +280,12 @@ print(\"tide\")
 
 #[test]
 fn blocks_that_hold_others() {
-    let theorem = Theorem { kind: "theorem".into(), name: "Stokes".into(), text: text("The flux is the circulation.") };
+    let theorem = Theorem {
+        kind: "theorem".into(),
+        name: "Stokes".into(),
+        text: text("The flux is the circulation."),
+        ..Theorem::default()
+    };
     let deleted = Revision { change: Change::Deleted, author: "Ana".into(), date: String::new() };
     let blocks = vec![
         (labelled("thm:stokes"), BlockKind::Theorem(theorem)),
@@ -417,7 +422,7 @@ fn what_is_written_by_hand_is_read_too() {
         ),
         (
             BlockAttrs::default(),
-            BlockKind::Theorem(Theorem { kind: "proof".into(), name: String::new(), text: text("Done.") }),
+            BlockKind::Theorem(Theorem { kind: "proof".into(), text: text("Done."), ..Theorem::default() }),
         ),
     ];
     assert_eq!(content(&document), expected);

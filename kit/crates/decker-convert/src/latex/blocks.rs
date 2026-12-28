@@ -154,7 +154,7 @@ impl Writer<'_> {
 
     /// A formula on a line of its own.
     fn equation(&mut self, block: &Block, equation: &Equation) -> String {
-        let written = match formula(&equation.source, self.notations) {
+        let written = match formula(&equation.source, &self.language, self.notations) {
             Ok(written) => written,
             Err(why) => {
                 self.unwritten_formula(block.id, &why);

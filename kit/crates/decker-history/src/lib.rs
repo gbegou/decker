@@ -53,6 +53,7 @@
 //! as a document and shown as tracked changes (`decker_doc::merge`), so that no
 //! conflict marker ever reaches `document.md`.
 
+mod received;
 mod share;
 #[cfg(test)]
 mod tests_hostile;
@@ -60,6 +61,7 @@ mod trouble;
 mod trusted;
 mod versions;
 
+pub use received::{ReceivedVersion, TheirFile};
 pub use share::{Access, Incoming};
 pub use trouble::Doing;
 pub use trusted::{agree, is_web};

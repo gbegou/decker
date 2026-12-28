@@ -28,7 +28,7 @@ test("the box remembers the standard and the slides in the presentation", async 
   // A presentation has no list of pages, and prints no authors by itself.
   assert.equal(await box.getByLabel("Pages").count(), 0);
   assert.equal(await box.getByLabel("Hide authors").count(), 0);
-  await box.getByLabel("Slides").selectOption("Talk");
+  await box.locator('[data-field="slides"]').selectOption("Talk");
   await box.getByText("one page per click").waitFor();
   await box.getByLabel("PDF standard").selectOption("a-2b");
   await box.getByLabel("Anonymous file").check();
@@ -50,8 +50,27 @@ test("the box remembers the standard and the slides in the presentation", async 
   assert.match(await readFile(file, "utf8"), /anonymous = true/);
   assert.match(await readFile(file, "utf8"), /pdf_slides = "talk"/);
   box = await boxOf(page);
-  assert.equal(await box.getByLabel("Slides").inputValue(), "Talk");
+  assert.equal(await box.locator('[data-field="slides"]').inputValue(), "Talk");
   assert.equal(await box.getByLabel("PDF standard").inputValue(), "a-2b");
+  await page.close();
+});
+
+test("a handout on paper has several slides on a page, and lines", async () => {
+  const { page, file } = await rig.open();
+  let box = await boxOf(page);
+  await box.getByLabel("Slides per page").selectOption("2");
+  await box.getByLabel("Lines for notes").check();
+  const target = join(await mkdtemp(join(tmpdir(), "decker-pdf-")), "paper.pdf");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await box.getByRole("button", { name: "Export…" }).click();
+  await page.getByText("Exported to").waitFor();
+  // A4, upright.
+  assert.match(await readFile(target, "latin1"), /MediaBox\s*\[0 0 595\.\d+ 841\.\d+\]/);
+  await page.keyboard.press("Control+s");
+  await until(async () => /pdf_slides = "handout-2-lines"/.test(await readFile(file, "utf8")), "the choice to be saved");
+  box = await boxOf(page);
+  assert.equal(await box.getByLabel("Slides per page").inputValue(), "2");
+  assert.ok(await box.getByLabel("Lines for notes").isChecked());
   await page.close();
 });
 

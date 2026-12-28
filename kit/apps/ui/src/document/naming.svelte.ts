@@ -16,13 +16,23 @@ export class Naming {
   chosen = $state(0);
   /** Whether the session answered and had nothing: `Offers` says so, and what to do. */
   nothing = $state(false);
+  /** Whether a command typed the `@`, and not the person: it goes when nothing is chosen. */
+  private asked = false;
 
   constructor(
     /** Asks the session what fits. */
     private ask: (typed: string) => Promise<Offer[]>,
     /** Puts an offer in the place of the `back` characters before the caret. */
     private put: (back: number, offer: Offer) => void,
+    /** Takes that many characters away before the caret. */
+    private erase: (back: number) => void,
   ) {}
+
+  /** Starts as if `@` had been typed: what the Insert menu does. The caller types it. */
+  begin(): void {
+    this.typed("@");
+    this.asked = true;
+  }
 
   /** Follows characters typed in the text. */
   typed(text: string): void {
@@ -34,8 +44,17 @@ export class Naming {
     this.follow(afterKey(this.pending, key));
   }
 
-  /** Ends the naming: a click elsewhere, Escape. */
+  /**
+   * Ends the naming: a click elsewhere, Escape. What a command began leaves nothing in the text; an
+   * `@` the person typed stays.
+   */
   close(): void {
+    if (this.pending !== null && this.asked) this.erase(typedLength(this.pending));
+    this.follow(null);
+  }
+
+  /** Ends the naming when the text it was in is left: nothing more is asked of it. */
+  forget(): void {
     this.follow(null);
   }
 
@@ -43,7 +62,7 @@ export class Naming {
   accept(offer: Offer): void {
     if (this.pending === null) return;
     this.put(typedLength(this.pending), offer);
-    this.close();
+    this.forget();
   }
 
   /**
@@ -73,6 +92,7 @@ export class Naming {
     if (pending === null && this.pending === null) return;
     this.pending = pending;
     if (pending === null) {
+      this.asked = false;
       this.offers = [];
       this.nothing = false;
       return;

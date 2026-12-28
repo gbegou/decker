@@ -20,6 +20,13 @@ async function typingIn() {
   return opened;
 }
 
+/** Opens the sample with places in its ordinary layout, which has none: those of its theme. */
+function openWithPlaces() {
+  const places = ["title", "body"].map((name) => `[[layouts.placeholders]]\nname = "${name}"\n`).join("\n");
+  const ordinary = 'name = "Title and content"\ntheme = "Ocean"\n';
+  return rig.open(1, undefined, (text) => text.replace(ordinary, `${ordinary}\n${places}`));
+}
+
 /** Shows the second slide and puts the caret at the end of its text. */
 async function typeOnSecond(page) {
   await page.locator("[data-slide-item]").nth(1).click();
@@ -57,6 +64,30 @@ test("a formula is put in a text of a slide and written in its panel", async () 
   await page.keyboard.press("ArrowRight");
   await page.keyboard.type(" and $a^2$ too");
   assert.match(await saved(page, file), /Here \$velocity = d\/t\$ and \$a\^2\$ too/);
+  await page.close();
+});
+
+test("a formula in a text is displayed, and part of it has a color of the theme", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" Here ");
+  await page.keyboard.press("Control+m");
+  const field = page.getByLabel("Typst math");
+  await until(async () => await field.evaluate((one) => one === document.activeElement).catch(() => false), "the field of the formula");
+  await field.fill("sum_i x_i, y");
+  await page.getByLabel("Displayed formula").check();
+  assert.equal(await field.inputValue(), "display(sum_i x_i\\, y)");
+  // The part selected in the field takes the color.
+  await field.evaluate((one) => one.setSelectionRange(14, 17));
+  const color = page.getByRole("group", { name: "Formula color" });
+  await color.locator("[data-role=accent]").click();
+  assert.equal(await field.inputValue(), "display(sum_i text(fill: #theme.accent, x_i)\\, y)");
+  assert.match(await saved(page, file), /display\(sum_i text\(fill: #theme\.accent, x_i\)/);
+  assert.equal(await page.locator(".problems .error, [data-problem=Error]").count(), 0, "the formula is typeset");
+  await field.evaluate((one) => one.setSelectionRange(42, 42));
+  await page.getByRole("button", { name: "Remove color" }).click();
+  await page.getByLabel("Displayed formula").uncheck();
+  assert.equal(await field.inputValue(), "sum_i x_i, y");
+  assert.match(await saved(page, file), /\$sum_i x_i, y\$/);
   await page.close();
 });
 
@@ -175,10 +206,7 @@ test("what is typed right after a double click goes in the text", async () => {
 });
 
 test("a new slide takes the layout of an ordinary slide, says what to do, and is typed in at once", async () => {
-  // The sample's ordinary layout has no places of its own: it is given those of its theme.
-  const places = ["title", "body"].map((name) => `[[layouts.placeholders]]\nname = "${name}"\n`).join("\n");
-  const ordinary = 'name = "Title and content"\ntheme = "Ocean"\n';
-  const { page, file } = await rig.open(1, undefined, (text) => text.replace(ordinary, `${ordinary}\n${places}`));
+  const { page, file } = await openWithPlaces();
   // The first slide of the sample is its title slide.
   await page.locator("[data-slide-item]").first().click();
   await page.locator("rect.frame[data-element]").first().waitFor({ state: "attached" });
@@ -212,6 +240,37 @@ test("a formula typed in the notes is a formula, and the notes stay editable whe
   await page.close();
 });
 
+test("a new slide is asked for from the notes, and its title takes what is typed next", async () => {
+  const { page, file } = await openWithPlaces();
+  await page.locator("[data-slide-item]").nth(1).click();
+  const count = await page.locator("[data-slide-item]").count();
+  const notes = page.locator("textarea[data-notes]");
+  await notes.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" Then wait.");
+  await page.keyboard.press("Control+Shift+N");
+  await page.keyboard.type("After the notes");
+  await until(async () => (await page.locator("[data-slide-item]").count()) === count + 1, "the new slide");
+  // Nothing of the title went in the notes, which were kept with their slide.
+  assert.equal(await notes.inputValue(), "");
+  const text = await saved(page, file);
+  assert.match(text, /Then wait\./);
+  assert.match(text, /After the notes/);
+  assert.doesNotMatch(text, /wait\. ?After/);
+  await page.close();
+});
+
+test("a citation asked for in the menu and given up leaves nothing on the slide", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" one");
+  await page.keyboard.press("Control+Shift+R");
+  await page.locator(".offers, [role=status]").first().waitFor();
+  await page.keyboard.press("Escape");
+  await page.keyboard.type(" two");
+  assert.match(await saved(page, file), / one two/);
+  await page.close();
+});
+
 test("a letter typed on the canvas starts the title, Tab goes to the next place, F4 to the properties", async () => {
   const { page, file } = await rig.open();
   await page.locator(".sheet img").first().waitFor();
@@ -224,6 +283,29 @@ test("a letter typed on the canvas starts the title, Tab goes to the next place,
   await page.keyboard.press("Escape");
   await until(async () => (await pane()) === "text", "the keyboard back on the slide");
   assert.match(await saved(page, file), /Zq/);
+  await page.close();
+});
+
+test("F4 always goes to a control of the panel and back, whatever is chosen, and the text goes on where it was", async () => {
+  const { page, file } = await rig.open();
+  await page.locator(".sheet img").first().waitFor();
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 1, "the elements of the slide");
+  const at = () =>
+    page.evaluate(() => {
+      const here = document.activeElement;
+      const pane = here?.closest("[data-pane]")?.dataset.pane;
+      return `${pane} ${here?.matches("button, input, select, textarea, [contenteditable=true]") && !here.matches(".field")}`;
+    });
+  // Nothing on the slide is chosen, then all of it, then one element, then its text has the caret.
+  for (const keys of [["Escape", "Escape"], ["Control+a"], ["Escape", "Tab"], ["Enter", "Control+End"]]) {
+    for (const key of keys) await page.keyboard.press(key);
+    await page.keyboard.press("F4");
+    await until(async () => (await at()) === "inspector true", `a control of the panel after ${keys.join(", ")}`);
+    await page.keyboard.press("F4");
+    await until(async () => (await at()) === "text false", `the slide again after ${keys.join(", ")}`);
+  }
+  await page.keyboard.type(" Kwfour");
+  assert.match(await saved(page, file), / Kwfour/);
   await page.close();
 });
 

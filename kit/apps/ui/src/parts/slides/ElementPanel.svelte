@@ -99,7 +99,7 @@
   };
 
   /** A paragraph with no options of its own: what an empty box shows. */
-  const PLAIN: SlideParagraph = { text: [], align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, size: null, font: null };
+  const PLAIN: SlideParagraph = { text: [], align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null, click: null };
 
   const kindFields = $derived(element.kind.type === "Shape" ? shapeFields(element.kind.value) : (KINDS[element.kind.type] ?? []));
   /** The paragraph of the caret in a text box or a shape, else the first: the options shown are its. */
@@ -155,6 +155,7 @@
       ondone={() => onwent?.()}
       {names}
       {latex}
+      looks="color"
     />
   {/if}
   {#if element.kind.type === "Typst"}

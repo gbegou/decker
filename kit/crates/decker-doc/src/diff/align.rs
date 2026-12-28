@@ -28,13 +28,23 @@ const MOST_CELLS: usize = 4_000_000;
 ///
 /// `<T, U>` makes the function work for any two types of elements: it is "generic".
 pub(crate) fn align<T, U>(old: &[T], new: &[U], same: impl Fn(&T, &U) -> bool) -> Vec<Step> {
+    align_by_worth(old, new, same, |_| 1)
+}
+
+/// The same, where some elements are worth more than others: a word found again says more than a space.
+pub(super) fn align_by_worth<T, U>(
+    old: &[T],
+    new: &[U],
+    same: impl Fn(&T, &U) -> bool,
+    worth: impl Fn(&T) -> u32,
+) -> Vec<Step> {
     // What both start with and end with is the same: only the middle needs the table.
     let shortest = old.len().min(new.len());
     let start = (0..shortest).take_while(|at| same(&old[*at], &new[*at])).count();
     let end = (0..shortest - start).take_while(|at| same(&old[old.len() - 1 - at], &new[new.len() - 1 - at])).count();
     let (old_middle, new_middle) = (&old[start..old.len() - end], &new[start..new.len() - end]);
     let mut steps: Vec<Step> = (0..start).map(|at| Step::Same(at, at)).collect();
-    steps.extend(middle(old_middle, new_middle, &same).into_iter().map(|step| match step {
+    steps.extend(middle(old_middle, new_middle, &same, &worth).into_iter().map(|step| match step {
         Step::Same(a, b) => Step::Same(a + start, b + start),
         Step::Removed(a) => Step::Removed(a + start),
         Step::Added(b) => Step::Added(b + start),
@@ -44,18 +54,18 @@ pub(crate) fn align<T, U>(old: &[T], new: &[U], same: impl Fn(&T, &U) -> bool) -
 }
 
 /// Lines up two sequences with the table of the longest common subsequence.
-fn middle<T, U>(old: &[T], new: &[U], same: &impl Fn(&T, &U) -> bool) -> Vec<Step> {
+fn middle<T, U>(old: &[T], new: &[U], same: &impl Fn(&T, &U) -> bool, worth: &impl Fn(&T) -> u32) -> Vec<Step> {
     let (rows, columns) = (old.len() + 1, new.len() + 1);
     if old.is_empty() || new.is_empty() || rows.saturating_mul(columns) > MOST_CELLS {
         return (0..old.len()).map(Step::Removed).chain((0..new.len()).map(Step::Added)).collect();
     }
-    // `longest[a * columns + b]` is the length of the longest common subsequence of what
-    // follows rank `a` in `old` and rank `b` in `new`. It is filled from the end.
+    // `longest[a * columns + b]` is what the longest common subsequence of what follows rank `a` in `old` and
+    // rank `b` in `new` is worth: its length, when each element is worth 1. It is filled from the end.
     let mut longest = vec![0u32; rows * columns];
     for a in (0..old.len()).rev() {
         for b in (0..new.len()).rev() {
             longest[a * columns + b] = if same(&old[a], &new[b]) {
-                longest[(a + 1) * columns + b + 1] + 1
+                longest[(a + 1) * columns + b + 1] + worth(&old[a])
             } else {
                 longest[(a + 1) * columns + b].max(longest[a * columns + b + 1])
             };

@@ -269,7 +269,9 @@
           <li>{say("talk.rehearsal.slide", { number: rank + 1 })}: {lengthText(time)}</li>
         {/each}
       </ol>
-      <button type="button" class="main" onclick={() => (rehearsed = null)}>{say("talk.rehearsal.done")}</button>
+      <div class="actions">
+        <button type="button" class="main" data-first onclick={() => (rehearsed = null)}>{say("talk.rehearsal.done")}</button>
+      </div>
     </div>
   </div>
 {/if}
@@ -279,10 +281,12 @@
 {/if}
 
 <style>
-  /* Each line says "Slide 3" already: no second number before it. */
+  /* Each line says "Slide 3" already: no second number before it. The times of a long talk scroll, the button stays. */
   ol {
     list-style: none;
+    margin: 0;
     padding: 0;
+    overflow-y: auto;
   }
 
   .empty {
@@ -312,9 +316,11 @@
     color: var(--ink-soft);
   }
   .page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     min-width: 300px;
     max-height: 80vh;
     padding: 20px 24px;
-    overflow: auto;
   }
 </style>

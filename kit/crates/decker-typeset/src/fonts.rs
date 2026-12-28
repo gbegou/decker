@@ -16,7 +16,7 @@ use decker_slides::ElementKind;
 use crate::{Engine, Files};
 
 /// The font Typst falls back to when none of those named can be found.
-const DEFAULT_FONT: &str = "Libertinus Serif";
+pub(crate) const DEFAULT_FONT: &str = "Libertinus Serif";
 
 /// The font of code, whose letters are all as wide.
 pub(crate) const CODE_FONT: &str = "DejaVu Sans Mono";
@@ -67,6 +67,21 @@ pub fn stand_in(family: &str) -> Option<&'static str> {
         () if has(&SERIFS) && !name.contains("sans") => DEFAULT_FONT,
         () => crate::SLIDE_FONT,
     })
+}
+
+/// The free fonts whose letters are as wide as those of a font that comes with Office or Windows: a text set in one
+/// ends its lines where it did.
+pub fn as_wide(family: &str) -> &'static [&'static str] {
+    match family.to_lowercase().as_str() {
+        "arial" | "helvetica" => &["Liberation Sans", "Arimo"],
+        "arial narrow" => &["Liberation Sans Narrow"],
+        "calibri" => &["Carlito"],
+        "cambria" => &["Caladea"],
+        "courier new" => &["Liberation Mono", "Cousine"],
+        "georgia" => &["Gelasio"],
+        "times new roman" | "times" => &["Liberation Serif", "Tinos"],
+        _ => &[],
+    }
 }
 
 /// The families a person can choose for text, in alphabetical order: those decker comes with and
@@ -160,7 +175,7 @@ pub fn missing_document_fonts(engine: &Engine, files: &Files, document: &decker_
 
 /// The fonts named in a presentation: by its themes and layouts, their placeholders, and the paragraphs
 /// of its slides.
-fn fonts_named(presentation: &decker_slides::Presentation) -> impl Iterator<Item = &String> {
+pub(crate) fn fonts_named(presentation: &decker_slides::Presentation) -> impl Iterator<Item = &String> {
     let themes = presentation.themes().iter().flat_map(|theme| {
         std::iter::once(&theme.style.font).chain(theme.placeholders.iter().map(|place| &place.style.font))
     });
@@ -191,7 +206,8 @@ pub fn missing_presentation_fonts(
         if engine.has_family(family, files) || missing.iter().any(|one| &one.family == family) {
             continue;
         }
-        let fallback = stand_in(family).unwrap_or(DEFAULT_FONT).to_string();
+        let same = as_wide(family).iter().find(|other| engine.has_family(other, files));
+        let fallback = same.copied().or_else(|| stand_in(family)).unwrap_or(DEFAULT_FONT).to_string();
         missing.push(MissingFont { family: family.clone(), fallback });
     }
     missing
@@ -200,10 +216,21 @@ pub fn missing_presentation_fonts(
 impl MissingFont {
     /// What to tell a person: the font, and the one used instead.
     pub fn message(&self) -> String {
+        let (family, fallback) = (&self.family, &self.fallback);
+        let same = as_wide(family);
+        if same.contains(&fallback.as_str()) {
+            return format!(
+                "The font \"{family}\" is missing: \"{fallback}\" is used instead. Its letters are as wide, so the \
+                 lines end at the same words."
+            );
+        }
+        let other = same.first().map(|other| {
+            format!(" Or add \"{other}\", which is free: its letters are as wide, and decker takes it by itself.")
+        });
         format!(
-            "The font \"{}\" is missing: \"{}\" is used instead. To use it, add the font file to the fonts folder \
-             of the document.",
-            self.family, self.fallback
+            "The font \"{family}\" is missing: \"{fallback}\" is used instead. To use it, add the font file to the \
+             fonts folder of the document.{}",
+            other.unwrap_or_default()
         )
     }
 }
@@ -225,6 +252,16 @@ mod tests {
         for (family, other) in kinds {
             assert_eq!(stand_in(family), other, "{family}");
         }
+    }
+
+    #[test]
+    fn a_font_as_wide_is_said_when_there_is_one() {
+        let of = |family: &str, fallback: &str| {
+            MissingFont { family: family.to_string(), fallback: fallback.to_string() }.message()
+        };
+        assert!(of("Calibri", "Fira Sans").contains("Or add \"Carlito\""));
+        assert!(of("Calibri", "Carlito").contains("as wide"));
+        assert!(!of("Tahoma", "Fira Sans").contains("as wide"));
     }
 
     #[test]

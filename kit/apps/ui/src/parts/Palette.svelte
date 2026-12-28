@@ -4,6 +4,7 @@
   its shortcut, so it is also where shortcuts are learned.
 -->
 <script lang="ts">
+  import { keepTab } from "./dialog";
   import { tick } from "svelte";
   import type { Command, Registry } from "../commands/registry";
   import { OTHER_WORDS } from "../commands/otherWords";
@@ -58,7 +59,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="veil" onclick={onclose}>
-  <div class="dialog palette" role="dialog" tabindex="-1" aria-label={say("palette.title")} onclick={(event) => event.stopPropagation()}>
+  <div class="dialog palette" role="dialog" tabindex="-1" aria-label={say("palette.title")} onclick={(event) => event.stopPropagation()} onkeydown={(event) => keepTab(event.currentTarget as HTMLElement, event)}>
     <input
       bind:this={field}
       bind:value={typed}

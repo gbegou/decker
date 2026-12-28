@@ -9,10 +9,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use decker_doc::{
     Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading, Listing, Part, Theorem,
 };
+use decker_text::language::has_decimal_comma;
 use decker_text::nesting::brackets;
+use decker_text::Change;
 
 use super::inline::{with_change, wrap};
-use super::{credit_line, language_call, math, Writer, DEFINITIONS_NAME};
+use super::{credit_line, language_call, math, Changes, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
 
 /// How many brackets inside one another raw Typst may have.
@@ -79,10 +81,10 @@ impl Writer<'_> {
             let odd = self.layout.page.two_sided && self.layout.headings.chapters;
             rules.rule(if odd { rule.named("odd", true) } else { rule });
         }
-        let mut content = self.kind(block, inside);
+        let mut content = self.in_language(block, |writer| writer.kind(block, inside));
         // The label is on the block itself, inside what may wrap it.
         // A label used twice is kept on the first block that has it.
-        if let Some(label) = block.attrs.label.as_ref().filter(|label| self.labelled.insert((*label).clone())) {
+        if let Some(label) = block.attrs.label.as_ref().filter(|label| self.takes_label(block, label)) {
             content.label(label);
         }
         // Inside another block there is no page to turn.
@@ -110,9 +112,25 @@ impl Writer<'_> {
         }
     }
 
+    /// Whether a block, or a panel of it, is the one its label stands for on these pages: the first that is printed
+    /// and, where changes are marked, one that is not struck if there is one.
+    pub(super) fn takes_label(&mut self, block: &Block, label: &str) -> bool {
+        let printed = match block.attrs.revision.as_ref().map(|revision| revision.change) {
+            Some(Change::Deleted) => match self.options.changes {
+                Changes::Marked => self.document.labeled(label).is_none_or(|(holder, _)| holder == block.id),
+                Changes::Final => false,
+                Changes::Original => true,
+            },
+            Some(Change::Inserted) => self.options.changes != Changes::Original,
+            None => true,
+        };
+        printed && self.labelled.insert(label.to_string())
+    }
+
     /// Writes what a block is.
     fn kind(&mut self, block: &Block, inside: &[Block]) -> Content {
         let mut out = Content::new();
+        self.in_flow = !matches!(block.kind, BlockKind::Heading(_) | BlockKind::Figure(_) | BlockKind::Table(_));
         let body = |writer: &mut Writer, text| {
             let number = writer.text_number(block.id, Part::Body);
             writer.text_or_anchor(text, number)
@@ -125,7 +143,11 @@ impl Writer<'_> {
             }
             // The items of a list are written together (`lists.rs`); one alone is a list.
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
-            BlockKind::Equation(equation) => equation_content(equation, self.held_number(block.id), &mut out),
+            BlockKind::Equation(equation) => {
+                let printed = math::printed(&equation.source, has_decimal_comma(&self.language));
+                self.mark_first_uses(&equation.source, &mut out);
+                equation_content(equation, &printed, self.held_number(block.id), &mut out);
+            }
             BlockKind::Figure(figure) => {
                 let call = self.figure(block, figure);
                 out.value(self.with_held_number(call, block.id));
@@ -141,6 +163,9 @@ impl Writer<'_> {
             BlockKind::Theorem(theorem) => {
                 let text = body(self, &theorem.text);
                 let whole = self.with_inside(text, inside);
+                if theorem.is_plain() {
+                    return whole;
+                }
                 out.value(self.with_held_number(self.theorem_call(theorem), block.id).arg(whole));
             }
             BlockKind::Quote(quote) => {
@@ -150,13 +175,7 @@ impl Writer<'_> {
             BlockKind::Styled(styled) => {
                 let text = body(self, &styled.text);
                 let whole = self.with_inside(text, inside);
-                let call = Call::new("decker.styled-block").arg(styled.style.as_str());
-                // With definitions of the document, a function of that name is the style.
-                let call = match self.options.definitions {
-                    Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
-                    None => call,
-                };
-                out.value(call.arg(whole));
+                out.value(self.styled_call(&styled.style).arg(whole));
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => {
@@ -177,6 +196,16 @@ impl Writer<'_> {
         out
     }
 
+    /// The call that prints a block in a style of one's own, without its text.
+    fn styled_call(&self, style: &str) -> Call {
+        let call = Call::new("decker.styled-block").arg(style);
+        // With definitions of the document, a function of that name is the style.
+        match self.options.definitions {
+            Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
+            None => call,
+        }
+    }
+
     /// The call that prints a list the document builds from itself; `None` when there
     /// is nothing to build it from.
     fn listing(&mut self, listing: Listing) -> Option<Call> {
@@ -189,7 +218,7 @@ impl Writer<'_> {
             Listing::Credits => Some(Call::new("decker.picture-credits").arg(Value::Array(self.credits()))),
             Listing::Index => Some(Call::new("decker.listing").arg("index")),
             // The lists of the notations are printed by functions of their module.
-            Listing::Symbols => notations.then(|| Call::new("notation-nomenclature")),
+            Listing::Symbols => notations.then(|| self.symbols_call()),
             Listing::Acronyms => notations.then(|| Call::new("notation-acronyms")),
             Listing::Bibliography => {
                 let wanted = !self.listed && !self.document.meta.bibliography.is_empty();
@@ -269,7 +298,7 @@ impl Writer<'_> {
             if several {
                 let number = self.text_number(block.id, Part::Picture(index));
                 let caption = Value::Content(self.text(&picture.caption, number));
-                let label = picture.label.as_ref().filter(|label| self.labelled.insert((*label).clone()));
+                let label = picture.label.as_ref().filter(|label| self.takes_label(block, label));
                 let label = label.map_or(Value::None, |label| Value::Label(label.clone()));
                 let mut panel = vec![("caption", caption)];
                 if label != Value::None {
@@ -289,6 +318,7 @@ impl Writer<'_> {
             .named("width", figure.width.map_or(Value::Auto, |share| Value::Percent(share * 100.0)))
             .named("panels", panels)
             .named("wide", block.attrs.wide)
+            .named("one-column", block.attrs.wide && self.layout.page.columns < 2)
             .named("top", self.layout.figures_top && captioned)
     }
 
@@ -347,19 +377,19 @@ fn heading_call(heading: &Heading) -> Call {
     }
 }
 
-/// A displayed formula; one Typst cannot read is shown as its source. `held` is its number, when it
-/// is not for Typst to count.
-fn equation_content(equation: &Equation, held: Option<Value>, out: &mut Content) {
+/// A displayed formula; one Typst cannot read is shown as its source. `printed` is the formula as it
+/// is written for Typst, `held` its number, when it is not for Typst to count.
+fn equation_content(equation: &Equation, printed: &str, held: Option<Value>, out: &mut Content) {
     if !math::is_sound(&equation.source) {
         out.value(Call::new("decker.broken-math").arg(equation.source.as_str()));
         return;
     }
     if equation.numbered && equation.alt.is_empty() && held.is_none() {
-        out.math(&equation.source, true);
+        out.math(printed, true);
         return;
     }
     let mut formula = Content::new();
-    formula.math(&equation.source, true);
+    formula.math(printed, true);
     let mut call = Call::new("decker.equation");
     if !equation.numbered {
         call = call.named("numbered", false);

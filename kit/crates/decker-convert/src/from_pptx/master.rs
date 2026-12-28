@@ -25,8 +25,10 @@ use decker_slides::{
 use decker_text::{Color, Paint, Role};
 use roxmltree::Node;
 
+use super::insets::Insets;
 use super::lists::mark;
 use super::shapes::Space;
+use super::spaces::Levels;
 use super::xml::{child, children, descendant, number, on, relation, Scheme, A, P};
 use super::{Reader, Sheet};
 use crate::pptx::lists::usual_mark;
@@ -49,6 +51,12 @@ pub(super) struct Spot {
     pub style: PlaceholderStyle,
     /// Whether its text is written from the right, when it says (`rtl`).
     pub rtl: Option<bool>,
+    /// The room around its paragraphs, by level.
+    pub spaces: Levels,
+    /// The room between its sides and its text, when it says (see [`Insets`]).
+    pub insets: Insets,
+    /// Whether its text shrinks to fit, when it says.
+    pub shrinks: Option<bool>,
 }
 
 impl Spot {
@@ -69,6 +77,8 @@ pub(super) struct Master {
     pub part: String,
     /// Its placeholders.
     pub spots: Vec<Spot>,
+    /// The size of its other text, in points.
+    pub size: Option<f64>,
 }
 
 /// The names a layout or a slide gives the colors of the theme in the place of its master's
@@ -131,6 +141,8 @@ struct TextStyles {
     other: PlaceholderStyle,
     /// Whether the text of each is written from the right, when they say.
     rtl: [Option<bool>; 3],
+    /// The room around the paragraphs of each, by level.
+    spaces: [Levels; 3],
 }
 
 impl TextStyles {
@@ -140,6 +152,16 @@ impl TextStyles {
             "title" => &self.title,
             "body" | "subTitle" => &self.body,
             _ => &self.other,
+        }
+    }
+
+    /// The room around the paragraphs of a kind of placeholder.
+    fn spaces(&self, kind: &str) -> Levels {
+        let [title, body, other] = self.spaces;
+        match kind {
+            "title" => title,
+            "body" | "subTitle" => body,
+            _ => other,
         }
     }
 
@@ -155,16 +177,21 @@ impl TextStyles {
 }
 
 /// The placeholder of a layout, with the place and the look of the master's of its kind where it says none.
-fn over_master(spot: &Spot, of_master: &[Spot]) -> Spot {
-    match of_master.iter().find(|base| base.kind == spot.kind) {
+fn over_master(spot: &Spot, of_master: &[Spot], usual: Option<f64>) -> Spot {
+    let mut spot = match of_master.iter().find(|base| base.kind == spot.kind) {
         Some(base) => Spot {
             rect: spot.rect.or(base.rect),
             style: spot.style.over(&base.style),
             rtl: spot.rtl.or(base.rtl),
+            insets: spot.insets.over(base.insets),
+            shrinks: spot.shrinks.or(base.shrinks),
+            spaces: spot.spaces.over(base.spaces),
             ..spot.clone()
         },
         None => spot.clone(),
-    }
+    };
+    spot.spaces.settle(&mut spot.style, usual);
+    spot
 }
 
 impl Reader<'_> {
@@ -194,17 +221,26 @@ impl Reader<'_> {
         theme_part.scheme.roles = Some(Colors::of(&theme.style, Some(&theme)));
         let styles = text_styles(root, &theme_part.scheme);
         sheet.scheme = theme_part.scheme.clone();
-        let (spots, others) = self.spots(&sheet, slide_node, true);
-        for spot in &spots {
+        let (mut spots, others) = self.spots(&sheet, slide_node, true);
+        with_room(&mut spots);
+        let spots_whole = whole(spots.clone(), &styles);
+        for (spot, whole) in spots.iter().zip(&spots_whole) {
             let base = styles.of(&spot.kind);
             let own = spot.placeholder();
-            theme.placeholders.push(Placeholder { style: own.style.over(&minus(base, &theme.style)), ..own });
+            let mut style = own.style.over(&minus(base, &theme.style));
+            spaced(&mut style, &whole.style, &PlaceholderStyle::default());
+            theme.placeholders.push(Placeholder { style, ..own });
         }
         theme.elements = self.elements_of(&sheet, slide_node, &others);
-        let spots = whole(spots, &styles);
         let name = theme.name.clone();
         self.presentation.push_theme(theme);
-        let master = Master { theme: name, scheme: theme_part.scheme, part: theme_name, spots };
+        let master = Master {
+            theme: name,
+            scheme: theme_part.scheme,
+            part: theme_name,
+            spots: spots_whole,
+            size: styles.other.size,
+        };
         self.masters.insert(part.to_string(), master);
         // The layouts come after: each one is read over its master.
         let layouts = child(root, P, "sldLayoutIdLst").into_iter().flat_map(|list| children(list, P, "sldLayoutId"));
@@ -215,6 +251,32 @@ impl Reader<'_> {
         for target in targets {
             self.layout_part(&target, part);
         }
+    }
+
+    /// The placeholders of a layout as it says them, and its other elements. Their texts keep to the insets of the
+    /// master's.
+    fn spots_of_a_layout<'a, 'input>(
+        &mut self,
+        sheet: &Sheet,
+        tree_node: Option<Node<'a, 'input>>,
+        of_master: &[Spot],
+    ) -> (Vec<Spot>, Vec<Node<'a, 'input>>) {
+        let (mut own, others) = self.spots(sheet, tree_node, false);
+        for spot in &mut own {
+            let base = of_master.iter().find(|base| base.kind == spot.kind);
+            spot.insets = spot.insets.over(base.map(|base| base.insets).unwrap_or_default());
+            spot.rect = spot.rect.map(|rect| spot.insets.outside(rect, &Space::SLIDE));
+        }
+        // A subtitle looks as the texts of the master, which has none of its own.
+        let has_subtitle = of_master.iter().any(|base| base.kind == "subTitle");
+        if let Some(base) = of_master.iter().find(|base| base.kind == "body" && !has_subtitle) {
+            for spot in own.iter_mut().filter(|spot| spot.kind == "subTitle") {
+                spot.style = spot.style.over(&base.style);
+                spot.spaces = spot.spaces.over(base.spaces);
+                spot.shrinks = spot.shrinks.or(base.shrinks);
+            }
+        }
+        (own, others)
     }
 
     /// A layout part, as a layout of its master's theme (or as the theme or the blank
@@ -241,16 +303,15 @@ impl Reader<'_> {
             (master.spots, behind) = self.master_again(&sheet, master_part);
         }
         sheet.placeholders.clone_from(&master.spots);
-        let (mut own, others) = self.spots(&sheet, tree_node, false);
-        // A subtitle looks as the texts of the master, which has none of its own.
-        let has_subtitle = master.spots.iter().any(|base| base.kind == "subTitle");
-        if let Some(base) = master.spots.iter().find(|base| base.kind == "body" && !has_subtitle) {
-            for spot in own.iter_mut().filter(|spot| spot.kind == "subTitle") {
-                spot.style = spot.style.over(&base.style);
-            }
-        }
+        let (mut own, others) = self.spots_of_a_layout(&sheet, tree_node, &master.spots);
         // Where the layout says nothing, its placeholders stand and look as the master's.
-        let spots: Vec<Spot> = own.iter().map(|spot| over_master(spot, &master.spots)).collect();
+        let spots: Vec<Spot> = own.iter().map(|spot| over_master(spot, &master.spots, master.size)).collect();
+        for (spot, whole) in own.iter_mut().zip(&spots) {
+            let base = master.spots.iter().find(|base| base.kind == spot.kind).map(|base| base.style.clone());
+            // What the layout says again of the master is kept, as a size is.
+            let base = spot.spaces.unsaid(base.unwrap_or_default());
+            spaced(&mut spot.style, &whole.style, &base);
+        }
         // The theme has the colors of the master's names: under others, the layout says them itself.
         if names.is_some() {
             for (spot, whole) in own.iter_mut().zip(&spots) {
@@ -292,7 +353,8 @@ impl Reader<'_> {
         let Ok(tree) = roxmltree::Document::parse(&text) else { return Default::default() };
         let root = tree.root_element();
         let slide_node = child(root, P, "cSld");
-        let (spots, _) = self.spots(sheet, slide_node, true);
+        let (mut spots, _) = self.spots(sheet, slide_node, true);
+        with_room(&mut spots);
         (whole(spots, &text_styles(root, &sheet.scheme)), self.background(sheet, slide_node))
     }
 
@@ -327,7 +389,10 @@ impl Reader<'_> {
                 style.font = None;
             }
             let rtl = child(node, P, "txBody").and_then(|body| written_from_the_right(child(body, A, "lstStyle")));
-            spots.push(Spot { kind, index, name, rect, style, rtl });
+            let insets = child(node, P, "txBody").map(Insets::of).unwrap_or_default();
+            let shrinks = child(node, P, "txBody").and_then(super::fitted::shrinks);
+            let spaces = Levels::of(child(node, P, "txBody").and_then(|body| child(body, A, "lstStyle")));
+            spots.push(Spot { kind, index, name, rect, style, rtl, spaces, insets, shrinks });
         }
         (spots, others)
     }
@@ -378,13 +443,30 @@ impl Reader<'_> {
     }
 }
 
+/// Gives a style the room around the paragraphs that `whole` has and `base` has not.
+fn spaced(style: &mut PlaceholderStyle, whole: &PlaceholderStyle, base: &PlaceholderStyle) {
+    let other = |own: Option<f64>, base: Option<f64>| own.filter(|own| Some(*own) != base);
+    style.space_before = other(whole.space_before, base.space_before);
+    style.space_after = other(whole.space_after, base.space_after);
+    style.line_spacing = other(whole.line_spacing, base.line_spacing);
+}
+
+/// Gives the placeholders of a master the place that puts their text where PowerPoint does.
+fn with_room(spots: &mut [Spot]) {
+    for spot in spots {
+        spot.rect = spot.rect.map(|rect| spot.insets.outside(rect, &Space::SLIDE));
+    }
+}
+
 /// The placeholders of a master as its layouts and slides look for them, with their whole style.
 fn whole(spots: Vec<Spot>, styles: &TextStyles) -> Vec<Spot> {
     let whole = |spot: Spot| {
         let mut style = spot.style.over(styles.of(&spot.kind));
         // "The font of the headings", "of the rest": that of the theme, which needs no name.
         style.font = style.font.filter(|font| !font.starts_with('+'));
-        Spot { style, rtl: spot.rtl.or(styles.rtl(&spot.kind)), ..spot }
+        let spaces = spot.spaces.over(styles.spaces(&spot.kind));
+        spaces.settle(&mut style, styles.other.size);
+        Spot { style, spaces, rtl: spot.rtl.or(styles.rtl(&spot.kind)), ..spot }
     };
     spots.into_iter().map(whole).collect()
 }
@@ -453,7 +535,7 @@ fn spot_name(kind: &str, own: &str, bodies: &mut usize, master: bool) -> String 
 }
 
 /// The style of a body's text: its list style, and where it sits.
-fn body_style(body: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
+pub(super) fn body_style(body: Node<'_, '_>, scheme: &Scheme) -> PlaceholderStyle {
     let mut style = child(body, A, "lstStyle").map(|list| list_style(list, scheme)).unwrap_or_default();
     let anchor = child(body, A, "bodyPr").and_then(|properties| properties.attribute("anchor"));
     style.vertical = anchor.map(vertical);
@@ -547,6 +629,7 @@ fn text_styles(root: Node<'_, '_>, scheme: &Scheme) -> TextStyles {
         body: first("bodyStyle"),
         other: first("otherStyle"),
         rtl: ["titleStyle", "bodyStyle", "otherStyle"].map(|tag| written_from_the_right(child(styles, P, tag))),
+        spaces: ["titleStyle", "bodyStyle", "otherStyle"].map(|tag| Levels::of(child(styles, P, tag))),
     }
 }
 

@@ -57,8 +57,17 @@ fn a_word_file_that_comes_back_is_merged_as_tracked_changes() {
     let ours = text.replace("The first paragraph.", "The first paragraph, by Ana.");
     call(&host, json!({"type": "SetSource", "value": {"session": 1, "text": ours}}));
 
-    let merged = call(&host, json!({"type": "MergeWord", "value": {"session": 1, "path": sent}}));
-    assert_eq!(merged, json!({"type": "Merged", "value": {"from": "Word", "conflicts": 0, "problems": []}}));
+    let signer = json!({"name": "Ana", "email": ""});
+    let merged = call(&host, json!({"type": "MergeWord", "value": {"session": 1, "path": sent, "signer": signer}}));
+    assert_eq!(
+        merged,
+        json!({"type": "Merged", "value": {
+            "from": "Word", "conflicts": 0, "same_sentence": 0, "moved": [], "differences": 0, "told_apart": [],
+            "problems": []
+        }})
+    );
+    let versions = call(&host, json!({"type": "Versions", "value": {"session": 1}}));
+    assert_eq!(versions["value"]["versions"][0]["note"], "Before merging a Word file");
 
     // Ben's change is a tracked change; nothing else is: the code kept its language.
     let review = call(&host, json!({"type": "Review", "value": {"session": 1}}));

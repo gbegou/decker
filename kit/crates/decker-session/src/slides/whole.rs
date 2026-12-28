@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use decker_doc::{Diagnostic, Place};
-use decker_slides::{ElementId, Presentation, SlideId};
+use decker_slides::{ElementId, Presentation, Size, SlideId};
 use decker_typeset::slides::{typeset_after, Options, PageOf, Typeset};
 use decker_typeset::{Engine, Files};
 
@@ -35,13 +35,15 @@ pub(crate) struct SlideJob {
 }
 
 /// What was reported of the page of a slide.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Reported {
     /// Typst's fingerprint of the page; 0 for a page typeset alone, whose fingerprint is not
     /// the one it has among the others.
     pub(crate) page: u128,
     /// A fingerprint of its drawing (the SVG sent).
     pub(crate) drawing: u64,
+    /// How large its texts are; `None` when they were not measured, as they are only where a font is replaced.
+    pub(crate) words: Option<Arc<[(ElementId, Size)]>>,
 }
 
 /// Pages typeset, with what the view keeps of them.
@@ -116,13 +118,14 @@ impl SlideJob {
             }
         };
         let (is_to_wait, is_early) = (files.had_to_wait(), files.has_stand_ins());
-        let (reported, pages) = differing(&done, &reported);
+        let (mut reported, pages) = differing(&done, &reported);
         let mut said = done.diagnostics(&presentation);
-        said.extend(crate::view::missing_font_diagnostics(&decker_typeset::missing_presentation_fonts(
-            engine,
-            &files,
-            &presentation,
-        )));
+        let missing = decker_typeset::missing_presentation_fonts(engine, &files, &presentation);
+        said.extend(crate::view::missing_font_diagnostics(&missing));
+        // A font whose letters are as wide takes the room the missing one would.
+        if missing.iter().any(|font| !decker_typeset::as_wide(&font.family).contains(&font.fallback.as_str())) {
+            said.extend(past_their_boxes(&done, &presentation, &mut reported));
+        }
         said.extend(letters_said(&engine.letters_apart(&done.compiled), |apart| {
             let page = apart.page.and_then(|page| done.written.pages.get(page));
             page.map_or(Place::Document, |page| Place::Slide { slide: page.slide.0, element: None })
@@ -138,10 +141,10 @@ fn differing(done: &Typeset, before: &HashMap<SlideId, Reported>) -> (HashMap<Sl
     let mut pages = Vec::new();
     for (index, PageOf { slide, .. }) in done.written.pages.iter().enumerate() {
         let Some(print) = done.compiled.page_fingerprint(index) else { continue };
-        let before = before.get(slide).copied();
+        let before = before.get(slide).cloned();
         // Typst says nothing moved: the page is the one reported.
-        if let Some(same) = before.filter(|before| before.page == print) {
-            reported.insert(*slide, same);
+        if let Some(same) = before.as_ref().filter(|before| before.page == print) {
+            reported.insert(*slide, same.clone());
             continue;
         }
         let Some(drawn) = page(&done.compiled, index) else { continue };
@@ -149,9 +152,33 @@ fn differing(done: &Typeset, before: &HashMap<SlideId, Reported>) -> (HashMap<Sl
         if before.is_none_or(|before| before.drawing != drawing) {
             pages.push(SlidePage { slide: *slide, page: drawn });
         }
-        reported.insert(*slide, Reported { page: print, drawing });
+        reported.insert(*slide, Reported { page: print, drawing, words: None });
     }
     (reported, pages)
+}
+
+/// Notes on the boxes whose words go past them, where a font is replaced by another whose letters are often wider.
+/// The texts of a page that is the one reported before are not measured again.
+fn past_their_boxes(
+    done: &Typeset,
+    presentation: &Presentation,
+    reported: &mut HashMap<SlideId, Reported>,
+) -> Vec<Diagnostic> {
+    let mut said = Vec::new();
+    for slide in presentation.slides() {
+        let Some(known) = reported.get_mut(&slide.id) else { continue };
+        let words = known.words.get_or_insert_with(|| decker_typeset::slides::sizes_of_words(done, slide).into());
+        let past = slide.elements.iter().filter(|element| {
+            words.iter().any(|(id, size)| *id == element.id && decker_typeset::slides::goes_past(element, *size))
+        });
+        said.extend(past.map(|element| {
+            let place = Place::Slide { slide: slide.id.0, element: Some(element.id.0) };
+            let message = "This text is larger than its box, in the font used instead of a missing one.";
+            Diagnostic::note("slides.past-box", place, message)
+                .with_hint("Add the missing font, or make the box larger.")
+        }));
+    }
+    said
 }
 
 /// The elements a typesetting set aside, each as it was then, with what Typst said.

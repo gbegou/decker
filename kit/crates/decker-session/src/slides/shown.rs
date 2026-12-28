@@ -165,6 +165,7 @@ pub(crate) fn typesetting(of: SlidesPdf) -> (Pages, Option<Output>) {
     match of {
         SlidesPdf::Talk => (Pages::Clicks, Some(Output::Talk)),
         SlidesPdf::Handout => (Pages::Slides, Some(Output::Handout)),
+        SlidesPdf::Sheets(sheets) => (Pages::Sheets(sheets), Some(Output::Handout)),
         SlidesPdf::Everything => (Pages::Slides, None),
         SlidesPdf::Notes => (Pages::Notes, Some(Output::Talk)),
     }

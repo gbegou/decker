@@ -24,6 +24,7 @@ decker typeset paper.dkw -o out/final.pdf     saved somewhere else
 decker typeset talk.dks                       the handout, one page per slide
 decker typeset talk.dks --of talk             one page per click
 decker typeset talk.dks --of notes            each slide with your notes
+decker typeset talk.dks --per-page 4 --lines  4 slides on each A4 page, with lines for notes
 ```
 
 decker uses the PDF options saved in the document. To change some for this file only, add:
@@ -67,7 +68,8 @@ decker copy lab.dkl talk.dks --layouts        only the layouts and themes
 
 The first file stays as it is, and the second one gets the slides. This does the same as
 [Reuse slides…](stage/reuse.md) in decker Stage: pictures, notations and cited entries come too, and the slides take the
-layouts with the same names, unless you add `--keep-formatting`.
+layouts with the same names, unless you add `--keep-formatting`. If `talk.dks` has no layout
+with that name, the slide keeps its own, and decker tells you.
 
 If `talk.dks` has unsaved work in decker Stage, save it there first. decker won't change it otherwise.
 
@@ -116,6 +118,9 @@ decker import thesis.tex                      thesis.dkw
 decker import thesis.docx -o thesis.dkw
 decker import old-talk.pptx                   old-talk.dks
 ```
+
+If slide numbers and footers were typed on every slide of an old talk, add `--automatic-numbers`. decker then puts one of each
+in the layout, so they follow when you move slides.
 
 ## Your libraries
 

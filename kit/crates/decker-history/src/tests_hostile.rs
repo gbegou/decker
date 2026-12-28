@@ -173,8 +173,12 @@ fn tree(repository: &Repository, mode: &str, name: &str, id: Oid) -> Oid {
 }
 
 #[test]
-fn what_a_co_author_sends_is_written_in_the_folder_only() {
+fn a_file_of_a_co_author_whose_name_leads_out_of_the_folder_is_not_given() {
     for (above, name) in [("..", "outside.txt"), (".git", "planted"), (".GIT", "planted"), ("link", "outside.txt")] {
+        // Elsewhere the link is not made, and the name is one like another.
+        if above == "link" && !cfg!(unix) {
+            continue;
+        }
         let place = tempfile::tempdir().expect("a place");
         let folder = place.path().join("paper");
         let versions = started(&folder);
@@ -197,9 +201,9 @@ fn what_a_co_author_sends_is_written_in_the_folder_only() {
 
         let incoming = versions.incoming().expect("compared").expect("they have something");
         let texts = std::collections::BTreeSet::from(["document.md".to_string()]);
-        let _ = versions.take_files(&incoming, &texts);
-        for planted in [place.path().join(name), folder.join(".git").join(name), outside.join(name)] {
-            assert!(!planted.exists(), "{} was written for {above}/{name}", planted.display());
-        }
+        // Whoever writes the files trusts these names.
+        let given = versions.their_files(&incoming, &texts).expect("compared");
+        // The version made here has none of the other files: `.gitignore` is one they deleted.
+        assert!(given.iter().all(|file| file.name == ".gitignore"), "for {above}/{name}: {given:?}");
     }
 }

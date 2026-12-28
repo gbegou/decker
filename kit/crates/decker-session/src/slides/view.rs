@@ -32,7 +32,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use decker_doc::Diagnostic;
-use decker_slides::{slide_count, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId, SlidesPdf};
+use decker_slides::{slides_in, Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId, SlidesPdf};
 use decker_typeset::slides::{
     geometry, stands_alone, typeset, typeset_after, Options, Pages, SlideGeometry, Typeset, LAYER_MARGIN,
 };
@@ -110,7 +110,7 @@ impl SlideView {
         self.shown_alone.retain(|slide, revision| *revision > whole.state.revision && known.contains_key(slide));
         for slide in self.shown_alone.keys() {
             if let Some(newer) = self.reported.get(slide) {
-                reported.insert(*slide, *newer);
+                reported.insert(*slide, newer.clone());
             }
         }
         // A page the window lost since (its slide was deleted, then came back; a window opened)
@@ -157,7 +157,7 @@ impl SlideView {
         if self.reported.get(&slide).is_none_or(|before| before.drawing != drawing) {
             self.fresh.retain(|page| page.slide != slide);
             self.fresh.push(SlidePage { slide, page: PageView { index: rank, ..drawn } });
-            self.reported.insert(slide, Reported { page: 0, drawing });
+            self.reported.insert(slide, Reported { page: 0, drawing, words: None });
         }
         self.failed.extend(failed_in(&done, asked.presentation));
         self.shown_alone.insert(slide, asked.state.revision);
@@ -304,12 +304,12 @@ impl SlideView {
         let (pages, output) = typesetting(of);
         // An output of no slide would still be one empty page: Typst always makes one.
         match output {
-            Some(Output::Talk) if slide_count(presentation.slides(), Output::Talk) == 0 => {
+            Some(Output::Talk) if slides_in(presentation.slides(), Output::Talk) == 0 => {
                 return Err(String::from(
                     "No slide is in the talk. Set the visibility of a slide to Talk and handout, or Talk only.",
                 ));
             }
-            Some(Output::Handout) if slide_count(presentation.slides(), Output::Handout) == 0 => {
+            Some(Output::Handout) if slides_in(presentation.slides(), Output::Handout) == 0 => {
                 return Err(String::from(
                     "No slide is in the handout. Set the visibility of a slide to Talk and handout, or Handout only.",
                 ));
@@ -327,7 +327,7 @@ impl SlideView {
                 asked.typeset(&options).map(Cow::Owned)
             }
             SlidesPdf::Talk => self.clicks(asked).map(Cow::Borrowed),
-            SlidesPdf::Handout | SlidesPdf::Notes => {
+            SlidesPdf::Handout | SlidesPdf::Sheets(_) | SlidesPdf::Notes => {
                 let failed = self.still_failed(presentation);
                 let options = Options { pages, output, failed, ..asked.options.clone() };
                 asked.typeset(&options).map(Cow::Owned)

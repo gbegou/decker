@@ -62,7 +62,7 @@ export function changedFrom(own: Placeholder, shown: Placeholder, after: Placeho
 
 /** A style that says nothing. */
 function noStyle(): PlaceholderStyle {
-  return { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null, mark: null, levels: [] };
+  return { size: null, bold: null, color: null, font: null, align: null, bullets: null, vertical: null, space_before: null, space_after: null, line_spacing: null, mark: null, levels: [] };
 }
 
 /** A placeholder that says nothing of its own: all of it is its theme's. */

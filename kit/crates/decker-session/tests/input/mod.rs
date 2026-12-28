@@ -265,6 +265,31 @@ fn the_arrows_reach_a_caption_with_nothing_in_it_and_leave_the_table() {
 }
 
 #[test]
+fn the_arrows_reach_the_caption_under_a_table_when_the_layout_puts_it_there() {
+    let layout = "+++\n[layout.captions]\ntable_above = false\n+++\n\n";
+    let (_place, mut open) = open(&format!("{layout}Before.\n\n| a | b |\n|---|---|\n| c | d |\n\nText.\n"));
+    let table = block(&open, 1);
+    let caret_in = |part| Selection::caret(Position { block: table, part, offset: 0 });
+    let cell = |row| Part::Cell { row, column: 0 };
+    open.input(Input::Select(caret_in(cell(0)))).expect("selected");
+    let place = open.shown().caption_place.expect("a place for the caption");
+    assert!(open.shown().cells.iter().all(|cell| cell.place.bottom <= place.caret.top + 0.5), "under the cells");
+    press(&mut open, Key::Down);
+    press(&mut open, Key::Down);
+    assert_eq!(open.selection(), &caret_in(Part::Caption));
+    assert_eq!(open.shown().caption_place, None, "the caret is there");
+    press(&mut open, Key::Up);
+    assert_eq!(open.selection(), &caret_in(cell(1)));
+    press(&mut open, Key::Down);
+    press(&mut open, Key::Down);
+    assert_eq!(caret(&open).map(|(rank, _)| rank), Some(2));
+    // Up from the first row leaves the table.
+    open.input(Input::Select(caret_in(cell(0)))).expect("selected");
+    press(&mut open, Key::Up);
+    assert_eq!(caret(&open).map(|(rank, _)| rank), Some(0));
+}
+
+#[test]
 fn down_from_a_table_at_the_end_of_the_document_makes_a_paragraph_after_it() {
     let (_place, mut open) = open("| a | b |\n|---|---|\n| c | d |\n");
     let last = Position { block: block(&open, 0), part: Part::Cell { row: 1, column: 1 }, offset: 1 };

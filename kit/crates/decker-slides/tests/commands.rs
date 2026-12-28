@@ -447,6 +447,11 @@ fn an_element_is_revealed_only_by_parts_it_has() {
     assert_eq!(element.last_step(), element.reveal_parts());
     assert_eq!(element.revealed_at(0), Some(0));
     assert!(matches!(refused(&presentation, reveal(RevealBy::Rows), &chosen), EditError::Unfit(_)));
+    let (own, _) = run(&after, Command::SetRevealClicks(vec![0, 2]), &chosen);
+    let clicks = own.element(ids.text).unwrap().reveal_clicks();
+    assert_eq!((clicks[0], clicks.get(1).copied().unwrap_or(2)), (0, 2));
+    let (whole, _) = run(&own, Command::SetReveal(None), &chosen);
+    assert!(matches!(refused(&whole, Command::SetRevealClicks(vec![1]), &chosen), EditError::Unfit(_)));
     let (after, _) = run(&after, Command::SetReveal(None), &chosen);
     assert_eq!(after.element(ids.text).unwrap().last_step(), 0);
 }

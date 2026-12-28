@@ -66,17 +66,38 @@ fn slides_take_our_layouts_of_the_same_names() {
 }
 
 #[test]
-fn a_layout_we_lack_comes_along_in_our_theme() {
+fn a_slide_whose_layout_we_lack_keeps_its_formatting() {
     let mut ours = talk("Ocean", "Fira Sans");
     let mut theirs = talk("Desert", "Libertinus Serif");
     let columns = Layout::preset("Results", Preset::Section, Size::default());
     theirs.push_layout(Layout { theme: Some("Desert".into()), ..columns });
     theirs.push_slide(SlideAttrs { layout: Some("Results".into()), ..SlideAttrs::default() });
-    let brought = Brought::slides(&theirs, &[2]);
+    let brought = Brought::slides(&theirs, &[1, 2]);
+    assert_eq!(brought.count_unmatched(&ours), 1);
     edit(&mut ours, |editor| editor.bring_slides(&Selection::default(), brought.clone(), BroughtFormatting::Ours))
         .expect("the slide is brought");
-    assert_eq!(names(&ours), (vec!["Title", "Content", "Results"], vec!["Ocean"]));
-    assert_eq!(ours.layout("Results").and_then(|layout| layout.theme.as_deref()), Some("Ocean"));
+    assert_eq!(names(&ours), (vec!["Title", "Content", "Results"], vec!["Ocean", "Desert"]));
+    assert_eq!(ours.layout("Results").and_then(|layout| layout.theme.as_deref()), Some("Desert"));
+    // The slide beside it, whose layout we have, takes ours, in our theme.
+    assert_eq!(layouts_used(&ours), ["Title", "Content", "Content", "Results"]);
+    assert_eq!(ours.layout("Content").and_then(|layout| layout.theme.as_deref()), Some("Ocean"));
+}
+
+#[test]
+fn a_slide_drawn_with_a_theme_takes_ours_of_that_name_even_when_theirs_comes_for_a_layout() {
+    let mut ours = talk("Ocean", "Fira Sans");
+    let mut theirs = Presentation::new();
+    theirs.push_theme(Theme::standard("Ocean", Size::default()));
+    let layout = Layout::preset("Results", Preset::Section, Size::default());
+    theirs.push_layout(Layout { theme: Some("Ocean".into()), ..layout });
+    for name in ["Ocean", "Results"] {
+        theirs.push_slide(SlideAttrs { layout: Some(name.into()), ..SlideAttrs::default() });
+    }
+    let brought = Brought::slides(&theirs, &[0, 1]);
+    edit(&mut ours, |editor| editor.bring_slides(&Selection::default(), brought.clone(), BroughtFormatting::Ours))
+        .expect("the slides are brought");
+    assert_eq!(layouts_used(&ours), ["Title", "Content", "Ocean", "Results"]);
+    assert_eq!(ours.layout("Results").and_then(|layout| layout.theme.as_deref()), Some("Ocean 2"));
 }
 
 #[test]

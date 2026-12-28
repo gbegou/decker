@@ -40,10 +40,30 @@ mark: string | null,
  */
 rtl: boolean | null, 
 /**
+ * The space above it, in points, besides that between two lines; `None` as the placeholder says. Nothing is
+ * left above the first paragraph of a box. The space between two paragraphs is the one after the first and
+ * the one before the second, together; the usual one when neither is said.
+ */
+space_before: number | null, 
+/**
+ * The space under it, in the same way.
+ */
+space_after: number | null, 
+/**
+ * How far its lines are from one another, 1 for the usual distance, 1.5 for half as much again; `None` as the
+ * placeholder says.
+ */
+line_spacing: number | null, 
+/**
  * The size of its characters, in points; `None` for the size of the theme.
  */
 size: number | null, 
 /**
  * The font of its characters; `None` for the font of the theme.
  */
-font: string | null, };
+font: string | null, 
+/**
+ * The click it comes at, in a text that comes paragraph by paragraph ([`crate::RevealBy::Paragraphs`]):
+ * `None` for the click after the paragraph before. It never comes before that one.
+ */
+click: number | null, };

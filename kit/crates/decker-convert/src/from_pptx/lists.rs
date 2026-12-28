@@ -1,6 +1,6 @@
 //! The points of a list: the sign or the number before each.
 
-use decker_slides::{Paragraph, TextBody};
+use decker_slides::{Paragraph, PlaceholderStyle, TextBody};
 use roxmltree::Node;
 
 use super::xml::{child, number, A};
@@ -39,6 +39,30 @@ pub(super) fn numbered(properties: Option<Node<'_, '_>>) -> Option<Numbered> {
 /// The level of a paragraph, from 0.
 pub(super) fn level(properties: Option<Node<'_, '_>>) -> u8 {
     properties.and_then(|properties| number(properties, "lvl")).unwrap_or(0.0).clamp(0.0, 8.0) as u8
+}
+
+/// Gives a paragraph the sign that the list style of its box (`own`) has at its level, or takes the one of its
+/// placeholder (`inherit`) away, when the paragraph says neither.
+pub(super) fn listed(
+    paragraph: &mut Paragraph,
+    properties: Option<Node<'_, '_>>,
+    own: &PlaceholderStyle,
+    inherit: &PlaceholderStyle,
+) {
+    const SAID: [&str; 4] = ["buNone", "buChar", "buAutoNum", "buBlip"];
+    let says = properties.is_some_and(|properties| SAID.iter().any(|tag| child(properties, A, tag).is_some()));
+    if says || paragraph.text.is_empty() || paragraph.mark.as_deref() == Some("") {
+        return;
+    }
+    let level = level(properties);
+    let mark = own.level(level).mark;
+    if level == 0 && own.bullets == Some(false) {
+        (paragraph.bullet, paragraph.mark) = (None, None);
+    } else if let Some(mark) = mark {
+        paragraph.bullet = Some(level);
+        let usual = inherit.level(level).mark.unwrap_or_else(|| usual_mark(level).to_string());
+        paragraph.mark = (mark != usual).then_some(mark);
+    }
 }
 
 /// The numbers PowerPoint gives the paragraphs of a text, each with its level: points of one level count on while they

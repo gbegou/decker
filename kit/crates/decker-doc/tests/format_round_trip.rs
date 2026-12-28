@@ -121,7 +121,8 @@ fn table() -> impl Strategy<Value = Table> {
             text(),
         )
             .prop_map(|(columns, rows, header_rows, merges, caption)| {
-                Table { columns, rows, header_rows, merges, caption }.settled()
+                let (revised_rows, revised_columns) = ((0..header_rows).collect(), vec![columns.len() - 1]);
+                Table { columns, rows, header_rows, merges, revised_rows, revised_columns, caption }.settled()
             })
     })
 }
@@ -151,8 +152,12 @@ fn kind() -> impl Strategy<Value = BlockKind> {
         1 => table().prop_map(BlockKind::Table),
         1 => (code(), one_of(&["", "python", "c++"]), text())
             .prop_map(|(source, language, caption)| BlockKind::Code(Code { source, language, caption })),
-        1 => (one_of(&["theorem", "proof", "définition"]), one_of(&["", "Stokes", "a \"b\""]), text())
-            .prop_map(|(kind, name, text)| BlockKind::Theorem(Theorem { kind, name, text })),
+        1 => (one_of(&["theorem", "proof", "définition", "toc"]), one_of(&["", "Stokes", "a \"b\""]), text())
+            .prop_map(|(kind, name, text)| {
+                // `.toc` is a word decker does not know; the others are known, or said to be a kind.
+                let undeclared = kind == "toc";
+                BlockKind::Theorem(Theorem { kind, name, text, undeclared })
+            }),
         1 => text().prop_map(|text| BlockKind::Quote(Quote { text })),
         1 => (one_of(&["Key point", "note"]), text()).prop_map(|(style, text)| BlockKind::Styled(Styled { style, text })),
         1 => Just(BlockKind::PageBreak),

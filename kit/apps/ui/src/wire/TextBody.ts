@@ -19,4 +19,13 @@ align: VerticalAlign | null,
  * Whether the text is drawn smaller when it does not fit (PowerPoint's "shrink text
  * on overflow"). Its sizes stay what they are; only the drawing shrinks.
  */
-shrink: boolean, };
+shrink: boolean, 
+/**
+ * Whether its lines end only where the writer ended them: a longer one goes past the sides of the box
+ * (PowerPoint's "wrap text in shape", switched off).
+ */
+no_wrap: boolean, 
+/**
+ * Whether its words are bold only where they say so, in a placeholder that makes them all bold.
+ */
+not_bold: boolean, };

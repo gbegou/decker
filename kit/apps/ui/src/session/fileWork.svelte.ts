@@ -53,7 +53,9 @@ export class FileWork {
    * One with problems to read stays, until Escape or its button.
    */
   dismiss(event: KeyboardEvent): void {
-    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+    // Tab and F6 go to its buttons, and a key pressed on one is for it.
+    if (["Control", "Shift", "Alt", "Meta", "Tab", "F6"].includes(event.key)) return;
+    if (event.key !== "Escape" && event.target instanceof Element && event.target.closest("[data-told]")) return;
     this.file.told = null;
     if (this.exported && (event.key === "Escape" || this.exported.problems.length === 0)) this.exported = null;
   }
@@ -61,6 +63,12 @@ export class FileWork {
   /** Opens the address of a link in the browser, where the backend can. */
   async openAddress(address: string): Promise<void> {
     await this.attempt(async () => this.backend.openAddress?.(address));
+  }
+
+  /** Opens what was just exported in its program, or shows it in its folder. */
+  async openExported(show: boolean): Promise<void> {
+    const path = this.exported?.path;
+    if (path) await this.attempt(() => this.backend.openExported(path, show));
   }
 
   /** Asks where, keeps a copy there (a file, or a folder), and goes on with the copy. */

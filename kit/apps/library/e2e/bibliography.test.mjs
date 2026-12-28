@@ -303,6 +303,9 @@ test("a part of the library is exported, without the person's notes unless asked
     await box.getByRole("button", { name: "Export", exact: true }).click();
     await box.waitFor({ state: "detached" });
   }
+  // The message says where, and opens it.
+  await page.locator(".toast").getByRole("button", { name: "Show in folder" }).click();
+  await until(async () => (await page.evaluate(() => globalThis.deckerAddresses?.at(-1))) === `file://${folder}/`, "the folder to be shown");
   const text = await read(plain);
   assert.ok(text.includes("@article{roe2001") && !text.includes("poe2002,\n") && !text.includes("comment"), text);
   assert.ok(text.includes("Journal of Nowhere"), "the abbreviation is written out");
@@ -334,9 +337,11 @@ test("the keywords are renamed and merged from one list", async () => {
   await button(page, "Edit keywords").click();
   // "channel" and "channels" look like one keyword.
   await page.getByRole("button", { name: /^Merge .* into channel/ }).click();
-  await until(async () => (await read(file)).match(/keywords\s+= \{(\w+)\}/g)?.length === 2, "the keyword");
-  const words = [...(await read(file)).matchAll(/keywords\s+= \{(channels?)\}/g)].map((found) => found[1]);
-  assert.equal(new Set(words).size, 1);
+  // Both entries say the same word once the merge is on the disk.
+  await until(async () => {
+    const words = [...(await read(file)).matchAll(/keywords\s+= \{(channels?)\}/g)].map((found) => found[1]);
+    return words.length === 2 && words[0] === words[1];
+  }, "one keyword");
   // The button went with what it did: the keyboard is on the next one, not on nothing.
   await until(() => page.evaluate(() => document.activeElement?.closest(".keywords") !== null && document.activeElement?.tagName === "BUTTON"), "the keyboard in the keywords");
   await page.close();
@@ -414,5 +419,23 @@ test("Save of a long form is always on the window", async () => {
   await save.waitFor();
   const bottom = await save.evaluate((button) => button.getBoundingClientRect().bottom);
   assert.ok(bottom < 600, `the button ends at ${bottom}`);
+  // The keyboard goes through the fields, and each one stops above the button, also when keywords come over it.
+  const top = await page.locator(".bib-entry-form .form-end").evaluate((row) => row.getBoundingClientRect().top);
+  const atFocus = () => page.evaluate(() => ({ name: document.activeElement.getAttribute("aria-label") ?? `${document.activeElement.tagName} ${document.activeElement.closest("label")?.textContent} ${getComputedStyle(document.activeElement).scrollMarginBottom}`, bottom: document.activeElement.getBoundingClientRect().bottom }));
+  const above = async () => {
+    const at = await atFocus();
+    assert.ok(at.bottom <= top, `${at.name} ends at ${at.bottom}, under the buttons that begin at ${top}`);
+    return at;
+  };
+  await page.getByLabel("Author *").click();
+  for (let count = 0; (await above()).name !== "Add keyword"; count += 1) {
+    assert.ok(count < 30, "the keywords are reached");
+    await page.keyboard.press("Tab");
+  }
+  for (const word of ["tides", "a long keyword of an estuary", "another long keyword of a river", "sand"]) {
+    await page.keyboard.type(word);
+    await page.keyboard.press("Enter");
+    await until(async () => (await atFocus()).bottom <= top, "the box of the keywords in sight");
+  }
   await page.close();
 });

@@ -7,8 +7,12 @@
 //! acronyms are tables, written from the notations of the document.
 
 use decker_doc::{BlockKind, Listing};
-use decker_science::notations::{flat_name, Translated};
+use decker_science::notations::{
+    flat_name, references, text_pieces, units_formula, NotationSet, TextPiece, Translated,
+};
+use decker_text::{InlineKind, Text};
 
+use super::formula::symbol_in;
 use super::markup::{paragraph, plain_run, style};
 use super::Writer;
 
@@ -49,15 +53,16 @@ impl Writer<'_> {
     /// updates it.
     fn contents(&mut self, title: &str, instruction: &str, caption: Option<&str>) -> String {
         self.update_fields = true;
+        // Each with its style, and its runs.
         let mut entries: Vec<(String, String)> = Vec::new();
-        for block in self.document.blocks() {
+        let document = self.document;
+        for block in document.blocks() {
             match (&block.kind, caption) {
                 (BlockKind::Heading(heading), None) if heading.level <= 3 => {
                     let number =
                         self.numbers.blocks.get(&block.id).map(|number| number.text.clone()).unwrap_or_default();
-                    let text = crate::words::words(&heading.text);
-                    let entry = if number.is_empty() { text } else { format!("{number} {text}") };
-                    entries.push((format!("TOC{}", heading.level), entry));
+                    let number = if number.is_empty() { number } else { format!("{number} ") };
+                    entries.push((format!("TOC{}", heading.level), self.entry_runs(number, &heading.text)));
                 }
                 (BlockKind::Figure(figure), Some("Figure")) => entries.push(self.entry(block.id, &figure.caption)),
                 (BlockKind::Table(table), Some("Table")) => entries.push(self.entry(block.id, &table.caption)),
@@ -79,9 +84,9 @@ impl Writer<'_> {
         let separate = "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>";
         let last = entries.len() - 1;
         // The field starts in the first entry and ends in the last, as Word writes it.
-        for (rank, (entry_style, text)) in entries.iter().enumerate() {
+        for (rank, (entry_style, runs)) in entries.iter().enumerate() {
             let mut content = if rank == 0 { format!("{begin}{code}{separate}") } else { String::new() };
-            content.push_str(&plain_run("", text));
+            content.push_str(runs);
             if rank == last {
                 content.push_str("<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
             }
@@ -91,10 +96,25 @@ impl Writer<'_> {
     }
 
     /// An entry of a list of captions: "Figure 2: the caption".
-    fn entry(&self, block: decker_doc::BlockId, caption: &decker_text::Text) -> (String, String) {
+    fn entry(&mut self, block: decker_doc::BlockId, caption: &Text) -> (String, String) {
         let number = self.numbers.blocks.get(&block);
         let name = number.map(|number| format!("{} {}", number.word, number.text)).unwrap_or_default();
-        (String::from("TableofFigures"), format!("{name}: {}", crate::words::words(caption)))
+        (String::from("TableofFigures"), self.entry_runs(format!("{name}: "), caption))
+    }
+
+    /// The runs of an entry: its number, the words of its title and its formulas, without what only the
+    /// title itself has (notes, citations, styles).
+    fn entry_runs(&mut self, mut words: String, title: &Text) -> String {
+        let mut runs = String::new();
+        for inline in title.inlines() {
+            if let InlineKind::Math(math) = &inline.kind {
+                runs.push_str(&plain_run("", &std::mem::take(&mut words)));
+                runs.push_str(&self.inline_formula(&math.source));
+            } else {
+                words.push_str(&crate::words::words(&Text::from_inlines(vec![inline.clone()])));
+            }
+        }
+        runs + &plain_run("", &words)
     }
 
     /// The list of the notations (symbol, what it stands for, units) or of the acronyms
@@ -119,7 +139,8 @@ impl Writer<'_> {
             let heading = section.title.as_ref().map(text).unwrap_or_default();
             if !heading.trim().is_empty() {
                 let properties = if section.depth == 0 { "<w:b/>" } else { "<w:i/>" };
-                rows.push_str(&format!("<w:tr>{}</w:tr>", cell(&plain_run(properties, heading.trim()), 3)));
+                let title = plain_run(properties, heading.trim());
+                rows.push_str(&format!("<w:tr>{}</w:tr>", cell(&title, 3)));
             }
             for notation in &section.notations {
                 let mut call = flat_name(&notation.name);
@@ -128,10 +149,10 @@ impl Writer<'_> {
                 }
                 let symbol = match self.omml(&call) {
                     Ok(omml) => format!("<m:oMath>{omml}</m:oMath>"),
-                    Err(_) => plain_run("", &super::formula::symbol_in(set, &notation.symbol, &language).typst),
+                    Err(_) => plain_run("", &symbol_in(set, &notation.symbol, &language).typst),
                 };
-                let description = plain_run("", text(&notation.description).trim());
-                let units = plain_run("", text(&notation.units).trim());
+                let description = self.set_text(set, &language, text(&notation.description).trim());
+                let units = self.units(set, &language, &text(&notation.units));
                 rows.push_str(&format!(
                     "<w:tr>{}{}{}</w:tr>",
                     cell(&symbol, 1),
@@ -140,8 +161,8 @@ impl Writer<'_> {
                 ));
             }
             for acronym in &section.acronyms {
-                let short = plain_run("", text(&acronym.short).trim());
-                let long = plain_run("", text(&acronym.long).trim());
+                let short = self.set_text(set, &language, text(&acronym.short).trim());
+                let long = self.set_text(set, &language, text(&acronym.long).trim());
                 rows.push_str(&format!("<w:tr>{}{}</w:tr>", cell(&short, 1), cell(&long, 2)));
             }
         }
@@ -158,6 +179,37 @@ impl Writer<'_> {
             out.push_str("</w:tbl>");
         }
         out
+    }
+}
+
+impl Writer<'_> {
+    /// Units as runs: a Word formula when they have a power.
+    fn units(&mut self, set: &NotationSet, language: &str, units: &str) -> String {
+        match units_formula(units) {
+            Some(formula) => self.inline_formula(&formula),
+            None => self.set_text(set, language, units.trim()),
+        }
+    }
+
+    /// A text of the notations as runs: its formulas as Word formulas, and the entries it names
+    /// (`@{depth}`) as they print, a symbol or a short form.
+    fn set_text(&mut self, set: &NotationSet, language: &str, text: &str) -> String {
+        // A name between formulas is a formula too: the symbol it stands for.
+        let mut typst = text.to_string();
+        for name in references(text) {
+            let acronym = set.acronyms.iter().find(|acronym| acronym.name == name);
+            let short = acronym.map(|acronym| symbol_in(set, &acronym.short, language).typst);
+            let shown = short.unwrap_or_else(|| format!("${}$", flat_name(&name)));
+            typst = typst.replace(&format!("@{{{name}}}"), &shown);
+        }
+        let mut runs = String::new();
+        for piece in text_pieces(&typst) {
+            runs.push_str(&match piece {
+                TextPiece::Words(words) => plain_run("", &words),
+                TextPiece::Formula(formula) => self.inline_formula(&formula),
+            });
+        }
+        runs
     }
 }
 

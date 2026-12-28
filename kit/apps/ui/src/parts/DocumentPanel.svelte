@@ -41,9 +41,11 @@
   /** How many changes were made in this panel. */
   let changes = 0;
 
-  // Asked again after every change of the document.
+  // Asked again after every change of the document, and when one is refused: the fields then show
+  // again what there is.
   $effect(() => {
     void document.revision;
+    void document.refused;
     const asked = changes;
     void document.whole().then((whole) => {
       // An answer that was asked for before the last change made here shows the

@@ -69,7 +69,7 @@ fn heading_level(pattern: &Pattern, level: usize, own: bool) -> (Numeral, String
     let mut text = String::new();
     for depth in 0..=level {
         if let Some((before, _)) = at(depth) {
-            text.push_str(&before);
+            text.push_str(if depth < pattern.levels.len() { &before } else { pattern.joint() });
             text.push_str(&format!("%{}", depth + 1));
         }
     }

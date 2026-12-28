@@ -293,6 +293,11 @@
   background: var(--surface);
 }
 
+/* A field the keyboard goes to stops above those buttons, not under them. */
+:where(:has(.form-end)) {
+  scroll-padding-block: 24px 64px;
+}
+
 /* The same in a box over the window, whose padding is wider. */
 :where(.dialog .form-end) {
   bottom: -20px;

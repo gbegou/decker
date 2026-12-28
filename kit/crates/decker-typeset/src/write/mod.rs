@@ -28,9 +28,11 @@ mod lists;
 mod math;
 mod options;
 mod setup;
+pub(crate) mod symbols;
 mod tables;
 mod text_writer;
 pub use tables::is_long;
+pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
@@ -50,6 +52,7 @@ pub(crate) use credits::{credit_line, listed};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
+pub use math::{decimal_commas, formula_as_typed, formula_problem};
 pub use options::{AcronymForms, ByParts, Changes, Options, UserTemplate};
 pub(crate) use setup::{language, language_call, region};
 pub(crate) use text_writer::{NumberedNotes, TextWriter};
@@ -77,6 +80,8 @@ pub struct Written {
     pub texts: Vec<WrittenText>,
     /// Where the characters of those texts went in the source, in its order.
     pub placed: Vec<Placed>,
+    /// Whether the layout puts the caption of a table above it.
+    pub(crate) table_captions_above: bool,
     /// Where the start of the source ends: what brings the template and sets the layout.
     pub(crate) start: usize,
     /// Where the source can be cut into parts that each start a page (`parts/`): before the
@@ -114,9 +119,18 @@ pub struct WrongFormula {
 }
 
 impl WrongFormula {
+    /// A displayed formula that Typst cannot read; `None` for one it can, and for an empty one: it is there to be
+    /// typed in.
+    pub fn displayed(source: &str) -> Option<WrongFormula> {
+        let is_empty = source.trim().is_empty();
+        let message = formula_problem(source).filter(|_| !is_empty)?;
+        Some(WrongFormula { source: String::from(source), message })
+    }
+
     /// The sentence that says so to the person.
     pub fn sentence(&self) -> String {
-        format!("Could not typeset the formula \u{201c}{}\u{201d}: {}.", self.source.trim(), self.message)
+        let source: Vec<&str> = self.source.split_whitespace().collect();
+        format!("Could not typeset the formula \u{201c}{}\u{201d}: {}.", source.join(" "), self.message)
     }
 }
 
@@ -134,6 +148,8 @@ struct Writer<'a> {
     spanned: bool,
     /// What was asked.
     options: &'a Options,
+    /// The language of the block being written: its own, else that of the document.
+    language: String,
     /// The labels a cross-reference can name: those of numbered things.
     labels: BTreeSet<String>,
     /// The labels already put on a block: a label used twice stays on the first.
@@ -169,6 +185,14 @@ struct Writer<'a> {
     /// What stands for the rest of the document when a few of its blocks are written alone
     /// (`alone.rs`); `None` when the document is written whole.
     alone: Option<alone::Alone<'a>>,
+    /// Whether each symbol links to its line in the list of symbols (`symbols.rs`).
+    symbol_links: bool,
+    /// Whether the list of symbols is written already.
+    symbols_listed: bool,
+    /// The notations that no formula written so far uses, when the list says where each is first used.
+    unused: BTreeSet<String>,
+    /// Whether what is written is the text itself: not a title or a caption, which a list may print again.
+    in_flow: bool,
 }
 
 impl Writer<'_> {
@@ -208,6 +232,7 @@ pub fn write(document: &Document, options: &Options) -> Written {
     Written {
         start: marks.next().unwrap_or(0),
         chapters: marks.collect(),
+        table_captions_above: writer.layout.captions.table_above,
         source: rendered.text,
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,
@@ -321,11 +346,13 @@ impl<'a> Writer<'a> {
         layout.figures_top &= !spanned;
         let labels = blocks::referable_labels(document, &options.failed);
         let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
+        let symbol_links = symbols::links(document, &layout, options);
         Writer {
             document,
             layout,
             spanned,
             options,
+            language: document.meta.language.clone(),
             labels,
             labelled,
             texts,
@@ -342,6 +369,10 @@ impl<'a> Writer<'a> {
             appendices: false,
             notes: None,
             alone: None,
+            symbol_links,
+            symbols_listed: false,
+            unused: if symbol_links { options.symbols.as_ref().clone() } else { BTreeSet::new() },
+            in_flow: false,
         }
     }
 }
@@ -423,6 +454,15 @@ impl Writer<'_> {
         let nested = std::mem::replace(&mut self.nested, true);
         self.write_blocks(blocks, out);
         self.nested = nested;
+    }
+
+    /// Does something in the language of a block, when it has one of its own.
+    fn in_language<T>(&mut self, block: &Block, work: impl FnOnce(&mut Self) -> T) -> T {
+        let own = block.attrs.language.clone().unwrap_or_else(|| self.language.clone());
+        let outer = std::mem::replace(&mut self.language, own);
+        let done = work(self);
+        self.language = outer;
+        done
     }
 
     /// Notes a block as written and gives the tag of its region.

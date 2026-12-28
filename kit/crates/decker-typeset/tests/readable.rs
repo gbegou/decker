@@ -75,7 +75,8 @@ fn the_presentations_are_exported_readable_with_the_pages_of_decker() {
         let text = std::fs::read_to_string(folder.join("presentation.toml")).expect("the sample");
         let presentation = decker_slides::format::read(&text, &BTreeSet::new()).expect("a presentation");
         let texts = options(&folder, &presentation.meta.language);
-        for pages in [slides::Pages::Slides, slides::Pages::Clicks, slides::Pages::Notes] {
+        let paper = slides::Pages::Sheets(decker_slides::Sheets { per_page: 4, lines: true });
+        for pages in [slides::Pages::Slides, slides::Pages::Clicks, slides::Pages::Notes, paper] {
             let options = slides::Options { pages, texts: texts.clone(), ..Default::default() };
             let done = slides_for_export(&Engine::new(), &presentation, &Files::folder(&folder), &options);
             let done = done.expect("typeset");

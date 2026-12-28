@@ -7,6 +7,7 @@
   import { keptFields } from "../../document/kept.svelte";
   import { decimalOf } from "../../document/fields";
   import { revealWays } from "../../slides/builds";
+  import { revealClicks } from "../../slides/timeline";
   import type { Element } from "../../wire/Element";
   import type { Reveal } from "../../wire/Reveal";
   import type { RevealBy } from "../../wire/RevealBy";
@@ -51,6 +52,14 @@
     set(changed(Math.round(value)));
     return true;
   }
+
+  /** Sends the click of each paragraph, typed as "1, 2, 2, 4"; nothing typed is one a click. */
+  function eachClick(typed: string): boolean {
+    const clicks = typed.split(/[\s,;]+/).filter(Boolean).map(Number);
+    if (clicks.some((click) => !Number.isInteger(click) || click < 0 || click > 99)) return false;
+    run({ type: "SetRevealClicks", value: clicks });
+    return true;
+  }
 </script>
 
 {#if ways.length > 0}
@@ -73,6 +82,12 @@
           {@attach kept(() => reveal?.from, (typed) => whole(typed, 0, (from) => ({ ...reveal!, from })))}
         />
       </label>
+      {#if reveal.by.type === "Paragraphs"}
+        <label data-tip={say("reveal.clicksHint")}>
+          <span>{say("reveal.clicks")}</span>
+          <input type="text" data-reveal-clicks {@attach kept(() => revealClicks(element).join(", "), eachClick)} />
+        </label>
+      {/if}
       {#if reveal.by.type === "Steps"}
         <label>
           <span>{say("reveal.steps")}</span>

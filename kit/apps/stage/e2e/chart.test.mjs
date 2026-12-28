@@ -36,6 +36,37 @@ const at = (page) => page.evaluate(() => document.activeElement?.dataset.chartCe
 /** Waits for the source of the chart to say something. */
 const says = (page, pattern) => until(async () => pattern.test(await source(page)), `${pattern} in the source of the chart`);
 
+test("a new chart is as large as its box and its axis ends on a mark, and its place shows before it is drawn", async () => {
+  const { page } = await rig.open();
+  await page.locator("[data-slide-item]").nth(1).click();
+  await page.waitForSelector(".sheet[data-slide] img");
+  await page.getByRole("menuitem", { name: "Insert", exact: true }).click();
+  await page.locator("[data-menu-command=insertChart]").click();
+  // Before the packages of the plots are read, which takes seconds the first time.
+  await page.locator(".frame.chosen, rect.frame[data-element]").first().waitFor();
+  await cell(page, 0, 0).waitFor();
+  const field = page.locator('textarea[data-field="source"]');
+  // The code of the chart is asked: a check that fails is a problem on the slide.
+  const checks = [
+    "#assert.eq(ends, (low: 0, high: 8, step: 2))",
+    "#assert.eq(axis((-3, 118), 6), (low: -50, high: 150, step: 50))",
+    "#assert.eq(axis((0.05, 0.2), 4).step, 0.05)",
+    "#assert(plot-size.first() * 1cm > 0.8 * frame.width and plot-size.last() * 1cm > 0.6 * frame.height)",
+  ];
+  const problems = page.locator(".problems .error, [data-problem=Error]");
+  const check = async (line) => {
+    const drawn = await firstSheet(page.locator("main"));
+    const chart = await field.inputValue();
+    await field.fill(`${chart}\n${line}\n#text(size: 5pt)[checked]`);
+    await field.press("Tab");
+    await until(async () => (await problems.count()) > 0 || (await firstSheet(page.locator("main"))) !== drawn, "the slide to follow");
+    return (await problems.count()) === 0;
+  };
+  for (const line of checks) assert.ok(await check(line), line);
+  assert.equal(await check("#assert(false)"), false, "a check that fails shows");
+  await page.close();
+});
+
 const FIRST = [["Series 1", "Series 2"], ["A", "4", "2"], ["B", "6", "3"], ["C", "5", "7"]];
 
 test("the numbers of a chart are typed in a table, each one step to undo, and the slide follows", async () => {

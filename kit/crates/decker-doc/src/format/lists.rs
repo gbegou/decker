@@ -94,6 +94,11 @@ impl Numbers {
         number
     }
 
+    /// Whether one of the lists goes on with this number.
+    pub fn waits_for(&self, number: u32) -> bool {
+        self.last.iter().flatten().any(|last| last.checked_add(1) == Some(number))
+    }
+
     /// Records the number an item really has.
     fn set(&mut self, level: u8, number: u32) {
         self.last[usize::from(level)] = Some(number);

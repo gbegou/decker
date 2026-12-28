@@ -3,6 +3,7 @@
   registry so that it can never differ from what the keys do.
 -->
 <script lang="ts">
+  import { keepTab } from "./dialog";
   import { keyGroups } from "../commands/help";
   import type { Registry } from "../commands/registry";
   import { onMac } from "../commands/shortcut";
@@ -36,6 +37,7 @@
     aria-label={say("help.title")}
     onclick={(event) => event.stopPropagation()}
     onkeydown={(event) => {
+      keepTab(event.currentTarget as HTMLElement, event);
       if (event.key === "Escape" || event.key === "F1") {
         event.preventDefault();
         onclose();

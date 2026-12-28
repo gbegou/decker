@@ -185,7 +185,7 @@ fn what_changes_every_chapter_is_refused_in_the_window_of_one() {
     let tank = open(&host, &thesis(&place).join("chapters/tank.md"));
     let (word, copy) = (place.path("back.docx"), place.path("copy.dkw"));
     let calls = [
-        json!({"type": "MergeWord", "value": {"session": tank, "path": word}}),
+        json!({"type": "MergeWord", "value": {"session": tank, "path": word, "signer": {"name": "Ana", "email": ""}}}),
         json!({"type": "SaveAs", "value": {"session": tank, "path": copy}}),
         json!({"type": "Receive", "value": {"session": tank, "key": {"name": "", "secret": ""}, "signer": {"name": "Ana", "email": ""}}}),
     ];

@@ -1,8 +1,8 @@
 //! Tests of the outputs of a presentation: which slides each has, their numbers, and the notes.
 
 use decker_slides::{
-    Container, ElementAttrs, ElementKind, Layout, Output, Presentation, Rect, SlideAttrs, SlideId, TextBody, TextBox,
-    Visibility,
+    Container, ElementAttrs, ElementKind, Layout, Output, Paragraph, Presentation, Rect, Sheets, SlideAttrs, SlideId,
+    TextBody, TextBox, Visibility,
 };
 
 use super::tests::sound;
@@ -29,16 +29,16 @@ fn four_visibilities() -> Presentation {
 }
 
 #[test]
-fn numbers_count_the_slides_of_the_output_made() {
+fn the_handout_has_the_numbers_of_the_talk() {
     let presentation = four_visibilities();
     let numbers = |output| -> Vec<String> {
         let of = |index| super::Variables::of(&presentation, index, output).fill("{{slide}}/{{slides}}");
         (0..4).map(of).collect()
     };
     assert_eq!(numbers(Some(Output::Talk)), ["1/2", "/2", "/2", "2/2"]);
-    assert_eq!(numbers(Some(Output::Handout)), ["/2", "1/2", "/2", "2/2"]);
-    // The editor: the talk number, else the handout number; none for a draft.
-    assert_eq!(numbers(None), ["1/2", "1/2", "/2", "2/2"]);
+    // The numbers of the talk on paper too: the slide that is only there comes between two of them.
+    assert_eq!(numbers(Some(Output::Handout)), ["/2", "1.1/2", "/2", "2/2"]);
+    assert_eq!(numbers(None), ["1/2", "1.1/2", "/2", "2/2"]);
 }
 
 #[test]
@@ -74,4 +74,37 @@ fn the_notes_are_printed_under_the_slide_and_a_mistake_in_them_does_not_stop_the
     // The page is a sheet of paper, not a slide.
     let (width, height) = done.compiled.page_size(0).expect("a page");
     assert!(width < height);
+}
+
+#[test]
+fn a_note_is_at_the_foot_of_its_slide_on_paper() {
+    let names = decker_text::markdown::Names::default();
+    let text = decker_text::markdown::read("Tides^[Not really.] rise", &names);
+    let mut presentation = Presentation::new();
+    let slide = Container::Slide(presentation.push_slide(SlideAttrs::default()));
+    let body = TextBody { paragraphs: vec![Paragraph { text, ..Paragraph::default() }], ..TextBody::default() };
+    let attrs = ElementAttrs { rect: Rect::new(60.0, 60.0, 300.0, 100.0), ..ElementAttrs::default() };
+    presentation.push_element(&slide, attrs, ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    let options = Options { pages: Pages::Sheets(Sheets { per_page: 4, lines: false }), ..Options::default() };
+    let written = sound(&presentation, &options).written.source;
+    assert!(written.contains("slides.note-on-sheet") && !written.contains("slides.note("), "{written}");
+}
+
+#[test]
+fn a_handout_on_paper_has_several_slides_on_a_page() {
+    let mut presentation = Presentation::new();
+    presentation.settings.size = decker_slides::Size { width: 400.0, height: 300.0 };
+    for _ in 0..5 {
+        presentation.push_slide(SlideAttrs::default());
+    }
+    for (per_page, lines, pages, upright) in
+        [(2, false, 3, true), (2, true, 3, true), (4, false, 2, false), (4, true, 2, true), (6, false, 1, true)]
+    {
+        let options = Options { pages: Pages::Sheets(Sheets { per_page, lines }), ..Options::default() };
+        let done = typeset(&Engine::new(), &presentation, &Files::none(), &options).expect("typeset");
+        assert_eq!(done.compiled.page_count(), pages, "{per_page} {lines}");
+        let (width, height) = done.compiled.page_size(0).expect("a page");
+        assert_eq!(width < height, upright, "{per_page} {lines}");
+        assert!((width.min(height) - 595.28).abs() < 0.1, "A4");
+    }
 }

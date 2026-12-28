@@ -143,3 +143,17 @@ test("a table comes one row a click, chosen in its panel", async () => {
   assert.match(await saved(page, file), /\[slides\.elements\.reveal\]\nby = "rows"\nfrom = 0/);
   await page.close();
 });
+
+test("the paragraphs of a text come at the clicks typed", async () => {
+  const { page, file } = await rig.open();
+  await showSlide(page, 1);
+  await page.locator("[data-layer] button", { hasText: "The speed of a wave" }).first().click();
+  await page.locator("[data-reveal-by]").selectOption("Paragraphs");
+  const clicks = page.locator("[data-reveal-clicks]");
+  await clicks.waitFor();
+  await clicks.fill("0, 2");
+  await clicks.press("Tab");
+  await until(async () => /paragraph 2/.test(await page.locator("[data-timeline] [data-click='2']").innerText()), "the second paragraph at click 2");
+  assert.match(await saved(page, file), /by = "paragraphs"\nfrom = 0/);
+  await page.close();
+});

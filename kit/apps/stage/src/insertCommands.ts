@@ -105,5 +105,6 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
     { id: "insertSlideNumber", enabled: hasLayout, run: field({ type: "SlideNumber" }) },
     { id: "insertDateField", enabled: hasLayout, run: field({ type: "Date" }) },
     { id: "insertFooterField", enabled: hasLayout, run: field({ type: "Footer", value: "" }) },
+    { id: "shareRepeated", run: () => presentation.run({ type: "ShareRepeated" }) },
   ];
 }

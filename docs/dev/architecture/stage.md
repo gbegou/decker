@@ -114,7 +114,10 @@ layout's elements with the same commands. The strip on the left lists the themes
 layouts, each by its picture (`DesignSorter.svelte`); with nothing chosen, the inspector shows the font,
 size, colors and background of the layout or theme (`DesignPanel.svelte`, which
 sends the fields that differ, `ChangeFields`, as the panel of an element does: two changes made before the first is
-answered do not undo each other; see `slides/changes.ts` and `edit/patch.rs`). A color field (`ColorField.svelte`) offers the colors of the theme
+answered do not undo each other; see `slides/changes.ts` and `edit/patch.rs`). Until the answer comes, the window lays
+these fields over the presentation it holds (`slides/sentChanges.ts`), so that going back to the old value is a change too.
+It does the same for what the other panels compare or send whole: a slide's own fields, the options of paragraphs, a table's
+column, a build, a reveal, the title block. A color field (`ColorField.svelte`) offers the colors of the theme
 where the person works first: `OpenPresentation.colors` gives them, by [their roles](themes.md#colors-by-role). The same command again goes back to the
 slide shown before. The texts of a layout's elements are not typed on the canvas (the
 letters are read from the slides' pages only); they are edited in the source. A click selects at once on screen
@@ -325,16 +328,17 @@ the **talk** (decker Talk, Stage's present mode, the PDF of one page a click) an
 A file of before, with `hidden = true`, still opens: the slide is a draft, written back
 with the new key.
 
-**Numbers count the slides of the output being made.** `{{slide}}` and `{{slides}}`
-are talk numbers in the talk and handout numbers in the handout, so a slide can have
-two numbers. The editor (the canvas, the thumbnails) shows a slide's talk number when
-it is in the talk, else its handout number; a draft shows none (`editor_number`, and
-`slideNumbers` in `slides/visibility.ts`).
+**A slide has one number, that of the talk** (`Settings::slide_numbers`, `slide_label` in `visibility.rs`). The
+handout prints it too. A slide that is only in the handout has a number between two others, "12.1"; one that is only
+in the talk leaves a gap on paper; `{{slides}}` counts the slides of the talk. With `slide_numbers = "each"`, the talk
+and the handout count their own slides, and a slide can have two numbers. In both, the editor (the canvas, the
+thumbnails) shows a slide's talk number when it is in the talk, else its handout number, in the footer and in the mark
+"H 12.1" of its thumbnail; a draft shows none (`slideNumbers` in `slides/visibility.ts`). When the two differ, the
+status bar says both.
 
 **How it is typeset: the output is an option of the compile.**
 `decker_typeset::slides::Options::output` is `None` for every slide, numbered as in
-the editor, or `Some(output)`: then only the slides of that output are written, and
-numbered among themselves (`Variables::of`). There are three compiles of the whole, each kept as
+the editor, or `Some(output)`: then only the slides of that output are written (`Variables::of` gives their numbers). There are three compiles of the whole, each kept as
 long as it is worth it (`decker-session/src/slides/view.rs`):
 
 | Pages | Output | Kept | Used by |
@@ -391,7 +395,8 @@ drawn for one size of slide. Three layers bring them over, each with what it kno
    themes they use, or a whole design with no slide. It says what it needs (`Needs`: files,
    entries, acronyms, formula sources), takes other names for them, and fits itself to another
    size of slide. The commands (`edit/reuse.rs`) match layouts and themes by name. With *our*
-   formatting, a layout we lack comes in our theme; with *theirs*, one already here unchanged is used
+   formatting, a layout we lack comes as it is, in its own theme, and the person is told (`Brought::unmatched`): in our
+   theme, the slide's colors would mean something else; with *theirs*, one already here unchanged is used
    again and one whose name is taken is numbered ("Content 2").
 2. **The session** (`decker-session/src/slides/{reuse,carry}.rs`) copies what is needed into the
    folder. Nothing there is replaced: a file whose name is taken gets a number, an entry whose key

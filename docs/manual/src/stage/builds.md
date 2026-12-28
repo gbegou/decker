@@ -13,6 +13,8 @@ You'll find more under **Builds** in the panel:
 
 - **Appear on next click**, **Disappear**, **Move**, **Rotate** and **Change text color** each add a click.
 - For text, set **Reveal** to **By paragraph** to show it a paragraph at a time. Tables can appear by row or by column.
+  To choose when each paragraph appears, type the clicks under **Paragraph clicks**: `0, 1, 1, 3` shows the first paragraph
+  with the slide, the next two together, and the last one two clicks later.
 
 The panel also lists the element's builds. Click one to change its timing (on a click, with the previous
 build or after it), its duration and its easing. **Remove** deletes it.

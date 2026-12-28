@@ -2,6 +2,7 @@
 
 use decker_doc::edit::{Command, EditError, Span};
 use decker_doc::{word_boundary, BlockKind, Part, Position, Stop};
+use decker_typeset::Geometry;
 
 use super::{paragraph_after, paragraph_at, Key, Selection};
 use crate::open::OpenDocument;
@@ -46,19 +47,33 @@ impl OpenDocument {
     }
 
     /// Where an arrow up or down goes for a caption with nothing in it, which has no line on
-    /// the pages. That of a table is above it: up from the first row leads there. From that of a
-    /// figure, to the text before or after. `found` is where the lines of the pages lead.
+    /// the pages. That of a table is above it, or under it in some layouts: up from the first row
+    /// leads there, or down from the last. From that of a figure, to the text before or after.
+    /// `found` is where the lines of the pages lead.
     fn by_empty_caption(&self, from: &Position, down: bool, found: Option<&Position>) -> Option<Stop> {
         if !self.document.text(from.block, &Part::Caption).is_some_and(|caption| caption.is_empty()) {
             return None;
         }
-        let is_table = matches!(self.document.block(from.block).map(|block| &block.kind), Some(BlockKind::Table(_)));
-        if !is_table {
+        let Some(BlockKind::Table(table)) = self.document.block(from.block).map(|block| &block.kind) else {
             return (from.part == Part::Caption).then(|| self.document.step(&Stop::At(from.clone()), down)).flatten();
+        };
+        let above = self.view.geometry().is_none_or(Geometry::table_captions_above);
+        let row = if above { 0 } else { table.rows.len().saturating_sub(1) };
+        if from.part == Part::Caption {
+            // Into the row beside it, or to the text on its other side: that of an arrow from that row,
+            // since there may be no room for a line where the caption will be.
+            let cell = Position { block: from.block, part: Part::Cell { row, column: 0 }, offset: 0 };
+            let away = |geometry: &Geometry| geometry.vertical(&cell, down, geometry.caret(&cell)?.x);
+            let to = if down == above { found.cloned() } else { self.view.geometry().and_then(away) };
+            return to.map(Stop::At);
         }
         let leaves = found.is_none_or(|to| to.block != from.block);
-        let first = matches!(from.part, Part::Cell { row: 0, .. });
-        (!down && first && leaves).then_some(Stop::At(Position { block: from.block, part: Part::Caption, offset: 0 }))
+        let edge = matches!(from.part, Part::Cell { row: at, .. } if at == row);
+        (down != above && edge && leaves).then_some(Stop::At(Position {
+            block: from.block,
+            part: Part::Caption,
+            offset: 0,
+        }))
     }
 
     /// Down past the end of a document that ends with a table, a figure or an equation, or up past

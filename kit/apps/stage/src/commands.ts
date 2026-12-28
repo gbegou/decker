@@ -226,6 +226,8 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     {
       id: "newSlide",
       shortcut: "Mod+Shift+N",
+      // From the notes too: one writes those of a slide, then goes on with the next.
+      everywhere: true,
       before: window.typeNext,
       run: () => {
         const layout = layoutAfter(presentation.model, presentation.slide);

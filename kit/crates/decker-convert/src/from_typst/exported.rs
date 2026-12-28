@@ -16,10 +16,10 @@ use decker_text::{Change, Revision, Text};
 
 use super::blocks::strings;
 use super::calls::aligns;
-use super::{arguments, arguments_of, callee, named, share, source_of, string, Importer};
+use super::{arguments, arguments_of, callee, formula_of, named, share, source_of, string, Importer};
 
 /// The functions of decker's template that make a part of a text.
-const INLINE: [&str; 12] = [
+const INLINE: [&str; 13] = [
     "decker.acronym",
     "decker.anchor",
     "decker.bare",
@@ -28,6 +28,7 @@ const INLINE: [&str; 12] = [
     "decker.commented",
     "decker.deleted",
     "decker.endnote",
+    "decker.first-use",
     "decker.index",
     "decker.inserted",
     "decker.missing",
@@ -112,7 +113,7 @@ impl Importer<'_> {
             }),
             "decker.equation" => match last {
                 Some(ast::Expr::Equation(equation)) => {
-                    let source = source_of(equation.body().to_untyped()).trim().to_string();
+                    let source = formula_of(equation);
                     Some(BlockKind::Equation(Equation {
                         source,
                         numbered: named(&args, "numbered").is_none_or(|numbered| is_true(Some(numbered))),
@@ -124,7 +125,8 @@ impl Importer<'_> {
             "decker.theorem-block" => {
                 let kind = named(&args, "kind").and_then(string).unwrap_or_else(|| "theorem".to_string());
                 let name = named(&args, "name").and_then(string).unwrap_or_default();
-                return self.with_rest(last, |text| BlockKind::Theorem(Theorem { kind, name, text }));
+                return self
+                    .with_rest(last, |text| BlockKind::Theorem(Theorem { kind, name, text, ..Theorem::default() }));
             }
             "decker.quote-block" => return self.with_rest(last, |text| BlockKind::Quote(Quote { text })),
             "decker.styled-block" => {
@@ -291,7 +293,9 @@ impl Importer<'_> {
             }
         }
         let header_rows = count(named(args, "header")).unwrap_or(0);
-        BlockKind::Table(Table { columns, rows, header_rows, merges, caption: self.caption(args) }.settled())
+        BlockKind::Table(
+            Table { columns, rows, header_rows, merges, caption: self.caption(args), ..Table::default() }.settled(),
+        )
     }
 
     /// A list the document makes of itself, in the block decker puts it in.
@@ -386,7 +390,7 @@ impl Importer<'_> {
         Some(match name {
             "decker.missing" => format!("@{}", word?),
             "decker.broken-math" => format!("${}$", word?),
-            "decker.anchor" => String::new(),
+            "decker.anchor" | "decker.first-use" => String::new(),
             "decker.acronym" => {
                 let key = word?;
                 self.names.acronyms.insert(key.clone());

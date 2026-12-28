@@ -153,6 +153,32 @@ test("the menus are used from the keyboard: F10, the arrows, Enter", async () =>
   await page.close();
 });
 
+test("what was exported is opened or shown in its folder from the message, with the keyboard too", async () => {
+  const { page } = await rig.open(TEXT);
+  await atEndOfMethod(page);
+  const folder = await mkdtemp(join(tmpdir(), "decker-export-"));
+  const target = join(folder, "paper.pdf");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await page.keyboard.press("Control+Shift+E");
+  await page.locator("[data-pdf-dialog]").getByRole("button", { name: "Export…" }).click();
+  const told = page.locator("[data-told]");
+  await told.getByText(target).waitFor();
+  // Tab goes there and Enter presses the button: neither is typing, which would close the message.
+  for (let stops = 0; stops < 60; stops += 1) {
+    await page.keyboard.press("Tab");
+    if (await told.locator("button:focus").count()) break;
+  }
+  await told.getByRole("button", { name: "Open", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await told.getByRole("button", { name: "Show in folder" }).click();
+  // The page notes what it would open (see the harness).
+  const opened = () => page.evaluate(() => globalThis.deckerAddresses ?? []);
+  await until(async () => (await opened()).length === 2, "both to be opened");
+  assert.deepEqual(await opened(), [`file://${target}`, `file://${folder}/`]);
+  await told.waitFor();
+  await page.close();
+});
+
 test("a message that something was exported goes with the next key", async () => {
   const { page } = await rig.open(TEXT);
   await atEndOfMethod(page);

@@ -42,7 +42,10 @@ credit is for, and includes the ones you don't show under a figure.
 ## A table
 
 **Insert, Table** gives you three columns and three rows. Type in the cells and press **Tab** to move to the next one;
-in the last cell, Tab adds a row. Press **↓** in the last row to get to the caption.
+in the last cell, Tab adds a row. While you work in a table, dotted lines show its cells and the header row is tinted.
+They don't print.
+
+To add a caption, click **Caption** above the table, or press **↑** in the first row.
 
 ![A table and its panel](../images/write-table.png)
 
@@ -51,6 +54,11 @@ rows** there are, or merge the cell with its neighbor. You can add and delete ro
 **Table** menu.
 
 You can also paste cells from a spreadsheet. The table grows if it needs to.
+
+If a table is too wide for the page, decker first adjusts its columns so that each one fits its longest word. If that
+isn't enough, it prints the table smaller, down to 70% of the text size. When a table still doesn't fit, you'll see it
+in **View, Problems**: shorten the longest words, or check **Landscape page**. Column widths you set yourself don't
+change.
 
 decker keeps a table together if it's shorter than half a page. A longer one can continue on the next page, with its
 header rows repeated.

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use decker_doc::edit::{Command, Decision, Scope};
 use decker_doc::{BlockId, FileMetadata, Part, Position};
-use decker_session::{check_pdf, OpenDocument, Outside, PdfChoices, DOCUMENT_FILE};
+use decker_session::{check_pdf, OpenDocument, Outside, PdfChoices, TheirCopy, Told, DOCUMENT_FILE};
 use decker_text::Text;
 use decker_typeset::Engine;
 
@@ -125,6 +125,15 @@ fn what_is_wrong_with_the_document_comes_with_the_pages_the_most_serious_first()
     let codes: Vec<&str> = delta.diagnostics.iter().map(|one| one.code).collect();
     assert_eq!(codes, ["typeset.formula", "citation.unknown", "bibliography.mended"]);
     assert_eq!(delta.page_count, 1, "the document is shown all the same");
+}
+
+#[test]
+fn a_displayed_formula_that_cannot_be_read_is_said_with_its_line() {
+    let place = folder("Words.\n\n$$\na =\n#f(1 2)\n$$\n\n$$ $$\n");
+    let mut open = open(place.path());
+    let delta = open.refresh(&Engine::new());
+    let said: Vec<&str> = delta.diagnostics.iter().map(|one| one.message.as_str()).collect();
+    assert_eq!(said, ["Could not typeset the formula “a = #f(1 2)”: expected comma after “#f(1”, line 2."]);
 }
 
 #[test]
@@ -334,9 +343,9 @@ fn what_a_co_author_changed_is_received_as_tracked_changes_under_their_name() {
     // Ours edited the first paragraph since the base.
     let place = folder("The first paragraph of all, ours.\n\nThe second paragraph of all.\n");
     let mut open = open(place.path());
-    assert_eq!(open.with_theirs(base, theirs).expect("read").conflicts, 0);
-
-    open.receive(base, theirs, "Ben").expect("read").expect("they changed something");
+    let copy = TheirCopy { base: base.into(), theirs: theirs.into(), author: "Ben".into(), files: Vec::new() };
+    let (told, done) = open.receive(&copy).expect("read");
+    assert_eq!((told, done.is_some()), (Told::default(), true));
     let review = decker_doc::review(open.document());
     assert_eq!(review.changes.len(), 2);
     assert!(review.changes.iter().all(|change| change.revision.author == "Ben"));
@@ -347,7 +356,7 @@ fn what_a_co_author_changed_is_received_as_tracked_changes_under_their_name() {
     assert_eq!(open.source().expect("written"), both);
 
     // Receiving what we already have changes nothing.
-    assert_eq!(open.receive(base, theirs, "Ben").expect("read"), None);
+    assert_eq!(open.receive(&copy).expect("read"), (Told::default(), None));
 }
 
 #[test]

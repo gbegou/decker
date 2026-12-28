@@ -266,6 +266,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Slide number |  | Add the slide number to the current slide's layout, for every slide that uses it. |
 | Date |  | Add the presentation date to the current slide's layout. |
 | Footer |  | Add a footer with the presentation title to the current slide's layout. |
+| Automatic numbers and footers |  | Move slide numbers and footers typed on every slide to the layout, so they follow when you move slides. |
 
 ### Format
 

@@ -160,6 +160,23 @@ fn tables_have_their_header_alignment_widths_and_merges() {
 }
 
 #[test]
+fn a_table_fits_its_contents_unless_widths_were_set() {
+    let text = "| What | Who |\n|---|---|\n| Order the second pump | Ana |\n\n: Actions.\n";
+    let document = body(text);
+    assert!(document.contains("<w:tblLayout w:type=\"autofit\"/>"), "{document}");
+    assert!(document.contains("<w:tcW w:w=\"0\" w:type=\"auto\"/>"), "{document}");
+    let widths: Vec<i64> = document
+        .split("<w:gridCol w:w=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('"').and_then(|(width, _)| width.parse().ok()))
+        .collect();
+    assert!(widths.len() == 2 && widths[0] > 2 * widths[1], "{widths:?}");
+    // One width is set: that column has it, the other still fits.
+    let document = body(&text.replace(": Actions.", ": Actions. {widths=\"50% -\"}"));
+    assert!(document.contains("w:type=\"dxa\"/>") && document.contains("w:type=\"auto\"/>"), "{document}");
+}
+
+#[test]
 fn references_show_the_numbers_worked_out() {
     let document = body(PAPER);
     assert!(document.contains(" REF _Ref3_fig_tank \\h \\* CHARFORMAT "), "{document}");

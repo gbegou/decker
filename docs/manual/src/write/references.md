@@ -9,6 +9,9 @@ Keep typing to shorten the list: a few letters of the label or the caption, or t
 or `@2`. Choose with **↑** and **↓**, and press **Enter**. decker writes "Equation (2)", "Figure 1" or "[3]", and
 corrects the numbers when things move.
 
+You can also open the list with **Insert, Citation or cross-reference**. Changed your mind? Press **Escape**: the list
+closes and nothing stays in your text.
+
 ## Labels
 
 Everything you refer to has a label: a name that never prints. You don't need to write one first. Things without a
@@ -78,7 +81,8 @@ Page numbers, footnotes and citation numbers are always up to date.
 
 ## Broken cross-references and citations
 
-If the list doesn't find what you type after **@**, it says so. A paper must be in your [bibliography](bibliography.md)
+If your bibliography is still empty, the list tells you how to fill it. If it doesn't find what you type after **@**, it
+says so. A paper must be in your [bibliography](bibliography.md)
 before you can cite it. If you didn't mean to refer to anything, as with a user name, type a space to keep the text
 as it is.
 

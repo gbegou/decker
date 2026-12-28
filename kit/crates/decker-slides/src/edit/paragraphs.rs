@@ -34,6 +34,12 @@ pub enum ParagraphChange {
     Mark(Option<String>),
     /// Whether it is written from the right to the left; `None` as its first letter says.
     Direction(Option<bool>),
+    /// The space above it, in points; `None` as the placeholder says.
+    SpaceBefore(Option<f64>),
+    /// The space under it, in points; `None` as the placeholder says.
+    SpaceAfter(Option<f64>),
+    /// How far the lines are from one another, 1 for the usual distance; `None` as the placeholder says.
+    LineSpacing(Option<f64>),
     /// The size of the characters, in points; `None` for the theme's.
     Size(Option<f64>),
     /// The font; `None` for the theme's.
@@ -60,6 +66,9 @@ impl ParagraphChange {
             }
             ParagraphChange::Direction(rtl) => paragraph.rtl = *rtl,
             ParagraphChange::Start(start) => paragraph.start = *start,
+            ParagraphChange::SpaceBefore(space) => paragraph.space_before = *space,
+            ParagraphChange::SpaceAfter(space) => paragraph.space_after = *space,
+            ParagraphChange::LineSpacing(spacing) => paragraph.line_spacing = *spacing,
             ParagraphChange::Size(size) => paragraph.size = *size,
             ParagraphChange::Font(font) => paragraph.font.clone_from(font),
         }

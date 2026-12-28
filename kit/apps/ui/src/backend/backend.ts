@@ -138,6 +138,12 @@ export interface Backend {
   openAddress?(address: string): Promise<void>;
 
   /**
+   * Opens what was just exported, a file with the person's program for it or a folder; with `show`,
+   * shows it in its folder. Throws a sentence for the person when it cannot.
+   */
+  openExported(path: string, show: boolean): Promise<void>;
+
+  /**
    * Has the window ask before it closes: `ask` says whether it may, once the person has answered.
    * Returns a function that stops it. Only the windows of the app offer it: in a browser, the
    * browser asks by itself.

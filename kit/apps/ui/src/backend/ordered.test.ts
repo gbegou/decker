@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { inOrder } from "./ordered";
 
 /** A promise that ends after `ms` milliseconds. */
@@ -29,6 +29,8 @@ test("a call that fails does not stop the ones after it", async () => {
 });
 
 test("a call that takes long is told about, once; a quick one is not", async () => {
+  // The clock is the test's own: on a busy computer a call of 1 ms can take 15.
+  vi.useFakeTimers();
   const told: string[] = [];
   const send = inOrder(
     async (letter: string) => {
@@ -37,6 +39,9 @@ test("a call that takes long is told about, once; a quick one is not", async () 
     },
     { after: 15, tell: (letter) => told.push(letter) },
   );
-  await Promise.all([send("quick"), send("slow"), send("after")]);
+  const all = Promise.all([send("quick"), send("slow"), send("after")]);
+  await vi.runAllTimersAsync();
+  await all;
+  vi.useRealTimers();
   expect(told).toEqual(["slow"]);
 });

@@ -5,6 +5,7 @@
 // a `presentation.toml`, and what is imported is a PowerPoint file.
 
 import type { Backend, Listener } from "$ui/backend/backend";
+import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
@@ -146,5 +147,15 @@ export class TauriBackend implements Backend {
     const { filters, extension } = exportFilter(proposed);
     const path = await save({ defaultPath: proposed, filters });
     return path && extension ? withExtension(path, extension) : path;
+  }
+
+  async openAddress(address: string): Promise<void> {
+    // The Rust side opens it with the system's opener, web and mail addresses only.
+    const reply = await this.call({ type: "OpenAddress", value: { address } });
+    if (reply.type === "Failed") throw new Error(reply.value);
+  }
+
+  openExported(path: string, show: boolean): Promise<void> {
+    return openWritten((call) => this.call(call), path, show);
   }
 }

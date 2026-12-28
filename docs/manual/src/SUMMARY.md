@@ -33,6 +33,7 @@
 - [Builds](stage/builds.md)
 - [Layouts and themes](stage/layouts.md)
 - [Reusing slides](stage/reuse.md)
+- [Moving a course from PowerPoint](stage/from-powerpoint.md)
 - [Handouts and other outputs](stage/outputs.md)
 
 # decker Talk
@@ -54,5 +55,6 @@
 - [Working with an AI assistant](assistant.md)
 - [Files and formats](files.md)
 - [Writing in the source](source.md)
+- [Slides in the source](slide-source.md)
 - [Commands and keys](keys.md)
 - [When something goes wrong](trouble.md)

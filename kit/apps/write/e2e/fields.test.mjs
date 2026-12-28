@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
-import { clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
+import { chosenAtOnce, clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
 import { start, until } from "./harness.mjs";
 import { menu } from "./steps.mjs";
 
@@ -173,6 +173,19 @@ test("two fields typed one right after the other both reach the file", async () 
   ]);
   assert.match(text, /#square\(\)/);
   assert.match(text, /A square\./);
+});
+
+test("the alignment of a column chosen right after its width keeps the width, and going back is a change", async () => {
+  const { page, file, panel } = await open(TABLE, DOWN, slowly);
+  await panel.getByLabel("Column width (%)").fill("40");
+  await page.keyboard.press("Tab");
+  const align = panel.getByLabel("Column alignment");
+  await chosenAtOnce(align, ["Right", "Center"]);
+  await page.waitForTimeout(2 * SEEN);
+  await page.keyboard.press("Control+s");
+  await until(async () => /widths="[^"]*40%/.test(await readFile(file, "utf8")), "the width in the file");
+  assert.match(await readFile(file, "utf8"), /\|\s*:-+:\s*\|/, "the alignment in the file");
+  await page.close();
 });
 
 test("undo in a field takes back what is typed there; from the menu, the change of the field", async () => {

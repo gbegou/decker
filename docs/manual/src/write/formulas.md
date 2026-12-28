@@ -33,6 +33,24 @@ If decker can't read your formula, you'll see a red message in its place until y
 moment while you're typing a long name. The text around it isn't affected. **View, Problems** lists
 any formulas that still need fixing; click one to go there.
 
+## Decimal commas
+
+If you write in French, German or another language that uses a decimal comma, type numbers the usual way: `$x = 0,5$`.
+If the words around the formula have a language of their own, decker goes by that one, otherwise by your document's.
+
+A comma can also separate items in a list, so put a space after it there:
+
+| You type | You get |
+|---|---|
+| `0,5` | the number 0,5 |
+| `1, 2` | a list; with three items or more, `1,2,3` works too |
+| `[0 ; 1]` | an interval (`[0,1]` would print the number 0,1) |
+| `a_(1,2)`, `x^(0,5)` | two subscripts, but a number in a power |
+| `sqrt(0,5)`, `abs(0,5)` | the number, in a function that takes one value |
+| `vec("0,5", 2)` | the number, in a function that takes several: use quotes |
+
+In English, a comma always separates.
+
 ## From LaTeX
 
 If you know LaTeX, type or paste it in the field: `\frac{a}{b}` becomes `a/b` when you press Enter. You can
@@ -43,6 +61,9 @@ equations keep their own line.
 
 To remove an equation's number, turn off **Numbered** in the panel. To [refer to an equation](references.md), give it a
 **label**, such as `eq:energy`.
+
+If a long equation leaves no room for its number, the number moves to the next line, as in LaTeX. If the equation is
+wider than the text itself, you'll see it in **View, Problems**. Type `\` where you'd like a new line to start.
 
 ## Formulas for a screen reader
 

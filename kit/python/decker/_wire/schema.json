@@ -2916,11 +2916,49 @@
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
+                },
+                "signer": {
+                  "$ref": "#/$defs/Signer"
                 }
               },
               "required": [
                 "session",
-                "path"
+                "path",
+                "signer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Choose",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "difference": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "keep": {
+                  "$ref": "#/$defs/Keep"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "difference",
+                "keep"
               ],
               "type": "object"
             }
@@ -3145,6 +3183,34 @@
               },
               "required": [
                 "address"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "OpenExported",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "show": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "path",
+                "show"
               ],
               "type": "object"
             }
@@ -3689,6 +3755,10 @@
             "value": {
               "properties": {
                 "layouts": {
+                  "type": "string"
+                },
+                "locale": {
+                  "default": "",
                   "type": "string"
                 },
                 "path": {
@@ -4909,6 +4979,67 @@
         {
           "properties": {
             "type": {
+              "const": "SlideFields",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "of": {
+                  "$ref": "#/$defs/FieldsOf"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "of"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ChangeSlideFields",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "of": {
+                  "$ref": "#/$defs/FieldsOf"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "set": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              },
+              "required": [
+                "session",
+                "of",
+                "set"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "MacroList",
               "type": "string"
             },
@@ -5389,6 +5520,21 @@
       ],
       "type": "object"
     },
+    "CaptionPlace": {
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/BlockId"
+        },
+        "caret": {
+          "$ref": "#/$defs/Caret"
+        }
+      },
+      "required": [
+        "block",
+        "caret"
+      ],
+      "type": "object"
+    },
     "Captions": {
       "additionalProperties": false,
       "properties": {
@@ -5443,6 +5589,17 @@
           },
           "type": "array"
         },
+        "kept": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layouts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "missing": {
           "items": {
             "type": "string"
@@ -5459,7 +5616,9 @@
       "required": [
         "missing",
         "notations",
-        "definitions"
+        "definitions",
+        "layouts",
+        "kept"
       ],
       "type": "object"
     },
@@ -5483,6 +5642,25 @@
         "row",
         "column",
         "color"
+      ],
+      "type": "object"
+    },
+    "CellPlace": {
+      "properties": {
+        "empty": {
+          "type": "boolean"
+        },
+        "header": {
+          "type": "boolean"
+        },
+        "place": {
+          "$ref": "#/$defs/Spot"
+        }
+      },
+      "required": [
+        "place",
+        "header",
+        "empty"
       ],
       "type": "object"
     },
@@ -5638,6 +5816,22 @@
         "script"
       ],
       "type": "object"
+    },
+    "Citable": {
+      "oneOf": [
+        {
+          "const": "Entries",
+          "type": "string"
+        },
+        {
+          "const": "InLibrary",
+          "type": "string"
+        },
+        {
+          "const": "Nothing",
+          "type": "string"
+        }
+      ]
     },
     "Citation": {
       "properties": {
@@ -7355,6 +7549,26 @@
       ],
       "type": "object"
     },
+    "Dash": {
+      "oneOf": [
+        {
+          "const": "solid",
+          "type": "string"
+        },
+        {
+          "const": "dashed",
+          "type": "string"
+        },
+        {
+          "const": "dotted",
+          "type": "string"
+        },
+        {
+          "const": "dash-dotted",
+          "type": "string"
+        }
+      ]
+    },
     "Decision": {
       "oneOf": [
         {
@@ -7741,6 +7955,66 @@
         "place"
       ],
       "type": "object"
+    },
+    "Difference": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "default": "",
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "id": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "of": {
+          "$ref": "#/$defs/DifferenceOf",
+          "default": "file"
+        },
+        "theirs": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "DifferenceOf": {
+      "oneOf": [
+        {
+          "const": "entry",
+          "type": "string"
+        },
+        {
+          "const": "notation",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "type": "string"
+        },
+        {
+          "const": "title",
+          "type": "string"
+        },
+        {
+          "const": "picture",
+          "type": "string"
+        }
+      ]
     },
     "Direction": {
       "oneOf": [
@@ -8991,6 +9265,42 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FieldsOf": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Slide",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlideId"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Element",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ElementId"
+            }
+          },
+          "required": [
+            "type",
+            "value"
           ],
           "type": "object"
         }
@@ -10298,6 +10608,22 @@
       ],
       "type": "object"
     },
+    "Keep": {
+      "oneOf": [
+        {
+          "const": "Mine",
+          "type": "string"
+        },
+        {
+          "const": "Theirs",
+          "type": "string"
+        },
+        {
+          "const": "Both",
+          "type": "string"
+        }
+      ]
+    },
     "Key": {
       "oneOf": [
         {
@@ -10673,6 +10999,12 @@
               "right": ""
             },
             "page_numbers": true
+          }
+        },
+        "symbols": {
+          "$ref": "#/$defs/Symbols",
+          "default": {
+            "links": false
           }
         },
         "tables": {
@@ -15235,6 +15567,66 @@
         {
           "properties": {
             "type": {
+              "const": "SpaceBefore",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SpaceAfter",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LineSpacing",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Size",
               "type": "string"
             },
@@ -15978,6 +16370,14 @@
           },
           "type": "array"
         },
+        "line_spacing": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "mark": {
           "default": null,
           "type": [
@@ -15986,6 +16386,22 @@
           ]
         },
         "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_after": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_before": {
+          "default": null,
           "format": "double",
           "type": [
             "number",
@@ -16696,15 +17112,41 @@
           "minimum": 0,
           "type": "integer"
         },
+        "differences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "from": {
           "type": [
             "string",
             "null"
           ]
         },
-        "kept": {
+        "moved": {
           "items": {
             "type": "string"
+          },
+          "type": "array"
+        },
+        "same_sentence": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "told_apart": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
           },
           "type": "array"
         }
@@ -16712,7 +17154,10 @@
       "required": [
         "conflicts",
         "conflict_files",
-        "kept"
+        "same_sentence",
+        "moved",
+        "differences",
+        "told_apart"
       ],
       "type": "object"
     },
@@ -17040,10 +17485,22 @@
               "type": "string"
             },
             "value": {
-              "items": {
-                "$ref": "#/$defs/Offer"
+              "properties": {
+                "citable": {
+                  "$ref": "#/$defs/Citable"
+                },
+                "offers": {
+                  "items": {
+                    "$ref": "#/$defs/Offer"
+                  },
+                  "type": "array"
+                }
               },
-              "type": "array"
+              "required": [
+                "offers",
+                "citable"
+              ],
+              "type": "object"
             }
           },
           "required": [
@@ -17494,12 +17951,44 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "differences": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "from": {
                   "type": "string"
+                },
+                "moved": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
                 },
                 "problems": {
                   "items": {
                     "$ref": "#/$defs/Diagnostic"
+                  },
+                  "type": "array"
+                },
+                "same_sentence": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "told_apart": {
+                  "items": {
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "type": "array"
                   },
                   "type": "array"
                 }
@@ -17507,6 +17996,10 @@
               "required": [
                 "from",
                 "conflicts",
+                "same_sentence",
+                "moved",
+                "differences",
+                "told_apart",
                 "problems"
               ],
               "type": "object"
@@ -17527,6 +18020,20 @@
             "value": {
               "$ref": "#/$defs/Presentation"
             }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlideFields",
+              "type": "string"
+            },
+            "value": true
           },
           "required": [
             "type",
@@ -18411,6 +18918,12 @@
           },
           "type": "array"
         },
+        "differences": {
+          "items": {
+            "$ref": "#/$defs/ShownDifference"
+          },
+          "type": "array"
+        },
         "layouts": {
           "items": {
             "$ref": "#/$defs/ProposedLayout"
@@ -18425,7 +18938,8 @@
         "tracking",
         "changes",
         "comments",
-        "layouts"
+        "layouts",
+        "differences"
       ],
       "type": "object"
     },
@@ -18902,6 +19416,10 @@
         },
         "size": {
           "$ref": "#/$defs/Size"
+        },
+        "slide_numbers": {
+          "$ref": "#/$defs/SlideNumbers",
+          "default": "talk"
         }
       },
       "required": [
@@ -19084,6 +19602,24 @@
         }
       ]
     },
+    "Sheets": {
+      "properties": {
+        "lines": {
+          "default": false,
+          "type": "boolean"
+        },
+        "per_page": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "per_page"
+      ],
+      "type": "object"
+    },
     "Showing": {
       "oneOf": [
         {
@@ -19166,6 +19702,16 @@
           },
           "type": "array"
         },
+        "caption_place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CaptionPlace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "caret": {
           "anyOf": [
             {
@@ -19175,6 +19721,12 @@
               "type": "null"
             }
           ]
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/CellPlace"
+          },
+          "type": "array"
         },
         "chapter_file": {
           "type": [
@@ -19246,7 +19798,25 @@
         "selection",
         "boxes",
         "style",
-        "empty_caption"
+        "empty_caption",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "ShownDifference": {
+      "properties": {
+        "difference": {
+          "$ref": "#/$defs/Difference"
+        },
+        "ours": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "difference"
       ],
       "type": "object"
     },
@@ -19747,6 +20317,18 @@
           "required": [
             "type",
             "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ShareRepeated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         },
@@ -20515,6 +21097,27 @@
         {
           "properties": {
             "type": {
+              "const": "SetRevealClicks",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddSlide",
               "type": "string"
             },
@@ -20876,6 +21479,22 @@
             },
             "value": {
               "$ref": "#/$defs/Settings"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ResizeSlides",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Size"
             }
           },
           "required": [
@@ -21424,6 +22043,18 @@
       ],
       "type": "object"
     },
+    "SlideNumbers": {
+      "oneOf": [
+        {
+          "const": "talk",
+          "type": "string"
+        },
+        {
+          "const": "each",
+          "type": "string"
+        }
+      ]
+    },
     "SlidePage": {
       "properties": {
         "page": {
@@ -21460,9 +22091,26 @@
             "null"
           ]
         },
+        "click": {
+          "default": null,
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "font": {
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "line_spacing": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
             "null"
           ]
         },
@@ -21487,6 +22135,22 @@
           ]
         },
         "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_after": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "space_before": {
+          "default": null,
           "format": "double",
           "type": [
             "number",
@@ -21975,6 +22639,18 @@
           "type": "string"
         },
         {
+          "additionalProperties": false,
+          "properties": {
+            "Sheets": {
+              "$ref": "#/$defs/Sheets"
+            }
+          },
+          "required": [
+            "Sheets"
+          ],
+          "type": "object"
+        },
+        {
           "const": "Everything",
           "type": "string"
         },
@@ -22326,6 +23002,10 @@
       "properties": {
         "color": {
           "$ref": "#/$defs/Paint"
+        },
+        "dash": {
+          "$ref": "#/$defs/Dash",
+          "default": "solid"
         },
         "width": {
           "format": "double",
@@ -22679,6 +23359,16 @@
       ],
       "type": "object"
     },
+    "Symbols": {
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "Table": {
       "properties": {
         "caption": {
@@ -22698,6 +23388,22 @@
         "merges": {
           "items": {
             "$ref": "#/$defs/Merge"
+          },
+          "type": "array"
+        },
+        "revised_columns": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "revised_rows": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
           },
           "type": "array"
         },
@@ -22811,6 +23517,12 @@
             }
           ]
         },
+        "no_wrap": {
+          "type": "boolean"
+        },
+        "not_bold": {
+          "type": "boolean"
+        },
         "paragraphs": {
           "items": {
             "$ref": "#/$defs/SlideParagraph"
@@ -22823,7 +23535,9 @@
       },
       "required": [
         "paragraphs",
-        "shrink"
+        "shrink",
+        "no_wrap",
+        "not_bold"
       ],
       "type": "object"
     },
@@ -23008,6 +23722,10 @@
         },
         "text": {
           "$ref": "#/$defs/Text"
+        },
+        "undeclared": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [

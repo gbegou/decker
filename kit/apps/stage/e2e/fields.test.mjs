@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
-import { clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
+import { chosenAtOnce, clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
+import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -121,6 +122,37 @@ test("two fields typed one right after the other both reach the file", async () 
   await page.close();
 });
 
+test("a choice taken back before the first is answered is taken back in the file", async () => {
+  const { page, file } = await open(slowly);
+  await chosenAtOnce(page.locator("[data-slide-panel]").getByRole("combobox", { name: "Visibility" }), ["Talk only", "Talk and handout"]);
+  const panel = await panelOf(page, "The ellipse");
+  await chosenAtOnce(panel.getByRole("combobox", { name: /^Alignment/ }), ["Right", "Automatic"]);
+  // The width gives the file something to be saved for, whatever becomes of the choices.
+  await panel.locator("input.width").first().fill("7");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(2 * SEEN);
+  await page.keyboard.press("Control+s");
+  await until(async () => /width = 7\.0/.test(await readFile(file, "utf8")), "the width in the file");
+  const text = await readFile(file, "utf8");
+  assert.doesNotMatch(text, /visibility = /, "the slide is in the talk and the handout");
+  assert.doesNotMatch(text, /text = "Crest"\nalign/, "the words of the shape are aligned as before");
+  await page.close();
+});
+
+test("the alignment of a column chosen right after its width keeps the width", async () => {
+  const { page, file } = await open(slowly);
+  await panelOf(page, "The table");
+  const box = await page.locator("rect.frame.chosen").boundingBox();
+  await page.mouse.dblclick(box.x + 14, box.y + 14);
+  await page.locator("[data-cell-width]").fill("60");
+  await page.keyboard.press("Tab");
+  await chosenAtOnce(page.locator("[data-cell-align]"), ["Center"]);
+  await page.waitForTimeout(2 * SEEN);
+  await page.keyboard.press("Control+s");
+  await until(async () => /0\.6\b/.test(await readFile(file, "utf8")), "the width in the file");
+  await page.close();
+});
+
 test("undo in a field takes back what is typed there; from the menu, the change of the field", async () => {
   const { page, file } = await open();
   const panel = await panelOf(page, "The picture");
@@ -173,5 +205,29 @@ test("a click in a field right after F4 is where the keyboard stays", async () =
   const { page } = await open(verySlowly);
   const field = (await panelOf(page, "The picture")).locator('[data-field="picture.alt"]');
   await clickedAfter(page, field);
+  await page.close();
+});
+
+test("what is typed right after F4 in a field is on the slide, however late the session answers", async () => {
+  const { page, file } = await rig.open(1, (page) => lateMessages(page, "", 400));
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 1, "the elements of the slide");
+  // Typing starts the title, and the panel is that of its text.
+  await page.keyboard.type("Zq");
+  await page.locator("textarea[data-editing]").waitFor({ state: "attached" });
+  const name = page.locator('[data-element-panel] [data-field="name"]');
+  await name.waitFor();
+  for (const [called, word] of [["First", " One"], ["Second", " Two"]]) {
+    await name.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(called);
+    await page.keyboard.press("F4");
+    // At once: the answer of the session is still on its way.
+    await page.keyboard.type(word);
+  }
+  await page.keyboard.press("Control+s");
+  await until(async () => {
+    const text = await readFile(file, "utf8");
+    return /Zq One Two/.test(text) && /name = "Second"/.test(text);
+  }, "both words in the title and the second name");
   await page.close();
 });

@@ -7,8 +7,8 @@
 //!
 //! | Name | Is |
 //! |---|---|
-//! | `slide` | the number of the slide, from 1, among the slides of the output; empty on a draft |
-//! | `slides` | how many slides the output has |
+//! | `slide` | the number of the slide ([`decker_slides::slide_label`]); empty on a draft |
+//! | `slides` | how many slides the talk has |
 //! | `section`, `subsection` | the section and the subsection the slide is in |
 //! | `title` | the title of the slide ([`decker_slides::Slide::title`]) |
 //! | `presentation` | the title of the presentation |
@@ -28,15 +28,12 @@
 //! mistake shows on the slide. The date is the one the presentation gives, never the
 //! day it is typeset on: a PDF made twice is the same.
 //!
-//! The numbers count the slides of the output being made ([`Options::output`]): talk
-//! numbers in the talk, handout numbers in the handout, so a slide may have two. The
-//! editor's pages (no output) show a slide's talk number when it is in the talk, else
-//! its handout number, with the count of that output; a draft has no number, and the
-//! count of the talk.
+//! The numbers are those of the talk, or each output ([`Options::output`]) has its own, as the presentation chose
+//! ([`decker_slides::SlideNumbers`]).
 //!
 //! [`Options::output`]: super::Options::output
 
-use decker_slides::{editor_output, slide_count, slide_number, Output, Presentation};
+use decker_slides::{slide_count, slide_label, Output, Presentation};
 use decker_text::{Inline, InlineKind, Text};
 
 use super::credits::slide_credits;
@@ -44,9 +41,9 @@ use super::credits::slide_credits;
 /// The values of the variables for one slide.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Variables {
-    /// The number of the slide, from 1, in its output; 0 for none (a draft).
-    pub slide: usize,
-    /// How many slides the output has.
+    /// The number of the slide, `12` or `12.1`; empty for none (a draft).
+    pub slide: String,
+    /// How many slides there are.
     pub slides: usize,
     /// The section the slide is in; empty for none.
     pub section: String,
@@ -70,11 +67,9 @@ impl Variables {
     pub fn of(presentation: &Presentation, index: usize, output: Option<Output>) -> Variables {
         let (section, subsection) = presentation.section_of(index);
         let slides = presentation.slides();
-        let visibility = slides.get(index).map(|slide| slide.attrs.visibility).unwrap_or_default();
-        let numbered = output.or_else(|| editor_output(visibility));
         Variables {
-            slide: numbered.and_then(|output| slide_number(slides, index, output)).unwrap_or(0),
-            slides: slide_count(slides, numbered.unwrap_or(Output::Talk)),
+            slide: slide_label(presentation, index, output).unwrap_or_default(),
+            slides: slide_count(presentation, index, output),
             section: section.unwrap_or_default().to_string(),
             subsection: subsection.unwrap_or_default().to_string(),
             title: presentation.slides().get(index).map(decker_slides::Slide::title).unwrap_or_default(),
@@ -108,9 +103,7 @@ impl Variables {
         match name.trim() {
             // `number` is in presentations that an earlier decker read from PowerPoint.
             "slide" | "number" if self.keeps_slide => Some(String::from("{{slide}}")),
-            // 0 is no number: the slide is a draft, or not in the output.
-            "slide" | "number" if self.slide == 0 => Some(String::new()),
-            "slide" | "number" => Some(self.slide.to_string()),
+            "slide" | "number" => Some(self.slide.clone()),
             "slides" => Some(self.slides.to_string()),
             "section" => Some(self.section.clone()),
             "subsection" => Some(self.subsection.clone()),
@@ -127,7 +120,7 @@ impl Variables {
     /// ```
     /// use decker_typeset::slides::Variables;
     ///
-    /// let variables = Variables { slide: 3, slides: 12, ..Variables::default() };
+    /// let variables = Variables { slide: "3".into(), slides: 12, ..Variables::default() };
     /// assert_eq!(variables.fill("{{slide}} / {{slides}}"), "3 / 12");
     /// assert_eq!(variables.fill("{{number}}"), "3");
     /// assert_eq!(variables.fill("{{nothing}} {{slide"), "{{nothing}} {{slide");
@@ -243,7 +236,8 @@ mod tests {
 
     #[test]
     fn joined_variables_leave_no_dangling_separator() {
-        let mut variables = Variables { slide: 3, slides: 12, section: "Intro".into(), ..Variables::default() };
+        let mut variables =
+            Variables { slide: "3".into(), slides: 12, section: "Intro".into(), ..Variables::default() };
         assert_eq!(variables.fill("{{section, \" | \", subsection}}"), "Intro");
         variables.subsection = "Motivation".into();
         assert_eq!(variables.fill("{{section, \" | \", subsection}}"), "Intro | Motivation");

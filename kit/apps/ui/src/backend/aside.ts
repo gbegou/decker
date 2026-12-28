@@ -22,10 +22,11 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
   "MacroList",
   "MacroInterpreter",
   "OpenMacroFolder",
-  // Where dictionaries go; the page styles there are; an address given to the browser.
+  // Where dictionaries go; the page styles there are; an address given to the browser, an export to its program.
   "DictionaryFolder",
   "Bases",
   "OpenAddress",
+  "OpenExported",
   // Each layout is typeset, away from the thread of the presentation.
   "LayoutPictures",
   // Another file is read, or fetched: long, and this document has no part in it.

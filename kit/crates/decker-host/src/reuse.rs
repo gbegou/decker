@@ -55,7 +55,7 @@ impl OtherPresentation {
         let number = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("decker-{}-{number}.{}", std::process::id(), Kind::Presentation.extension());
         let made: PathBuf = std::env::temp_dir().join(name);
-        let read = |folder: &Path| decker_convert::import_presentation(path, folder).map(|_| ()).map_err(said);
+        let read = |folder: &Path| decker_convert::import_presentation(path, folder, false).map(|_| ()).map_err(said);
         let done = Working::create(area, &made, Kind::Presentation, read);
         let other = match done {
             Ok(()) => OtherPresentation::read(area, &made),
@@ -111,8 +111,8 @@ impl Host {
                 self.change_slides(session, move |open| brought(open.apply_layouts(&other.open)))
             }),
             Call::LayoutsSave { session, path } => self.save_layouts(session, Path::new(&path)),
-            Call::CreateWithLayouts { path, title, layouts } => {
-                self.with_other(&layouts, |other| self.create_from(&path, &title, &other.open))
+            Call::CreateWithLayouts { path, title, layouts, locale } => {
+                self.with_other(&layouts, |other| self.create_from(&path, &title, &locale, &other.open))
             }
             other => return Err(other),
         };
@@ -150,12 +150,13 @@ impl Host {
     }
 
     /// Makes a new presentation, a file or a folder, with the layouts of another.
-    fn create_from(&self, path: &str, title: &str, other: &OpenPresentation) -> Reply {
+    fn create_from(&self, path: &str, title: &str, locale: &str, other: &OpenPresentation) -> Reply {
         if Home::of(Path::new(path)).is_file() {
-            return self
-                .make_file(path, Kind::Presentation, |folder| create_with_layouts(folder, title, other).map_err(said));
+            return self.make_file(path, Kind::Presentation, |folder| {
+                create_with_layouts(folder, title, locale, other).map_err(said)
+            });
         }
-        match create_with_layouts(Path::new(path), title, other) {
+        match create_with_layouts(Path::new(path), title, locale, other) {
             Ok(()) => Reply::Done,
             Err(error) => Reply::Failed(error.to_string()),
         }

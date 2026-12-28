@@ -19,13 +19,16 @@ use crate::element::{Element, ElementKind};
 use crate::geometry::{Rect, Size};
 use crate::presentation::Presentation;
 use crate::slide::Slide;
+use crate::style::Style;
 use crate::text::TextBody;
 use crate::theme::{Layout, Placeholder, Theme};
 
 /// Which look slides brought from another presentation have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum BroughtFormatting {
-    /// The formatting of this presentation: its layouts of the same names, its theme.
+    /// The formatting of this presentation: its layouts of the same names. A slide whose layout has
+    /// no namesake here keeps its own formatting: in another theme its colors would mean something
+    /// else, and what its layout repeats would be drawn over what ours does.
     #[default]
     Ours,
     /// The formatting they had: their layouts and themes come along.
@@ -65,6 +68,29 @@ impl Brought {
         let themes = presentation.themes().iter().filter(needed).cloned().collect();
         Brought { themes, size: presentation.settings.size, layouts, slides, bibliography: None, pictures: Vec::new() }
             .knowing(presentation)
+    }
+
+    /// The part that keeps its formatting when the slides go to `presentation` and take its layouts:
+    /// the layouts and themes the slides use that have no namesake there, and the themes of those
+    /// layouts. No slide is in it.
+    pub fn unmatched(&self, presentation: &Presentation) -> Brought {
+        let has = |name: &str| presentation.own_name(name).is_some();
+        let used = |name: &str| self.slides.iter().any(|slide| slide.attrs.layout.as_deref() == Some(name));
+        let layouts: Vec<Layout> = self.layouts.iter().filter(|layout| !has(&layout.name)).cloned().collect();
+        let of_layouts = |name: &str| layouts.iter().any(|layout| layout.theme.as_deref() == Some(name));
+        let kept = |theme: &&Theme| of_layouts(&theme.name) || (used(&theme.name) && !has(&theme.name));
+        let themes = self.themes.iter().filter(kept).cloned().collect();
+        Brought { slides: Vec::new(), layouts, themes, bibliography: None, pictures: Vec::new(), ..self.clone() }
+    }
+
+    /// How many of the slides keep their formatting then.
+    pub fn count_unmatched(&self, presentation: &Presentation) -> usize {
+        let unmatched = |name: &String| {
+            let known = self.layouts.iter().any(|layout| layout.name == *name)
+                || self.themes.iter().any(|theme| theme.name == *name);
+            known && presentation.own_name(name).is_none()
+        };
+        self.slides.iter().filter(|slide| slide.attrs.layout.as_ref().is_some_and(unmatched)).count()
     }
 
     /// The design of a presentation: every layout and theme, no slide.
@@ -154,12 +180,10 @@ impl Brought {
         let fit = Fit::between(self.size, size);
         self.elements_mut().flat_map(|elements| elements.iter_mut()).for_each(|element| fit.element(element));
         for layout in &mut self.layouts {
-            fit.length(&mut layout.style.size);
-            layout.placeholders.iter_mut().for_each(|placeholder| fit.placeholder(placeholder));
+            fit.design(&mut layout.style, &mut layout.placeholders);
         }
         for theme in &mut self.themes {
-            fit.length(&mut theme.style.size);
-            theme.placeholders.iter_mut().for_each(|placeholder| fit.placeholder(placeholder));
+            fit.design(&mut theme.style, &mut theme.placeholders);
         }
         self.size = size;
     }
@@ -293,7 +317,7 @@ fn rename_entries(text: &mut Text, keys: &BTreeMap<String, String>) {
 }
 
 /// How things drawn for slides of one size are put on slides of another.
-struct Fit {
+pub(crate) struct Fit {
     /// How much larger or smaller they are.
     scale: f64,
     /// How far they are moved, in points of the new slide.
@@ -304,7 +328,7 @@ struct Fit {
 
 impl Fit {
     /// The largest that fits, in the middle.
-    fn between(from: Size, to: Size) -> Fit {
+    pub(crate) fn between(from: Size, to: Size) -> Fit {
         let scale = (to.width / from.width).min(to.height / from.height);
         Fit { scale, left: (to.width - from.width * scale) / 2.0, top: (to.height - from.height * scale) / 2.0 }
     }
@@ -324,19 +348,33 @@ impl Fit {
         *length = length.map(|length| length * self.scale);
     }
 
-    /// The sizes of the paragraphs of a text.
+    /// The sizes of the paragraphs of a text, and the space around them.
     fn body(&self, body: &mut TextBody) {
-        body.paragraphs.iter_mut().for_each(|paragraph| self.length(&mut paragraph.size));
+        for paragraph in &mut body.paragraphs {
+            self.length(&mut paragraph.size);
+            self.length(&mut paragraph.space_before);
+            self.length(&mut paragraph.space_after);
+        }
+    }
+
+    /// What a layout or a theme says besides its elements: the size of its text, and its placeholders.
+    pub(crate) fn design(&self, style: &mut Style, placeholders: &mut [Placeholder]) {
+        self.length(&mut style.size);
+        placeholders.iter_mut().for_each(|placeholder| self.placeholder(placeholder));
     }
 
     /// A placeholder of a layout, with the size of its text.
     fn placeholder(&self, placeholder: &mut Placeholder) {
         placeholder.rect.iter_mut().for_each(|rect| self.rect(rect));
-        self.length(&mut placeholder.style.size);
+        let style = &mut placeholder.style;
+        self.length(&mut style.size);
+        self.length(&mut style.space_before);
+        self.length(&mut style.space_after);
+        style.levels.iter_mut().for_each(|level| self.length(&mut level.size));
     }
 
     /// An element of a slide, with the places its builds bring it to.
-    fn element(&self, element: &mut Element) {
+    pub(crate) fn element(&self, element: &mut Element) {
         self.rect(&mut element.attrs.rect);
         element.attrs.steps.iter_mut().filter_map(|step| step.changes.rect.as_mut()).for_each(|rect| self.rect(rect));
         self.texts(&mut element.kind);

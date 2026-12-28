@@ -33,6 +33,7 @@
 //! | `builds.rs` | the build steps of an element |
 //! | `sorter.rs` | adding, removing, moving and changing slides; their layout; their notes |
 //! | `design.rs` | layouts, themes, the settings, the title block |
+//! | `resize.rs` | another size for the slides |
 //! | `draft.rs` | several changes made as one command |
 //! | `rewrite.rs` | the presentation made another one, from its edited source |
 //!
@@ -83,6 +84,8 @@ mod patch;
 mod path;
 mod pictures;
 mod preset;
+mod repeated;
+mod resize;
 mod reuse;
 mod review;
 mod rewrite;
@@ -119,6 +122,7 @@ pub use insert::NewElement;
 pub use paragraphs::ParagraphChange;
 pub use patch::{FieldChange, Fielded};
 pub use preset::{add_preset_slide, NewSlide};
+pub use repeated::repeated_boxes;
 pub use review::ReviewCommand;
 pub use selection::{Position, Selection};
 pub use slides::{add_slide, duplicate_slide, rename_layout, use_layout};

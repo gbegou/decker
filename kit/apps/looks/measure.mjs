@@ -113,6 +113,8 @@ function measure() {
     // WCAG 2.2, 2.5.8: 24 px, or as much room around it: a circle of 24 px on it that meets no other target.
     const { width, height } = target.getBoundingClientRect();
     if (width >= 23.5 && height >= 23.5) continue;
+    // Half scrolled out, it is judged once it is whole in sight.
+    if (box.right - box.left < width - 1 || box.bottom - box.top < height - 1) continue;
     const middle = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
     const close = controls.find((other) => {
       if (other.target === target || other.layer !== layer) return false;

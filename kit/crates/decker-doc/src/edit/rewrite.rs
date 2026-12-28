@@ -80,6 +80,9 @@ impl Editor<'_> {
         if self.document.proposals != wanted.proposals {
             operations.push(Operation::SetProposals { proposals: wanted.proposals.clone() });
         }
+        if self.document.differences != wanted.differences {
+            operations.push(Operation::SetDifferences { differences: wanted.differences.clone() });
+        }
         self.commit(name, operations, None)
     }
 

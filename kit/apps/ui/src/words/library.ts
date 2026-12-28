@@ -43,7 +43,7 @@ export const library = {
   "manager.filters": heading("Filters"),
   "manager.all": option("All entries"),
   "manager.incomplete": option("Incomplete"),
-  "manager.toRead": option("No summary"),
+  "manager.toRead": option("PDF without summary"),
   "manager.duplicates": option("Duplicates"),
   "manager.proposals": option("Proposals"),
   "manager.citedIn": label("Cited in"),

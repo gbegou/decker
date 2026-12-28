@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, Document, Part, Place};
+use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Part, Place};
 use decker_text::{InlineKind, Text};
 
 use crate::companions::Companions;
@@ -32,8 +32,15 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 5] =
-    [unknown_citations, unknown_references, labels_used_twice, unusable_labels, missing_pictures];
+const CHECKS: [Check; 7] = [
+    differences,
+    unknown_citations,
+    unknown_references,
+    labels_used_twice,
+    unusable_labels,
+    missing_pictures,
+    unknown_blocks,
+];
 
 /// Runs every check. The findings are in the order of the document within each check.
 pub fn check(checked: &Checked<'_>) -> Vec<Diagnostic> {
@@ -94,6 +101,24 @@ fn atoms_of<'a>(block: BlockId, part: &Part, text: &'a Text, found: &mut Vec<Ato
     }
 }
 
+/// What a co-author changed otherwise than we did, and nobody chose yet: the document has ours meanwhile.
+fn differences(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    for one in &checked.document.differences {
+        let what = match one.of {
+            DifferenceOf::Entry => format!("the entry \"{}\"", one.name),
+            DifferenceOf::Notation => format!("the notation \"{}\"", one.name),
+            DifferenceOf::File => format!("the file {}", one.name),
+            DifferenceOf::Title => format!("the field \"{}\" of the title block", one.name),
+            DifferenceOf::Picture => format!("the caption or the credit of {}", one.name),
+        };
+        let message = format!("You and {} both changed {what}. Yours is used.", one.author);
+        found.push(
+            Diagnostic::warning("difference.waits", Place::Document, message)
+                .with_hint("Choose which to keep in Review ▸ Changes and comments."),
+        );
+    }
+}
+
 /// A citation of an entry that is in none of the bibliography files.
 fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let entries: BTreeSet<&str> = checked
@@ -133,7 +158,8 @@ fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 fn labels_used_twice(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let elsewhere = checked.others.labels();
     let mut first: BTreeMap<&str, BlockId> = BTreeMap::new();
-    for block in checked.document.blocks() {
+    // A block that a tracked change removes may leave its label to the one that replaces it.
+    for block in checked.document.blocks().iter().filter(|block| !block.is_struck()) {
         // The label of the block, then those of the pictures of a figure.
         let mut labels: Vec<&str> = block.attrs.label.as_deref().into_iter().collect();
         if let BlockKind::Figure(figure) = &block.kind {
@@ -182,6 +208,24 @@ fn missing_pictures(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     }
 }
 
+/// A `:::` block of a kind decker does not know, `::: {.toc}`: its text is printed, and nothing else.
+fn unknown_blocks(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    for block in checked.document.blocks() {
+        let BlockKind::Theorem(theorem) = &block.kind else { continue };
+        if !theorem.is_plain() {
+            continue;
+        }
+        let kind = &theorem.kind;
+        let message =
+            format!("decker doesn't know the block `::: {{.{kind}}}` and prints what is in it as plain text.");
+        let hint = match kind.as_str() {
+            "toc" | "table-of-contents" | "tableofcontents" => "For a table of contents, write `.contents`.",
+            _ => &format!("Check how it is spelled. For a theorem of your own kind, write `.theorem kind=\"{kind}\"`."),
+        };
+        found.push(Diagnostic::warning("block.unknown", Place::Block(block.id), message).with_hint(hint));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +267,15 @@ mod tests {
         assert_eq!(found[0].code, "citation.unknown");
         let block = document.blocks()[0].id;
         assert_eq!(found[0].place, Place::Text { block, part: Part::Body, start: 9, end: 10 });
+    }
+
+    #[test]
+    fn a_block_of_an_unknown_kind_is_reported_and_kept_as_written() {
+        let text =
+            "::: {.toc}\nHere.\n:::\n\n::: {.lemma}\nThere.\n:::\n\n::: {.theorem kind=\"postulate\"}\nSo.\n:::\n";
+        assert_eq!(codes(text, &[]), ["block.unknown"]);
+        let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+        assert!(decker_doc::format::write(&document).expect("written").contains("::: {.toc}\nHere.\n:::"));
     }
 
     #[test]

@@ -12,7 +12,7 @@ use decker_slides::{CellFill, Colors, ElementKind, PlaceholderStyle, Stroke, Sty
 use decker_text::{InlineKind, Paint, Role, Text};
 use roxmltree::Node;
 
-use super::shapes::{frame, identity, Read, Space};
+use super::shapes::{dash, frame, identity, Read, Space};
 use super::table_styles::{Look, TableStyle};
 use super::text::dress;
 use super::xml::{child, children, descendant, number, on, points, A, P};
@@ -121,7 +121,7 @@ impl Reader<'_> {
             let fill = fill.unwrap_or(if is_covered { None } else { look.fill.flatten() });
             // decker gives a header without a color the accent.
             let fill = fill.or_else(|| (is_header && !is_covered).then(|| behind(sheet)));
-            dress(&mut text, text_color(sheet, &look, is_header), look.bold == Some(true) && !is_light(cell));
+            dress(sheet, &mut text, text_color(sheet, &look, is_header), look.bold == Some(true) && !is_light(cell));
             cells.fills.extend(fill.map(|color| CellFill { row, column, color }));
             if let Some(properties) = properties {
                 cells.says_borders |= SIDES.iter().any(|side| child(properties, A, side).is_some());
@@ -227,6 +227,6 @@ fn rule(properties: Node<'_, '_>, sheet: &Sheet) -> Option<Stroke> {
     SIDES.iter().find_map(|side| {
         let line = child(properties, A, side)?;
         let color = sheet.scheme.softened(child(line, A, "solidFill")?)?;
-        Some(Stroke { color, width: number(line, "w").map_or(0.75, points) })
+        Some(Stroke { dash: dash(line), ..Stroke::new(color, number(line, "w").map_or(0.75, points)) })
     })
 }

@@ -222,7 +222,9 @@
     <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void close()} {onmoved} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
   {/key}
   {#if imported}
-    <ImportNotice {imported} now={presentation.diagnostics} onclose={() => (imported = null)} />
+    <ImportNotice {imported} now={presentation.diagnostics}
+      offer={{ code: "pptx.typed-numbers", label: say("shareRepeated"), run: () => presentation?.run({ type: "ShareRepeated" }) }}
+      onclose={() => (imported = null)} />
   {/if}
   {#if failure}
     <!-- Another presentation was asked for and could not be had: this one stays. -->

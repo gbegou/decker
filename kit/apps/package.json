@@ -18,6 +18,8 @@
     "e2e:coverage": "node ui/e2e/coverage.mjs",
     "manual:pictures": "node manual/shots.mjs",
     "manual:keys": "node manual/keys.mjs",
+    "trial": "node trial/trial.mjs start",
+    "trial:test": "node --test trial/trial.test.mjs",
     "words:check": "node words/check.mjs",
     "e2e:write": "npm run e2e --workspace write",
     "e2e:stage": "npm run e2e --workspace stage",

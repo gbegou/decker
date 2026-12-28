@@ -57,13 +57,15 @@ mod tests_colors;
 mod tests_credits;
 #[cfg(test)]
 mod tests_outputs;
+#[cfg(test)]
+mod tests_spacing;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 
 use decker_doc::{BlockId, Document};
 use decker_science::notations::NOTATIONS_MODULE;
-use decker_slides::{ElementId, Output, Part, Presentation, Slide, SlideId, Stroke};
+use decker_slides::{Dash, ElementId, Output, Part, Presentation, Sheets, Slide, SlideId, Stroke};
 use decker_text::{Paint, Way};
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
@@ -71,9 +73,9 @@ use crate::write::{language, region, TextWriter};
 
 pub use alone::stands_alone;
 pub use credits::credits_away;
-pub use drawn::{draw_typst, DRAWN_MARGIN};
+pub use drawn::{draw_element, DRAWN_MARGIN};
 pub use frames::{design_frames, frames, hit, Frame};
-pub use geometry::{geometry, ElementGeometry, SlideGeometry};
+pub use geometry::{geometry, goes_past, scales, sizes_of_words, ElementGeometry, SlideGeometry};
 pub use layers::{LayerOf, LAYER_MARGIN};
 pub use typeset::{typeset, typeset_after, Typeset};
 pub use variables::Variables;
@@ -92,13 +94,15 @@ pub enum Pages {
     /// One page of paper a slide: the slide, smaller, and the speaker's notes under it. What
     /// a speaker prints.
     Notes,
+    /// The handout on paper: several slides on a page, with lines to write on or not.
+    Sheets(Sheets),
     /// What a window plays a slide with: for a slide with builds, its layers (see
     /// [`LayerOf`]), each a page of its own, after a page of the whole slide that is not
     /// shown. A slide without builds is one page.
     Layers,
-    /// One page an element of the slides themselves, alone and upright, on nothing: a page of its size with
-    /// [`DRAWN_MARGIN`] around it. What a file of another program gets in place of an element it cannot hold.
-    Elements,
+    /// One page an element of the slides themselves, alone and upright, on nothing: a page of its size with as many
+    /// points around it. What a file of another program gets in place of an element it cannot hold.
+    Elements(u16),
 }
 
 /// What [`write()`] is told besides the presentation.
@@ -129,6 +133,9 @@ pub struct Options {
     /// placeholder or of their theme), tried in order; empty for decker's own. A drawing
     /// in a document is given the fonts of the document's text.
     pub fonts: Vec<String>,
+    /// How far apart the lines of each font are ([`crate::Leadings`]): the fonts it does not hold are spaced as
+    /// Fira Sans. [`typeset()`] fills it when it is empty.
+    pub leadings: crate::Leadings,
 }
 
 /// Which slide a page shows, and at which click.
@@ -296,7 +303,21 @@ fn maybe_color(maybe: Option<impl Into<Paint>>) -> Value {
 /// A line as a Typst stroke, `(paint: rgb(..), thickness: 2pt)`; `none` for none.
 fn stroke(stroke: Option<Stroke>) -> Value {
     stroke.map_or(Value::None, |stroke| {
-        Value::dict([("paint", color(stroke.color)), ("thickness", Value::Pt(stroke.width))])
+        let mut line = vec![("paint", color(stroke.color)), ("thickness", Value::Pt(stroke.width))];
+        // Dashes and gaps, in widths of the line: those of PowerPoint. A dot is a dash of no length with round ends.
+        let dashes: &[f64] = match stroke.dash {
+            Dash::Solid => &[],
+            Dash::Dashed => &[4.0, 3.0],
+            Dash::Dotted => &[0.0, 2.0],
+            Dash::DashDotted => &[4.0, 3.0, 1.0, 3.0],
+        };
+        if !dashes.is_empty() {
+            line.push(("dash", Value::Array(dashes.iter().map(|long| Value::Pt(long * stroke.width)).collect())));
+        }
+        if stroke.dash == Dash::Dotted {
+            line.push(("cap", Value::string("round")));
+        }
+        Value::dict(line)
     })
 }
 
@@ -421,6 +442,11 @@ fn content<'a>(presentation: &'a Presentation, document: &'a Document, options: 
     (content, writer)
 }
 
+/// How the slides are put on the pages of a handout on paper, for the template.
+fn sheet(sheets: Sheets) -> Value {
+    Value::dict([("count", usize::from(sheets.sound().per_page).into()), ("lines", sheets.lines.into())])
+}
+
 /// Adds something to the last page: the list of entries, which Typst wants somewhere when
 /// an entry is cited. Anything after the last page would make a page of its own.
 fn on_last_page(content: &mut Content, call: Call) {
@@ -468,6 +494,11 @@ impl Writer<'_> {
             .named("height", Value::Pt(size.height))
             .named("meta", meta)
             .named("acronyms", self.texts.acronyms());
+        let call = self.options.leadings.unnamed.map_or(call.clone(), |own| call.named("leading", Value::Em(own)));
+        let call = match self.options.pages {
+            Pages::Sheets(sheets) => call.named("sheets", sheet(sheets)),
+            _ => call,
+        };
         if self.options.fonts.is_empty() {
             return call;
         }

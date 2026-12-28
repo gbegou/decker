@@ -14,6 +14,7 @@
   import { FIELD_PATIENCE } from "../document/order";
   import { followCaption, showCaption, withChange } from "../document/pictureInfo";
   import type { Block } from "../wire/Block";
+  import type { Column } from "../wire/Column";
   import type { Figure } from "../wire/Figure";
   import type { LabelHints } from "../wire/LabelHints";
   import type { PictureChange } from "../wire/PictureChange";
@@ -217,13 +218,31 @@
     }
   }
 
-  /** Shows the figure at once as the session will have it: the next change sends it whole. */
-  function figureNow(change: (figure: Figure) => void): void {
-    const copy = structuredClone($state.snapshot(block)) as Block | null;
-    if (copy?.kind.type !== "Figure") return;
-    change(copy.kind.value);
+  /** Shows the block at once as the session will have it: the next change starts from it. */
+  function shownNow(change: (copy: Block) => void): void {
+    if (!block) return;
+    const copy = structuredClone($state.snapshot(block)) as Block;
+    change(copy);
     block = copy;
     changes += 1;
+  }
+
+  /** The same for a figure. */
+  function figureNow(change: (figure: Figure) => void): void {
+    shownNow((copy) => {
+      if (copy.kind.type === "Figure") change(copy.kind.value);
+    });
+  }
+
+  /** Changes a column of the table: it is sent whole, so the alignment chosen right after the width keeps the width. */
+  function changeColumn(rank: number, change: Partial<Column>): void {
+    let to: Column | undefined;
+    shownNow((copy) => {
+      if (copy.kind.type !== "Table") return;
+      to = copy.kind.value.columns[rank];
+      if (to) Object.assign(to, change);
+    });
+    if (block && to) document.run({ type: "SetColumn", value: { block: block.id, column: rank, to } });
   }
 
   /** Changes what is known of a picture: its caption, its credit. */
@@ -320,8 +339,8 @@
           if (copy.kind.type === "Equation") copy.kind.value.alt = alt;
         })}
     />
-  {:else if block?.kind.type === "Table" && cell}
-    <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} {onwent}>
+  {:else if block?.kind.type === "Table"}
+    <TablePanel {document} {block} table={block.kind.value} {cell} onchange={changeBlock} oncolumn={changeColumn} {onwent}>
       {@render labelField(block)}
     </TablePanel>
   {:else if block?.kind.type === "Heading"}
@@ -376,7 +395,10 @@
         value={theorem.kind}
         onchange={(event) => {
           changeBlock((copy) => {
-            if (copy.kind.type === "Theorem") copy.kind.value.kind = event.currentTarget.value;
+            if (copy.kind.type !== "Theorem") return;
+            copy.kind.value.kind = event.currentTarget.value;
+            // A kind chosen here is one the document knows.
+            copy.kind.value.undeclared = false;
           });
           onwent?.();
         }}

@@ -103,11 +103,11 @@ fn a_merge_keeps_the_proposals_of_both_and_drops_one_a_co_author_accepted() {
     let (mut ours, mut theirs) = (base.clone(), base.clone());
     propose(&mut ours, "Two columns", columns);
     propose(&mut theirs, "Justify", |layout| layout.text.justify = !layout.text.justify);
-    let merged = merge(&base, &ours, &theirs).document;
+    let merged = merge(&base, &ours, &theirs, &Stamp::default()).document;
     let said: Vec<_> = merged.proposals.iter().map(|one| (one.id, one.label.as_str())).collect();
     assert_eq!(said, [(1, "Two columns"), (2, "Justify")]);
     let mut accepted = ours.clone();
     editor(&mut accepted).decide(&Scope::All, Decision::Accept).expect("accepted");
-    let merged = merge(&ours, &ours, &accepted).document;
+    let merged = merge(&ours, &ours, &accepted, &Stamp::default()).document;
     assert_eq!((merged.layout.page.columns, merged.proposals.len()), (2, 0));
 }

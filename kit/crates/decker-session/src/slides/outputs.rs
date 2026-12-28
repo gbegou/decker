@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use decker_slides::{Presentation, SlidesPdf};
+use decker_slides::{Colors, Presentation, SlidesPdf, Style};
 use decker_typeset::slides::{Options, Typeset};
 use decker_typeset::{Engine, Files, Moment, PdfRequest};
 
@@ -35,6 +35,11 @@ impl PictureFormat {
             PictureFormat::Png => "png",
         }
     }
+}
+
+/// Whether an output is pages of paper, which are not one for each slide or click.
+fn on_paper(of: SlidesPdf) -> bool {
+    matches!(of, SlidesPdf::Notes | SlidesPdf::Sheets(_))
 }
 
 /// A PDF of a presentation, made.
@@ -74,7 +79,9 @@ impl OpenPresentation {
     /// The words a PDF would give to a formula of this presentation; `None` for one that Typst
     /// refuses.
     pub fn say_formula(&self, engine: &Engine, source: &str) -> Option<String> {
-        self.companions.say_formula(engine, &self.folder, &self.presentation.meta.language, source)
+        // The words are the same in any color.
+        let source = Colors::of(&Style::default(), None).in_formula(source);
+        self.companions.say_formula(engine, &self.folder, &self.presentation.meta.language, &source)
     }
 
     /// The presentation as a PDF: the talk, the handout, every slide as the editor has
@@ -95,11 +102,12 @@ impl OpenPresentation {
             pages: ranks.as_deref(),
             metadata: Some(&metadata),
             now: Moment::now(),
+            symbols: None,
         };
         let pdf = done.compiled.pdf_as(&asked).map_err(|error| error.to_string())?;
         let pages = ranks.as_ref().map_or(done.compiled.page_count(), Vec::len);
-        // The pages of notes print them already.
-        let shown = if of == SlidesPdf::Notes { Vec::new() } else { done.written.pages.clone() };
+        // The pages of notes print them already, and decker Talk shows no page of paper.
+        let shown = if on_paper(of) { Vec::new() } else { done.written.pages.clone() };
         let kept = |rank: &usize| ranks.as_ref().is_none_or(|ranks| ranks.contains(rank));
         let shown = shown.iter().enumerate().filter(|(rank, _)| kept(rank)).map(|(_, page)| page);
         let notes: Vec<Option<String>> = shown.map(|page| note(&self.presentation, page.slide)).collect();
@@ -127,7 +135,7 @@ impl OpenPresentation {
         let mut names = Vec::new();
         let mut rank = 0;
         for index in 0..done.compiled.page_count() {
-            let shown = done.written.pages.get(index).filter(|_| of != SlidesPdf::Notes);
+            let shown = done.written.pages.get(index).filter(|_| !on_paper(of));
             // The first page of a slide is the one that shows no click, or click 0.
             rank += usize::from(shown.is_none_or(|page| page.click.is_none_or(|click| click == 0)));
             let click = shown.and_then(|page| page.click).map_or_else(String::new, |click| format!("-{click}"));

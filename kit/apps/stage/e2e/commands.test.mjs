@@ -138,6 +138,7 @@ test("boxes distributed, rotated, flipped, sent back, locked and hidden are so i
   await run(page, "Arrange", "flipVertical");
   await settled(page, file, (all) => all.every((one, at) => Math.abs(one.rect[1] - (edge - up[at][1] - up[at][3])) < 0.1), "the boxes flipped");
   await page.keyboard.press("Control+z");
+  await settled(page, file, (all) => all.every((one, at) => Math.abs(one.rect[1] - up[at][1]) < 0.1), "the boxes flipped back");
 
   // The first box alone, from the back to the front and back again.
   const first = (all) => all.findIndex((one) => one.text.includes("#aa0000"));

@@ -7,6 +7,7 @@
 <script lang="ts">
   import type { SlideSource } from "../../slides/source";
   import { kindOf } from "../../slides/placeholders";
+  import { chosenElements } from "../../slides/selection";
   import { emptyPlaceholder } from "../../slides/typing";
   import type { ElementId } from "../../wire/ElementId";
   import { say } from "../../words/words";
@@ -20,24 +21,29 @@
   }
   let { source, editing, scale }: Props = $props();
 
+  const chosen = $derived(chosenElements(source.selection));
+
   /** The empty placeholders, with what each says. */
   const empty = $derived(
     source.frames.flatMap((frame) => {
       const element = source.element(frame.element);
-      if (element?.kind.type === "Outline" && source.hasSections === false) return [{ frame, says: say("placeholder.noSections") }];
-      if (element?.kind.type === "Credits" && source.hasCredits === false) return [{ frame, says: say("placeholder.noCredits") }];
+      // Its page is on its way: a chart takes seconds the first time.
+      if (element === null && chosen.includes(frame.element)) return [{ frame, says: say("canvas.drawing"), waits: true }];
+      if (element?.kind.type === "Outline" && source.hasSections === false) return [{ frame, says: say("placeholder.noSections"), waits: false }];
+      if (element?.kind.type === "Credits" && source.hasCredits === false) return [{ frame, says: say("placeholder.noCredits"), waits: false }];
       const placeholder = frame.element === editing ? null : emptyPlaceholder(element);
       if (placeholder === null) return [];
       const kind = kindOf(placeholder);
       const words = kind === "title" ? "placeholder.addTitle" : kind === "subtitle" ? "placeholder.addSubtitle" : "placeholder.addText";
-      return [{ frame, says: say(words) }];
+      return [{ frame, says: say(words), waits: false }];
     }),
   );
 </script>
 
-{#each empty as { frame, says } (frame.element)}
+{#each empty as { frame, says, waits } (frame.element)}
   <div
     class="empty"
+    class:waits
     data-empty-placeholder={frame.element}
     style:left="{frame.rect.x * scale}px"
     style:top="{frame.rect.y * scale}px"
@@ -64,5 +70,16 @@
     color: var(--paper-ink-soft);
     pointer-events: none;
     user-select: none;
+  }
+  /* Most pages come at once: the word is only for those that take a while. It covers what the page of before
+     has there. */
+  .waits {
+    background: var(--paper);
+    animation: come 0.1s 0.3s backwards;
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+    }
   }
 </style>

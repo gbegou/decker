@@ -74,10 +74,22 @@ export function revealParts(element: Element): number {
   return 0;
 }
 
+/** The click each part of an element comes at (`Element::reveal_clicks`); none when it comes whole. */
+export function revealClicks(element: Element): number[] {
+  const { kind, attrs: { reveal } } = element;
+  const text = reveal?.by.type === "Paragraphs" && (kind.type === "Text" || kind.type === "Shape") ? kind.value.body.paragraphs : [];
+  const clicks: number[] = [];
+  for (let part = 0; reveal && part < revealParts(element); part += 1) {
+    const before = clicks.at(-1);
+    const own = text[part]?.click;
+    clicks.push(own != null ? Math.max(own, before ?? 0) : before === undefined ? reveal.from : before + 1);
+  }
+  return clicks;
+}
+
 /** The click the last build of an element happens at, those of the elements of a group with them. */
 export function lastClickOf(element: Element): number {
-  const parts = revealParts(element);
-  const revealed = parts > 0 && element.attrs.reveal ? element.attrs.reveal.from + parts - 1 : 0;
+  const revealed = revealClicks(element).at(-1) ?? 0;
   const own = Math.max(0, revealed, ...element.attrs.steps.map((step) => step.at));
   if (element.kind.type !== "Group") return own;
   return Math.max(own, ...element.kind.value.elements.map(lastClickOf));
@@ -115,8 +127,7 @@ function insideLength(element: Element, click: number): number {
 
 /** Whether a part of an element comes at a click. */
 function partComes(element: Element, click: number): boolean {
-  const reveal = element.attrs.reveal;
-  return reveal !== null && reveal !== undefined && click >= reveal.from && click < reveal.from + revealParts(element);
+  return revealClicks(element).includes(click);
 }
 
 /**

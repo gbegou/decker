@@ -44,8 +44,10 @@
   <p>{say("layers.hint")}</p>
   {#each fronts as element (element.id)}
     {@const name = labelOf(element)}
+    <!-- As much of it as the panel is wide, and more in the tooltip. -->
+    {@const long = labelOf(element, 100)}
     <div class="row" class:chosen={chosen.includes(element.id)} class:hidden={element.attrs.hidden} data-layer={element.id}>
-      <button type="button" class="name" onclick={() => choose(element)}>{name}</button>
+      <button type="button" class="name" data-tip={long} onclick={() => choose(element)}>{long}</button>
       <button type="button" class="quiet icon" data-tip={say("layers.forward", { name })} aria-label={say("layers.forward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Forward" })}><Icon name="up" size={14} /></button>
       <button type="button" class="quiet icon" data-tip={say("layers.backward", { name })} aria-label={say("layers.backward", { name })} onclick={() => runOn(element, { type: "Reorder", value: "Backward" })}><Icon name="down" size={14} /></button>
       <label class:on={element.attrs.locked} data-tip={say("layers.locked", { name })}>
@@ -129,13 +131,20 @@
     opacity: 0;
     cursor: pointer;
   }
+  /* Until the row is pointed at or chosen, the name has their room; the keyboard finds them all the same. */
   .row > button.icon {
-    width: 22px;
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
     opacity: 0;
   }
   .row:hover > button.icon,
   .row:focus-within > button.icon,
   .row.chosen > button.icon {
+    width: 24px;
+    margin-left: 2px;
     opacity: 1;
   }
 </style>

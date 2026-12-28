@@ -10,6 +10,7 @@
   import { figureOf } from "$ui/document/figures";
 import { loadFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane, WayBack } from "$ui/commands/panes";
+  import { propertiesOf } from "$ui/document/properties";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentFinder } from "$ui/document/finder";
@@ -62,6 +63,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
   import Told from "$ui/parts/Told.svelte";
+  import { told } from "$ui/parts/merged";
   import Drawing from "./Drawing.svelte";
   import { Drawings } from "./drawings.svelte";
   import { chapterMenus, documentMenus, PROJECT_MENUS } from "./menus";
@@ -216,14 +218,12 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     insertIndexEntry: () => void insertIndexEntry(),
     entered: (pane) => void tick().then(() => enterPane(pane)),
     movePane: (forward) => movePane(forward, () => pages?.focus()),
-    propertiesKey: new WayBack("inspector"),
+    propertiesKey: new WayBack("inspector", () => pages?.focus()),
     toggleProperties: () => {
-      if (view.propertiesKey.wentThere()) return;
-      if (window.document.activeElement?.closest("[data-pane=inspector]")) pages?.focus();
-      else {
-        view.inspector = true;
-        void tick().then(() => enterPane("inspector"));
-      }
+      if (view.propertiesKey.isSettled()) return;
+      view.inspector = true;
+      // In ordinary text there is nothing to set: the keyboard stays where one types.
+      if (propertiesOf(document.shown)) void tick().then(() => enterPane("inspector"));
     },
     gotoMisspelt: (forward) => {
       const menu = { closeMenu: () => (pageMenu = null), reveal: () => pages?.reveal(), menuAtCaret: () => pages?.menuAtCaret() };
@@ -374,7 +374,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   });
 
   /** What was just merged from a Word file, until the person has seen it. */
-  let merged = $state<{ from: string; conflicts: number; problems: string[] } | null>(null);
+  let merged = $state<{ from: string; told: string[]; problems: string[] } | null>(null);
 
   /** Shows the whole document, from a chapter that is open alone: its window, or this one. */
   async function openMain(): Promise<void> {
@@ -396,7 +396,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     if (!path) return;
     await work.attempt(async () => {
       const done = await document.mergeWord(path);
-      merged = { from: done.from, conflicts: done.conflicts, problems: done.problems.map((problem) => problem.message) };
+      merged = { from: done.from, told: told(done), problems: done.problems.map((problem) => problem.message) };
       // Their changes are there to accept or reject: the panel that lists them opens.
       view.review = true;
     });
@@ -418,7 +418,8 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     void document.review().then((found) => {
       review = found;
       view.tracking = found?.tracking ?? false;
-      const layouts = found?.layouts.length ?? 0;
+      // What nothing on the pages says: a layout proposed, and a choice between two versions of something outside the text.
+      const layouts = (found?.layouts.length ?? 0) + (found?.differences.length ?? 0);
       view.changes = (found?.changes.length ?? 0) + layouts;
       // A layout that is proposed shows nowhere on the pages: the panel opens by itself.
       if (layouts > proposed) view.review = true;
@@ -495,7 +496,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   <input bind:this={bibFileField} type="file" accept=".bib,.json" hidden data-bib-file onchange={() => void bibFileChosen()} />
   {#if merged}
     <Told
-      text={[say("merge.done", { name: merged.from }), merged.conflicts > 0 ? say("sharing.conflicts", { count: merged.conflicts }) : ""].join(" ").trim()}
+      text={[say("merge.done", { name: merged.from }), ...merged.told].join(" ")}
       problems={merged.problems}
       label={say("merge.problems")}
       onclose={() => (merged = null)}

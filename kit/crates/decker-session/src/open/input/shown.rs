@@ -1,9 +1,9 @@
 //! What a window draws of the selection, and what it says of the place it is at.
 
 use decker_doc::edit::Shape;
-use decker_doc::{BlockId, BlockKind, Heading, Part};
+use decker_doc::{Block, BlockId, BlockKind, Heading, Part, Position};
 use decker_text::{CharStyle, InlineKind, Text};
-use decker_typeset::{Caret, Spot};
+use decker_typeset::{Caret, CellPlace, Geometry, Spot};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -38,6 +38,12 @@ pub struct Shown {
     /// Whether the caret is in a caption that has no words yet. Nothing on the page tells
     /// where it is: a window writes there that a caption is typed.
     pub empty_caption: bool,
+    /// Where a caption can be typed, when the selection is in a table or a figure that has none: a
+    /// window shows the place, and a click there puts the caret in it.
+    pub caption_place: Option<CaptionPlace>,
+    /// The cells of the table the selection is in, and those of the tables with nothing in them: a
+    /// window shows their edges, which the page does not.
+    pub cells: Vec<CellPlace>,
     /// The part of the title block that was just clicked: the window goes to its field. The
     /// selection stays where it was.
     pub title_part: Option<TitlePart>,
@@ -47,6 +53,15 @@ pub struct Shown {
     /// The file of the chapter the caret is in, when it has one of its own: a window can then
     /// open that chapter alone.
     pub chapter_file: Option<String>,
+}
+
+/// Where a caption can be typed.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct CaptionPlace {
+    /// The table or the figure.
+    pub block: BlockId,
+    /// Where the caret would stand.
+    pub caret: Caret,
 }
 
 impl OpenDocument {
@@ -84,6 +99,8 @@ impl OpenDocument {
         let empty_caption = self.selection.focus().is_some_and(|focus| {
             focus.part == Part::Caption && self.document.text(focus.block, &focus.part).is_none_or(Text::is_empty)
         });
+        let caption_place = self.caption_place(geometry).filter(|_| !empty_caption);
+        let cells = self.cells(geometry);
         let (selection, title_part) = (self.selection.clone(), self.title_part);
         let (heading, chapter_file) = (self.section_heading(), self.chapter_file_here());
         Shown {
@@ -96,10 +113,32 @@ impl OpenDocument {
             selected,
             section,
             empty_caption,
+            caption_place,
+            cells,
             title_part,
             heading,
             chapter_file,
         }
+    }
+
+    /// Where the caption of the block of the selection would be typed (see [`Shown::caption_place`]).
+    fn caption_place(&self, geometry: &Geometry) -> Option<CaptionPlace> {
+        let block = self.block_here()?;
+        let is_empty = self.document.text(block, &Part::Caption).is_some_and(Text::is_empty);
+        let at = Position { block, part: Part::Caption, offset: 0 };
+        let caret = is_empty.then(|| geometry.caret(&at)).flatten()?;
+        Some(CaptionPlace { block, caret })
+    }
+
+    /// Where the cells to show are (see [`Shown::cells`]).
+    fn cells(&self, geometry: &Geometry) -> Vec<CellPlace> {
+        let here = self.block_here();
+        let shows = |block: &&Block| match &block.kind {
+            BlockKind::Table(table) => Some(block.id) == here || table.rows.iter().flatten().all(Text::is_empty),
+            _ => false,
+        };
+        let tables = self.document.blocks().iter().filter(shows);
+        tables.flat_map(|table| geometry.cells(&self.document, table.id)).collect()
     }
 
     /// The counts of the selected text (see [`Shown::selected`]).

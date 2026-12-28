@@ -86,11 +86,13 @@ impl Writer<'_> {
     ) -> (String, Vec<u32>) {
         let mut out = String::new();
         let mut ids = Vec::new();
+        self.held.extend(super::connectors::held(elements, space));
         for element in elements {
             let placed = Placed { element, id: part.next_id(), rect: element.attrs.rect.outside(&space) };
             ids.push(placed.id);
             out.push_str(&self.shape(part, &placed, layout));
         }
+        super::connectors::attach(&mut out, elements, &ids, space);
         (out, ids)
     }
 
@@ -102,7 +104,9 @@ impl Writer<'_> {
         if let Some(language) = &placed.element.attrs.language {
             self.element_language = Some(language.clone());
         }
+        self.scale = self.scales.get(&placed.element.id).copied();
         let shape = self.shape_of(part, placed, layout);
+        self.scale = None;
         self.element_language = outer;
         shape
     }
@@ -111,12 +115,16 @@ impl Writer<'_> {
     fn shape_of(&mut self, part: &mut Part, placed: &Placed<'_>, layout: Option<&Layout>) -> String {
         match &placed.element.kind {
             ElementKind::Text(text_box) => {
-                self.twice(part, |writer, part| writer.text_box(part, placed, text_box, layout))
+                self.twice(part, Some(placed), |writer, part| writer.text_box(part, placed, text_box, layout))
             }
-            ElementKind::Shape(shape) => self.twice(part, |writer, part| writer.drawn(part, placed, shape)),
+            ElementKind::Shape(shape) => {
+                self.twice(part, Some(placed), |writer, part| writer.drawn(part, placed, shape))
+            }
             ElementKind::Picture(picture) => self.picture(part, placed, picture),
             ElementKind::Video(video) => self.video(part, placed, video),
-            ElementKind::Table(table) => self.twice(part, |writer, part| writer.table(part, placed, table)),
+            ElementKind::Table(table) => {
+                self.twice(part, Some(placed), |writer, part| writer.table(part, placed, table))
+            }
             ElementKind::Formula(formula) => self.formula(part, placed, formula),
             ElementKind::Typst(typst) => self.typst(part, placed, typst),
             ElementKind::Outline(outline) => self.outline(part, placed, outline),
@@ -128,11 +136,17 @@ impl Writer<'_> {
     }
 
     /// A shape written by `write`, twice when its text holds Office math: the second time
-    /// with the formulas as their sources, for the programs that do not read Office math.
+    /// as a picture (`placed`, on a slide), as PowerPoint does it, or with the formulas as their sources, for the
+    /// programs that do not read Office math.
     ///
     /// `write` is a closure: a function written in place, which can use the variables
     /// around it (`placed`, `text_box`…). `impl Fn(…)` takes any such closure.
-    pub(super) fn twice(&mut self, part: &mut Part, write: impl Fn(&mut Writer<'_>, &mut Part) -> String) -> String {
+    pub(super) fn twice(
+        &mut self,
+        part: &mut Part,
+        placed: Option<&Placed<'_>>,
+        write: impl Fn(&mut Writer<'_>, &mut Part) -> String,
+    ) -> String {
         self.wrote_math = false;
         let shape = write(self, part);
         if !self.wrote_math {
@@ -140,9 +154,12 @@ impl Writer<'_> {
         }
         // The stand-in says again what the shape said: its problems are not reported twice.
         let said = self.diagnostics.len();
-        self.math_as_text = true;
-        let stand_in = write(self, part);
-        self.math_as_text = false;
+        let stand_in = placed.and_then(|placed| self.formula_picture(part, placed)).unwrap_or_else(|| {
+            self.math_as_text = true;
+            let stand_in = write(self, part);
+            self.math_as_text = false;
+            stand_in
+        });
         self.wrote_math = false;
         self.diagnostics.truncate(said);
         format!(
@@ -217,6 +234,15 @@ impl Writer<'_> {
 
     /// A drawn shape: a rectangle, an ellipse, a line, an arrow or a path, with its text.
     fn drawn(&mut self, part: &mut Part, placed: &Placed<'_>, shape: &Shape) -> String {
+        if let Some((geometry, orientation)) = super::connectors::geometry_of(shape) {
+            return format!(
+                "<p:cxnSp><p:nvCxnSpPr>{}{}<p:nvPr/></p:nvCxnSpPr><p:spPr>{}{geometry}{}</p:spPr></p:cxnSp>",
+                placed.identity(""),
+                super::connectors::ends_of(placed.id),
+                placed.frame("a:xfrm", orientation),
+                outline(shape.stroke, line_heads(shape))
+            );
+        }
         let lines = matches!(shape.kind, ShapeKind::Line | ShapeKind::Arrow);
         let orientation = Orientation { flip_vertical: lines && shape.flip, ..Orientation::default() };
         let shape_geometry = match shape.kind {
@@ -225,20 +251,7 @@ impl Writer<'_> {
             ShapeKind::Line | ShapeKind::Arrow => geometry("line"),
             ShapeKind::Path => path(&shape.path, shape.closed, shape.area),
         };
-        // An arrow is a line with a head at its end, or at its start when reversed.
-        let heads = match (shape.kind, shape.reverse) {
-            (ShapeKind::Arrow, false) if shape.heads != Arrowheads::Both => Arrowheads::End,
-            (ShapeKind::Arrow, true) if shape.heads != Arrowheads::Both => Arrowheads::Start,
-            (ShapeKind::Arrow, _) => Arrowheads::Both,
-            (ShapeKind::Path, _) if !shape.closed => shape.heads,
-            _ => Arrowheads::None,
-        };
-        let ends = match heads {
-            Arrowheads::None => "",
-            Arrowheads::End => "<a:tailEnd type=\"triangle\"/>",
-            Arrowheads::Start => "<a:headEnd type=\"triangle\"/>",
-            Arrowheads::Both => "<a:headEnd type=\"triangle\"/><a:tailEnd type=\"triangle\"/>",
-        };
+        let ends = line_heads(shape);
         // A line and an open path have no inside.
         let inside = if lines || (shape.kind == ShapeKind::Path && !shape.closed) { None } else { shape.fill };
         // The text of a shape is centered both ways unless it says otherwise.
@@ -263,7 +276,8 @@ impl Writer<'_> {
             RunDefaults { size: formula.size, font: Some(String::from(MATH_FONT)), ..RunDefaults::default() };
         let style = CharStyle { italic: true, color: formula.color, ..CharStyle::default() };
         let properties = self.properties(part, &style, &defaults);
-        let omml = match crate::docx::formula::omml(&self.symbols_here(), &formula.source) {
+        let colored = self.colors_here(part).in_formula(&formula.source).into_owned();
+        let omml = match crate::docx::formula::omml(&self.symbols_here(), &colored) {
             Ok(omml) => omml,
             Err(why) => {
                 let place = part.place.clone();
@@ -278,7 +292,7 @@ impl Writer<'_> {
         let paragraph = format!(
             "<a:p>{}<a14:m><m:oMathPara><m:oMathParaPr><m:jc m:val=\"centerGroup\"/></m:oMathParaPr>\
              <m:oMath>{}</m:oMath></m:oMathPara></a14:m><a:endParaRPr/></a:p>",
-            paragraph_properties(Some(decker_doc::Align::Center), None, None, (0.0, 0.0)),
+            paragraph_properties(Some(decker_doc::Align::Center), None, None, (0.0, 0.0), ""),
             with_run_properties(&omml, &properties)
         );
         let shape = format!(
@@ -288,7 +302,7 @@ impl Writer<'_> {
             placed.frame("a:xfrm", Orientation::default()),
             geometry("rect")
         );
-        let stand_in = self.source_box(part, placed, formula);
+        let stand_in = self.formula_picture(part, placed).unwrap_or_else(|| self.source_box(part, placed, formula));
         format!(
             "<mc:AlternateContent><mc:Choice Requires=\"a14\">{shape}</mc:Choice>\
              <mc:Fallback>{stand_in}</mc:Fallback></mc:AlternateContent>"
@@ -300,7 +314,7 @@ impl Writer<'_> {
         let text = Text::styled(&formula.source, CharStyle { code: true, ..CharStyle::default() });
         let paragraph =
             Paragraph { text, align: Some(decker_doc::Align::Center), size: formula.size, ..Paragraph::default() };
-        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
+        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), ..TextBody::default() };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/></p:spPr>{text}</p:sp>",
@@ -322,7 +336,7 @@ impl Writer<'_> {
         let grey = Paint::Fixed(Color { red: 0x80, green: 0x80, blue: 0x80 });
         let words = Text::styled(words, CharStyle { italic: true, color: Some(grey), ..CharStyle::default() });
         let paragraph = Paragraph { text: words, align: Some(decker_doc::Align::Center), ..Paragraph::default() };
-        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
+        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), ..TextBody::default() };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>\
@@ -409,15 +423,33 @@ impl Writer<'_> {
             font: Some(String::from(CODE_FONT)),
             ..Paragraph::default()
         };
-        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), shrink: false };
+        let body = TextBody { paragraphs: vec![paragraph], align: Some(VerticalAlign::Middle), ..TextBody::default() };
         let text = self.body(part, "p:txBody", &body);
         format!(
             "<p:sp><p:nvSpPr>{}<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{}{}<a:noFill/>{}</p:spPr>{text}</p:sp>",
             placed.identity(""),
             placed.frame("a:xfrm", Orientation::default()),
             geometry("rect"),
-            outline(Some(decker_slides::Stroke { color: grey, width: 1.0 }), "")
+            outline(Some(decker_slides::Stroke::new(grey, 1.0)), "")
         )
+    }
+}
+
+/// The heads of an arrow or of an open path (`a:headEnd`, `a:tailEnd`).
+fn line_heads(shape: &Shape) -> &'static str {
+    // An arrow is a line with a head at its end, or at its start when reversed.
+    let heads = match (shape.kind, shape.reverse) {
+        (ShapeKind::Arrow, false) if shape.heads != Arrowheads::Both => Arrowheads::End,
+        (ShapeKind::Arrow, true) if shape.heads != Arrowheads::Both => Arrowheads::Start,
+        (ShapeKind::Arrow, _) => Arrowheads::Both,
+        (ShapeKind::Path, _) if !shape.closed => shape.heads,
+        _ => Arrowheads::None,
+    };
+    match heads {
+        Arrowheads::None => "",
+        Arrowheads::End => "<a:tailEnd type=\"triangle\"/>",
+        Arrowheads::Start => "<a:headEnd type=\"triangle\"/>",
+        Arrowheads::Both => "<a:headEnd type=\"triangle\"/><a:tailEnd type=\"triangle\"/>",
     }
 }
 

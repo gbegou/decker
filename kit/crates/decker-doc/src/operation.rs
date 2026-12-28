@@ -11,6 +11,7 @@ use decker_text::{Text, TextError};
 
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
 use crate::comment::{Comment, CommentId};
+use crate::difference::Difference;
 use crate::document::Document;
 use crate::layout_proposal::LayoutProposal;
 use crate::meta::Metadata;
@@ -83,6 +84,11 @@ pub enum Operation {
     SetProposals {
         /// The new list.
         proposals: Vec<LayoutProposal>,
+    },
+    /// Replaces what a co-author changed otherwise than we did, and waits for a choice.
+    SetDifferences {
+        /// The new list.
+        differences: Vec<Difference>,
     },
     /// Adds a comment, or replaces the one with the same id (a reply added, resolved).
     PutComment {
@@ -193,6 +199,9 @@ impl Document {
             }
             Operation::SetProposals { proposals } => {
                 Ok(Operation::SetProposals { proposals: std::mem::replace(&mut self.proposals, proposals) })
+            }
+            Operation::SetDifferences { differences } => {
+                Ok(Operation::SetDifferences { differences: std::mem::replace(&mut self.differences, differences) })
             }
             Operation::PutComment { comment } => Ok(self.put_comment(comment)),
             Operation::RemoveComment { id } => {

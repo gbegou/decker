@@ -49,7 +49,9 @@
 //!   and their levels, alignment; pictures with their crop, mask and flipping; shapes,
 //!   lines, arrows and paths; tables with merged cells, fills and rules; groups; rotations.
 //! - Formulas as Office math (the Word export's [`crate::math::omml`]), in the text and
-//!   as elements of their own; speaker notes; the slide number as PowerPoint's field
+//!   as elements of their own, each text with a picture of it for the programs that do not read Office math
+//!   (`mc:AlternateContent`, in `typst.rs`); lines and arrows that touch a shape as connectors attached to it
+//!   (`connectors.rs`); speaker notes; the slide number as PowerPoint's field
 //!   (`{{slide}}` in a text); transitions; builds as PowerPoint's animations (fades in
 //!   and out, motion, growing, rotating, colors).
 //!
@@ -65,6 +67,7 @@
 //! | `markup.rs` | small pieces of XML, PowerPoint's units, relationships |
 //! | `package.rs` | the parts around the slides: presentation, types, properties |
 //! | `master.rs` | the slide master, the layouts and the theme part |
+//! | `shrunk.rs` | how much smaller the texts are that shrink to fit their box |
 //! | `slides.rs` | slides, their backgrounds and their notes |
 //! | `elements.rs` | elements: text boxes, shapes, formulas, groups and the rest |
 //! | `text.rs` | text bodies: paragraphs, runs, fields, formulas in the text |
@@ -75,12 +78,14 @@
 //! | `films.rs` | videos |
 //! | `charts.rs` | Typst elements that are charts, as PowerPoint's own |
 //! | `typst.rs` | the other Typst elements, as pictures |
+//! | `connectors.rs` | lines and arrows, attached to what they touch |
 //! | `tables.rs` | tables |
 //! | `builds.rs` | builds as animations, and transitions |
 
 mod builds;
 mod charts;
 mod cited;
+mod connectors;
 mod credits;
 mod elements;
 mod films;
@@ -90,6 +95,7 @@ pub(crate) mod markup;
 mod master;
 mod package;
 mod pictures;
+mod shrunk;
 mod slides;
 mod tables;
 mod text;
@@ -105,12 +111,12 @@ mod tests_elements;
 #[cfg(test)]
 mod tests_layouts;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::notations::NotationSet;
-use decker_slides::{Colors, Layout, PlaceholderStyle, Presentation, SlideAttrs};
+use decker_slides::{Colors, ElementId, Layout, PlaceholderStyle, Presentation, SlideAttrs};
 use decker_text::Color;
 
 use crate::anonymous::Cleaner;
@@ -169,9 +175,21 @@ struct Writer<'a> {
     /// The last number given to a field (the slide number), whose id PowerPoint wants
     /// unique.
     fields: usize,
+    /// Whether PowerPoint counts the slides as decker does (see `variables.rs`).
+    counted_alike: bool,
     /// The text being written is the stand-in of a shape for programs that do not read
     /// Office math: its formulas are written as their source.
     math_as_text: bool,
+    /// Where the formula being written stands, when it is one displayed alone in its paragraph (`m:jc`).
+    alone: Option<&'static str>,
+    /// How much smaller the texts that do not fit in their box are.
+    scales: BTreeMap<ElementId, f64>,
+    /// That of the element being written.
+    scale: Option<f64>,
+    /// The elements whose sides hold connectors.
+    held: Vec<ElementId>,
+    /// Whether the words of the text being written say that they are not bold, against their placeholder.
+    not_bold: bool,
     /// The text written last held a formula as Office math, so that its shape needs a
     /// stand-in (see `elements.rs`).
     wrote_math: bool,
@@ -285,11 +303,18 @@ pub fn write(
         cleaner: Cleaner::new(&presentation.meta),
         expanded: BTreeSet::new(),
         fields: 0,
+        counted_alike: variables::counted_alike(presentation),
         math_as_text: false,
+        alone: None,
+        scales: BTreeMap::new(),
+        scale: None,
+        held: Vec::new(),
+        not_bold: false,
         wrote_math: false,
         said: BTreeSet::new(),
         diagnostics,
     };
+    writer.scales = writer.scales_of_texts();
     let parts = writer.parts();
     let mut diagnostics = writer.diagnostics;
     diagnostics.extend(writer.cleaner.finish());

@@ -9,7 +9,7 @@
 //! A block with several texts (a figure has a caption, a table its cells) names them with
 //! [`Part`]. To add a kind, follow "Add a kind of block" in `docs/dev/recipes.md`.
 
-use decker_text::{Revision, Text};
+use decker_text::{Change, Revision, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -38,6 +38,13 @@ pub struct Block {
     pub attrs: BlockAttrs,
     /// What the block is, with what belongs to that kind.
     pub kind: BlockKind,
+}
+
+impl Block {
+    /// Whether a tracked change removes the whole block: it is shown struck until somebody decides.
+    pub fn is_struck(&self) -> bool {
+        self.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted)
+    }
 }
 
 /// What any block may have, whatever its kind.
@@ -192,8 +199,13 @@ pub struct Code {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Theorem {
     /// What it is: `theorem`, `lemma`, `proposition`, `corollary`, `definition`, `remark`,
-    /// `example`, `proof`, or a kind the layout defines.
+    /// `example`, `proof`, or a kind of the author's own, which the file writes
+    /// `::: {.theorem kind="postulate"}`.
     pub kind: String,
+    /// The file has the kind as a class alone, `::: {.toc}`. When it is none of [`Theorem::KINDS`],
+    /// it is taken for a slip: the text is printed plainly, and Problems says so.
+    #[serde(default)]
+    pub undeclared: bool,
     /// Its name, printed in brackets after its number ("Stokes"); empty for none.
     pub name: String,
     /// Its first paragraph.
@@ -201,6 +213,42 @@ pub struct Theorem {
 }
 
 impl Theorem {
+    /// The kinds people know, which the file names with a class: `::: {.lemma}`.
+    pub const KINDS: [&'static str; 19] = [
+        "theorem",
+        "lemma",
+        "proposition",
+        "corollary",
+        "definition",
+        "remark",
+        "example",
+        "proof",
+        "conjecture",
+        "assumption",
+        "hypothesis",
+        "claim",
+        "exercise",
+        "problem",
+        "solution",
+        "notation",
+        "axiom",
+        "case",
+        "property",
+    ];
+
+    /// Whether it is printed as plain text, being of a kind nobody declared.
+    ///
+    /// ```
+    /// use decker_doc::Theorem;
+    ///
+    /// let read = |kind: &str| Theorem { kind: kind.into(), undeclared: true, ..Theorem::default() };
+    /// assert!(read("toc").is_plain());
+    /// assert!(!read("lemma").is_plain());
+    /// ```
+    pub fn is_plain(&self) -> bool {
+        self.undeclared && !Theorem::KINDS.contains(&self.kind.as_str())
+    }
+
     /// Whether it takes a number, so that it can be referred to: a proof, a remark and an
     /// example do not.
     ///
@@ -211,14 +259,14 @@ impl Theorem {
     /// assert!(!Theorem { kind: "remark".into(), ..Theorem::default() }.is_numbered());
     /// ```
     pub fn is_numbered(&self) -> bool {
-        !matches!(self.kind.as_str(), "proof" | "remark" | "example")
+        !self.is_plain() && !matches!(self.kind.as_str(), "proof" | "remark" | "example")
     }
 }
 
 impl Default for Theorem {
     /// An empty theorem.
     fn default() -> Theorem {
-        Theorem { kind: String::from("theorem"), name: String::new(), text: Text::new() }
+        Theorem { kind: String::from("theorem"), undeclared: false, name: String::new(), text: Text::new() }
     }
 }
 

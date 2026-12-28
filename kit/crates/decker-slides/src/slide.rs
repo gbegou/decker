@@ -92,7 +92,7 @@ impl Slide {
         for element in texts {
             let mut at = 0;
             while let Some(text) = element.kind.text(&Part::Paragraph(at)) {
-                let line = text.to_plain();
+                let line = text.to_words();
                 if !line.trim().is_empty() {
                     return line.trim().to_string();
                 }

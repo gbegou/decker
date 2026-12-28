@@ -123,7 +123,7 @@ impl Writer<'_> {
         }
         let bytes = self.read_beside(source)?;
         let bytes = self.cleaner.file(source, bytes);
-        let name = format!("media{}.{extension}", self.media.len() + 1);
+        let name = format!("media{}.{extension}", self.next_media());
         self.media.push(Media { source: source.to_string(), name: name.clone(), bytes, svg: None });
         Ok(name)
     }
@@ -133,7 +133,7 @@ impl Writer<'_> {
         if let Some(media) = self.media.iter().find(|media| media.source == GRAY_NAME) {
             return media.name.clone();
         }
-        let name = format!("image{}.png", self.media.len() + 1);
+        let name = format!("image{}.png", self.next_media());
         self.media.push(Media { source: GRAY_NAME.to_string(), name: name.clone(), bytes: GRAY.to_vec(), svg: None });
         name
     }

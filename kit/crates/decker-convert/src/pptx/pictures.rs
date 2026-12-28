@@ -130,7 +130,7 @@ impl Writer<'_> {
         if natural.0 <= 0.0 || natural.1 <= 0.0 {
             return Err(String::from("the file is empty"));
         }
-        let name = format!("image{}.{kind}", self.media.len() + 1);
+        let name = format!("image{}.{kind}", self.next_media());
         let media = Media { source: source.to_string(), name: name.clone(), bytes, svg };
         let svg = media.svg_name();
         self.media.push(media);

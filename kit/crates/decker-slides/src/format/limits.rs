@@ -12,7 +12,7 @@ use crate::drawing::DRAWING_MIN_SIDE;
 
 /// What a side of the slides may be, in points: from the least side of a drawing, which is a slide
 /// too, to the largest page a PDF may have.
-const SIDE: (f64, f64) = (DRAWING_MIN_SIDE, 14_400.0);
+pub(crate) const SIDE: (f64, f64) = (DRAWING_MIN_SIDE, 14_400.0);
 /// The size of letters, in points.
 const LETTERS: (f64, f64) = (0.1, 4_000.0);
 /// How far a thing may be from the corner of the slide, and how big: in points, or in fractions of
@@ -20,6 +20,10 @@ const LETTERS: (f64, f64) = (0.1, 4_000.0);
 const FAR: f64 = 1e6;
 /// The width of a line, in points.
 const LINE: (f64, f64) = (0.0, 1_000.0);
+/// The space above or under a paragraph, in points.
+const SPACE: (f64, f64) = (0.0, 1_000.0);
+/// How far lines are from one another, 1 for the usual distance.
+const LINES: (f64, f64) = (0.1, 10.0);
 /// A time, in seconds.
 const TIME: (f64, f64) = (0.0, 3_600.0);
 /// The last click a slide may have: each is a page of the talk.
@@ -98,7 +102,8 @@ impl Limits {
         let Some([x, y, width, height]) = *rect else { return };
         if [x, y, width, height].iter().any(|side| !(-FAR..=FAR).contains(side)) {
             let [x, y, width, height] = [x, y, width, height].map(short);
-            let fault = format!("The {what} is [{x}, {y}, {width}, {height}]: these are not places on a slide.");
+            let fault =
+                format!("The {what} is [{x}, {y}, {width}, {height}]: its numbers are far too large for a slide.");
             self.say(fault, "It is left out.".into());
             *rect = None;
         } else if width < 0.0 || height < 0.0 {
@@ -125,6 +130,9 @@ impl Limits {
     pub(super) fn placeholder(&mut self, record: &mut PlaceholderRecord) {
         self.rect(&mut record.rect, "rectangle of a placeholder");
         self.optional(&mut record.size, LETTERS, "text size of a placeholder");
+        self.optional(&mut record.space_before, SPACE, "space before the paragraphs of a placeholder");
+        self.optional(&mut record.space_after, SPACE, "space after the paragraphs of a placeholder");
+        self.optional(&mut record.line_spacing, LINES, "line spacing of a placeholder");
         for LevelRecord { size, .. } in &mut record.levels {
             self.optional(size, LETTERS, "text size of a list level");
         }
@@ -191,6 +199,12 @@ impl Limits {
         }
         for paragraph in &mut record.paragraphs {
             self.optional(&mut paragraph.size, LETTERS, "text size of a paragraph");
+            self.optional(&mut paragraph.space_before, SPACE, "space before a paragraph");
+            self.optional(&mut paragraph.space_after, SPACE, "space after a paragraph");
+            self.optional(&mut paragraph.line_spacing, LINES, "line spacing of a paragraph");
+            if let Some(click) = &mut paragraph.click {
+                self.click(click, "click of a paragraph");
+            }
         }
         self.path(&mut record.path);
         record.steps.iter_mut().for_each(|step| self.step(step));

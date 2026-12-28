@@ -13,7 +13,10 @@ You'll find every export in the File menu.
 | **Typst project** | a folder that Typst can typeset without decker, with the same pages | Typst's web app, co-authors who use Typst |
 
 After each export, a line under the toolbar tells you where the file is and lists anything decker couldn't carry over
-exactly.
+exactly. Click **Open** to see the result, or **Show in folder** to attach it to an email.
+
+In a Word file, a table's columns are as wide as what's in them, as in your PDF. If you
+[set a width](figures.md#a-table) yourself, Word keeps it.
 
 If your thesis has its [chapters in files](chapters.md), the LaTeX and Typst exports have a `chapters/` folder with one
 file per chapter too. If you export to LaTeX from a single chapter's window, only that chapter is typeset; delete the

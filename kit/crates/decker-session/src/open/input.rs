@@ -481,7 +481,7 @@ mod shown;
 
 pub use clipboard::Copied;
 pub use mouse::TitlePart;
-pub use shown::Shown;
+pub use shown::{CaptionPlace, Shown};
 
 /// A paragraph to add after a block.
 fn paragraph_after(block: BlockId) -> Command {

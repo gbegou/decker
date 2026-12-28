@@ -16,7 +16,9 @@ use decker_slides::{ElementId, ElementKind, Presentation};
 use super::{write, Options, Pages, Written};
 use crate::engine::{CompileError, Compiled, Engine};
 use crate::files::Files;
+use crate::said::said_in;
 use crate::typeset::formula_at;
+use crate::write::WrongFormula;
 
 /// How many times a presentation is written again with what Typst refused set aside.
 /// Each round sets aside at least one more element (or the notations, or the preamble).
@@ -32,6 +34,8 @@ pub struct Typeset {
     /// The elements Typst could not typeset, with what it said. Each is shown on its
     /// pages as a box that says so.
     pub failed: BTreeMap<ElementId, String>,
+    /// How far apart the lines of its fonts are ([`Options::leadings`]).
+    pub leadings: crate::Leadings,
     /// What Typst said of the notations, when it could not read their module: the
     /// presentation is then typeset without them.
     pub notations_problem: Option<String>,
@@ -100,17 +104,27 @@ pub fn typeset_after(
 ) -> Result<Typeset, CompileError> {
     // A copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
+    if options.leadings.is_empty() {
+        options.leadings = crate::leadings::leadings(engine, files, presentation, &options.fonts);
+    }
     let (mut notations_problem, mut preamble_problem) = (None, None);
     let mut file_problems = Vec::new();
     let mut round = 0;
     loop {
         let written = write(presentation, &options);
         let modules = crate::write::modules(&options.texts);
-        let from = before.map(|before| &before.compiled);
-        let errors = match engine.compile_after(&written.source, files, &modules, from) {
+        let errors = match engine.compile_after(&written.source, files, &modules, before.map(|it| &it.compiled)) {
             Ok(compiled) => {
-                let failed = options.failed;
-                return Ok(Typeset { compiled, written, failed, notations_problem, preamble_problem, file_problems });
+                let Options { failed, leadings, .. } = options;
+                return Ok(Typeset {
+                    compiled,
+                    written,
+                    failed,
+                    leadings,
+                    notations_problem,
+                    preamble_problem,
+                    file_problems,
+                });
             }
             Err(errors) => errors,
         };
@@ -134,24 +148,11 @@ pub fn typeset_after(
         if set_aside_refused_by_packages(engine, presentation, files, &written, before, &errors, &mut options) {
             continue;
         }
-        let first = || errors.0.first().map(|error| error.message.clone());
-        // A mistake that is not in the source and comes with notations is taken to be
-        // theirs: the presentation is typeset without them, once.
-        if options.texts.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
-            notations_problem = first();
-            options.texts.notations = None;
+        if without_what_all_share(&errors, &written, &mut options, &mut notations_problem, &mut preamble_problem) {
             continue;
         }
-        // A mistake in the preamble: without it, once.
-        if let Some(preamble) = &written.preamble {
-            if errors.0.iter().any(|error| error.source.as_ref().is_some_and(|at| preamble.contains(&at.start))) {
-                preamble_problem = first();
-                options.without_preamble = true;
-                continue;
-            }
-        }
         let known = options.failed.len() + options.texts.refused.len();
-        set_aside(&errors, &written, &mut options);
+        set_aside(&errors, presentation, &written, &mut options);
         // No element is to blame: it may be the notes, which are then written as plain
         // words, once.
         if options.failed.len() + options.texts.refused.len() == known
@@ -166,6 +167,31 @@ pub fn typeset_after(
             return Err(errors);
         }
     }
+}
+
+/// Does without the notations or the preamble when the mistake is in them, once for each, and keeps what was said.
+/// Gives whether it did.
+fn without_what_all_share(
+    errors: &CompileError,
+    written: &Written,
+    options: &mut Options,
+    notations_problem: &mut Option<String>,
+    preamble_problem: &mut Option<String>,
+) -> bool {
+    let first = || errors.0.first().map(|error| error.message.clone());
+    // A mistake that is not in the source and comes with notations is taken to be theirs.
+    if options.texts.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
+        *notations_problem = first();
+        options.texts.notations = None;
+        return true;
+    }
+    let Some(preamble) = &written.preamble else { return false };
+    let within = errors.0.iter().any(|error| error.source.as_ref().is_some_and(|at| preamble.contains(&at.start)));
+    if within {
+        *preamble_problem = first();
+        options.without_preamble = true;
+    }
+    within
 }
 
 /// Sets aside the elements whose mistake a Typst package found, which Typst gives no place for (see
@@ -206,15 +232,26 @@ fn pictures<'a>(presentation: &'a Presentation, written: &'a Written) -> impl It
 
 /// Notes in the options what Typst refused, each at its place: a formula alone, else the
 /// element around it.
-fn set_aside(errors: &CompileError, written: &Written, options: &mut Options) {
+fn set_aside(errors: &CompileError, presentation: &Presentation, written: &Written, options: &mut Options) {
     for error in &errors.0 {
         let Some(at) = error.source.as_ref().map(|range| range.start) else { continue };
         if let Some(formula) = formula_at(&written.source, &written.placed, at) {
-            options.texts.refused.entry(formula).or_insert_with(|| error.message.clone());
+            let message = said_in(error, &written.source, &formula);
+            options.texts.refused.entry(formula).or_insert(message);
         } else if let Some(element) = element_at(written, at) {
             // `entry(…).or_insert_with(…)` keeps the first thing said of an element.
-            options.failed.entry(element).or_insert_with(|| error.message.clone());
+            let said = || said_in(error, &written.source, typed_in(presentation, element));
+            options.failed.entry(element).or_insert_with(said);
         }
+    }
+}
+
+/// The formula or the Typst code of an element, as the person typed it; empty for another element.
+fn typed_in(presentation: &Presentation, element: ElementId) -> &str {
+    match presentation.element(element).map(|element| &element.kind) {
+        Some(ElementKind::Formula(formula)) => &formula.source,
+        Some(ElementKind::Typst(typst)) => &typst.source,
+        _ => "",
     }
 }
 
@@ -252,7 +289,7 @@ impl Typeset {
                     .with_hint("A box with this message takes its place on the slide."),
             );
         }
-        found.extend(self.wrong_formulas());
+        found.extend(self.wrong_formulas(presentation));
         if let Some(message) = &self.notations_problem {
             let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
             found.push(
@@ -281,12 +318,19 @@ impl Typeset {
         found
     }
 
-    /// The formulas inside texts that are shown as their source, each placed at its
+    /// The formulas that are shown as their source, inside texts and alone, each placed at its
     /// element. An element printed on several slides says it once.
-    fn wrong_formulas(&self) -> Vec<Diagnostic> {
+    fn wrong_formulas(&self, presentation: &Presentation) -> Vec<Diagnostic> {
         let mut said = std::collections::BTreeSet::new();
-        let wrong = self.written.texts.iter().flat_map(|text| text.wrong.iter().map(move |one| (text.element, one)));
-        wrong
+        let in_texts =
+            self.written.texts.iter().flat_map(|text| text.wrong.iter().map(move |one| (text.element, one.clone())));
+        let alone =
+            self.written.elements.iter().filter_map(|(_, one)| match &presentation.element(one.element)?.kind {
+                ElementKind::Formula(formula) => Some((one.element, WrongFormula::displayed(&formula.source)?)),
+                _ => None,
+            });
+        in_texts
+            .chain(alone)
             .filter(|(element, one)| said.insert((*element, one.source.clone())))
             .map(|(element, one)| {
                 let slide = self.written.elements.iter().find(|(_, written)| written.element == element);

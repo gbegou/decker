@@ -22,8 +22,8 @@ The arrow keys move the selected elements in small steps.
 - **Align** and **Distribute** line elements up with each other. Turn on **Align to slide** to use the slide's edges and
   middle instead.
 - **Rotate right 90°** and **Rotate left 90°** turn an element. **Flip horizontal** and **Flip vertical** mirror it.
-- **Lock** stops you from moving an element by accident. **Hide** takes it off the slide without deleting
-  it.
+- **Lock** stops you from moving an element by accident: you see a padlock instead of its handles. To move it, choose
+  **Lock** again. **Hide** takes it off the slide without deleting it.
 
 ## The elements list
 

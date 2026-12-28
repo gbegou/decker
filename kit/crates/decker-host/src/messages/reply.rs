@@ -18,7 +18,7 @@ use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, PictureInfo, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
-    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
+    BibEntries, BibEntriesChanged, Carried, Citable, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
     LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations,
     NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared,
     SlidesOverview, SourceView, Squiggle, Suggestion,
@@ -82,7 +82,12 @@ pub enum Reply {
         layout: Box<Layout>,
     },
     /// What can complete the name being typed.
-    Offers(Vec<Offer>),
+    Offers {
+        /// What fits what was typed.
+        offers: Vec<Offer>,
+        /// Where there are entries to cite.
+        citable: Citable,
+    },
     /// The entries asked about that have a summary.
     Summaries(Vec<EntrySummary>),
     /// The document as source.
@@ -143,14 +148,24 @@ pub enum Reply {
     Merged {
         /// Who saved the file last: their name signs the changes.
         from: String,
-        /// How many places both sides had changed: their wording shows there as a
-        /// change, and rejecting it keeps ours.
+        /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
+        /// change to ours. Accepting takes theirs, rejecting keeps ours.
         conflicts: usize,
+        /// How many sentences both sides changed, each in other words.
+        same_sentence: usize,
+        /// What they did that nothing marks in the text, each in a sentence without its full stop.
+        moved: Vec<String>,
+        /// How many things outside the text both sides changed differently, which wait for a choice.
+        differences: usize,
+        /// What they added under a name we gave to something else, with the name it has here.
+        told_apart: Vec<(String, String)>,
         /// What was not understood in the file, and what was done instead.
         problems: Vec<Diagnostic>,
     },
     /// A presentation, whole. Boxed because it is large.
     SlidesModel(Box<Presentation>),
+    /// A slide or an element, as the fields `presentation.toml` would hold.
+    SlideFields(#[ts(type = "Record<string, unknown>")] serde_json::Value),
     /// What is selected in a presentation, copied.
     SlidesCopied {
         /// The copy: the window keeps it on the clipboard as its JSON, and sends it

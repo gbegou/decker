@@ -140,5 +140,15 @@ def test_an_element_comes_part_by_part(pres: decker.Presentation):
                   lambda: slide.add_figure("#circle()").reveal("steps")):
         with pytest.raises(ValueError):
             wrong()
+    text = slide.add_text("One\nTwo\nThree")
+    text.reveal("paragraphs", clicks=[0, 2, 2])
+    assert [one["click"] for one in text._data()["kind"]["value"]["body"]["paragraphs"]] == [None, 2, 2]
+    with pytest.raises(ValueError):
+        table.reveal("rows", clicks=[1, 1])
     table.reveal(None)
     assert table.revealed is None
+
+
+def test_a_call_the_program_cannot_read_is_refused_and_not_waited_for(pres: decker.Presentation):
+    with pytest.raises(decker.Refused, match="not a call"):
+        pres.slides[1].add_text("One", x=(50, 50))  # type: ignore[arg-type]

@@ -26,6 +26,14 @@
 
   const offered = $derived(suggest(typed, known, items));
 
+  let field = $state<HTMLInputElement>();
+
+  // The chips above the box push it down: it stays in sight for the next word.
+  $effect(() => {
+    void items;
+    if (field && document.activeElement === field) field.scrollIntoView({ block: "nearest" });
+  });
+
   /** Adds a word (the spelling in use if there is one) and clears the box. */
   function add(word: string): void {
     const next = withKeyword(items, spellingFor(word, known));
@@ -58,7 +66,7 @@
       </li>
     {/each}
   </ul>
-  <input bind:value={typed} onkeydown={key} oninput={() => (at = -1)} aria-label={say("keywords.add")} placeholder={say("keywords.add")} autocomplete="off" />
+  <input bind:this={field} bind:value={typed} onkeydown={key} oninput={() => (at = -1)} aria-label={say("keywords.add")} placeholder={say("keywords.add")} autocomplete="off" />
   {#if offered.length > 0}
     <ul class="offered" role="listbox" aria-label={say("keywords.suggestions")}>
       {#each offered as word, number (word)}

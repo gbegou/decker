@@ -52,6 +52,7 @@ import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
 import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
+import { type Sent, stillSent, withSent } from "./sentChanges";
 import { SlideFinds } from "./found.svelte";
 import { LayoutPictures } from "./layoutPictures.svelte";
 import { SlideSpell } from "./spell.svelte";
@@ -97,6 +98,8 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   private asksAtReading = $state(-1);
   /** Which of these times gave the model held: one asked for after a change was sent has it. */
   modelAsk = $state.raw(0);
+  /** What the panels changed that the model received does not have yet: it is laid over it. */
+  private sentChanges: Sent[] = [];
   /** Whether the model is being asked for now. */
   private pulling = false;
   /**
@@ -315,12 +318,32 @@ export class OpenPresentation extends OpenFile implements SlideSource {
    * asked for later has what the command did.
    */
   run(command: SlideCommand, sent?: (asks: number) => void): void {
+    const laid = this.shownAtOnce(command);
     const go = () => {
       this.ask({ type: "SlidesRun", value: { session: this.session, command } });
+      if (laid) laid.asks = this.asks;
       sent?.(this.asks);
     };
     if (command.type === "Delete" || command.type === "Nudge") this.order.send(go);
     else this.order.change(go);
+  }
+
+  /** Lays what a panel changed over the model held, until one that has it comes; `null` for any other command. */
+  private shownAtOnce(command: SlideCommand): Sent | null {
+    const sent: Sent = { command, selection: this.shown?.selection ?? null, asks: null };
+    const laid = this.model && withSent(this.model, sent);
+    if (!laid) return null;
+    this.model = laid;
+    this.sentChanges.push(sent);
+    return sent;
+  }
+
+  /** Asks for the model again when a change was refused: what was laid over it is not there. */
+  private dropSent(): void {
+    if (this.sentChanges.length === 0) return;
+    this.sentChanges = [];
+    this.modelRevision = -1;
+    void this.pull();
   }
 
   /**
@@ -390,8 +413,8 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     } else if (text !== "" && this.selection?.type === "Text") {
       this.run({ type: "Insert", value: textOf(text.replace(/\s*\n\s*/g, " ")) });
     } else if (text !== "") {
-      const paragraphs = text.split("\n").map((line) => ({ text: textOf(line), align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, size: null, font: null }));
-      const body = { paragraphs, align: null, shrink: false };
+      const paragraphs = text.split("\n").map((line) => ({ text: textOf(line), align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null, click: null }));
+      const body = { paragraphs, align: null, shrink: false, no_wrap: false, not_bold: false };
       const kind = { type: "Text" as const, value: { placeholder: null, body, fill: null, stroke: null } };
       this.run({ type: "InsertElement", value: { what: { type: "Kind", value: kind }, rect: null } });
     }
@@ -493,7 +516,7 @@ export class OpenPresentation extends OpenFile implements SlideSource {
         const ask = ++this.asks;
         const reply = await this.backend.call({ type: "SlidesModel", value: { session: this.session } });
         if (reply.type !== "SlidesModel") break;
-        this.model = reply.value;
+        ({ model: this.model, sent: this.sentChanges } = stillSent(reply.value, this.sentChanges, ask));
         this.modelAsk = ask;
         this.modelRevision = asked;
       }
@@ -542,6 +565,10 @@ export class OpenPresentation extends OpenFile implements SlideSource {
       case "Saved":
         super.receive(event);
         this.onsaved?.();
+        break;
+      case "Refused":
+        this.dropSent();
+        super.receive(event);
         break;
       default:
         super.receive(event);

@@ -96,7 +96,10 @@ fn a_text_box_takes_the_style_of_its_placeholder() {
     );
     let source = sound(&presentation, &Options::default()).written.source;
     // The title of the standard theme: 40 points, bold, the theme's font, its color.
-    assert!(source.contains("size: 40pt, font: \"Libertinus Serif\", color: rgb(\"#003366\")"), "{source}");
+    assert!(
+        source.contains("size: 40pt, font: \"Libertinus Serif\", leading: 0.482em, color: rgb(\"#003366\")"),
+        "{source}"
+    );
     assert!(source.contains("bold: true"), "{source}");
     assert!(source.contains("bullet: 1, size: 18pt"), "{source}");
     // The text is escaped by the source tree.
@@ -148,7 +151,7 @@ fn a_text_with_a_note_a_formula_and_a_missing_citation_is_written_as_in_a_docume
 
 #[test]
 fn shapes_of_every_kind_are_drawn() {
-    let black = Some(Stroke { color: Color { red: 0, green: 0, blue: 0 }.into(), width: 2.0 });
+    let black = Some(Stroke::new(Color { red: 0, green: 0, blue: 0 }, 2.0));
     for kind in [ShapeKind::Rectangle, ShapeKind::Ellipse, ShapeKind::Line, ShapeKind::Arrow] {
         let shape = Shape { kind, stroke: black, body: TextBody::plain(&["Inside"]), flip: true, ..Shape::default() };
         let source = source_of(ElementKind::Shape(shape));
@@ -255,6 +258,24 @@ fn typst_markup_can_name_the_colors_of_the_theme() {
     presentation.settings.preamble = "#let theme = (accent: red)".into();
     let source = sound(&presentation, &Options::default()).written.source;
     assert!(!source.contains("#1b2a3a"), "{source}");
+}
+
+#[test]
+fn typst_markup_can_name_the_size_of_its_box() {
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let kind = ElementKind::Typst(TypstBox { source: "#rect(width: frame.width, height: frame.height)".into() });
+    let id = presentation.push_element(
+        &Container::Slide(slide),
+        ElementAttrs { rect: RECT, ..ElementAttrs::default() },
+        kind,
+    );
+    let size = |presentation: &Presentation| {
+        let source = sound(presentation, &Options::default()).written.source;
+        source.split_once("#let frame = (").and_then(|(_, rest)| Some(rest.split_once(')')?.0.to_string()))
+    };
+    assert_eq!(size(&presentation), Some(format!("width: {}pt, height: {}pt", RECT.width, RECT.height)));
+    let _ = id;
 }
 
 #[test]
@@ -486,7 +507,7 @@ fn a_preamble_defines_names_formulas_use() {
 
 #[test]
 fn the_variables_of_a_text_are_filled_run_by_run() {
-    let variables = super::Variables { slide: 4, section: "Tides".into(), ..super::Variables::default() };
+    let variables = super::Variables { slide: "4".into(), section: "Tides".into(), ..super::Variables::default() };
     let text = Text::from_inlines(vec![Inline::run("{{section}} — {{slide}}", decker_text::CharStyle::default())]);
     assert_eq!(variables.text(&text).to_plain(), "Tides — 4");
     // Inside an element that is not a layout's, nothing is filled.
@@ -548,4 +569,19 @@ fn a_list_has_the_signs_and_the_numbers_of_its_levels() {
         source.contains("background: slides.blend((rgb(\"#ffffff\"), 0%), (rgb(\"#dde8f4\"), 100%), angle: 90)"),
         "{source}"
     );
+}
+
+/// A formula that Typst cannot read is not only shown as its source: the list of problems says it, with why.
+#[test]
+fn a_formula_on_its_own_that_cannot_be_read_is_said() {
+    let wrong = |source: &str| {
+        let mut presentation = Presentation::new();
+        let slide = presentation.push_slide(SlideAttrs::default());
+        let kind = ElementKind::Formula(Formula { source: source.into(), ..Formula::default() });
+        presentation.push_element(&Container::Slide(slide), ElementAttrs::default(), kind);
+        let done = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).expect("typeset");
+        done.diagnostics(&presentation).into_iter().map(|one| one.message).collect::<Vec<_>>()
+    };
+    assert_eq!(wrong("sqrt(a"), ["Could not typeset the formula “sqrt(a”: unclosed delimiter “(”."]);
+    assert!(wrong("a^2").is_empty() && wrong("").is_empty());
 }

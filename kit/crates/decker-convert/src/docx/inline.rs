@@ -219,7 +219,7 @@ impl Writer<'_> {
     ///
     /// Word cannot mark a formula as inserted or deleted: an inserted one is written as it
     /// is; a deleted one as its source, deleted, so that the co-author sees what went.
-    fn inline_formula(&mut self, source: &str) -> String {
+    pub(super) fn inline_formula(&mut self, source: &str) -> String {
         if self.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
             return self.words(&format!("${source}$"));
         }

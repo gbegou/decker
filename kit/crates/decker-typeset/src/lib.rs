@@ -38,9 +38,11 @@ mod formatted;
 mod formulas;
 mod geometry;
 mod included;
+mod leadings;
 mod line_numbers;
 mod memory;
 mod mend;
+mod notations;
 mod output;
 mod own_code;
 mod packages;
@@ -50,10 +52,13 @@ mod picture;
 mod pictures_clean;
 mod printed;
 mod rehearsal;
+mod said;
 pub mod slides;
 pub mod source;
 mod spoken;
+mod symbol_links;
 mod timing;
+mod too_wide;
 mod typeset;
 mod write;
 
@@ -67,13 +72,16 @@ pub use engine::{
 pub use exported::{slides_for_export, slides_source_to_show, source_to_show, typeset_for_export, Exported};
 pub use files::{Files, FONTS_FOLDER};
 pub use fonts::{
-    families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, stand_in, MissingFont,
+    as_wide, families_for_text, missing_document_fonts, missing_fonts, missing_presentation_fonts, stand_in,
+    MissingFont,
 };
 pub use formatted::{citation_brackets, cites_by_author, formatted};
 pub use formulas::draw_formulas;
-pub use geometry::{BlockGeometry, Caret, Geometry, Spot, TextGeometry};
+pub use geometry::{BlockGeometry, Caret, CellPlace, Geometry, Spot, TextGeometry};
+pub use leadings::Leadings;
 pub use memory::InUse;
 pub use mend::{readable_bib, Mended};
+pub use notations::{readable_notations, BrokenNotation};
 pub use output::{Moment, PdfError, PdfRequest};
 #[doc(hidden)]
 pub use own_code::surely_ends;
@@ -82,9 +90,12 @@ pub use picture::typeset_picture;
 pub use pictures_clean::clean_photograph;
 pub use rehearsal::{Elsewhere, Patience, Rehearsal, Rehearsed};
 pub use spoken::say_formula;
+pub use symbol_links::SymbolLinks;
 pub use timing::{timings, typst_version, Timings};
+pub use too_wide::too_wide;
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
 pub use write::{
-    is_long, write, write_readable, write_readable_placed, AcronymForms, ByParts, Changes, ChapterAlone, ChapterPlaces,
-    Held, Options, UserTemplate, Written, WrittenText, WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
+    decimal_commas, formula_as_typed, formula_problem, is_long, write, write_readable, write_readable_placed,
+    AcronymForms, ByParts, Changes, ChapterAlone, ChapterPlaces, Held, Options, UserTemplate, Written, WrittenText,
+    WrongFormula, DEFINITIONS_FILE, TITLE_BLOCK,
 };

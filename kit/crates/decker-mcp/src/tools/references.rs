@@ -121,7 +121,7 @@ struct Notation {
     /// Notation: what it means, in the document's language.
     #[serde(default)]
     description: String,
-    /// Notation: its units, in Typst math.
+    /// Notation: its units, as they are typed: `kg m^-3`.
     #[serde(default)]
     units: String,
     /// Acronym: the short form, `DNS`. An entry with a short form is an acronym.

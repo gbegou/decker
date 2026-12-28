@@ -47,6 +47,7 @@ const CAPABILITIES: &[&str] = &[
     "measures",
     "slides_steps",
     "slides_selection",
+    "slides_fields",
     "macros",
 ];
 

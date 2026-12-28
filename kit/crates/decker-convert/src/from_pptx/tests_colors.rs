@@ -47,7 +47,7 @@ fn talk(theme: Theme, layouts: &[Option<&str>]) -> Presentation {
         let slide = Container::Slide(presentation.push_slide(attrs));
         for role in Role::ALL {
             let paint = Paint::Theme(role);
-            let stroke = Some(Stroke { color: paint, width: 1.0 });
+            let stroke = Some(Stroke::new(paint, 1.0));
             let changes = Changes { fill: Some(paint), ..Changes::default() };
             let steps = vec![Step { at: 1, changes, ..Step::default() }];
             let shape = Shape { fill: Some(paint), stroke, ..Shape::default() };

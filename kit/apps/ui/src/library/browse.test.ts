@@ -12,7 +12,7 @@ function entry(key: string, more: Partial<BibEntryRow> = {}): BibEntryRow {
 describe("the filters", () => {
   const entries: BibEntries = {
     files: [],
-    entries: [entry("a", { missing: ["year"] }), entry("b", { kind: "book", attached: ["b.pdf"] }), entry("c", { attached: ["c.pdf"], summary: "S", keywords: ["tides"] })],
+    entries: [entry("a", { missing: ["year"], attached: ["data.csv"] }), entry("b", { kind: "book", attached: ["b.pdf"] }), entry("c", { attached: ["c.pdf"], summary: "S", keywords: ["tides"] })],
     uncited: [],
     unknown: [],
     keywords: [],

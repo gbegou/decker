@@ -18,12 +18,13 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .document import Document
+    from .presentation import Presentation
 
 #: Points to the inch.
 _POINTS = 72.0
 
 
-def figure(document: Document, width: float = 1.0, aspect: float = 0.62, column: bool = False) -> tuple[Any, Any]:
+def figure(document: Document | Presentation, width: float = 1.0, aspect: float = 0.62, column: bool = False) -> tuple[Any, Any]:
     """Makes a matplotlib figure and its axes, sized for a document.
 
     ``width`` is how wide the figure prints, as a fraction of the text width (``0.8`` is 80 %). ``aspect`` is
@@ -33,6 +34,9 @@ def figure(document: Document, width: float = 1.0, aspect: float = 0.62, column:
 
     Pass the figure to :meth:`decker.blocks.Figure.set_picture` or :meth:`decker.Document.append_figure`. They
     give it the same width in the document.
+
+    In a presentation, the text width is that of the layouts' main text box. Pass the figure to
+    :meth:`decker.Slide.add_picture` or :meth:`decker.Element.replace_picture`.
     """
     try:
         from matplotlib.figure import Figure

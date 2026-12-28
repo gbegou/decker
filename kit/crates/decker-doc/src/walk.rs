@@ -103,12 +103,84 @@ pub fn word_boundary(text: &Text, offset: usize, forward: bool) -> usize {
     at
 }
 
+/// Whether a sign says what a number is of: `12 %`, `90°`.
+fn is_unit_sign(character: char) -> bool {
+    matches!(character, '%' | '‰' | '°')
+}
+
+/// Where the number that starts at `start` ends: its digits, with a point or a comma between two of
+/// them, its power of ten (`1e-3`), the letters written against it (`5mm`) and the sign after it,
+/// against it or after a space.
+fn number_end(places: &[char], start: usize) -> usize {
+    let is_digit = |at: usize| places.get(at).is_some_and(char::is_ascii_digit);
+    let is_sign = |at: usize| places.get(at).is_some_and(|sign| matches!(sign, '-' | '+' | '−'));
+    let mut end = start;
+    while is_digit(end) || (matches!(places.get(end), Some('.' | ',')) && is_digit(end + 1)) {
+        end += 1;
+    }
+    if matches!(places.get(end), Some('e' | 'E')) {
+        let power = end + 1 + usize::from(is_sign(end + 1));
+        if is_digit(power) {
+            end = power;
+        }
+    }
+    let written = places[end..].iter().take_while(|character| class(**character) == Class::Word).count();
+    end += written;
+    let sign =
+        end + usize::from(written == 0 && matches!(places.get(end), Some(' ' | '\u{a0}' | '\u{202f}' | '\u{2009}')));
+    if !places.get(sign).copied().is_some_and(is_unit_sign) {
+        return end;
+    }
+    // The letter of a degree goes with it: `20 °C`.
+    let degree = places[sign] == '°' && places.get(sign + 1).is_some_and(|letter| letter.is_alphabetic());
+    sign + 1 + usize::from(degree)
+}
+
+/// The number an offset is in or touches: `0.8`, `0,8`, `1e-3`, `−5`, `12 %`. `None` when there is
+/// none, and in a name that has digits (`v1.2`).
+fn number_around(places: &[char], offset: usize) -> Option<(usize, usize)> {
+    let mut at = 0;
+    // One place further than the offset: it can be on the sign.
+    while at <= offset + 1 && at < places.len() {
+        let after_word = at > 0 && class(places[at - 1]) == Class::Word;
+        if !places[at].is_ascii_digit() || after_word {
+            at += 1;
+            continue;
+        }
+        let end = number_end(places, at);
+        // The sign is that of the number when nothing is written against it: not in `3-5`.
+        let signed = at.checked_sub(1).filter(|sign| matches!(places[*sign], '-' | '+' | '−')).filter(|sign| {
+            let before = sign.checked_sub(1).map(|before| places[before]);
+            before.is_none_or(|before| before.is_whitespace() || matches!(before, '(' | '[' | '=' | '<' | '>' | '±'))
+        });
+        let start = signed.unwrap_or(at);
+        if (start..=end).contains(&offset) {
+            return Some((start, end));
+        }
+        at = end.max(at + 1);
+    }
+    None
+}
+
 /// The word around an offset of a text, as a range of offsets: what a double click
-/// selects. Next to an atom and no word (a formula, a citation), it is the atom. On a
+/// selects. A number is one word, with its decimal mark and the sign of its unit. Next to an atom and no word (a formula, a citation), it is the atom. On a
 /// space or between two signs, the range is empty.
+///
+/// ```
+/// use decker_doc::word_around;
+/// use decker_text::Text;
+///
+/// let text = Text::plain("a Courant number of 0.8, 12 % less");
+/// assert_eq!(word_around(&text, 20), (20, 23));
+/// assert_eq!(word_around(&text, 25), (25, 29));
+/// assert_eq!(word_around(&text, 3), (2, 9));
+/// ```
 pub fn word_around(text: &Text, offset: usize) -> (usize, usize) {
     let places: Vec<char> = text.to_plain().chars().collect();
     let offset = offset.min(places.len());
+    if let Some(number) = number_around(&places, offset) {
+        return number;
+    }
     let is_word = |at: usize| places.get(at).is_some_and(|character| class(*character) == Class::Word);
     let (mut start, mut end) = (offset, offset);
     while start > 0 && is_word(start - 1) {
@@ -329,6 +401,25 @@ mod tests {
         ]);
         assert_eq!(word_around(&formula, 2), (2, 3));
         assert_eq!(word_around(&formula, 3), (2, 3));
+    }
+
+    #[test]
+    fn a_double_click_selects_a_number_with_its_mark_and_the_sign_of_its_unit() {
+        // Each number is written between two words: a click on any of its characters takes it whole.
+        for number in
+            ["0.8", "0,8", "1e-3", "1.5e+6", "12 %", "12\u{202f}%", "90°", "20 °C", "−5", "1,234.5", "5mm", "7"]
+        {
+            let text = Text::plain(&format!("of {number} or"));
+            let end = 3 + number.chars().count();
+            for offset in 3..=end {
+                assert_eq!(word_around(&text, offset), (3, end), "{number} at {offset}");
+            }
+        }
+        // The end of a sentence, a range and a name with digits are not parts of a number.
+        assert_eq!(word_around(&Text::plain("in 2001."), 4), (3, 7));
+        assert_eq!(word_around(&Text::plain("3-5"), 3), (2, 3));
+        assert_eq!(word_around(&Text::plain("roe2001a"), 5), (0, 8));
+        assert_eq!(word_around(&Text::plain("deep 5"), 2), (0, 4));
     }
 
     #[test]

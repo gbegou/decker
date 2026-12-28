@@ -206,6 +206,12 @@ impl Speaker {
             return self.words.operator(&operator.text.plain_text());
         }
         if let Some(body) = body_of(piece) {
+            // What the template's `decimal` makes: the pieces of `0,5` are one number.
+            let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+            let whole = piece.is::<ClassElem>().then(|| body.plain_text());
+            if let Some(number) = whole.filter(|text| text.split(',').count() == 2 && text.split(',').all(is_number)) {
+                return number.to_string();
+            }
             return self.say(body);
         }
         match annotated(piece) {

@@ -8,6 +8,7 @@ mostly wants plain words; these functions go between the two.
 from __future__ import annotations
 
 import copy
+import re
 from typing import Any
 
 #: The style of plain characters: every switch off. The names and types are those of
@@ -92,3 +93,33 @@ def inlines_in(value: Any) -> list[dict[str, Any]]:
         for inner in value:
             found.extend(inlines_in(inner))
     return found
+
+
+#: What a paragraph in the file says of its words; the rest is how it looks.
+_OF_WORDS = ("text", "bullet", "numbers", "start")
+
+
+def paragraphs_of(words: str, old: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The paragraphs of ``presentation.toml`` for lines of Markdown. Each looks as the first of ``old`` did (its
+    alignment, its size)."""
+    looks = {name: value for name, value in (old[0] if old else {}).items() if name not in _OF_WORDS}
+    return [{**looks, **_paragraph(line)} for line in words.split("\n")]
+
+
+def _paragraph(line: str) -> dict[str, Any]:
+    """One paragraph: ``- `` starts a bullet and ``1. `` a number, two spaces before it for each level."""
+    found = re.fullmatch(r"( *)(?:([-*])|\d{1,3}\.) (.*)", line)
+    if not found:
+        return {"text": line}
+    point: dict[str, Any] = {"text": found[3], "bullet": min(len(found[1]) // 2, 8)}
+    return point if found[2] else {**point, "numbers": "1."}
+
+
+def markdown_of(paragraphs: list[dict[str, Any]]) -> str:
+    """The lines of Markdown of paragraphs of ``presentation.toml``: the other way round."""
+    lines = []
+    for paragraph in paragraphs:
+        level = paragraph.get("bullet")
+        sign = "" if level is None else "  " * level + ("1. " if paragraph.get("numbers") else "- ")
+        lines.append(sign + paragraph.get("text", ""))
+    return "\n".join(lines)

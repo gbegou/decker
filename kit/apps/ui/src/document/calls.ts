@@ -28,7 +28,9 @@ import type { BibEntriesChanged } from "../wire/BibEntriesChanged";
 import type { BibEntries } from "../wire/BibEntries";
 import type { BibEntryEdit } from "../wire/BibEntryEdit";
 import type { Access } from "../wire/Access";
+import type { Keep } from "../wire/Keep";
 import type { Received } from "../wire/Received";
+import type { Reply } from "../wire/Reply";
 import type { VersionList } from "../wire/VersionList";
 import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
@@ -236,14 +238,22 @@ export abstract class DocumentCalls extends OpenFile {
 
   /**
    * Merges a Word file a co-author sent back: what they changed shows as tracked
-   * changes under their name. Gives their name, how many places both changed, and what
+   * changes under their name. Gives their name, what the merge has to tell, and what
    * was not understood in the file.
    */
-  async mergeWord(path: string): Promise<{ from: string; conflicts: number; problems: Diagnostic[] }> {
+  async mergeWord(path: string): Promise<Extract<Reply, { type: "Merged" }>["value"]> {
     this.flush();
-    const reply = await this.backend.call({ type: "MergeWord", value: { session: this.session, path } });
+    const signer = { name: this.author, email: "" };
+    const reply = await this.backend.call({ type: "MergeWord", value: { session: this.session, path, signer } });
     if (reply.type === "Merged") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "not merged");
+  }
+
+  /** Chooses between ours and a co-author's, for something both changed outside the text. */
+  async choose(difference: number, keep: Keep): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "Choose", value: { session: this.session, difference, keep } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
   /**

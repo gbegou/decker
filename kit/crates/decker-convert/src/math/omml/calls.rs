@@ -10,6 +10,7 @@ use super::elements::{accented, bar, cancelled, fence, fraction, function, group
 use super::symbols::{accent, OPERATORS};
 use super::write::{refusal, takes, Style, Writer};
 use super::OmmlError;
+use crate::math::looks;
 use crate::math::symbols::resolve;
 
 /// The style a function of Typst sets on its letters, given the style around: `bold`
@@ -20,9 +21,9 @@ fn letter_style(name: &str, current: Style) -> Option<Style> {
         "upright" => Style { form: Some(if bold { "b" } else { "p" }), ..current },
         "italic" => Style { form: Some(if bold { "bi" } else { "i" }), ..current },
         "bold" => Style { form: Some(if current.form == Some("p") { "b" } else { "bi" }), ..current },
-        "bb" => Style { form: None, alphabet: Some("double-struck") },
-        "cal" | "scr" => Style { form: None, alphabet: Some("script") },
-        "frak" => Style { form: None, alphabet: Some("fraktur") },
+        "bb" => Style { form: None, alphabet: Some("double-struck"), ..current },
+        "cal" | "scr" => Style { form: None, alphabet: Some("script"), ..current },
+        "frak" => Style { form: None, alphabet: Some("fraktur"), ..current },
         "sans" => Style { alphabet: Some("sans-serif"), ..current },
         "mono" => Style { alphabet: Some("monospace"), ..current },
         "serif" => Style { alphabet: None, ..current },
@@ -126,8 +127,12 @@ impl Writer<'_> {
                 let body = arguments.one(name)?;
                 match body.cast::<ast::Str>() {
                     Some(text) => self.upright(&text.get()),
-                    None => self.styled(Style { form: Some("p"), alphabet: None }, body)?,
+                    None => self.styled(Style { form: Some("p"), alphabet: None, ..self.style }, body)?,
                 }
+            }
+            "text" => {
+                let color = arguments.named("fill").and_then(looks::color).or(self.style.color);
+                self.styled(Style { color, ..self.style }, arguments.one(name)?)?
             }
             "limits" | "scripts" => self.group(arguments.one(name)?)?,
             "overline" | "underline" => bar(name == "overline", &self.group(arguments.one(name)?)?),

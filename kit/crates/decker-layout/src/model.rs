@@ -44,6 +44,8 @@ pub struct Layout {
     pub tables: Tables,
     /// Where figures and tables stand.
     pub figures: Figures,
+    /// The symbols of the notations.
+    pub symbols: Symbols,
     /// What is printed at the head and the foot of pages.
     pub running: Running,
     /// Footnotes and endnotes.
@@ -68,6 +70,7 @@ impl Default for Layout {
             captions: Captions::default(),
             tables: Tables::default(),
             figures: Figures::default(),
+            symbols: Symbols::default(),
             running: Running::default(),
             notes: Notes::default(),
             citations: Citations::default(),
@@ -209,7 +212,8 @@ pub struct Headings {
     /// Headings are numbered.
     pub numbered: bool,
     /// How they are numbered, as a pattern of the numerals of each level: `1.1`, `1.1.`
-    /// (with a last full stop), `I.A.1`, `A.1`.
+    /// (with a last full stop), `I.A.1`, `A.1`. A letter counts only when it stands alone, so words can be
+    /// there too: `Exercise 1`.
     pub numbering: String,
     /// Each heading prints the number of its own level only: `A.` over the first part of section
     /// II, as IEEE and the American Physical Society do. References still say `II.A`.
@@ -319,6 +323,15 @@ pub struct Figures {
     /// print them, and the text fills the place they left. Otherwise they stand where they are
     /// written.
     pub top: bool,
+}
+
+/// The symbols of the notations.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Symbols {
+    /// In a document that prints its list of symbols, each symbol of a formula is a link to its line
+    /// there, and each line says the page where the symbol is first used.
+    pub links: bool,
 }
 
 /// What is printed at the head or at the foot of a page: three texts, at the left, the

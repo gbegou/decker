@@ -87,6 +87,11 @@ impl Table {
             }
         }
         self.merges = kept;
+        for (revised, count) in [(&mut self.revised_rows, height), (&mut self.revised_columns, width)] {
+            revised.retain(|at| *at < count);
+            revised.sort_unstable();
+            revised.dedup();
+        }
         self
     }
 
@@ -171,8 +176,17 @@ impl Table {
         self.merges.len() != before
     }
 
+    /// The rows, or the columns, that a tracked change adds or removes.
+    fn revised(&mut self, line: Line) -> &mut Vec<usize> {
+        match line {
+            Line::Row => &mut self.revised_rows,
+            Line::Column => &mut self.revised_columns,
+        }
+    }
+
     /// Moves and grows the merges for a row or column added before line `at`.
     fn merges_after_insert(&mut self, line: Line, at: usize) {
+        self.revised(line).iter_mut().filter(|rank| **rank >= at).for_each(|rank| *rank += 1);
         for merge in &mut self.merges {
             let (start, count) = merge.extent(line);
             if at <= *start {
@@ -186,6 +200,9 @@ impl Table {
     /// Moves and shrinks the merges for row or column `at` removed. A merge left with one
     /// cell is no merge any more.
     fn merges_after_remove(&mut self, line: Line, at: usize) {
+        let revised = self.revised(line);
+        revised.retain(|rank| *rank != at);
+        revised.iter_mut().filter(|rank| **rank > at).for_each(|rank| *rank -= 1);
         for merge in &mut self.merges {
             let (start, count) = merge.extent(line);
             if at < *start {

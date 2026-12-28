@@ -171,10 +171,11 @@
     width: 8px;
   }
   .hint {
+    flex: 1 1 120px;
+    min-width: 120px;
     margin-left: 10px;
     color: var(--ink-soft);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
   }
   .click {
     min-width: 26px;

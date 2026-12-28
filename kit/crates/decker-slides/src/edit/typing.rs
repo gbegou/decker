@@ -191,7 +191,7 @@ impl Editor<'_> {
         } else {
             let length = paragraph.text.len();
             let tail = paragraph.text.replace(from.offset..length, Text::new()).map_err(OperationError::from)?;
-            let new = Paragraph { text: tail, start: None, ..paragraph.clone() };
+            let new = Paragraph { text: tail, start: None, click: None, ..paragraph.clone() };
             body.paragraphs.insert(first + 1, new);
             Position::paragraph(from.element, first + 1, 0)
         };

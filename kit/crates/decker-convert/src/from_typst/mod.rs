@@ -292,6 +292,12 @@ fn source_of(node: &SyntaxNode) -> String {
     node.clone().into_text().to_string()
 }
 
+/// The source of a formula. decker exports a number with a decimal comma as `decker.decimal("0,2")`:
+/// it comes back as it was typed.
+fn formula_of(equation: ast::Equation) -> String {
+    decker_typeset::formula_as_typed(source_of(equation.body().to_untyped()).trim())
+}
+
 /// The labels of a tree, `<x>` wherever it is, except where it only names something: in
 /// `#cite(<x>)`, `x` is an entry.
 fn labels(node: &SyntaxNode) -> BTreeSet<String> {

@@ -69,6 +69,7 @@ mod places;
 mod project;
 mod put_whole;
 mod queue;
+mod receiving;
 mod recovery;
 mod requests;
 mod room;
@@ -91,7 +92,7 @@ pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, Perso
 pub use chapter_at::ChapterAt;
 pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
-pub use complete::{EntrySummary, Names, Offer, Offered};
+pub use complete::{Citable, EntrySummary, Names, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use decker_container::{existing_path, full_path, future_path};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
@@ -112,16 +113,17 @@ pub use notations::{
     MacroReview, NotationChange, NotationRow, Notations, ReviewStatus, Spelled, Words,
 };
 pub use open::{
-    BibChange, BibEntriesChanged, BibliographyError, Copied, Delta, Done, EchoDelta, FoundAgain, FoundChange, Input,
-    Key, LabelHints, LabelMark, LeftAt, NotationsChanged, NotationsError, OnClash, OpenDocument, Outside, Selection,
-    Shown, SourceError, Squiggle, TitlePart,
+    BibChange, BibEntriesChanged, BibliographyError, CaptionPlace, Copied, Delta, Done, EchoDelta, FoundAgain,
+    FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged, NotationsError, OnClash,
+    OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart,
 };
 pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
-pub use decker_slides::SlidesPdf;
+pub use decker_slides::{Sheets, SlidesPdf};
 pub use pdf_choices::{pages_of, slides_of, GivenMetadata, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
+pub use receiving::{TheirCopy, TheirFile, Told};
 pub use recovery::has_unsaved_work;
 pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
 pub use slides::{
@@ -140,7 +142,7 @@ pub use bib_entries::{
 };
 pub use requests::{Event, Request, Settled, Typeset};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
-pub use slides::{MadePdf, PictureFormat};
+pub use slides::{FieldsOf, MadePdf, PictureFormat};
 pub use source_view::{SourceFile, SourceForm, SourcePlace, SourceView};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};

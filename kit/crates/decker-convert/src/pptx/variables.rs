@@ -5,19 +5,30 @@
 //! and an element that says the section or the title of its slide is taken out of the layout and written on
 //! each slide, under the slide's own elements.
 //!
+//! PowerPoint counts the slides it hides. When some are, its numbers would not be those of the PDF: the
+//! number of each slide is then written on it, as text.
+//!
 //! On a slide with a background of its own that turns the texts another color, all of them are written on the
 //! slide: PowerPoint has them in the colors of the master, which would not be read there.
 
-use decker_slides::{Element, ElementKind, Output, Slide, TextBody};
+use decker_slides::{slide_count, slide_label, Element, ElementKind, Presentation, Slide, TextBody};
 use decker_typeset::slides::Variables;
 
 use super::Writer;
+
+/// Whether PowerPoint counts the slides of a presentation as decker does.
+pub(super) fn counted_alike(presentation: &Presentation) -> bool {
+    let count = presentation.slides().len();
+    let mut ranks = 0..count;
+    ranks.all(|rank| slide_label(presentation, rank, None) == Some((rank + 1).to_string()))
+        && slide_count(presentation, 0, None) == count
+}
 
 impl Writer<'_> {
     /// The values for the slide of rank `rank`; for a layout (`None`), those that no slide changes. The
     /// number of the slide is left, as it is a field of PowerPoint's.
     pub(super) fn variables(&self, rank: Option<usize>) -> Variables {
-        let of_slide = Variables::of(self.presentation, rank.unwrap_or(0), Some(Output::Talk));
+        let of_slide = Variables::of(self.presentation, rank.unwrap_or(0), None);
         let blank = |value: String| if rank.is_some() { value } else { String::new() };
         Variables {
             section: blank(of_slide.section),
@@ -25,16 +36,24 @@ impl Writer<'_> {
             title: blank(of_slide.title),
             credits: blank(of_slide.credits),
             keeps_slide: true,
-            // PowerPoint numbers the slides it skips too.
-            slides: self.presentation.slides().len(),
+            slides: slide_count(self.presentation, rank.unwrap_or(0), None),
             ..of_slide
         }
+    }
+
+    /// Whether an element of a theme or a layout is written on each slide.
+    fn varies(&self, element: &Element) -> bool {
+        let says_the_number = || {
+            filled(element, &Variables::default())
+                != filled(element, &Variables { slide: "x".into(), ..Variables::default() })
+        };
+        varies(element) || (!self.counted_alike && says_the_number())
     }
 
     /// The elements of a theme or a layout that every slide shows alike, with their values.
     pub(super) fn constant(&self, elements: &[Element]) -> Vec<Element> {
         let variables = self.variables(None);
-        elements.iter().filter(|element| !varies(element)).map(|element| filled(element, &variables)).collect()
+        elements.iter().filter(|element| !self.varies(element)).map(|element| filled(element, &variables)).collect()
     }
 
     /// The elements of the theme and the layout of a slide that are written on the slide, with their values:
@@ -45,11 +64,17 @@ impl Writer<'_> {
         let variables = self.variables(Some(rank));
         let all = self.has_other_text(slide);
         let found: Vec<Element> =
-            layout.elements.iter().filter(|own| all || varies(own)).map(|own| filled(own, &variables)).collect();
+            layout.elements.iter().filter(|own| all || self.varies(own)).map(|own| filled(own, &variables)).collect();
         if layout.elements.iter().any(varies) {
             let message = "PowerPoint cannot show the section or the title of a slide from a layout: these texts were \
                            written on each slide.";
             self.once("pptx.variables", message);
+        }
+        if layout.elements.iter().any(|own| self.varies(own) && !varies(own)) {
+            let message =
+                "PowerPoint counts hidden slides too: the slide numbers were written as text, to be those of \
+                           the PDF.";
+            self.once("pptx.numbers", message);
         }
         self.fitted_slide(&here, &Slide { elements: found, ..slide.clone() }).elements
     }

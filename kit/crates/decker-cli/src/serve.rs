@@ -30,7 +30,7 @@ use std::thread;
 use std::time::Duration;
 
 use decker_host::frame::{answer, line, Heard, Told};
-use decker_host::{Host, Push};
+use decker_host::{Errand, ErrandDone, Host, Neighbors, Push, Shown};
 use serde::Serialize;
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tungstenite::http::StatusCode;
@@ -53,25 +53,48 @@ pub struct Arguments {
     /// Let assistants (`decker mcp`) use the documents open in the pages
     #[arg(long)]
     assistants: bool,
+    /// Print a line of JSON when a page asks for the window of a library, for who holds the browser to open
+    #[arg(long)]
+    windows: bool,
 }
+
+/// What stands for the other programs of the person: none runs, and the window of a library is a page that
+/// who started this program opens, told by a line `{"library": {"kind": …, "path": …, "from": …}}`.
+struct ToldWindows;
 
 /// The channels of the open tabs, into which every push is sent. A push is shared
 /// between them through an `Arc` (a pointer several owners hold), not copied.
 type Tabs = Arc<Mutex<Vec<Sender<Arc<Push>>>>>;
+
+impl Neighbors for ToldWindows {
+    fn ask(&self, _: &Errand) -> Vec<ErrandDone> {
+        Vec::new()
+    }
+
+    fn start(&self, shown: &Shown) -> Result<(), String> {
+        println!("{}", library_line(shown));
+        Ok(())
+    }
+}
+
+/// The line that asks for the window of a library.
+fn library_line(shown: &Shown) -> String {
+    serde_json::json!({ "library": shown }).to_string()
+}
 
 /// Runs the command: listens until the program is stopped.
 pub fn run(arguments: &Arguments) -> Result<(), String> {
     // `127.0.0.1` is this computer: nothing on the network can connect.
     let listener = TcpListener::bind(("127.0.0.1", arguments.port)).map_err(|error| error.to_string())?;
     println!("decker serve: listening on ws://127.0.0.1:{} (Ctrl+C stops it)", arguments.port);
-    serve(&listener, arguments.assistants);
+    serve(&listener, arguments.assistants, arguments.windows);
     Ok(())
 }
 
 /// Accepts connections for as long as the listener lives. Every connection gets its own
 /// thread; they share one host, whose pushes go to every connection, and whose door is open
-/// to `assistants` when asked.
-fn serve(listener: &TcpListener, assistants: bool) {
+/// to `assistants` when asked. With `windows`, the windows of libraries are asked for on standard output.
+fn serve(listener: &TcpListener, assistants: bool, windows: bool) {
     let tabs: Tabs = Arc::default();
     let pushed_to = Arc::clone(&tabs);
     let host = Host::new(move |push| {
@@ -81,6 +104,9 @@ fn serve(listener: &TcpListener, assistants: bool) {
         all.retain(|tab| tab.send(Arc::clone(&push)).is_ok());
     });
     let host = Arc::new(host.typesetting_first_elsewhere());
+    if windows {
+        host.set_neighbors(Arc::new(ToldWindows));
+    }
     let _door = assistants.then(|| {
         let door = decker_mcp::link::door::open(&host);
         door.map_err(|error| eprintln!("decker serve: assistants cannot come in: {error}"))
@@ -196,7 +222,7 @@ mod tests {
         // Port 0 asks the system for any free port.
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let address = format!("ws://{}", listener.local_addr().unwrap());
-        thread::spawn(move || serve(&listener, false));
+        thread::spawn(move || serve(&listener, false, false));
         address
     }
 
@@ -213,6 +239,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_window_of_a_library_is_asked_for_by_a_line() {
+        let shown =
+            Shown { kind: decker_session::LibraryKind::Bibliography, path: Some("/a/b.bib".into()), from: None };
+        let line: Value = serde_json::from_str(&library_line(&shown)).unwrap();
+        assert_eq!(line, json!({"library": {"kind": "Bibliography", "path": "/a/b.bib", "from": null}}));
+        assert_eq!(ToldWindows.start(&shown), Ok(()));
     }
 
     #[test]

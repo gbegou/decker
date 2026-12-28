@@ -9,6 +9,8 @@ use crate::block::BlockKind;
 use crate::diagnostic::{Diagnostic, Place};
 use crate::document::Document;
 
+use super::blocks::Swallowed;
+
 /// The least share of the width of the text a figure or a column may take.
 const LEAST_SHARE: f64 = 0.01;
 
@@ -42,9 +44,47 @@ pub(super) fn blocks(document: &mut Document) {
     document.put_right.extend(said);
 }
 
+/// Says where a line of a paragraph looks like the next item of the list before it: pandoc reads it as text
+/// too, and nothing on the page tells but a missing number.
+pub(super) fn items(document: &mut Document, swallowed: Vec<Swallowed>) {
+    let mut said = Vec::new();
+    // In the order of the document, as they were noted.
+    let mut blocks = document.blocks().iter();
+    for Swallowed { text, number } in swallowed {
+        let found = blocks.find(|block| matches!(&block.kind, BlockKind::Paragraph(one) if one.text == text));
+        let Some(block) = found else { continue };
+        let message = format!(
+            "This paragraph has a line that starts with \"{number}.\", the number the list before it would have next."
+        );
+        let hint = "If it's an item of the list, leave an empty line before it, and indent the paragraph above by four spaces.";
+        said.push(Diagnostic::warning("list.swallowed", Place::Block(block.id), message).with_hint(hint));
+    }
+    document.put_right.extend(said);
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+
+    #[test]
+    fn a_line_with_the_number_a_list_waits_for_is_said() {
+        let said = |text: &str| -> Vec<String> {
+            let read = crate::format::read(text, &BTreeSet::new()).expect("a document");
+            read.put_right.into_iter().map(|one| one.message).collect()
+        };
+        let one = said("1. Weigh it.\n\nThe scale is slow.\n2. Heat it.\n");
+        assert!(matches!(one.as_slice(), [said] if said.contains("\"2.\"")), "{one:?}");
+        let nested = said("::: theorem\n1. Weigh it.\n\nThe scale is slow.\n2. Heat it.\n:::\n");
+        assert_eq!(nested.len(), 1, "also inside a block");
+        for fine in [
+            "1. Weigh it.\n\n    The scale is slow.\n2. Heat it.\n",
+            "1. Weigh it.\n\nThe scale is slow.\n7. Heat it.\n",
+            "The scale is slow.\n2. Heat it.\n",
+            "- Weigh it.\n\nThe scale is slow.\n1. Heat it.\n",
+        ] {
+            assert_eq!(said(fine), [""; 0], "{fine}");
+        }
+    }
 
     #[test]
     fn sizes_that_cannot_be_used_are_put_right_and_said() {

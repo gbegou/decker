@@ -272,6 +272,7 @@ fn edited_session(call: &Call) -> Option<SessionId> {
         | Call::CompareVersion { session, .. }
         | Call::Receive { session, .. }
         | Call::MergeWord { session, .. }
+        | Call::Choose { session, .. }
         | Call::ReplaceWord { session, .. }
         | Call::ChangeBibEntries { session, .. }
         | Call::ChangeNotations { session, .. }

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use decker_doc::Position;
 use decker_session::{
-    bib_entries_with, BibChange, Input, LibraryChange, LibraryKind, Offered, OnClash, OpenDocument, Selection,
+    bib_entries_with, BibChange, Citable, Input, LibraryChange, LibraryKind, Offered, OnClash, OpenDocument, Selection,
     DOCUMENT_FILE, SETTINGS_FILE,
 };
 
@@ -98,10 +98,12 @@ fn an_entry_of_the_library_is_offered_after_an_at_and_cited_in_one_undo_step() {
     let mut rig = rig(DOC, "% mine\n");
     caret(&mut rig.open);
     rig.open.input(Input::Type("@knu".into())).expect("typed");
+    assert_eq!(rig.open.names().citable(), Citable::InLibrary, "the list says to go on typing");
     let offer = rig.open.names().after_at("knu", 5).remove(0);
     assert_eq!((offer.kind, offer.candidate.insert.as_str()), (Offered::LibraryEntry, "knuth1984"));
     rig.open.input(Input::Complete { back: 4, offer }).expect("cited");
     assert_eq!(cited(&rig.open), ["knuth1984"]);
+    assert_eq!(rig.open.names().citable(), Citable::Entries);
     assert!(text(&rig.place.path().join("r.bib")).contains("The TeXbook"));
     rig.open.undo(None).expect("undone");
     assert_eq!(text(&rig.place.path().join("r.bib")), "% mine\n");

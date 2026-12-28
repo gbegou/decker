@@ -224,7 +224,8 @@ fn in_order<'a>(modules: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
     ordered
 }
 
-/// Whether a source surely ends, as far as can be told from reading it: for the fuzzing of this file.
+/// Whether a source surely ends, as far as can be told from reading it: for what is typeset without another process
+/// to try it in, and for the fuzzing of this file.
 #[doc(hidden)]
 #[must_use]
 pub fn surely_ends(source: &str) -> bool {

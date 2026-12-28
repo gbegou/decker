@@ -110,6 +110,9 @@ fn a_presentation_is_written_as_notes_pictures_and_a_typst_project() {
     let pdf = home.path().join("for me.pdf").display().to_string();
     assert!(run(&["typeset", "--of", "notes", "-o", &pdf]).contains("(3 pages)"));
 
+    let pdf = home.path().join("on paper.pdf").display().to_string();
+    assert!(run(&["typeset", "--per-page", "2", "--lines", "-o", &pdf]).contains("(2 pages)"));
+
     // The notes beside the PDF of the talk, by page.
     let pdf = home.path().join("talk.pdf").display().to_string();
     run(&["typeset", "--of", "talk", "--notes", "-o", &pdf]);

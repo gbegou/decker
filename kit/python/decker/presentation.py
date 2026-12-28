@@ -25,9 +25,9 @@ from ._step import Step
 from ._text import plain
 from ._transport import Link, shared
 from .pictures import Picture
-from .records import Diagnostic
+from .records import Diagnostic, Measures
 from .errors import DeckerError, Refused
-from .slides import Element, ElementGone, Slide
+from .slides import Element, ElementGone, Slide, SlideMatch
 
 _FORMATTING = {"ours": "Ours", "theirs": "Theirs"}
 _PDFS = {"talk": "Talk", "handout": "Handout", "everything": "Everything", "notes": "Notes"}
@@ -66,6 +66,8 @@ class Presentation:
         """The folder the files of the presentation are in: ``path`` itself for a folder, and the
         working folder the file was unpacked into otherwise."""
         self._closed = False
+        # How many times the script opened it (see ``decker.open``).
+        self._opened = 1
         self._pending: list[dict[str, Any]] = []
         # A macro is inside the step the app opened for it (see ``Document``).
         self._attached = attached
@@ -79,7 +81,8 @@ class Presentation:
     def close(self) -> None:
         """Closes the presentation. Unsaved changes stay as a recovery copy. In a macro, this only sends the queued
         changes, because the presentation belongs to the window."""
-        if self._closed:
+        self._opened -= 1
+        if self._closed or self._opened > 0:
             return
         self._closed = True
         if self._attached:
@@ -202,6 +205,47 @@ class Presentation:
         self._act(selection, {"type": "AddSlide", "value": {"layout": layout}})
         return self._new_slide(before)
 
+    def move_section(self, name: str, before: str | None = None) -> None:
+        """Moves a section, with all its slides, in front of the section ``before``, or to the end."""
+        slides = self._model()["slides"]
+        starts = {one["attrs"]["section"]: rank for rank, one in enumerate(slides) if one["attrs"]["section"] is not None}
+        for wanted in (name, before):
+            if wanted is not None and wanted not in starts:
+                raise KeyError(f"There is no section {wanted!r}. The sections are: {', '.join(starts) or 'none'}.")
+        first = starts[name]
+        end = min((rank for rank in starts.values() if rank > first), default=len(slides))
+        to = len(slides) if before is None else starts[before]
+        if first <= to <= end:
+            return
+        # The rank once the section is taken out of its place.
+        to -= end - first if to > first else 0
+        self._act({"type": "Slides", "value": [one["id"] for one in slides[first:end]]}, {"type": "MoveSlides", "value": {"to": to}})
+
+    def find(self, words: str, case: bool = False, whole_words: bool = False) -> list[SlideMatch]:
+        """Every place where a text is, on the slides and in the speaker notes. By default, capitals don't matter."""
+        self._look()
+        query = {"words": words, "match_case": case, "whole_words": whole_words}
+        return [SlideMatch(self, span) for span in self._call("Find", query=query)["value"]]
+
+    def replace_all(self, words: str, with_: str, case: bool = False, whole_words: bool = False) -> None:
+        """Replaces every occurrence of a text, on the slides and in the speaker notes, in one step."""
+        query = {"words": words, "match_case": case, "whole_words": whole_words}
+        self._run_whole({"type": "ReplaceAll", "value": {"query": query, "with": with_}})
+
+    def add_entries(self, text: str) -> list[str]:
+        """Adds bibliography entries in BibTeX, CSL-JSON or RIS to the presentation's ``.bib`` file, so that you can
+        cite them. Returns the keys of the ones it added; entries that are already there are left alone."""
+        self._flush()
+        reply = self._call("ChangeBibEntries", file=None, change={"type": "Import", "value": {"text": text}})
+        self._invalidate()
+        return list((reply["value"]["import"] or {}).get("added", []))
+
+    def measures(self) -> Measures:
+        """The slide size, and the width, the fonts and the text size of the layouts' main text box, in points.
+        :func:`decker.plot.figure` uses it."""
+        self._look()
+        return Measures(**self._call("Measures")["value"])
+
     def insert_from(
         self,
         source: str | os.PathLike[str],
@@ -300,6 +344,8 @@ class Presentation:
         path: str | os.PathLike[str],
         of: str = "handout",
         *,
+        per_page: int | None = None,
+        lines: bool = False,
         standard: str | None = None,
         pages: str | None = None,
         tagged: bool = True,
@@ -311,13 +357,23 @@ class Presentation:
         click), ``"everything"`` (one page per slide, drafts included) or ``"notes"`` (each slide with its speaker
         notes underneath).
 
+        For a handout on paper, give ``per_page``: 2, 4 or 6 slides on each A4 page. With ``lines=True`` there are lines
+        for taking notes next to each slide.
+
         The other options work as in :meth:`decker.Document.export_pdf`. They're for this file only; for anything
         you leave out, decker uses what the presentation says."""
         if of not in _PDFS:
             raise ValueError(f"of must be one of: {', '.join(_PDFS)}")
+        slides: Any = _PDFS[of]
+        if per_page is not None:
+            if of != "handout" or per_page not in (2, 4, 6):
+                raise ValueError("per_page is 2, 4 or 6, for a handout")
+            slides = {"Sheets": {"per_page": per_page, "lines": lines}}
+        elif lines:
+            raise ValueError("lines needs per_page")
         self._look()
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
-        self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=_PDFS[of], choices=asked)
+        self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=slides, choices=asked)
 
     def check_pdf(
         self,
@@ -443,6 +499,32 @@ class Presentation:
         there); gives the path the presentation names it by."""
         self._flush()
         return str(self._call("AddPicture", path=str(path.resolve()))["value"])
+
+    def _picture_file(self, picture: Any, name: str | None) -> str:
+        """Makes a file, bytes or a matplotlib figure part of the presentation; gives the path it names it by."""
+        if hasattr(picture, "savefig"):
+            from .plot import svg_of
+
+            name = name or "figure.svg"
+            return self._put_picture(svg_of(picture), name if name.endswith(".svg") else name + ".svg")
+        if isinstance(picture, (bytes, bytearray)):
+            if not name or "." not in name:
+                raise ValueError("Give the picture a file name with an extension, such as 'decay.svg'.")
+            return self._put_picture(bytes(picture), name)
+        return self._take_picture(Path(picture))
+
+    def _fields(self, what: str, one: int) -> dict[str, Any]:
+        """The fields of a slide or an element, by the names of ``presentation.toml``."""
+        if self._saves_seen != shared.saves:
+            self._look()
+        self._flush()
+        return dict(self._call("SlideFields", of={"type": what, "value": one})["value"])
+
+    def _change(self, what: str, one: int, fields: dict[str, Any]) -> None:
+        """Queues a change of these fields."""
+        value = {"session": self._session, "of": {"type": what, "value": one}, "set": fields}
+        self._pending.append({"type": "ChangeSlideFields", "value": value})
+        self._invalidate()
 
     def _put_picture(self, data: bytes, name: str) -> str:
         """Writes picture bytes into the presentation's ``figures/`` folder, replacing one of

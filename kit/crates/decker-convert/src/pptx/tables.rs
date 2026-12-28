@@ -14,7 +14,7 @@ use decker_text::Text;
 
 use super::elements::Placed;
 use super::lists::{automatic_numbers, bullet, paragraph_properties};
-use super::markup::{emu, frame, hundredths, solid, Orientation};
+use super::markup::{dash, emu, frame, hundredths, solid, Orientation};
 use super::text::{direction, RunDefaults};
 use super::{Part, Writer};
 
@@ -92,7 +92,7 @@ impl Writer<'_> {
         // A border that is not there is written too: LibreOffice draws a black one otherwise.
         let line = table.stroke.map_or_else(
             || String::from(" w=\"0\"><a:noFill/>"),
-            |stroke| format!(" w=\"{}\">{}", emu(stroke.width), solid(stroke.color)),
+            |stroke| format!(" w=\"{}\">{}{}", emu(stroke.width), solid(stroke.color), dash(stroke.dash)),
         );
         for side in ["lnL", "lnR", "lnT", "lnB"] {
             properties.push_str(&format!("<a:{side}{line}</a:{side}>"));
@@ -117,7 +117,7 @@ impl Writer<'_> {
             let runs = self.runs(part, text, defaults);
             return format!(
                 "<a:p>{}{runs}{end}</a:p>",
-                paragraph_properties(Some(align), text.is_rtl().then_some(true), None, (room, room))
+                paragraph_properties(Some(align), text.is_rtl().then_some(true), None, (room, room), "")
             );
         }
         let numbers = automatic_numbers(&body);
@@ -126,7 +126,7 @@ impl Writer<'_> {
             let rtl = direction(paragraph);
             let runs = self.runs(part, &paragraph.text, defaults);
             let sign = numbers.or_else(|| Some(bullet(paragraph.mark.as_deref().unwrap_or_default())));
-            let properties = paragraph_properties(Some(align), rtl, paragraph.bullet.zip(sign), (room, room));
+            let properties = paragraph_properties(Some(align), rtl, paragraph.bullet.zip(sign), (room, room), "");
             out.push_str(&format!("<a:p>{properties}{runs}{end}</a:p>"));
         }
         out

@@ -267,7 +267,13 @@ impl OpenDocument {
         let was_saved = !self.is_modified();
         let change = Editor::new(&mut self.document, Stamp::default()).rewrite(&read.document)?;
         let of_whole = |one: &Operation| {
-            matches!(one, Operation::SetMetadata { .. } | Operation::SetLayout { .. } | Operation::SetProposals { .. })
+            matches!(
+                one,
+                Operation::SetMetadata { .. }
+                    | Operation::SetLayout { .. }
+                    | Operation::SetProposals { .. }
+                    | Operation::SetDifferences { .. }
+            )
         };
         if !change.undo.operations.iter().all(of_whole) {
             self.history = History::default();

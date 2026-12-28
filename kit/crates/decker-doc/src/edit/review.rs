@@ -9,9 +9,10 @@ use decker_text::{Change as Tracked, InlineKind, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::block::{Block, BlockId};
+use crate::block::{Block, BlockId, BlockKind, Part};
 use crate::comment::{Comment, CommentId, Message};
 use crate::operation::Operation;
+use crate::table::Table;
 
 use super::typing::replace_text;
 use super::{Change, EditError, Editor, Span};
@@ -91,7 +92,8 @@ impl Editor<'_> {
         match scope {
             Scope::Span(span) => {
                 let old = self.text(span.block, &span.part)?.slice(span.start..span.end)?;
-                operations.push(replace_text(span, deep(&old, &|text| decision.settle(text))));
+                let new = replace_text(span, deep(&old, &|text| decision.settle(text)));
+                operations.push(self.without_emptied(span, new)?);
             }
             Scope::Block(id) => decide_block(self.find(*id)?.1, decision, &mut operations),
             Scope::All => {
@@ -109,6 +111,20 @@ impl Editor<'_> {
             Decision::Reject => "Reject changes",
         };
         self.commit(name, operations, None)
+    }
+
+    /// The operation that decides a stretch of text, or the one that takes the row away with it: the last words of a
+    /// row that somebody added and somebody else refuses.
+    fn without_emptied(&self, span: &Span, decided: Operation) -> Result<Operation, EditError> {
+        let block = self.find(span.block)?.1;
+        let (BlockKind::Table(old), Part::Cell { row, column }) = (&block.kind, &span.part) else { return Ok(decided) };
+        let Operation::ReplaceText { with, .. } = &decided else { return Ok(decided) };
+        let mut table = old.clone();
+        if let Some(cell) = table.cell_mut(*row, *column) {
+            cell.replace(span.start..span.end, with.clone())?;
+        }
+        let is_emptied = without_emptied(old, &mut table);
+        Ok(if is_emptied { Operation::SetKind { block: block.id, kind: BlockKind::Table(table) } } else { decided })
     }
 
     /// The operations that decide the changes proposed for the layout: one, or all.
@@ -205,5 +221,51 @@ fn decide_block(block: &Block, decision: Decision, operations: &mut Vec<Operatio
         attrs.revision = None;
         operations.push(Operation::SetAttrs { block: block.id, attrs });
     }
+    if let BlockKind::Table(old) = &block.kind {
+        let mut table = old.clone();
+        table.rows.iter_mut().flatten().for_each(|cell| *cell = deep(cell, &|text| decision.settle(text)));
+        if without_emptied(old, &mut table) {
+            table.caption = deep(&table.caption, &|text| decision.settle(text));
+            operations.push(Operation::SetKind { block: block.id, kind: BlockKind::Table(table) });
+            return;
+        }
+    }
     in_texts(block, &|text| decision.settle(text), operations);
+}
+
+/// Takes out of a table the rows and the columns that a tracked change added or removed and that a decision emptied,
+/// and says whether the table is changed. A row somebody added has no mark of its own: all its words are inserted, and
+/// once they are refused nothing of it stays. So does a row removed, once that is accepted. A table keeps one row and
+/// one column at least.
+fn without_emptied(old: &Table, table: &mut Table) -> bool {
+    let (height, width) = (table.rows.len(), table.columns.len());
+    // Whether some cells, given by their row and their column, had words and have none left.
+    let is_emptied = |cells: &[(usize, usize)]| {
+        let has_words = |table: &Table, (row, column): (usize, usize)| !table.rows[row][column].is_empty();
+        cells.iter().any(|cell| has_words(old, *cell)) && !cells.iter().any(|cell| has_words(table, *cell))
+    };
+    let row_of = |row: usize| (0..width).map(|column| (row, column)).collect::<Vec<_>>();
+    let column_of = |column: usize| (0..height).map(|row| (row, column)).collect::<Vec<_>>();
+    let rows: Vec<usize> = old.revised_rows.iter().copied().filter(|row| is_emptied(&row_of(*row))).collect();
+    let columns: Vec<usize> =
+        old.revised_columns.iter().copied().filter(|column| is_emptied(&column_of(*column))).collect();
+    // One with no change left to decide is a row like the others from now on.
+    let waits = |cells: &[(usize, usize)]| cells.iter().any(|(row, column)| table.rows[*row][*column].has_revisions());
+    let still_rows =
+        old.revised_rows.iter().copied().filter(|row| rows.contains(row) || waits(&row_of(*row))).collect();
+    let still_columns =
+        old.revised_columns.iter().copied().filter(|one| columns.contains(one) || waits(&column_of(*one))).collect();
+    (table.revised_rows, table.revised_columns) = (still_rows, still_columns);
+    let is_changed = old.revised_rows != table.revised_rows || old.revised_columns != table.revised_columns;
+    if rows.len() == height || columns.len() == width {
+        return is_changed;
+    }
+    // From the last: taking one out changes the ranks of those after it.
+    rows.iter().rev().for_each(|row| {
+        table.remove_row(*row);
+    });
+    columns.iter().rev().for_each(|column| {
+        table.remove_column(*column);
+    });
+    is_changed || !rows.is_empty() || !columns.is_empty()
 }

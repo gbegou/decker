@@ -88,12 +88,31 @@
 // A formula Typst cannot read, shown as it was written.
 #let broken-math(source) = text(fill: problem-color, font: mono, size: 0.9em, source)
 
+// A number of a formula with a decimal comma, "0,2". Typst takes the comma alone for the one of a
+// list, and puts a space after it.
+#let decimal(number) = {
+  let (whole, part) = number.split(",")
+  math.class("normal", whole + math.class("normal", ",") + part)
+}
+
 // The page a label is on.
 #let page-of(target) = context {
   let found = query(target)
   if found.len() == 0 { missing(str(target)) } else {
     link(found.first().location(), numbering("1", ..counter(page).at(found.first().location())))
   }
+}
+
+// The notations a formula is the first to use: marks for the list of symbols. They print nothing.
+#let first-use(..names) = for name in names.pos() { [#metadata(name)#label("decker-use-" + name)] }
+
+// The page where a notation is first used, for the list of symbols; nothing when no formula of the text does.
+#let first-page(name) = context {
+  let found = query(label("decker-use-" + name))
+  if found.len() == 0 { return }
+  let place = found.first().location()
+  let pattern = place.page-numbering()
+  link(place, numbering(if pattern == none { "1" } else { pattern }, ..counter(page).at(place)))
 }
 
 // A mark that sends this place to the index. It prints nothing.
@@ -176,6 +195,27 @@
 // (`write/held.rs`). `over` is what is printed over a heading, where it differs.
 #let held(number, over: auto) = (..count) => if over != auto and count.pos().len() == 0 { over } else { number }
 
+// Numbers written as the document says (`Pattern` in `decker-layout`): a pattern of Typst as it is, or
+// one taken apart where Typst would read it otherwise, as the i of "Exercise 1". `trimmed` leaves out what
+// is printed around the numbers, which a reference does not say.
+#let numbers-by(pattern, trimmed: false, ..count) = {
+  if type(pattern) != dictionary { return numbering(pattern, ..count) }
+  let levels = pattern.levels
+  let written = count.pos().enumerate().map(((depth, number)) => {
+    let (before, numeral) = levels.at(depth, default: levels.last())
+    let before = if depth >= levels.len() { pattern.joint } else if depth == 0 { "" } else { before }
+    before + numbering(numeral, number)
+  }).join()
+  if trimmed { written } else { levels.first().first() + written + pattern.suffix }
+}
+
+// The same for an item of a list, whose number is printed without those above it.
+#let item-number-by(pattern) = (..count) => {
+  let depth = count.pos().len() - 1
+  let numeral = pattern.levels.at(depth, default: pattern.levels.last()).last()
+  pattern.levels.first().first() + numbering(numeral, count.pos().last()) + pattern.suffix
+}
+
 // The argument that gives a figure such a number; nothing when Typst counts.
 #let held-number(number) = if number == none { (:) } else { (numbering: held(number)) }
 
@@ -186,6 +226,46 @@
   set math.equation(alt: alt) if alt != none
   set math.equation(numbering: none) if not numbered
   body
+}
+
+// How wide a piece of a formula is at the most, in sizes of its letters, counted from its signs and never
+// measured: laying a formula out to know it takes a hundred times longer. Infinite for what may
+// print anything, such as a `context`.
+#let at-most(piece) = {
+  let kind = type(piece)
+  if kind == str { return piece.len() * 1.0 }
+  if kind == array { return piece.map(at-most).sum(default: 0.0) }
+  if kind == length { return piece.em + piece.abs / 8pt }
+  if kind != content { return 0.0 }
+  if piece == [ ] { return 0.3 }
+  let fields = piece.fields()
+  // A sign has room on both sides; a word has none.
+  if "text" in fields and type(fields.text) == str { return calc.max(1.4, at-most(fields.text)) }
+  if "num" in fields and "denom" in fields { return 0.5 + calc.max(at-most(fields.num), at-most(fields.denom)) }
+  if fields.len() == 0 { return if piece in ($&$.body, linebreak()) { 0.0 } else { calc.inf } }
+  0.5 + at-most(fields.values())
+}
+
+// Prints a numbered formula `it` so that nothing of it is over its number, in a text `room` wide.
+// Typst centers the formula whatever its width. As in LaTeX, one too wide for that leaves the center,
+// and one with no room beside its number at all has it on a line of its own, below.
+#let clear-of-number(it, room) = {
+  let formula = math.equation(block: true, numbering: none, alt: it.alt, it.body)
+  let width = measure(formula).width
+  // Most formulas are far from their number, which is then not worked out.
+  if width < room - 10em.to-absolute() { return it }
+  let number = counter(math.equation).display(it.numbering)
+  // The room Typst leaves between the two.
+  let taken = measure(number).width + 0.5em.to-absolute()
+  if width <= room - 2 * taken { return it }
+  let at-left = it.number-align.x == left
+  if width <= room - taken {
+    // As far from the edge as from the number.
+    let shift = (room - taken - width) / 2
+    return if at-left { pad(right: shift, align(right, it)) } else { pad(left: shift, align(left, it)) }
+  }
+  formula
+  block(width: 100%, above: 0.65em, align(if at-left { left } else { right }, number))
 }
 
 // A picture, with what is cut off its edges (`crop`: left, bottom, right, top, in points
@@ -242,7 +322,8 @@
 }
 
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
-// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, and
+// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, but
+// stays in the text on a page of `one-column`, where it would float above the title. It
 // moves to the top of a page or a column when `top`.
 #let figure-block(
   pictures,
@@ -250,6 +331,7 @@
   width: auto,
   panels: (),
   wide: false,
+  one-column: false,
   top: false,
   number: none,
 ) = {
@@ -285,8 +367,8 @@
     body,
     caption: caption,
     kind: image,
-    placement: if wide or top { std.top } else { none },
-    scope: if wide { "parent" } else { "column" },
+    placement: if wide and not one-column or top { std.top } else { none },
+    scope: if wide and not one-column { "parent" } else { "column" },
     ..held-number(number),
   )
 }
@@ -303,9 +385,58 @@
 // What no page may cut unless it is long. It stays with the caption under it, too.
 #let whole-unless(long, body) = if long { body } else { block(breakable: false, sticky: true, body) }
 
+// The smallest the text of a table is made to have it fit in the page.
+#let smallest-in-table = 0.7
+
+// The widths of the columns of a table that may be wider than the text (`room`), and the share of
+// the size of the text it is printed in. Typst alone gives a column less than its longest word, which
+// is then printed over the next column. `words` are the longest words of each column, `gaps` what is
+// left at the sides of a cell. The titles in the first `header` rows stay on one line where the rest leaves
+// them the room. The widths are `none` when the table fits as it is.
+#let fitting(cells, words, columns, header, gaps, room) = {
+  // How wide each column would be on one line, and the least that holds its words.
+  let (wanted, least) = ((0pt,) * columns, words.map(of => gaps + calc.max(0pt, ..of.map(word => measure(word).width))))
+  // The column of a cell is the next one that no merged cell of the rows above goes down into: `free`
+  // has the first row each column is free in.
+  let (row, column, free) = (0, 0, (0,) * columns)
+  let titled = least
+  for cell in cells {
+    if cell.row != row { (row, column) = (cell.row, 0) }
+    while column < columns and free.at(column) > row { column += 1 }
+    if column + cell.colspan > columns { continue }
+    if cell.colspan == 1 {
+      let width = gaps + measure(cell.body).width
+      wanted.at(column) = calc.max(wanted.at(column), width)
+      if row < header { titled.at(column) = calc.max(titled.at(column), width) }
+    }
+    for covered in range(column, column + cell.colspan) { free.at(covered) = row + cell.rowspan }
+    column += cell.colspan
+  }
+  let all = wanted.sum()
+  if all <= room { return (none, 1) }
+  if titled.sum() <= room { least = titled }
+  let needed = least.sum()
+  if needed <= room {
+    // Each has its words, and what is left goes to those that would take more.
+    let share = (room - needed) / calc.max(all - needed, 1pt)
+    return (least.zip(wanted).map(((low, high)) => low + calc.max(high - low, 0pt) * share), 1)
+  }
+  (least.map(width => width / needed * 100%), calc.max(smallest-in-table, room / needed))
+}
+
+// The words of cells whose columns were made wide enough for them (`fitting`): none is cut, but for the
+// long ones, whose half only was counted (`UNCUT` in `tables.rs`).
+#let whole-words(body) = {
+  let cut = text.hyphenate
+  set text(hyphenate: false)
+  show regex("\\p{L}{13,}"): set text(hyphenate: cut)
+  body
+}
+
 // A table. `cells` are the cells in reading order, each `(body:, colspan:, rowspan:)`;
 // `aligns` and `widths` are per column (a width is a share of the text's width, or
-// `auto`); the first `header` rows are repeated when the table breaks.
+// `auto`); the first `header` rows are repeated when the table breaks. `words` are given for one that
+// may be wider than the text: see `fitting`.
 #let table-block(
   cells,
   columns: 1,
@@ -314,17 +445,19 @@
   header: 0,
   caption: none,
   wide: false,
+  one-column: false,
   top: false,
   captioned: true,
   grid-lines: false,
   long: false,
+  words: (),
   number: none,
 ) = {
   let cells = cells-of(cells)
   let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
   let head = cells.filter(cell => cell.row < header).map(cell-of)
   let rest = cells.filter(cell => cell.row >= header).map(cell-of)
-  let made = table(
+  let printed(widths) = table(
     inset: (x: 0.7em, y: 0.45em),
     columns: if widths.len() == columns { widths } else { columns },
     align: if aligns.len() == columns { aligns } else { left },
@@ -336,15 +469,23 @@
     ..rest,
     ..if grid-lines { () } else { (table.hline(stroke: 0.8pt),) },
   )
-  let made = whole-unless(long, made)
+  let made = if words.len() != columns { printed(widths) } else {
+    std.layout(room => {
+      let (fitted, size) = fitting(cells, words, columns, header, 1.4em.to-absolute(), room.width)
+      set text(size: size * 1em)
+      if fitted == none { printed(widths) } else { whole-words(printed(fitted)) }
+    })
+  }
+  // The line of a cell is not filled up to its end: in so little room, that would leave holes.
+  let made = whole-unless(long, { set par(justify: false); made })
   if not captioned { return made }
   figure(
     made,
     caption: caption,
     kind: table,
     // Only what floats can span the columns of a page, and what floats is never cut.
-    placement: if (wide or top) and not long { std.top } else { none },
-    scope: if wide and not long { "parent" } else { "column" },
+    placement: if (wide and not one-column or top) and not long { std.top } else { none },
+    scope: if wide and not one-column and not long { "parent" } else { "column" },
     ..held-number(number),
   )
 }
@@ -551,8 +692,11 @@
   // Alone on its page, it is a third of the way down, as on the cover of a report.
   let alone = layout.page.title-page and layout.page.columns == 1
   if alone { v(1fr) }
-  // In columns, the title block goes across all of them.
-  let across(body) = if layout.page.columns > 1 { place(top + center, scope: "parent", float: true, body) } else { body }
+  // In columns, the title block goes across all of them. Where figures move to the top of the page, it
+  // floats there before them: a figure of the first page would be above it.
+  let floats = layout.page.columns > 1 or layout.at("floating", default: false) and not layout.page.title-page
+  let across(body) = if floats { place(top + center, scope: "parent", float: true, clearance: if layout.page.columns > 1 { 1.5em } else { 2em }, body)
+  } else { body }
   across(block(width: 100%, below: 2em, {
     set align(center)
     set par(first-line-indent: 0pt, justify: false)
@@ -658,19 +802,20 @@
   set par.line(numbering: if lines-before == 0 { "1" } else { number => str(lines-before + number) }) if words-of-text.line-numbers
 
   // Headings. A reference to one says what it is with the words of the Word file.
+  let counted = if type(headings.numbering) == dictionary { (..count) => numbers-by(headings.numbering, ..count) } else { headings.numbering }
   set heading(
-    numbering: headings.numbering,
+    numbering: counted,
     // `heading(level: 1)` has its level here already, `= Theory` its depth only. The titles of
     // lists, which nothing refers to, may have neither yet.
     supplement: it => {
       let level = it.at("level", default: auto)
       if level == auto { level = it.at("depth", default: 0) }
-      if headings.chapters and level == 1 { words.chapter } else { words.section }
+      if headings.word != none { headings.word } else if headings.chapters and level == 1 { words.chapter } else { words.section }
     },
   )
   // The number over a heading: all its levels, or its own only (`A.` in section II).
-  let heading-number(it) = if type(it.numbering) == function { (it.numbering)() } else if headings.own-numbers.len() > 0 and not in-appendix.get() {
-    numbering(headings.own-numbers.at(it.level - 1, default: headings.own-numbers.last()), counter(heading).get().last())
+  let heading-number(it) = if type(it.numbering) == function and it.numbering != counted { (it.numbering)() } else if headings.own-numbers.len() > 0 and not in-appendix.get() {
+    numbers-by(headings.own-numbers.at(it.level - 1, default: headings.own-numbers.last()), counter(heading).get().last())
   } else { counter(heading).display(it.numbering) }
   show heading: it => {
     let size = headings.sizes.at(calc.min(it.level, headings.sizes.len()) - 1)
@@ -681,13 +826,23 @@
     // The page a chapter starts on is asked for in the source, before the chapter
     // (`write/mod.rs`): Typst refuses a page that starts inside a box.
     if headings.chapters and it.level == 1 and it.numbering != none {
-      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() { words.appendix } else { words.chapter } #heading-number(it)]))
+      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() { words.appendix + " " } else if headings.word == none { words.chapter + " " }#heading-number(it)]))
       block(it.body)
     } else if it.numbering != none {
       // The number stands clear of the title, whose next lines start under its first.
       let number = [#heading-number(it)#h(0.6em)]
       block(par(justify: false, first-line-indent: 0pt, hanging-indent: measure(number).width, number + it.body))
     } else { it }
+  }
+
+  // A reference says the number alone, which Typst can only do with a pattern of its own.
+  show ref: it => {
+    let section = it.element
+    if type(counted) != function or section == none or section.func() != heading or section.numbering != counted or it.form == "page" { return it }
+    let place = section.location()
+    let number = numbers-by(headings.numbering, trimmed: true, ..counter(heading).at(place))
+    let word = if it.supplement == auto { section.supplement } else { it.supplement }
+    link(place, if word == none or word == [] { number } else [#word~#number])
   }
 
   // Numbers that start again in each section: `1.3` is the third of section 1, `A.3` that of
@@ -726,6 +881,13 @@
   // `\abovedisplayskip` (one size of the text) does. Typst measures from the baseline
   // of the line above, LaTeX from the bottom of its letters: a fifth more above.
   show math.equation.where(block: true): set block(above: 1.2em, below: 1em)
+  // Only a formula that may come near its number is measured. A column is some ten sizes narrower in a
+  // list or a quotation, and the numbers take some.
+  let column = (sheet.width - sheet.left - sheet.right - (sheet.columns - 1) * sheet.gutter) / sheet.columns
+  let far = column / words-of-text.size - 12
+  show math.equation.where(block: true): it => if it.numbering == none or at-most(it.body) < far { it } else {
+    std.layout(room => clear-of-number(it, room.width))
+  }
 
   // Figures, tables and listings.
   let table-pattern = if numbers.roman-tables { "I" } else { "1" }
@@ -778,12 +940,15 @@
   show quote.where(block: true): set pad(x: 2em)
   show quote.where(block: true): set block(above: 1.2em, below: 1.2em)
 
-  set enum(numbering: layout.list-numbering)
+  set enum(numbering: layout.list-numbering) if type(layout.list-numbering) != dictionary
+  set enum(numbering: item-number-by(layout.list-numbering), full: true) if type(layout.list-numbering) == dictionary
   set footnote(numbering: layout.notes.numeral)
   show raw: set text(font: mono)
   // Code stands on a pale ground, which holds its lines together.
   show raw.where(block: true): it => block(width: 100%, fill: luma(246), inset: (x: 0.9em, y: 0.8em), radius: 2pt, it)
-  show link: set text(fill: rgb("#0b57d0"))
+  // An address is seen to be a link. What leads elsewhere in the document looks like the text around it, as the
+  // references do.
+  show link: it => { set text(fill: rgb("#0b57d0")) if type(it.dest) == str; it }
 
   // A template of the document's own sets the title block itself.
   if not own-template { title-block(meta, layout) }

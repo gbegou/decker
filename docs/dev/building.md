@@ -169,6 +169,7 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 | `npm run check` | Checks the types of the front end (TypeScript, Svelte) |
 | `npm test` | Runs its unit tests |
 | `npm run e2e` (in `write/`, `stage/`, `talk/` or `library/`) | Drives the app of that folder in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
+| `npm run trial:test` (in `kit/apps/`) | The verbs of a [trial](trials.md), by the tester who will use them: two people, a document, a picture, a box for files |
 | `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the four apps, then how much of each source file they ran |
 | `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the four apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
 

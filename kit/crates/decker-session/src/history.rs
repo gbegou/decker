@@ -18,16 +18,23 @@ use follow::Follower;
 
 mod follow;
 
-/// A change to a file beside the document (a bibliography) that goes with a step: undoing
+/// A change to a file beside the document (a bibliography, a picture) that goes with a step: undoing
 /// the step writes `before` in the file, redoing it writes `after`. `None` is "no file".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileEdit {
     /// The name of the file in the document's folder.
     pub name: String,
     /// What the file held before the change.
-    pub before: Option<String>,
+    pub before: Option<Vec<u8>>,
     /// What it holds after.
-    pub after: Option<String>,
+    pub after: Option<Vec<u8>>,
+}
+
+impl FileEdit {
+    /// The change of a text.
+    pub(crate) fn of_text(name: &str, before: Option<String>, after: String) -> FileEdit {
+        FileEdit { name: name.to_string(), before: before.map(String::into_bytes), after: Some(after.into_bytes()) }
+    }
 }
 
 /// One thing that can be undone or redone.
@@ -51,9 +58,9 @@ pub struct Stepped {
     pub name: String,
     /// What to select; [`Selection::Nothing`] leaves the selection as it is.
     pub selection: Selection,
-    /// The files to write because of the step: the name of each, and its new text (`None`
+    /// The files to write because of the step: the name of each, and its new content (`None`
     /// removes it).
-    pub files: Vec<(String, Option<String>)>,
+    pub files: Vec<(String, Option<Vec<u8>>)>,
 }
 
 /// The undo and redo stacks of an open document.
@@ -139,7 +146,7 @@ impl History {
 
     /// The files the next undo (or redo) writes, each with what it holds if nobody else wrote it
     /// since; `None` is "no file".
-    pub(crate) fn files_to_step(&self, undoing: bool) -> impl Iterator<Item = (&str, Option<&str>)> {
+    pub(crate) fn files_to_step(&self, undoing: bool) -> impl Iterator<Item = (&str, Option<&[u8]>)> {
         let step = if undoing { self.undo.last() } else { self.redo.last() };
         step.into_iter()
             .flat_map(|step| &step.files)
@@ -330,8 +337,8 @@ mod tests {
         let mut history = History::default();
         let edit = |name: &str, before: Option<&str>, after: &str| FileEdit {
             name: name.to_string(),
-            before: before.map(str::to_string),
-            after: Some(after.to_string()),
+            before: before.map(|text| text.as_bytes().to_vec()),
+            after: Some(after.as_bytes().to_vec()),
         };
         let edits = [
             edit("refs.bib", Some("one"), "two"),
@@ -347,7 +354,7 @@ mod tests {
             files.into_iter().map(|(name, text)| (name, text.unwrap_or_default())).collect::<Vec<_>>()
         };
         let named = |bib: &str, notations: &str| {
-            vec![("refs.bib".to_string(), bib.to_string()), ("notations.toml".to_string(), notations.to_string())]
+            vec![("refs.bib".to_string(), bib.into()), ("notations.toml".to_string(), notations.into())]
         };
         assert_eq!(written(history.undo(&mut document, Selection::Nothing).expect("it applies")), named("one", ""));
         assert_eq!(written(history.redo(&mut document, Selection::Nothing).expect("it applies")), named("three", "u"));

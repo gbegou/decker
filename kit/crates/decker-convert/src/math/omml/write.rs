@@ -9,6 +9,7 @@
 //! take the nodes after them as their operand, so a row of nodes is written by
 //! [`Writer::sequence`], which looks ahead.
 
+use decker_text::Color;
 use typst_syntax::ast::{self, AstNode};
 use typst_syntax::{SyntaxKind, SyntaxNode};
 
@@ -58,6 +59,8 @@ pub(super) struct Style {
     pub(super) form: Option<&'static str>,
     /// OMML's `m:scr`: `double-struck`, `script`, `fraktur`, `sans-serif`, `monospace`.
     pub(super) alphabet: Option<&'static str>,
+    /// The color of the letters, if they have one.
+    pub(super) color: Option<Color>,
 }
 
 /// Writes the nodes of a formula as OMML, keeping what the nodes around a node change.
@@ -145,13 +148,19 @@ impl Writer<'_> {
         if !properties.is_empty() {
             properties = format!("<m:rPr>{properties}</m:rPr>");
         }
+        if let Some(color) = style.color {
+            let color = crate::docx::markup::color(color);
+            properties += &format!(
+                "<w:rPr><w:rFonts w:ascii=\"Cambria Math\" w:hAnsi=\"Cambria Math\"/><w:color w:val=\"{color}\"/></w:rPr>"
+            );
+        }
         format!("<m:r>{properties}<m:t xml:space=\"preserve\">{}</m:t></m:r>", xml(text))
     }
 
     /// A run of upright letters, as the name of an operator; bold stays bold.
     pub(super) fn upright(&self, text: &str) -> String {
         let form = if self.style.form == Some("b") { "b" } else { "p" };
-        self.run_as(text, Style { form: Some(form), alphabet: None })
+        self.run_as(text, Style { form: Some(form), alphabet: None, ..self.style })
     }
 
     /// Text that is not math (`"if"`), set as in the paragraph around.

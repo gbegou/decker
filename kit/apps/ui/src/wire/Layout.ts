@@ -9,6 +9,7 @@ import type { Numbering } from "./Numbering";
 import type { Output } from "./Output";
 import type { Page } from "./Page";
 import type { Running } from "./Running";
+import type { Symbols } from "./Symbols";
 import type { Tables } from "./Tables";
 import type { TextOptions } from "./TextOptions";
 
@@ -61,6 +62,10 @@ tables: Tables,
  * Where figures and tables stand.
  */
 figures: Figures, 
+/**
+ * The symbols of the notations.
+ */
+symbols: Symbols, 
 /**
  * What is printed at the head and the foot of pages.
  */

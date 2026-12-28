@@ -232,7 +232,7 @@ impl Importer<'_> {
                 row
             })
             .collect();
-        Some(BlockKind::Table(Table { columns, rows, header_rows, merges: Vec::new(), caption }))
+        Some(BlockKind::Table(Table { columns, rows, header_rows, caption, ..Table::default() }))
     }
 
     /// The text of a cell: content in brackets, `table.cell(…)[…]`, or a value.
@@ -275,7 +275,7 @@ impl Importer<'_> {
         let exprs: Vec<ast::Expr> = markup.exprs().collect();
         let split = exprs.iter().position(|expr| matches!(expr, ast::Expr::Parbreak(_))).unwrap_or(exprs.len());
         let text = self.text_of(&exprs[..split]);
-        self.push(BlockKind::Theorem(Theorem { kind: (*kind).to_string(), name, text }));
+        self.push(BlockKind::Theorem(Theorem { kind: (*kind).to_string(), name, text, ..Theorem::default() }));
         for paragraph in exprs[split..].split(|expr| matches!(expr, ast::Expr::Parbreak(_))) {
             let text = self.text_of(paragraph);
             if !text.is_empty() {

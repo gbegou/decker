@@ -2,6 +2,7 @@
 // the path in a prompt, which the test answers; the rest is what the app does.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,6 +82,48 @@ test("a presentation is written as pictures and as a Typst project, and read bac
   await shows(page, "back");
   await page.locator(".toast[role=status]").waitFor();
   assert.match(await page.locator("[data-status=slides]").innerText(), /3 slides/);
+  await page.close();
+});
+
+/** Four slides of a layout, with their number and a footer typed on each. */
+const TYPED = `format = 5
+width = 960.0
+height = 540.0
+
+[[layouts]]
+name = "Part"
+${[1, 2, 3, 4]
+  .map(
+    (rank) => `
+[[slides]]
+layout = "Part"
+${[
+  [800, String(rank + 7)],
+  [300, "Tides, 2026"],
+]
+  .map(([x, words]) => `\n[[slides.elements]]\ntype = "text"\nrect = [${x}.0, 505.0, 200.0, 25.0]\n\n[[slides.elements.paragraphs]]\ntext = "${words}"\n`)
+  .join("")}`,
+  )
+  .join("")}`;
+
+test("numbers and footers typed on every slide of a PowerPoint file are offered to the layout", async () => {
+  const { page } = await rig.open(1, undefined, () => TYPED);
+  const out = await place();
+  await choose(page, "File", "exportPowerPoint", join(out, "course.pptx"));
+  await page.locator(".question", { hasText: "course.pptx" }).waitFor();
+  await choose(page, "File", "importPowerPoint", join(out, "course.pptx"), join(out, "course"));
+  await shows(page, "course");
+  const said = page.locator(".toast[role=status]");
+  await said.getByText("The slide number is typed on 4 slides, and a footer too").waitFor();
+  await said.getByRole("button", { name: "Automatic numbers and footers" }).click();
+  await until(async () => (await count(page)) === 0, "the slide to have neither of its own");
+  assert.equal(await said.locator("[data-offer]").count(), 0, "it is offered once");
+  await page.keyboard.press("Control+s");
+  const written = () => execFileSync("unzip", ["-p", join(out, "course.dks"), "presentation.toml"], { encoding: "utf8" });
+  await until(() => written().includes("{{slide}}"), "the number in the layout");
+  const toml = written();
+  assert.equal(toml.split("Tides, 2026").length, 2, "the footer is written once");
+  assert.ok(!/text = "1?[0-9]"/.test(toml), "no number is typed any more");
   await page.close();
 });
 

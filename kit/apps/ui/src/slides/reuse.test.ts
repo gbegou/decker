@@ -10,7 +10,7 @@ test("a press adds a slide or takes it out, and Shift adds a row of them", () =>
 });
 
 test("the person is told only when something did not come along", () => {
-  const all = { missing: [], notations: [], definitions: [] };
+  const all = { missing: [], notations: [], definitions: [], layouts: [], kept: 0 };
   expect(incomplete(all)).toBe(false);
   expect(incomplete({ ...all, notations: ["speed"] })).toBe(true);
 });

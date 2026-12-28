@@ -424,9 +424,6 @@ impl Worker {
         match request {
             Request::Run { command, before } => open.run(command, before).map(Some).map_err(|error| error.to_string()),
             Request::SetSource(text) => open.set_source(&text).map_err(|error| error.to_string()),
-            Request::Receive { base, theirs, author } => {
-                open.receive(&base, &theirs, &author).map_err(|error| error.to_string())
-            }
             Request::Undo(caret) => open.undo(caret).map_err(|error| error.to_string()),
             Request::Redo(caret) => open.redo(caret).map_err(|error| error.to_string()),
             // `Close` is taken by `work`, the others by `handle`.

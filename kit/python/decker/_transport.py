@@ -248,6 +248,9 @@ class _Shared:
         self.saves = 0
         """How many times this script saved something: what is open beside may show it."""
         self._listeners: dict[int, Callable[[dict[str, Any]], None]] = {}
+        self.files: dict[Path, Any] = {}
+        """The documents and presentations open as one file, which is locked for the time of it: the same
+        script opening it again is given the same object."""
 
     def acquire(self) -> Host:
         """The host, started if no document uses one yet."""
@@ -279,6 +282,7 @@ class _Shared:
     def forget(self, session: int) -> None:
         """Stops giving a document the events of its session."""
         self._listeners.pop(session, None)
+        self.files = {path: one for path, one in self.files.items() if one._session != session}
 
     def _heard(self, push: dict[str, Any]) -> None:
         """Hands a push to the document it is for, if it is one of those that matter."""
@@ -295,6 +299,7 @@ class _Shared:
     def _stop_locked(self) -> None:
         """The same for a caller that holds the lock already (it cannot be taken twice)."""
         host, self._host, self._users = self._host, None, 0
+        self.files = {}
         if host is not None:
             host.close()
 

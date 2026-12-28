@@ -57,6 +57,8 @@ pub struct Options {
     /// The files that module imports, by name: the definitions and a module for each prefix, when
     /// some names have one (`blq.thickness`). They count only when `notations` is there.
     pub notation_files: Vec<(String, String)>,
+    /// The names of the notations that are symbols.
+    pub symbols: Arc<BTreeSet<String>>,
     /// The text of the file of Typst definitions of the document ([`DEFINITIONS_FILE`]):
     /// its functions and `#let`s are usable in formulas and Typst blocks, and a function
     /// named like a paragraph style or a character style is that style. `None` for a
@@ -134,6 +136,7 @@ impl Options {
                 .collect();
             self.acronyms.insert(acronym.name.clone(), AcronymForms { short, long, languages });
         }
+        self.symbols = Arc::new(set.notations.iter().map(|notation| notation.name.clone()).collect());
         // The first file is the module the source imports; there is always one.
         let mut files = set.to_typst_files(language).into_iter();
         self.notations = files.next().map(|(_, text)| text);

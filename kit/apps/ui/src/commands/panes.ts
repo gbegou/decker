@@ -33,6 +33,9 @@ function take(field: HTMLElement): void {
   if (field instanceof HTMLInputElement || oneLine) field.select();
 }
 
+/** The pane whose first field is waited for; `null` when none is. */
+let awaited: HTMLElement | null = null;
+
 /** How long a pane still empty may take to show its fields, in milliseconds. */
 const PATIENCE = 3000;
 
@@ -49,50 +52,71 @@ function enter(pane: HTMLElement): void {
     pane.tabIndex = -1;
     pane.focus();
   }
+  awaited = pane;
+  const stop = (): void => {
+    watch.disconnect();
+    if (awaited === pane) awaited = null;
+  };
   const watch = new MutationObserver(() => {
     const now = document.activeElement;
     // A field that goes away leaves the keyboard to nobody.
     const waits = now === pane || nobodyHasKeyboard();
-    if (!waits && !pane.contains(now)) return watch.disconnect();
+    if (!waits && !pane.contains(now)) return stop();
     const come = pane.querySelector<HTMLElement>(FOCUSABLE);
     if (waits && come) take(come);
   });
   watch.observe(pane, { childList: true, subtree: true, attributes: true });
-  setTimeout(() => watch.disconnect(), PATIENCE);
+  setTimeout(stop, PATIENCE);
 }
 
 /**
  * What a key that takes the keyboard to a pane and back (F4) must know. The key is done a moment after it is
  * pressed, when what was typed before it is known; a person who clicks in the pane meanwhile is where the key
  * was to take them, and is not sent back to the text, where what they type next would replace what is selected.
+ *
+ * Until then the keyboard is in the text, from the moment the key is pressed: what is typed there waits for the
+ * key and goes after it (`document/order.ts`). A field of a panel would take those letters at once.
  */
 export class WayBack {
-  private hear: ((event: Event) => void) | null = null;
-  private clicked = false;
+  /**
+   * The presses that are not done yet, the first one first: for each, whether the person is where it was to take
+   * them. The keyboard was in the pane, or a click has put it there since. A second press can come before the first
+   * is done, and each has its own answer.
+   */
+  private presses: { settled: boolean }[] = [];
 
-  /** `pane`: the name of the pane. */
-  constructor(private readonly pane: string) {}
+  /** `pane`: the name of the pane; `text` gives the keyboard to the text. */
+  constructor(
+    private readonly pane: string,
+    private readonly text: () => void,
+  ) {}
 
-  /** The key was pressed: clicks in the pane are heard until it is done. */
+  /** The key was pressed: the keyboard is in the text, and clicks in the pane are heard until the key is done. */
   readonly asked = (): void => {
-    this.forget();
-    this.hear = (event) => {
-      if (event.target instanceof Element && event.target.closest(`[data-pane="${this.pane}"]`)) this.clicked = true;
-    };
+    this.presses.push({ settled: this.has(document.activeElement) });
     addEventListener("pointerdown", this.hear, true);
+    this.text();
   };
 
-  /** The key is done: whether the person went in the pane since it was pressed. */
-  readonly wentThere = (): boolean => {
-    const went = this.clicked;
-    this.forget();
-    return went;
+  /**
+   * The key is done: whether the keyboard stays where it is. The person left the pane with the key, or clicked
+   * in it since.
+   */
+  readonly isSettled = (): boolean => {
+    const settled = this.presses.shift()?.settled ?? false;
+    // The keyboard goes to the pane: the presses that waited behind this one are dropped (`InOrder`).
+    if (!settled) this.presses = [];
+    if (this.presses.length === 0) removeEventListener("pointerdown", this.hear, true);
+    return settled;
   };
 
-  private forget(): void {
-    if (this.hear) removeEventListener("pointerdown", this.hear, true);
-    this.hear = null;
-    this.clicked = false;
+  private readonly hear = (event: Event): void => {
+    if (this.has(event.target)) for (const press of this.presses) press.settled = true;
+  };
+
+  /** Whether something of the window is in the pane. */
+  private has(what: EventTarget | null): boolean {
+    return what instanceof Element && what.closest(`[data-pane="${this.pane}"]`) !== null;
   }
 }
 
@@ -132,4 +156,17 @@ export function leavesPane(event: KeyboardEvent): boolean {
 export function nobodyHasKeyboard(): boolean {
   const nowhere = !document.activeElement || document.activeElement === document.body;
   return nowhere && !document.querySelector("[role=dialog], dialog[open]");
+}
+
+/**
+ * Whether what is typed with this key would be lost: the keyboard is in nothing, or the person clicked in a
+ * panel that has no field at all. A panel whose fields are still to come keeps it.
+ */
+export function typedNowhere(event: KeyboardEvent): boolean {
+  if (nobodyHasKeyboard()) return true;
+  const letter = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+  const at = document.activeElement;
+  const pane = at?.closest<HTMLElement>("[data-pane]");
+  if (!letter || !at || !pane || pane.dataset.pane === TEXT_PANE || pane === awaited || at.matches(FOCUSABLE)) return false;
+  return pane.querySelector(FOCUSABLE) === null;
 }

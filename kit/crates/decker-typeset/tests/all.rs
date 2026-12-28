@@ -19,12 +19,15 @@ mod long;
 mod nesting;
 mod notation_languages;
 mod notation_prefixes;
+mod number_patterns;
 mod packages_refuse;
 mod print;
 mod readable;
+mod room;
 mod samples;
 mod slides;
 mod spoken;
+mod symbols;
 
 /// A file of tests that no list names would be compiled by nothing, and its tests would pass by never
 /// running. Each file of this folder is in the list above, or is a program of its own in `Cargo.toml`.

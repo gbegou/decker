@@ -39,9 +39,21 @@ is written, for the owner to send or not.
   (read as pictures: their outlines are not in the file), the words of a sideways section on upright pages (decker
   turns a block, not a section: its figures and tables are turned, and it is said). In EMF and WMF pictures: files with the newer calls only (EMF+), and Chinese and
   Japanese words of WMF, both said. In PowerPoint: pattern fills drawn as coarse checks, the texture of a theme's background (a picture in
-  two colors) and its capitals (`cap="all"`) missing; the line around a picture (that of a shape filled with one is read); the
-  other heads of a line than a triangle, and their sizes; connectors no longer hold to their shapes. To check in PowerPoint: the size of
+  two colors) and its capitals (`cap="all"`) missing; the
+  other heads of a line than a triangle, and their sizes; words of two sizes in one paragraph (see below). A connector holds to its shapes in the exported file, not in decker. To check in PowerPoint: the size of
   the circles of a gradient, which the Open XML text does not say (ours reach the farthest corner).
+- What still sets a deck from PowerPoint apart, after a course of 145 slides (7 look wrong with fonts as wide as its own, 16 without):
+  - *Two sizes in one paragraph* (3 of the 7). A small remark after a formula takes the size of the formula and goes
+    past the slide; small words under a name, in the same paragraph, no longer fit in their box.
+    To do: a size in `CharStyle`, as the color is, with its box in the panel, a new number of the slide format, the
+    writers (Typst, PowerPoint) and the reader. The distance between lines then follows the largest letter of each line.
+  - *A label over a formula.* The writer put a word above a term by eye, and our formulas are not as wide or as high as
+    those in Cambria Math. To do, one of: import the word as part of the formula (`overbrace`, `attach`), when it stands
+    on its term; or typeset an imported formula in a font as wide as Cambria Math, for which there is no free one yet.
+  - *Text over a formula that is lower than in PowerPoint*, the same cause: what is under a tall formula comes a little higher.
+  - *Texts stand a little higher than in PowerPoint*, by a quarter of the size of their letters: it puts the first line
+    at its ascender, decker at its capitals. To do: that room of a font above the first line and under the last, worked
+    out as the distance between lines is (`leadings.rs`), and taken from the insets of an import.
 - Papers with a drawing in TikZ: the pages of decker show it after the first export to LaTeX, which asks and makes its PDF. MNRAS prints no footnote of a title (said at the export).
 - Arabic: none of decker's fonts for reading has it (Hebrew is in Libertinus Serif). It is printed with a font of the computer,
   and where there is none with the letters of code, which is said. To have the same pages everywhere one could come with
@@ -61,7 +73,16 @@ Asked by the owner. Agents that have only the manual and the installed program d
 
 - **Each trial becomes a worked example of the manual**, once it passes without a guess: "Writing a thesis", "A course of slides", "A report by two people", "Exam papers", "A paper and its talk", "Minutes of a meeting". The example's files live in the repository and are built by the checks, so the page cannot go out of date.
 - The examples hold invented material only. What the owner lent for the trials (their thesis, their course) is never put in the repository.
-- A second round drives the real windows; it needs a small harness first.
+- A second round drives the real windows, with [the harness for it](trials.md).
+
+### Two people on one document
+
+Found by the trial of a report by two engineers. [How two copies are made one](architecture/sharing.md#receive-two-copies-made-one)
+is written, and done for a document and every file beside it. Left, in this order:
+
+1. Compare as a view that changes nothing; a block that is removed takes no number from those after it; every edit made
+   from Python is tracked when Track changes is on.
+2. Smaller faults of joining and of git folders, a Word file that comes back, and the same calls from the command line, Python and assistants.
 
 ### Exam papers
 
@@ -72,6 +93,14 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
 - **Named values**: a file `values.toml` in the document, whose values are used in the text and in formulas, and written out in every
   export. Numbers and units are formatted: significant figures, a decimal comma where the language has one. A variant of a
   paper is the same document with other values.
+- **Four outputs from one source**, with the same question numbers, points and variant letter in all of them:
+  - a questions booklet;
+  - an answer booklet: each question number with its points and an answer space. Its first page comes from the template
+    of the school (student number, name). The owner gives that template later, so the cover is a page that can be replaced;
+  - a single booklet, with the answer space below each question;
+  - the key, which can also be laid out like the answer booklet, with the solutions in the spaces.
+- **Answer spaces**: a question, or a part of one (a, b, c), says once what space it gets: lines, a height, a blank box, squared
+  paper, or none. Ruled lines are the default. A space never splits across pages.
 - **A heading, its text and its figure kept together** on a page: an option of the layout.
 - **A template "Exam"**: a bank of questions, variants made from a seed, the total of the points, a marking grid, and a check that the
   paper and its key agree. Tested by the CI, with a page in the manual.

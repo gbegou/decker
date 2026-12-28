@@ -18,6 +18,10 @@ export const layout = {
   "whole.keywords": label("Keywords"),
   "whole.keywordsHint": example("Separated by commas"),
   "whole.date": label("Date"),
+  "whole.slideNumbers": label("Handout slide numbers"),
+  "whole.slideNumbersHint": hint("With the numbers of the talk, a slide that is only in the handout gets a number such as 12.1."),
+  "whole.numbersTalk": option("Talk numbers"),
+  "whole.numbersEach": option("Own numbers"),
   "whole.language": label("Language"),
   "layout.title": heading("Layout"),
   "layout.base": label("Template"),
@@ -87,6 +91,7 @@ export const layout = {
   "layout.figuresTop": label("Floating figures"),
   "layout.tableAbove": label("Captions above tables"),
   "layout.endnotes": label("Endnotes"),
+  "layout.symbolLinks": label("Symbol links"),
   "layout.citations": label("Citation style"),
   "layout.citationsHint": example("ieee, apa or a .csl file"),
 } satisfies Table;
