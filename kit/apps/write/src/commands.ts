@@ -250,7 +250,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "paste", shortcut: "Mod+V", run: () => void document.paste() },
     { id: "pastePlain", shortcut: "Mod+Shift+V", run: () => void document.paste("plain") },
     { id: "pasteSource", run: () => void document.paste("source") },
-    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), everywhere: true },
+    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), everywhere: true, atOnce: true },
     { id: "selectAll", shortcut: "Mod+A", run: () => document.input({ type: "SelectAll" }) },
     toggle("bold", (s) => s.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
     toggle("italic", (s) => s.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),

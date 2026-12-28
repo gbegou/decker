@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
+import { slowly } from "../../ui/e2e/fields.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -68,6 +69,20 @@ test("words are found in the notes and on the slides, and replaced one by one or
   assert.match(text, /In the basin/);
   assert.match(text, /Show the basin, not the sea\./);
   await page.close();
+});
+
+test("Enter right after the words are typed goes to the first find, however late the finds come", async () => {
+  for (const [key, there, slide] of [["Enter", "1 of 3", 0], ["Shift+Enter", "3 of 3", 2]]) {
+    const { page } = await rig.open(1, slowly, (text) => text.replace("Start with the photograph.", "Show the Tank, not the sea."));
+    await page.locator("svg.overlay").first().waitFor();
+    await page.keyboard.press("Control+f");
+    await page.keyboard.type("tank");
+    await page.keyboard.press(key);
+    const count = page.locator("[data-find=count]");
+    assert.equal(await count.innerText(), "", "nothing is said before the finds come");
+    await until(async () => (await count.innerText()) === there && (await shown(page)) === slide, "the find gone to");
+    await page.close();
+  }
 });
 
 test("a version of a presentation is saved, and restored after changes", async () => {

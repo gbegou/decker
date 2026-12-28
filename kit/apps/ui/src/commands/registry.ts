@@ -31,6 +31,11 @@ export interface Command {
    * a command that opens a text gives it the keyboard here, so that no letter is lost.
    */
   before?: () => void;
+  /**
+   * Whether its shortcut does not wait for what was typed before it: the command looks neither at the
+   * selection nor at the content. The find bar has the keyboard at once, so every key pressed next is its own.
+   */
+  atOnce?: boolean;
   /** Whether it can be done now (default: yes). A button is grayed otherwise. */
   enabled?: () => boolean;
   /** Whether it is "on" now, for commands that switch something (bold). */
@@ -55,7 +60,7 @@ export class Registry {
    * `order` runs a command once what was typed before it is known to be done (see
    * `document/order.ts`); without it, a command runs at once.
    */
-  constructor(private order: { run(command: () => void): void } = { run: (command) => command() }) {}
+  constructor(private order: { run(command: () => void, atOnce?: boolean): void } = { run: (command) => command() }) {}
 
   /** Adds commands. A command added twice replaces the first. */
   add(...commands: Command[]): void {
@@ -119,7 +124,7 @@ export class Registry {
     if (command.enabled?.() !== false) command.before?.();
     this.order.run(() => {
       if (command.enabled?.() !== false) command.run();
-    });
+    }, command.atOnce);
     return true;
   }
 }

@@ -28,8 +28,7 @@ async function replaced(page, wait) {
 
 for (const late of [false, true]) {
   test(`what is typed after a replacement goes after it, and takes nothing away${late ? ", with late answers" : ""}`, async () => {
-    const { page, file } = await rig.open(TEXT);
-    if (late) await slowly(page);
+    const { page, file } = await rig.open(TEXT, {}, { prepare: late ? slowly : undefined });
     await replaced(page, late ? SEEN : 300);
     await page.keyboard.press("Escape");
     await page.keyboard.type("QQQ");
@@ -37,6 +36,20 @@ for (const late of [false, true]) {
     await page.close();
   });
 }
+
+test("Enter right after the words are typed goes to the first result, however late the results come", async () => {
+  const text = "# Method\n\nThe foam is cut. A foam of glass.\n\n## Tank\n\nThe foam floats.\n";
+  for (const [key, there] of [["Enter", "1 of 3"], ["Shift+Enter", "3 of 3"]]) {
+    const { page } = await rig.open(text, {}, { prepare: slowly });
+    await page.keyboard.press("Control+f");
+    await page.keyboard.type("foam");
+    await page.keyboard.press(key);
+    assert.equal(await page.locator("[data-find=count]").innerText(), "", "nothing is said before the results come");
+    await page.locator("[data-find=count]").filter({ hasText: there }).waitFor();
+    await page.locator(".selected").first().waitFor();
+    await page.close();
+  }
+});
 
 test("what is typed after all are replaced takes nothing away", async () => {
   const { page, file } = await rig.open(TEXT);

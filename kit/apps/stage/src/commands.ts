@@ -208,7 +208,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "paste", shortcut: "Mod+V", run: () => void presentation.paste(), enabled: onCanvas },
     { id: "duplicate", shortcut: "Mod+D", run: () => presentation.run({ type: "Duplicate" }), enabled: anything },
     { id: "deleteSelection", run: () => presentation.run({ type: "Delete" }), enabled: anything },
-    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), enabled: () => presentation.model !== null, everywhere: true },
+    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), enabled: () => presentation.model !== null, everywhere: true, atOnce: true },
     {
       id: "selectAllElements",
       shortcut: "Mod+A",

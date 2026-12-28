@@ -83,13 +83,16 @@ export class InOrder {
     void opened.catch(() => {}).finally(() => this.release(before));
   }
 
-  /** Runs a command once the window knows what was done before it: now, when it does. */
-  run(command: () => void): void {
+  /**
+   * Runs a command once the window knows what was done before it: now, when it does. One that need not
+   * know (`atOnce`) runs now too, unless another command is waited for: it then has its turn after it.
+   */
+  run(command: () => void, atOnce = false): void {
     if (this.held && !this.running) {
-      this.held.push({ go: () => this.run(command), letters: "" });
+      this.held.push({ go: () => this.run(command, atOnce), letters: "" });
       return;
     }
-    if (!this.behind || this.running) {
+    if (atOnce || !this.behind || this.running) {
       command();
       return;
     }

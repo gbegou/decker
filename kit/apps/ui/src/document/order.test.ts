@@ -94,6 +94,24 @@ it("what is typed waits for the field of something just put in, also when a comm
   }
 });
 
+it("a command that looks at nothing waits for no answer, but keeps its turn behind one that waits", async () => {
+  const did: string[] = [];
+  let answer = () => {};
+  const order = new InOrder(
+    () => new Promise((resolve) => (answer = resolve)),
+    () => "page",
+  );
+  order.send(() => did.push("a"), "a");
+  order.run(() => did.push("find"), true);
+  expect(did).toEqual(["a", "find"]);
+  order.run(() => did.push("copy"));
+  order.run(() => did.push("find again"), true);
+  expect(did).toEqual(["a", "find"]);
+  answer();
+  await settled();
+  expect(did).toEqual(["a", "find", "copy", "find again"]);
+});
+
 it("goes on when the answer fails", async () => {
   const did: string[] = [];
   const order = new InOrder(
