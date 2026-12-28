@@ -49,8 +49,8 @@ anyway, but decker may refuse, or the file may not meet the standard.
 
 ![What PDF/UA finds missing](../images/write-pdf-standard.png)
 
-decker keeps these choices in the document, except the pages and the tags, so they're there next time, on any computer. If you'd
-saved the document, decker saves it again with them. You can undo them.
+You don't need to set these again next time. decker keeps them in the document, except the pages and the tags, so they also
+work on another computer. If your document was already saved, decker saves it again to include them. You can undo them.
 
 ### For a blind review
 

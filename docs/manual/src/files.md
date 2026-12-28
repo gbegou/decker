@@ -114,8 +114,8 @@ decker keeps your settings in a folder:
 | Linux | `~/.config/decker` |
 | macOS | `~/Library/Application Support/decker` |
 
-Your macros and the logs are in there, along with `settings.toml`. That file says where your libraries are, holds
-your name and your research profile, and records whether decker may [look up DOIs](library/bibliography.md#looking-up-a-doi).
+Your macros and the logs are in there, along with `settings.toml`. That file has your name, your research profile
+and where your libraries are, and says whether decker may [look up DOIs](library/bibliography.md#looking-up-a-doi).
 If you remove decker, the folder stays.
 
 decker goes online for two things only, and only when you ask: to look up a DOI, and to

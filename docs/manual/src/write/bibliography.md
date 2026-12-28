@@ -55,6 +55,10 @@ decker asks which one to keep. With **Keep both**, the library's entry gets a ne
 You don't have to open the manager for this: once you've chosen a library, typing **@** in the text lists its
 entries too, after your document's own.
 
+You can also go the other way. Entries that your library doesn't have, or has in another version, show **Send to
+library**: click it to copy yours there. This replaces the library's version. To copy every entry the library doesn't have yet, click
+**Send missing to library** above the list.
+
 Be careful when you edit an entry in the library: decker writes the change to your `.bib` file right away, and Ctrl+Z
 won't undo it.
 

@@ -63,6 +63,9 @@ If you already have a LaTeX preamble, click **Import from LaTeX…** and paste i
 ## Your library
 
 As with the bibliography, you can keep one notation library for all your documents: click **Library** and choose a
-file. When you add a notation from it, decker copies it into the document. The other way round, **Send to library** copies a
-notation you wrote here, and **Send missing to library** copies all those your library doesn't have yet. **Open library** opens it in
+file. When you add a notation from it, decker copies it into the document. **Open library** opens it in
 [its own window](../library/notations.md).
+
+You can also go the other way. Notations that your library doesn't have, or has in another version, show **Send to library**:
+click it to copy yours there. This replaces the library's version. To copy everything the library doesn't have yet, click
+**Send missing to library** at the top.
