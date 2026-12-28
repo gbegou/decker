@@ -24,7 +24,7 @@ export function listingBlock(listing: Listing): BlockKind {
 }
 
 /** A new block of raw Typst: empty, to be written in its panel. */
-export const RAW: BlockKind = { type: "Raw", value: { typst: "", latex: "" } };
+export const RAW: BlockKind = { type: "Raw", value: { typst: "", latex: "", from_here: false } };
 
 /**
  * The characters of a stretch of a text, from one offset to another: the words an

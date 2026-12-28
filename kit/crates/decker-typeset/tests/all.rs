@@ -22,6 +22,7 @@ mod notation_prefixes;
 mod number_patterns;
 mod packages_refuse;
 mod print;
+mod raw;
 mod readable;
 mod room;
 mod samples;

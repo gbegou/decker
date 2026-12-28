@@ -239,11 +239,15 @@ fn what_reaches_from_a_chapter_to_the_next_is_typeset_whole() {
     let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
     let raw = |typst: &str| format!("```{{=typst}}\n{typst}\n```");
     let whole = |document: &Document| !bench.parts(document, None).compiled.is_by_parts();
-    assert!(whole(&thesis(CHAPTERS, &raw("#set text(fill: red)"))));
+    let from_here = "```{=typst .from-here}\n#set text(fill: red)\n```";
+    assert!(whole(&thesis(CHAPTERS, from_here)));
     assert!(whole(&thesis(CHAPTERS, &raw("#counter(page).update(7)"))));
     assert!(whole(&thesis("", "Words.")), "without chapters");
     // What acts where it is written only is no hindrance.
     bench.same(&thesis(CHAPTERS, &raw("#text(fill: red)[Red.]")), None, "raw");
+    let rule = thesis(CHAPTERS, &raw("#set text(fill: red)\nRed."));
+    assert!(!whole(&rule));
+    bench.same(&rule, None, "raw with a rule");
 }
 
 #[test]

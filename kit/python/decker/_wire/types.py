@@ -5503,7 +5503,11 @@ class Quote(t.TypedDict):
     text: "Text"
 
 
-class Raw(t.TypedDict):
+class _Raw_Optional(t.TypedDict, total=False):
+    from_here: bool
+
+
+class Raw(_Raw_Optional):
     latex: str
     typst: str
 

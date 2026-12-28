@@ -193,7 +193,7 @@ impl Writer<'_> {
             BlockKind::Raw(raw) if brackets(&raw.typst) > DEEPEST_RAW => {
                 out.value(Call::new("decker.broken-block").arg("its brackets are nested too deeply"));
             }
-            BlockKind::Raw(raw) => out.pieces.push(Piece::Own(raw.typst.clone())),
+            BlockKind::Raw(raw) => out.pieces.push(Piece::Own(super::raw::in_its_block(raw))),
         }
         out
     }

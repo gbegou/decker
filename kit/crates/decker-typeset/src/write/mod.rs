@@ -27,6 +27,7 @@ mod inline;
 mod lists;
 mod math;
 mod options;
+mod raw;
 mod setup;
 pub(crate) mod symbols;
 mod tables;
@@ -54,6 +55,7 @@ pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
 pub use math::{decimal_commas, formula_as_typed, formula_problem};
 pub use options::{AcronymForms, ByParts, Changes, Earlier, Options, UserTemplate};
+pub use raw::{only_sets, raw_as_typed};
 pub(crate) use setup::{language, language_call, region};
 pub(crate) use text_writer::{NumberedNotes, TextWriter};
 

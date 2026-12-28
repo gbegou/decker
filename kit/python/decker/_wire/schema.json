@@ -17349,6 +17349,10 @@
     },
     "Raw": {
       "properties": {
+        "from_here": {
+          "default": false,
+          "type": "boolean"
+        },
         "latex": {
           "type": "string"
         },

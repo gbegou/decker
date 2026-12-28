@@ -34,7 +34,7 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 9] = [
+const CHECKS: [Check; 10] = [
     differences,
     unknown_citations,
     unknown_references,
@@ -44,6 +44,7 @@ const CHECKS: [Check; 9] = [
     unknown_blocks,
     unread::fields,
     unread::attributes,
+    rules_for_nothing,
 ];
 
 /// Runs every check. The findings are in the order of the document within each check.
@@ -232,6 +233,20 @@ fn unknown_blocks(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     }
 }
 
+/// A block of raw Typst that only sets rules, which end with it: it does nothing.
+fn rules_for_nothing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    for block in checked.document.blocks() {
+        let BlockKind::Raw(raw) = &block.kind else { continue };
+        if raw.from_here || !decker_typeset::only_sets(&raw.typst) {
+            continue;
+        }
+        let message = "This raw Typst changes nothing: its rules end with the block.";
+        let hint = "To apply them to everything that follows, check “From here on” in the block's properties, or \
+                    write `{=typst .from-here}` in the source.";
+        found.push(Diagnostic::warning("raw.nothing", Place::Block(block.id), message).with_hint(hint));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,6 +297,14 @@ mod tests {
         assert_eq!(codes(text, &[]), ["block.unknown"]);
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         assert!(decker_doc::format::write(&document).expect("written").contains("::: {.toc}\nHere.\n:::"));
+    }
+
+    #[test]
+    fn raw_typst_whose_rules_reach_nothing_is_said() {
+        let only = "```{=typst}\n#set text(size: 7pt)\n```\n\nText.\n";
+        assert_eq!(codes(only, &[]), ["raw.nothing"]);
+        assert!(codes(&only.replace("{=typst}", "{=typst .from-here}"), &[]).is_empty());
+        assert!(codes(&only.replace("7pt)", "7pt)\nSmall."), &[]).is_empty());
     }
 
     #[test]

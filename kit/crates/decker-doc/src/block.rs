@@ -322,6 +322,10 @@ pub struct Raw {
     /// What the LaTeX export writes in its place; when empty the block is left out of that
     /// export, with a warning.
     pub latex: String,
+    /// Whether the rules and the names of the Typst markup (`#set`, `#show`, `#let`, `#import`) also hold for
+    /// all that follows. Without it they end with the block.
+    #[serde(default)]
+    pub from_here: bool,
 }
 
 /// Which text of a block: a block can hold several (a figure has a caption and one per

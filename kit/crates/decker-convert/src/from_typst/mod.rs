@@ -272,15 +272,20 @@ impl Importer<'_> {
     /// Keeps a part of the source as raw Typst, joined to the raw block before it when
     /// nothing came between them.
     fn keep(&mut self, node: &SyntaxNode) {
-        let typst = format!("#{}", source_of(node).trim_start_matches('#'));
+        let source = format!("#{}", source_of(node).trim_start_matches('#'));
+        let inside = decker_typeset::raw_as_typed(&source).map(str::to_string);
+        // A rule of a Typst file holds for all that follows it.
+        let from_here = inside.is_none() && decker_typeset::only_sets(&source);
+        let typst = inside.unwrap_or(source);
         if self.after_raw {
             if let Some((_, BlockKind::Raw(raw))) = self.blocks.last_mut() {
                 raw.typst.push('\n');
                 raw.typst.push_str(&typst);
+                raw.from_here |= from_here;
                 return;
             }
         }
-        self.push(BlockKind::Raw(decker_doc::Raw { typst, latex: String::new() }));
+        self.push(BlockKind::Raw(decker_doc::Raw { typst, from_here, ..decker_doc::Raw::default() }));
         self.after_raw = true;
         let message = "Unsupported content is kept as raw Typst: only Typst shows it.".to_string();
         self.mention("raw", "typst.raw", self.line(node.span()), message);

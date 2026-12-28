@@ -267,6 +267,9 @@ such as a data sample, so that decker doesn't check its spelling.
 decker prints the Typst part on the pages. The LaTeX part takes its place when you export to LaTeX. Leave no
 empty line between the two, or decker reads them as two separate blocks. You can leave the LaTeX part out.
 
+Rules such as `#set text(size: 7pt)` end with the block. Write ```` ```{=typst .from-here} ```` to apply them to
+everything that follows.
+
 ## Names decker doesn't know
 
 You can add names of your own, for a script to read later:

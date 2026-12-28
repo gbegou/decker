@@ -485,7 +485,7 @@ mod tests {
             ..Figure::default()
         };
         let no_file = document.push(BlockKind::Figure(figure));
-        let raw = document.push(BlockKind::Raw(Raw { typst: "#no-such-function()".into(), latex: String::new() }));
+        let raw = document.push(BlockKind::Raw(Raw { typst: "#no-such-function()".into(), ..Raw::default() }));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [no_file, raw]);
         assert!(typeset.failed[&no_file].contains("file not found"), "{}", typeset.failed[&no_file]);
@@ -532,7 +532,7 @@ mod tests {
         let mut document = Document::new();
         let theorem = document.push(BlockKind::Theorem(Theorem { text: Text::plain("Stated."), ..Theorem::default() }));
         let attrs = decker_doc::BlockAttrs { continues: true, ..decker_doc::BlockAttrs::default() };
-        let raw = Raw { typst: "#speed".into(), latex: String::new() };
+        let raw = Raw { typst: "#speed".into(), ..Raw::default() };
         let inside = document.insert(usize::MAX, attrs, BlockKind::Raw(raw));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [inside]);
@@ -544,7 +544,7 @@ mod tests {
         let mut document = Document::new();
         document.push(paragraph("Sound."));
         // Raw markup that leaves a bracket open breaks what follows it, not itself.
-        document.push(BlockKind::Raw(Raw { typst: "#[".into(), latex: String::new() }));
+        document.push(BlockKind::Raw(Raw { typst: "#[".into(), ..Raw::default() }));
         let result = typeset(&Engine::new(), &document, &Files::none(), &Options::default());
         // Either it is set aside or it is an error; it must not panic or loop.
         if let Ok(typeset) = result {

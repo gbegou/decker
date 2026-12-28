@@ -12,6 +12,18 @@ example, this makes a gray box:
 #rect(fill: luma(230), inset: 8pt)[A box made by *Typst*.]
 ```
 
+Rules you write with `#set` or `#show`, and names you define with `#let`, stop at the end of the block. So
+`#set text(size: 7pt)` followed by a sentence makes that sentence small and leaves the next paragraph alone. If you want
+a rule to apply to everything after it, check **From here on**. This block, for example, indents your
+paragraphs from there to the end:
+
+```typst
+#set par(first-line-indent: 1em)
+```
+
+If a block has nothing but rules and you haven't checked **From here on**, it does nothing, and **View, Problems**
+tells you so.
+
 The second field is for LaTeX code to use instead when you export to LaTeX. If you leave it empty, the
 LaTeX export leaves the block out.
 

@@ -42,6 +42,8 @@ export const write = {
   "inspector.raw": heading("Raw Typst"),
   "inspector.index": heading("Index entry"),
   "raw.typst": label("Typst markup"),
+  "raw.fromHere": label("From here on"),
+  "raw.fromHere.help": help("Apply the rules and names in this Typst code to everything after it too."),
   "raw.latex": label("LaTeX replacement"),
   "index.entry": label("Entry"),
   "index.entryHint": example("tide!spring (! before a subentry)"),

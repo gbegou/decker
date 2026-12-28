@@ -247,9 +247,13 @@ fn code_and_raw_markup() {
     let code = Code { source: "print(\"tide\")\n```\n".into(), language: "python".into(), caption: text("Printing.") };
     let blocks = vec![
         (labelled("lst:tide"), BlockKind::Code(code)),
-        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#v(1cm)".into(), latex: "\\vspace{1cm}".into() })),
-        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#pagebreak()".into(), latex: String::new() })),
-        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: String::new(), latex: "\\clearpage".into() })),
+        (
+            BlockAttrs::default(),
+            BlockKind::Raw(Raw { typst: "#v(1cm)".into(), latex: "\\vspace{1cm}".into(), from_here: false }),
+        ),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#pagebreak()".into(), ..Raw::default() })),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#set par()".into(), from_here: true, ..Raw::default() })),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { latex: "\\clearpage".into(), ..Raw::default() })),
     ];
     let expected = "\
 ````python
@@ -269,6 +273,10 @@ print(\"tide\")
 
 ```{=typst}
 #pagebreak()
+```
+
+```{=typst .from-here}
+#set par()
 ```
 
 ```{=latex}

@@ -93,7 +93,7 @@ fn numbers_just_updated_are_those_typst_counts() {
     let layouts = others.map(|(name, layout)| (name.to_string(), layout.to_string())).into_iter().chain(bases);
     for (name, layout) in layouts {
         // A piece of Typst that sets something: the document is typeset as one source, chapters or not.
-        let document = paper(&layout, "```{=typst}\n#set text(fill: black)\n```");
+        let document = paper(&layout, "```{=typst .from-here}\n#set text(fill: black)\n```");
         let (held, counted) = (bench.held(&document, Held::updated(&document), None), bench.counted(&document));
         assert!(!held.compiled.is_by_parts(), "{name}");
         assert!(held.written.source.contains("decker.held("), "{name}: nothing waits");
