@@ -98,6 +98,8 @@ pub(crate) struct Whole {
 pub(crate) struct Early {
     /// The number of the job.
     pub(crate) number: u64,
+    /// The revision of the document that was typeset.
+    pub(crate) revision: u64,
     /// The pages.
     pub(crate) laid: Laid,
 }
@@ -122,11 +124,12 @@ impl Job {
             options: self.options.clone(),
             before: Before { ground: ground.clone(), told: told.clone(), look: *look },
         };
+        let revision = self.state.revision;
         let show = || {
             if let Whole { number, laid: Some(laid), is_early: true, is_to_wait: false, .. } =
                 meanwhile.run_once(engine, None)
             {
-                early(Early { number, laid });
+                early(Early { number, revision, laid });
             }
         };
         patience.meanwhile(|| self.run_once(engine, Some(early)), show)
@@ -138,7 +141,7 @@ impl Job {
         let last = before.ground.as_ref().map(|ground| ground.typeset());
         let show = |done| {
             if let Some(early) = early {
-                early(Early { number, laid: laid(done, document.clone(), &before) });
+                early(Early { number, revision: state.revision, laid: laid(done, document.clone(), &before) });
             }
         };
         let show: Option<&(dyn Fn(Typeset) + Sync)> = early.map(|_| &show as _);

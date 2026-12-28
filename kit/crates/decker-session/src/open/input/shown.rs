@@ -90,7 +90,9 @@ impl OpenDocument {
                 let spans = self.stretches(&from, &to);
                 let boxes =
                     spans.iter().flat_map(|span| geometry.stretch(span.block, &span.part, span.start, span.end));
-                (geometry.caret(focus), boxes.collect())
+                let at_end = self.line_end.as_ref().filter(|end| *end == focus);
+                let caret = at_end.and_then(|end| geometry.caret_after(end)).or_else(|| geometry.caret(focus));
+                (caret, boxes.collect())
             }
         };
         let (style, shape) = (self.selection_style(), self.selection_shape());

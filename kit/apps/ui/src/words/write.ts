@@ -144,6 +144,8 @@ export const write = {
   "status.saved": status("Saved"),
   "status.tracking": status("Tracking changes"),
   "status.trackingCount": status("Tracking changes ({count})"),
+  "status.problems": status("{count} {count|problem|problems}"),
+  "status.problems.help": command("Show problems"),
   "status.changes": status("{count} tracked {count|change|changes}"),
   "status.changes.help": command("Show changes and comments"),
   "status.oldNumbers": status("Numbers out of date"),

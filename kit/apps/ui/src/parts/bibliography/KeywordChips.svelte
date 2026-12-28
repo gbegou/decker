@@ -62,7 +62,8 @@
     {#each items as item (item)}
       <li class="chip">
         {item}
-        <button type="button" aria-label={say("keywords.remove", { keyword: item })} onclick={() => onchange(items.filter((one) => one !== item))}><Icon name="close" size={12} /></button>
+        <!-- Not among the fields Tab goes through: Backspace in the box takes the last word away. -->
+        <button type="button" tabindex="-1" aria-label={say("keywords.remove", { keyword: item })} onclick={() => onchange(items.filter((one) => one !== item))}><Icon name="close" size={12} /></button>
       </li>
     {/each}
   </ul>

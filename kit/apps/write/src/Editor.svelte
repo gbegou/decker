@@ -476,9 +476,12 @@
     });
   });
 
-  // The problems panel opens by itself when the document has an error.
+  /** Whether the problems panel was open once: closed since, it stays so until it is asked for. */
+  let problemsSeen = false;
+  // It opens by itself the first time the document has an error. The status bar then says how many there are.
   $effect(() => {
-    if (document.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
+    if (view.problems) problemsSeen = true;
+    else if (!problemsSeen && document.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
   });
 
   // The name of the document, with a dot when it is not saved, as the window's title.
@@ -616,7 +619,7 @@
   </div>
   {/if}
 
-  <WriteStatus {document} tracking={view.tracking} changes={view.changes} onreview={() => (view.review = true)} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
+  <WriteStatus {document} tracking={view.tracking} changes={view.changes} onreview={() => (view.review = true)} onproblems={view.problems ? null : () => (view.problems = true)} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
       languagePlace = { x, y };
       view.language = "selection";
     }} counts={documentCounts(

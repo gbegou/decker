@@ -1,7 +1,7 @@
 // The words of the panel Document and layout.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, example, heading, hint, label, option, type Table } from "./kinds";
+import { command, example, heading, hint, label, option, status, type Table } from "./kinds";
 
 export const layout = {
   "whole.title": heading("Document"),
@@ -14,6 +14,7 @@ export const layout = {
   "whole.institutionsHint": example("Institutions, separated by semicolons"),
   "whole.addAuthor": command("Add author"),
   "whole.removeAuthor": command("Remove author"),
+  "whole.authorRemoved": status("Author removed: {who}. To get the author back, choose Edit, Undo."),
   "whole.summary": label("Abstract"),
   "whole.keywords": label("Keywords"),
   "whole.keywordsHint": example("Separated by commas"),

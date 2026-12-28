@@ -4,7 +4,7 @@ use decker_doc::edit::{Command, EditError, Span};
 use decker_doc::{word_boundary, BlockKind, Part, Position, Stop};
 use decker_typeset::Geometry;
 
-use super::{paragraph_after, paragraph_at, Key, Selection};
+use super::{paragraph_after, paragraph_at, Input, Key, Selection};
 use crate::open::OpenDocument;
 
 impl OpenDocument {
@@ -29,6 +29,21 @@ impl OpenDocument {
         }
         // The arrows move the selection and leave the document as it is.
         Ok(false)
+    }
+
+    /// Whether an input is about a place on the pages (which character is at a point, where a line ends) and they do not
+    /// show the text as it is now.
+    pub(crate) fn lacks_lines(&self, input: &Input) -> bool {
+        match input {
+            // On pages of the text as it is, though not those of the caret: a document that is still opening.
+            Input::Click { .. } | Input::Drag { .. } => self.view.lines(self.revision).is_none(),
+            _ => input.reads_pages() && matches!(self.selection, Selection::Text { .. }) && !self.knows_lines(),
+        }
+    }
+
+    /// Whether the pages say where the lines of the text are as it is now, at the place of the caret.
+    pub(crate) fn knows_lines(&self) -> bool {
+        self.view.lines(self.revision).is_some() && !self.is_elsewhere()
     }
 
     /// The left and right arrows.
@@ -94,7 +109,10 @@ impl OpenDocument {
 
     /// The up and down arrows: one line on the pages.
     fn vertical(&mut self, down: bool, extend: bool) -> Result<bool, EditError> {
-        let Some(geometry) = self.view.geometry() else { return Ok(false) };
+        let Some(geometry) = self.view.lines(self.revision) else {
+            self.beside(down, extend);
+            return Ok(false);
+        };
         let target = match &self.selection {
             Selection::Nothing => None,
             // From a block as a whole: what is before or after it.
@@ -102,9 +120,11 @@ impl OpenDocument {
             Selection::Text { focus, .. } => {
                 // The column is where the caret was when the arrows started: going
                 // through a short line does not pull it to the left for good.
-                let column = self.column.or_else(|| geometry.caret(focus).map(|caret| caret.x));
+                let (from, at_end) = on_its_line(focus, self.line_end.as_ref());
+                let caret = || if at_end { geometry.caret_after(focus) } else { geometry.caret(focus) };
+                let column = self.column.or_else(|| caret().map(|caret| caret.x));
                 self.column = column;
-                let found = column.and_then(|x| geometry.vertical(focus, down, x));
+                let found = column.and_then(|x| geometry.vertical(&from, down, x));
                 let caption = if extend { None } else { self.by_empty_caption(focus, down, found.as_ref()) };
                 // The caption of a table is written after its cells and drawn above them: what
                 // the lines lead to can be the table again, from its last row.
@@ -122,22 +142,39 @@ impl OpenDocument {
         Ok(false)
     }
 
+    /// The up and down arrows without pages of this text to read the lines from: the text before or after.
+    fn beside(&mut self, down: bool, extend: bool) {
+        let from = match &self.selection {
+            Selection::Nothing => return,
+            Selection::Block(block) => Stop::On(*block),
+            Selection::Text { focus, .. } => Stop::At(self.document.text_edge(focus, !down)),
+        };
+        let stop = self.document.step(&from, down).unwrap_or(from);
+        self.selection = self.moved_to(stop, extend);
+    }
+
     /// Home and End: the ends of the line the caret is on.
     fn line_edge(&mut self, start: bool, extend: bool) {
         let Some(focus) = self.selection.focus().cloned() else { return };
-        let line = self.view.geometry().and_then(|geometry| geometry.line(&focus));
-        // Without pages to read the line from, the ends of the text.
-        let offset = match line {
-            Some((first, last)) => {
-                if start {
-                    first
-                } else {
-                    last
-                }
+        let (on, _) = on_its_line(&focus, self.line_end.as_ref());
+        let geometry = self.view.lines(self.revision);
+        let line = geometry.and_then(|geometry| geometry.line(&on));
+        // Without pages of this text to read the line from (Typst refused it), the ends of the text.
+        let (first, last) = line.unwrap_or_else(|| {
+            let edge = |start| self.document.text_edge(&focus, start).offset;
+            (edge(true), edge(false))
+        });
+        let mut to = Position { offset: if start { first } else { last }, ..focus };
+        self.line_end = None;
+        if let Some(geometry) = geometry.filter(|geometry| !start && geometry.is_cut(&to)) {
+            if geometry.is_after_space(&to) {
+                // Before the space that ends the line: after it, the next line starts.
+                to.offset -= 1;
+            } else {
+                self.line_end = Some(to.clone());
             }
-            None => self.document.text_edge(&focus, start).offset,
-        };
-        self.selection = self.moved_to(Stop::At(Position { offset, ..focus }), extend);
+        }
+        self.selection = self.moved_to(Stop::At(to), extend);
     }
 
     /// Backspace (`forward` false) and Delete (`forward` true).
@@ -274,4 +311,11 @@ impl OpenDocument {
             _ => Ok(false),
         }
     }
+}
+
+/// The place that says which line the caret is on, and whether the caret is at the end of that line though the next one
+/// starts at the same place (`end` is where the End key went).
+fn on_its_line(focus: &Position, end: Option<&Position>) -> (Position, bool) {
+    let at_end = end == Some(focus) && focus.offset > 0;
+    (Position { offset: focus.offset - usize::from(at_end), ..focus.clone() }, at_end)
 }

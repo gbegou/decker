@@ -7,6 +7,7 @@ use std::time::Instant;
 use decker_typeset::Engine;
 
 use super::{Now, Worker};
+use crate::open::Input;
 use crate::requests::{Begun, Event, Request, Settled, Typeset};
 use crate::whole::{Early, Whole};
 
@@ -19,6 +20,18 @@ impl Worker {
             }
         } else if self.stale {
             self.show_whole();
+        }
+    }
+
+    /// Has the pages show where the lines of the text are now, for a key that goes by lines. What was typed just
+    /// before may not be on them: it is shown first, and when nothing can show it before the whole is typeset,
+    /// that is waited for. What is asked meanwhile stays behind the key, in its order.
+    pub(super) fn know_lines(&mut self, input: &Input) {
+        if self.stale {
+            self.show();
+        }
+        if self.open.lacks_lines(input) {
+            self.catch_up();
         }
     }
 
@@ -117,8 +130,8 @@ impl Worker {
             return Now::Waits;
         }
         if whole.is_early {
-            let Whole { number, laid: Some(laid), .. } = whole else { return Now::Waits };
-            if self.open.take_early(Early { number, laid }) {
+            let Whole { number, state, laid: Some(laid), .. } = whole else { return Now::Waits };
+            if self.open.take_early(Early { number, revision: state.revision, laid }) {
                 self.stale = false;
                 self.typesetting.changed(false);
                 let shown = self.open.echoed();

@@ -102,6 +102,19 @@
     document.run({ type: "SetLayout", value: changed });
   }
 
+  /** Takes an author away. When there was something about them, a line says what is gone and how to get it back. */
+  function removeAuthor(rank: number): void {
+    const author = meta?.authors[rank];
+    if (!meta || !author) return;
+    const who = author.name || author.email || institutionsOf(meta, rank);
+    changeMeta((copy) => {
+      // Without their institutions first, so that those only they had go too.
+      setInstitutions(copy, rank, "");
+      copy.authors.splice(rank, 1);
+    });
+    if (who) document.told = say("whole.authorRemoved", { who });
+  }
+
   let panel: HTMLElement | undefined = $state();
 
   /** Adds an author and gives the keyboard to the field of the name: that is what comes next. */
@@ -165,29 +178,15 @@
     <fieldset>
       <legend>{say("whole.authors")}</legend>
       {#each meta.authors as author, rank}
-        <div class="author">
-          <div class="name">
-            <input
-              data-author-name
-              data-title-part="Authors"
-              aria-label={say("whole.authorName")}
-              placeholder={say("whole.authorName")}
-              autocomplete="off"
-              {@attach kept(() => author.name, (typed) => changeAuthor(rank, (changed) => (changed.name = typed.trim())))}
-            />
-            <button
-              type="button"
-              class="quiet icon"
-              data-tip={say("whole.removeAuthor")}
-              aria-label={say("whole.removeAuthor")}
-              onclick={() =>
-                changeMeta((copy) => {
-                  // Without their institutions first, so that those only they had go too.
-                  setInstitutions(copy, rank, "");
-                  copy.authors.splice(rank, 1);
-                })}><Icon name="close" size={14} /></button
-            >
-          </div>
+        <div class="author" role="group" aria-label={author.name || say("whole.authorName")}>
+          <input
+            data-author-name
+            data-title-part="Authors"
+            aria-label={say("whole.authorName")}
+            placeholder={say("whole.authorName")}
+            autocomplete="off"
+            {@attach kept(() => author.name, (typed) => changeAuthor(rank, (changed) => (changed.name = typed.trim())))}
+          />
           <input
             aria-label={say("whole.authorEmail")}
             placeholder={say("whole.authorEmail")}
@@ -202,6 +201,15 @@
             autocomplete="off"
             {@attach kept(() => (meta ? institutionsOf(meta, rank) : ""), (typed) => changeMeta((copy) => setInstitutions(copy, rank, typed)))}
           />
+          <!-- Beside the name, and after the fields: Tab goes from the name to the address. -->
+          <button
+            type="button"
+            class="quiet icon"
+            data-removes
+            data-tip={say("whole.removeAuthor")}
+            aria-label={say("whole.removeAuthor")}
+            onclick={() => removeAuthor(rank)}><Icon name="close" size={14} /></button
+          >
         </div>
       {/each}
       <button
@@ -345,19 +353,18 @@
     gap: 6px;
   }
   .author {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr auto;
     gap: 4px;
+  }
+  .author > :global(:not([data-author-name], button)) {
+    grid-column: 1 / -1;
+  }
+  .author button {
+    grid-area: 1 / 2;
   }
   .author + .author {
     margin-top: 6px;
-  }
-  .name {
-    display: flex;
-    gap: 4px;
-  }
-  .name input {
-    flex: 1;
   }
   button.add {
     align-self: flex-start;

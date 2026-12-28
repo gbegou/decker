@@ -38,9 +38,11 @@
   $effect(() => {
     void finder.revision;
     const asked = query;
+    const rank = (questions += 1);
     void finder.find(asked).then((places) => {
       // An answer to an earlier question is dropped.
       if (asked !== query) return;
+      answers = rank;
       found = places;
       answered = asked;
       if (at >= places.length) at = places.length - 1;
@@ -50,6 +52,9 @@
       if (step) go(step);
     });
   });
+  /** How many times the finds were asked for, and which of these questions `found` answers. */
+  let questions = 0;
+  let answers = 0;
   /** Whether the title, the abstract or the keywords have the words too: they are written in a panel. */
   let inTitleBlock = $state(false);
   $effect(() => {
@@ -99,14 +104,17 @@
     finder.replace(place, replacement);
     // The finds are counted again once the document has changed; the one that
     // followed is then at this rank. It is shown when the new list arrives.
-    showNext = true;
+    replacedAfter = questions;
   }
-  /** Whether the find at the current rank is to be shown when the list arrives. */
-  let showNext = false;
+  /**
+   * How many questions were asked when a find was replaced, until the list without it arrives: the
+   * find at the current rank is then shown. An answer to one of them has the places as they were.
+   */
+  let replacedAfter: number | null = null;
   $effect(() => {
     void found;
-    if (!showNext) return;
-    showNext = false;
+    if (replacedAfter === null || answers <= replacedAfter) return;
+    replacedAfter = null;
     if (found.length > 0) {
       at = Math.min(Math.max(at, 0), found.length - 1);
       show();
@@ -154,9 +162,6 @@
         {:else}{say("find.count", { at: at + 1, of: found.length })}{/if}
       {/if}
     </span>
-    {#if inTitleBlock}
-      <button type="button" data-find="title-block" data-tip={say("find.titleBlock.help")} onclick={() => finder.titleBlock?.show()}>{say("find.titleBlock")}</button>
-    {/if}
     <!-- Enter and Shift+Enter do the same: Tab goes straight to what replaces the words. -->
     <button type="button" tabindex="-1" class="quiet icon" data-tip={say("find.previous")} aria-label={say("find.previous")} onclick={() => go(-1)}><Icon name="up" /></button>
     <button type="button" tabindex="-1" class="quiet icon" data-tip={say("find.next")} aria-label={say("find.next")} onclick={() => go(1)}><Icon name="down" /></button>
@@ -165,7 +170,9 @@
     <input bind:this={replaceField} bind:value={replacement} aria-label={say("find.replacement")} placeholder={say("find.replacement")} spellcheck="false" />
     <button type="button" disabled={found.length === 0} onclick={replaceOne}>{say("find.replace")}</button>
     <button type="button" disabled={found.length === 0} onclick={replaceAll}>{say("find.replaceAll")}</button>
+    <!-- After the two fields: Tab goes from the words to what replaces them. -->
     {#if inTitleBlock}
+      <button type="button" data-find="title-block" data-tip={say("find.titleBlock.help")} onclick={() => finder.titleBlock?.show()}>{say("find.titleBlock")}</button>
       <button type="button" data-find="replace-title-block" onclick={() => finder.titleBlock?.replace(query, replacement)}>{say("find.replaceInTitleBlock")}</button>
     {/if}
   </div>

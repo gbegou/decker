@@ -63,6 +63,26 @@ impl Presentation {
     }
 }
 
+/// Where the selection is after finds were replaced, one after the other. A find that was selected
+/// is not any more: the caret is behind the new words, so that typing takes nothing away.
+fn followed(selection: &Selection, operations: &[Operation]) -> Selection {
+    let Selection::Text { to: place, .. } = selection else { return selection.clone() };
+    let mut place = place.clone();
+    for operation in operations {
+        let Operation::ReplaceText { element, part, start, end, with } = operation else { continue };
+        if place.element != *element || place.part != *part || place.offset <= *start {
+            continue;
+        }
+        // Inside what was replaced: where it was, or at the end of what is there now.
+        place.offset = if place.offset >= *end {
+            place.offset - (end - start) + with.len()
+        } else {
+            place.offset.min(start + with.len())
+        };
+    }
+    Selection::caret(place)
+}
+
 impl Editor<'_> {
     /// Puts words in the place of a stretch that was found, with the style of the first character
     /// they replace. The caret goes after them; for the notes, their slide is shown.
@@ -94,7 +114,8 @@ impl Editor<'_> {
         for span in self.presentation.find(query).iter().rev() {
             operations.push(self.replacing(span, with)?);
         }
-        self.commit(transaction("Replace all", operations), selection.clone())
+        let selection = followed(selection, &operations);
+        self.commit(transaction("Replace all", operations), selection)
     }
 
     /// The operation that puts words in the place of a stretch.
@@ -162,9 +183,14 @@ mod tests {
         let (mut presentation, slide, caret) = presentation();
         let before = presentation.clone();
         let all = Command::ReplaceAll { query: query("tank"), with: "basin".into() };
-        let change = Editor::new(&mut presentation, Stamp::default()).run(all, &caret).expect("replaced");
+        let Selection::Text { to, .. } = caret else { panic!("a caret") };
+        let end = Selection::caret(Position { offset: "A tank, two tanks.".len(), ..to });
+        let change = Editor::new(&mut presentation, Stamp::default()).run(all, &end).expect("replaced");
         assert_eq!(presentation.slides()[0].title(), "A basin, two basins.");
         assert_eq!(presentation.slide(slide).expect("the slide").notes.to_plain(), "Show the basin.");
+        // It still is at the end.
+        let Selection::Text { to, .. } = change.selection.clone() else { panic!("a caret") };
+        assert_eq!(to.offset, "A basin, two basins.".len());
         presentation.apply_all(change.undo).expect("undone");
         assert_eq!(presentation, before);
     }

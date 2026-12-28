@@ -53,7 +53,8 @@ Sections, equations and figures keep the numbers they have in the thesis, and **
 chapters too. If something in another chapter isn't in that list, it has no label yet: open its chapter and give it one.
 Page and line numbers are the ones from the last time you had the whole thesis open.
 
-- **Saving** writes this chapter only. If the thesis is open too, its window shows what you saved.
+- **Saving** writes this chapter only. If the thesis is open too, its window shows what you saved. **Edit, Undo** there no
+  longer takes back older changes to this chapter: undo them in the chapter's own window.
 - **Some things belong to the whole thesis**, so you change them in the main document: the title block, the layout,
   tracked changes, file names, and any label another chapter refers to. **File, Open main document** takes you
   there.

@@ -382,9 +382,12 @@
     waiting = now;
   });
 
-  // The problems panel opens by itself when the presentation has an error.
+  /** Whether the problems panel was open once: closed since, it stays so until it is asked for. */
+  let problemsSeen = false;
+  // It opens by itself the first time the presentation has an error. The status bar then says how many there are.
   $effect(() => {
-    if (presentation.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
+    if (view.problems) problemsSeen = true;
+    else if (!problemsSeen && presentation.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
   });
 
   // The name of the presentation, with a dot when it is not saved, as the window's title.
@@ -504,7 +507,7 @@
     {/if}
   </div>
 
-  <SlideStatus {presentation} {counts} zoom={view.zoom} onchoose={chooseFromStatus} />
+  <SlideStatus {presentation} {counts} onproblems={view.problems ? null : () => (view.problems = true)} zoom={view.zoom} onchoose={chooseFromStatus} />
 
   {#if wordMenu}
     <SlideTextMenu

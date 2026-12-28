@@ -17,8 +17,10 @@
     zoom: number;
     /** Called when the language is clicked: where to open the list, in pixels. */
     onchoose: (x: number, y: number) => void;
+    /** Opens the problems; `null` while they show. */
+    onproblems?: (() => void) | null;
   }
-  let { presentation, counts, zoom, onchoose }: Props = $props();
+  let { presentation, counts, zoom, onchoose, onproblems = null }: Props = $props();
 
   const name = $derived.by(() => {
     const id = boxOf(presentation.selection);
@@ -30,6 +32,7 @@
 
 <StatusBar
   document={presentation}
+  {onproblems}
   {counts}
   {zoom}
   language={{

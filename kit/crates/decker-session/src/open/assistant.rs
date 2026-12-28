@@ -7,6 +7,7 @@
 
 use decker_doc::edit::{Command, Draft, EditError, Editor, Stamp};
 
+use super::follow::followed;
 use super::{Done, OpenDocument};
 
 impl OpenDocument {
@@ -35,6 +36,7 @@ impl OpenDocument {
             return Ok(None);
         }
         let selected = self.selection().clone();
+        self.selection = followed(&selected, &change.undo);
         self.history.did(change.undo, selected, false);
         let done = self.changed(None);
         // A block the selection was in may be gone.

@@ -89,6 +89,21 @@ impl ElementGeometry {
         self.geometry.caret(&self.inner(&at.part, at.offset)?)
     }
 
+    /// Where the caret stands after what is before a place (see `Geometry::caret_after`).
+    pub fn caret_after(&self, at: &Position) -> Option<Caret> {
+        self.geometry.caret_after(&self.inner(&at.part, at.offset)?)
+    }
+
+    /// Whether what is drawn at a place is on another line than what is before it.
+    pub fn is_cut(&self, at: &Position) -> bool {
+        self.inner(&at.part, at.offset).is_some_and(|at| self.geometry.is_cut(&at))
+    }
+
+    /// Whether the place just before another is a space.
+    pub fn is_after_space(&self, at: &Position) -> bool {
+        self.inner(&at.part, at.offset).is_some_and(|at| self.geometry.is_after_space(&at))
+    }
+
     /// The boxes of a stretch of a text, one a line: what is painted behind a selection.
     pub fn stretch(&self, part: &Part, start: usize, end: usize) -> Vec<Spot> {
         let Some(inner) = self.inner(part, start) else { return Vec::new() };

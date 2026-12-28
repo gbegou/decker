@@ -41,7 +41,7 @@ use decker_typeset::{Engine, Patience};
 
 use crate::folder::FolderError;
 use crate::listener::Listener;
-use crate::open::{Done, OpenDocument, Outside};
+use crate::open::{Done, Input, OpenDocument, Outside};
 use crate::queue::Queue;
 use crate::requests::{Change, Event, Question, Request, Settled};
 use crate::typesetting::Typesetting;
@@ -367,19 +367,8 @@ impl Worker {
 
     /// Does one request.
     fn handle(&mut self, request: Request) {
-        // What was typed just before may still wait to be drawn.
-        if self.stale && matches!(&request, Request::Input(input) if input.reads_pages()) {
-            self.show();
-        }
         match request {
-            Request::Input(input) => match self.open.input(input) {
-                // The document changed: the selection is sent with the new pages.
-                Ok(true) => self.stale = true,
-                // While a long document opens, the pages of the place come before the others.
-                Ok(false) if self.open.is_elsewhere() => self.stale = true,
-                Ok(false) => self.emit_shown(),
-                Err(error) => self.emit(Event::Refused(error.to_string())),
-            },
+            Request::Input(input) => self.input(input),
             Request::Save => self.save(false),
             Request::SaveOver => self.save(true),
             Request::Reload => self.replaced(|open| open.reload()),
@@ -422,12 +411,30 @@ impl Worker {
         }
     }
 
+    /// Does what a key, the mouse or the clipboard asks.
+    fn input(&mut self, input: Input) {
+        if self.open.lacks_lines(&input) {
+            // By itself: the key is not lost when the pages cannot be made.
+            self.guarded(|worker| worker.know_lines(&input));
+        }
+        match self.open.input(input) {
+            // The document changed: the selection is sent with the new pages.
+            Ok(true) => self.stale = true,
+            // While a long document opens, the pages of the place come before the others.
+            Ok(false) if self.open.is_elsewhere() => self.stale = true,
+            Ok(false) => self.emit_shown(),
+            Err(error) => self.emit(Event::Refused(error.to_string())),
+        }
+    }
+
     /// Does a request that edits the document as a whole command does. The error says why it
     /// could not be done.
     fn edit(&mut self, request: Request) -> Result<Option<Done>, String> {
         let open = &mut self.open;
         match request {
-            Request::Run { command, before } => open.run(command, before).map(Some).map_err(|error| error.to_string()),
+            Request::Run { command, before } => {
+                open.run_asked(command, before).map(Some).map_err(|error| error.to_string())
+            }
             Request::SetSource(text) => open.set_source(&text).map_err(|error| error.to_string()),
             Request::Undo(caret) => open.undo(caret).map_err(|error| error.to_string()),
             Request::Redo(caret) => open.redo(caret).map_err(|error| error.to_string()),

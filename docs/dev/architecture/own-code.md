@@ -23,7 +23,7 @@ So such code runs first in **another process**, which may be ended.
 | `decker-typeset/src/own_code.rs` | Which pieces of a source may not end |
 | `decker-typeset/src/rehearsal.rs` | What is tried, what is remembered, how long is waited |
 | `decker-host/src/typesetter.rs` | The process, both sides |
-| `decker-session/src/listener.rs`, `worker/pages.rs`, `slides/worker.rs` | The question to the person; the thread of the session never waits |
+| `decker-session/src/listener.rs`, `worker/pages.rs`, `slides/worker/pages.rs` | The question to the person; the thread of the session never waits |
 
 ## Which code
 

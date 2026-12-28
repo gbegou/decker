@@ -227,6 +227,7 @@ impl OpenDocument {
         }
         // The column the up and down arrows follow is kept only between such moves.
         let keeps_column = matches!(input, Input::Key { key: Key::Up | Key::Down, .. });
+        let ends_line = matches!(input, Input::Key { key: Key::LineEnd, .. });
         let changed = match input {
             Input::Begin if self.selection != Selection::Nothing => false,
             Input::Begin => self.key(Key::DocumentStart, false, false)?,
@@ -259,6 +260,9 @@ impl OpenDocument {
         };
         if !keeps_column {
             self.column = None;
+        }
+        if !ends_line {
+            self.line_end = None;
         }
         Ok(changed)
     }

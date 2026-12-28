@@ -172,3 +172,23 @@ test("a paragraph inside a theorem is marked on its own, and leads to its place 
   }
   await page.close();
 });
+
+test("Ctrl+F in the source opens the one search bar there is, and Escape closes it", async () => {
+  const page = await opened(rig);
+  await pane(page).locator(".cm-content").click();
+  await page.keyboard.press("Control+f");
+  const bar = page.getByRole("search");
+  await bar.waitFor();
+  await until(async () => bar.evaluate((one) => one.contains(document.activeElement)), "the keyboard in the bar");
+  assert.equal(await page.locator(".cm-panel").count(), 0, "none of the editor's own");
+  await page.keyboard.type("Paragraph 12");
+  await page.keyboard.press("Enter");
+  await isMarked(page, "Paragraph 12 of *many*.");
+  await page.keyboard.press("Escape");
+  await until(async () => (await bar.count()) === 0, "the bar to close");
+  // Nor do the other keys that search in the editor open one.
+  await pane(page).locator(".cm-content").click();
+  for (const key of ["F3", "Control+g", "Control+Alt+g"]) await page.keyboard.press(key);
+  assert.equal(await page.locator(".cm-panel").count(), 0);
+  await page.close();
+});

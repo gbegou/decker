@@ -76,7 +76,15 @@ impl Geometry {
                 let under = rows.get(row..row + down).into_iter().flatten().flatten().filter(|under| under.0 == page);
                 let bottom = under.fold(bottom, |lowest, under| lowest.max(under.2));
                 let last = columns.len().min(column + right) - 1;
-                let place = Spot { page, left: columns[column].0, right: columns[last].1, top, bottom, rtl: false };
+                let place = Spot {
+                    page,
+                    left: columns[column].0,
+                    right: columns[last].1,
+                    top,
+                    bottom,
+                    rtl: false,
+                    space: false,
+                };
                 cells.push(CellPlace { place, header: row < table.header_rows, empty: text.is_empty() });
             }
         }

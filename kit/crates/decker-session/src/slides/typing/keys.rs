@@ -6,7 +6,7 @@ use decker_slides::{ElementId, ElementKind, Paragraph, Part};
 use decker_text::Text;
 
 use crate::open::Key;
-use crate::slides::OpenPresentation;
+use crate::slides::{OpenPresentation, SlideInput};
 
 /// What Tab types in a paragraph without a bullet: an em space, as wide as the letters are
 /// high. (Typst makes one ordinary space of a tab character.)
@@ -34,6 +34,23 @@ impl OpenPresentation {
         }
         // The arrows move the selection and leave the presentation as it is.
         Ok(false)
+    }
+
+    /// Whether an input is about a place on the slide shown (which character is at a point, where a line ends) and its
+    /// page does not show its texts as they are now.
+    pub(crate) fn lacks_lines(&self, input: &SlideInput) -> bool {
+        let is_by_line = |key: &Key| matches!(key, Key::Up | Key::Down | Key::LineStart | Key::LineEnd);
+        let reads = match input {
+            SlideInput::Click { .. } | SlideInput::Drag { .. } => true,
+            SlideInput::Key { key, .. } => is_by_line(key) && matches!(self.selection, Selection::Text { .. }),
+            _ => false,
+        };
+        reads && self.shown_slide().is_some() && !self.knows_lines()
+    }
+
+    /// Whether the page of the slide shown says where the lines of its texts are as they are now.
+    pub(crate) fn knows_lines(&self) -> bool {
+        self.shown_slide().is_some_and(|slide| self.view.is_placed(slide, self.revision))
     }
 
     /// Whether the text at a place is written from the right to the left.
@@ -73,6 +90,11 @@ impl OpenPresentation {
             return Some(Position { offset: next, ..focus.clone() });
         }
         // At the edge of the text: into the text before or after it.
+        self.beside(focus, forward)
+    }
+
+    /// The start of the text after a place, or the end of the text before it, in the same element.
+    fn beside(&self, focus: &Position, forward: bool) -> Option<Position> {
         let parts = self.parts_of(focus.element);
         let rank = parts.iter().position(|part| *part == focus.part)?;
         let beside = if forward { parts.get(rank + 1) } else { rank.checked_sub(1).and_then(|rank| parts.get(rank)) };
@@ -85,11 +107,17 @@ impl OpenPresentation {
     /// start (the end) of the element's texts from the first (last) line.
     fn vertical(&mut self, focus: &Position, down: bool) -> Option<Position> {
         let slide = self.shown_slide()?;
+        if !self.knows_lines() {
+            // No page of this text (Typst refused it): the text before or after.
+            return self.beside(focus, down).or_else(|| self.edge(focus.element, !down));
+        }
         // The column is where the caret was when the arrows started: going through a
         // short line does not pull it to the left for good.
         let letters = self.view.letters(slide).and_then(|found| found.element(focus.element));
-        let column = self.column.or_else(|| letters.and_then(|letters| letters.caret(focus)).map(|caret| caret.x));
-        let found = column.and_then(|x| letters.and_then(|letters| letters.vertical(focus, down, x)));
+        let (from, at_end) = on_its_line(focus, self.line_end.as_ref());
+        let caret = letters.and_then(|letters| if at_end { letters.caret_after(focus) } else { letters.caret(focus) });
+        let column = self.column.or_else(|| caret.map(|caret| caret.x));
+        let found = column.and_then(|x| letters.and_then(|letters| letters.vertical(&from, down, x)));
         self.column = column;
         found.or_else(|| self.edge(focus.element, !down))
     }
@@ -98,20 +126,24 @@ impl OpenPresentation {
     /// not known.
     fn line_edge(&mut self, focus: &Position, start: bool) -> Option<Position> {
         let slide = self.shown_slide()?;
-        let letters = self.view.letters(slide).and_then(|found| found.element(focus.element));
-        let line = letters.and_then(|letters| letters.line(focus));
-        let offset = match line {
-            Some((first, last)) => {
-                if start {
-                    first
-                } else {
-                    last
-                }
-            }
-            None if start => 0,
-            None => self.length(focus.element, &focus.part),
-        };
-        Some(Position { offset, ..focus.clone() })
+        let known = self.knows_lines();
+        let letters = self.view.letters(slide).filter(|_| known).and_then(|found| found.element(focus.element));
+        let (on, _) = on_its_line(focus, self.line_end.as_ref());
+        let line = letters.and_then(|letters| letters.line(&on));
+        let known = line.map(|(first, last)| if start { first } else { last });
+        let mut to = Position { offset: known.unwrap_or_default(), ..focus.clone() };
+        let cut = known.is_some() && !start && letters.is_some_and(|letters| letters.is_cut(&to));
+        if cut && letters.is_some_and(|letters| letters.is_after_space(&to)) {
+            // Before the space that ends the line: after it, the next line starts.
+            to.offset -= 1;
+            self.line_end = None;
+        } else {
+            self.line_end = cut.then(|| to.clone());
+        }
+        if known.is_none() && !start {
+            to.offset = self.length(focus.element, &focus.part);
+        }
+        Some(to)
     }
 
     /// The first (`start`) or the last place of the texts of an element.
@@ -230,4 +262,11 @@ impl OpenPresentation {
             Part::Caption => Ok(false),
         }
     }
+}
+
+/// The place that says which line the caret is on, and whether the caret is at the end of that line though the next one
+/// starts at the same place (`end` is where the End key went).
+fn on_its_line(focus: &Position, end: Option<&Position>) -> (Position, bool) {
+    let at_end = end == Some(focus) && focus.offset > 0;
+    (Position { offset: focus.offset - usize::from(at_end), ..focus.clone() }, at_end)
 }

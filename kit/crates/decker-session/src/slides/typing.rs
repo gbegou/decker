@@ -142,6 +142,7 @@ impl OpenPresentation {
         self.selection = self.selection.kept(&self.presentation);
         // The column the up and down arrows follow is kept only between such moves.
         let keeps_column = matches!(input, SlideInput::Key { key: Key::Up | Key::Down, .. });
+        let ends_line = matches!(input, SlideInput::Key { key: Key::LineEnd, .. });
         let changed = match input {
             SlideInput::Key { key, extend, word } => self.key(key, extend, word)?,
             SlideInput::Type(text) => {
@@ -170,6 +171,9 @@ impl OpenPresentation {
         if !keeps_column {
             self.column = None;
         }
+        if !ends_line {
+            self.line_end = None;
+        }
         Ok(changed)
     }
 
@@ -184,7 +188,12 @@ impl OpenPresentation {
         };
         let blank = self.caret_of_blank(&to);
         let letters = self.view.letters(slide).and_then(|found| found.element(from.element));
-        let caret = letters.and_then(|letters| letters.caret(&to)).or(blank);
+        let at_end = if self.line_end.as_ref() == Some(&to) {
+            letters.and_then(|letters| letters.caret_after(&to))
+        } else {
+            None
+        };
+        let caret = at_end.or_else(|| letters.and_then(|letters| letters.caret(&to))).or(blank);
         let boxes = letters.map_or_else(Vec::new, |letters| {
             ranges.iter().flat_map(|(part, start, end)| letters.stretch(part, *start, *end)).collect()
         });
