@@ -171,6 +171,18 @@ mod tests {
     }
 
     #[test]
+    fn the_letters_of_a_picture_have_the_font_of_the_pages() {
+        let svg =
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text font-family="Arial">a</text></svg>"#;
+        let place = tempfile::tempdir().expect("a folder");
+        let document = decker_doc::format::read("![A letter.](a.svg)\n", &BTreeSet::new()).expect("a document");
+        let files = Files::none().with("a.svg", svg.as_bytes().to_vec());
+        export(&Engine::new(), &document, &files, &Options::default(), place.path()).expect("exported");
+        let written = std::fs::read_to_string(place.path().join("a.svg")).expect("read");
+        assert!(written.contains(r#"font-family="Arial, Fira Sans""#), "{written}");
+    }
+
+    #[test]
     fn the_definitions_travel_with_a_typst_project_and_the_other_formats_report_them() {
         let place = tempfile::tempdir().expect("a folder");
         let (from, to) = (place.path().join("paper"), place.path().join("exported"));
