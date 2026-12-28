@@ -26,12 +26,13 @@ The panel on the right is where you change whatever is selected.
    other elements and to the middle of the slide.
 6. In the space under the slide, write what you want to say. Only you will see it.
 7. Press **Ctrl+S** to save.
-8. Press **F5** to present. decker Talk opens and shows you the current slide, the next one, your notes and the time.
+8. Press **F5** to present. decker Talk opens. With a projector connected, your audience sees only the slides, and you see
+   the current slide, the next one, your notes and the time. On a single screen, you see what your audience sees; press
+   **V** for your own view.
 
-![What you see in decker Talk](images/talk-presenter.png)
+![The presenter view in decker Talk](images/talk-presenter.png)
 
-Press **→** to go on, **←** to go back and **Escape** to stop. If a projector is connected, your audience sees only
-the slides.
+Press **→** to go on, **←** to go back and **Escape** to stop.
 
 ## Next
 

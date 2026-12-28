@@ -9,6 +9,8 @@ You type straight onto the pages, and they look the way they'll print.
 - At the bottom, the status bar shows the page you're on, the word count (whole text, this section and whatever you've
   selected), whether the file is saved, the language, the spelling and the zoom. In a narrow window, decker
   shrinks the page to fit until you choose a zoom yourself.
+- If decker finds something wrong, such as a missing picture, the status bar shows a button like **3 problems**. Click it
+  to open the **Problems** list. The list opens by itself for the first error, but once you close it, it stays closed.
 - On the right, a **panel** opens when there's something to set: for a formula, a figure or a heading, say.
   **F4** moves the keyboard into it, and **View, Properties** shows or hides it.
 
