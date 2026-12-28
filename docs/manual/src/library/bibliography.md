@@ -222,6 +222,9 @@ Because the document has its own copy, your co-authors get everything they need,
 don't affect it. If the document already uses that key for something different, decker asks whether to keep the document's
 entry, yours, or both. If you keep both, yours gets a new key.
 
+To copy entries from a document to your library, open the [document's bibliography](../write/bibliography.md#your-library).
+**Send missing to library** copies all the ones your library doesn't have yet, and **Send to library** copies a single one.
+
 ## Exporting
 
 **Export…** saves entries to a new `.bib` file, or copies them. You can export the selected ones, the ones in the list,

@@ -4,7 +4,8 @@ Start decker Stage.
 
 ![The start screen of decker Stage](images/stage-start.png)
 
-Click **New presentation…** and choose where to save it, for example as `Pendulum.dks`. You get a title slide.
+Click **New presentation…** and choose where to save it, for example as `Pendulum.dks`. You get a title slide,
+and the cursor is already in the title.
 
 Once you've added a few slides, the window looks like this:
 
@@ -13,7 +14,7 @@ Once you've added a few slides, the window looks like this:
 All your slides are on the left. The one you're working on is in the middle, with your speaker notes under it.
 The panel on the right is where you change whatever is selected.
 
-1. **Double-click the title** and type your own. Press **Escape** when you're done.
+1. Type your title and press **Escape**. To change it later, double-click it.
 2. Press **Ctrl+Shift+N** to add a slide. It has room for a title and some text, and the cursor is
    already in the title, so type it.
 3. Press **Tab** to move to the text, and type. Each **Enter** starts a new bullet.

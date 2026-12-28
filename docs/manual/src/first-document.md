@@ -4,8 +4,8 @@ Start decker Write.
 
 ![The start screen of decker Write](images/write-start.png)
 
-1. Fill in **Your name**. decker uses it to sign your comments and your tracked changes, in decker
-   Stage too.
+1. Fill in **Your name**. decker signs your comments and tracked changes with it. You only need to do this
+   once: decker Stage uses the same name.
 2. Click **New document…** and choose where to save it, for example as `My first paper.dkw`. Everything
    goes into that one file: the text, the pictures, the bibliography and the older versions.
 

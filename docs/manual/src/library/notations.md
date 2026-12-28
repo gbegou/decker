@@ -28,6 +28,9 @@ form.
 When a document is open, its name is at the top. Click **Insert** to put a symbol or an acronym at the document's
 cursor. decker copies the entry into the document, along with anything it depends on.
 
+To copy notations from a document to your library, use **Send to library** or **Send missing to library** in the
+[document's notations](../write/notations.md#your-library).
+
 ## Exporting
 
 **Export…** writes the whole library, or one group, as:

@@ -44,8 +44,8 @@ source = "F = G (m_1 m_2) / r^2"
 - A text is Markdown, on one line, as in [a document](source.md#text): `**bold**`, `$E = m c^2$`, `[@knuth1984]`.
 - Leave out what you don't need. decker leaves out anything that has its usual value.
 - If a number can't be used, decker opens the talk anyway, uses the usual value and tells you in **Problems**.
-- If decker doesn't know a field, it keeps it in the file, changes nothing on your slides, and names it in **Problems**. Check
-  its spelling there.
+- If you type a field decker doesn't know, such as `colour`, nothing changes on your slides. decker keeps the field in the file
+  and names it in **Problems**, in case it's a typo.
 
 ## The talk itself
 
