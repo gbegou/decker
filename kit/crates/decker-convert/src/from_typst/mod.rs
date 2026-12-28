@@ -307,7 +307,7 @@ fn formula_of(equation: ast::Equation) -> String {
 /// `#cite(<x>)`, `x` is an entry.
 fn labels(node: &SyntaxNode) -> BTreeSet<String> {
     if let Some(call) = node.cast::<ast::FuncCall>() {
-        if matches!(callee(call).as_str(), "cite" | "ref" | "link" | "decker.page-of") {
+        if matches!(callee(call).as_str(), "cite" | "ref" | "link" | "decker.page-of" | "decker.in-parens") {
             return call.args().items().filter(|arg| !matches!(arg, ast::Arg::Pos(ast::Expr::Label(_)))).fold(
                 BTreeSet::new(),
                 |mut found, arg| {

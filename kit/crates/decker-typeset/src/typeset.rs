@@ -103,6 +103,16 @@ pub fn typeset_after(
     typeset_showing(engine, document, files, options, before, None)
 }
 
+/// Takes the notations away when a mistake is not in the source and comes with them: it is taken to be theirs, and
+/// the document is typeset without them, once. Gives whether it did.
+fn without_notations(errors: &CompileError, options: &mut Options) -> bool {
+    let theirs = options.notations.is_some() && errors.0.iter().all(|error| error.source.is_none());
+    if theirs {
+        options.notations = None;
+    }
+    theirs
+}
+
 /// Typesets a document as [`typeset_after()`] does. `early` is called at most once, when chapters
 /// are typeset apart ([`ByParts`]) and what was edited changes others: with pages where what was
 /// edited is right, while the numbers in the others are still those of before.
@@ -122,8 +132,7 @@ pub fn typeset_showing(
     let document = spoken.as_ref();
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
-    let mut notations_problem = None;
-    let mut file_problems = Vec::new();
+    let (mut notations_problem, mut file_problems) = (None, Vec::new());
     // The drawings are typeset first, in the fonts of the text, and given to the files.
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
@@ -163,11 +172,8 @@ pub fn typeset_showing(
         if round < ROUNDS && set_aside_unplaced(engine, document, files, &written, before, &errors, &mut options) {
             continue;
         }
-        // A mistake that is not in the source and comes with notations is taken to be
-        // theirs: the document is typeset without them, once.
-        if options.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
+        if without_notations(&errors, &mut options) {
             notations_problem = errors.0.first().map(|error| error.message.clone());
-            options.notations = None;
             continue;
         }
         let known = options.failed.len() + options.refused.len();

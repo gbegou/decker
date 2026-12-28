@@ -61,7 +61,8 @@ You'll find the same labels in the source (**View, Source**) and in LaTeX, Typst
 Double-click a cross-reference or a citation to select it. In the panel you can then:
 
 - for a **citation**, cite other entries with it, or point to a place in the paper ("p. 12");
-- for a **cross-reference**, change its format, for example to the number alone.
+- for a **cross-reference**, change its format, for example to the number alone. For an equation, choose **(3)** to write
+  "from (2.3) we get" instead of "from Equation (2.3) we get".
 
 Some numbered styles (APS, Nature, Elsevier) have no way to show a page. There, decker prints it after the
 number: "[1] (p. 3)". Words you add before a citation go where the style wants them: "(see Smith, 2022)" in most

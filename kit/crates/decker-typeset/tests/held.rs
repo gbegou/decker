@@ -22,10 +22,10 @@ fn paper(layout: &str, more: &str) -> Document {
         "+++\ntitle = \"A paper\"\nbibliography = [\"refs.bib\"]\n{layout}+++\n\n::: {{.contents}}\n:::\n\n\
          # One {{#sec:one}}\n\n{more}\n\n{words}^[A note.]\n\n$$ a = b $$ {{#eq:a}}\n\n\
          $$ a &= integral_0^1 b \\ &= c / d $$ {{#eq:lines}}\n\n$$ x = y $$ {{.unnumbered}}\n\n\
-         ## Inside {{#sec:inside}}\n\nSee @eq:a, -@eq:a, @eq:lines, @sec:inside, -@sec:inside, @thm:t and @lst:one of [@knuth1984].\n\n\
+         ## Inside {{#sec:inside}}\n\nSee @eq:a, -@eq:a, [@eq:a]{{.parens}}, @eq:lines, @sec:inside, -@sec:inside, @thm:t and @lst:one of [@knuth1984].\n\n\
          ### Deep {{#sec:deep}}\n\nSee @sec:deep.\n\n\
          | a | b |\n|---|---|\n| c | d |\n\n: A table. {{#tbl:one}}\n\n\
-         # Two {{#sec:two}}\n\n{words} See @tbl:one, -@tbl:one, @fig:one, -@fig:one, @fig:a, -@fig:b, and page [@sec:one]{{.page}}.\n\n\
+         # Two {{#sec:two}}\n\n{words} See @tbl:one, -@tbl:one, @fig:one, -@fig:one, @fig:a, -@fig:b, [@fig:a]{{.parens}}, and page [@sec:one]{{.page}}.\n\n\
          ![A figure.](wave.svg){{#fig:one}}\n\n\
          ::: {{#fig:both .subfigures}}\n![P](wave.svg){{#fig:a}}\n![Q](wave.svg){{#fig:b}}\n\nTwo.\n:::\n\n\
          ::: {{#thm:t .theorem}}\nTrue.\n:::\n\n::: {{.lemma}}\nTrue too.\n:::\n\n::: {{.remark}}\nWell.\n:::\n\n\

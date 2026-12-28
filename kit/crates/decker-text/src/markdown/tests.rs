@@ -144,6 +144,7 @@ fn references_and_acronyms_are_names_of_the_document() {
     check(vec![plain("See "), reference(ReferenceForm::Full), plain(".")], "See @fig:tank.");
     check(vec![plain("("), reference(ReferenceForm::Number), plain(")")], "(-@fig:tank)");
     check(vec![reference(ReferenceForm::Page)], "[@fig:tank]{.page}");
+    check(vec![reference(ReferenceForm::Parens)], "[@fig:tank]{.parens}");
     check(vec![acronym(AcronymForm::Auto), plain(" and "), acronym(AcronymForm::Long)], "@dns and [@dns]{.long}");
     // In brackets by hand, a label is still a cross-reference.
     assert_eq!(read("[@fig:tank]", &names()), Text::from_inlines(vec![reference(ReferenceForm::Full)]));

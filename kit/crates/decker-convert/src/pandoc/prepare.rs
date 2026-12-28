@@ -13,7 +13,7 @@ use decker_doc::{
     Paragraph, Place, Raw,
 };
 use decker_science::notations::NotationSet;
-use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, Run, Text};
+use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, ReferenceForm, Run, Text};
 
 use super::labels::Labels;
 
@@ -227,6 +227,13 @@ impl<'a> Preparer<'a> {
                 InlineKind::Reference(reference) => {
                     let (kind, warning) = self.labels.reference(&reference, place);
                     self.diagnostics.extend(warning);
+                    if reference.form == ReferenceForm::Parens && !matches!(kind, InlineKind::Run(_)) {
+                        // The parentheses are words around the number.
+                        inlines.push(Inline::run("(", CharStyle::default()));
+                        inlines.push(Inline::new(kind));
+                        inlines.push(Inline::run(")", CharStyle::default()));
+                        continue;
+                    }
                     kind
                 }
                 InlineKind::Acronym(acronym) => self.acronym(&acronym, here.as_deref(), place),

@@ -104,6 +104,9 @@
   math.class("normal", whole + math.class("normal", ",") + part)
 }
 
+// The number of what has a label between parentheses, "(2.3)", as a sentence names an equation.
+#let in-parens(target) = [(#ref(target, supplement: none))]
+
 // The page a label is on.
 #let page-of(target) = context {
   let found = query(target)

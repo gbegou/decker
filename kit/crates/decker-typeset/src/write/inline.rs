@@ -255,6 +255,7 @@ impl Writer<'_> {
         out.value(match reference.form {
             ReferenceForm::Full => Call::new("ref").arg(label),
             ReferenceForm::Number => Call::new("ref").arg(label).named("supplement", Value::None),
+            ReferenceForm::Parens => Call::new("decker.in-parens").arg(label),
             ReferenceForm::Page => Call::new("decker.page-of").arg(label),
         });
     }

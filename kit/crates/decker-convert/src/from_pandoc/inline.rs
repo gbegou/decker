@@ -191,6 +191,7 @@ impl Importer<'_> {
         let cited = |keys: &[String]| keys.iter().map(|key| format!("@{key}")).collect::<Vec<_>>();
         match name.as_str() {
             "begin" if self.environment(scan, keys.first().map_or("", String::as_str)) => {}
+            "eqref" if keys.len() == 1 => scan.copy(&format!("[@{}]{{.parens}}", keys[0]), next),
             "ref" | "eqref" | "autoref" | "cref" | "Cref" if !keys.is_empty() => {
                 scan.copy(&cited(&keys).join(", "), next);
             }

@@ -76,12 +76,24 @@ fn strings(list: &[String]) -> Value {
     Value::Array(list.iter().map(|text| Value::string(text)).collect())
 }
 
+/// How equations, figures and tables are numbered.
+fn numbering(writer: &Writer) -> Value {
+    let numbers = &writer.layout.numbering;
+    Value::dict([
+        ("equations-by-section", numbers.equations_by_section.into()),
+        ("figures-by-section", numbers.figures_by_section.into()),
+        ("roman-tables", numbers.roman_tables.into()),
+        ("equations-left", numbers.equations_left.into()),
+        ("roman-front-matter", writer.front.into()),
+    ])
+}
+
 /// The resolved layout, group by group, under the names the template reads.
 fn layout(writer: &Writer) -> Value {
     let layout = &writer.layout;
     let earlier = writer.options.earlier.as_ref();
     let before = earlier.map(|one| decker_layout::resolve(&one.layout, &one.meta.language));
-    let (page, text, headings, numbers) = (&layout.page, &layout.text, &layout.headings, &layout.numbering);
+    let (page, text, headings) = (&layout.page, &layout.text, &layout.headings);
     let page = page_value(page);
     let text = Value::dict([
         ("fonts", strings(&text.fonts)),
@@ -108,13 +120,6 @@ fn layout(writer: &Writer) -> Value {
         ("own-numbers", Value::Array(own)),
         ("chapters", headings.chapters.into()),
     ]);
-    let numbering = Value::dict([
-        ("equations-by-section", numbers.equations_by_section.into()),
-        ("figures-by-section", numbers.figures_by_section.into()),
-        ("roman-tables", numbers.roman_tables.into()),
-        ("equations-left", numbers.equations_left.into()),
-        ("roman-front-matter", writer.front.into()),
-    ]);
     let captions = Value::dict([
         ("table-above", layout.captions.table_above.into()),
         ("figure", Value::string(&layout.captions.figure)),
@@ -128,7 +133,7 @@ fn layout(writer: &Writer) -> Value {
         ("page", page),
         ("text", text),
         ("headings", headings),
-        ("numbering", numbering),
+        ("numbering", numbering(writer)),
         ("list-numbering", numbers_by(&layout.list_numbering)),
         ("captions", captions),
         ("table-grid", layout.table_grid.into()),

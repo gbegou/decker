@@ -95,7 +95,7 @@ fn figures_and_their_pictures_come_back() {
 fn formulas_and_notes_come_back() {
     same(
         "+++\nlanguage = \"en\"\n+++\n\nThe end, where $E = m c^2$.^[A note with $x^2$ and **bold**.]\n\n\
-         $$ integral_0^1 e^(-x) dif x = 1 - frac(1, e) $$ {#eq:one}\n\nBy @eq:one.\n\n$$ x = 1 $$\n",
+         $$ integral_0^1 e^(-x) dif x = 1 - frac(1, e) $$ {#eq:one}\n\nBy @eq:one and [@eq:one]{.parens}, or -@eq:one.\n\n$$ x = 1 $$\n",
     );
 }
 

@@ -40,6 +40,7 @@ impl Writer<'_> {
                 self.field(&format!("PAGEREF {bookmark} \\h"), &result)
             }
             ReferenceForm::Number => self.link(&bookmark, &number.text),
+            ReferenceForm::Parens => self.link(&bookmark, &format!("({})", number.text)),
             ReferenceForm::Full => match number.kind {
                 Counted::Panel => self.link(&bookmark, &format!("{}{NO_BREAK}{}", number.word, number.text)),
                 Counted::Figure | Counted::Table | Counted::Code | Counted::Theorem => {

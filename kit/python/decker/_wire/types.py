@@ -5558,7 +5558,7 @@ class Reference(t.TypedDict):
     label: str
 
 
-ReferenceForm = t.Literal["Full", "Number", "Page"]
+ReferenceForm = t.Literal["Full", "Number", "Parens", "Page"]
 
 
 class _References_Optional(t.TypedDict, total=False):

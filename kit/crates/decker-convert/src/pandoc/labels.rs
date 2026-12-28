@@ -88,6 +88,7 @@ impl Labels {
                 let words = match reference.form {
                     _ if number.text.is_empty() => self.titles.get(&reference.label).cloned().unwrap_or_default(),
                     ReferenceForm::Full => format!("{}\u{a0}{}", number.word, number.text),
+                    ReferenceForm::Parens => format!("({})", number.text),
                     ReferenceForm::Number | ReferenceForm::Page => number.text.clone(),
                 };
                 let style = CharStyle { link: Some(format!("#{label}")), ..CharStyle::default() };

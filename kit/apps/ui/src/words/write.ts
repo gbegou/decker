@@ -242,6 +242,7 @@ export const write = {
   "reference.form": label("Format"),
   "reference.full": option("Figure 3"),
   "reference.number": option("3"),
+  "reference.parens": option("(3)"),
   "reference.page": option("Page number"),
   // Completion after "@".
   "completion.title": label("Citations and cross-references"),

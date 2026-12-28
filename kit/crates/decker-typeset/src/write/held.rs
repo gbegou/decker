@@ -153,6 +153,7 @@ pub(super) fn reference_words(target: &Target, number: &str, form: ReferenceForm
     match (form, target.number.kind) {
         // The number alone has no brackets, as in the template.
         (ReferenceForm::Number, _) => number.to_string(),
+        (ReferenceForm::Parens, _) => format!("({number})"),
         (_, Counted::Equation) => format!("{word}\u{a0}({number})"),
         _ => format!("{word}\u{a0}{number}"),
     }

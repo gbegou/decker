@@ -42,7 +42,7 @@
     {@attach kept(() => raw.typst, (typst) => onchange({ ...raw, typst }))}
   ></textarea>
 </label>
-<label class="check" title={say("raw.fromHere.help")}>
+<label class="check" data-tip={say("raw.fromHere.help")}>
   <input
     type="checkbox"
     checked={raw.from_here}

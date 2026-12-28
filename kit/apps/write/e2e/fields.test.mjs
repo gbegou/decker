@@ -227,3 +227,18 @@ test("F4 keeps the keyboard in the panel when the field it went to is drawn anew
   await until(async () => (await held()) === "inspector", "the keyboard in the new field");
   await page.close();
 });
+
+test("the language of a section is that of its text, up to the next section", async () => {
+  const { page, file } = await rig.open('+++\nlanguage = "fr"\n+++\n\n# Method\n\nWords.\n\n# Suite\n\nMots.\n', {});
+  const language = (name) => page.getByRole("button", { name: new RegExp(name) }).first().waitFor();
+  await page.getByRole("button", { name: "Method", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Properties" });
+  if ((await panel.count()) === 0) await page.keyboard.press("F4");
+  await panel.getByLabel("Section language").selectOption("en-GB");
+  await language("English \\(United Kingdom\\)");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await readFile(file, "utf8")).includes('# Method {section-lang="en-GB"}'), "the language in the file");
+  await page.getByRole("button", { name: "Suite", exact: true }).click();
+  await language("French");
+  await page.close();
+});

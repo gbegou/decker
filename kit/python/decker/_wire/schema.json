@@ -17566,6 +17566,10 @@
           "type": "string"
         },
         {
+          "const": "Parens",
+          "type": "string"
+        },
+        {
           "const": "Page",
           "type": "string"
         }

@@ -79,9 +79,11 @@ tells you.
 Heading 1 is a chapter if your layout has **Chapter headings**, and a section if it doesn't. A page before the first section of a
 chapter shows the chapter's title instead.
 
-When you print on two sides, you can give left-hand pages a header of their own, in the three fields that start
-with **Left-hand pages**. The thesis layout does: the chapter is on the left, the section on the right. Leave these fields empty
-to mirror the other header. **Header in italics** and **Line under the header** change how both look.
+When you print on two sides, you can give left-hand pages a header of their own: fill in **Left-page header left**,
+**center** and **right**. The thesis layout does, with the chapter on left pages and the section on right pages. Leave
+these fields empty to mirror the other header.
+
+**Header in italics** changes the text, and **Header line** draws a line under it.
 
 The first page of the document has no header, and neither does the first page of a chapter.
 

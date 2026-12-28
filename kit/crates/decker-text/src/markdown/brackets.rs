@@ -129,8 +129,9 @@ impl Reader<'_> {
         if after != close {
             return None;
         }
-        if attrs.has("page") {
-            return Some(InlineKind::Reference(Reference { label: name, form: ReferenceForm::Page }));
+        let forms = [("page", ReferenceForm::Page), ("parens", ReferenceForm::Parens)];
+        if let Some((_, form)) = forms.into_iter().find(|(class, _)| attrs.has(class)) {
+            return Some(InlineKind::Reference(Reference { label: name, form }));
         }
         let forms = [("short", AcronymForm::Short), ("long", AcronymForm::Long), ("plural", AcronymForm::Plural)];
         let (_, form) = forms.into_iter().find(|(class, _)| attrs.has(class))?;
