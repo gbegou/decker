@@ -89,7 +89,8 @@ export class InOrder {
    */
   run(command: () => void, atOnce = false): void {
     if (this.held && !this.running) {
-      this.held.push({ go: () => this.run(command, atOnce), letters: "" });
+      // From here on, one that runs at once is like the others: the letters typed after it are for what it opens.
+      this.held.push({ go: () => this.run(command), letters: "" });
       return;
     }
     if (atOnce || !this.behind || this.running) {
@@ -117,6 +118,15 @@ export class InOrder {
           void opened.catch(() => {}).then(() => this.release(before));
         }
       });
+  }
+
+  /**
+   * Does something once the window knows what was done before: now, when it does. What is typed meanwhile in
+   * the text waits behind it, as for a command, but it is never dropped: who asks waits for it.
+   */
+  whenKnown(go: () => void): void {
+    if (this.held && !this.running) this.held.push({ go: () => this.whenKnown(go), letters: "", always: true });
+    else this.run(go);
   }
 
   /**

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { slowly } from "../../ui/e2e/fields.mjs";
+import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -83,6 +84,17 @@ test("Enter right after the words are typed goes to the first find, however late
     await until(async () => (await count.innerText()) === there && (await shown(page)) === slide, "the find gone to");
     await page.close();
   }
+});
+
+test("the find bar opens before the window has the whole presentation", async () => {
+  const { page } = await rig.open(1, (page) => lateMessages(page, '"type":"SlidesModel"', 2500));
+  await page.locator("svg.overlay").first().waitFor();
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("tank");
+  await page.keyboard.press("Enter");
+  const count = page.locator("[data-find=count]");
+  await until(async () => (await count.innerText()) === "1 of 2", "the first find");
+  await page.close();
 });
 
 test("a version of a presentation is saved, and restored after changes", async () => {

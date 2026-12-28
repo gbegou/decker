@@ -112,6 +112,36 @@ it("a command that looks at nothing waits for no answer, but keeps its turn behi
   expect(did).toEqual(["a", "find", "copy", "find again"]);
 });
 
+it("letters typed after a command that looks at nothing go in the field it opens, also when it had to wait", async () => {
+  const did: string[] = [];
+  let keyboard = "page";
+  const order = new InOrder(
+    async () => {},
+    () => keyboard,
+    (letters) => did.push(`field: ${letters}`),
+  );
+  order.run(() => order.send(() => did.push("new slide")));
+  order.run(() => (keyboard = "find"), true);
+  order.send(() => did.push("text: w"), "w");
+  await settled();
+  expect(did).toEqual(["new slide", "field: w"]);
+});
+
+it("what waits to know where things stand is told, also when a command before it took the keyboard elsewhere", async () => {
+  const did: string[] = [];
+  let keyboard = "page";
+  const order = new InOrder(
+    async () => {},
+    () => keyboard,
+  );
+  order.run(() => (keyboard = "comment"));
+  order.whenKnown(() => did.push("known"));
+  await settled();
+  expect(did).toEqual(["known"]);
+  order.whenKnown(() => did.push("at once"));
+  expect(did).toEqual(["known", "at once"]);
+});
+
 it("goes on when the answer fails", async () => {
   const did: string[] = [];
   const order = new InOrder(

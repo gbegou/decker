@@ -371,7 +371,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "showLabels", run: () => document.labels.toggle(), active: () => document.labels.on },
     { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
     ...diagnosisCommands(),
-    { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
+    { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true, atOnce: true },
     { id: "toggleProblems", run: () => (window.problems = !window.problems), active: () => window.problems },
   );
   return registry;

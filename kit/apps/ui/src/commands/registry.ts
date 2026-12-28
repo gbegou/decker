@@ -34,6 +34,7 @@ export interface Command {
   /**
    * Whether its shortcut does not wait for what was typed before it: the command looks neither at the
    * selection nor at the content. The find bar has the keyboard at once, so every key pressed next is its own.
+   * The palette too, which asks itself what can be done (`whenKnown`).
    */
   atOnce?: boolean;
   /** Whether it can be done now (default: yes). A button is grayed otherwise. */
@@ -53,6 +54,12 @@ export type CommandId = {
   [Name in keyof Words]: `${Name}.help` extends keyof Words ? Name : never;
 }[keyof Words];
 
+/** What keeps the commands behind what was typed before them (`document/order.ts`). */
+interface Order {
+  run(command: () => void, atOnce?: boolean): void;
+  whenKnown?(go: () => void): void;
+}
+
 export class Registry {
   private commands = new Map<CommandId, Command>();
 
@@ -60,7 +67,7 @@ export class Registry {
    * `order` runs a command once what was typed before it is known to be done (see
    * `document/order.ts`); without it, a command runs at once.
    */
-  constructor(private order: { run(command: () => void, atOnce?: boolean): void } = { run: (command) => command() }) {}
+  constructor(private order: Order = { run: (command) => command() }) {}
 
   /** Adds commands. A command added twice replaces the first. */
   add(...commands: Command[]): void {
@@ -79,6 +86,12 @@ export class Registry {
     const command = this.get(id);
     command.before?.();
     command.run();
+  }
+
+  /** Does something once what was typed before is known, and with it what can be done: now, without an order to keep. */
+  whenKnown(go: () => void): void {
+    if (this.order.whenKnown) this.order.whenKnown(go);
+    else go();
   }
 
   /** Every command, in the order they were added. */
