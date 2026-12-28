@@ -8,7 +8,7 @@
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
   import { loadFonts } from "$ui/document/fonts.svelte";
-  import { enterPane, leavesPane, movePane, nobodyHasKeyboard, WayBack } from "$ui/commands/panes";
+  import { enterPane, leavesPane, movePane, nobodyHasKeyboard, typedNowhere, WayBack } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import { Assistants } from "$ui/assistants/assistants.svelte";
   import AssistantBar from "$ui/parts/assistants/AssistantBar.svelte";
@@ -219,7 +219,7 @@
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     work.dismiss(event);
     if (commands.press(event, onMac(), inField)) event.preventDefault();
-    else if (nobodyHasKeyboard()) canvas?.strayKey(event);
+    else if (typedNowhere(event)) canvas?.strayKey(event);
     else if (leavesPane(event)) canvas?.focus();
   }
 

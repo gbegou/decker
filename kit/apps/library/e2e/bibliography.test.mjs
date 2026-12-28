@@ -303,6 +303,9 @@ test("a part of the library is exported, without the person's notes unless asked
     await box.getByRole("button", { name: "Export", exact: true }).click();
     await box.waitFor({ state: "detached" });
   }
+  // The message says where, and opens it.
+  await page.locator(".toast").getByRole("button", { name: "Show in folder" }).click();
+  await until(async () => (await page.evaluate(() => globalThis.deckerAddresses?.at(-1))) === `file://${folder}/`, "the folder to be shown");
   const text = await read(plain);
   assert.ok(text.includes("@article{roe2001") && !text.includes("poe2002,\n") && !text.includes("comment"), text);
   assert.ok(text.includes("Journal of Nowhere"), "the abbreviation is written out");

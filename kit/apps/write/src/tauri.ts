@@ -3,6 +3,7 @@
 
 import type { Backend, ClipboardContents, Listener } from "$ui/backend/backend";
 import { contentsOf, pngOf } from "$ui/backend/clipboard";
+import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
 import type { Push } from "$ui/wire/Push";
@@ -154,5 +155,9 @@ export class TauriBackend implements Backend {
     // The Rust side opens it with the system's opener, web and mail addresses only.
     const reply = await this.call({ type: "OpenAddress", value: { address } });
     if (reply.type === "Failed") throw new Error(reply.value);
+  }
+
+  openExported(path: string, show: boolean): Promise<void> {
+    return openWritten((call) => this.call(call), path, show);
   }
 }

@@ -226,7 +226,7 @@ entry, yours, or both. If you keep both, yours gets a new key.
 
 **Export…** saves entries to a new `.bib` file, or copies them. You can export the selected ones, the ones in the list,
 or all of them. decker writes abbreviations out in full, so the file works by itself. It leaves out your summaries and
-file paths unless you check the box.
+file paths unless you check the box. The message at the bottom has **Open** and **Show in folder** for the new file.
 
 ## What happens to your file
 

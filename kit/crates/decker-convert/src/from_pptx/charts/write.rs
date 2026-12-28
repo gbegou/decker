@@ -124,7 +124,8 @@ const STACKED: &str = "\
 
 /// Every function a chart with axes may have, as it is written: one that is no longer used stays in a chart changed
 /// in the panel.
-pub(super) const FUNCTIONS: [&str; 10] = [POINTS, VALUES, SUMS, BARS, STACKED, STEP, NUMBER, PICKED, WRITTEN, PLACES];
+pub(super) const FUNCTIONS: [&str; 11] =
+    [POINTS, VALUES, SUMS, BARS, STACKED, STEP, ENDS, NUMBER, PICKED, WRITTEN, PLACES];
 
 /// The function that chooses the distance between the marks of an axis.
 pub(super) const STEP: &str = "\
@@ -136,6 +137,24 @@ pub(super) const STEP: &str = "\
   if least <= 0 { return auto }
   let power = calc.pow(10.0, calc.floor(calc.log(least)))
   (1, 2, 5, 10).map(times => times * power).find(step => step >= least * 0.999)
+}
+";
+
+/// The function that chooses the ends of the axis of the chart of the command Chart
+/// (`kit/apps/ui/src/slides/starters.ts`).
+pub(super) const ENDS: &str = "\
+// The axis of `values`: from 0, or below the lowest, to a mark past the highest, and the distance between its marks:
+// 1, 2 or 5 times a power of ten, `marks` of them or so.
+#let axis(values, marks) = {
+  let (low, high) = (calc.min(0, ..values), calc.max(0, ..values))
+  if low == high { return (low: 0, high: 1, step: 0.2) }
+  let least = (high - low) / marks
+  let power = calc.pow(10.0, calc.floor(calc.log(least)))
+  let step = (1, 2, 5, 10).map(times => times * power).find(step => step >= least * 0.999)
+  let room = (high - low) / 20
+  if low < 0 { low -= room }
+  if high > 0 { high += room }
+  (low: calc.floor(low / step) * step, high: calc.ceil(high / step) * step, step: step)
 }
 ";
 

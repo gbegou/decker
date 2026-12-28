@@ -158,7 +158,7 @@
   onblur={() => (focused = false)}
 ></textarea>
 {#if line && focused && naming.pending}
-  <Offers {naming} {line} />
+  <Offers {naming} {line} citable={source.citable} />
 {/if}
 
 <style>

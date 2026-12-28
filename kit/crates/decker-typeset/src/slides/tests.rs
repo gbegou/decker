@@ -261,6 +261,24 @@ fn typst_markup_can_name_the_colors_of_the_theme() {
 }
 
 #[test]
+fn typst_markup_can_name_the_size_of_its_box() {
+    let mut presentation = Presentation::new();
+    let slide = presentation.push_slide(SlideAttrs::default());
+    let kind = ElementKind::Typst(TypstBox { source: "#rect(width: frame.width, height: frame.height)".into() });
+    let id = presentation.push_element(
+        &Container::Slide(slide),
+        ElementAttrs { rect: RECT, ..ElementAttrs::default() },
+        kind,
+    );
+    let size = |presentation: &Presentation| {
+        let source = sound(presentation, &Options::default()).written.source;
+        source.split_once("#let frame = (").and_then(|(_, rest)| Some(rest.split_once(')')?.0.to_string()))
+    };
+    assert_eq!(size(&presentation), Some(format!("width: {}pt, height: {}pt", RECT.width, RECT.height)));
+    let _ = id;
+}
+
+#[test]
 fn a_caption_is_in_the_color_of_the_slides_text() {
     let mut presentation = Presentation::new();
     let mut theme = Theme::standard("Night", presentation.settings.size);

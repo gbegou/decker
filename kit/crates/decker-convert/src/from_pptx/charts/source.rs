@@ -38,7 +38,15 @@ fn compared(source: &str) -> Vec<String> {
     if let Some((before, rest)) = text.split_once(EVERY) {
         text = format!("{before}{}", rest.split_once("\n}\n").map_or(rest, |(_, after)| after));
     }
-    let left_out = ["#let names = ", "#let colors = ", "size: (", "radius: ", "inner-radius: "];
+    let left_out = [
+        "#let names = ",
+        "#let colors = ",
+        "#let ends = ",
+        "#let plot-size = ",
+        "size: (",
+        "radius: ",
+        "inner-radius: ",
+    ];
     // What is after these follows from the rest.
     let cut = ["-ticks: ", "-max: headroom("];
     let mut in_data = false;

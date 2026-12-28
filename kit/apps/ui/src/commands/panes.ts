@@ -78,10 +78,12 @@ function enter(pane: HTMLElement): void {
  * key and goes after it (`document/order.ts`). A field of a panel would take those letters at once.
  */
 export class WayBack {
-  private hear: ((event: Event) => void) | null = null;
-  private clicked = false;
-  /** Whether the keyboard was in the pane when the key was pressed. */
-  private wasThere = false;
+  /**
+   * The presses that are not done yet, the first one first: for each, whether the person is where it was to take
+   * them. The keyboard was in the pane, or a click has put it there since. A second press can come before the first
+   * is done, and each has its own answer.
+   */
+  private presses: { settled: boolean }[] = [];
 
   /** `pane`: the name of the pane; `text` gives the keyboard to the text. */
   constructor(
@@ -91,13 +93,9 @@ export class WayBack {
 
   /** The key was pressed: the keyboard is in the text, and clicks in the pane are heard until the key is done. */
   readonly asked = (): void => {
-    this.forget();
-    this.wasThere = Boolean(document.activeElement?.closest(`[data-pane="${this.pane}"]`));
-    this.text();
-    this.hear = (event) => {
-      if (event.target instanceof Element && event.target.closest(`[data-pane="${this.pane}"]`)) this.clicked = true;
-    };
+    this.presses.push({ settled: this.has(document.activeElement) });
     addEventListener("pointerdown", this.hear, true);
+    this.text();
   };
 
   /**
@@ -105,16 +103,20 @@ export class WayBack {
    * in it since.
    */
   readonly isSettled = (): boolean => {
-    const settled = this.clicked || this.wasThere;
-    this.forget();
+    const settled = this.presses.shift()?.settled ?? false;
+    // The keyboard goes to the pane: the presses that waited behind this one are dropped (`InOrder`).
+    if (!settled) this.presses = [];
+    if (this.presses.length === 0) removeEventListener("pointerdown", this.hear, true);
     return settled;
   };
 
-  private forget(): void {
-    if (this.hear) removeEventListener("pointerdown", this.hear, true);
-    this.hear = null;
-    this.clicked = false;
-    this.wasThere = false;
+  private readonly hear = (event: Event): void => {
+    if (this.has(event.target)) for (const press of this.presses) press.settled = true;
+  };
+
+  /** Whether something of the window is in the pane. */
+  private has(what: EventTarget | null): boolean {
+    return what instanceof Element && what.closest(`[data-pane="${this.pane}"]`) !== null;
   }
 }
 

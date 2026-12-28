@@ -5,6 +5,7 @@
 // presentations); those answer "nothing chosen".
 
 import type { Backend, Listener } from "$ui/backend/backend";
+import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
@@ -107,6 +108,10 @@ export class TauriBackend implements Backend {
     const { filters, extension } = exportFilter(proposed);
     const path = await save({ defaultPath: proposed, filters });
     return path && extension ? withExtension(path, extension) : path;
+  }
+
+  openExported(path: string, show: boolean): Promise<void> {
+    return openWritten((call) => this.call(call), path, show);
   }
 }
 

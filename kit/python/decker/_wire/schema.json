@@ -3196,6 +3196,34 @@
         {
           "properties": {
             "type": {
+              "const": "OpenExported",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "show": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "path",
+                "show"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Diagnosis",
               "type": "string"
             },
@@ -5788,6 +5816,22 @@
         "script"
       ],
       "type": "object"
+    },
+    "Citable": {
+      "oneOf": [
+        {
+          "const": "Entries",
+          "type": "string"
+        },
+        {
+          "const": "InLibrary",
+          "type": "string"
+        },
+        {
+          "const": "Nothing",
+          "type": "string"
+        }
+      ]
     },
     "Citation": {
       "properties": {
@@ -17441,10 +17485,22 @@
               "type": "string"
             },
             "value": {
-              "items": {
-                "$ref": "#/$defs/Offer"
+              "properties": {
+                "citable": {
+                  "$ref": "#/$defs/Citable"
+                },
+                "offers": {
+                  "items": {
+                    "$ref": "#/$defs/Offer"
+                  },
+                  "type": "array"
+                }
               },
-              "type": "array"
+              "required": [
+                "offers",
+                "citable"
+              ],
+              "type": "object"
             }
           },
           "required": [

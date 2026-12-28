@@ -81,6 +81,7 @@
 
 mod bibliography;
 mod blocks;
+mod column_widths;
 mod comments;
 mod floats;
 pub(crate) mod formula;

@@ -36,6 +36,8 @@ struct Cell {
     merge: Option<bool>,
     /// How its first paragraph is aligned.
     align: Align,
+    /// Its column is as wide as its contents: nobody gave it a width.
+    fits: bool,
 }
 
 /// A row read.
@@ -114,7 +116,10 @@ impl Importer<'_> {
                 "right" | "end" => Align::Right,
                 _ => Align::Left,
             });
-        Cell { lines, span, merge, align }
+        let fits = properties
+            .and_then(|properties| child(properties, "tcW"))
+            .is_some_and(|width| attr(width, "type") == Some("auto"));
+        Cell { lines, span, merge, align, fits }
     }
 
     /// A row of a displayed formula and its number "(1)", as decker's export writes a
@@ -261,7 +266,8 @@ impl Importer<'_> {
 }
 
 /// The columns of a table: the alignment of their cells (of the first row after the
-/// header), and their widths as shares of the text's, none when all are even.
+/// header), and their widths as shares of the text's, none when all are even; a column whose cells
+/// say they fit their contents has none.
 fn columns(rows: &[Row], grid: &[f64], count: usize, room: f64) -> Vec<Column> {
     let body = rows.iter().find(|row| !row.header).or(rows.first());
     let mut aligns = vec![Align::Left; count];
@@ -274,12 +280,23 @@ fn columns(rows: &[Row], grid: &[f64], count: usize, room: f64) -> Vec<Column> {
             c += cell.span;
         }
     }
+    let mut fits = vec![false; count];
+    for row in rows {
+        let mut c = 0;
+        for cell in &row.cells {
+            fits.iter_mut().skip(c).take(cell.span).for_each(|fits| *fits |= cell.fits);
+            c += cell.span;
+        }
+    }
     let even = grid.len() != count || grid.windows(2).all(|pair| (pair[0] - pair[1]).abs() <= 2.0);
     let share = |width: f64| (width * POINTS_PER_TWIP / room * 100.0).round() / 100.0;
     aligns
         .into_iter()
         .enumerate()
-        .map(|(rank, align)| Column { align, width: if even { None } else { grid.get(rank).map(|w| share(*w)) } })
+        .map(|(rank, align)| {
+            let width = grid.get(rank).filter(|_| !even && !fits[rank]).map(|width| share(*width));
+            Column { align, width }
+        })
         .collect()
 }
 

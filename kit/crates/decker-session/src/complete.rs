@@ -86,6 +86,17 @@ impl Offer {
     }
 }
 
+/// Where a person can find an entry to cite: what the list after `@` says when it has none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub enum Citable {
+    /// The bibliography has entries.
+    Entries,
+    /// Only the person's library has some: they are offered once something is typed.
+    InLibrary,
+    /// There is none anywhere.
+    Nothing,
+}
+
 /// Where the names offered come from. A presentation has the same ones as a document,
 /// except labels: nothing on a slide is numbered.
 pub struct Names<'a> {
@@ -140,6 +151,17 @@ impl Names<'_> {
                 self.summarized(&offer.candidate.insert).map(|(_, summary)| summary.to_string()).unwrap_or_default();
         }
         offers
+    }
+
+    /// Where there are entries to cite.
+    pub fn citable(&self) -> Citable {
+        if self.companions.bibliography.iter().any(|file| file.file.entries().next().is_some()) {
+            Citable::Entries
+        } else if self.library.is_some_and(|library| library.entries().next().is_some()) {
+            Citable::InLibrary
+        } else {
+            Citable::Nothing
+        }
     }
 
     /// The entries of these keys that have a summary, in the same order.

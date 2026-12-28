@@ -529,7 +529,15 @@ session: SessionId, } } | { "type": "OpenAddress", "value": {
 /**
  * The address, as the link has it.
  */
-address: string, } } | { "type": "Diagnosis", "value": DiagnosisCall } | { "type": "Manager", "value": ManagerCall } | { "type": "CreatePresentation", "value": { 
+address: string, } } | { "type": "OpenExported", "value": { 
+/**
+ * The path of the file or of the folder.
+ */
+path: string, 
+/**
+ * Whether to show it in its folder rather than open it.
+ */
+show: boolean, } } | { "type": "Diagnosis", "value": DiagnosisCall } | { "type": "Manager", "value": ManagerCall } | { "type": "CreatePresentation", "value": { 
 /**
  * The file or the folder of the new presentation.
  */

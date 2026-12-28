@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use decker_session::{create_presentation, Event, SlideDelta, SlideRequest, SlideSession, PRESENTATION_FILE};
-use decker_slides::edit::{Command, Position, Selection};
+use decker_slides::edit::{Command, NewElement, Position, Selection};
 use decker_text::Text;
 use decker_typeset::Engine;
 
@@ -47,6 +47,18 @@ fn hold(session: &SlideSession) -> Sender<()> {
         let _ = released.recv();
     })));
     release
+}
+
+#[test]
+fn a_new_element_has_its_place_before_its_page_is_drawn() {
+    let (_place, session, received) = session();
+    until_delta(&received);
+    let what = NewElement::Typst { source: "#circle()".into() };
+    session.send(SlideRequest::Run(Command::InsertElement { what, rect: None }));
+    let (before, _) = until_delta(&received);
+    let Some(Event::SlideShown(shown)) = before.last() else { panic!("{before:?}") };
+    let Selection::Elements { elements, .. } = &shown.selection else { panic!("{:?}", shown.selection) };
+    assert!(shown.frames.iter().any(|frame| elements.contains(&frame.element)), "{shown:?}");
 }
 
 #[test]

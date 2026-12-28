@@ -550,7 +550,7 @@
   ></textarea>
 </div>
 {#if caretLine && focused}
-  <Offers {naming} line={caretLine} />
+  <Offers {naming} line={caretLine} citable={document.citable} />
 {/if}
 
 <style>

@@ -55,7 +55,7 @@
     if (!path) return;
     const done = await tools.run(async () => {
       await library.export($state.snapshot(names), written, path);
-      return say("manager.exported", { path });
+      return { text: say("manager.exported", { path }), path };
     });
     if (done) onclose();
   }

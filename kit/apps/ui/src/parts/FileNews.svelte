@@ -18,6 +18,9 @@
     copies?: boolean;
   }
   let { file, work, copies = true }: Props = $props();
+
+  /** How the name of a file of layouts ends: only decker reads one, to take layouts from. */
+  const LAYOUTS = ".dkl";
 </script>
 
 {#if file.told}<Told text={file.told} onclose={() => (file.told = null)} />{/if}
@@ -40,6 +43,8 @@
     text={say("export.done", { path: work.exported.path })}
     problems={work.exported.problems}
     label={say("export.problems")}
+    onopen={work.exported.path.endsWith(LAYOUTS) ? undefined : () => void work.openExported(false)}
+    onshow={() => void work.openExported(true)}
     onclose={() => (work.exported = null)}
   />
 {/if}

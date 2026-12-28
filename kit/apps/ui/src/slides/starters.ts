@@ -15,7 +15,7 @@ export type Starter = "figure" | "chart" | "plot" | "code";
 
 /**
  * A column chart, in the form of those read from Office files (`decker-convert/src/from_pptx/charts/write.rs`):
- * its numbers can be edited in the table of the panel. Its colors are the theme's.
+ * its numbers can be edited in the table of the panel. Its colors are the theme's, and it is as large as its box.
  */
 const CHART = `// A chart. Its numbers are below: change them, and the drawing follows.
 #import "${CETZ}": canvas, draw
@@ -32,19 +32,35 @@ const CHART = `// A chart. Its numbers are below: change them, and the drawing f
 )
 // The values of the columns \`from\` to \`to\` of the table, for bars.
 #let bars(from, to) = data.enumerate().map(((i, row)) => (i, ..row.slice(from, to + 1).map(v => if v == none { 0 } else { v })))
+// The axis of \`values\`: from 0, or below the lowest, to a mark past the highest, and the distance between its marks:
+// 1, 2 or 5 times a power of ten, \`marks\` of them or so.
+#let axis(values, marks) = {
+  let (low, high) = (calc.min(0, ..values), calc.max(0, ..values))
+  if low == high { return (low: 0, high: 1, step: 0.2) }
+  let least = (high - low) / marks
+  let power = calc.pow(10.0, calc.floor(calc.log(least)))
+  let step = (1, 2, 5, 10).map(times => times * power).find(step => step >= least * 0.999)
+  let room = (high - low) / 20
+  if low < 0 { low -= room }
+  if high > 0 { high += room }
+  (low: calc.floor(low / step) * step, high: calc.ceil(high / step) * step, step: step)
+}
+#let ends = axis(data.map(row => row.slice(1)).flatten().filter(v => v != none), 6)
+// The size of the plot in centimeters: the box, less the room of the numbers, the names and the legend.
+#let plot-size = (frame.width - 56pt, frame.height - 52pt).map(side => calc.max(side / 1cm, 3))
 #align(center)[
   #canvas({
     draw.set-style(axes: (stroke: 0.5pt + gray, grid: (stroke: 0.4pt + silver)))
     plot.plot(
-      size: (16, 7.5),
+      size: (..plot-size,),
       axis-style: "scientific-auto",
       legend: none, fill-below: false,
       plot-style: i => (stroke: none, fill: colors.at(calc.rem(i, colors.len()))),
       x-label: none,
       x-min: -0.6, x-max: data.len() - 0.4, x-tick-step: none,
-      x-ticks: data.enumerate().map(((i, row)) => (i, box(width: 15cm / data.len(), align(center, row.first())))),
+      x-ticks: data.enumerate().map(((i, row)) => (i, box(width: plot-size.first() * 0.95cm / data.len(), align(center, row.first())))),
       y-label: none,
-      y-min: calc.min(0, ..data.map(row => row.slice(1)).flatten().filter(v => v != none)),
+      y-min: ends.low, y-max: ends.high, y-tick-step: ends.step,
       y-grid: true,
       {
         plot.add-bar(bars(1, 2), mode: "clustered", bar-width: 0.7, axes: ("x", "y"))

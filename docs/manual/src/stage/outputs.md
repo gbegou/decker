@@ -9,6 +9,8 @@ These are in the File menu:
 | **Export slides (PNG)…**, **Export slides (SVG)…** | A folder with one picture per slide. |
 | **Export as Typst project…** | A folder that Typst can typeset without decker. |
 
+When the export is done, a line under the toolbar says where the file is. Click **Open** to see it, or **Show in folder**.
+
 ## PDF
 
 First, choose which slides you want:

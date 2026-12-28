@@ -34,7 +34,7 @@
   /** The document the person chose for the entries. */
   let chosen: string | null = $state(null);
   let box: "options" | "help" | null = $state(null);
-  let said: { text: string; failed: boolean } | null = $state(null);
+  let said: { text: string; failed: boolean; path?: string } | null = $state(null);
   /** Entries the document has with another content: what to do with them is asked. */
   let clash: { names: string[]; keys: string[]; insert: boolean; place: OpenPlace } | null = $state.raw(null);
   let forget: ReturnType<typeof setTimeout> | undefined;
@@ -68,25 +68,33 @@
   $effect(() => diagnosis()?.describing(() => [`library: ${kind}, session ${library.session}, revision ${library.state.revision}, error ${library.state.error ?? "none"}`]));
 
   /** Says what was done, or why it could not be, at the bottom of the window. */
-  function tell(text: string, failed: boolean): void {
+  function tell(text: string, failed: boolean, path?: string): void {
     clearTimeout(forget);
-    said = text === "" ? null : { text, failed };
-    // A failure stays until it is closed: it may say what to do.
-    if (!failed) forget = setTimeout(() => (said = null), 6000);
+    said = text === "" ? null : { text, failed, path };
+    // A failure stays until it is closed: it may say what to do. So does a file that can be opened.
+    if (!failed && !path) forget = setTimeout(() => (said = null), 6000);
+  }
+
+  /** Opens the file just written, or shows it in its folder. */
+  function open(show: boolean): void {
+    const path = said?.path;
+    if (path) void run(() => backend.openExported(path, show));
   }
 
   // What is asked is done in the order it was asked: each step finds what the one before left.
   let last: Promise<unknown> = Promise.resolve();
-  function run(job: () => Promise<string | null | void>): Promise<boolean> {
+  function run(job: Parameters<Tools["run"]>[0]): Promise<boolean> {
     const done = last.then(() => attempt(job));
     last = done;
     return done;
   }
 
   /** Does one thing asked and says how it went: `true` when it was done. */
-  async function attempt(job: () => Promise<string | null | void>): Promise<boolean> {
+  async function attempt(job: Parameters<Tools["run"]>[0]): Promise<boolean> {
     try {
-      tell((await job()) ?? "", false);
+      const done = (await job()) ?? "";
+      if (typeof done === "string") tell(done, false);
+      else tell(done.text, false, done.path);
       return true;
     } catch (error) {
       tell(error instanceof Error ? error.message : String(error), true);
@@ -226,6 +234,10 @@
   {#if said}
     <div class="toast" role={said.failed ? "alert" : "status"}>
       <span>{said.text}</span>
+      {#if said.path}
+        <button type="button" onclick={() => open(false)}>{say("export.open")}</button>
+        <button type="button" onclick={() => open(true)}>{say("export.show")}</button>
+      {/if}
       <button type="button" class="quiet icon" aria-label={say("manager.close")} data-tip={say("manager.close")} onclick={() => (said = null)}><Icon name="close" /></button>
     </div>
   {/if}
@@ -289,6 +301,10 @@
     display: flex;
     align-items: center;
     gap: var(--space-4);
+  }
+  .toast button {
+    flex: none;
+    white-space: nowrap;
   }
   .notice {
     padding: var(--space-4) var(--space-5);

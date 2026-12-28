@@ -17,6 +17,7 @@ import { VersionCalls } from "../document/versions";
 import { showLibrary } from "../library/open.svelte";
 import { nameOf } from "../settings/settings";
 import type { Call } from "../wire/Call";
+import type { Citable } from "../wire/Citable";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { EntrySummary } from "../wire/EntrySummary";
 import type { Event } from "../wire/Event";
@@ -350,13 +351,18 @@ export abstract class OpenFile {
     this.ask({ type: "SetSource", value: { session: this.session, text } });
   }
 
+  /** Where there are entries to cite, as the last answer to `complete` said. */
+  citable = $state<Citable>("Entries");
+
   /**
    * What can complete a name being typed after `@` (labels, entries, acronyms), or in
    * a formula (notations).
    */
   async complete(typed: string, formula = false): Promise<Offer[]> {
     const reply = await this.backend.call({ type: "Complete", value: { session: this.session, typed, formula } });
-    return reply.type === "Offers" ? reply.value : [];
+    if (reply.type !== "Offers") return [];
+    this.citable = reply.value.citable;
+    return reply.value.offers;
   }
 
   /** What the person wrote about these entries: those that have a summary. */

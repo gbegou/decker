@@ -12,6 +12,7 @@
 
 use decker_doc::{Align, Block, Table};
 
+use super::column_widths::column_widths;
 use super::markup::{style, twips};
 use super::Writer;
 
@@ -25,7 +26,10 @@ impl Writer<'_> {
     /// A table and its caption, above or below it as the layout says.
     pub(super) fn table(&mut self, block: &Block, table: &Table) -> String {
         let caption = self.caption(block, &table.caption);
-        let widths = self.column_widths(block, table);
+        let widths = column_widths(table, self.width_of(block), self.layout.text.size);
+        let widths: Vec<i64> = widths.into_iter().map(twips).collect();
+        // With a width for every column, they stay so. Otherwise Word fits the others to their contents.
+        let is_fixed = table.columns.iter().all(|column| column.width.is_some());
         let mut out = String::from("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:jc w:val=\"center\"/>");
         out.push_str(&format!("<w:tblBorders><w:top {HEAVY}/>"));
         if self.layout.table_grid {
@@ -34,7 +38,8 @@ impl Writer<'_> {
         } else {
             out.push_str(&format!("<w:bottom {HEAVY}/>"));
         }
-        out.push_str("</w:tblBorders><w:tblLayout w:type=\"fixed\"/>");
+        let layout = if is_fixed { "fixed" } else { "autofit" };
+        out.push_str(&format!("</w:tblBorders><w:tblLayout w:type=\"{layout}\"/>"));
         out.push_str(
             "<w:tblCellMar><w:left w:w=\"100\" w:type=\"dxa\"/><w:right w:w=\"100\" w:type=\"dxa\"/></w:tblCellMar>",
         );
@@ -54,17 +59,6 @@ impl Writer<'_> {
         }
     }
 
-    /// The widths of the columns, in twentieths of a point: those the document gives,
-    /// and the width left shared among the others.
-    fn column_widths(&self, block: &Block, table: &Table) -> Vec<i64> {
-        let width = self.width_of(block);
-        let given: f64 = table.columns.iter().filter_map(|column| column.width).sum::<f64>() * width;
-        let free = table.columns.iter().filter(|column| column.width.is_none()).count();
-        // A count of columns is small: as a number with a fraction it is exact.
-        let share = if free == 0 { 0.0 } else { ((width - given).max(36.0 * free as f64)) / free as f64 };
-        table.columns.iter().map(|column| twips(column.width.map_or(share, |fraction| fraction * width))).collect()
-    }
-
     /// One row: its cells, merged as the table says.
     fn row(&mut self, table: &Table, row: usize, widths: &[i64]) -> String {
         let header = row < table.header_rows && table.rows.len() > 1;
@@ -77,10 +71,13 @@ impl Writer<'_> {
             let start = merge.map_or(column, |merge| merge.column);
             let columns = columns - (column - start);
             let first_row = merge.is_none_or(|merge| merge.row == row);
-            let mut properties = format!(
-                "<w:tcW w:w=\"{}\" w:type=\"dxa\"/>",
-                widths[column..(column + columns).min(widths.len())].iter().sum::<i64>()
-            );
+            let under = column..(column + columns).min(widths.len());
+            let is_given = table.columns[under.clone()].iter().all(|column| column.width.is_some());
+            let mut properties = if is_given {
+                format!("<w:tcW w:w=\"{}\" w:type=\"dxa\"/>", widths[under].iter().sum::<i64>())
+            } else {
+                String::from("<w:tcW w:w=\"0\" w:type=\"auto\"/>")
+            };
             if columns > 1 {
                 properties.push_str(&format!("<w:gridSpan w:val=\"{columns}\"/>"));
             }

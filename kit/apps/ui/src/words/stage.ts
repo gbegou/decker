@@ -116,6 +116,7 @@ export const stage = {
   "insertTypstFigure": command("Typst drawing"),
   "insertTypstFigure.help": explain("Insert a drawing written in Typst, with a CeTZ example to edit."),
   "insertChart": command("Chart"),
+  "canvas.drawing": status("Drawing…"),
   "insertChart.help": explain("Insert a column chart. You edit its numbers in a table in the panel."),
   "insertPlot": command("Plot"),
   "insertPlot.help": explain("Insert a plot written in Typst with cetz-plot. It starts with two example curves to edit."),

@@ -10,6 +10,7 @@
   import type { Naming } from "../document/naming.svelte";
   import { besideLine, type Line } from "../document/place";
   import { firstWords } from "../library/summary";
+  import type { Citable } from "../wire/Citable";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
 
@@ -17,8 +18,13 @@
     naming: Naming;
     /** The line of the caret, in pixels of the window. */
     line: Line;
+    /** Where there are entries to cite. */
+    citable?: Citable;
   }
-  let { naming, line }: Props = $props();
+  let { naming, line, citable = "Entries" }: Props = $props();
+
+  /** What to do to have entries to cite, when the list has none; nothing when it has. */
+  const missing = $derived(citable === "Nothing" ? say("completion.noEntries") : citable === "InLibrary" && naming.pending?.typed === "" ? say("completion.inLibrary") : null);
 
   let list: HTMLElement | undefined = $state();
   let height = $state(0);
@@ -41,13 +47,9 @@
 
 {#if naming.offers.length > 0}
   <!-- `onmousedown` is stopped so that a click on an offer is not a click on the page. -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <ul
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
     class="offers menu-box"
-    role="listbox"
-    aria-label={say("completion.title")}
-    tabindex="-1"
-    bind:this={list}
     bind:offsetHeight={height}
     style:left="{place.left}px"
     style:top="{place.top}px"
@@ -57,6 +59,7 @@
       event.stopPropagation();
     }}
   >
+  <ul role="listbox" aria-label={say("completion.title")} tabindex="-1" bind:this={list}>
     {#each naming.offers as offer, rank}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <li
@@ -75,10 +78,13 @@
       </li>
     {/each}
   </ul>
+  {#if missing}<p class="missing" role="status">{missing}</p>{/if}
+  </div>
 {:else if naming.nothing}
-  <p class="offers menu-box" role="status" bind:offsetHeight={height} style:left="{place.left}px" style:top="{place.top}px">
-    {naming.pending?.typed ? say("completion.unknown", { name: naming.pending.typed }) : say("completion.nothing")}
-  </p>
+  <div class="offers menu-box says" role="status" bind:offsetHeight={height} style:left="{place.left}px" style:top="{place.top}px">
+    <p>{naming.pending?.typed ? say(citable === "Nothing" ? "completion.unmatched" : "completion.unknown", { name: naming.pending.typed }) : say("completion.nothing")}</p>
+    {#if missing}<p>{missing}</p>{/if}
+  </div>
 {/if}
 
 <style>
@@ -87,17 +93,28 @@
     z-index: 40;
     width: 420px;
     overflow: auto;
-    margin: 0;
-    list-style: none;
     cursor: default;
     font-family: var(--font);
     font-size: var(--text);
     color: var(--ink);
     box-sizing: border-box;
   }
-  p.offers {
-    padding: 8px 12px;
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  p {
+    margin: 0;
+    padding: 4px 8px;
     color: var(--ink-soft);
+  }
+  /* What is to do, under what there is: the list goes on above it. */
+  .missing {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+    font-size: var(--text-small);
   }
   li {
     display: grid;

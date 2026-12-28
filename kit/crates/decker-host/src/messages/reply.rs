@@ -18,7 +18,7 @@ use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, PictureInfo, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
-    BibEntries, BibEntriesChanged, Carried, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
+    BibEntries, BibEntriesChanged, Carried, Citable, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
     LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations,
     NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared,
     SlidesOverview, SourceView, Squiggle, Suggestion,
@@ -82,7 +82,12 @@ pub enum Reply {
         layout: Box<Layout>,
     },
     /// What can complete the name being typed.
-    Offers(Vec<Offer>),
+    Offers {
+        /// What fits what was typed.
+        offers: Vec<Offer>,
+        /// Where there are entries to cite.
+        citable: Citable,
+    },
     /// The entries asked about that have a summary.
     Summaries(Vec<EntrySummary>),
     /// The document as source.

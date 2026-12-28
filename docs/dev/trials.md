@@ -17,8 +17,8 @@ npm run trial -- /tmp/trial-1
 
 On Windows, write `node trial/trial.mjs in <folder> help` for `do help`, and so on.
 
-`do` is the only thing the tester needs. `do help` lists every verb, in the words of somebody at a screen, so give the tester
-three things: the task, the manual (`docs/manual/src/`) and the path of `do`. Tell them not to read the rest of the repository.
+`do` is the only tool the tester needs, and `do help` lists every verb in the words of somebody at a screen. What to tell
+them is [below](#what-a-tester-is-given).
 
 | Variable | |
 |---|---|
@@ -27,6 +27,70 @@ three things: the task, the manual (`docs/manual/src/`) and the path of `do`. Te
 | `DECKER_TRIAL_PAGES` | a folder that keeps the built pages. Without it, each trial builds its own (some seconds for each app). Empty it after a change to an app |
 
 Several trials can run at once, each in its folder. A trial ends with `do stop`, or by itself after three hours without a verb.
+
+## What a tester is given
+
+Copy this brief and replace what is in `<…>`. Give nothing else: a hint about where a command is would hide what you want to
+learn. Take out the last section if the task has no files of somebody.
+
+```markdown
+You are trying decker for the first time: an app for documents (decker Write), slides (decker Stage and decker Talk) and
+bibliographies (decker Library). You are <who: an engineer, a teacher…>, and you have only its manual and its windows.
+
+## Your task
+
+<One paragraph: what to make, for whom, and when it is done. Example: write a two-page report for your manager on the
+pump test, with a figure, a table, a citation and a formula, and export it as a PDF and as a Word file.>
+
+## What you have
+
+- The manual: <repository>/docs/manual/src/. Start with index.md. Read what you need, when you need it.
+- The windows: <folder>/do. Run `<folder>/do help` first. Every verb is something a person could do or see, and most
+  answer with the path of a picture. Look at the picture: the text of a page or a slide is only there.
+- Your own files, if you need any, go in <folder>/files.
+
+Don't read anything else in the repository: not its code, its tests, or the notes for developers. Don't write
+the app's files by hand, and don't look in them to know what happened. If you can't do something in the windows, that is
+the most useful thing you can tell us.
+
+## While you work
+
+- Before you do something new, say to yourself what you expect. When the window does something else, write it at once:
+  `<folder>/do fault "expected …, got …"`. It keeps a picture of the window.
+- `<folder>/do note "…"` for anything that isn't wrong but made you stop: a word you had to look up, a page of the manual you
+  couldn't find, a step that felt long.
+- If you're stuck, look in the manual, then try two other ways. After that write a fault, and go on with
+  the rest of the task.
+- When you think you're done, open what you made as its reader would, and look at every page or slide.
+- Finish with `<folder>/do stop`.
+
+## Your report
+
+Give it as your answer, not as a file, in this order:
+
+1. Whether you finished the task, and what is missing. Say what you checked, and what you didn't.
+2. The faults, worst first. For each: what you did, what you expected, what happened, whether it happens again when you
+   repeat it, and the path of its picture. A fault is worst when it loses work, then when it stops you, then when it slows you.
+3. Where the manual was wrong, or silent.
+4. What you liked. Two lines are enough.
+5. The path of the record, <folder>/index.html, and of the files you made.
+
+Report only what you saw. If you guess at a cause, say it's a guess. Don't change the app or the repository.
+
+## Somebody's own files
+
+<path> belongs to <somebody>. It's private.
+
+- Work on a copy in <folder>/files. Don't change the original.
+- Never put the file, a part of it, or a picture that shows it in the repository. The record shows it too, so it stays in
+  <folder>.
+- Never send any of it anywhere: no website, no search, no other service.
+- In your report, say where the problem is ("slide 12, the second table") and make up an example that shows it. Don't
+  quote the text, and don't give names, numbers or results.
+```
+
+Send two testers the same brief if one of them could be unlucky; send a new one, not the same, to see whether a fault is
+gone. When a tester reports a fault, open its picture before you change anything.
 
 ## What a verb may do
 

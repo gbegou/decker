@@ -92,7 +92,7 @@ pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, Perso
 pub use chapter_at::ChapterAt;
 pub use check::{check, Checked};
 pub use companions::{Bibliography, Companions};
-pub use complete::{EntrySummary, Names, Offer, Offered};
+pub use complete::{Citable, EntrySummary, Names, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use decker_container::{existing_path, full_path, future_path};
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};

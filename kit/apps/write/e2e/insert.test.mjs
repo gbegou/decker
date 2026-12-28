@@ -212,3 +212,15 @@ test("the arrow down leaves a table that ends the document, and what is typed is
   assert.match(await readFile(file, "utf8"), /\| *c *\| *d *\|\n\nAfter\.\n$/);
   await page.close();
 });
+
+test("the list after an at sign says how to have papers to cite when the bibliography is empty", async () => {
+  const { page } = await rig.open("# Method\n\nWords.\n");
+  await page.locator(".sheet img").first().waitFor();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" @");
+  await page.getByText("Entries from .bib file or Insert ▸ Bibliography library").waitFor();
+  await page.keyboard.type("roe");
+  await page.getByText("No match for “roe”").waitFor();
+  await page.getByText("No papers to cite yet").waitFor();
+  await page.close();
+});

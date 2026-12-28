@@ -130,8 +130,10 @@ test("a chart is put in a drawing, and its numbers typed in the panel; those of 
   await until(async () => (await cell(page, 0, 0).inputValue()) === "4", "the number to be undone");
   await page.keyboard.press("Control+Shift+z");
   await until(async () => (await cell(page, 0, 0).inputValue()) === "9", "the number to be done again");
-  // A document has a theme of its own in no place: the same chart as a block needs plain colors.
-  const chart = (await source.inputValue()).replace("theme.accent, theme.quiet", 'rgb("#1f4e8c"), rgb("#767676")');
+  // A block of a document has no theme and no box: the same chart there needs plain colors and a size.
+  const chart = (await source.inputValue())
+    .replace("theme.accent, theme.quiet", 'rgb("#1f4e8c"), rgb("#767676")')
+    .replace("#let ends", "#let frame = (width: 440pt, height: 250pt)\n#let ends");
   await drawing.locator("[data-command=closeDrawing]").click();
   await drawing.waitFor({ state: "detached" });
   const drawn = join(folder, "figures", "drawing-1.drawing", "presentation.toml");

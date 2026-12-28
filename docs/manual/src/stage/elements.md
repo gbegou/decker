@@ -80,7 +80,10 @@ Don't use the caption to describe the picture for people who can't see it. That'
 ## Charts
 
 **Insert, Chart** makes a column chart. Type your numbers in the panel under **Chart data**, with one row per category and one
-column per series. The chart changes as you type.
+column per series. The chart changes as you type, and its scale always ends a little past your highest number. If you
+make the box larger, the chart grows with it.
+
+The first chart takes a few seconds. Until then, its box says "Drawing…".
 
 ![A chart and its table](../images/stage-chart.png)
 
@@ -109,7 +112,8 @@ follows.
 
 The first plot takes a few seconds. Its axes take the slide's text color, so you can read them on a dark background too.
 To use your theme's colors in the code, write `theme.accent`, `theme.text`, `theme.quiet`, or `theme.color1` to
-`theme.color5`.
+`theme.color5`. To make a drawing as large as its box, use `frame.width` and `frame.height`, as in
+`#rect(width: frame.width / 2, height: frame.height)`.
 
 To show your own data, a [chart](#charts) or a picture from your usual program is often enough. With
 [Python](../python.md#figures), you can also make figures that match your document's fonts.

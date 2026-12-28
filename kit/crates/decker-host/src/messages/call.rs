@@ -544,6 +544,14 @@ pub enum Call {
         /// The address, as the link has it.
         address: String,
     },
+    /// Open what was just exported, a file with the person's program for it or a folder, or show it in its
+    /// folder. A program is never opened. Answered by [`Reply::Done`].
+    OpenExported {
+        /// The path of the file or of the folder.
+        path: String,
+        /// Whether to show it in its folder rather than open it.
+        show: bool,
+    },
     // Finding the cause of a problem (see `diagnosis/`).
     /// The log, the debug mode, the diagnostics: answered by [`Reply::Diagnosis`], or as the
     /// call it carries says. Never waits for another call.

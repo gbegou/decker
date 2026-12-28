@@ -286,6 +286,29 @@ test("a letter typed on the canvas starts the title, Tab goes to the next place,
   await page.close();
 });
 
+test("F4 always goes to a control of the panel and back, whatever is chosen, and the text goes on where it was", async () => {
+  const { page, file } = await rig.open();
+  await page.locator(".sheet img").first().waitFor();
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 1, "the elements of the slide");
+  const at = () =>
+    page.evaluate(() => {
+      const here = document.activeElement;
+      const pane = here?.closest("[data-pane]")?.dataset.pane;
+      return `${pane} ${here?.matches("button, input, select, textarea, [contenteditable=true]") && !here.matches(".field")}`;
+    });
+  // Nothing on the slide is chosen, then all of it, then one element, then its text has the caret.
+  for (const keys of [["Escape", "Escape"], ["Control+a"], ["Escape", "Tab"], ["Enter", "Control+End"]]) {
+    for (const key of keys) await page.keyboard.press(key);
+    await page.keyboard.press("F4");
+    await until(async () => (await at()) === "inspector true", `a control of the panel after ${keys.join(", ")}`);
+    await page.keyboard.press("F4");
+    await until(async () => (await at()) === "text false", `the slide again after ${keys.join(", ")}`);
+  }
+  await page.keyboard.type(" Kwfour");
+  assert.match(await saved(page, file), / Kwfour/);
+  await page.close();
+});
+
 test("letters of a slide are raised, linked and highlighted with the keys of a document", async () => {
   const { page, file } = await typingIn();
   await page.keyboard.type(" end");

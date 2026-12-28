@@ -81,7 +81,8 @@ Page numbers, footnotes and citation numbers are always up to date.
 
 ## Broken cross-references and citations
 
-If the list doesn't find what you type after **@**, it says so. A paper must be in your [bibliography](bibliography.md)
+If your bibliography is still empty, the list tells you how to fill it. If it doesn't find what you type after **@**, it
+says so. A paper must be in your [bibliography](bibliography.md)
 before you can cite it. If you didn't mean to refer to anything, as with a user name, type a space to keep the text
 as it is.
 

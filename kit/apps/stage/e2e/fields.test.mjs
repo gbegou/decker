@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { chosenAtOnce, clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
+import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -204,5 +205,29 @@ test("a click in a field right after F4 is where the keyboard stays", async () =
   const { page } = await open(verySlowly);
   const field = (await panelOf(page, "The picture")).locator('[data-field="picture.alt"]');
   await clickedAfter(page, field);
+  await page.close();
+});
+
+test("what is typed right after F4 in a field is on the slide, however late the session answers", async () => {
+  const { page, file } = await rig.open(1, (page) => lateMessages(page, "", 400));
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) > 1, "the elements of the slide");
+  // Typing starts the title, and the panel is that of its text.
+  await page.keyboard.type("Zq");
+  await page.locator("textarea[data-editing]").waitFor({ state: "attached" });
+  const name = page.locator('[data-element-panel] [data-field="name"]');
+  await name.waitFor();
+  for (const [called, word] of [["First", " One"], ["Second", " Two"]]) {
+    await name.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(called);
+    await page.keyboard.press("F4");
+    // At once: the answer of the session is still on its way.
+    await page.keyboard.type(word);
+  }
+  await page.keyboard.press("Control+s");
+  await until(async () => {
+    const text = await readFile(file, "utf8");
+    return /Zq One Two/.test(text) && /name = "Second"/.test(text);
+  }, "both words in the title and the second name");
   await page.close();
 });
