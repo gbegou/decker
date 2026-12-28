@@ -5,7 +5,8 @@
 **There's a red message on my page.** decker can't read a formula or a piece of Typst. Click the message to
 fix it: it tells you what decker didn't understand. **View, Problems** lists them all.
 
-**A citation or a cross-reference has no number.** Its key or label doesn't exist. Look in **View, Problems**.
+**There's a name in red brackets, like `[fig:tank?]`.** Nothing has that label yet, or the entry isn't in your bibliography. Add
+it, and the number appears. **View, Problems** lists them all.
 
 **My slide says "Click to add a title".** That's an empty placeholder. You only see it while you edit, not in the talk or the PDF.
 Type something in it, or delete it.

@@ -20,7 +20,7 @@ decker numbered the heading for you and added it to the outline on the left. Cli
 want to come back to it.
 
 5. Now a formula. Press **Ctrl+M**: a panel opens on the right, with an example to type over.
-   Type `T = 2 pi sqrt(ell/g)` and press **Enter**, then **→** to carry on writing after the formula.
+   Type `T = 2 pi sqrt(ell/g)` and press **Enter**. You're back in your sentence, just after the formula.
 6. Give the paper its real title: click the title on the page. The panel that opens also has the
    authors, the abstract and the page layout. Pick a journal in the **Template** list, and
    the pages change right away.
