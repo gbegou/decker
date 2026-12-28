@@ -265,3 +265,22 @@ The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The
 by default, see "Windows on one session"); its logic is in
 `notations.ts` with tests. A presentation has no manager
 (its notations come from the files of its folder).
+
+## What a window may load
+
+A window runs the scripts that come with decker and no other, shows pictures that are in the page already (`data:`, `blob:`), and talks to the
+program behind it, never to the network. The web view holds it to this: `security.csp` in `crates/decker/tauri.conf.json`, to which Talk adds the
+files of the presentation, for its videos (`identity.rs`). Styles may be written on an element, since Svelte places things that way; that is
+why Tauri is told to leave `style-src` as it is.
+
+When you add something the policy does not allow, a font from elsewhere or a worker, it is missing from the window and nothing else is said on the
+screen. You find out in four ways:
+
+- the browser tests serve the pages with the same policy (`apps/policy.mjs` reads it from `tauri.conf.json`), and a file of tests fails when one of its
+  pages was refused something;
+- the smoke tests fail when the log of the real window says so;
+- [a trial](../trials.md) has it in its record;
+- the log has the line `refused by the policy of the page`, with what was refused.
+
+`npm run dev` has no policy, because Vite puts scripts of its own in the page: run the browser tests before you believe what you see there.
+Each app also has `e2e/policy.test.mjs`, which tries what a hostile document would.

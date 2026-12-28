@@ -53,9 +53,53 @@ export async function servePage(app) {
   };
 }
 
+/** Whether a line of the console says that the content security policy of the page refused something. */
+export const isRefusal = (message) => message.type() === "error" && message.text().includes("Content Security Policy");
+
+/** What each page was refused by its content security policy: its texts, by page. */
+const refused = new WeakMap();
+
+/** What a page was refused, for a test that asks for it: it is no longer a fault. */
+export function refusals(page) {
+  const own = refused.get(page) ?? [];
+  own.expected = true;
+  refused.set(page, own);
+  return own;
+}
+
+/**
+ * The browser, noting what the policy of a page (kit/apps/policy.mjs) refuses it. A file whose pages were refused something
+ * fails, even when nothing else shows it: in the window of the program, that thing would be missing.
+ */
+function watched(browser) {
+  const all = [];
+  const newContext = browser.newContext.bind(browser);
+  const close = browser.close.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    context.on("console", (message) => {
+      if (!isRefusal(message)) return;
+      const page = message.page();
+      const own = refused.get(page) ?? [];
+      refused.set(page, own);
+      if (own.length === 0) all.push(own);
+      own.push(message.text());
+    });
+    return context;
+  };
+  browser.close = async () => {
+    await close();
+    for (const text of all.filter((own) => !own.expected).flat()) {
+      console.error(`refused by the policy of the page: ${text}`);
+      process.exitCode = 1;
+    }
+  };
+  return browser;
+}
+
 /** Starts the browser of the tests. Its `close` first writes what the pages ran, if asked to. */
 export async function launch() {
-  const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
+  const browser = watched(await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined }));
   return process.env.DECKER_COVERAGE ? counted(browser, process.env.DECKER_COVERAGE) : browser;
 }
 

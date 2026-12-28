@@ -3,7 +3,7 @@
 //! its data.
 
 use tauri::image::Image;
-use tauri::utils::config::Config;
+use tauri::utils::config::{Config, Csp};
 
 use decker_mode::App;
 
@@ -69,7 +69,19 @@ fn adapt(config: &mut Config, app: App) {
     }
     // Only Talk plays videos from their files.
     config.app.security.asset_protocol.enable = app == App::Talk;
+    if app == App::Talk {
+        if let Some(Csp::DirectiveMap(policy)) = &mut config.app.security.csp {
+            // The picture before a video, the video, and the video fetched whole where it cannot be streamed.
+            for kind in ["img-src", "media-src", "connect-src"] {
+                let sources = policy.entry(kind.to_string()).or_default();
+                FILES_OF_TALK.into_iter().for_each(|source| sources.push(source));
+            }
+        }
+    }
 }
+
+/// The addresses Tauri gives the files of the computer: the first on Linux and a Mac, the second on Windows.
+const FILES_OF_TALK: [&str; 2] = ["asset:", "http://asset.localhost"];
 
 /// What the build put in the program: the settings, the pages of all the apps, what their windows
 /// may ask. Called once: each place that says it holds a copy of the pages.
@@ -77,4 +89,30 @@ fn adapt(config: &mut Config, app: App) {
 #[allow(clippy::expect_used)]
 fn every_app() -> tauri::Context {
     tauri::generate_context!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a part of the policy of an app allows.
+    fn allowed(app: App, kind: &str) -> String {
+        let mut context: tauri::Context = every_app();
+        adapt(context.config_mut(), app);
+        let Some(Csp::DirectiveMap(policy)) = &context.config().app.security.csp else { panic!("no policy") };
+        let sources: Vec<String> = policy.get(kind).cloned().map(Into::into).unwrap_or_default();
+        sources.join(" ")
+    }
+
+    /// No window runs a script that did not come with the program, or reaches the network.
+    #[test]
+    fn what_a_window_may_load() {
+        for app in [App::Write, App::Stage, App::Talk, App::Library] {
+            assert_eq!(allowed(app, "default-src"), "'none'");
+            assert_eq!(allowed(app, "script-src"), "'self'");
+            let files = if app == App::Talk { " asset: http://asset.localhost" } else { "" };
+            assert_eq!(allowed(app, "connect-src"), format!("'self' ipc: http://ipc.localhost{files}"));
+            assert_eq!(allowed(app, "media-src"), format!("'self' blob:{files}"));
+        }
+    }
 }

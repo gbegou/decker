@@ -76,3 +76,29 @@ export async function assistantSees(app, root) {
     helper.kill();
   }
 }
+
+/**
+ * The window has its content security policy (docs/dev/architecture/apps.md, "What a window may load"): a script put in
+ * the page does not run, and nothing is asked of the network. What is refused here is kept out of the log, where a
+ * refusal is a fault (`sayRefusals` in driver.mjs).
+ */
+export async function runsOnlyItsOwn(app) {
+  await app.run(`
+    window.__refused = [];
+    const keep = (event) => {
+      event.stopImmediatePropagation();
+      window.__refused.push((event.effectiveDirective || event.violatedDirective).split("-")[0]);
+    };
+    window.addEventListener("securitypolicyviolation", keep, true);
+    const script = document.createElement("script");
+    script.textContent = "window.__ranInline = true";
+    document.body.append(script);
+    script.remove();
+    // An address of this computer where nothing listens: nothing leaves it if the policy is lost.
+    fetch("http://localhost:9/words").catch(() => {});
+    new Image().src = "http://localhost:9/picture.png";
+  `);
+  await app.until("return ['script', 'connect', 'img'].every((kind) => window.__refused.includes(kind))", "the policy to refuse a script, a request and a picture");
+  assert.equal(await app.run("return window.__ranInline === undefined"), true, "no script but decker's runs");
+  console.log("ok: the window runs only the scripts of decker, and asks nothing of the network");
+}

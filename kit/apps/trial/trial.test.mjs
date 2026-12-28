@@ -134,6 +134,8 @@ test("every action is in the record, with its pictures", async () => {
   await good("fault", "the </script> of a page");
   const steps = [];
   new Function("step", await readFile(join(folder, "log.js"), "utf8"))((one) => steps.push(one));
+  const refused = JSON.stringify(steps).match(/refused by the policy[^"]*/g);
+  assert.equal(refused, null, "the policy of the pages refuses nothing that a trial does");
   assert.equal(steps.at(-1).did, "fault “the </script> of a page”");
   assert.equal(steps.at(-1).kind, "fault");
   const typed = steps.find((one) => one.did === "type “Two words”");

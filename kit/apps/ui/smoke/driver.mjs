@@ -30,7 +30,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -307,11 +307,23 @@ export async function startApp(name, args = [], beside = null) {
     },
     async stop() {
       await keepDiagnostics(app, `decker-${name}`, settingsFolder);
+      await sayRefusals(join(settingsFolder, "logs"));
       await request("DELETE", session).catch(() => {});
       started.end();
     },
   };
   return app;
+}
+
+/** Fails the test when the content security policy refused something to a window: it is in the logs (`watchPage` in lines.ts). */
+async function sayRefusals(logs) {
+  for (const name of await readdir(logs).catch(() => [])) {
+    const lines = await readFile(join(logs, name), "utf8").catch(() => "");
+    for (const line of lines.split("\n").filter((line) => line.includes("refused by the policy of the page"))) {
+      console.error(line);
+      process.exitCode = 1;
+    }
+  }
 }
 
 /** How many runs of an app were made, which numbers their files. */

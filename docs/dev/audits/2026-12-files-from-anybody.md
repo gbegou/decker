@@ -55,6 +55,8 @@ run: hours of it, now and then, would go deeper. The files that failed are in `k
   for a `.dkw`; what the archive says of its sizes is not believed.
 - **Links.** Those of a document are kept as written, in exports too. decker opens only web and mail addresses, never a file or a program
   (`address.rs`). Of a page pasted from the web, only those are kept.
+- **What a window may load** (28 December): should words of a document ever be read as HTML, they still could not run a script or send anything. The
+  windows have [a content security policy](../architecture/apps.md#what-a-window-may-load).
 - **HTML shown as such**: one place in the four windows, the formatted entry of Library. Its words are escaped, and a test holds it.
 - **Typst**: files of the folder only, no package is ever downloaded.
 - **Which git.** libgit2 is built with `https` alone: neither of its two ways to ssh is there, so no `ssh` is started. No part of decker starts the
@@ -66,8 +68,6 @@ run: hours of it, now and then, would go deeper. The files that failed are in `k
   The commands that make one thing and end (`decker export`) run it with no limit.
 - **A folder with links.** The pages show a picture that is a link to a file elsewhere, as they must for those who keep figures so; the exports copy
   only what is said above. A PDF therefore holds what the pages show.
-- **The windows have no content security policy** (`csp` in `tauri.conf.json`). It would be a second wall behind the escaped words; it needs a run on
-  the three systems.
 - **The credential helpers of the computer's own settings** are started by libgit2 in the folder decker was started from. Started from a terminal in
   a hostile folder, `git` there would read its settings. Opening a document does not change that folder.
 - **MiKTeX**: the checks of TikZ were made with TeX Live. Where the notes of what was read are missing, there is no PDF; whether MiKTeX's own

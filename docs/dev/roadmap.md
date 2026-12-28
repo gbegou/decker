@@ -111,9 +111,6 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
   nothing may depend on it: a picture works the same without. To be designed once the caption and credit of
   a picture are in use.
 
-- **A content security policy for the windows**: no script that is not decker's, no connection but to the app itself
-  ([the audit](audits/2026-12-files-from-anybody.md#left)).
-
 ## When the lists above are empty: the audit cycle
 
 Run one audit after the other, fix what each finds, then start again. Each

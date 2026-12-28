@@ -21,6 +21,7 @@ mod late_pages;
 mod library;
 mod library_files;
 mod manager;
+mod news;
 mod notation_library;
 mod notations;
 mod numbers;

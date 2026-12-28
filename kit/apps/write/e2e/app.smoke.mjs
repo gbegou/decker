@@ -43,7 +43,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import * as desktop from "../../ui/smoke/desktop.mjs";
 import { INVOKE, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
-import { assistantSees, copiesDiagnostics, menu } from "../../ui/smoke/steps.mjs";
+import { assistantSees, copiesDiagnostics, menu, runsOnlyItsOwn } from "../../ui/smoke/steps.mjs";
 
 const shots = process.env.DECKER_SHOTS;
 
@@ -166,6 +166,7 @@ async function folderRun() {
     const open = () => app.runAsync(INVOKE, "plugin:dialog|open", { options: { multiple: false } });
     assert.deepEqual(await app.cancelDialog(open), { ok: true, value: null }, "the dialog answers nothing chosen");
 
+    await runsOnlyItsOwn(app);
     assert.deepEqual(await app.errors(), [], "no error in the page");
   } finally {
     await app.stop();
