@@ -158,7 +158,7 @@ fn kind() -> impl Strategy<Value = BlockKind> {
     prop_oneof![
         4 => text().prop_map(|text| BlockKind::Paragraph(Paragraph { text })),
         2 => (1u8..=6, text(), any::<bool>(), any::<bool>())
-            .prop_map(|(level, text, numbered, appendix)| BlockKind::Heading(Heading { level, text, numbered, appendix, file: None })),
+            .prop_map(|(level, text, numbered, appendix)| BlockKind::Heading(Heading { level, text, numbered, appendix, ..Heading::default() })),
         1 => (equation, any::<bool>()).prop_map(|(source, numbered)| BlockKind::Equation(Equation { source, numbered, ..Equation::default() })),
         1 => (proptest::collection::vec(picture(), 0..3), text(), share())
             .prop_map(|(pictures, caption, width)| BlockKind::Figure(Figure { pictures, caption, width })),

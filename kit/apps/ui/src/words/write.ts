@@ -206,6 +206,8 @@ export const write = {
   "inspector.heading": heading("Heading"),
   "heading.numbered": label("Numbered"),
   "heading.appendix": label("Start of appendices"),
+  "heading.language": label("Section language"),
+  "heading.language.help": help("For the title and everything under it: hyphenation, spelling, and words such as “Table”."),
   "heading.ownFile": label("Own file"),
   "heading.ownFile.help": help("Keep this chapter in its own file. The files change when you save."),
   "heading.file": label("File name"),

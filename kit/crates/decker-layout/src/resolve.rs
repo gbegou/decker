@@ -363,6 +363,26 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
     }
 }
 
+impl ResolvedLayout {
+    /// Whether a passage in this language has other words than the document: "Table" for "Tableau".
+    pub fn has_other_words(&self, language: &str) -> bool {
+        !std::ptr::eq(self.words, words(language))
+    }
+
+    /// The layout for a passage in another language: the same with the words of that language, the
+    /// names that the layout gives to figures and tables too.
+    #[must_use]
+    pub fn in_language(&self, language: &str) -> ResolvedLayout {
+        let mut layout = self.clone();
+        if self.has_other_words(language) {
+            layout.words = words(language);
+            layout.captions.figure.clone_from(&layout.words.figure);
+            layout.captions.table.clone_from(&layout.words.table);
+        }
+        layout
+    }
+}
+
 /// The sheet and its block of text.
 fn page(layout: &Layout) -> ResolvedPage {
     let page = &layout.page;

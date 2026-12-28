@@ -27,6 +27,7 @@ use decker_text::{InlineKind, Text};
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
 use crate::figure::Picture;
+use crate::section_language::SectionLanguages;
 
 /// What a number counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,7 +152,17 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
     let mut counters = Counters::default();
     // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
     let mut struck: HashSet<String> = HashSet::new();
+    // The words of the block: those of its language, "Table" in an English chapter of a French thesis.
+    let mut sections = SectionLanguages::default();
+    let mut others: HashMap<String, ResolvedLayout> = HashMap::new();
+    let whole = layout;
     for block in blocks {
+        let layout = match sections.next(block) {
+            Some(language) if whole.has_other_words(language) => {
+                &*others.entry(language.to_string()).or_insert_with(|| whole.in_language(language))
+            }
+            _ => whole,
+        };
         // Put back once a removed block has its word: it counts for nothing.
         let earlier = block.is_struck().then(|| counters.clone());
         let found = match &block.kind {
@@ -276,6 +287,28 @@ fn heading_number(
     let text = pattern.reference(&counters.sections[..depth]);
     let word = pattern.word().map_or(word, String::from);
     Number { kind, text, over, listed, count: own, word }
+}
+
+impl Number {
+    /// The word before the number in a sentence of another language than that of the thing: `layout` is
+    /// the one [`ResolvedLayout::in_language`] gives for it.
+    pub fn word_in<'a>(&'a self, layout: &'a ResolvedLayout) -> &'a str {
+        let words = layout.words;
+        // Numbers may bring a word of their own ("Exercise 2"), which is said in every language.
+        let own = layout.headings.numbering.as_ref().and_then(Pattern::word);
+        match self.kind {
+            Counted::Section | Counted::Chapter if own.is_some() => &self.word,
+            Counted::Section => &words.section,
+            Counted::Chapter => &words.chapter,
+            Counted::Appendix => &words.appendix,
+            Counted::Equation => &words.equation,
+            Counted::Figure | Counted::Panel => &layout.captions.figure,
+            Counted::Table => &layout.captions.table,
+            Counted::Code => &words.listing,
+            // A theorem is called what it is called where it stands.
+            Counted::Theorem => &self.word,
+        }
+    }
 }
 
 impl Counters {

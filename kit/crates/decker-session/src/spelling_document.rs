@@ -98,8 +98,9 @@ impl Order {
 
 /// The texts of a document, for the engine.
 fn items(document: &Document) -> impl Iterator<Item = Item<'_, BlockId, Part>> {
-    document.blocks().iter().flat_map(|block| {
-        let language = block.attrs.language.as_deref();
+    let mut sections = decker_doc::SectionLanguages::default();
+    document.blocks().iter().flat_map(move |block| {
+        let language = sections.next(block);
         texts_of(block).into_iter().map(move |(site, text)| Item { owner: block.id, site, text, language })
     })
 }
@@ -144,14 +145,14 @@ impl Checker<BlockId, Part> {
     /// replace it. `None` when there is no word there.
     pub fn suggest(&mut self, document: &Document, at: &Position) -> Option<Suggestion> {
         let (block, text) = Self::passage(document, at)?;
-        let passage = Passage { text, language: block.attrs.language.as_deref(), main: &document.meta.language };
+        let passage = Passage { text, language: document.language_of(block.id), main: &document.meta.language };
         self.suggest_in(&passage, at.offset)
     }
 
     /// The range of the word at a place, for replacing it.
     pub fn range_of_word(&mut self, document: &Document, at: &Position) -> Option<(usize, usize)> {
         let (block, text) = Self::passage(document, at)?;
-        let passage = Passage { text, language: block.attrs.language.as_deref(), main: &document.meta.language };
+        let passage = Passage { text, language: document.language_of(block.id), main: &document.meta.language };
         self.range_in(&passage, at.offset)
     }
 
@@ -186,11 +187,13 @@ impl Checker<BlockId, Part> {
     pub fn languages(&mut self, document: &Document) -> Vec<LanguageUse> {
         let main = &document.meta.language;
         let mut tags = Vec::new();
+        let mut sections = decker_doc::SectionLanguages::default();
         for block in document.blocks() {
+            let language = sections.next(block);
             for (_, text) in texts_of(block) {
-                tags.extend(tags_of(text, block.attrs.language.as_deref(), main));
+                tags.extend(tags_of(text, language, main));
             }
-            tags.extend(block.attrs.language.clone());
+            tags.extend(language.map(str::to_string));
         }
         self.languages_of(main, tags)
     }

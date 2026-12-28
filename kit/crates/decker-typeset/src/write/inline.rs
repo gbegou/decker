@@ -227,7 +227,9 @@ impl Writer<'_> {
     /// Writes a cross-reference. A label nothing numbered has is printed as missing:
     /// Typst would refuse the whole document for it.
     fn reference(&self, reference: &Reference, out: &mut Content) {
-        let outside = self.options.alone.as_ref().and_then(|alone| alone.reference(&reference.label, reference.form));
+        let outside = self.options.alone.as_ref().and_then(|alone| {
+            alone.reference(&reference.label, reference.form, &self.layout.in_language(&self.language))
+        });
         if let Some(words) = outside {
             out.text(&words);
             return;

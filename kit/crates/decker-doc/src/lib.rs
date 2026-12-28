@@ -45,6 +45,7 @@ mod properties;
 mod proposed_field;
 pub mod readable;
 mod review;
+mod section_language;
 mod spots;
 mod table;
 mod table_edit;
@@ -76,5 +77,6 @@ pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata}
 pub use proposed_field::{ChangedSince, ProposedField};
 pub use readable::{Readable, ReadableLine, ReadableSymbol};
 pub use review::{review, PlacedComment, Review, TrackedChange};
+pub use section_language::SectionLanguages;
 pub use table::{Align, Column, Merge, Table};
 pub use walk::{word_around, word_boundary, Stop};

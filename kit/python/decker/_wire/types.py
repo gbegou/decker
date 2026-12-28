@@ -3215,6 +3215,7 @@ class GroupRow(t.TypedDict):
 
 class _Heading_Optional(t.TypedDict, total=False):
     file: t.Optional[str]
+    section_language: t.Optional[str]
 
 
 class Heading(_Heading_Optional):
@@ -6298,6 +6299,7 @@ class _Shown_Optional(t.TypedDict, total=False):
     caret: t.Optional["Caret"]
     chapter_file: t.Optional[str]
     heading: t.Optional["BlockId"]
+    language: t.Optional[str]
     section: t.Optional["Counts"]
     selected: t.Optional["Counts"]
     shape: t.Optional["Shape"]

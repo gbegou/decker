@@ -29,6 +29,10 @@ impl Writer<'_> {
             return self.words(&format!("??{}", reference.label));
         };
         let number = target.number;
+        // Said in the language of the sentence. A figure or a table is said as at its caption, where Word finds the word again.
+        let language = self.atom_language.clone().or_else(|| self.block_language.clone());
+        let layout = self.layout.in_language(language.as_deref().unwrap_or(&self.document.meta.language));
+        let said = number.word_in(&layout);
         match reference.form {
             ReferenceForm::Page => {
                 self.update_fields = true;
@@ -46,7 +50,7 @@ impl Writer<'_> {
                     self.field(&format!("REF {bookmark} \\h \\* CHARFORMAT"), &result)
                 }
                 Counted::Equation => {
-                    let word = self.words(&format!("{}{NO_BREAK}(", number.word));
+                    let word = self.words(&format!("{said}{NO_BREAK}("));
                     let result = self.words(&number.text);
                     let field = self.field(&format!("REF {bookmark} \\h"), &result);
                     format!("{word}{field}{}", self.words(")"))
@@ -59,7 +63,7 @@ impl Writer<'_> {
                     self.field(&format!("REF {bookmark} \\h"), &result)
                 }
                 Counted::Section | Counted::Chapter | Counted::Appendix => {
-                    let word = format!("{}{NO_BREAK}", number.word);
+                    let word = format!("{said}{NO_BREAK}");
                     // The number of a chapter has the word in it (`numbering.rs`), and so does the field.
                     let (before, inside) =
                         if self.is_chapter(target.block) { ("", word.as_str()) } else { (word.as_str(), "") };

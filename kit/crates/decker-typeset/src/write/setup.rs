@@ -5,8 +5,10 @@
 //! meet in this file, and the compiler checks neither side. An option added to the layout takes a
 //! line in [`layout`] and its use in the template; a test of the page is what shows that both agree.
 
+use std::collections::BTreeSet;
+
 use decker_doc::{Metadata, Part};
-use decker_layout::{HeadPiece, Pattern, ResolvedHeads, HEADING_LEVELS};
+use decker_layout::{HeadPiece, Pattern, ResolvedHeads, Words, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Content, Value};
@@ -138,7 +140,8 @@ fn layout(writer: &Writer) -> Value {
         ("header-rule", layout.header_rule.into()),
         ("footer", heads(&layout.footer, before.as_ref().map(|layout| &layout.footer))),
         ("notes", notes),
-        ("words", words(writer)),
+        ("words", words(writer.layout.words)),
+        ("other-words", other_words(writer)),
     ])
 }
 
@@ -262,8 +265,7 @@ pub(crate) fn language_call(code: &str) -> Option<Call> {
 }
 
 /// The words of the language the template prints.
-fn words(writer: &Writer) -> Value {
-    let words = writer.layout.words;
+fn words(words: &Words) -> Value {
     Value::dict([
         ("equation", Value::string(&words.equation)),
         ("listing", Value::string(&words.listing)),
@@ -281,6 +283,22 @@ fn words(writer: &Writer) -> Value {
         ("keywords", Value::string(&words.keywords)),
         ("and", Value::string(&words.and)),
     ])
+}
+
+/// The words of the languages that blocks of the document have besides its own, by language: what a caption is
+/// called in an English chapter. Empty, and nothing is looked for in it, for nearly all documents.
+fn other_words(writer: &Writer) -> Value {
+    let tags = writer.document.blocks().iter().filter_map(|block| block.attrs.language.as_deref());
+    let others = tags.filter(|tag| writer.layout.has_other_words(tag)).filter_map(split_tag);
+    let others: BTreeSet<String> = others.map(|(language, _)| language).collect();
+    let entries = others.into_iter().map(|language| {
+        let of = decker_layout::words(&language);
+        let Value::Dict(mut entries) = words(of) else { return (language, Value::None) };
+        entries.push((String::from("figure"), Value::string(&of.figure)));
+        entries.push((String::from("table"), Value::string(&of.table)));
+        (language, Value::Dict(entries))
+    });
+    Value::Dict(entries.collect())
 }
 
 /// The title block.

@@ -140,6 +140,11 @@ pub struct Heading {
     /// heading of level 1 alone (see [`crate::Document::chapter_files`]).
     #[serde(default)]
     pub file: Option<String>,
+    /// The language of the section, as a tag (`en`): that of its title and of all that follows up
+    /// to the next heading of its level or above, but for the blocks that name another. `None`:
+    /// the language there was before.
+    #[serde(default)]
+    pub section_language: Option<String>,
 }
 
 impl Default for Heading {
@@ -148,7 +153,7 @@ impl Default for Heading {
     /// `Default` is written by hand here because the derived one would give level 0 and
     /// no number, which is not what a new heading is.
     fn default() -> Heading {
-        Heading { level: 1, text: Text::new(), numbered: true, appendix: false, file: None }
+        Heading { level: 1, text: Text::new(), numbered: true, appendix: false, file: None, section_language: None }
     }
 }
 

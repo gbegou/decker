@@ -473,6 +473,11 @@ impl Writer<'_> {
         done
     }
 
+    /// The words of the language of the block being written.
+    fn words(&self) -> &'static decker_layout::Words {
+        decker_layout::words(&self.language)
+    }
+
     /// Notes a block as written and gives the tag of its region.
     fn tag(&mut self, block: BlockId) -> usize {
         self.blocks.push(block);

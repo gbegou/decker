@@ -91,3 +91,19 @@ fn a_block_of_an_unknown_kind_is_its_text() {
     assert!(written.tex.contains("Here.\n\nThere.\n\nAfter."), "{}", written.tex);
     assert!(!written.tex.contains("toc"), "{}", written.tex);
 }
+
+/// A chapter in another language is one environment, with the lists in it whole; a list that is only partly in
+/// that language is not cut.
+#[test]
+fn a_chapter_in_another_language_is_one_environment() {
+    let written = tex(
+        "+++\nlanguage = \"fr\"\n+++\n\n# Un\n\n# Two {section-lang=\"en\"}\n\nWords.\n\n- One\n- Two\n\n# Trois\n",
+    );
+    let environments = written.tex.matches("\\begin{otherlanguage}{english}\n").count();
+    assert_eq!(environments, 1, "{}", written.tex);
+    let items = "\\begin{itemize}\n\\item One\n\\item Two\n\\end{itemize}\n\\end{otherlanguage}";
+    assert!(written.tex.contains(items), "{}", written.tex);
+
+    let written = tex("+++\nlanguage = \"fr\"\n+++\n\n::: {lang=\"en\"}\n- One\n- Two\n:::\n\n- Trois\n");
+    assert_eq!(written.tex.matches("\\begin{itemize}").count(), 1, "{}", written.tex);
+}

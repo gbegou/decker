@@ -221,7 +221,10 @@ impl Writer<'_> {
             Listing::Index => Some(Call::new("decker.listing").arg("index")),
             // The lists of the notations are printed by functions of their module.
             Listing::Symbols => notations.then(|| self.symbols_call()),
-            Listing::Acronyms => notations.then(|| Call::new("notation-acronyms")),
+            Listing::Acronyms => notations.then(|| {
+                let title = self.words().acronyms.as_str();
+                Call::new("notation-acronyms").named("title", title)
+            }),
             Listing::Bibliography => {
                 let wanted = !self.listed && !self.document.meta.bibliography.is_empty();
                 wanted.then(|| self.bibliography())
@@ -259,7 +262,7 @@ impl Writer<'_> {
         let name = if theorem.name.is_empty() { Value::None } else { Value::string(&theorem.name) };
         Call::new("decker.theorem-block")
             .named("kind", theorem.kind.as_str())
-            .named("title", self.layout.words.theorem(&theorem.kind))
+            .named("title", self.words().theorem(&theorem.kind))
             .named("name", name)
     }
 

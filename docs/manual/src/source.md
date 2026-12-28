@@ -250,7 +250,10 @@ La houle se propage sans vent.
 :::
 ```
 
-Headings, figures, tables and equations take `lang="fr"` in their own braces. Use `lang="zxx"` for text in no language,
+Headings, figures, tables and equations take `lang="fr"` in their own braces. On a heading, `lang` is for
+the title only. Write `# Results {section-lang="en"}` to change the language of everything under it as well.
+
+Use `lang="zxx"` for text in no language,
 such as a data sample, so that decker doesn't check its spelling.
 
 ## Raw Typst and LaTeX

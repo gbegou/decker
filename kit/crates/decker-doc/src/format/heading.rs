@@ -13,7 +13,7 @@ use super::syntax::{join_attrs, read_common, split_attrs, write_common};
 /// The deepest level Markdown has a sign for.
 const DEEPEST: u8 = 6;
 
-/// Writes a heading: `## Title {#sec:name .unnumbered .appendix}`.
+/// Writes a heading: `## Title {#sec:name .unnumbered .appendix section-lang="fr"}`.
 pub(super) fn write_heading(heading: &Heading, block: &BlockAttrs) -> Vec<String> {
     let mut attrs = Attrs::default();
     write_common(block, &mut attrs);
@@ -22,6 +22,9 @@ pub(super) fn write_heading(heading: &Heading, block: &BlockAttrs) -> Vec<String
     }
     if heading.appendix {
         attrs.class("appendix");
+    }
+    if let Some(tag) = &heading.section_language {
+        attrs.pair("section-lang", tag);
     }
     let signs = "#".repeat(usize::from(heading.level.clamp(1, DEEPEST)));
     let title = markdown::write_on_one_line(&heading.text);
@@ -50,6 +53,7 @@ pub(super) fn read_heading(reader: &Reader, line: &str) -> Draft {
         appendix: attrs.has("appendix"),
         // It is said by what is around the chapter: see `containers.rs`.
         file: None,
+        section_language: attrs.get("section-lang").map(str::to_string),
     };
     (block, BlockKind::Heading(heading))
 }

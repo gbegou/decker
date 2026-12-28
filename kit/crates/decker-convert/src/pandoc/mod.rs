@@ -102,7 +102,7 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
             if !markdown.is_empty() {
                 markdown.push('\n');
             }
-            markdown.push_str(&body);
+            markdown.push_str(&languages_joined(&body));
         }
         Ok(_) => {}
         Err(error) => preparer.diagnostics.push(Diagnostic::error(
@@ -204,6 +204,50 @@ fn definitions(document: &Document, notations: Option<&NotationSet>, diagnostics
         return String::new();
     }
     format!("{}\n\n", lines.join("\n"))
+}
+
+/// The text with one `:::` block for neighbors in a same language, where decker writes one around each: the items
+/// of a list in an English chapter are then one list for pandoc, and its numbers go on.
+fn languages_joined(body: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    // What the open blocks between `:::` are opened with, and the backticks of the code that is open.
+    let mut open: Vec<&str> = Vec::new();
+    let mut code: Option<&str> = None;
+    // The language block that ended last, if nothing but an empty line was written since.
+    let mut ended: Option<&str> = None;
+    let is_item = |line: &str| {
+        let line = line.trim_start().trim_start_matches(|letter: char| letter.is_ascii_digit());
+        line.starts_with("- ") || line.starts_with(". ")
+    };
+    let mut lines = body.lines().peekable();
+    while let Some(line) = lines.next() {
+        if let Some(fence) = code {
+            code = (line.trim() != fence).then_some(fence);
+        } else if line.starts_with("```") {
+            code = Some(&line[..line.len() - line.trim_start_matches('`').len()]);
+        } else if line == ":::" {
+            ended = open.pop().filter(|opened| opened.starts_with("::: {lang=\""));
+            out.push(line);
+            continue;
+        } else if line.starts_with(":::") {
+            open.push(line);
+            if ended == Some(line) {
+                // Without the end of the one before; two items follow each other without an empty line.
+                out.truncate(out.len() - 2);
+                let items = out.last().is_some_and(|before| is_item(before));
+                if !(items && lines.peek().is_some_and(|next| is_item(next))) {
+                    out.push("");
+                }
+                ended = None;
+                continue;
+            }
+        }
+        if !line.is_empty() {
+            ended = None;
+        }
+        out.push(line);
+    }
+    out.join("\n") + "\n"
 }
 
 #[cfg(test)]

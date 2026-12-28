@@ -12,7 +12,6 @@
   import { tick } from "svelte";
   import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
   import { institutionsOf, setInstitutions } from "../document/authors";
-  import { COMMON, isTag, languageName } from "../document/languages";
   import type { OpenDocument } from "../document/open.svelte";
   import { plainOf, textOf } from "../document/plain";
   import type { Author } from "../wire/Author";
@@ -21,6 +20,7 @@
   import type { TitlePart } from "../wire/TitlePart";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
+  import LanguageSelect from "./LanguageSelect.svelte";
   import WrappedField from "./WrappedField.svelte";
   import Fields from "./inspect/Fields.svelte";
   import Icon from "../icons/Icon.svelte";
@@ -60,15 +60,6 @@
   $effect(() => {
     void document.bases().then((found) => (bases = found));
   });
-
-  /** The value of the choice "Other…", which shows a field for a tag typed by hand. */
-  const OTHER = "other";
-
-  /** Whether the person asked to type a language tag that is not in the list. */
-  let otherTag = $state(false);
-
-  /** Whether the list has a language: its field is then empty, for another. */
-  const isCommon = (tag: string | undefined): boolean => COMMON.some((entry) => entry.tag === (tag || "en"));
 
   /** Sets the language of the document; an empty tag is not taken. */
   function setLanguage(tag: string): void {
@@ -247,37 +238,8 @@
       <span>{say("whole.date")}</span>
       <input {@attach kept(() => meta?.date, (typed) => changeMeta((copy) => (copy.date = typed.trim())))} />
     </label>
-    <label>
-      <span>{say("whole.language")}</span>
-      <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
-      <select
-        value={otherTag ? OTHER : meta.language || "en"}
-        onchange={(event) => {
-          const chosen = event.currentTarget.value;
-          otherTag = chosen === OTHER;
-          if (!otherTag) setLanguage(chosen);
-        }}
-      >
-        {#if !isCommon(meta.language)}
-          <!-- The tag the document has already, when it is not one of the usual ones. -->
-          <option value={meta.language || "en"}>{languageName(meta.language || "en")}</option>
-        {/if}
-        {#each COMMON as entry}
-          <option value={entry.tag}>{say(entry.words)}</option>
-        {/each}
-        <option value={OTHER}>{say("language.other")}</option>
-      </select>
-    </label>
-    {#if otherTag}
-      <input
-        aria-label={say("language.other")}
-        placeholder={say("language.otherHint")}
-        {@attach kept(() => (isCommon(meta?.language) ? "" : meta?.language), (typed) => {
-          if (!isTag(typed)) return false;
-          setLanguage(typed);
-        })}
-      />
-    {/if}
+    <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
+    <LanguageSelect label={say("whole.language")} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
 
     <h2>{say("layout.title")}</h2>
     <label>

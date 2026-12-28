@@ -7,7 +7,7 @@
 //!
 //! | Block | Written |
 //! |---|---|
-//! | heading | `## Title {#sec:name}`; `{.unnumbered}`, `{.appendix}` |
+//! | heading | `## Title {#sec:name}`; `{.unnumbered}`, `{.appendix}`, `{section-lang="fr"}` for all that is under it |
 //! | paragraph | its sentences, one per line |
 //! | list item | `- text` or `1. text`, four spaces deeper per level |
 //! | formula | `$$ a = b $$ {#eq:name}`, or on several lines between two `$$` |

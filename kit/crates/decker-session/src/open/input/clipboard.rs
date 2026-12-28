@@ -68,7 +68,7 @@ impl OpenDocument {
                 let (from, to) = self.range()?;
                 if from.block == to.block && from.part == to.part {
                     let text = self.document.text(from.block, &from.part)?;
-                    let language = self.document.block(from.block).and_then(|block| block.attrs.language.clone());
+                    let language = self.document.language_of(from.block).map(str::to_string);
                     return Some(Copied::Words { text: text.slice(from.offset..to.offset).ok()?, language });
                 }
                 let (first, last) = (self.document.index_of(from.block)?, self.document.index_of(to.block)?);

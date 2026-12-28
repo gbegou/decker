@@ -118,6 +118,8 @@ pub fn typeset_showing(
     before: Option<&Typeset>,
     early: Option<&(dyn Fn(Typeset) + Sync)>,
 ) -> Result<Typeset, CompileError> {
+    let spoken = document.with_section_languages();
+    let document = spoken.as_ref();
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
     let mut notations_problem = None;

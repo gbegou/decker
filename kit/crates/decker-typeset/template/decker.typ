@@ -37,6 +37,15 @@
 // What a chapter typeset alone is told of the others (see `document`).
 #let among() = setup.get().at("among", default: (:))
 
+// The word that a thing has where it is printed: `own` in the language of the document, another where the text is
+// in one of the other languages of the document ("Table 4.1" in an English chapter of a thesis in French). `name` is its
+// name in the words of a language. Without such languages it is `own` itself, with nothing to look for.
+#let word-here(layout, name, own) = {
+  let others = layout.at("other-words", default: (:))
+  if others.len() == 0 { return own }
+  context others.at(text.lang, default: (:)).at(name, default: own)
+}
+
 // ---------------------------------------------------------------------------------------
 // Text
 // ---------------------------------------------------------------------------------------
@@ -354,7 +363,7 @@
           let words = mark + " " + panel.at("words", default: "")
           [#figure(
             kind: "decker-panel",
-            supplement: context setup.get().layout.captions.figure,
+            supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.captions.figure) },
             numbering: _ => panel-number(index),
             outlined: false,
             alt: words,
@@ -601,7 +610,7 @@
 // How the headings look among the appendices. A chapter typeset apart (`parts/cut.rs`) is given
 // this rule and `in-main-matter`: what the rules below count was counted already.
 #let among-appendices(body) = {
-  set heading(numbering: "A.1", supplement: context setup.get().layout.words.appendix)
+  set heading(numbering: "A.1", supplement: context { let layout = setup.get().layout; word-here(layout, "appendix", layout.words.appendix) })
   body
 }
 
@@ -665,6 +674,10 @@
   [#box({
     if numbered and title.numbering != none {
       if title.level == 1 and setup.get().layout.headings.chapters {
+        let others = setup.get().layout.at("other-words", default: (:))
+        // Said in the language of the chapter, which it notes on its first page.
+        let language = if others.len() == 0 { none } else { query(selector(<decker-chapter-language>).after(title.location())).at(0, default: none) }
+        let words = if language == none { words } else { others.at(language.value, default: words) }
         [#if in-appendix.at(title.location()) { words.appendix } else { words.chapter } ]
       }
       let number = numbering(title.numbering, ..counter(heading).at(title.location()))
@@ -847,6 +860,9 @@
   let lines-before = among.at("lines", default: 0)
   set par.line(numbering: if lines-before == 0 { "1" } else { number => str(lines-before + number) }) if words-of-text.line-numbers
 
+  let word(name) = word-here(layout, name, words.at(name))
+  // The language of a chapter, for the word of its number at the head of its pages (`head-title`).
+  let in-language = if layout.at("other-words", default: (:)).len() == 0 { [] } else { context [#metadata(text.lang)<decker-chapter-language>] }
   // Headings. A reference to one says what it is with the words of the Word file.
   let counted = if type(headings.numbering) == dictionary { (..count) => numbers-by(headings.numbering, ..count) } else { headings.numbering }
   set heading(
@@ -856,7 +872,7 @@
     supplement: it => {
       let level = it.at("level", default: auto)
       if level == auto { level = it.at("depth", default: 0) }
-      if headings.word != none { headings.word } else if headings.chapters and level == 1 { words.chapter } else { words.section }
+      if headings.word != none { headings.word } else if headings.chapters and level == 1 { word("chapter") } else { word("section") }
     },
   )
   // The number over a heading: all its levels, or its own only (`A.` in section II).
@@ -872,7 +888,7 @@
     // The page a chapter starts on is asked for in the source, before the chapter
     // (`write/mod.rs`): Typst refuses a page that starts inside a box.
     if headings.chapters and it.level == 1 and it.numbering != none {
-      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() { words.appendix + " " } else if headings.word == none { words.chapter + " " }#heading-number(it)]))
+      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() [#word("appendix") ] else if headings.word == none [#word("chapter") ]#heading-number(it)#in-language]))
       block(it.body)
     } else if it.numbering != none {
       // The number stands clear of the title, whose next lines start under its first.
@@ -913,7 +929,7 @@
   set math.equation(
     numbering: if numbers.equations-by-section { by-section("1)", before: "(") } else { number => "(" + str(number) + ")" },
     number-align: if numbers.equations-left { left } else { right },
-    supplement: words.equation,
+    supplement: word("equation"),
   )
   // The number alone has no brackets: the text around it writes its own, as with `\ref` in LaTeX.
   show ref.where(supplement: none): it => {
@@ -938,14 +954,14 @@
   // Figures, tables and listings.
   let table-pattern = if numbers.roman-tables { "I" } else { "1" }
   set figure(numbering: if numbers.figures-by-section { by-section("1") } else { "1" })
-  show figure.where(kind: image): set figure(supplement: layout.captions.figure)
+  show figure.where(kind: image): set figure(supplement: word-here(layout, "figure", layout.captions.figure))
   show figure.where(kind: table): set figure(
-    supplement: layout.captions.table,
+    supplement: word-here(layout, "table", layout.captions.table),
     numbering: if numbers.figures-by-section { by-section(table-pattern) } else { table-pattern },
   )
   show figure.where(kind: table): set figure.caption(position: top) if layout.captions.table-above
   // Listings are counted through the whole paper, as in the Word file.
-  show figure.where(kind: raw): set figure(supplement: words.listing, numbering: "1")
+  show figure.where(kind: raw): set figure(supplement: word("listing"), numbering: "1")
   show figure.where(kind: "decker-panel"): it => it.body
   // A figure or a table set in the text is apart from it, as LaTeX's `\intextsep`
   // (12 pt at 10 pt) sets it.

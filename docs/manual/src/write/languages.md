@@ -17,6 +17,11 @@ paragraph, choose **Paragraph language…**.
 
 ![Choosing a language for a passage](../images/write-language.png)
 
+For a whole chapter or section, click its heading and choose the **Section language** in the **Properties** panel. It
+covers everything down to the next heading of the same level. In an English chapter of a French thesis, you then get
+"Table 4.1" instead of "Tableau 4.1", and "Chapter 4" in the header. A list of abbreviations placed there is called
+"Acronyms" too, not "Sigles".
+
 Use **No spell check** for text that isn't in any language, such as a data sample or a list of names.
 
 ## Spelling

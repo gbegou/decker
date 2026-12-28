@@ -1,12 +1,13 @@
 <!--
   The panel of the heading the caret is in: whether it takes a number, whether the
-  appendices start there, and, for a chapter, the file it is kept in.
+  appendices start there, the language of its section, and, for a chapter, the file it is kept in.
 -->
 <script lang="ts">
   import { keptFields } from "../../document/kept.svelte";
   import type { Block } from "../../wire/Block";
   import type { Heading } from "../../wire/Heading";
   import { say } from "../../words/words";
+  import LanguageSelect from "../LanguageSelect.svelte";
 
   interface Props {
     heading: Heading;
@@ -28,6 +29,13 @@
       if (copy.kind.type === "Heading") copy.kind.value[field] = on;
     });
   }
+
+  /** Changes the language of the section. */
+  function speak(tag: string | null): void {
+    onchange((copy) => {
+      if (copy.kind.type === "Heading") copy.kind.value.section_language = tag;
+    });
+  }
 </script>
 
 <h2>{say("inspector.heading")}</h2>
@@ -39,6 +47,7 @@
   <input type="checkbox" checked={heading.appendix} onchange={(event) => set("appendix", event.currentTarget.checked)} />
   <span>{say("heading.appendix")}</span>
 </label>
+<LanguageSelect label={say("heading.language")} help={say("heading.language.help")} value={heading.section_language} inherit onchoose={speak} />
 {#if heading.level === 1 && !fixed}
   <label class="check">
     <input type="checkbox" data-field="ownFile" checked={heading.file !== null} data-tip={say("heading.ownFile.help")} onchange={(event) => onkeep(event.currentTarget.checked)} />

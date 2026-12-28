@@ -63,6 +63,8 @@ pub fn typeset_for_export(
     files: &Files,
     options: &Options,
 ) -> Result<Exported, CompileError> {
+    let spoken = document.with_section_languages();
+    let document = spoken.as_ref();
     let done = crate::typeset(engine, document, files, options)?;
     let mut options = options.clone();
     options.failed.clone_from(&done.failed);
@@ -148,7 +150,7 @@ pub fn source_to_show(
     options.failed.clone_from(&done.failed);
     settle(&mut options, &done.written.texts, done.notations_problem.is_some(), &done.file_problems);
     options.scripts = engine.letters_of_others(&done.compiled);
-    write_readable_placed(document, &options)
+    write_readable_placed(&document.with_section_languages(), &options)
 }
 
 /// The source an export of this presentation would hold, as [`source_to_show`] gives that of a

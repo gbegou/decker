@@ -27,6 +27,7 @@ mod raw;
 mod readable;
 mod room;
 mod samples;
+mod section_language;
 mod slides;
 mod spoken;
 mod symbols;
