@@ -178,7 +178,8 @@ impl OpenPresentation {
     }
 
     /// Writes the layouts and themes of the presentation, with the pictures they show, in an
-    /// empty folder: what a file of layouts holds.
+    /// empty folder: what a file of layouts holds. The language goes with them, for the
+    /// presentations started from it.
     ///
     /// # Errors
     ///
@@ -188,7 +189,7 @@ impl OpenPresentation {
         if brought.layouts.is_empty() && brought.themes.is_empty() {
             return Err(ReuseError::Nothing);
         }
-        write_with(self, folder, brought, |_| {})
+        write_with(self, folder, brought, |design| design.meta.language.clone_from(&self.presentation.meta.language))
     }
 }
 
@@ -206,14 +207,22 @@ fn used_names(brought: &Brought) -> Vec<String> {
 ///
 /// [`FolderError::Taken`] when the folder already holds a presentation or a document;
 /// [`ReuseError::Nothing`] when `from` has no layout.
-pub fn create_with_layouts(path: &Path, title: &str, from: &OpenPresentation) -> Result<(), ReuseError> {
+pub fn create_with_layouts(
+    path: &Path,
+    title: &str,
+    language: &str,
+    from: &OpenPresentation,
+) -> Result<(), ReuseError> {
     let brought = Brought::design(&from.presentation);
     if brought.layouts.is_empty() {
         return Err(ReuseError::Nothing);
     }
     write_with(from, path, brought, |presentation| {
         presentation.meta.title = decker_text::Text::plain(title);
-        presentation.meta.language.clone_from(&from.presentation.meta.language);
+        presentation.meta.language = match language {
+            "" => from.presentation.meta.language.clone(),
+            asked => decker_layout::starting_for(asked).language,
+        };
         add_title_slide(presentation, title);
     })
 }

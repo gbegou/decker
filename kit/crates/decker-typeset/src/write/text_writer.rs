@@ -17,6 +17,8 @@ pub(crate) struct NumberedNotes {
     pub(crate) next: usize,
     /// Whether the note is printed at the foot of the page, or only its mark is written.
     pub(crate) printed: bool,
+    /// Whether the page is of paper with several slides: a note is then at the foot of its slide.
+    pub(crate) on_sheet: bool,
 }
 
 /// The writer of texts, for what is not a block of a document: the texts of the elements

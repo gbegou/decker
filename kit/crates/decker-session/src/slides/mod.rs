@@ -33,6 +33,7 @@ mod compare;
 mod create;
 mod drawing;
 mod edit;
+mod fields;
 mod found;
 mod history;
 mod outputs;
@@ -71,6 +72,7 @@ pub use compare::{compare, ComparedSlide, SlideDifference, SlidesAt, SlidesCompa
 pub use create::{create_presentation, create_presentation_with};
 pub use drawing::{create_drawing, drawing_folder};
 pub use edit::SlideSourceError;
+pub use fields::FieldsOf;
 pub use history::{SlideHistory, SlideStepped};
 pub use outputs::{MadePdf, PictureFormat};
 pub use presenting::{

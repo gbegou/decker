@@ -48,11 +48,11 @@ from .errors import (
 )
 from .pictures import Picture
 from .presentation import Presentation, Selection as PresentationSelection
-from .slides import Element, ElementGone, Rect, Slide
+from .slides import Element, ElementGone, Rect, Slide, SlideMatch
 
 __all__ = [
     "open", "create", "create_presentation", "import_file", "current",
-    "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
+    "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "SlideMatch", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
     "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",
@@ -67,7 +67,8 @@ def open(  # noqa: A001
 
     ``path`` can be a ``.dkw`` or ``.dks`` file, a folder, or the ``document.md`` or
     ``presentation.toml`` inside it. If the document is already open in an app, decker raises
-    :class:`Refused` instead of opening it twice.
+    :class:`Refused` instead of opening it twice. If your own script has the file open already, you get the
+    same object again, and it closes when you've closed it as many times as you opened it.
 
     ``author`` signs your tracked changes and comments. By default it's ``DECKER_AUTHOR``, or your
     login name.
@@ -88,6 +89,11 @@ def open(  # noqa: A001
         where = Path(path).resolve()
         if chapter is not None:
             where = Path(host.call({"type": "ChapterPath", "value": {"path": str(where), "chapter": chapter}})["value"])
+        name = where.parent if where.name in ("document.md", "presentation.toml") else where
+        if there := shared.files.get(name):
+            shared.release()
+            there._opened += 1
+            return there
         opened = host.call({"type": "Open", "value": {"path": str(where), "author": author or default_author()}})
         value = opened["value"]
         session = int(value["session"])
@@ -97,10 +103,11 @@ def open(  # noqa: A001
         # working folder somewhere else), or the main file inside a folder.
         inside = Path(value["folder"])
         named = where if where.is_dir() or not _same_place(inside, where.parent) else where.parent
-        if value["kind"] == "Document":
-            return Document(host, session, named, folder=inside)
-        if value["kind"] == "Presentation":
-            return Presentation(host, session, named, folder=inside)
+        kinds: dict[str, Any] = {"Document": Document, "Presentation": Presentation}
+        if value["kind"] in kinds:
+            made: Document | Presentation = kinds[value["kind"]](host, session, named, folder=inside)
+            shared.files[name] = made
+            return made
         host.call({"type": "Close", "value": {"session": session}})
         raise Refused("Could not open the Typst project: scripts work only on decker documents and presentations.")
     except BaseException:
@@ -116,15 +123,17 @@ def _same_place(one: Path, other: Path) -> bool:
         return one == other
 
 
-def create(path: str | os.PathLike[str], title: str = "", author: str | None = None) -> Document:
+def create(
+    path: str | os.PathLike[str], title: str = "", author: str | None = None, *, language: str = "en-US"
+) -> Document:
     """Makes a new document and opens it. If ``path`` ends in ``.dkw`` you get a file, otherwise a
-    folder, which is created if needed.
+    folder, which is created if needed. ``language`` is the language it's written in, such as ``"fr"``.
 
     Raises :class:`Refused` if there is already a document there.
     """
     host = shared.acquire()
     try:
-        host.call({"type": "Create", "value": {"path": str(Path(path).resolve()), "title": title}})
+        host.call({"type": "Create", "value": {"path": str(Path(path).resolve()), "title": title, "locale": language}})
     finally:
         shared.release()
     document = open(path, author)
@@ -138,13 +147,17 @@ def create_presentation(
     theme: str = "Plain",
     author: str | None = None,
     layouts: str | os.PathLike[str] | None = None,
+    *,
+    language: str | None = None,
 ) -> Presentation:
     """Makes a new presentation and opens it. If ``path`` ends in ``.dks`` you get a file, otherwise a
     folder, which is created if needed. ``theme`` is a theme name. To start from existing layouts
-    instead, give ``layouts`` a ``.dkl`` file or another presentation."""
+    instead, give ``layouts`` a ``.dkl`` file or another presentation. ``language`` is the language the slides
+    are written in, such as ``"fr"``: American English if you don't say, or the language of the
+    presentation or the ``.dkl`` file you give as ``layouts``."""
     host = shared.acquire()
     try:
-        value = {"path": str(Path(path).resolve()), "title": title}
+        value = {"path": str(Path(path).resolve()), "title": title, "locale": language or ""}
         if layouts is None:
             host.call({"type": "CreatePresentation", "value": {**value, "theme": theme}})
         else:

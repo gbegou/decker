@@ -85,6 +85,12 @@ def color(value: str | tuple[int, int, int]) -> str | dict[str, int]:
     return {"red": int(red), "green": int(green), "blue": int(blue)}
 
 
+def written(value: str | tuple[int, int, int]) -> str:
+    """A color as ``presentation.toml`` has it, from what :func:`color` takes."""
+    found = color(value)
+    return found if isinstance(found, str) else "#{red:02x}{green:02x}{blue:02x}".format(**found)
+
+
 def step(at: int, seconds: float, after: bool, easing: str, **changes: Any) -> dict[str, Any]:
     """A build at click ``at``, checked: what it changes, its length, when it starts."""
     if not isinstance(at, int) or at < 0:

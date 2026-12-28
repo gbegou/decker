@@ -173,6 +173,34 @@ impl Text {
         plain
     }
 
+    /// The words of the text on one line, for a list or a message: a formula as its source, a citation as
+    /// `[key]`, a reference or an acronym by its name. A note and an index mark say nothing.
+    ///
+    /// ```
+    /// use decker_text::markdown::{read, Names};
+    ///
+    /// let text = read("The speed $u$ [@knuth84]^[Not really.]", &Names::default());
+    /// assert_eq!(text.to_words(), "The speed u [knuth84]");
+    /// ```
+    pub fn to_words(&self) -> String {
+        let mut words = String::new();
+        for inline in &self.inlines {
+            match &inline.kind {
+                InlineKind::Run(run) => words.push_str(&run.text),
+                InlineKind::Math(math) => words.push_str(math.source.trim()),
+                InlineKind::Citation(citation) => {
+                    let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
+                    words.push_str(&format!("[{}]", keys.join("; ")));
+                }
+                InlineKind::Reference(reference) => words.push_str(&reference.label),
+                InlineKind::Acronym(acronym) => words.push_str(&acronym.key),
+                InlineKind::LineBreak => words.push(' '),
+                InlineKind::Note(_) | InlineKind::IndexMark(_) => {}
+            }
+        }
+        words
+    }
+
     /// A copy of a part of the text.
     ///
     /// # Errors

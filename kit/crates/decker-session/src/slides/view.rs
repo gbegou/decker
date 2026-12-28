@@ -327,7 +327,7 @@ impl SlideView {
                 asked.typeset(&options).map(Cow::Owned)
             }
             SlidesPdf::Talk => self.clicks(asked).map(Cow::Borrowed),
-            SlidesPdf::Handout | SlidesPdf::Notes => {
+            SlidesPdf::Handout | SlidesPdf::Sheets(_) | SlidesPdf::Notes => {
                 let failed = self.still_failed(presentation);
                 let options = Options { pages, output, failed, ..asked.options.clone() };
                 asked.typeset(&options).map(Cow::Owned)

@@ -60,6 +60,30 @@ test("a formula is put in a text of a slide and written in its panel", async () 
   await page.close();
 });
 
+test("a formula in a text is displayed, and part of it has a color of the theme", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" Here ");
+  await page.keyboard.press("Control+m");
+  const field = page.getByLabel("Typst math");
+  await until(async () => await field.evaluate((one) => one === document.activeElement).catch(() => false), "the field of the formula");
+  await field.fill("sum_i x_i, y");
+  await page.getByLabel("Displayed formula").check();
+  assert.equal(await field.inputValue(), "display(sum_i x_i\\, y)");
+  // The part selected in the field takes the color.
+  await field.evaluate((one) => one.setSelectionRange(14, 17));
+  const color = page.getByRole("group", { name: "Formula color" });
+  await color.locator("[data-role=accent]").click();
+  assert.equal(await field.inputValue(), "display(sum_i text(fill: #theme.accent, x_i)\\, y)");
+  assert.match(await saved(page, file), /display\(sum_i text\(fill: #theme\.accent, x_i\)/);
+  assert.equal(await page.locator(".problems .error, [data-problem=Error]").count(), 0, "the formula is typeset");
+  await field.evaluate((one) => one.setSelectionRange(42, 42));
+  await page.getByRole("button", { name: "Remove color" }).click();
+  await page.getByLabel("Displayed formula").uncheck();
+  assert.equal(await field.inputValue(), "sum_i x_i, y");
+  assert.match(await saved(page, file), /\$sum_i x_i, y\$/);
+  await page.close();
+});
+
 test("a notation with a prefix is completed after its dot and printed on the slide", async () => {
   // The notations are read when the presentation opens: they are there before the page.
   const { page, folder } = await rig.open();

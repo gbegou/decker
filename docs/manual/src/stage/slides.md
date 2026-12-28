@@ -53,6 +53,23 @@ You don't need any of this for a fraction or a sum in your text: decker makes it
 This works as in decker Write: **Ctrl+M** adds a formula at the cursor, and **@** lists your entries and acronyms. To add
 entries, paste BibTeX, drop a `.bib` file on the slide, or choose **Insert, Entries from .bib file…**.
 
+A formula in a line is compact: a sum has its limits beside it. To set it as you would on a line of its own, tick
+**Displayed formula** in the panel. Center the paragraph if the formula is alone in it.
+
+You can color a formula, or only part of it. Click the formula, select the part in the panel's field, and choose a color
+under **Formula color**. If nothing is selected, the whole formula takes the color. **Remove color** undoes it.
+
+decker writes both in the formula, so you can also type them:
+
+| You type | You get |
+|---|---|
+| `display(sum_i x_i)` | the sum, large, with `i` under it |
+| `rho = text(fill: #theme.accent, m) / V` | `m` in the theme's accent |
+| `text(fill: #rgb("#c0392b"), x + 1)` | `x + 1` in a color of your own |
+
+A theme color changes when you change the theme. The others you can type are `#theme.text`, `#theme.background`,
+`#theme.quiet`, and `#theme.color1` to `#theme.color5`.
+
 ## Sections
 
 Choose **Slide, New section** to add a slide that opens a section. The title you type there also names the section. To

@@ -3,9 +3,9 @@
 
 use decker_doc::{Align, Diagnostic, Merge, Picture, Table};
 use decker_slides::{
-    Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Mask, Outline, Paragraph,
-    PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox, TextBody,
-    TextBox, Transition, Trigger, TypstBox, Video,
+    Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
+    Paragraph, PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox,
+    TextBody, TextBox, Transition, Trigger, TypstBox, Video, Visibility,
 };
 use decker_text::{CharStyle, Inline, Text};
 
@@ -73,6 +73,26 @@ fn the_slide_number_is_a_field() {
     let (slide, _) = alone(at(0.0, 0.0, 50.0, 20.0), text_box(vec![Paragraph::plain("Page {{slide}}")]));
     assert!(slide.contains("<a:t>Page </a:t>"), "{slide}");
     assert!(slide.contains("type=\"slidenum\""), "{slide}");
+}
+
+#[test]
+fn the_numbers_are_those_of_the_pdf_when_slides_are_hidden() {
+    let mut presentation = Presentation::new();
+    presentation.push_layout(Layout { name: "Foot".into(), ..Layout::default() });
+    let foot = text_box(vec![Paragraph::plain("{{slide}} of {{slides}}")]);
+    presentation.push_element(&Container::Layout("Foot".into()), at(0.0, 500.0, 80.0, 20.0), foot);
+    for visibility in [Visibility::Everywhere, Visibility::HandoutOnly, Visibility::Everywhere] {
+        presentation.push_slide(SlideAttrs { layout: Some("Foot".into()), visibility, ..SlideAttrs::default() });
+    }
+    let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+    let parts = parts(&written.bytes);
+    assert!(!part(&parts, "ppt/slideLayouts/slideLayout1.xml").contains("slidenum"), "on each slide instead");
+    for (rank, number) in ["1", "1.1", "2"].into_iter().enumerate() {
+        let slide = part(&parts, &format!("ppt/slides/slide{}.xml", rank + 1));
+        assert!(slide.contains(&format!("<a:t>{number}</a:t>")) && slide.contains("<a:t> of 2</a:t>"), "{slide}");
+        assert!(!slide.contains("slidenum"), "{slide}");
+    }
+    assert_eq!(written.diagnostics.iter().map(|one| one.code).collect::<Vec<_>>(), ["pptx.numbers"]);
 }
 
 #[test]

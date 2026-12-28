@@ -90,7 +90,8 @@ pub(super) struct FileRecord {
     /// The standard its PDF meets: `a-2b`, `ua-1`…
     #[serde(skip_serializing_if = "is_default")]
     pub pdf_standard: String,
-    /// The slides its PDF is made of: `talk`, `everything`, `notes`; nothing for the handout.
+    /// The slides its PDF is made of: `talk`, `everything`, `notes`, `handout-4` (4 slides on a page of paper, or 2
+    /// or 6), `handout-4-lines` (with lines to write on); nothing for the handout, a page for each slide.
     #[serde(skip_serializing_if = "is_default")]
     pub pdf_slides: String,
     /// How the slides are numbered: `each` when the handout counts its own; nothing for the numbers of the talk.
@@ -546,7 +547,7 @@ pub(super) struct FillRecord {
 #[serde(default, deny_unknown_fields)]
 pub(super) struct ElementRecord {
     /// The kind: `text`, `picture`, `video`, `shape`, `table`, `formula`, `typst`,
-    /// `outline`, `group`.
+    /// `outline`, `references`, `credits`, `group`.
     #[serde(rename = "type")]
     pub kind: String,
     /// Its name.

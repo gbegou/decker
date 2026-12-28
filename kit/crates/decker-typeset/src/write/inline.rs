@@ -159,7 +159,10 @@ impl Writer<'_> {
                 self.endnoted |= self.layout.notes.endnotes && numbered.is_none();
                 let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
                 atom.value(match numbered {
-                    Some(notes) => Call::new("slides.note").arg(notes.next).arg(notes.printed).arg(content),
+                    Some(notes) => {
+                        let function = if notes.on_sheet { "slides.note-on-sheet" } else { "slides.note" };
+                        Call::new(function).arg(notes.next).arg(notes.printed).arg(content)
+                    }
                     None => Call::new(function).arg(content),
                 });
             }
@@ -190,11 +193,7 @@ impl Writer<'_> {
     /// Writes a formula in a line. One that cannot be typeset is printed as its source,
     /// and noted with what is wrong: the rest of the text is not touched.
     fn formula(&mut self, source: &str, language: &str, origin: Origin, out: &mut Content) {
-        let message = if math::is_sound(source) {
-            self.options.refused.get(source.trim()).cloned()
-        } else {
-            Some(String::from("it is empty, or something in it is left open"))
-        };
+        let message = math::formula_problem(source).or_else(|| self.options.refused.get(source.trim()).cloned());
         let Some(message) = message else {
             out.math(&math::printed(source, has_decimal_comma(language)), false);
             return;

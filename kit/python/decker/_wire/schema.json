@@ -3691,6 +3691,10 @@
                 "layouts": {
                   "type": "string"
                 },
+                "locale": {
+                  "default": "",
+                  "type": "string"
+                },
                 "path": {
                   "type": "string"
                 },
@@ -4896,6 +4900,67 @@
               },
               "required": [
                 "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlideFields",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "of": {
+                  "$ref": "#/$defs/FieldsOf"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "of"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ChangeSlideFields",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "of": {
+                  "$ref": "#/$defs/FieldsOf"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "set": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              },
+              "required": [
+                "session",
+                "of",
+                "set"
               ],
               "type": "object"
             }
@@ -9024,6 +9089,42 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FieldsOf": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Slide",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlideId"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Element",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ElementId"
+            }
+          },
+          "required": [
+            "type",
+            "value"
           ],
           "type": "object"
         }
@@ -17680,6 +17781,20 @@
         {
           "properties": {
             "type": {
+              "const": "SlideFields",
+              "type": "string"
+            },
+            "value": true
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SlidesCopied",
               "type": "string"
             },
@@ -19230,6 +19345,24 @@
           "type": "string"
         }
       ]
+    },
+    "Sheets": {
+      "properties": {
+        "lines": {
+          "default": false,
+          "type": "boolean"
+        },
+        "per_page": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "per_page"
+      ],
+      "type": "object"
     },
     "Showing": {
       "oneOf": [
@@ -22198,6 +22331,18 @@
         {
           "const": "Handout",
           "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Sheets": {
+              "$ref": "#/$defs/Sheets"
+            }
+          },
+          "required": [
+            "Sheets"
+          ],
+          "type": "object"
         },
         {
           "const": "Everything",

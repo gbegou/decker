@@ -78,7 +78,8 @@ Additions to the protocol (each is the recipe *add a window command*, small):
 | `Settle { session }` | `Settled { revision, diagnostics, page_count }` | wait until typesetting caught up |
 | `InsertMarkdown { session, after, markdown }` | `Done` | add blocks written as Markdown, read by the `document.md` reader; one command |
 | `PagePng { session, page, pixels }`, `SlidesPng { session, slide, click, pixels }` | `Png(String)` | pictures of pages (`decker-typeset` `output.rs` already makes PNG) |
-| `Measures { session }` | `Measures { text_width, column_width, fonts, size }` | from `ResolvedLayout`, for figures |
+| `Measures { session }` | `Measures { text_width, column_width, fonts, size }` | from `ResolvedLayout`, for figures; for a presentation, from the widest body of its layouts |
+| `SlideFields { session, of }`, `ChangeSlideFields { session, of, set }` | `SlideFields(…)`, `Done` | a slide or an element by the names of `presentation.toml` (`decker_slides::format`), as assistants have it; `null` is the usual value |
 
 The undo step reuses what `decker-session/src/history.rs` already does for typing
 (`History::did` with `continues`): while a step is open, each command joins it. The

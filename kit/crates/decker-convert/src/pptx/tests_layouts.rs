@@ -174,14 +174,15 @@ fn a_film_goes_in_the_file_and_plays_when_it_is_shown() {
 }
 
 #[test]
-fn a_slide_powerpoint_skips_is_counted_as_powerpoint_does() {
+fn a_draft_does_not_count_in_the_numbers_written() {
     let mut presentation = talk();
     let mut attrs = presentation.slides()[0].attrs.clone();
     attrs.visibility = decker_slides::Visibility::Draft;
     let slide = presentation.slides()[0].id;
     presentation.apply(decker_slides::Operation::SetSlideAttrs { slide, attrs }).expect("changed");
     let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
-    // The field says 2, in the second of the two slides PowerPoint numbers.
+    // PowerPoint would say 2: the draft is a hidden slide of the file. The PDF has only one slide.
     let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
-    assert!(slide.contains("<a:t>2</a:t>") && slide.contains("<a:t> / 2, Tides</a:t>"), "{slide}");
+    assert!(slide.contains("<a:t>1</a:t>") && slide.contains("<a:t> / 1, Tides</a:t>"), "{slide}");
+    assert!(!slide.contains("slidenum"), "{slide}");
 }

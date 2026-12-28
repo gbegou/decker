@@ -128,6 +128,15 @@ fn what_is_wrong_with_the_document_comes_with_the_pages_the_most_serious_first()
 }
 
 #[test]
+fn a_displayed_formula_that_cannot_be_read_is_said_with_its_line() {
+    let place = folder("Words.\n\n$$\na =\n#f(1 2)\n$$\n\n$$ $$\n");
+    let mut open = open(place.path());
+    let delta = open.refresh(&Engine::new());
+    let said: Vec<&str> = delta.diagnostics.iter().map(|one| one.message.as_str()).collect();
+    assert_eq!(said, ["Could not typeset the formula “a = #f(1 2)”: expected comma after “#f(1”, line 2."]);
+}
+
+#[test]
 fn work_that_was_not_saved_is_offered_at_the_next_opening() {
     let place = folder("Saved.\n");
     {

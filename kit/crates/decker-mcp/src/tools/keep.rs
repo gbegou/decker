@@ -223,7 +223,7 @@ fn create(desk: &Desk, caller: &Caller, asked: Creating) -> Answer {
         return Err(refuse("`layouts_from` is for presentations: the path must end in .dks."));
     }
     desk.call(if let Some(from) = from {
-        Call::CreateWithLayouts { path: file, title, layouts: from.display().to_string() }
+        Call::CreateWithLayouts { path: file, title, layouts: from.display().to_string(), locale: String::new() }
     } else if ending == "dks" {
         Call::CreatePresentation { path: file, title, theme: "Theme".to_string(), locale: String::new() }
     } else {

@@ -65,7 +65,7 @@ use std::ops::Range;
 
 use decker_doc::{BlockId, Document};
 use decker_science::notations::NOTATIONS_MODULE;
-use decker_slides::{Dash, ElementId, Output, Part, Presentation, Slide, SlideId, Stroke};
+use decker_slides::{Dash, ElementId, Output, Part, Presentation, Sheets, Slide, SlideId, Stroke};
 use decker_text::{Paint, Way};
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
@@ -94,6 +94,8 @@ pub enum Pages {
     /// One page of paper a slide: the slide, smaller, and the speaker's notes under it. What
     /// a speaker prints.
     Notes,
+    /// The handout on paper: several slides on a page, with lines to write on or not.
+    Sheets(Sheets),
     /// What a window plays a slide with: for a slide with builds, its layers (see
     /// [`LayerOf`]), each a page of its own, after a page of the whole slide that is not
     /// shown. A slide without builds is one page.
@@ -440,6 +442,11 @@ fn content<'a>(presentation: &'a Presentation, document: &'a Document, options: 
     (content, writer)
 }
 
+/// How the slides are put on the pages of a handout on paper, for the template.
+fn sheet(sheets: Sheets) -> Value {
+    Value::dict([("count", usize::from(sheets.sound().per_page).into()), ("lines", sheets.lines.into())])
+}
+
 /// Adds something to the last page: the list of entries, which Typst wants somewhere when
 /// an entry is cited. Anything after the last page would make a page of its own.
 fn on_last_page(content: &mut Content, call: Call) {
@@ -488,6 +495,10 @@ impl Writer<'_> {
             .named("meta", meta)
             .named("acronyms", self.texts.acronyms());
         let call = self.options.leadings.unnamed.map_or(call.clone(), |own| call.named("leading", Value::Em(own)));
+        let call = match self.options.pages {
+            Pages::Sheets(sheets) => call.named("sheets", sheet(sheets)),
+            _ => call,
+        };
         if self.options.fonts.is_empty() {
             return call;
         }

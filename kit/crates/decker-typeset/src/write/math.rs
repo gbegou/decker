@@ -5,9 +5,12 @@
 //! compiling (see [`super::Options::refused`]).
 
 use std::borrow::Cow;
+use std::ops::Range;
 
 use decker_text::nesting::formula_is_too_deep;
-use typst::syntax::{parse_math, SyntaxKind, SyntaxNode};
+use typst::syntax::{parse_math, LinkedNode, SyntaxKind, SyntaxNode};
+
+use crate::said::said_at;
 
 /// Whether a formula can be put between dollars as it is.
 ///
@@ -22,7 +25,42 @@ pub(crate) fn is_sound(source: &str) -> bool {
         return false;
     }
     let root = parse_math(source);
-    !root.erroneous() && !has_kind(&root, &[SyntaxKind::Dollar, SyntaxKind::LineComment, SyntaxKind::BlockComment])
+    !root.erroneous() && !has_kind(&root, &ENDS)
+}
+
+/// What ends a formula early in the source: a dollar, a comment.
+const ENDS: [SyntaxKind; 3] = [SyntaxKind::Dollar, SyntaxKind::LineComment, SyntaxKind::BlockComment];
+
+/// Why a formula cannot be put between dollars as it is, in words that follow a colon; `None` when it can.
+///
+/// ```
+/// assert_eq!(decker_typeset::formula_problem("x^2"), None);
+/// assert_eq!(decker_typeset::formula_problem("a = #f(1 2)").as_deref(), Some("expected comma after “#f(1”"));
+/// ```
+pub fn formula_problem(source: &str) -> Option<String> {
+    if is_sound(source) {
+        return None;
+    }
+    if source.trim().is_empty() {
+        return Some(String::from("it is empty"));
+    }
+    if formula_is_too_deep(source) {
+        return Some(String::from("its brackets are nested too deeply"));
+    }
+    let root = parse_math(source);
+    let Some((message, at)) = first_error(&LinkedNode::new(&root)) else {
+        return Some(String::from("it has a comment, which would hide what follows"));
+    };
+    Some(said_at(&message, source, at))
+}
+
+/// The first mistake of a formula, and where it is.
+fn first_error(node: &LinkedNode) -> Option<(String, Range<usize>)> {
+    if node.kind() == SyntaxKind::Error {
+        let error = node.errors().into_iter().next()?;
+        return Some((error.message.to_string(), node.range()));
+    }
+    node.children().filter(|child| child.erroneous()).find_map(|child| first_error(&child))
 }
 
 /// The functions of one argument in which a comma can only be the mark of a decimal: `sqrt(0,2)`.
@@ -175,5 +213,15 @@ mod tests {
         assert!(!is_sound("a $ b"), "a dollar");
         assert!(!is_sound("a // b"), "a comment");
         assert!(!is_sound("\"open"), "an open string");
+    }
+
+    #[test]
+    fn a_formula_that_cannot_be_read_says_why() {
+        let why = |source: &str| formula_problem(source).unwrap_or_default();
+        assert_eq!(why("sqrt(a + b"), "unclosed delimiter “(”");
+        assert_eq!(why("a\n+ #f(1 2)"), "expected comma after “#f(1”, line 2");
+        assert_eq!(why("a $ b"), "unexpected dollar sign “$”");
+        assert_eq!(why("a // b"), "it has a comment, which would hide what follows");
+        assert_eq!((why(" "), why("a^2")), (String::from("it is empty"), String::new()));
     }
 }

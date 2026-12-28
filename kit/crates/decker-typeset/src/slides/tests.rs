@@ -552,3 +552,18 @@ fn a_list_has_the_signs_and_the_numbers_of_its_levels() {
         "{source}"
     );
 }
+
+/// A formula that Typst cannot read is not only shown as its source: the list of problems says it, with why.
+#[test]
+fn a_formula_on_its_own_that_cannot_be_read_is_said() {
+    let wrong = |source: &str| {
+        let mut presentation = Presentation::new();
+        let slide = presentation.push_slide(SlideAttrs::default());
+        let kind = ElementKind::Formula(Formula { source: source.into(), ..Formula::default() });
+        presentation.push_element(&Container::Slide(slide), ElementAttrs::default(), kind);
+        let done = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).expect("typeset");
+        done.diagnostics(&presentation).into_iter().map(|one| one.message).collect::<Vec<_>>()
+    };
+    assert_eq!(wrong("sqrt(a"), ["Could not typeset the formula “sqrt(a”: unclosed delimiter “(”."]);
+    assert!(wrong("a^2").is_empty() && wrong("").is_empty());
+}

@@ -24,6 +24,7 @@ decker typeset paper.dkw -o out/final.pdf     saved somewhere else
 decker typeset talk.dks                       the handout, one page per slide
 decker typeset talk.dks --of talk             one page per click
 decker typeset talk.dks --of notes            each slide with your notes
+decker typeset talk.dks --per-page 4 --lines  4 slides on each A4 page, with lines for notes
 ```
 
 decker uses the PDF options saved in the document. To change some for this file only, add:

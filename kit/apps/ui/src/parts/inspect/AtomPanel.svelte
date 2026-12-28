@@ -29,10 +29,12 @@
     latex?: (source: string) => Promise<string | null>;
     /** What can complete a name in a formula. */
     names?: (typed: string) => Promise<Offer[]>;
+    /** Whether a formula can have a color and be displayed: on a slide. */
+    looks?: boolean;
     /** What is known of the entries cited, and how their formulas are drawn. */
     library?: { summaries: (keys: string[]) => Promise<EntrySummary[]>; draw: (symbols: Spelled[]) => Promise<(string | null)[]> };
   }
-  let { atom: given, onchange, ondone, names, latex, library }: Props = $props();
+  let { atom: given, onchange, ondone, names, latex, looks = false, library }: Props = $props();
   /**
    * The atom with the changes made here, until the session gives it back: the page of a second entry
    * cited, typed right after that of the first, starts from it, or it would undo it.
@@ -93,6 +95,7 @@
     {ondone}
     {names}
     {latex}
+    looks={looks ? "all" : undefined}
   />
 {:else if atom.type === "Citation"}
   {@const citation = atom.value}

@@ -16,6 +16,7 @@ To edit them, choose **Slide, Edit layouts and themes**. You'll see them where y
 - A layout starts out with its theme's formatting and placeholder positions. Whatever you change
   in the layout itself stops following the theme. To undo that for a placeholder, click **Reset to theme**.
 - **Variables** are filled in on each slide: `{{slide}}` becomes the [slide number](slides.md#slide-numbers), and `{{section}}` the section.
+  `{{presentation}}` is your talk's title and `{{date}}` its date. Here are [all of them](../slide-source.md#variables).
 - Under **Style**, you set the font, the size, the colors and the background. The theme's **Text size** applies to text and
   formulas; tables are a quarter smaller. Titles have their own size, under **Placeholders**.
 - To put more room between paragraphs or lines on every slide, set **Space before**, **Space after** and **Line

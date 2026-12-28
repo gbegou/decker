@@ -274,12 +274,12 @@
   onDestroy(onPresented(backend, presentation));
 
   /** The end of the name proposed for the PDF of each choice of slides. */
-  const PDF_NAMES: Record<SlidesPdf, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
+  const PDF_NAMES: Record<Extract<SlidesPdf, string>, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
 
   /** Asks where, keeps the choices in the presentation, and writes the PDF. */
   function exportPdf(choices: PdfChoices, slides: SlidesPdf, keep: () => void): void {
     closePdf();
-    void work.exportWith(`${presentation.name}${PDF_NAMES[slides]}.pdf`, async (path) => {
+    void work.exportWith(`${presentation.name}${typeof slides === "string" ? PDF_NAMES[slides] : "-handout"}.pdf`, async (path) => {
       keep();
       await presentation.exportPdf(path, slides, choices);
       return [];

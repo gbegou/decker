@@ -143,6 +143,10 @@ same, for the last word is Typst's: the dialog says that decker may refuse, or t
 2. **Typst**, when the PDF is written: what only the pages tell (a letter no font has, a
    transparent color in PDF/A-1, a picture without a description inside Typst code).
 
+`pdfinfo` prints "Suspects object is wrong type (boolean)" for a tagged PDF. The object is right: `/MarkInfo` says
+`/Suspects false`, as PDF/UA-1 asks, and krilla always writes it. Poppler (24.02 here) complains of any `false` there; with
+`true` or without the entry it says nothing. qpdf and veraPDF accept the files.
+
 ## The words of a formula
 
 A screen reader cannot read a formula from its letters on the page: $a/b$ is an *a* above a *b*.

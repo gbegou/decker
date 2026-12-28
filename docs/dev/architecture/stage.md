@@ -115,7 +115,9 @@ layouts, each by its picture (`DesignSorter.svelte`); with nothing chosen, the i
 size, colors and background of the layout or theme (`DesignPanel.svelte`, which
 sends the fields that differ, `ChangeFields`, as the panel of an element does: two changes made before the first is
 answered do not undo each other; see `slides/changes.ts` and `edit/patch.rs`). Until the answer comes, the window lays
-these fields over the presentation it holds (`slides/sentFields.ts`), so that going back to the old value is a change too. A color field (`ColorField.svelte`) offers the colors of the theme
+these fields over the presentation it holds (`slides/sentChanges.ts`), so that going back to the old value is a change too.
+It does the same for what the other panels compare or send whole: a slide's own fields, the options of paragraphs, a table's
+column, a build, a reveal, the title block. A color field (`ColorField.svelte`) offers the colors of the theme
 where the person works first: `OpenPresentation.colors` gives them, by [their roles](themes.md#colors-by-role). The same command again goes back to the
 slide shown before. The texts of a layout's elements are not typed on the canvas (the
 letters are read from the slides' pages only); they are edited in the source. A click selects at once on screen

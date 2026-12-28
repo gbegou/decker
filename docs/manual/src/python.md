@@ -170,6 +170,34 @@ with decker.open("pendulum-talk") as talk:
     talk.export_pdf("handout.pdf", of="handout")
 ```
 
+To put a formula, a citation or bold words in a text, write it as Markdown. `add_entries` makes sure the work you cite is in the
+presentation's bibliography:
+
+```python
+import decker
+
+with decker.open("pendulum-talk") as talk:
+    talk.add_entries("@book{baker05, title = {The Pendulum}, author = {Baker, Gregory}, year = {2005}}")
+    slide = talk.slides[1]
+    slide.add_text("The period is $T$ [@baker05].\n- **Same** for small swings", markdown=True)
+    star = slide.add_shape("star", text="New", fill="accent")
+    star.outline("#d03030", width=2)
+    star.change(rotation=10)
+    talk.replace_all("swings", "oscillations")
+    talk.save()
+```
+
+`change` takes the names used in `presentation.toml`. `star.fields` shows you all of them.
+
+To update a picture without redoing its builds, use `picture.replace_picture("new.png")`. It also takes a matplotlib figure:
+`plot.figure(talk, width=0.5)` makes one half as wide as the main text box, with labels as big as your text.
+
+To move a section with all its slides, use `talk.move_section("Results", before="Methods")`.
+
+For a new talk in another language, use `decker.create_presentation("cours.dks", title="Marées", language="fr")`.
+
+For a handout on paper, add `per_page=4` (or 2, or 6), and `lines=True` for lines to write on.
+
 To bring in slides from another talk, use `talk.insert_from("old-talk.dks", [2, 5])`. To apply its layouts, use
 `talk.apply_layouts("lab.dkl")`.
 

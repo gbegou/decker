@@ -46,7 +46,7 @@ export function slidesPdf(presentation: OpenPresentation): PdfSubject {
       const settings = presentation.model?.settings;
       if (kept.meta && !same(kept.meta, before.meta)) presentation.run({ type: "SetMetadata", value: kept.meta });
       const pdf_slides = kept.slides ?? before.slides ?? "Handout";
-      if (settings && (kept.standard !== before.standard || pdf_slides !== before.slides)) {
+      if (settings && (kept.standard !== before.standard || !same(pdf_slides, before.slides))) {
         presentation.run({ type: "SetSettings", value: { ...settings, pdf_standard: kept.standard, pdf_slides } });
       }
     },

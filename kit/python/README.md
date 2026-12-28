@@ -199,6 +199,31 @@ You can add any type of element: `slide.add_text`, `add_math` (or `add_formula`)
 `add_image` (or `add_picture`), `add_video(path)`, `add_figure(typst_markup)`, `add_table([["Run", "Height"], ["1", "2.5 m"]])`,
 `add_outline()` (the sections) and `add_references()`. If you don't give a position, decker chooses one.
 
+Text can be more than plain words, and everything `presentation.toml` says of an element can be read and changed:
+
+```python
+box = slide.add_text("The speed is $u$ [@knuth84].\n- **First** point", markdown=True)
+box.markdown                                                    # read it back, or set it
+star = slide.add_shape("star", text="Look *here*", fill="accent")
+star.outline("#d03030", width=2, dash="dashed")
+star.change(rotation=10, locked=True)                           # any field of presentation.toml; None: its usual value
+star.fields                                                     # all of them
+photo.replace_picture("new.png")                                # same place, same builds
+slide.change(background="accent")
+```
+
+And across the presentation:
+
+```python
+pres.find("tank")                                               # each match has .slide, .element, .replace(words)
+pres.replace_all("tank", "basin")
+pres.move_section("Results", before="Methods")                  # with all its slides
+pres.add_entries("@article{ana24, title = {Tides}, ...}")       # BibTeX, CSL-JSON or RIS; returns the keys
+fig, ax = decker.plot.figure(pres, width=0.5)                   # half as wide as the main text box
+slide.add_picture(fig, "decay")
+decker.create_presentation("cours.dks", title="Marées", language="fr")
+```
+
 You can also build a slide click by click:
 
 ```python

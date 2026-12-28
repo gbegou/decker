@@ -9,6 +9,7 @@
   import { type Cell, mergeAt, type TableAction, tableCommand, widerMerge } from "../../document/tables";
   import type { Align } from "../../wire/Align";
   import type { Block } from "../../wire/Block";
+  import type { Column } from "../../wire/Column";
   import type { Table } from "../../wire/Table";
   import type { Words } from "../../words/en";
   import { say } from "../../words/words";
@@ -22,12 +23,14 @@
     cell: Cell;
     /** Changes the block: `change` gets a copy to modify. */
     onchange: (change: (copy: Block) => void) => void;
+    /** Changes a column, by its rank. */
+    oncolumn: (rank: number, change: Partial<Column>) => void;
     /** Called when the person is done in a field: the keyboard goes back to the pages. */
     onwent?: () => void;
     /** The field of the label, put at the end. */
     children: Snippet;
   }
-  let { document, block, table, cell, onchange, onwent, children }: Props = $props();
+  let { document, block, table, cell, onchange, oncolumn, onwent, children }: Props = $props();
   const kept = keptFields();
 
   const aligns: Record<Align, keyof Words> = {
@@ -60,7 +63,7 @@
       value={column.align}
       onchange={(event) => {
         const align = event.currentTarget.value as Align;
-        document.run({ type: "SetColumn", value: { block: cell.block, column: cell.column, to: { ...column, align } } });
+        oncolumn(cell.column, { align });
         onwent?.();
       }}
     >
@@ -83,9 +86,7 @@
           // An empty field makes the column as wide as its content.
           const percent = Number.parseFloat(typed);
           const width = Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
-          const rank = Number(place);
-          const to = table.columns[rank];
-          if (to) document.run({ type: "SetColumn", value: { block: cell.block, column: rank, to: { ...to, width } } });
+          oncolumn(Number(place), { width });
         },
         { of: () => String(cell.column) },
       )}

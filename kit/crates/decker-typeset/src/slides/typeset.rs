@@ -16,7 +16,9 @@ use decker_slides::{ElementId, ElementKind, Presentation};
 use super::{write, Options, Pages, Written};
 use crate::engine::{CompileError, Compiled, Engine};
 use crate::files::Files;
+use crate::said::said_in;
 use crate::typeset::formula_at;
+use crate::write::WrongFormula;
 
 /// How many times a presentation is written again with what Typst refused set aside.
 /// Each round sets aside at least one more element (or the notations, or the preamble).
@@ -150,7 +152,7 @@ pub fn typeset_after(
             continue;
         }
         let known = options.failed.len() + options.texts.refused.len();
-        set_aside(&errors, &written, &mut options);
+        set_aside(&errors, presentation, &written, &mut options);
         // No element is to blame: it may be the notes, which are then written as plain
         // words, once.
         if options.failed.len() + options.texts.refused.len() == known
@@ -230,15 +232,26 @@ fn pictures<'a>(presentation: &'a Presentation, written: &'a Written) -> impl It
 
 /// Notes in the options what Typst refused, each at its place: a formula alone, else the
 /// element around it.
-fn set_aside(errors: &CompileError, written: &Written, options: &mut Options) {
+fn set_aside(errors: &CompileError, presentation: &Presentation, written: &Written, options: &mut Options) {
     for error in &errors.0 {
         let Some(at) = error.source.as_ref().map(|range| range.start) else { continue };
         if let Some(formula) = formula_at(&written.source, &written.placed, at) {
-            options.texts.refused.entry(formula).or_insert_with(|| error.message.clone());
+            let message = said_in(error, &written.source, &formula);
+            options.texts.refused.entry(formula).or_insert(message);
         } else if let Some(element) = element_at(written, at) {
             // `entry(…).or_insert_with(…)` keeps the first thing said of an element.
-            options.failed.entry(element).or_insert_with(|| error.message.clone());
+            let said = || said_in(error, &written.source, typed_in(presentation, element));
+            options.failed.entry(element).or_insert_with(said);
         }
+    }
+}
+
+/// The formula or the Typst code of an element, as the person typed it; empty for another element.
+fn typed_in(presentation: &Presentation, element: ElementId) -> &str {
+    match presentation.element(element).map(|element| &element.kind) {
+        Some(ElementKind::Formula(formula)) => &formula.source,
+        Some(ElementKind::Typst(typst)) => &typst.source,
+        _ => "",
     }
 }
 
@@ -276,7 +289,7 @@ impl Typeset {
                     .with_hint("A box with this message takes its place on the slide."),
             );
         }
-        found.extend(self.wrong_formulas());
+        found.extend(self.wrong_formulas(presentation));
         if let Some(message) = &self.notations_problem {
             let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
             found.push(
@@ -305,12 +318,19 @@ impl Typeset {
         found
     }
 
-    /// The formulas inside texts that are shown as their source, each placed at its
+    /// The formulas that are shown as their source, inside texts and alone, each placed at its
     /// element. An element printed on several slides says it once.
-    fn wrong_formulas(&self) -> Vec<Diagnostic> {
+    fn wrong_formulas(&self, presentation: &Presentation) -> Vec<Diagnostic> {
         let mut said = std::collections::BTreeSet::new();
-        let wrong = self.written.texts.iter().flat_map(|text| text.wrong.iter().map(move |one| (text.element, one)));
-        wrong
+        let in_texts =
+            self.written.texts.iter().flat_map(|text| text.wrong.iter().map(move |one| (text.element, one.clone())));
+        let alone =
+            self.written.elements.iter().filter_map(|(_, one)| match &presentation.element(one.element)?.kind {
+                ElementKind::Formula(formula) => Some((one.element, WrongFormula::displayed(&formula.source)?)),
+                _ => None,
+            });
+        in_texts
+            .chain(alone)
             .filter(|(element, one)| said.insert((*element, one.source.clone())))
             .map(|(element, one)| {
                 let slide = self.written.elements.iter().find(|(_, written)| written.element == element);

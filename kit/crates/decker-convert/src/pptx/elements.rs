@@ -276,7 +276,8 @@ impl Writer<'_> {
             RunDefaults { size: formula.size, font: Some(String::from(MATH_FONT)), ..RunDefaults::default() };
         let style = CharStyle { italic: true, color: formula.color, ..CharStyle::default() };
         let properties = self.properties(part, &style, &defaults);
-        let omml = match crate::docx::formula::omml(&self.symbols_here(), &formula.source) {
+        let colored = self.colors_here(part).in_formula(&formula.source).into_owned();
+        let omml = match crate::docx::formula::omml(&self.symbols_here(), &colored) {
             Ok(omml) => omml,
             Err(why) => {
                 let place = part.place.clone();

@@ -119,7 +119,7 @@ pub use open::{
 pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
-pub use decker_slides::SlidesPdf;
+pub use decker_slides::{Sheets, SlidesPdf};
 pub use pdf_choices::{pages_of, slides_of, GivenMetadata, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use recovery::has_unsaved_work;
@@ -140,7 +140,7 @@ pub use bib_entries::{
 };
 pub use requests::{Event, Request, Settled, Typeset};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
-pub use slides::{MadePdf, PictureFormat};
+pub use slides::{FieldsOf, MadePdf, PictureFormat};
 pub use source_view::{SourceFile, SourceForm, SourcePlace, SourceView};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};

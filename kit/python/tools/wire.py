@@ -65,12 +65,14 @@ class Writer:
         # Each item is the source of one top-level definition.
         self.items: list[str] = []
 
-    def type_of(self, schema: dict[str, Any], name: str) -> str:
+    def type_of(self, schema: dict[str, Any] | bool, name: str) -> str:
         """The Python type expression for a schema.
 
         ``name`` is where to put a class that has to be made for an object written in
-        place (the value of a variant, say).
+        place (the value of a variant, say). A schema that is only ``true`` is any JSON.
         """
+        if isinstance(schema, bool):
+            return "t.Any"
         if "$ref" in schema:
             return '"' + schema["$ref"].rsplit("/", 1)[-1] + '"'
         if "const" in schema:

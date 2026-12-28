@@ -47,7 +47,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         if let BlockKind::Heading(heading) = &block.kind {
             // Two spaces for each level: the outline. A chapter kept in a file is followed by its name.
             let file = files.get(&rank).map(|file| format!("  ({file})")).unwrap_or_default();
-            println!("{}{}{file}", "  ".repeat(usize::from(heading.level)), heading.text.to_plain());
+            println!("{}{}{file}", "  ".repeat(usize::from(heading.level)), heading.text.to_words());
         }
     }
     Ok(())
@@ -55,7 +55,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 
 /// Prints the title and the authors, those there are.
 fn heading(meta: &Metadata) {
-    let title = meta.title.to_plain();
+    let title = meta.title.to_words();
     let authors: Vec<&str> = meta.authors.iter().map(|author| author.name.as_str()).collect();
     for line in [title, authors.join(", ")].iter().filter(|line| !line.is_empty()) {
         println!("{line}");

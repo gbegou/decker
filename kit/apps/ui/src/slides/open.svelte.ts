@@ -51,8 +51,8 @@ import { findElement, findSlide } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
 import { clicksOf } from "./present";
-import { chosenElements, designOf, onSlide, sameContainer } from "./selection";
-import { type Sent, stillSent, withSent } from "./sentFields";
+import { designOf, onSlide, sameContainer } from "./selection";
+import { type Sent, stillSent, withSent } from "./sentChanges";
 import { SlideFinds } from "./found.svelte";
 import { LayoutPictures } from "./layoutPictures.svelte";
 import { SlideSpell } from "./spell.svelte";
@@ -98,8 +98,8 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   private asksAtReading = $state(-1);
   /** Which of these times gave the model held: one asked for after a change was sent has it. */
   modelAsk = $state.raw(0);
-  /** The fields the panels changed that the model received does not have yet: they are laid over it. */
-  private sentFields: Sent[] = [];
+  /** What the panels changed that the model received does not have yet: it is laid over it. */
+  private sentChanges: Sent[] = [];
   /** Whether the model is being asked for now. */
   private pulling = false;
   /**
@@ -318,28 +318,30 @@ export class OpenPresentation extends OpenFile implements SlideSource {
    * asked for later has what the command did.
    */
   run(command: SlideCommand, sent?: (asks: number) => void): void {
-    const fields = command.type === "ChangeFields" ? this.shownAtOnce(command.value) : null;
+    const laid = this.shownAtOnce(command);
     const go = () => {
       this.ask({ type: "SlidesRun", value: { session: this.session, command } });
-      if (fields) fields.asks = this.asks;
+      if (laid) laid.asks = this.asks;
       sent?.(this.asks);
     };
     if (command.type === "Delete" || command.type === "Nudge") this.order.send(go);
     else this.order.change(go);
   }
 
-  /** Lays changed fields over the model held, until one that has them comes. */
-  private shownAtOnce({ of, changes }: Pick<Sent, "of" | "changes">): Sent {
-    const sent: Sent = { of, element: chosenElements(this.shown?.selection)[0] ?? null, changes, asks: null };
-    this.sentFields.push(sent);
-    if (this.model) this.model = withSent(this.model, sent);
+  /** Lays what a panel changed over the model held, until one that has it comes; `null` for any other command. */
+  private shownAtOnce(command: SlideCommand): Sent | null {
+    const sent: Sent = { command, selection: this.shown?.selection ?? null, asks: null };
+    const laid = this.model && withSent(this.model, sent);
+    if (!laid) return null;
+    this.model = laid;
+    this.sentChanges.push(sent);
     return sent;
   }
 
   /** Asks for the model again when a change was refused: what was laid over it is not there. */
   private dropSent(): void {
-    if (this.sentFields.length === 0) return;
-    this.sentFields = [];
+    if (this.sentChanges.length === 0) return;
+    this.sentChanges = [];
     this.modelRevision = -1;
     void this.pull();
   }
@@ -514,7 +516,7 @@ export class OpenPresentation extends OpenFile implements SlideSource {
         const ask = ++this.asks;
         const reply = await this.backend.call({ type: "SlidesModel", value: { session: this.session } });
         if (reply.type !== "SlidesModel") break;
-        ({ model: this.model, sent: this.sentFields } = stillSent(reply.value, this.sentFields, ask));
+        ({ model: this.model, sent: this.sentChanges } = stillSent(reply.value, this.sentChanges, ask));
         this.modelAsk = ask;
         this.modelRevision = asked;
       }

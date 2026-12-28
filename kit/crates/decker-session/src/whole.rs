@@ -10,8 +10,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use decker_doc::{Diagnostic, Document, Place};
-use decker_typeset::{too_wide, typeset_showing, Engine, Files, Ground, Options, Typeset};
+use decker_doc::{BlockKind, Diagnostic, Document, Place};
+use decker_typeset::{too_wide, typeset_showing, Engine, Files, Ground, Options, Typeset, WrongFormula};
 
 use crate::letters::{letters_said, place_in};
 use crate::view::{file_problem, looked, missing_font_diagnostics, Told};
@@ -156,6 +156,7 @@ impl Job {
         };
         let (is_to_wait, is_early) = (files.had_to_wait(), files.has_stand_ins());
         let mut said = said(&done);
+        said.extend(wrong_displayed(&document));
         said.extend(missing_font_diagnostics(&decker_typeset::missing_document_fonts(engine, &files, &document)));
         let apart = engine.letters_apart(&done.compiled);
         said.extend(letters_said(&apart, |apart| place_in(&document, apart)));
@@ -201,6 +202,15 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
     }
     diagnostics.extend(done.file_problems.iter().map(file_problem));
     diagnostics
+}
+
+/// The displayed formulas that are shown as their source, each placed at its block.
+fn wrong_displayed(document: &Document) -> impl Iterator<Item = Diagnostic> + '_ {
+    document.blocks().iter().filter_map(|block| {
+        let BlockKind::Equation(equation) = &block.kind else { return None };
+        let wrong = WrongFormula::displayed(&equation.source)?;
+        Some(Diagnostic::error("typeset.formula", Place::Block(block.id), wrong.sentence()))
+    })
 }
 
 /// The formulas inside texts that are shown as their source, each placed at its block.

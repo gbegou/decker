@@ -155,6 +155,8 @@ pub enum Reply {
     },
     /// A presentation, whole. Boxed because it is large.
     SlidesModel(Box<Presentation>),
+    /// A slide or an element, as the fields `presentation.toml` would hold.
+    SlideFields(#[ts(type = "Record<string, unknown>")] serde_json::Value),
     /// What is selected in a presentation, copied.
     SlidesCopied {
         /// The copy: the window keeps it on the clipboard as its JSON, and sends it

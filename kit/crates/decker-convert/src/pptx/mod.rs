@@ -175,6 +175,8 @@ struct Writer<'a> {
     /// The last number given to a field (the slide number), whose id PowerPoint wants
     /// unique.
     fields: usize,
+    /// Whether PowerPoint counts the slides as decker does (see `variables.rs`).
+    counted_alike: bool,
     /// The text being written is the stand-in of a shape for programs that do not read
     /// Office math: its formulas are written as their source.
     math_as_text: bool,
@@ -301,6 +303,7 @@ pub fn write(
         cleaner: Cleaner::new(&presentation.meta),
         expanded: BTreeSet::new(),
         fields: 0,
+        counted_alike: variables::counted_alike(presentation),
         math_as_text: false,
         alone: None,
         scales: BTreeMap::new(),

@@ -172,8 +172,13 @@ impl Writer<'_> {
     }
 
     /// The slide number, as PowerPoint's field: it shows the number of the slide it is on,
-    /// on a slide and on a layout or the master alike.
+    /// on a slide and on a layout or the master alike. Where PowerPoint would count otherwise than
+    /// decker does, the number itself, as text.
     fn number_field(&mut self, part: &mut Part, style: &CharStyle, defaults: &RunDefaults) -> String {
+        if let Some(rank) = part.slide.filter(|_| !self.counted_alike) {
+            let number = decker_slides::slide_label(self.presentation, rank, None).unwrap_or_default();
+            return self.plain_run(part, &number, style, defaults);
+        }
         self.fields += 1;
         // What the field shows until PowerPoint works it out: the slide's number, or `‹#›`
         // on a layout, as PowerPoint writes it.
@@ -256,7 +261,8 @@ impl Writer<'_> {
         if self.math_as_text {
             return self.plain_run(part, source, &code, defaults);
         }
-        match crate::docx::formula::omml(&self.symbols_here(), source) {
+        let colored = self.colors_here(part).in_formula(source).into_owned();
+        match crate::docx::formula::omml(&self.symbols_here(), &colored) {
             Ok(omml) => {
                 self.wrote_math = true;
                 let properties = self.properties(part, &CharStyle { italic: true, ..CharStyle::default() }, defaults);

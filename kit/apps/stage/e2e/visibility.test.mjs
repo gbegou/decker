@@ -106,7 +106,7 @@ test("each visibility is set from the menu, marked, saved, and decides what each
     await menu(page, "File", command);
     if (slides) {
       const box = page.locator("[data-pdf-dialog]");
-      await box.getByLabel("Slides").selectOption(slides);
+      await box.locator('[data-field="slides"]').selectOption(slides);
       await box.getByRole("button", { name: "Export…" }).click();
     }
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);

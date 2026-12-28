@@ -50,7 +50,7 @@ pub(crate) use credits::{credit_line, listed};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
-pub use math::{decimal_commas, formula_as_typed};
+pub use math::{decimal_commas, formula_as_typed, formula_problem};
 pub use options::{AcronymForms, ByParts, Changes, Options, UserTemplate};
 pub(crate) use setup::{language, language_call, region};
 pub(crate) use text_writer::{NumberedNotes, TextWriter};
@@ -115,9 +115,18 @@ pub struct WrongFormula {
 }
 
 impl WrongFormula {
+    /// A displayed formula that Typst cannot read; `None` for one it can, and for an empty one: it is there to be
+    /// typed in.
+    pub fn displayed(source: &str) -> Option<WrongFormula> {
+        let is_empty = source.trim().is_empty();
+        let message = formula_problem(source).filter(|_| !is_empty)?;
+        Some(WrongFormula { source: String::from(source), message })
+    }
+
     /// The sentence that says so to the person.
     pub fn sentence(&self) -> String {
-        format!("Could not typeset the formula \u{201c}{}\u{201d}: {}.", self.source.trim(), self.message)
+        let source: Vec<&str> = self.source.split_whitespace().collect();
+        format!("Could not typeset the formula \u{201c}{}\u{201d}: {}.", source.join(" "), self.message)
     }
 }
 

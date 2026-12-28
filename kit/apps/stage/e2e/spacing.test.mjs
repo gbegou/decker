@@ -78,6 +78,21 @@ test("paragraphs are set apart, and their lines, in the panel", async () => {
   await page.close();
 });
 
+test("a text box keeps its words on one line when asked", async () => {
+  const { page, file } = await rig.open(1, undefined, () => TALK.replace("The tide rises", "The tide rises twice a day on most coasts, and once on a few"));
+  await select(page, 0);
+  const picture = () => page.locator(".sheet img").first().getAttribute("src");
+  const before = await picture();
+  const box = page.getByRole("checkbox", { name: "No line wrap" });
+  await box.check();
+  await until(async () => (await picture()) !== before, "the slide to be drawn again");
+  await saved(page, file, "no_wrap = true");
+  await box.uncheck();
+  await page.keyboard.press("Control+s");
+  await until(async () => !(await readFile(file, "utf8")).includes("no_wrap"), "lines that wrap again");
+  await page.close();
+});
+
 test("a line is dashed in the panel", async () => {
   const { page, file } = await rig.open(1, undefined, () => TALK);
   await select(page, 1);

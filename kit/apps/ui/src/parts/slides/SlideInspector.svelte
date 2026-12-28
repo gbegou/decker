@@ -91,6 +91,7 @@
           }}
           names={(typed) => presentation.complete(typed, true)}
           latex={(source) => presentation.readLatex(source)}
+          looks
           library={{ summaries: (keys) => presentation.summaries(keys), draw: (symbols) => presentation.drawSymbols(symbols) }}
         />
       </div>

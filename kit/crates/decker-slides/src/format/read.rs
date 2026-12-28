@@ -20,8 +20,9 @@ use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{
     CellFill, Credits, Formula, Group, Mask, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video,
 };
-use crate::presentation::{Presentation, Settings, SlidesPdf};
+use crate::presentation::{Presentation, Settings};
 use crate::shape::{PathNode, Shape};
+use crate::sheets::SlidesPdf;
 use crate::slide::{Slide, SlideAttrs, SlideId, Transition};
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody};

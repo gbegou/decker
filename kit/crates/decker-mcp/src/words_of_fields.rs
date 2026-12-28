@@ -139,7 +139,7 @@ pub(crate) const HEAD: Words = &[
     ("hide_authors", "Whether the pages leave the authors out."),
     ("keywords", ""),
     ("language", "The language, as a BCP 47 tag (`en-GB`)."),
-    ("pdf_slides", "The slides its PDF is made of: `talk`, `everything`, `notes`; nothing for the handout."),
+    ("pdf_slides", "The slides its PDF is made of: `talk`, `everything`, `notes`, `handout-4` (or 2, 6: slides on a page), `handout-4-lines`; nothing for the handout."),
     ("pdf_standard", "The standard its PDF meets: `a-2b`, `ua-1`…"),
     ("pictures", "What is known of the pictures wherever they are used; the list replaces the one there."),
     ("pictures.caption", "The caption, as Markdown; what is printed is the caption of the figure or element."),

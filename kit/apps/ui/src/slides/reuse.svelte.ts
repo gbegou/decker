@@ -33,7 +33,7 @@ export function chosenAfter(chosen: ReadonlySet<number>, rank: number, from: num
 
 /** Makes a new presentation with the layouts of another, or of a file of layouts. */
 export async function createWithLayouts(backend: Backend, path: string, title: string, layouts: string): Promise<void> {
-  const reply = await backend.call({ type: "CreateWithLayouts", value: { path, title, layouts } });
+  const reply = await backend.call({ type: "CreateWithLayouts", value: { path, title, layouts, locale: "" } });
   if (reply.type === "Failed") throw new CallFailed(reply.value);
 }
 

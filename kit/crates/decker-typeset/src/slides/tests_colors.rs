@@ -2,10 +2,10 @@
 
 use decker_doc::Table;
 use decker_slides::{
-    Container, ElementAttrs, ElementKind, Layout, PictureBox, Presentation, Preset, Rect, Shape, Size, SlideAttrs,
-    TableBox, Theme,
+    Container, ElementAttrs, ElementKind, Formula, Layout, Paragraph, PictureBox, Presentation, Preset, Rect, Shape,
+    Size, SlideAttrs, TableBox, TextBody, TextBox, Theme,
 };
-use decker_text::{CharStyle, Color, Paint, Role, Text};
+use decker_text::{CharStyle, Color, Inline, InlineKind, Math, Paint, Role, Text};
 
 use super::tests::{sound, WAVE};
 use super::{write, Options};
@@ -44,6 +44,23 @@ fn night() -> Presentation {
 /// The Typst source of a presentation.
 fn source(presentation: &Presentation) -> String {
     write(presentation, &Options::default()).source
+}
+
+#[test]
+fn a_formula_has_the_colors_of_the_theme_in_a_text_and_on_its_own() {
+    let mut presentation = night();
+    let slide = Container::Slide(presentation.slides()[0].id);
+    let part = "x + text(fill: #theme.accent, y^2)";
+    let math = |source: &str| InlineKind::Math(Math { source: source.into() });
+    let text = Text::from_inlines(vec![Inline { kind: math(part), ..Inline::run("", CharStyle::default()) }]);
+    let body = TextBody { paragraphs: vec![Paragraph { text, ..Paragraph::default() }], ..TextBody::default() };
+    let at = |y| ElementAttrs { rect: Rect::new(60.0, y, 300.0, 60.0), ..ElementAttrs::default() };
+    presentation.push_element(&slide, at(320.0), ElementKind::Text(TextBox { body, ..TextBox::default() }));
+    let formula = Formula { source: part.into(), ..Formula::default() };
+    presentation.push_element(&slide, at(400.0), ElementKind::Formula(formula));
+    let written = source(&presentation);
+    assert_eq!(written.matches("text(fill: #rgb(\"#6db3f2\"), y^2)").count(), 2, "{written}");
+    sound(&presentation, &Options::default());
 }
 
 #[test]

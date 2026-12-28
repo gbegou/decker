@@ -10,9 +10,34 @@
 use std::sync::Arc;
 
 use decker_slides::edit::Command as SlideCommand;
+use decker_slides::Presentation;
 
 use crate::host::{unknown, Host};
 use crate::messages::{Call, Reply, SessionId};
+use crate::scripting::Measures;
+
+/// The size of the text of a slide whose layout says nothing of it, in points.
+const TEXT_SIZE: f64 = 24.0;
+
+/// The sizes a figure has to fit: the slide, and the widest body of its layouts with its text.
+fn measures(presentation: &Presentation) -> Measures {
+    let slide = presentation.settings.size;
+    let layouts = presentation.layouts().iter().filter_map(|layout| presentation.layout_named(&layout.name));
+    let bodies = layouts.flat_map(|layout| layout.placeholders).filter(|place| place.kind() == "body");
+    let widest = bodies
+        .filter_map(|place| place.rect.map(|rect| (rect.width, place.style)))
+        .max_by(|one, other| one.0.total_cmp(&other.0));
+    let (width, style) = widest.unwrap_or((slide.width, decker_slides::PlaceholderStyle::default()));
+    Measures {
+        page_width: slide.width,
+        page_height: slide.height,
+        text_width: width,
+        column_width: width,
+        columns: 1,
+        fonts: style.font.into_iter().collect(),
+        size: style.size.unwrap_or(TEXT_SIZE),
+    }
+}
 
 impl Host {
     /// Whether a session is a presentation.
@@ -41,6 +66,23 @@ impl Host {
             }
             Call::PutPicture { session, name, data } if self.is_presentation(session) => {
                 self.put_slides_picture(session, name, &data)
+            }
+            Call::SlideFields { session, of } => self.ask_slides(
+                session,
+                Box::new(move |open| {
+                    let gone = || Reply::Failed("This is no longer in the presentation.".to_string());
+                    open.fields(of).map_or_else(gone, Reply::SlideFields)
+                }),
+            ),
+            Call::ChangeSlideFields { session, of, set } => {
+                let engine = Arc::clone(&self.engine);
+                self.slides_change(session, move |open| match open.change_fields(&engine, of, set) {
+                    Ok(changed) => (Reply::Done, changed),
+                    Err(why) => (Reply::Failed(why), false),
+                })
+            }
+            Call::Measures { session } if self.is_presentation(session) => {
+                self.ask_slides(session, Box::new(|open| Reply::Measures(measures(open.presentation()))))
             }
             other => return Err(other),
         };

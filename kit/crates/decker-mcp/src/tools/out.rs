@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use decker_doc::FileMetadata;
 use decker_host::{Call, ExportFormat, MacroEntry, OpenedKind, OpenedPlace, Reply, SessionId};
-use decker_session::{GivenMetadata, MacroOutcome, PdfChoices, SlidesPdf};
+use decker_session::{GivenMetadata, MacroOutcome, PdfChoices, Sheets, SlidesPdf};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -79,6 +79,10 @@ struct PdfAsked {
     standard: Option<String>,
     /// The pages, such as `1-3, 7`.
     pages: String,
+    /// `pdf_handout`: how many slides are on each A4 page, 2, 4 or 6; left out, each slide is a page.
+    slides_per_page: Option<u8>,
+    /// With `slides_per_page`: lines for taking notes next to each slide.
+    lines: bool,
     /// Only a chapter kept in a file: its file or label.
     chapter: Option<String>,
     /// Whether it has accessibility tags; true if left out.
@@ -97,6 +101,8 @@ impl Default for PdfAsked {
         PdfAsked {
             standard: None,
             pages: String::new(),
+            slides_per_page: None,
+            lines: false,
             chapter: None,
             tagged: true,
             anonymous: None,
@@ -208,6 +214,7 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     if asked.pdf.is_some() && format.ending() != Some("pdf") {
         return Err(refuse("`pdf` is for a PDF."));
     }
+    let handout = handout(&asked)?;
     let to = access::resolve(caller, &asked.to)?;
     check_target(&to, format)?;
     let PdfPlan { choices, problems } = asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
@@ -226,7 +233,7 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     // What was edited just now must be in the pages.
     desk.typeset(opened.session)?;
     let (session, path) = (opened.session, to.display().to_string());
-    let done = desk.call(call_of(format, slides, session, path, choices));
+    let done = desk.call(call_of((format, handout), slides, session, path, choices));
     let reply = match done {
         // The places of what the standard refuses, which Typst does not give.
         Err(Stop::Refused(why)) if !problems.is_empty() => {
@@ -242,13 +249,31 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     Ok(Outcome::text(lines.join("\n")))
 }
 
+/// The handout that is asked for: a page for each slide, or several slides on each page of paper.
+fn handout(asked: &Exporting) -> Result<SlidesPdf, Stop> {
+    let (per_page, lines) = asked.pdf.as_ref().map_or((None, false), |pdf| (pdf.slides_per_page, pdf.lines));
+    match per_page {
+        None if lines => Err(refuse("`lines` needs `slides_per_page`.")),
+        None => Ok(SlidesPdf::Handout),
+        Some(_) if asked.format != Format::PdfHandout => Err(refuse("`slides_per_page` is for `pdf_handout`.")),
+        Some(per_page) if Sheets::PER_PAGE.contains(&per_page) => Ok(SlidesPdf::Sheets(Sheets { per_page, lines })),
+        Some(_) => Err(refuse("`slides_per_page` is 2, 4 or 6.")),
+    }
+}
+
 /// The call that writes a format.
-fn call_of(format: Format, slides: bool, session: SessionId, path: String, choices: Box<PdfChoices>) -> Call {
+fn call_of(
+    (format, handout): (Format, SlidesPdf),
+    slides: bool,
+    session: SessionId,
+    path: String,
+    choices: Box<PdfChoices>,
+) -> Call {
     // An assistant cannot have LaTeX run on what a document holds: what was not typeset is told.
     let written = |format, path| Call::Export { session, format, path, drawings: None };
     match format {
         Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
-        Format::PdfHandout => Call::SlidesExportPdf { session, path, of: SlidesPdf::Handout, choices },
+        Format::PdfHandout => Call::SlidesExportPdf { session, path, of: handout, choices },
         Format::PdfNotes => Call::SlidesExportPdf { session, path, of: SlidesPdf::Notes, choices },
         Format::Png => written(ExportFormat::Png, path),
         Format::Svg => written(ExportFormat::Svg, path),

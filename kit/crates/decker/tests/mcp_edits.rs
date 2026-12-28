@@ -295,6 +295,9 @@ fn every_format_offered_is_written_where_it_was_asked() {
         });
         assert!(size.is_file() && size.len() > 10, "{format}: {} is empty", written.display());
     }
+    let paper = |asked: Value| json!({"document": "talk", "format": "pdf_handout", "to": "paper.pdf", "pdf": asked});
+    server.text("export", paper(json!({"slides_per_page": 6, "lines": true})));
+    assert!(server.refusal("export", paper(json!({"slides_per_page": 3}))).contains("2, 4 or 6"));
     // The options of a PDF, for this file only.
     let pdf = |options: Value| json!({"document": "paper", "format": "pdf", "to": "two.pdf", "pdf": options});
     server.text("export", pdf(json!({"metadata": {"title": "Zebulon", "date": "2026-03-14"}, "pages": "1"})));

@@ -111,7 +111,7 @@ pub(super) fn typeset_apart(
             Ok(compiled) => return finish(compiled, alone),
             Err(errors) => {
                 let known = options.failed.len() + options.refused.len();
-                set_aside(&errors, &alone.written, &mut options);
+                set_aside(&errors, &excerpt, &alone.written, &mut options);
                 if options.failed.len() + options.refused.len() == known {
                     return None;
                 }

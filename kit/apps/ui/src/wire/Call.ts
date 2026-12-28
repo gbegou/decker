@@ -9,6 +9,7 @@ import type { Command } from "./Command";
 import type { DiagnosisCall } from "./DiagnosisCall";
 import type { DrawingsAsked } from "./DrawingsAsked";
 import type { ExportFormat } from "./ExportFormat";
+import type { FieldsOf } from "./FieldsOf";
 import type { InkChange } from "./InkChange";
 import type { Input } from "./Input";
 import type { LibraryChange } from "./LibraryChange";
@@ -663,7 +664,11 @@ title: string,
 /**
  * The presentation, or the file of layouts, whose layouts it takes.
  */
-layouts: string, } } | { "type": "SlidesExportPdf", "value": { 
+layouts: string, 
+/**
+ * The locale whose language it is in; empty for the language of `layouts`.
+ */
+locale: string, } } | { "type": "SlidesExportPdf", "value": { 
 /**
  * The session of the presentation.
  */
@@ -992,7 +997,27 @@ session: SessionId, } } | { "type": "SlidesSelection", "value": {
 /**
  * The session of the presentation.
  */
-session: SessionId, } } | { "type": "MacroList", "value": { 
+session: SessionId, } } | { "type": "SlideFields", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, 
+/**
+ * Which one.
+ */
+of: FieldsOf, } } | { "type": "ChangeSlideFields", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, 
+/**
+ * Of which slide or element.
+ */
+of: FieldsOf, 
+/**
+ * The fields that change, by name; `null` for the usual value.
+ */
+set: Record<string, unknown>, } } | { "type": "MacroList", "value": { 
 /**
  * The session of the document or presentation.
  */

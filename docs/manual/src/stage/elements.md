@@ -11,7 +11,7 @@ slide it lands on top. It's already selected, so you can drag it right away.
 | **Picture…** | PNG, JPEG, SVG or PDF. decker copies the file into the presentation. |
 | **Video…** | MP4, WebM or an animated GIF. In the panel, choose when it plays, whether it repeats, and whether it has sound. Give it a **poster frame** for the handout. |
 | **Table** | Start typing in the first cell. **Tab** goes to the next one, and you add rows and columns in the panel. |
-| **Formula** | Type it in the panel, in [Typst's math](../write/formulas.md). |
+| **Formula** | Type it in the panel, in [Typst's math](../write/formulas.md). You can [color part of it](slides.md#a-formula-or-a-citation-in-your-text). |
 | **Shapes** | Rectangle, ellipse, line, arrow, star… Type to put text in the shape you've just drawn, or double-click it later. For arrows and open paths, choose the **Arrowheads** in the panel. |
 | **Freehand** | Hold the mouse button and draw. |
 | **Curve** | Click to place the points. To change them later, choose **Arrange, Edit points**. |
@@ -24,7 +24,7 @@ slide it lands on top. It's already selected, so you can drag it right away.
 
 ## Changing an element
 
-Click an element to see its panel. There you'll find its position and size in points (a slide is 960 by 540), its colors,
+Click an element to see its panel. There you'll find its position and size in points (a slide is 960 by 540, unless you [choose another size](../slide-source.md#other-slide-sizes)), its colors,
 and settings for that type of element.
 
 ![A shape and its panel](../images/stage-element.png)
@@ -96,7 +96,7 @@ It's often quicker to paste from a spreadsheet; the table grows if it needs to. 
 together with their row and column names, and paste them in the first cell. You can write numbers as `1,234.5` or
 `1 234,5`.
 
-decker can also show bar, line, area, scatter, pie and radar charts, if you [import them from PowerPoint](reuse.md). You
+decker can also show bar, line, area, scatter, pie and radar charts, if you [import them from PowerPoint](from-powerpoint.md). You
 edit them in the same table. A scatter chart has two columns, across and up. In a pie chart, each row is a slice with its
 own color.
 

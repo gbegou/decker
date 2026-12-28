@@ -279,6 +279,33 @@ fn a_slide_comes_as_a_png_and_a_presentation_settles() {
 }
 
 #[test]
+fn an_element_is_read_and_changed_by_the_fields_of_the_file() {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let (host, _received) = host();
+    let path = place.path().join("talk");
+    call(&host, json!({"type": "CreatePresentation", "value": {"path": path, "title": "Tides", "theme": "Ocean"}}));
+    call(&host, json!({"type": "Open", "value": {"path": path, "author": "Ana"}}));
+    let model = on(&host, "SlidesModel", json!({}));
+    let of = json!({"type": "Element", "value": model["value"]["slides"][0]["elements"][0]["id"]});
+    let words = json!([{"text": "**Tides** of $x$"}]);
+    let done = on(&host, "ChangeSlideFields", json!({"of": of, "set": {"paragraphs": words, "rotation": 5}}));
+    assert_eq!(done["type"], "Done", "{done}");
+    let fields = || on(&host, "SlideFields", json!({"of": of}))["value"].clone();
+    assert_eq!((&fields()["paragraphs"], &fields()["rotation"]), (&words, &json!(5.0)));
+    // `null` is the usual value, and a wrong name is refused with what was wrong.
+    on(&host, "ChangeSlideFields", json!({"of": of, "set": {"rotation": null}}));
+    assert!(fields().get("rotation").is_none());
+    let refused = on(&host, "ChangeSlideFields", json!({"of": of, "set": {"nonsense": 1}}));
+    assert!(refused["value"].as_str().is_some_and(|why| why.contains("nonsense")), "{refused}");
+    let gone = on(&host, "SlideFields", json!({"of": {"type": "Slide", "value": 9999}}));
+    assert_eq!(gone["type"], "Failed", "{gone}");
+    // The sizes a figure has to fit are those of the slide.
+    let measures = on(&host, "Measures", json!({}));
+    let width = |name: &str| measures["value"][name].as_f64().unwrap_or_default();
+    assert!(width("text_width") > 100.0 && width("text_width") < width("page_width"), "{measures}");
+}
+
+#[test]
 fn a_picture_is_put_under_its_name_and_a_second_one_replaces_it() {
     use base64::Engine as _;
     let (host, _received, place) = opened("Words.\n");

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
-import { clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
+import { chosenAtOnce, clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -118,6 +118,37 @@ test("two fields typed one right after the other both reach the file", async () 
   assert.match(text, /by = "steps"[,\s]+steps = 6[,\s]+from = 2/, "the reveal");
   assert.match(text, /duration = 2\.0/, "the time a build takes");
   assert.match(text, /delay = 3\.0/, "the time before a build");
+  await page.close();
+});
+
+test("a choice taken back before the first is answered is taken back in the file", async () => {
+  const { page, file } = await open(slowly);
+  await chosenAtOnce(page.locator("[data-slide-panel]").getByRole("combobox", { name: "Visibility" }), ["Talk only", "Talk and handout"]);
+  const panel = await panelOf(page, "The ellipse");
+  await chosenAtOnce(panel.getByRole("combobox", { name: /^Alignment/ }), ["Right", "Automatic"]);
+  // The width gives the file something to be saved for, whatever becomes of the choices.
+  await panel.locator("input.width").first().fill("7");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(2 * SEEN);
+  await page.keyboard.press("Control+s");
+  await until(async () => /width = 7\.0/.test(await readFile(file, "utf8")), "the width in the file");
+  const text = await readFile(file, "utf8");
+  assert.doesNotMatch(text, /visibility = /, "the slide is in the talk and the handout");
+  assert.doesNotMatch(text, /text = "Crest"\nalign/, "the words of the shape are aligned as before");
+  await page.close();
+});
+
+test("the alignment of a column chosen right after its width keeps the width", async () => {
+  const { page, file } = await open(slowly);
+  await panelOf(page, "The table");
+  const box = await page.locator("rect.frame.chosen").boundingBox();
+  await page.mouse.dblclick(box.x + 14, box.y + 14);
+  await page.locator("[data-cell-width]").fill("60");
+  await page.keyboard.press("Tab");
+  await chosenAtOnce(page.locator("[data-cell-align]"), ["Center"]);
+  await page.waitForTimeout(2 * SEEN);
+  await page.keyboard.press("Control+s");
+  await until(async () => /0\.6\b/.test(await readFile(file, "utf8")), "the width in the file");
   await page.close();
 });
 

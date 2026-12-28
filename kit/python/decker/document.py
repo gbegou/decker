@@ -109,6 +109,8 @@ class Document:
         self._cache: tuple[list[int], dict[int, dict[str, Any]]] | None = None
         self._refused: list[str] = []
         self._closed = False
+        # How many times the script opened it (see ``decker.open``).
+        self._opened = 1
         if not attached:
             shared.listen(session, self._heard)
 
@@ -117,7 +119,8 @@ class Document:
     def close(self) -> None:
         """Closes the document. Unsaved changes stay on this computer as a recovery copy. decker Write offers
         to recover them, but :func:`decker.open` drops them unless you pass ``recover=True``."""
-        if self._closed:
+        self._opened -= 1
+        if self._closed or self._opened > 0:
             return
         self._closed = True
         if self._attached:

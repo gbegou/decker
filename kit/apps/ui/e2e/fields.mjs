@@ -60,3 +60,12 @@ export async function clickedAfter(page, field) {
   await page.keyboard.type("Seen");
   assert.match(await field.inputValue(), /Seen$/);
 }
+
+/** Chooses values in a list one after the other, in one go: the session cannot answer between them. */
+export const chosenAtOnce = (list, values) =>
+  list.evaluate((select, all) => {
+    for (const value of all) {
+      select.selectedIndex = [...select.options].findIndex((option) => option.text === value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }, values);

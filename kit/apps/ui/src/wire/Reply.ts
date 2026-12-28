@@ -129,7 +129,7 @@ moved: Array<string>,
 /**
  * What was not understood in the file, and what was done instead.
  */
-problems: Array<Diagnostic>, } } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlidesCopied", "value": { 
+problems: Array<Diagnostic>, } } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).

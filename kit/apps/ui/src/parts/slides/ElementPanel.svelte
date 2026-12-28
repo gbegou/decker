@@ -155,6 +155,7 @@
       ondone={() => onwent?.()}
       {names}
       {latex}
+      looks="color"
     />
   {/if}
   {#if element.kind.type === "Typst"}

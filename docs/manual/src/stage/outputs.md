@@ -20,6 +20,9 @@ First, choose which slides you want:
 | **All slides** | Everything, to read through. |
 | **Speaker notes** | The slides in your talk, each with its notes underneath, on A4. |
 
+To print a handout, choose 2, 4 or 6 under **Slides per page**: you get A4 pages with that many slides. Check **Lines for
+notes** to leave your audience room to write next to each slide.
+
 decker remembers your choice for this presentation. The standard, the tags and the metadata work as in decker
 Write: see [PDF options](../write/export.md#pdf-options).
 
@@ -46,6 +49,9 @@ Look through the file before you send it. In particular:
   you what to do.
 - **Footers** that show the section or the slide title become ordinary text on each slide, because PowerPoint can't
   fill them in.
+- **Slide numbers** are the same as in the PDF. If your talk has hidden slides, decker writes the numbers as ordinary
+  text, because PowerPoint counts hidden slides too: its own slide panel may say 14 for your slide 12. The numbers then
+  stay as they are if you move slides in PowerPoint.
 - **Charts** are real PowerPoint charts: use **Edit Data** to change the numbers. If you've rotated a chart, or changed more
   in its Typst source than names, colors and numbers, it becomes a picture instead.
 - **Plots** and other Typst drawings become pictures that stay sharp at any size. If you import the file into decker again, you

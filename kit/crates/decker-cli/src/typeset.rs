@@ -2,7 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, PdfChoices, SlidesPdf};
+use decker_session::{
+    check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, PdfChoices, Sheets, SlidesPdf,
+};
 use decker_typeset::{write, Engine};
 
 use crate::pdf_options::PdfOptions;
@@ -25,6 +27,12 @@ pub struct Arguments {
     /// (one per slide, drafts included) or `notes` (slides with speaker notes)
     #[arg(long, value_enum, default_value = "handout")]
     of: Of,
+    /// Put several slides of the handout on each A4 page: 2, 4 or 6
+    #[arg(long, value_name = "SLIDES", value_parser = ["2", "4", "6"])]
+    per_page: Option<String>,
+    /// With `--per-page`, add lines for taking notes next to each slide
+    #[arg(long, requires = "per_page")]
+    lines: bool,
     /// Also save a presentation's speaker notes next to the PDF, for decker Talk (`talk.notes.md`
     /// for `talk.pdf`)
     #[arg(long)]
@@ -61,6 +69,17 @@ impl Of {
             Of::Talk => SlidesPdf::Talk,
             Of::Everything => SlidesPdf::Everything,
             Of::Notes => SlidesPdf::Notes,
+        }
+    }
+}
+
+impl Arguments {
+    /// Which PDF of a presentation is asked for.
+    fn slides(&self) -> Result<SlidesPdf, String> {
+        match (self.per_page.as_deref().and_then(|count| count.parse().ok()), self.of) {
+            (None, of) => Ok(of.pdf()),
+            (Some(per_page), Of::Handout) => Ok(SlidesPdf::Sheets(Sheets { per_page, lines: self.lines })),
+            _ => Err("--per-page is for the handout: leave out --of.".to_string()),
         }
     }
 }
@@ -116,7 +135,7 @@ fn pdf_name(file: &str) -> PathBuf {
 /// Runs the command on a presentation.
 fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> {
     let mut open = presentation::open(named.folder())?;
-    let pages = arguments.of.pdf();
+    let pages = arguments.slides()?;
     if arguments.typst {
         println!("{}", presentation::source(&open, pages));
         return Ok(());

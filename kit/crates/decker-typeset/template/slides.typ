@@ -70,13 +70,30 @@
 // The presentation and its slides
 // ---------------------------------------------------------------------------------------
 
+// The margins of a handout on paper, and the space between its slides.
+#let sheet-margin = 42pt
+#let sheet-gap = 20pt
+
+// The page of a handout with `count` slides a page: on its side for four slides, which are
+// larger so, unless there are lines beside them.
+#let paper-of(sheets) = {
+  let (short, long) = (595.28pt, 841.89pt)
+  if sheets.count == 4 and not sheets.lines { (width: long, height: short) } else { (width: short, height: long) }
+}
+
 // Sets up the pages (the size of a slide, no margins), the text, and what the functions
 // of `decker.typ` look up while texts are printed (the acronyms).
-#let presentation(width: 960pt, height: 540pt, meta: (:), acronyms: (:), fonts: (), leading: usual-leading, body) = {
+#let presentation(width: 960pt, height: 540pt, meta: (:), acronyms: (:), fonts: (), leading: usual-leading, sheets: none, body) = {
   // `decker.typ` reads the numerals of notes and the acronyms from here.
   decker.setup.update((layout: (notes: (numeral: "1")), meta: meta, acronyms: acronyms))
   set std.document(title: meta.at("title", default: none), author: meta.at("authors", default: ()))
   set page(width: width, height: height, margin: 0pt)
+  // The handout on paper: A4, with the title and the number of the page at the foot.
+  set page(
+    ..paper-of(sheets),
+    margin: sheet-margin,
+    footer: text(size: 9pt, fill: luma(90), meta.at("title", default: none) + h(1fr) + context counter(page).display()),
+  ) if sheets != none
   set text(size: text-size, lang: meta.at("language", default: "en"), region: meta.at("region", default: none))
   show math.equation: set text(font: decker.formulas)
   // The fonts of a drawing in a document: those of its text.
@@ -116,33 +133,103 @@
   body
 }))
 
+// A slide made smaller to fit in a room, with a line around it.
+#let smaller(room, width, height, background, font, leading, body) = {
+  let factor = calc.min(room.width / width, room.height / height)
+  box(
+    width: width * factor,
+    height: height * factor,
+    stroke: 0.5pt + luma(160),
+    clip: true,
+    align(top + left, scale(factor * 100%, origin: top + left, box(
+      width: width,
+      height: height,
+      fill: background,
+      in-font(font, leading: leading, body),
+    ))),
+  )
+}
+
 // A page of paper for the speaker: the slide (its size is `width` by `height`) made smaller to
 // the width of the text, the section and the number of the slide above it, the notes under
 // it. Long notes go on to the next page.
 #let notes-page(width: 960pt, height: 540pt, section: "", number: "", notes: none, background: none, font: none, leading: usual-leading, marks: (), body) = {
   let margin = 56pt
-  let factor = calc.min((595.28pt - 2 * margin) / width, 380pt / height)
   page(
     paper: "a4",
     margin: margin,
     header: text(size: 10pt, fill: luma(90), section + h(1fr) + number),
     {
       for mark in marks { heading(level: mark.level, mark.title) }
-      align(center, box(
-        width: width * factor,
-        height: height * factor,
-        stroke: 0.5pt + luma(160),
-        clip: true,
-        align(top + left, scale(factor * 100%, origin: top + left, box(
-          width: width,
-          height: height,
-          fill: background,
-          in-font(font, leading: leading, body),
-        ))),
-      ))
+      align(center, smaller((width: 595.28pt - 2 * margin, height: 380pt), width, height, background, font, leading, body))
       v(18pt)
       text(size: 12pt, par(leading: 0.7em, notes))
     },
+  )
+}
+
+// Lines to write on, as many as a height has room for.
+#let writing-lines(height) = for rank in range(1, calc.min(calc.floor(height / 22pt), 60) + 1) {
+  place(top + left, dy: rank * 22pt, line(length: 100%, stroke: 0.5pt + luma(170)))
+}
+
+// A note of a slide of a handout on paper: at the foot of its slide, since the foot of the page
+// would be that of several (see `with-notes`).
+#let note-on-sheet(number, printed, body) = {
+  super(str(number))
+  if printed [#metadata((number, body))<slide-note>]
+}
+
+// A slide with its notes at its foot.
+#let with-notes(body) = context {
+  let start = here()
+  body
+  context {
+    let notes = query(selector(<slide-note>).after(start).before(here())).map(note => note.value)
+    if notes.len() > 0 {
+      place(bottom + left, pad(x: 16pt, bottom: 8pt, {
+        line(length: 30%, stroke: 0.5pt)
+        set text(size: 12pt)
+        for (number, words) in notes { par(super(str(number)) + words) }
+      }))
+    }
+  }
+}
+
+// A slide of a handout on paper, the `rank`-th of all from 0. With lines, those are beside
+// the slide, or under it when there are two on a page: it is then as wide as the page.
+#let on-sheet(sheets: (:), rank: 0, width: 960pt, height: 540pt, background: none, font: none, leading: usual-leading, marks: (), body) = {
+  let paper = paper-of(sheets)
+  let columns = if sheets.lines or sheets.count == 2 { 1 } else { 2 }
+  let rows = calc.quo(sheets.count, columns)
+  let cell = (
+    width: (paper.width - 2 * sheet-margin - (columns - 1) * sheet-gap) / columns,
+    height: (paper.height - 2 * sheet-margin - (rows - 1) * sheet-gap) / rows,
+  )
+  let at = calc.rem(rank, sheets.count)
+  if at == 0 and rank > 0 { pagebreak() }
+  let shown(room) = smaller(room, width, height, background, font, leading, with-notes(body))
+  place(
+    top + left,
+    dx: calc.rem(at, columns) * (cell.width + sheet-gap),
+    dy: calc.quo(at, columns) * (cell.height + sheet-gap),
+    block(..cell, {
+      for mark in marks { heading(level: mark.level, mark.title) }
+      if not sheets.lines {
+        align(center + horizon, shown(cell))
+      } else if sheets.count == 2 {
+        // Three lines at least.
+        let room = (width: cell.width, height: cell.height - 72pt)
+        let used = height * calc.min(room.width / width, room.height / height)
+        align(center, shown(room))
+        place(top + left, dy: used, block(width: 100%, writing-lines(cell.height - used)))
+      } else {
+        let room = (width: cell.width * 55%, height: cell.height)
+        let used = width * calc.min(room.width / width, room.height / height)
+        shown(room)
+        place(top + left, dx: used + sheet-gap, block(width: cell.width - used - sheet-gap, writing-lines(cell.height - 8pt)))
+      }
+    }),
   )
 }
 

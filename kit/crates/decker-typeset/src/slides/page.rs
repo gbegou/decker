@@ -131,7 +131,7 @@ impl Writer<'_> {
         let layered = self.options.pages == Pages::Layers && slide.last_step() > 0;
         let clicks: Vec<Option<u32>> = match self.options.pages {
             Pages::Clicks => (0..=slide.last_step()).map(Some).collect(),
-            Pages::Slides | Pages::Layers | Pages::Notes | Pages::Elements(_) => vec![None],
+            Pages::Slides | Pages::Sheets(_) | Pages::Layers | Pages::Notes | Pages::Elements(_) => vec![None],
         };
         for (rank, click) in clicks.into_iter().enumerate() {
             let scene = Scene { click, draft: layered, ..scene };
@@ -148,6 +148,11 @@ impl Writer<'_> {
             let marks = if rank == 0 { self.marks(slide) } else { Vec::new() };
             let call = match self.options.pages {
                 Pages::Notes => self.notes_page(slide, &variables),
+                Pages::Sheets(sheets) => Call::new("slides.on-sheet")
+                    .named("sheets", super::sheet(sheets))
+                    .named("rank", self.pages.len())
+                    .named("width", Value::Pt(self.presentation.settings.size.width))
+                    .named("height", Value::Pt(self.presentation.settings.size.height)),
                 Pages::Slides | Pages::Clicks | Pages::Layers | Pages::Elements(_) => Call::new("slides.slide"),
             };
             // What the page holds comes last: see `on_last_page`.
@@ -214,7 +219,8 @@ impl Writer<'_> {
     /// Tells the writer of texts the number of the next note, before an element is written.
     pub(super) fn begin_notes(&mut self, element: &Element, printed: bool) {
         let next = self.first_notes.get(&element.id).copied().unwrap_or(1);
-        self.texts.number_notes(NumberedNotes { next, printed });
+        let on_sheet = matches!(self.options.pages, Pages::Sheets(_));
+        self.texts.number_notes(NumberedNotes { next, printed, on_sheet });
     }
 }
 

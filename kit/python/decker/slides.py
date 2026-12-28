@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from . import _builds
-from ._text import plain, runs
+from ._text import markdown_of, paragraphs_of, plain, runs
 from .errors import DeckerError
 
 if TYPE_CHECKING:
@@ -110,8 +110,8 @@ class Element:
 
     @property
     def text(self) -> str:
-        """The text in a text box or a shape, one line per paragraph, or a formula's source. You can set it for
-        text boxes and formulas."""
+        """The text in a text box or a shape, one line per paragraph, or a formula's source. You can set it. The
+        words are written as they are: for a formula, a citation or bold in a text, use :attr:`markdown`."""
         kind = self._data()["kind"]
         value = kind["value"]
         if kind["type"] in ("Text", "Shape"):
@@ -124,7 +124,7 @@ class Element:
     def text(self, words: str) -> None:
         kind = copy.deepcopy(self._data()["kind"])
         value = kind["value"]
-        if kind["type"] == "Text":
+        if kind["type"] in ("Text", "Shape"):
             old = value["body"]["paragraphs"]
             # Every new paragraph looks as the first old one did: bullet, alignment, size.
             model = old[0] if old else {"text": [], "align": None, "bullet": None, "numbers": None, "start": None, "mark": None, "rtl": None, "size": None, "font": None}
@@ -134,6 +134,63 @@ class Element:
         else:
             raise TypeError(f"Could not set the text of a {kind['type'].lower()}: scripts do not support it.")
         self._act({"type": "ChangeElement", "value": kind})
+
+    @property
+    def markdown(self) -> str:
+        """The text in a text box or a shape as Markdown, one line per paragraph. You can set it:
+        ``box.markdown = "The speed is $u$ [@knuth84].\\n- **First** point"``. A line that starts with ``-`` is a
+        bullet, one that starts with ``1.`` is numbered, and two spaces before it make it one level deeper."""
+        return markdown_of(self._texts())
+
+    @markdown.setter
+    def markdown(self, words: str) -> None:
+        self.change(paragraphs=paragraphs_of(words, self._texts()))
+
+    def _texts(self) -> list[dict[str, Any]]:
+        """The paragraphs of a text box or a shape, as in ``presentation.toml``."""
+        fields = self.fields
+        if fields["type"] not in ("text", "shape"):
+            raise TypeError(f"A {fields['type']} has no text.")
+        return fields.get("paragraphs", [])  # type: ignore[no-any-return]
+
+    @property
+    def fields(self) -> dict[str, Any]:
+        """Everything about the element, as a dict with the names used in ``presentation.toml``. Read only: use
+        :meth:`change`."""
+        return self._presentation._fields("Element", self.id)
+
+    def change(self, **fields: Any) -> None:
+        """Changes fields of the element, with the names used in ``presentation.toml``: ``box.change(rotation=10,
+        locked=True)``. ``None`` gives a field its usual value again."""
+        self._presentation._change("Element", self.id, fields)
+
+    @property
+    def fill(self) -> str | None:
+        """The color inside a text box or a shape, or ``None``. You can set it to ``"#d03030"`` or a theme color:
+        ``"accent"``, or ``"accent+40"`` for a lighter one."""
+        found = self.fields.get("fill")
+        return None if found is None else str(found)
+
+    @fill.setter
+    def fill(self, color: str | tuple[int, int, int] | None) -> None:
+        self.change(fill=None if color is None else _builds.written(color))
+
+    def outline(self, color: str | tuple[int, int, int] | None, width: float = 1.0, dash: str | None = None) -> None:
+        """Draws a line around a text box or a shape, ``width`` points wide. ``dash`` is ``"dashed"`` or
+        ``"dotted"``. ``None`` as the color removes the line."""
+        if color is None:
+            self.change(stroke=None)
+            return
+        line: dict[str, Any] = {"color": _builds.written(color), "width": float(width)}
+        self.change(stroke=line if dash is None else {**line, "dash": dash})
+
+    def replace_picture(self, picture: Any, name: str | None = None) -> None:
+        """Shows another picture in the same place: a file, a matplotlib figure, or bytes with a ``name``. The
+        builds, the caption and the credit's place stay. If the new picture has other proportions, it's fitted
+        inside the old box."""
+        if self.kind != "picture":
+            raise TypeError(f"A {self.kind} has no picture.")
+        self.change(source=self._presentation._picture_file(picture, name), crop=None)
 
     @property
     def alt(self) -> str:
@@ -385,6 +442,17 @@ class Slide:
         self._act({"type": "ChangeSlides", "value": {"type": "Visibility", "value": _VISIBILITY[where]}})
 
     @property
+    def fields(self) -> dict[str, Any]:
+        """Everything about the slide except its elements, as a dict with the names used in ``presentation.toml``.
+        Read only: use :meth:`change`."""
+        return self._presentation._fields("Slide", self.id)
+
+    def change(self, **fields: Any) -> None:
+        """Changes fields of the slide, with the names used in ``presentation.toml``:
+        ``slide.change(background="accent")``. ``None`` gives a field its usual value again."""
+        self._presentation._change("Slide", self.id, fields)
+
+    @property
     def notes(self) -> str:
         """The speaker notes, as plain text. You can set them."""
         return plain(self._data()["notes"])
@@ -411,30 +479,33 @@ class Slide:
 
     # --- editing ---------------------------------------------------------------------
 
-    def add_text(self, words: str, x: float = 72, y: float = 72, width: float = 400, height: float = 60) -> Element:
-        """Adds a text box. Each line in ``words`` becomes a paragraph."""
-        made = self._insert({"type": "Text"}, Rect(x, y, width, height))
-        made.text = words
+    def add_text(
+        self, words: str, x: float = 72, y: float = 72, width: float = 400, height: float = 60, *, markdown: bool = False
+    ) -> Element:
+        """Adds a text box. Each line in ``words`` becomes a paragraph. With ``markdown=True``, ``words`` can hold
+        formulas, citations, bold and bullets (see :attr:`Element.markdown`)."""
+        with self._presentation.step("Text"):
+            made = self._insert({"type": "Text"}, Rect(x, y, width, height))
+            if markdown:
+                made.markdown = words
+            else:
+                made.text = words
         return made
 
     def add_picture(
         self,
-        picture: str | os.PathLike[str] | bytes,
+        picture: Any,
         name: str | None = None,
         x: float | None = None,
         y: float | None = None,
         width: float | None = None,
         height: float | None = None,
     ) -> Element:
-        """Adds a picture: a file, or bytes with a ``name`` that has the right ending (``"decay.svg"``). decker
-        copies a file into the presentation's folder unless it's already there, and replaces a picture that has
-        the same name as your bytes. If you don't give a position, decker chooses one."""
-        if isinstance(picture, (bytes, bytearray)):
-            if not name or "." not in name:
-                raise ValueError("Give the picture a file name with an extension, such as 'decay.svg'.")
-            source = self._presentation._put_picture(bytes(picture), name)
-        else:
-            source = self._presentation._take_picture(Path(picture))
+        """Adds a picture: a file, a matplotlib figure, or bytes with a ``name`` that has the right ending
+        (``"decay.svg"``). decker copies a file into the presentation's folder unless it's already there, and
+        replaces a picture that has the same name as your bytes or your figure. If you don't give a position,
+        decker chooses one."""
+        source = self._presentation._picture_file(picture, name)
         where = None
         if None not in (x, y, width, height):
             where = Rect(float(x or 0), float(y or 0), float(width or 0), float(height or 0))
@@ -448,11 +519,27 @@ class Slide:
         """The same as :meth:`add_formula`."""
         return self.add_formula(source, x, y, width, height)
 
-    def add_shape(self, kind: str, x: float | None = None, y: float | None = None, width: float | None = None, height: float | None = None) -> Element:
+    def add_shape(
+        self,
+        kind: str,
+        x: float | None = None,
+        y: float | None = None,
+        width: float | None = None,
+        height: float | None = None,
+        *,
+        text: str = "",
+        fill: str | tuple[int, int, int] | None = None,
+    ) -> Element:
         """Adds a shape: ``"rectangle"``, ``"ellipse"``, ``"line"``, ``"arrow"``, ``"triangle"``, ``"diamond"``,
         ``"pentagon"``, ``"hexagon"``, ``"star"``, ``"callout"`` or ``"block arrow"``. If you don't give a position,
-        decker chooses one."""
-        return self._insert(_builds.shape_kind(kind), _place(x, y, width, height))
+        decker chooses one. ``text`` is Markdown written inside it, and ``fill`` its color."""
+        with self._presentation.step("Shape"):
+            made = self._insert(_builds.shape_kind(kind), _place(x, y, width, height))
+            if text:
+                made.markdown = text
+            if fill is not None:
+                made.fill = fill
+        return made
 
     def add_image(self, picture: str | os.PathLike[str] | bytes, name: str | None = None, **place: float) -> Element:
         """The same as :meth:`add_picture`."""
@@ -537,3 +624,26 @@ def _place(x: float | None, y: float | None, width: float | None, height: float 
 def picture_bytes(data: bytes) -> str:
     """Bytes as base64, the form in which the program takes pictures."""
     return base64.b64encode(data).decode("ascii")
+
+
+class SlideMatch:
+    """A piece of text found by :meth:`decker.Presentation.find`.
+
+    Use it right away: once the presentation changes, the words may have moved.
+    """
+
+    def __init__(self, presentation: Presentation, span: dict[str, Any]) -> None:
+        self._presentation = presentation
+        self._span = span
+        self.slide = Slide(presentation, span["slide"])
+        """The slide it is on."""
+        site = span["site"]
+        self.element = Element(presentation, span["slide"], site["value"]["element"]) if site["type"] == "Element" else None
+        """The element it is in, or ``None`` in the speaker notes."""
+
+    def replace(self, words: str) -> None:
+        """Replaces the text it found."""
+        self._presentation._run_whole({"type": "ReplaceFound", "value": {"span": self._span, "with": words}})
+
+    def __repr__(self) -> str:
+        return f"<SlideMatch on {self.slide!r}>"
