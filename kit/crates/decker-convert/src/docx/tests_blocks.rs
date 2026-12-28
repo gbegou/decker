@@ -62,6 +62,17 @@ fn headings_are_numbered_by_word_and_appendices_lettered() {
 }
 
 #[test]
+fn first_lines_and_captions_follow_the_layout() {
+    let layout = "+++\nlanguage = \"en\"\n[layout.text]\nindent = \"20pt\"\n[layout.captions]\nname_style = \"small-caps\"\n+++\n\n";
+    let document =
+        body(&format!("{layout}# Tides\n\nFirst.\n\nSecond.\n\n| a |\n|---|\n| b |\n\n: Depths. {{#tbl:one}}\n"));
+    let flat = "<w:p><w:pPr><w:ind w:firstLine=\"0\"/></w:pPr>";
+    assert!(document.contains(&format!("{flat}<w:r><w:t xml:space=\"preserve\">First.")), "{document}");
+    assert!(!document.contains(&format!("{flat}<w:r><w:t xml:space=\"preserve\">Second.")), "{document}");
+    assert!(document.contains("<w:smallCaps/></w:rPr><w:t xml:space=\"preserve\">Table "), "{document}");
+}
+
+#[test]
 fn lists_are_nested_and_numbered_from_their_start() {
     let document = body("1. One\n    - inner\n2. Two\n\nText.\n\n4. Four\n5. Five\n");
     assert!(document.contains("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"3\"/></w:numPr>"), "{document}");

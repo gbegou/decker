@@ -152,6 +152,19 @@ impl Default for Page {
     }
 }
 
+/// Whether the first paragraph after a heading has the indent of the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum IndentFirst {
+    /// As books in the language of the document do: yes in French and in Spanish, no elsewhere.
+    #[default]
+    Auto,
+    /// Yes, whatever the language.
+    Always,
+    /// No, whatever the language.
+    Never,
+}
+
 /// The font and the paragraphs of the running text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
@@ -161,6 +174,8 @@ pub struct TextOptions {
     /// The fonts tried, in order, for the characters the font lacks, or when it is not
     /// installed.
     pub fallback: Vec<String>,
+    /// The font of formulas; empty for the one that goes with the font of the text.
+    pub math_font: String,
     /// The size of the text.
     pub size: Length,
     /// The space between two lines, as a multiple of the size of the text.
@@ -172,6 +187,8 @@ pub struct TextOptions {
     /// How far the first line of a paragraph is pushed in; zero for paragraphs set apart
     /// by a space instead.
     pub indent: Length,
+    /// Whether the first paragraph after a heading is pushed in too.
+    pub indent_first: IndentFirst,
     /// The space between two paragraphs, as a multiple of the size of the text. `None`,
     /// written `"auto"`, is the usual one: 1.2 when paragraphs are not indented, the
     /// space between lines when they are.
@@ -190,11 +207,13 @@ impl Default for TextOptions {
         TextOptions {
             font: String::new(),
             fallback: Vec::new(),
+            math_font: String::new(),
             size: Length(11.0),
             leading: 0.65,
             justify: true,
             hyphenate: true,
             indent: Length(0.0),
+            indent_first: IndentFirst::Auto,
             paragraph_spacing: None,
             line_numbers: false,
         }
@@ -268,7 +287,7 @@ pub struct Numbering {
 }
 
 /// How lists look.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Lists {
     /// How numbered lists are numbered, as a pattern of the numerals of each level: `1.`
@@ -284,7 +303,7 @@ impl Default for Lists {
 }
 
 /// Captions of figures and tables.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Captions {
     /// The caption of a table is above it. (That of a figure is always below.)
@@ -294,12 +313,35 @@ pub struct Captions {
     pub figure_name: String,
     /// What they call a table; empty for the word of the language.
     pub table_name: String,
+    /// How the name and the number at the start of a caption are printed.
+    pub name_style: NameStyle,
+    /// The size of the captions of pictures side by side, `(a)`, as a share of the size of the text.
+    pub panel_size: f64,
+}
+
+/// How `Figure 2.1` is printed at the start of a caption.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum NameStyle {
+    /// As the rest of the caption.
+    #[default]
+    Plain,
+    /// In bold.
+    Bold,
+    /// In small capitals, as LaTeX prints it in French. Only some fonts have them.
+    SmallCaps,
 }
 
 impl Default for Captions {
     /// Captions above tables, the words of the language.
     fn default() -> Captions {
-        Captions { table_above: true, figure_name: String::new(), table_name: String::new() }
+        Captions {
+            table_above: true,
+            figure_name: String::new(),
+            table_name: String::new(),
+            name_style: NameStyle::Plain,
+            panel_size: 1.0,
+        }
     }
 }
 

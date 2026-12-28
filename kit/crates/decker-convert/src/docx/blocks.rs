@@ -63,6 +63,9 @@ struct Flow {
     pages: PageNumbers,
     /// What was written last ends with a table.
     after_table: bool,
+    /// The first line of a paragraph written now is pushed in, as on the pages: after another, and after a
+    /// heading where the layout says so.
+    indented: bool,
 }
 
 impl Writer<'_> {
@@ -80,6 +83,7 @@ impl Writer<'_> {
             opens: true,
             pages: if main_matter.is_some() { PageNumbers::Front } else { PageNumbers::GoOn },
             after_table: false,
+            indented: false,
         };
         let mut out = self.title_block();
         if !out.is_empty() && normal.columns > 1 {
@@ -259,7 +263,10 @@ impl Writer<'_> {
         }
         let out = match &block.kind {
             BlockKind::Paragraph(paragraph) => {
-                let properties = continued(&flow.container, &self.layout);
+                let mut properties = continued(&flow.container, &self.layout);
+                if properties.is_empty() && self.layout.text.indent > 0.0 && !flow.indented {
+                    properties = String::from("<w:ind w:firstLine=\"0\"/>");
+                }
                 let content = self.text(&paragraph.text);
                 self.paragraph(&properties, &content)
             }
@@ -284,6 +291,11 @@ impl Writer<'_> {
                 self.warn("docx.raw", String::from("A block of raw Typst or LaTeX has no Word form: it was left out."));
                 String::new()
             }
+        };
+        flow.indented = match &block.kind {
+            BlockKind::Paragraph(_) => matches!(flow.container, Container::Nothing),
+            BlockKind::Heading(_) => self.layout.text.indent_first,
+            _ => false,
         };
         self.block_revision = None;
         self.block_language = None;

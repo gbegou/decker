@@ -255,10 +255,12 @@ impl Pattern {
         Pattern { levels: vec![(before, numeral)], suffix }
     }
 
-    /// How the appendices are numbered, whatever the sections are: A, A.1, A.1.1.
+    /// How the appendices are numbered, whatever the sections are: A, A.1, A.1.1. They end with a dot when
+    /// the numbers of the sections, `sections`, do.
     #[must_use]
-    pub fn of_appendices() -> Pattern {
-        Pattern::parse("A.1")
+    pub fn of_appendices(sections: Option<&Pattern>) -> Pattern {
+        let dot = sections.is_some_and(|sections| sections.levels.len() > 1 && sections.suffix == ".");
+        Pattern::parse(if dot { "A.1." } else { "A.1" })
     }
 
     /// Writes the number of one item at a depth, from 0, by itself: what labels an item

@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use decker_doc::{Metadata, Part};
-use decker_layout::{HeadPiece, Pattern, ResolvedHeads, Words, HEADING_LEVELS};
+use decker_layout::{HeadPiece, NameStyle, Pattern, ResolvedHeads, ResolvedLayout, Words, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Content, Value};
@@ -97,6 +97,7 @@ fn layout(writer: &Writer) -> Value {
     let page = page_value(page);
     let text = Value::dict([
         ("fonts", strings(&text.fonts)),
+        ("math-fonts", strings(&text.math_fonts)),
         ("size", Value::Pt(text.size)),
         ("leading", text.leading.into()),
         ("justify", text.justify.into()),
@@ -124,6 +125,8 @@ fn layout(writer: &Writer) -> Value {
         ("table-above", layout.captions.table_above.into()),
         ("figure", Value::string(&layout.captions.figure)),
         ("table", Value::string(&layout.captions.table)),
+        ("name-style", name_style(layout.captions.name_style)),
+        ("panel-size", layout.captions.panel_size.into()),
     ]);
     let notes = Value::dict([
         ("endnotes", layout.notes.endnotes.into()),
@@ -355,6 +358,24 @@ fn meta(writer: &mut Writer) -> Value {
         lines.extend(changed_list(&words(before), &words(meta)).map(|shown| ("shown-keywords", shown)));
     }
     Value::dict(lines)
+}
+
+/// How the names at the start of captions are printed, in the words of the template.
+fn name_style(style: NameStyle) -> Value {
+    match style {
+        NameStyle::Plain => Value::None,
+        NameStyle::Bold => Value::string("bold"),
+        NameStyle::SmallCaps => Value::string("small-caps"),
+    }
+}
+
+/// The rule that starts the appendices, or goes on with them: with their numbers when these are not `A.1`.
+pub(super) fn numbered_as_appendices(rule: &str, layout: &ResolvedLayout) -> Call {
+    let (call, pattern) = (Call::new(rule), layout.headings.appendices.to_string());
+    if pattern == "A.1" {
+        return call;
+    }
+    call.named("pattern", pattern)
 }
 
 /// A numbering pattern for the template: the pattern as text where Typst reads it the same, else taken apart

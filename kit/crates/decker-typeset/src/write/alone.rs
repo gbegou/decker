@@ -44,18 +44,25 @@ pub(crate) type AllPrinted = HashMap<String, Vec<Printed>>;
 /// What stands next to the blocks: a word of the same kind as what is there, since the space
 /// between two things depends on what both are.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Neighbour(String);
+pub(crate) struct Neighbour {
+    /// The word, as Typst.
+    markup: String,
+    /// Whether it stands for a heading: the paragraph after it may be pushed in.
+    is_heading: bool,
+}
 
 impl Neighbour {
     /// What stands for a block; nothing for `None`, the start of the document.
     pub(crate) fn of(block: Option<&Block>, layout: &ResolvedLayout) -> Neighbour {
-        let Some(block) = block else { return Neighbour(String::new()) };
+        let Some(block) = block else { return Neighbour { markup: String::new(), is_heading: false } };
+        let is_heading = matches!(block.kind, BlockKind::Heading(_));
         let markup = match &block.kind {
             BlockKind::Paragraph(_) => "x",
             // The title of a chapter starts a page.
             BlockKind::Heading(heading) if heading.level > 1 || !layout.headings.chapters => {
                 let level = heading.level.max(1);
-                return Neighbour(format!("#heading(level: {level}, numbering: none)[x]\n\n"));
+                let markup = format!("#heading(level: {level}, numbering: none)[x]\n\n");
+                return Neighbour { markup, is_heading };
             }
             BlockKind::Equation(_) => "#decker.equation(numbered: false, $ x $)",
             BlockKind::Figure(_) => "#figure(kind: image, supplement: none, numbering: none)[x]",
@@ -64,12 +71,12 @@ impl Neighbour {
             BlockKind::ListItem(_) => "#list[x]",
             _ => "#block[x]",
         };
-        Neighbour(format!("{markup}\n\n"))
+        Neighbour { markup: format!("{markup}\n\n"), is_heading }
     }
 
     /// What stands after the blocks when they are the last of the document.
     pub(crate) fn end() -> Neighbour {
-        Neighbour(String::from("#block[x]\n\n"))
+        Neighbour { markup: String::from("#block[x]\n\n"), is_heading: false }
     }
 }
 
@@ -251,12 +258,13 @@ pub(crate) fn write_alone(
     content.pieces.push(Piece::Markup(imports(options)));
     content.rule(setup::document_call(&mut writer));
     if counted.appendices {
-        content.rule(Call::new("decker.appendices"));
+        content.rule(setup::numbered_as_appendices("decker.appendices", &writer.layout));
     }
-    content.pieces.push(Piece::Markup(counted.markup() + &beside.0 .0));
+    content.pieces.push(Piece::Markup(counted.markup() + &beside.0.markup));
+    writer.after_heading = beside.0.is_heading;
     writer.write_blocks(document.blocks(), &mut content);
     // Where the word after lands tells how tall the blocks are.
-    content.pieces.push(Piece::Markup(beside.1 .0));
+    content.pieces.push(Piece::Markup(beside.1.markup));
     let rendered = content.render();
     let boxes = writer.alone.take().map(|alone| alone.boxes).unwrap_or_default();
     let written = Written {

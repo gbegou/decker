@@ -10,8 +10,8 @@
 
 use std::fmt::Write as _;
 
-use decker_doc::{FileMetadata, Theorem};
-use decker_layout::Journal;
+use decker_doc::{Block, BlockKind, FileMetadata, Theorem};
+use decker_layout::{Journal, NameStyle};
 
 use super::blocks::environment_name;
 use super::floats::number;
@@ -85,6 +85,10 @@ impl Writer<'_> {
                 out.push_str(&usepackage(package, ""));
             }
         }
+        if own {
+            out.push_str(&self.looks_of_captions());
+            out.push_str(self.first_paragraphs());
+        }
         if self.cited {
             out.push_str(&if own { self.natbib() } else { journal_natbib(journal) });
         }
@@ -134,6 +138,37 @@ impl Writer<'_> {
         let sides: Vec<String> = sides.iter().map(|(name, value)| format!("{name}={}bp", number(*value))).collect();
         let _ = writeln!(out, "\\usepackage[{}]{{geometry}}", sides.join(", "));
         out
+    }
+
+    /// The captions of the layout, where LaTeX prints others. A journal's class has its own.
+    fn looks_of_captions(&self) -> String {
+        let captions = &self.layout.captions;
+        let mut lines = Vec::new();
+        match captions.name_style {
+            NameStyle::Plain => {}
+            NameStyle::Bold => lines.push("\\captionsetup{labelfont=bf}\n"),
+            NameStyle::SmallCaps => lines.push("\\captionsetup{labelfont=sc}\n"),
+        }
+        // LaTeX knows sizes by name: a caption clearly smaller than the text is `small`.
+        if captions.panel_size < 0.95 && self.document.blocks().iter().any(has_panels) {
+            lines.push("\\captionsetup[subfigure]{font=small}\n");
+        }
+        if lines.is_empty() {
+            return String::new();
+        }
+        format!("\\usepackage{{caption}}\n{}", lines.concat())
+    }
+
+    /// Whether the first paragraph after a heading is pushed in, where the layout and LaTeX do not agree:
+    /// LaTeX does it in French and in Spanish only, as decker unless it is told otherwise.
+    fn first_paragraphs(&self) -> &'static str {
+        let text = &self.layout.text;
+        let french = crate::languages::same("fr", &self.language);
+        match (text.indent > 0.0, text.indent_first, self.layout.words.indents_first) {
+            (true, true, false) => "\\usepackage{indentfirst}\n",
+            (true, false, true) if french => "\\frenchsetup{IndentFirst=false}\n",
+            _ => "",
+        }
     }
 
     /// The lines that load `natbib` and choose how the entries are listed, for a
@@ -209,6 +244,11 @@ impl Writer<'_> {
         }
         out
     }
+}
+
+/// Whether a block is a figure of several pictures, with a caption each.
+fn has_panels(block: &Block) -> bool {
+    matches!(&block.kind, BlockKind::Figure(figure) if figure.pictures.len() > 1)
 }
 
 /// Whether a citation style cites by number, by its name.

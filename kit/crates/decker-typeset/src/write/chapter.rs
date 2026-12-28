@@ -171,7 +171,7 @@ impl Writer<'_> {
         }
         if alone.counted.appendices {
             self.appendices = true;
-            content.rule(Call::new("decker.among-appendices"));
+            content.rule(super::setup::numbered_as_appendices("decker.among-appendices", &self.layout));
         }
         let mut markup = String::new();
         if self.options.template.is_some() {

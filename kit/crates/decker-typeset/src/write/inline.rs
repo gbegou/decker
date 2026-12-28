@@ -243,7 +243,7 @@ impl Writer<'_> {
             out.text(&if reference.form == ReferenceForm::Page {
                 number.to_string()
             } else {
-                reference_words(target, number, reference.form)
+                reference_words(target, number, reference.form, &self.layout.in_language(&self.language))
             });
             return;
         }

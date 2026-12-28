@@ -355,3 +355,14 @@ fn an_echo_in_a_section_of_another_language_has_the_words_of_that_language() {
         desk.exact(&now);
     }
 }
+
+#[test]
+fn an_echo_after_a_heading_is_pushed_in_as_the_paragraph_is() {
+    let desk = Desk::plain(
+        "+++\nlanguage = \"fr\"\n[layout.text]\nindent = \"20pt\"\n+++\n\n# Un\n\nMots.\n\nAutres mots.\n\nEncore.\n",
+    );
+    for at in [1, 2] {
+        let now = desk.with(|blocks| put(&mut blocks[at], 2, "s"));
+        desk.exact(&now);
+    }
+}

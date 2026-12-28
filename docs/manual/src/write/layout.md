@@ -45,6 +45,13 @@ I counts, and everything else is printed as it is. So `Exercise 1` gives "Exerci
 
 Useful ones:
 
+- **Indent after headings**: whether the first paragraph after a heading starts with a **First-line indent**, like the
+  others. **By language** does it in French and Spanish, where books do.
+- **Math font**: leave it empty and formulas are set in the font that goes with your text, when there's one: Garamond-Math
+  with EB Garamond, TeX Gyre Termes Math with Times. That font must be on your computer or in the `fonts` folder of the
+  document. If it isn't, or if your text font has no match, decker uses New Computer Modern Math.
+- **Caption name style** prints "Figure 2.1" in bold or in small capitals, and **Subcaption size** sets how large the
+  captions of pictures side by side are: 0.9 for a little smaller than the text.
 - **Line numbers**.
 - **Line spacing**, for a double-spaced manuscript.
 - **Watermark**: "Draft".

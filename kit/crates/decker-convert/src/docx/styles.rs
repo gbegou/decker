@@ -264,6 +264,8 @@ impl Writer<'_> {
         sheet.paragraph("Equation", "Equation", "Normal", &around(0.5 * size, 0.5 * size), "");
         sheet.paragraph("Figure", "Figure", "Caption", &format!("<w:keepNext/>{}", around(size, 0.4 * size)), "");
         sheet.paragraph("Caption", "caption", "Normal", &around(0.4 * size, size), "");
+        let panel = format!("<w:sz w:val=\"{}\"/>", half_points(self.layout.captions.panel_size * size));
+        sheet.paragraph("PanelCaption", "Panel Caption", "Caption", "", &panel);
         let small = format!("<w:sz w:val=\"{}\"/>", half_points(0.85 * size));
         let credit = format!("<w:keepNext/>{}", around(0.0, 0.4 * size));
         sheet.paragraph("PictureCredit", "Picture Credit", "Caption", &credit, &small);

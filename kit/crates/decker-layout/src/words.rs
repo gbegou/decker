@@ -56,6 +56,9 @@ pub struct Words {
     pub keywords: String,
     /// The word before the last of a list of names: *Ada, Ben **and** Chen*.
     pub and: String,
+    /// Whether books in the language push in the first paragraph after a heading as the others.
+    #[serde(default)]
+    pub indents_first: bool,
     /// The names of the twelve months, as they are written inside a date.
     pub months: Vec<String>,
     /// How a date is written: `{day} {month} {year}`.
@@ -191,6 +194,7 @@ fn empty() -> Words {
         summary: String::new(),
         keywords: String::new(),
         and: String::new(),
+        indents_first: false,
         months: Vec::new(),
         date: String::new(),
         first: String::new(),

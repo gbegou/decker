@@ -375,3 +375,19 @@ fn a_formula_in_a_heading_has_plain_words_for_the_bookmarks() {
     assert!(tex.contains("\\section{\\texorpdfstring{The bed $"), "{tex}");
     assert!(tex.contains("}{The bed bold(K)\\_0}}"), "{tex}");
 }
+
+#[test]
+fn captions_and_first_paragraphs_follow_the_layout() {
+    let header = |language: &str, first: &str| {
+        format!(
+            "+++\nlanguage = \"{language}\"\n[layout.text]\nindent = \"12pt\"\nindent_first = \"{first}\"\n\
+             [layout.captions]\nname_style = \"bold\"\npanel_size = 0.9\n+++\n\n"
+        )
+    };
+    let panels = "::: {.panels}\n![Left.](a.png)\n![Right.](b.png)\n:::\n";
+    let english = written(&(header("en", "always") + panels)).tex;
+    assert!(english.contains("\\captionsetup{labelfont=bf}\n\\captionsetup[subfigure]{font=small}\n"), "{english}");
+    assert!(english.contains("\\usepackage{indentfirst}\n"), "{english}");
+    assert!(written(&header("fr", "never")).tex.contains("\\frenchsetup{IndentFirst=false}\n"));
+    assert!(!written(&header("fr", "auto")).tex.contains("indentfirst"));
+}

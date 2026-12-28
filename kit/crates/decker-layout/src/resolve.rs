@@ -6,7 +6,8 @@
 //! found in the language. [`resolve`] does all of that, so that the Typst, LaTeX and Word
 //! outputs only print what they are given and always agree.
 
-use crate::model::{Heads, LatexClass, Layout, Numbering};
+use crate::math_fonts::math_fonts_beside;
+use crate::model::{Heads, IndentFirst, LatexClass, Layout, NameStyle, Numbering};
 use crate::numbering::{Numeral, Pattern};
 use crate::words::{words, Words};
 
@@ -97,6 +98,8 @@ pub struct ResolvedPage {
 pub struct ResolvedText {
     /// The fonts to try, in order; empty for the font decker comes with.
     pub fonts: Vec<String>,
+    /// The fonts to try for formulas, in order, before the one decker comes with.
+    pub math_fonts: Vec<String>,
     /// The size, in points.
     pub size: f64,
     /// The space between two lines, as a multiple of the size.
@@ -107,6 +110,8 @@ pub struct ResolvedText {
     pub hyphenate: bool,
     /// How far the first line of a paragraph is pushed in, in points.
     pub indent: f64,
+    /// So is that of the first paragraph after a heading.
+    pub indent_first: bool,
     /// The space between two paragraphs, as a multiple of the size.
     pub paragraph_spacing: f64,
     /// Lines are numbered in the margin.
@@ -128,6 +133,8 @@ pub struct ResolvedHeadings {
     pub below: f64,
     /// How headings are numbered; `None` when they are not.
     pub numbering: Option<Pattern>,
+    /// How those of the appendices are: `A.1`, with a dot at the end when the others have one.
+    pub appendices: Pattern,
     /// Each heading prints the number of its own level only (see [`Pattern::own`]); not in the
     /// appendices, where `1` alone would say nothing.
     pub own_number_only: bool,
@@ -136,7 +143,7 @@ pub struct ResolvedHeadings {
 }
 
 /// Captions and the names in them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCaptions {
     /// The caption of a table is above it.
     pub table_above: bool,
@@ -144,6 +151,10 @@ pub struct ResolvedCaptions {
     pub figure: String,
     /// What a table is called.
     pub table: String,
+    /// How the name and the number are printed.
+    pub name_style: NameStyle,
+    /// The size of the captions of pictures side by side, as a share of that of the text.
+    pub panel_size: f64,
 }
 
 /// A piece of a running head.
@@ -334,7 +345,7 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
         if running.left_header.is_empty() { header.mirrored() } else { heads(&running.left_header, chapters) };
     ResolvedLayout {
         page: page(layout),
-        text: text(layout),
+        text: text(layout, words),
         headings: headings(layout),
         numbering: layout.numbering.clone(),
         list_numbering: Pattern::parse(&layout.lists.numbering),
@@ -342,6 +353,8 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
             table_above: layout.captions.table_above,
             figure: name(&layout.captions.figure_name, &words.figure),
             table: name(&layout.captions.table_name, &words.table),
+            name_style: layout.captions.name_style,
+            panel_size: layout.captions.panel_size,
         },
         table_grid: layout.tables.grid,
         figures_top: layout.figures.top,
@@ -409,18 +422,28 @@ fn page(layout: &Layout) -> ResolvedPage {
 }
 
 /// The running text.
-fn text(layout: &Layout) -> ResolvedText {
+fn text(layout: &Layout, words: &Words) -> ResolvedText {
     let text = &layout.text;
     // Paragraphs that are indented follow each other like lines; the others are set
     // apart.
     let usual = if text.indent.points() > 0.0 { text.leading } else { 1.2 };
     ResolvedText {
         fonts: fonts(&text.font, &text.fallback),
+        math_fonts: match text.math_font.trim() {
+            "" => math_fonts_beside(&text.font).iter().map(ToString::to_string).collect(),
+            chosen => vec![chosen.to_string()],
+        },
         size: text.size.points(),
         leading: text.leading,
         justify: text.justify,
         hyphenate: text.hyphenate,
         indent: text.indent.points(),
+        indent_first: text.indent.points() > 0.0
+            && match text.indent_first {
+                IndentFirst::Auto => words.indents_first,
+                IndentFirst::Always => true,
+                IndentFirst::Never => false,
+            },
         paragraph_spacing: text.paragraph_spacing.unwrap_or(usual),
         line_numbers: text.line_numbers,
     }
@@ -432,13 +455,16 @@ fn headings(layout: &Layout) -> ResolvedHeadings {
     let given = headings.sizes.map(|size| size.points());
     // Levels deeper than the sizes given have the last of them.
     let sizes = std::array::from_fn(|level| given[level.min(given.len() - 1)]);
+    let numbering = headings.numbered.then(|| Pattern::parse(&headings.numbering));
+    let main = numbering.as_ref().filter(|_| !headings.own_number_only);
     ResolvedHeadings {
+        appendices: Pattern::of_appendices(main),
         fonts: fonts(&headings.font, &layout.text.fallback),
         sizes,
         bold: headings.bold,
         above: headings.above.points(),
         below: headings.below.points(),
-        numbering: headings.numbered.then(|| Pattern::parse(&headings.numbering)),
+        numbering,
         own_number_only: headings.own_number_only,
         chapters: headings.chapters,
     }

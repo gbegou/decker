@@ -71,7 +71,7 @@ impl Writer<'_> {
         let counts = !self.is_uncounted(block);
         if counts && !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             self.appendices = true;
-            rules.rule(Call::new("decker.appendices"));
+            rules.rule(super::setup::numbered_as_appendices("decker.appendices", &self.layout));
         }
         // So does the first numbered section after front matter numbered i, ii, iii:
         // the pages count from 1 again.
@@ -138,7 +138,13 @@ impl Writer<'_> {
             writer.text_or_anchor(text, number)
         };
         match &block.kind {
-            BlockKind::Paragraph(paragraph) => out = body(self, &paragraph.text),
+            BlockKind::Paragraph(paragraph) => {
+                // Typst pushes in a paragraph that follows another only.
+                if self.after_heading && self.layout.text.indent_first {
+                    out.value(Call::new("decker.indent"));
+                }
+                out.append(body(self, &paragraph.text));
+            }
             BlockKind::Heading(heading) => {
                 let title = body(self, &heading.text);
                 let counts = heading.numbered && !self.is_uncounted(block);

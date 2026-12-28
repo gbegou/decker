@@ -39,6 +39,7 @@ mod journal;
 mod length;
 mod limits;
 mod locale;
+mod math_fonts;
 mod model;
 mod numbering;
 mod resolve;
@@ -54,9 +55,10 @@ pub use journal::{
 pub use length::{Length, LengthError};
 pub use limits::Refused;
 pub use locale::{starting_for, Starting};
+pub use math_fonts::math_fonts_beside;
 pub use model::{
-    Captions, Citations, Headings, Heads, LatexClass, Layout, Lists, Margins, Notes, Numbering, Output, Page, Running,
-    Tables, TextOptions, DEFAULT_BASE,
+    Captions, Citations, Headings, Heads, IndentFirst, LatexClass, Layout, Lists, Margins, NameStyle, Notes, Numbering,
+    Output, Page, Running, Tables, TextOptions, DEFAULT_BASE,
 };
 pub use numbering::{roman, Numeral, Pattern};
 pub use resolve::{

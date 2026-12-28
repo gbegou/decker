@@ -1,6 +1,7 @@
 # A thesis: chapters on a page of their own, the title on another, i, ii, iii before the first
 # chapter, a wider margin on the side of the binding.
 # Version 2: the chapter at the head of the left pages, the section at that of the right ones.
+# The captions of pictures side by side are a little smaller than the text.
 base = "Thesis"
 base_version = 2
 
@@ -20,6 +21,9 @@ sizes = ["22pt", "14pt", "12pt"]
 equations_by_section = true
 figures_by_section = true
 roman_front_matter = true
+
+[captions]
+panel_size = 0.9
 
 [symbols]
 links = true

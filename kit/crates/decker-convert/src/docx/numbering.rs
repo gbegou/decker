@@ -97,7 +97,7 @@ impl Writer<'_> {
         let (chapter, appendix) =
             if self.layout.headings.chapters { (words.chapter.as_str(), words.appendix.as_str()) } else { ("", "") };
         out.push_str(&headings(0, &pattern, Some("Heading"), own, chapter));
-        out.push_str(&headings(3, &Pattern::of_appendices(), None, false, appendix));
+        out.push_str(&headings(3, &self.layout.headings.appendices, None, false, appendix));
         let step = list_step(&self.layout);
         let indent = |level: usize| {
             format!(

@@ -11,6 +11,7 @@
 //! them, and it keeps the formula displayed (`m:oMathPara`) while the number is beside it.
 
 use decker_doc::{Block, Code, Counted, Equation, Figure, Picture};
+use decker_layout::NameStyle;
 use decker_text::Text;
 
 use super::markup::{plain_run, style, twips};
@@ -144,7 +145,7 @@ impl Writer<'_> {
                 let figure = self.paragraph(&style("Figure"), &drawing);
                 let credit = self.credit(picture);
                 let caption = self.paragraph(
-                    &format!("{}<w:jc w:val=\"center\"/>", style("Caption")),
+                    &format!("{}<w:jc w:val=\"center\"/>", style("PanelCaption")),
                     &format!("{letter}{space}{text}"),
                 );
                 out.push_str(&format!(
@@ -181,7 +182,12 @@ impl Writer<'_> {
         // The journals that number their tables I, II, III write TABLE I over them. The capitals
         // are a style of the word, so that a reference to the caption still says Table I.
         let capitals = number.kind == Counted::Table && self.layout.numbering.roman_tables;
-        let properties = if capitals { "<w:caps/>" } else { "" };
+        let style_of_name = match self.layout.captions.name_style {
+            NameStyle::Plain => "",
+            NameStyle::Bold => "<w:b/>",
+            NameStyle::SmallCaps => "<w:smallCaps/>",
+        };
+        let properties = if capitals { "<w:caps/>" } else { style_of_name };
         let name = format!("{}{counted}", plain_run(properties, &format!("{} ", number.word)));
         let name = self.labelled(block.attrs.label.as_ref(), name);
         let text = self.text(caption);

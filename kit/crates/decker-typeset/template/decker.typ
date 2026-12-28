@@ -107,6 +107,9 @@
 // The number of what has a label between parentheses, "(2.3)", as a sentence names an equation.
 #let in-parens(target) = [(#ref(target, supplement: none))]
 
+// What pushes in the first paragraph after a heading: Typst does it for those that follow another.
+#let indent() = context h(setup.get().layout.text.indent)
+
 // The page a label is on.
 #let page-of(target) = context {
   let found = query(target)
@@ -360,7 +363,11 @@
         let label-of = panel.at("label", default: none)
         // A panel that has a label is a figure of its own kind, so that `@fig:tank-a`
         // can refer to it.
-        let captioned = [#mark #panel.at("caption", default: [])]
+        let captioned = context {
+          let size = setup.get().layout.captions.at("panel-size", default: 1)
+          set text(size: size * 1em)
+          [#mark #panel.at("caption", default: [])]
+        }
         if label-of == none { captioned } else {
           // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
           let words = mark + " " + panel.at("words", default: "")
@@ -612,16 +619,17 @@
 
 // How the headings look among the appendices. A chapter typeset apart (`parts/cut.rs`) is given
 // this rule and `in-main-matter`: what the rules below count was counted already.
-#let among-appendices(body) = {
-  set heading(numbering: "A.1", supplement: context { let layout = setup.get().layout; word-here(layout, "appendix", layout.words.appendix) })
+// `pattern` ends with a dot when the numbers of the sections do.
+#let among-appendices(body, pattern: "A.1") = {
+  set heading(numbering: pattern, supplement: context { let layout = setup.get().layout; word-here(layout, "appendix", layout.words.appendix) })
   body
 }
 
 // The appendices start here: sections are lettered from A.
-#let appendices(body) = {
+#let appendices(body, pattern: "A.1") = {
   counter(heading).update(0)
   in-appendix.update(true)
-  among-appendices(body)
+  among-appendices(body, pattern: pattern)
 }
 
 // How the pages of the main matter are numbered.
@@ -941,7 +949,8 @@
     show regex("[()]"): none
     it
   }
-  show math.equation: set text(font: formulas)
+  // `at`: a file exported before this option has no such fonts.
+  show math.equation: set text(font: (..layout.text.at("math-fonts", default: ()), formulas))
   // A displayed formula keeps its distance from the text, as LaTeX's
   // `\abovedisplayskip` (one size of the text) does. Typst measures from the baseline
   // of the line above, LaTeX from the bottom of its letters: a fifth more above.
@@ -990,12 +999,16 @@
     theorem-shown(it)
   } else { it }
 
+  let name-style = layout.captions.at("name-style", default: none)
   // A caption of one line is centered; a longer one is a paragraph, not a pile of centered lines.
   set figure(gap: 0.8em)
   show figure.caption: it => block(sticky: it.position == top, std.layout(room => {
     // The journals that number their tables I, II, III write TABLE I over them.
     let shown = if numbers.roman-tables and it.kind == table and it.numbering != none {
       [#upper(it.supplement)~#context it.counter.display(it.numbering)#it.separator#it.body]
+    } else if name-style != none {
+      let name = [#it.supplement~#context it.counter.display(it.numbering)]
+      [#if name-style == "bold" { strong(name) } else { smallcaps(name) }#it.separator#it.body]
     } else { it }
     if measure(shown).width <= room.width { shown } else {
       block(width: 100%, align(start, { set par(justify: true, first-line-indent: 0pt); shown }))

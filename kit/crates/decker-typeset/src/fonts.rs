@@ -69,6 +69,9 @@ pub fn stand_in(family: &str) -> Option<&'static str> {
     })
 }
 
+/// The font of formulas that decker comes with, which the template names too.
+const MATH_FONT: &str = "New Computer Modern Math";
+
 /// The free fonts whose letters are as wide as those of a font that comes with Office or Windows: a text set in one
 /// ends its lines where it did.
 pub fn as_wide(family: &str) -> &'static [&'static str] {
@@ -170,7 +173,13 @@ pub fn missing_document_fonts(engine: &Engine, files: &Files, document: &decker_
     let layout = decker_layout::resolve(&document.layout, &document.meta.language);
     let mut wanted = layout.text.fonts;
     wanted.extend(layout.headings.fonts);
-    missing_fonts(engine, files, &wanted)
+    let mut missing = missing_fonts(engine, files, &wanted);
+    // Of the fonts of formulas, only one that someone chose: those that go with the text are a bonus.
+    let chosen = document.layout.text.math_font.trim();
+    if !chosen.is_empty() && !engine.has_family(chosen, files) {
+        missing.push(MissingFont { family: chosen.to_string(), fallback: MATH_FONT.to_string() });
+    }
+    missing
 }
 
 /// The fonts named in a presentation: by its themes and layouts, their placeholders, and the paragraphs

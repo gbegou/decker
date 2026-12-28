@@ -140,6 +140,13 @@ impl Layout {
         }
         checks.length(&mut headings.above, SPACE, own.above, "space above headings");
         checks.length(&mut headings.below, SPACE, own.below, "space below headings");
+        checks.number(
+            &mut self.captions.panel_size,
+            (0.5, 1.5),
+            usual.captions.panel_size,
+            "size of panel captions",
+            "",
+        );
         checks.refused
     }
 }

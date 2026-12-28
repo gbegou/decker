@@ -19,7 +19,7 @@ use super::calls::aligns;
 use super::{arguments, arguments_of, callee, formula_of, named, share, source_of, string, Importer};
 
 /// The functions of decker's template that make a part of a text.
-const INLINE: [&str; 14] = [
+const INLINE: [&str; 15] = [
     "decker.acronym",
     "decker.anchor",
     "decker.bare",
@@ -33,6 +33,7 @@ const INLINE: [&str; 14] = [
     "decker.inserted",
     "decker.missing",
     "decker.in-parens",
+    "decker.indent",
     "decker.page-of",
 ];
 
@@ -399,7 +400,7 @@ impl Importer<'_> {
         Some(match name {
             "decker.missing" => format!("@{}", word?),
             "decker.broken-math" => format!("${}$", word?),
-            "decker.anchor" | "decker.first-use" => String::new(),
+            "decker.anchor" | "decker.first-use" | "decker.indent" => String::new(),
             "decker.acronym" => {
                 let key = word?;
                 self.names.acronyms.insert(key.clone());

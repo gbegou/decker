@@ -277,7 +277,7 @@ fn heading_number(
             (counters.figures, counters.tables) = (0, 0);
         }
     }
-    let pattern = if counters.appendix { Pattern::of_appendices() } else { pattern.clone() };
+    let pattern = if counters.appendix { &layout.headings.appendices } else { pattern };
     let own = counters.sections[depth - 1];
     let listed = pattern.format(&counters.sections[..depth]);
     let alone = layout.headings.own_number_only && !counters.appendix;
