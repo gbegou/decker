@@ -204,9 +204,14 @@ test("an export from a chapter's window asks for the chapter or the whole, and p
   const box = chapter.locator("[data-pdf-dialog]");
   await box.locator(".body:not([inert])").waitFor();
   await box.locator("[data-field=part]").selectOption("chapter");
-  const [asked] = await Promise.all([chapter.waitForEvent("dialog"), box.getByRole("button", { name: "Export…" }).click()]);
-  assert.equal(basename(asked.defaultValue()), "tank.pdf");
-  await asked.dismiss();
+  let proposed;
+  chapter.once("dialog", (dialog) => {
+    proposed = basename(dialog.defaultValue());
+    void dialog.dismiss();
+  });
+  await box.getByRole("button", { name: "Export…" }).click();
+  await until(() => proposed, "the question for a name");
+  assert.equal(proposed, "tank.pdf");
   await chapter.close();
   await page.close();
 });
