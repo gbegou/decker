@@ -19,6 +19,16 @@ use typst::visualize::{Image, ImageKind, SvgImage};
 
 use crate::fonts::stand_in;
 
+/// A file as Typst is given it: an SVG with its stand-ins (see [`with_stand_ins`]), any other as it is.
+pub(crate) fn as_printed(path: &std::path::Path, file: Bytes) -> Bytes {
+    let is_svg = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
+    if is_svg {
+        with_stand_ins(file)
+    } else {
+        file
+    }
+}
+
 /// An SVG file with decker's nearest font at the end of each list of fonts: `font-family="Arial"` is
 /// `font-family="Arial, Fira Sans"`.
 // The answer is kept from one run to the next.

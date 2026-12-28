@@ -154,8 +154,7 @@ impl World for DeckerWorld<'_> {
             return crate::packages::read(package, &package_path(id.vpath())).map(Bytes::new);
         }
         let found = self.desk.files.read(path).ok_or_else(|| FileError::NotFound(path.into()))?;
-        let is_svg = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
-        Ok(if is_svg { crate::svg_letters::with_stand_ins(found) } else { found })
+        Ok(crate::svg_letters::as_printed(path, found))
     }
 
     fn font(&self, index: usize) -> Option<Font> {
