@@ -33,4 +33,8 @@ keywords: Array<string> | null,
 /**
  * The date the files say they were made at.
  */
-date: FileDate, };
+date: FileDate, 
+/**
+ * The fields decker does not know: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

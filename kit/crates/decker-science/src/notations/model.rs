@@ -100,6 +100,10 @@ impl Translated {
     }
 }
 
+/// The fields of a section that decker does not know, by name, each with its value as TOML writes it. They come from
+/// another program, or from a newer decker: they are kept, and told in the Problems panel.
+pub type Unread = std::collections::BTreeMap<String, String>;
+
 /// A template applied to symbols, so that all vectors, say, change look in one place.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Style {
@@ -110,6 +114,8 @@ pub struct Style {
     pub template: Rendered,
     /// What the style is for, for the person who edits the file.
     pub description: Translated,
+    /// The fields decker does not know: see [`Unread`].
+    pub unread: Unread,
 }
 
 /// A section of the lists (the nomenclature, the list of acronyms).
@@ -120,6 +126,8 @@ pub struct Group {
     pub key: String,
     /// The heading printed above the group's entries.
     pub title: Translated,
+    /// The fields decker does not know: see [`Unread`].
+    pub unread: Unread,
 }
 
 /// A notation: a symbol with a name, used in formulas by that name.
@@ -147,6 +155,8 @@ pub struct Notation {
     /// Its units, as printed in the nomenclature; empty for none. Per language like the
     /// symbol, since decimal and unit conventions differ between languages.
     pub units: Translated,
+    /// The fields decker does not know: see [`Unread`].
+    pub unread: Unread,
 }
 
 /// An acronym (long form at its first use, short afterwards) or an abbreviation (always
@@ -169,6 +179,8 @@ pub struct Acronym {
     pub description: Translated,
     /// Whether this is an abbreviation, which never prints its long form in the text.
     pub abbreviation: bool,
+    /// The fields decker does not know: see [`Unread`].
+    pub unread: Unread,
 }
 
 /// What a notation file holds.
@@ -187,13 +199,22 @@ pub struct NotationSet {
     pub notations: Vec<Notation>,
     /// The acronyms and the abbreviations, in the order of the file.
     pub acronyms: Vec<Acronym>,
+    /// The fields decker does not know: see [`Unread`].
+    pub unread: Unread,
 }
 
 // `Default` is written by hand here, not derived, because the empty set is not "nothing
 // everywhere": it has one language, English.
 impl Default for NotationSet {
     fn default() -> Self {
-        Self { languages: vec!["en".into()], styles: vec![], groups: vec![], notations: vec![], acronyms: vec![] }
+        Self {
+            languages: vec!["en".into()],
+            styles: vec![],
+            groups: vec![],
+            notations: vec![],
+            acronyms: vec![],
+            unread: Unread::new(),
+        }
     }
 }
 
@@ -208,6 +229,24 @@ impl NotationSet {
     /// The names of the acronyms and abbreviations.
     pub fn acronym_names(&self) -> Vec<String> {
         self.acronyms.iter().map(|acronym| acronym.name.clone()).collect()
+    }
+
+    /// The fields decker does not know, each with the names of what has it: none for one of the file itself.
+    pub fn unread(&self) -> std::collections::BTreeMap<&str, Vec<&str>> {
+        let of_styles = self.styles.iter().map(|one| (one.name.as_str(), &one.unread));
+        let of_groups = self.groups.iter().map(|one| (one.key.as_str(), &one.unread));
+        let of_notations = self.notations.iter().map(|one| (one.name.as_str(), &one.unread));
+        let of_acronyms = self.acronyms.iter().map(|one| (one.name.as_str(), &one.unread));
+        let mut fields: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
+        for (name, unread) in of_styles.chain(of_groups).chain(of_notations).chain(of_acronyms) {
+            for field in unread.keys() {
+                fields.entry(field).or_default().push(name);
+            }
+        }
+        for field in self.unread.keys() {
+            fields.entry(field).or_default();
+        }
+        fields
     }
 
     /// The tags of the entries, each once, sorted.
@@ -236,6 +275,24 @@ pub enum Entry {
 }
 
 impl Entry {
+    /// The fields decker does not know.
+    pub fn unread(&self) -> &Unread {
+        match self {
+            Entry::Style(style) => &style.unread,
+            Entry::Notation(notation) => &notation.unread,
+            Entry::Acronym(acronym) => &acronym.unread,
+        }
+    }
+
+    /// The same, to change them.
+    pub(super) fn unread_mut(&mut self) -> &mut Unread {
+        match self {
+            Entry::Style(style) => &mut style.unread,
+            Entry::Notation(notation) => &mut notation.unread,
+            Entry::Acronym(acronym) => &mut acronym.unread,
+        }
+    }
+
     /// The name of the entry.
     pub fn name(&self) -> &str {
         // `match` looks at which variant the value is; each arm binds the data inside.

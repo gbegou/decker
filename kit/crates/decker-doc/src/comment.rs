@@ -5,6 +5,7 @@
 //! [`decker_text::Text::with_comment`]), so the passage follows its words through every
 //! edit with nothing to keep in step here.
 
+use decker_layout::unread::Unread;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -58,4 +59,8 @@ pub struct Message {
     /// When, as an ISO 8601 date and time in UTC (`2026-12-07T14:30:00Z`); empty when not
     /// known.
     pub date: String,
+    /// The fields decker does not know: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }

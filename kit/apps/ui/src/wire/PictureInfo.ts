@@ -18,4 +18,8 @@ caption: Text,
 /**
  * Whose it is.
  */
-credit: Credit, };
+credit: Credit, 
+/**
+ * The fields decker does not know: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

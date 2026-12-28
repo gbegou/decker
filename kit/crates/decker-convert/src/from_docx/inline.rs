@@ -161,7 +161,8 @@ impl Importer<'_> {
     /// Puts an element where it goes: in the result of the field being read, or in the
     /// line; with the tracked change and the comments being read.
     pub(super) fn emit(&mut self, line: &mut Line, kind: InlineKind) {
-        let inline = Inline { kind, revision: self.revision.clone(), comments: self.open_comments.clone() };
+        let inline =
+            Inline { kind, revision: self.revision.clone(), comments: self.open_comments.clone(), unread: None };
         match self.fields.last_mut() {
             Some(field) if field.showing => field.shown.push(inline),
             // The instruction of a field is not text.
@@ -295,6 +296,7 @@ impl Importer<'_> {
             named: own,
             link: self.link.clone(),
             language: self.run_language(properties).filter(|_| !code),
+            unread: None,
         }
     }
 

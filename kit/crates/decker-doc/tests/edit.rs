@@ -145,7 +145,12 @@ fn document_with_changes() -> (Document, Vec<BlockId>) {
 #[test]
 fn changes_inside_a_note_are_decided_with_the_text_around() {
     let note = Text::plain("old").inserted_by("Ben", "");
-    let mark = decker_text::Inline { kind: InlineKind::Note(Note { content: note }), revision: None, comments: vec![] };
+    let mark = decker_text::Inline {
+        kind: InlineKind::Note(Note { content: note }),
+        revision: None,
+        comments: vec![],
+        unread: None,
+    };
     let mut text = Text::plain("See");
     text.append(Text::from_inlines(vec![mark]));
     let (mut document, ids) = make(vec![(false, BlockKind::Paragraph(Paragraph { text }))]);
@@ -564,4 +569,49 @@ fn the_language_of_a_block_and_of_some_words_is_set_cleared_and_undone() {
     Editor::new(&mut document, ana()).restyle(&span, &StyleChange::Language(None)).unwrap();
     assert_eq!(document.text(block, &Part::Body).unwrap().style_at(1).language, None);
     let _ = change;
+}
+
+#[test]
+fn a_block_given_anew_is_tracked_word_by_word_and_a_formula_whole() {
+    let text = "+++\ntrack_changes = true\n+++\n\nThe **deep** water.\n\n| a | b |\n|---|---|\n| 12 m | c |\n\n: Two tests.\n\n$$ x = 1 $$ {#eq:x}\n";
+    let mut document = decker_doc::format::read(text, &std::collections::BTreeSet::new()).expect("a document");
+    let ids: Vec<BlockId> = document.blocks().iter().map(|block| block.id).collect();
+    let stamp = || Stamp { author: "Ana".into(), date: String::new() };
+    let mut change = |id: BlockId, to: &dyn Fn(&mut BlockKind)| {
+        let mut kind = document.block(id).expect("there").kind.clone();
+        to(&mut kind);
+        Editor::new(&mut document, stamp()).change_block(id, kind).expect("changed")
+    };
+    let words = |words: &'static str, part: Part| {
+        move |kind: &mut BlockKind| *kind.text_mut(&part).expect("a text") = Text::plain(words)
+    };
+    change(ids[0], &words("The deep cold water.", Part::Body));
+    change(ids[1], &words("13 m", Part::Cell { row: 1, column: 0 }));
+    change(ids[1], &words("Three tests.", Part::Caption));
+    // Twice: the second time, the equation is what Ana just put in.
+    for source in ["x = 2", "x = 3"] {
+        change(ids[2], &|kind| {
+            let BlockKind::Equation(equation) = kind else { panic!("an equation") };
+            equation.source = source.into();
+        });
+    }
+    let written = decker_doc::format::write(&document).expect("written").replace(" author=\"Ana\"", "");
+    for wanted in [
+        "The **deep** [cold ]{.insertion}water.",
+        "[12]{.deletion}[13]{.insertion} m",
+        "[Two]{.deletion}[Three]{.insertion} tests.",
+        "$$ x = 1 $$ {#eq:x .deletion}\n\n$$ x = 3 $$ {#eq:x .insertion}",
+    ] {
+        assert!(written.contains(wanted), "{wanted}\n{written}");
+    }
+    assert_eq!(document.blocks().len(), 4);
+    Editor::new(&mut document, stamp())
+        .run(decker_doc::edit::Command::Decide { scope: Scope::All, decision: Decision::Reject })
+        .expect("rejected");
+    assert_eq!(
+        decker_doc::format::write(&document).ok(),
+        decker_doc::format::read(text, &std::collections::BTreeSet::new())
+            .ok()
+            .and_then(|before| decker_doc::format::write(&before).ok())
+    );
 }

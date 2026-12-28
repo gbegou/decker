@@ -20,6 +20,7 @@ use toml::{Table, Value};
 use crate::bases::base;
 use crate::limits::Refused;
 use crate::model::Layout;
+use crate::unread;
 
 /// Why a layout could not be read or written.
 #[derive(Debug, thiserror::Error)]
@@ -33,7 +34,7 @@ pub enum LayoutError {
         /// The version asked for.
         version: u32,
     },
-    /// An option is misspelled or has a value that cannot be read.
+    /// An option has a value that cannot be read.
     #[error("the layout cannot be read: {0}")]
     Invalid(#[from] toml::de::Error),
     /// The layout could not be put in TOML.
@@ -60,13 +61,15 @@ impl Layout {
     /// # Ok::<(), decker_layout::LayoutError>(())
     /// ```
     pub fn to_table(&self) -> Result<Table, LayoutError> {
-        let own = Table::try_from(self)?;
+        let mut own = Table::try_from(self)?;
+        own.remove("unread");
         let of_base = Table::try_from(self.known_base()?)?;
         let mut saved = Table::new();
         // The base is always said, even though it never differs from itself.
         saved.insert("base".into(), Value::String(self.base.clone()));
         saved.insert("base_version".into(), Value::Integer(i64::from(self.base_version)));
         saved.extend(difference(&of_base, &own));
+        overlay(&mut saved, &unread::table(&self.unread));
         Ok(saved)
     }
 
@@ -76,7 +79,7 @@ impl Layout {
     /// # Errors
     ///
     /// [`LayoutError::UnknownBase`] if decker does not have the base;
-    /// [`LayoutError::Invalid`] if an option is misspelled or cannot be read.
+    /// [`LayoutError::Invalid`] if an option has a value that cannot be read.
     pub fn from_table(saved: &Table) -> Result<Layout, LayoutError> {
         Layout::from_table_checked(saved).map(|(layout, _)| layout)
     }
@@ -87,13 +90,16 @@ impl Layout {
     /// # Errors
     ///
     /// The same as [`Layout::from_table`].
+    ///
+    /// An option decker does not know is kept in [`Layout::unread`], and told in the Problems panel.
     pub fn from_table_checked(saved: &Table) -> Result<(Layout, Vec<Refused>), LayoutError> {
         // Read alone, the table gives the name of the base (and the default options).
-        let named: Layout = saved.clone().try_into()?;
+        let (named, _) = unread::read::<Layout>(saved.clone())?;
         let base = named.known_base()?;
         let mut whole = Table::try_from(base)?;
         overlay(&mut whole, saved);
-        let mut layout: Layout = whole.try_into()?;
+        let (mut layout, unread) = unread::read::<Layout>(whole)?;
+        layout.unread = unread;
         let refused = layout.keep_within_limits(base);
         Ok((layout, refused))
     }
@@ -124,7 +130,7 @@ fn difference(old: &Table, new: &Table) -> Table {
 }
 
 /// Puts the entries of `over` in `under`, going inside the tables both have.
-fn overlay(under: &mut Table, over: &Table) {
+pub(crate) fn overlay(under: &mut Table, over: &Table) {
     for (key, value) in over {
         match (under.get_mut(key), value) {
             (Some(Value::Table(under_inner)), Value::Table(over_inner)) => overlay(under_inner, over_inner),
@@ -178,12 +184,19 @@ paragraph_spacing = 0.8
     }
 
     #[test]
-    fn a_layout_with_an_unknown_base_or_option_is_refused() {
+    fn a_layout_with_an_unknown_base_is_refused_and_an_unknown_option_is_kept() {
         let table = |text: &str| text.parse::<Table>().unwrap();
         let unknown = Layout::from_table(&table("base = \"Nature\"")).unwrap_err();
         assert_eq!(unknown.to_string(), "there is no base layout named `Nature` in version 1");
-        let misspelt = Layout::from_table(&table("[page]\ncolums = 2")).unwrap_err();
-        assert!(misspelt.to_string().contains("colums"), "{misspelt}");
+        // A newer decker, or a slip: it changes nothing, and it is written again where it was.
+        let newer = "base = \"JFM\"\nbase_version = 1\ngutter = true\n[page]\ncolums = 2\n[print]\n\"a b\" = [1]";
+        let layout = Layout::from_table(&table(newer)).unwrap();
+        let named: Vec<(&str, &str)> = layout.unread.iter().map(|(name, value)| (&name[..], &value[..])).collect();
+        assert_eq!(named, [("gutter", "true"), ("page.colums", "2"), ("print", "{ \"a b\" = [1] }")]);
+        assert_eq!(layout.to_table().unwrap(), table(newer));
+        assert_eq!(Layout { unread: Default::default(), ..layout }, *crate::bases::newest_base("JFM").unwrap());
+        let wrong = Layout::from_table(&table("[page]\ncolumns = \"two\"")).unwrap_err().to_string();
+        assert!(wrong.contains("page.columns"), "{wrong}");
         assert_eq!(Layout::from_table(&Table::new()).unwrap(), Layout::default());
     }
 }

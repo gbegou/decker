@@ -137,3 +137,50 @@ export async function lateMessages(page, pattern, by = 500) {
     });
   }, { late: pattern, by });
 }
+
+/**
+ * Lets what the page asks of the session be kept back, then sent all at once ([`atOnce`]): the keys of someone who
+ * types faster than the pages are made. Called before the page loads.
+ */
+export async function keepsBack(page) {
+  await page.addInitScript(() => {
+    const send = WebSocket.prototype.send;
+    window.keptBack = null;
+    WebSocket.prototype.send = function (message) {
+      if (window.keptBack) window.keptBack.push(() => send.call(this, message));
+      else send.call(this, message);
+    };
+  });
+}
+
+/** Does something, whose keys reach the session together: none finds the pages of the one before made. */
+export async function atOnce(page, does) {
+  await page.evaluate(() => (window.keptBack = []));
+  await does();
+  await page.evaluate(() => {
+    const all = window.keptBack;
+    window.keptBack = null;
+    all.forEach((one) => one());
+  });
+}
+
+/** More words than a line has room for: what they do to the lines, the pages do not show at once. */
+const MANY = " and then many more words than there is room for on one line, so that the text goes on over the next lines";
+
+/** Letters, and right after them a key that goes by lines, then more letters: what a person can type in a second. */
+export const BY_LINES = [
+  [MANY, "Home", "=1=", "End", "=2="],
+  ["s tried", "Home", "=3=", "End", "=4="],
+  [MANY, "ArrowUp", "=5=", "ArrowDown", "End", "=6="],
+  [MANY, "ArrowUp", "ArrowUp", "=7=", "ArrowDown", "=8="],
+  [MANY, "Shift+Home", "=9="],
+];
+
+/** Types letters and presses keys, in turn; `rest` is waited for before each. */
+export async function typesAndPresses(page, all, rest = async () => {}) {
+  for (const one of all) {
+    await rest();
+    if (/^(Shift\+)?(Home|End|Arrow\w+)$/.test(one)) await page.keyboard.press(one);
+    else await page.keyboard.type(one);
+  }
+}

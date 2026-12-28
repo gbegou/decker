@@ -482,15 +482,27 @@ test("a version is saved, compared with as tracked changes, and gone back to", a
   await versions.getByText("No changes found").waitFor();
   assert.match(await readFile(file, "utf8"), /## Methods and means/);
 
-  // Comparing with the first version lists what was typed since as a change.
+  // Comparing with the first version shows what was typed since, in the place of the pages.
   const first = versions.getByRole("article").filter({ hasText: "First draft" });
   await first.getByRole("button", { name: "Compare" }).click();
-  const review = page.getByRole("region", { name: "Changes and comments" });
-  await review.getByText("s and means").waitFor();
-  await first.getByText("2 changes found, shown as tracked changes").waitFor();
-  // One undo takes the marks away.
-  await page.keyboard.press("Control+z");
-  await review.getByText("No tracked changes or comments.").waitFor();
+  const comparison = page.getByRole("region", { name: "Comparison" });
+  await comparison.getByText(/^Changes since First draft/).waitFor();
+  const changes = comparison.getByRole("button", { name: /^(Inserted|Deleted)/ });
+  await changes.filter({ hasText: "s and means" }).waitFor();
+  assert.equal(await comparison.locator("[data-comparison-count]").innerText(), "2 changes marked on the pages");
+  await comparison.locator(".sheet img").first().waitFor();
+  await comparison.getByRole("button", { name: "Next change" }).click();
+  await until(async () => (await comparison.locator("[aria-current=true]").count()) === 1, "the change to be shown");
+  await comparison.locator(".sheet .selected").first().waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Bold/ }).isDisabled(), true);
+  if (process.env.DECKER_PICTURES) await page.screenshot({ path: join(process.env.DECKER_PICTURES, "comparison.png") });
+  // Typing there changes nothing, and Escape goes back to the document as it was.
+  await page.keyboard.type("nothing");
+  await page.keyboard.press("Escape");
+  await until(async () => (await comparison.count()) === 0, "the comparison to close");
+  await versions.waitFor();
+  assert.equal(await status(page, "saved"), "Saved");
+  assert.match(await readFile(file, "utf8"), /## Methods and means\n/);
 
   // Going back makes the document what it was, and keeps what it is as versions.
   await first.getByRole("button", { name: "Restore" }).click();
@@ -519,8 +531,7 @@ test("two people share a document: one joins, edits and sends, the other receive
   await hers.getByPlaceholder("Folder or web address").fill(shared);
   await hers.getByRole("button", { name: "Share", exact: true }).click();
   await hers.getByText("Shared at").waitFor();
-  await hers.getByRole("button", { name: "Send" }).click();
-  await hers.getByText("Sent", { exact: true }).waitFor();
+  await hers.getByText("nothing is there until you click Send").waitFor();
 
   // Ben joins from the start screen: his copy goes in a folder of his.
   const ben = await rig.open(TEXT);
@@ -530,6 +541,12 @@ test("two people share a document: one joins, edits and sends, the other receive
   await ben.page.getByRole("button", { name: "Join shared document…" }).click();
   await ben.page.getByPlaceholder("Folder or web address").fill(shared);
   const copy = join(await mkdtemp(join(tmpdir(), "decker-ben-")), "paper.dkw");
+  await ben.page.getByRole("button", { name: "Download copy…" }).click();
+  // He is too early: he is told what is missing, and once Ana has sent, the same place and the same file do.
+  await ben.page.getByText("Nothing has been sent to this address yet.").waitFor();
+  await hers.getByRole("button", { name: "Send" }).click();
+  await hers.getByText("Sent", { exact: true }).waitFor();
+  assert.equal(await hers.getByText("nothing is there until you click Send").count(), 0);
   ben.page.once("dialog", (dialog) => dialog.accept(copy));
   await ben.page.getByRole("button", { name: "Download copy…" }).click();
   await ben.page.waitForSelector(".sheet img");
@@ -546,10 +563,11 @@ test("two people share a document: one joins, edits and sends, the other receive
 
   // Ana receives: Ben's words are a tracked change under his name, which she accepts.
   await hers.getByRole("button", { name: "Receive changes" }).click();
-  const received = hers.getByText("Received the changes from Ben.");
+  // What to do about them is said over the pages, where nothing can hide it.
+  const received = ana.page.locator(".question").getByText("Received the changes from Ben.");
   await received.waitFor();
-  // It is in sight, though the changes opened beside it and took room.
   await until(() => inSight(received), "what was received to be in sight");
+  if (process.env.DECKER_PICTURES) await ana.page.screenshot({ path: join(process.env.DECKER_PICTURES, "received.png") });
   const change = ana.page.getByRole("article", { name: "Tracked change" });
   await change.getByText("Methods and means").waitFor();
   assert.match(await change.first().innerText(), /Ben/);

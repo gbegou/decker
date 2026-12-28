@@ -121,6 +121,9 @@ fn marks_of(style: &CharStyle, inline: &Inline, code_as_class: bool) -> (Vec<Mar
     if let Some(color) = style.highlight {
         attrs.pair("highlight", &color.to_string());
     }
+    if let Some(unread) = &style.unread {
+        attrs.add(unread);
+    }
     if !attrs.is_empty() {
         brackets.push(Mark::Span(attrs.write()));
     }
@@ -243,7 +246,8 @@ impl Writer {
 
     /// Writes an atom.
     fn atom(&mut self, inline: &Inline) {
-        let (brackets, _) = marks_of(&CharStyle::default(), inline, false);
+        let (brackets, _) =
+            marks_of(&CharStyle { unread: inline.unread.clone(), ..CharStyle::default() }, inline, false);
         self.transition(&brackets, &[], "");
         match &inline.kind {
             InlineKind::Run(_) => {}

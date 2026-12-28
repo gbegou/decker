@@ -65,6 +65,11 @@ pub enum HistoryError {
     /// The shared place has versions this folder has not received.
     #[error("Someone else sent changes. Receive them first, then send yours.")]
     Behind,
+    /// The place to join is there, and has no document: whoever shares one has not sent it.
+    #[error(
+        "Nothing has been sent to this address yet. Ask the person who shares the document to click Send, then try again."
+    )]
+    NothingSent,
     /// The shared place holds a document that has nothing in common with this one.
     #[error("The address holds another document. Choose another address.")]
     Unrelated,
@@ -254,7 +259,8 @@ impl Versions {
         }
         let mut walk = self.repository.revwalk()?;
         walk.push_head()?;
-        walk.set_sorting(Sort::TIME)?;
+        // By date, and among those of the same second the one made from another before it.
+        walk.set_sorting(Sort::TIME | Sort::TOPOLOGICAL)?;
         let mut versions = Vec::new();
         for id in walk {
             versions.push(version_of(&self.repository.find_commit(id?)?));

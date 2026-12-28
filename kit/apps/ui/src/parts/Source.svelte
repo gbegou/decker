@@ -21,8 +21,8 @@
   import type { Unsent } from "../document/unsent";
   import { markdown } from "@codemirror/lang-markdown";
   import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-  import { EditorState, StateEffect, StateField } from "@codemirror/state";
-  import { Decoration, type DecorationSet } from "@codemirror/view";
+  import { EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
+  import { Decoration, keymap, type DecorationSet } from "@codemirror/view";
   import { tags } from "@lezer/highlight";
   import { EditorView, basicSetup } from "codemirror";
   import { onDestroy, onMount, untrack } from "svelte";
@@ -128,6 +128,9 @@
     provide: (field) => EditorView.decorations.from(field),
   });
 
+  /** The keys that would open a search bar of the editor's own under the text: the window has one, for all it shows. */
+  const NO_SECOND_SEARCH = ["Mod-f", "F3", "Shift-F3", "Mod-g", "Shift-Mod-g", "Mod-Alt-g"].map((key) => ({ key, run: () => true }));
+
   /** The whole text, for the clipboard. */
   export function text(): string {
     return view?.state.doc.toString() ?? "";
@@ -190,10 +193,11 @@
     view = new EditorView({
       parent: place,
       extensions: [
+        Prec.highest(keymap.of(NO_SECOND_SEARCH)),
         basicSetup,
         syntaxHighlighting(COLORS),
         isMarkdown && editable ? markdown() : [],
-        // The keyboard still goes in it, to select and to search.
+        // The keyboard still goes in it, to select and to copy.
         editable ? [] : EditorState.readOnly.of(true),
         marks,
         EditorView.domEventHandlers({

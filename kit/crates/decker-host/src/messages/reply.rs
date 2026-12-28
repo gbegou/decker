@@ -6,6 +6,7 @@
 use super::{Now, OpenedKind, OutlineEntry, SessionId};
 use crate::chapter::OpenedChapter;
 use crate::clipboard::{LatexFormula, RichCopy};
+use crate::comparison::Compared;
 use crate::diagnosis::DiagnosisReply;
 use crate::follow::Followed;
 use crate::macros::{Interpreter, MacroConsent, MacroList};
@@ -14,6 +15,7 @@ use crate::scripting::Measures;
 use crate::sharing::Received;
 use crate::talk::PdfTalk;
 use crate::versions::VersionList;
+use crate::word::MergedWord;
 use decker_doc::edit::Span;
 use decker_doc::{Block, BlockId, Diagnostic, Metadata, PictureInfo, Review, WrittenMetadata};
 use decker_layout::Layout;
@@ -124,8 +126,10 @@ pub enum Reply {
     /// The shared place asks who is there: the window asks the person for a user name
     /// and an access token, and makes the call again with them.
     NeedsKey,
-    /// What receiving brought.
-    Received(Received),
+    /// The name to propose for a copy of a shared document, without an ending; it can be the name of a file.
+    SharedName(String),
+    /// What receiving brought. Boxed because it is large.
+    Received(Box<Received>),
     /// The document was written in another format: what could not be written as the
     /// document has it, and what was done instead. Empty when all of it was.
     Exported(Vec<Diagnostic>),
@@ -144,24 +148,8 @@ pub enum Reply {
     /// A file of another format was read as a new document: what was not understood,
     /// and what was done instead. Empty when all of it was.
     Imported(Vec<Diagnostic>),
-    /// A Word file was merged into the document.
-    Merged {
-        /// Who saved the file last: their name signs the changes.
-        from: String,
-        /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
-        /// change to ours. Accepting takes theirs, rejecting keeps ours.
-        conflicts: usize,
-        /// How many sentences both sides changed, each in other words.
-        same_sentence: usize,
-        /// What they did that nothing marks in the text, each in a sentence without its full stop.
-        moved: Vec<String>,
-        /// How many things outside the text both sides changed differently, which wait for a choice.
-        differences: usize,
-        /// What they added under a name we gave to something else, with the name it has here.
-        told_apart: Vec<(String, String)>,
-        /// What was not understood in the file, and what was done instead.
-        problems: Vec<Diagnostic>,
-    },
+    /// A Word file was merged into the document. Boxed because it is large.
+    Merged(Box<MergedWord>),
     /// A presentation, whole. Boxed because it is large.
     SlidesModel(Box<Presentation>),
     /// A slide or an element, as the fields `presentation.toml` would hold.
@@ -182,6 +170,8 @@ pub enum Reply {
     SlidesLayers(Option<Box<SlideLayers>>),
     /// The slides of another presentation, to choose from. Boxed because it is large.
     SlidesOverview(Box<SlidesOverview>),
+    /// What changed in a document since a version. Boxed because it is large.
+    Compared(Box<Compared>),
     /// What changed between two versions of a presentation. Boxed because it is large.
     SlidesCompared(Box<SlidesCompared>),
     /// The pictures of the layouts, then of the themes, in their order.

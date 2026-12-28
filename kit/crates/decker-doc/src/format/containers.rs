@@ -34,7 +34,7 @@ use super::blocks::{read_blocks, read_blocks_numbered, text_lines, Draft, Reader
 use super::figure;
 use super::lists::Numbers;
 use super::scan::closing_colons;
-use super::syntax::{read_common, write_common, COMMON_CLASSES};
+use super::syntax::{read_common, read_unread, write_common, COMMON_CLASSES};
 
 /// The line that ends a page.
 pub(super) const PAGE_BREAK: &str = "\\newpage";
@@ -216,13 +216,21 @@ pub(super) fn read_fenced(
     let inside = &lines[(at + 1).min(close)..close];
     let next = (close + 1).min(lines.len());
     let mut block = BlockAttrs::default();
-    read_common(&attrs, &mut block);
     // A class with a brace in it (`:::} a`) is a slip: it could not be written back.
     let named = |class: &&String| !COMMON_CLASSES.contains(&class.as_str()) && !class.contains(['{', '}']);
     let kind_class = attrs.classes.iter().find(named);
+    let kind = kind_class.map(String::as_str).unwrap_or_default();
+    // `kind=` says something of a theorem only: on another block, decker does not know it.
+    let of_theorem = if kind == THEOREM { KIND } else { STYLE };
+    read_common(&attrs, &[kind, STYLE, "name", of_theorem], &mut block);
     if let Some(file) = file_of(&attrs) {
         if reader.depth == 0 {
+            let start = drafts.len();
             read_chapter(reader, inside, file, drafts);
+            // What the line says and decker does not know goes on the title.
+            if let Some((title, _)) = drafts.get_mut(start) {
+                read_unread(&attrs, &[CHAPTER, FILE], title);
+            }
         } else {
             // A chapter in a chapter, or in a theorem, is what it holds: files do not nest.
             read_wrapper(reader, inside, &Attrs::default(), numbers, drafts);
@@ -264,7 +272,7 @@ fn read_wrapper(reader: &Reader, inside: &[&str], attrs: &Attrs, numbers: &mut N
     // The numbering of a list goes on through the wrapper of one of its items.
     let mut inner = read_blocks_numbered(&reader.inside(), inside, false, numbers);
     if let Some((block, _)) = inner.first_mut() {
-        read_common(attrs, block);
+        read_common(attrs, &[], block);
     }
     drafts.extend(inner);
 }

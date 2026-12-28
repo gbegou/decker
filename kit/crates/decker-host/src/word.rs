@@ -14,6 +14,8 @@ use std::path::Path;
 use decker_doc::Diagnostic;
 use decker_history::{HistoryError, Signer};
 use decker_session::{OpenDocument, TheirCopy, TheirFile, Told};
+use serde::Serialize;
+use ts_rs::TS;
 
 use crate::host::{unknown, Host};
 use crate::messages::{Reply, SessionId};
@@ -25,6 +27,29 @@ struct Found {
     copy: TheirCopy,
     /// What was not understood in the file.
     problems: Vec<Diagnostic>,
+}
+
+/// What merging a Word file brought.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, schemars::JsonSchema)]
+pub struct MergedWord {
+    /// Who saved the file last: their name signs the changes.
+    pub from: String,
+    /// How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+    /// that came is in the text already: they had been accepted before.
+    pub to_review: usize,
+    /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
+    /// change to ours. Accepting takes theirs, rejecting keeps ours.
+    pub conflicts: usize,
+    /// How many sentences both sides changed, each in other words.
+    pub same_sentence: usize,
+    /// What they did that nothing marks in the text, each in a sentence without its full stop.
+    pub moved: Vec<String>,
+    /// How many things outside the text both sides changed differently, which wait for a choice.
+    pub differences: usize,
+    /// What they added under a name we gave to something else, with the name it has here.
+    pub told_apart: Vec<(String, String)>,
+    /// What was not understood in the file, and what was done instead.
+    pub problems: Vec<Diagnostic>,
 }
 
 impl Host {
@@ -47,8 +72,17 @@ impl Host {
         let from = copy.author.clone();
         match self.change_for(session, move |open| received(open, &copy)) {
             Some(Ok(told)) => {
-                let Told { conflicts, same_sentence, moved, differences, told_apart, .. } = told;
-                Reply::Merged { from, conflicts, same_sentence, moved, differences, told_apart, problems }
+                let Told { to_review, conflicts, same_sentence, moved, differences, told_apart, .. } = told;
+                Reply::Merged(Box::new(MergedWord {
+                    from,
+                    to_review,
+                    conflicts,
+                    same_sentence,
+                    moved,
+                    differences,
+                    told_apart,
+                    problems,
+                }))
             }
             Some(Err(why)) => Reply::Failed(why),
             None => unknown(session),
@@ -71,6 +105,6 @@ fn read(open: &OpenDocument, path: &Path) -> Result<Found, String> {
     // A file that is there is ours, and stays: Word may have written the same picture in another way.
     let new = back.files.into_iter().filter(|file| !folder.join(&file.name).exists());
     let files = new.map(|file| TheirFile { name: file.name, theirs: Some(file.content), ..TheirFile::default() });
-    let copy = TheirCopy { base, theirs: back.theirs, author: back.from, files: files.collect() };
+    let copy = TheirCopy { base, theirs: back.theirs, author: back.from, files: files.collect(), notations: None };
     Ok(Found { copy, problems: back.diagnostics })
 }

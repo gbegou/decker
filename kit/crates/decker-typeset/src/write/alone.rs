@@ -98,9 +98,12 @@ impl Counted {
         self
     }
 
-    /// Counts a block.
+    /// Counts a block. One that a tracked change removes has notes, and no number.
     fn count(&mut self, block: &Block, layout: &ResolvedLayout) {
         self.notes += block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(notes_in).sum::<usize>();
+        if block.is_struck() {
+            return;
+        }
         let mut figure = |kind: &str| *self.figures.entry(kind.to_string()).or_default() += 1;
         match &block.kind {
             BlockKind::Heading(heading) => {

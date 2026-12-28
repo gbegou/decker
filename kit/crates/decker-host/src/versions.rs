@@ -34,6 +34,8 @@ pub struct VersionList {
     /// the document is shown to them first, and [`Call::ShareWith`](crate::Call::ShareWith) says that
     /// they agree.
     pub agreed: bool,
+    /// Whether that place has the document: until the first Send, nobody can join.
+    pub sent: bool,
 }
 
 /// The versions of the open document.
@@ -105,16 +107,6 @@ pub(crate) fn name_of(folder: &Folder) -> String {
     folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// The text of the document as it was in a version, as [`Reply::Source`].
-pub fn text_at(folder: &Folder, version: &VersionId) -> Reply {
-    let text = Versions::start(folder.path()).and_then(|versions| text_in(&versions, version, &name_of(folder)));
-    match text {
-        Ok(Some(found)) => Reply::Source(found.text),
-        Ok(None) => Reply::Failed("This version has no document.".to_string()),
-        Err(error) => Reply::Failed(error.to_string()),
-    }
-}
-
 /// The list of versions of the open document.
 pub(crate) fn list(folder: &Folder) -> Result<VersionList, HistoryError> {
     match Versions::open(folder.path())? {
@@ -126,13 +118,14 @@ pub(crate) fn list(folder: &Folder) -> Result<VersionList, HistoryError> {
                 elsewhere: None,
                 shared: versions.shared_with(),
                 agreed: versions.is_agreed(),
+                sent: versions.is_sent(),
             })
         }
         // No version was saved yet. Whether one can be is said now, so that the panel
         // need not offer what would be refused.
         None => {
             let elsewhere = decker_history::kept_elsewhere(folder.path());
-            Ok(VersionList { versions: Vec::new(), changed: true, elsewhere, shared: None, agreed: false })
+            Ok(VersionList { versions: Vec::new(), changed: true, elsewhere, shared: None, agreed: false, sent: false })
         }
     }
 }

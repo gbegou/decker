@@ -41,7 +41,7 @@ use decker_typeset::{Engine, Patience};
 
 use crate::folder::FolderError;
 use crate::listener::Listener;
-use crate::open::{Done, OpenDocument, Outside};
+use crate::open::{Done, Input, OpenDocument, Outside};
 use crate::queue::Queue;
 use crate::requests::{Change, Event, Question, Request, Settled};
 use crate::typesetting::Typesetting;
@@ -115,7 +115,13 @@ impl Session {
     ) -> Result<(Session, Option<String>), FolderError> {
         // The file is read here, on the caller's thread, so that the error comes back
         // as a plain result.
-        let (mut open, recovery) = OpenDocument::open_keeping(path, author, place)?;
+        let (open, recovery) = OpenDocument::open_keeping(path, author, place)?;
+        Ok((Session::on(open, engine, listener), recovery))
+    }
+
+    /// Starts the thread of a document that is open already: a comparison
+    /// ([`OpenDocument::of_comparison`]). The arguments are those of [`Session::open`].
+    pub fn on(mut open: OpenDocument, engine: Arc<Engine>, listener: impl FnMut(Event) + Send + 'static) -> Session {
         let (requests, received) = channel();
         // The thread also sends to itself, what is typeset on another.
         let typesetting = Typesetting::new(Arc::clone(&engine), requests.clone());
@@ -139,7 +145,7 @@ impl Session {
         // `move` gives the worker to the new thread: from here on, only that thread
         // touches the document.
         let thread = crate::room::spawn(move || worker.work());
-        Ok((Session { requests, thread: Some(thread), patience }, recovery))
+        Session { requests, thread: Some(thread), patience }
     }
 
     /// The answer to [`Event::TakesLong`]: go on waiting, or stop what takes long. It does not wait for the
@@ -362,14 +368,7 @@ impl Worker {
     /// Does one request.
     fn handle(&mut self, request: Request) {
         match request {
-            Request::Input(input) => match self.open.input(input) {
-                // The document changed: the selection is sent with the new pages.
-                Ok(true) => self.stale = true,
-                // While a long document opens, the pages of the place come before the others.
-                Ok(false) if self.open.is_elsewhere() => self.stale = true,
-                Ok(false) => self.emit_shown(),
-                Err(error) => self.emit(Event::Refused(error.to_string())),
-            },
+            Request::Input(input) => self.input(input),
             Request::Save => self.save(false),
             Request::SaveOver => self.save(true),
             Request::Reload => self.replaced(|open| open.reload()),
@@ -405,15 +404,26 @@ impl Worker {
             Request::Settle(answer) => self.settle(&answer),
             Request::LookOutside(answer) => self.look_now(&answer),
             Request::Say(event) => self.say(*event),
-            Request::ShowChangesSince(earlier) => {
-                // Without a difference nothing changes: the panel that asked says that there is none.
-                let done = self.open.show_changes_since(&earlier).map_err(|error| error.to_string());
-                self.did(done);
-            }
             edit => {
                 let done = self.edit(edit);
                 self.did(done);
             }
+        }
+    }
+
+    /// Does what a key, the mouse or the clipboard asks.
+    fn input(&mut self, input: Input) {
+        if self.open.lacks_lines(&input) {
+            // By itself: the key is not lost when the pages cannot be made.
+            self.guarded(|worker| worker.know_lines(&input));
+        }
+        match self.open.input(input) {
+            // The document changed: the selection is sent with the new pages.
+            Ok(true) => self.stale = true,
+            // While a long document opens, the pages of the place come before the others.
+            Ok(false) if self.open.is_elsewhere() => self.stale = true,
+            Ok(false) => self.emit_shown(),
+            Err(error) => self.emit(Event::Refused(error.to_string())),
         }
     }
 
@@ -422,7 +432,9 @@ impl Worker {
     fn edit(&mut self, request: Request) -> Result<Option<Done>, String> {
         let open = &mut self.open;
         match request {
-            Request::Run { command, before } => open.run(command, before).map(Some).map_err(|error| error.to_string()),
+            Request::Run { command, before } => {
+                open.run_asked(command, before).map(Some).map_err(|error| error.to_string())
+            }
             Request::SetSource(text) => open.set_source(&text).map_err(|error| error.to_string()),
             Request::Undo(caret) => open.undo(caret).map_err(|error| error.to_string()),
             Request::Redo(caret) => open.redo(caret).map_err(|error| error.to_string()),

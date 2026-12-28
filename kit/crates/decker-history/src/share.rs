@@ -76,6 +76,12 @@ impl Versions {
         if is_folder(place) && Repository::open(place).is_err() {
             crate::versions::new_repository(Path::new(place), true)?;
         }
+        if self.shared_with().is_some_and(|before| before != place) {
+            // What the earlier place had says nothing about this one.
+            for reference in self.repository.references_glob(&format!("refs/remotes/{SHARED}/*"))? {
+                reference?.delete()?;
+            }
+        }
         // In the file of the folder: the settings the repository is read with are a copy.
         let mut settings = git2::Config::open(&self.repository.commondir().join("config"))?;
         settings.set_str(&format!("remote.{SHARED}.url"), place)?;
@@ -83,6 +89,11 @@ impl Versions {
         self.settings = crate::trusted::clean(&self.repository)?;
         crate::trusted::agree(place);
         Ok(())
+    }
+
+    /// Whether the shared place has a version of the document, as far as this folder knows.
+    pub fn is_sent(&self) -> bool {
+        self.their_latest().is_ok_and(|theirs| theirs.is_some())
     }
 
     /// The shared place, once it is sure that the person knows it.
@@ -194,6 +205,7 @@ impl Versions {
     ///
     /// # Errors
     ///
+    /// [`HistoryError::NothingSent`] when there is no document there yet; the folder is then as it was.
     /// [`HistoryError::Access`], or [`HistoryError::Git`] when the place cannot be
     /// reached or the folder is not empty.
     pub fn join(place: &str, folder: &Path, key: &Access) -> Result<Versions, HistoryError> {
@@ -207,12 +219,49 @@ impl Versions {
         let mut nothing = git2::build::CheckoutBuilder::new();
         nothing.dry_run();
         builder.with_checkout(nothing);
+        let was_there = folder.exists();
         let repository = builder.clone(place.trim(), folder).map_err(|error| refused(Doing::Joining, error))?;
+        if repository.is_empty()? {
+            drop(repository);
+            // The clone takes an empty folder only: all that is in it now, it made.
+            let made = if was_there { folder.join(".git") } else { folder.to_path_buf() };
+            std::fs::remove_dir_all(&made)
+                .map_err(|source| HistoryError::Io { path: made.display().to_string(), source })?;
+            return Err(HistoryError::NothingSent);
+        }
         crate::versions::exact_bytes(&repository)?;
         let settings = crate::trusted::clean(&repository)?;
         repository.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))?;
         crate::trusted::agree(place);
         Ok(Versions { repository, folder: folder.to_path_buf(), settings })
+    }
+
+    /// A text file of the document shared at `place`, read without keeping a copy: what the document is called is
+    /// known before the person says where theirs goes. `None` when it has no such text.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Versions::join`].
+    pub fn peek(place: &str, file: &str, key: &Access) -> Result<Option<String>, HistoryError> {
+        crate::trusted::verify(place.trim())?;
+        let mut options = FetchOptions::new();
+        options.remote_callbacks(callbacks(key));
+        if !is_folder(place.trim()) {
+            // The latest version is enough. A folder is copied fast, and git knows no short copy of one.
+            options.depth(1);
+        }
+        let area = tempfile::tempdir().map_err(|source| HistoryError::Io { path: String::new(), source })?;
+        let mut builder = git2::build::RepoBuilder::new();
+        builder.fetch_options(options).bare(true);
+        let copied = builder.clone(place.trim(), area.path());
+        let repository = copied.map_err(|error| refused(Doing::Joining, error))?;
+        if repository.is_empty()? {
+            return Err(HistoryError::NothingSent);
+        }
+        let files = repository.head()?.peel_to_tree()?;
+        let Ok(entry) = files.get_path(Path::new(file)) else { return Ok(None) };
+        let object = entry.to_object(&repository)?;
+        Ok(object.as_blob().and_then(|blob| std::str::from_utf8(blob.content()).ok()).map(str::to_string))
     }
 
     /// The id of our latest version.
@@ -342,6 +391,39 @@ mod tests {
             "Could not send your changes: the server did not accept them. Ask the owner of the shared document what \
              it refuses, then try again."
         );
+    }
+
+    #[test]
+    fn joining_before_anything_was_sent_says_so_and_leaves_the_folder_as_it_was() {
+        let place = tempfile::tempdir().expect("a folder");
+        let of = |name: &str| place.path().join(name);
+        let (shared, other) = (of("shared").display().to_string(), of("other").display().to_string());
+        let key = Access::default();
+        std::fs::create_dir(of("ana")).expect("made");
+        write(&of("ana"), "One.\n");
+        let mut ana = Versions::start(&of("ana")).expect("started");
+        ana.save("First", &signer("Ana")).expect("saved");
+        ana.share_with(&shared).expect("shared");
+        assert!(!ana.is_sent());
+
+        let early = Versions::join(&shared, &of("ben"), &key).err();
+        assert!(matches!(early, Some(HistoryError::NothingSent)) && !of("ben").exists());
+        std::fs::create_dir(of("ben")).expect("made");
+        assert!(Versions::join(&shared, &of("ben"), &key).is_err());
+        assert!(matches!(Versions::peek(&shared, "document.md", &key), Err(HistoryError::NothingSent)));
+        assert_eq!(std::fs::read_dir(of("ben")).expect("there").count(), 0);
+        ana.send(&key).expect("sent");
+        assert!(ana.is_sent());
+        assert_eq!(Versions::peek(&shared, "document.md", &key).expect("read").as_deref(), Some("One.\n"));
+        assert_eq!(Versions::peek(&shared, "notes.md", &key).expect("read"), None);
+        Versions::join(&shared, &of("ben"), &key).expect("joined");
+
+        // Another place has nothing yet, whatever the first one had.
+        ana.share_with(&other).expect("shared elsewhere");
+        assert!(!ana.is_sent());
+        ana.share_with(&shared).expect("shared here again");
+        ana.fetch(&key).expect("fetched");
+        assert!(ana.is_sent());
     }
 
     #[test]

@@ -71,6 +71,17 @@ line numbers or a template of its own) has none: the whole starts at once.
 the spot, or waits for the run that is going on when it is of the same document; the export to PDF and the scripts go
 through it. `SlideSession::settle` does the same for a presentation. An echo is only ever a drawing on the screen.
 
+**So do clicks and the keys that go by lines.** Home, End and the arrows up and down ask the pages where a line ends, a
+click asks which letter is there, and the letters
+typed just before may not be on them. The session keeps the revision its pages show (`View::lines`, `SlideView::is_placed`).
+When it is not that of the text, the thread shows the letters first (`know_lines` in `worker/pages.rs`): an echo or the slide
+alone, else the whole, which it waits for. What was asked meanwhile stays in the queue behind the key. When Typst
+refuses the text, the keys go by the ends of the text and to the texts beside it.
+
+**The end of a line that goes on.** The place after its last space is where the next line starts, so End stops before that
+space. Where a word is cut there is no space: End goes between the two halves, and the session remembers that the
+caret belongs to the line above (`line_end`), until the next key.
+
 **The whole starts from the pages before** (`typeset_after`): the source keeps the numbers Typst knows its
 parts by, the labels do not depend on what comes before them, and the layout starts from the numbers of
 the last one (`compile.rs`), so that Typst finds again what it did. The result is that of a typesetting

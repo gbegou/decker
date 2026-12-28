@@ -43,6 +43,7 @@ mod model;
 mod numbering;
 mod resolve;
 mod store;
+pub mod unread;
 mod words;
 
 pub use bases::{base, bases, newest_base};

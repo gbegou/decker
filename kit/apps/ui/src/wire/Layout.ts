@@ -81,4 +81,8 @@ citations: Citations,
 /**
  * What concerns one output only: the PDF, LaTeX, a Typst template.
  */
-output: Output, };
+output: Output, 
+/**
+ * The options decker does not know: see [`crate::unread`].
+ */
+unread?: { [key in string]: string }, };

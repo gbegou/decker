@@ -88,6 +88,8 @@ pub struct View {
     drawn: HashMap<usize, String>,
     /// What was changed since on the pages; `None` when they are as typeset whole.
     echo: Option<Shown>,
+    /// The revision of the document whose letters are on the pages as shown; `None` before the first run.
+    placed: Option<u64>,
     /// What the window was told of each page.
     told: Vec<Told>,
     /// The pages somebody looks at, first and last; `None` for all.
@@ -113,7 +115,7 @@ impl View {
         self.state = Some(whole.state);
         self.said = whole.said;
         if let Some(laid) = whole.laid {
-            self.put(laid);
+            self.put(laid, whole.state.revision);
         }
         true
     }
@@ -124,13 +126,14 @@ impl View {
         // A run that is done has the number `taken`.
         let news = early.number > self.taken;
         if news {
-            self.put(early.laid);
+            self.put(early.laid, early.revision);
         }
         news
     }
 
-    /// Puts new pages under everything.
-    fn put(&mut self, laid: Laid) {
+    /// Puts new pages under everything: those of the document at a revision.
+    fn put(&mut self, laid: Laid, revision: u64) {
+        self.placed = Some(revision);
         let old = self.ground.replace(laid.ground);
         self.prints = laid.prints;
         self.drawn = laid.drawn;
@@ -143,9 +146,9 @@ impl View {
     }
 
     /// Shows a few pages while the whole is being typeset for the first time: `laid` is the document
-    /// from one block to another.
-    pub(crate) fn open_with(&mut self, laid: Laid, ends: (BlockId, BlockId)) {
-        self.put(laid);
+    /// from one block to another, at a revision.
+    pub(crate) fn open_with(&mut self, laid: Laid, revision: u64, ends: (BlockId, BlockId)) {
+        self.put(laid, revision);
         self.stretch = Some(ends);
     }
 
@@ -162,13 +165,16 @@ impl View {
     }
 
     /// Shows what changed on the pages there are, without typesetting the whole: `document` is the
-    /// stretch of it that is shown. Gives whether it could be: when not, the pages stay as they were.
-    pub(crate) fn echo(&mut self, engine: &Engine, document: &Document, files: &Files, options: &Options) -> bool {
+    /// stretch of it that is shown, at a revision. Gives whether it could be: when not, the pages stay as they
+    /// were.
+    pub(crate) fn echo(&mut self, engine: &Engine, of: (&Document, u64), files: &Files, options: &Options) -> bool {
+        let (document, revision) = of;
         let Some(ground) = &self.ground else { return false };
         let Some(echo) = ground.echo(engine, document, files, options) else { return false };
         // The last page of a stretch is not shown: it is not full.
         let patches = echo.pages.into_iter().filter(|page| page.index < self.prints.len()).collect();
         self.echo = Some(Shown { patches, geometry: echo.geometry });
+        self.placed = Some(revision);
         true
     }
 
@@ -254,6 +260,12 @@ impl View {
     pub fn geometry(&self) -> Option<&Geometry> {
         let whole = || self.ground.as_ref().map(|ground| ground.geometry());
         self.echo.as_ref().map(|echo| &echo.geometry).or_else(whole)
+    }
+
+    /// Where the lines of the text are, for the keys that go by lines. `None` when the pages are those of
+    /// another revision than this one: their lines do not end where those of the text do.
+    pub(crate) fn lines(&self, revision: u64) -> Option<&Geometry> {
+        self.geometry().filter(|_| self.placed == Some(revision))
     }
 
     /// Whether the compiled pages are made for a window only: numbers that wait to be updated are

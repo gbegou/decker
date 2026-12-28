@@ -4,6 +4,7 @@
   the new size, and would be scaled to a width without its height.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { SIZE_NAMES, SLIDE_SIZES, sizeName, type SlideSizeName } from "../../slides/sizes";
   import type { Size } from "../../wire/Size";
   import type { SlideCommand } from "../../wire/SlideCommand";
@@ -17,10 +18,35 @@
   let { size, run }: Props = $props();
 
   const name = $derived(sizeName(size));
-  /** What is typed in the fields; the size there is until something is. */
-  let width = $derived(rounded(size.width));
-  let height = $derived(rounded(size.height));
-  const typed = $derived(width !== rounded(size.width) || height !== rounded(size.height));
+  // Words and not the size itself, which comes again with every answer of the session.
+  const wide = $derived(rounded(size.width));
+  const high = $derived(rounded(size.height));
+  /** What is typed in the fields; `null` where nothing is. */
+  let typedWidth = $state<string | null>(null);
+  let typedHeight = $state<string | null>(null);
+  const width = $derived(typedWidth ?? wide);
+  const height = $derived(typedHeight ?? high);
+  const typed = $derived(width !== wide || height !== high);
+  /** The size asked for last, until the slides have it. */
+  let asked: Size | null = null;
+
+  // Another size came. The one asked for leaves alone what was typed since; after any other (an undo), the
+  // fields show it.
+  $effect(() => {
+    const now = [wide, high];
+    untrack(() => {
+      const own = asked === null ? null : [rounded(asked.width), rounded(asked.height)];
+      if (own !== null && own.join() !== now.join()) return;
+      asked = null;
+      if (own === null || same(typedWidth, wide)) typedWidth = null;
+      if (own === null || same(typedHeight, high)) typedHeight = null;
+    });
+  });
+
+  /** Whether what is typed is this length. */
+  function same(text: string | null, length: string): boolean {
+    return text !== null && rounded(Number(text)) === length;
+  }
 
   /** A length as its field shows it. */
   function rounded(length: number): string {
@@ -28,6 +54,7 @@
   }
 
   function resize(value: Size): void {
+    asked = value;
     run({ type: "ResizeSlides", value });
   }
 </script>
@@ -41,7 +68,10 @@
 >
   <label class="wide" data-tip={say("slideSize.hint")}>
     <span>{say("slideSize.title")}</span>
-    <select value={name ?? ""} onchange={(event) => resize(SLIDE_SIZES[event.currentTarget.value as SlideSizeName])}>
+    <select value={name ?? ""} onchange={(event) => {
+      typedWidth = typedHeight = null;
+      resize(SLIDE_SIZES[event.currentTarget.value as SlideSizeName]);
+    }}>
       {#each SIZE_NAMES as one (one)}<option value={one}>{say(`slideSize.${one}`)}</option>{/each}
       <!-- Not one to choose: the width and the height make it. -->
       {#if name === null}<option value="" disabled>{say("slideSize.custom")}</option>{/if}
@@ -49,11 +79,11 @@
   </label>
   <label>
     <span>{say("inspect.width")}</span>
-    <input inputmode="decimal" autocomplete="off" bind:value={width} />
+    <input inputmode="decimal" autocomplete="off" bind:value={() => width, (now) => (typedWidth = now)} />
   </label>
   <label>
     <span>{say("inspect.height")}</span>
-    <input inputmode="decimal" autocomplete="off" bind:value={height} />
+    <input inputmode="decimal" autocomplete="off" bind:value={() => height, (now) => (typedHeight = now)} />
   </label>
   {#if typed}<button class="wide" data-resize-slides>{say("slideSize.resize")}</button>{/if}
 </form>

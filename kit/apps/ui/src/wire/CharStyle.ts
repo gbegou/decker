@@ -72,4 +72,9 @@ link: string | null,
  *
  * Like a link it is not a style: clearing the formatting keeps it.
  */
-language: string | null, };
+language: string | null, 
+/**
+ * The attributes decker does not know, as they are written: `.pts` for `[2 points]{.pts}`. They change nothing on
+ * the pages. They are kept, for the program or the newer decker that wrote them.
+ */
+unread?: string, };

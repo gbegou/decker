@@ -226,7 +226,8 @@ impl Editor<'_> {
 
     /// Words signed by who is editing.
     fn signed(&self, words: &str) -> Message {
-        Message { text: words.to_string(), author: self.stamp.author.clone(), date: self.stamp.date.clone() }
+        let (author, date) = (self.stamp.author.clone(), self.stamp.date.clone());
+        Message { text: words.to_string(), author, date, ..Message::default() }
     }
 }
 

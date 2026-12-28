@@ -16,6 +16,7 @@ use ts_rs::TS;
 use crate::document::Document;
 use crate::format::field;
 use crate::meta::Metadata;
+use crate::readable::{self, Readable};
 
 /// What kind of thing two people changed differently.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -65,6 +66,10 @@ pub struct ShownDifference {
     pub difference: Difference,
     /// Ours, as text; `None` when we do not have it, or when it is a file.
     pub ours: Option<String>,
+    /// Ours, to be read; `None` when we do not have it, or when it is a file.
+    pub ours_read: Option<Readable>,
+    /// Theirs, to be read; `None` when they deleted it, or when it is a file.
+    pub theirs_read: Option<Readable>,
 }
 
 impl Difference {
@@ -103,6 +108,20 @@ impl Document {
             DifferenceOf::Title | DifferenceOf::Picture => field::text(&self.meta, one.of, &one.name),
             _ => None,
         };
-        self.differences.iter().map(|one| ShownDifference { difference: one.clone(), ours: ours(one) }).collect()
+        let shown = self.differences.iter().map(|one| {
+            let read = |text: &Option<String>| match one.of {
+                DifferenceOf::Title | DifferenceOf::Picture => {
+                    text.as_ref().map(|text| readable::of_header(one.of, text))
+                }
+                _ => None,
+            };
+            let ours = ours(one);
+            let (mut ours_read, mut theirs_read) = (read(&ours), read(&one.theirs));
+            if let (Some(ours), Some(theirs)) = (&mut ours_read, &mut theirs_read) {
+                readable::without_shared(ours, theirs);
+            }
+            ShownDifference { difference: one.clone(), ours, ours_read, theirs_read }
+        });
+        shown.collect()
     }
 }

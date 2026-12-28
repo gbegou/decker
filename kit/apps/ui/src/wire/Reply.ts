@@ -6,6 +6,7 @@ import type { BlockId } from "./BlockId";
 import type { Carried } from "./Carried";
 import type { Citable } from "./Citable";
 import type { Clipboard } from "./Clipboard";
+import type { Compared } from "./Compared";
 import type { DiagnosisReply } from "./DiagnosisReply";
 import type { Diagnostic } from "./Diagnostic";
 import type { EntrySummary } from "./EntrySummary";
@@ -27,6 +28,7 @@ import type { MacroList } from "./MacroList";
 import type { MacroReview } from "./MacroReview";
 import type { ManagerReply } from "./ManagerReply";
 import type { Measures } from "./Measures";
+import type { MergedWord } from "./MergedWord";
 import type { Metadata } from "./Metadata";
 import type { NotationLibraryView } from "./NotationLibraryView";
 import type { Notations } from "./Notations";
@@ -109,7 +111,7 @@ offers: Array<Offer>,
 /**
  * Where there are entries to cite.
  */
-citable: Citable, } } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "SourceView", "value": SourceView } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "FoundOnSlides", "value": Array<SlideSquiggle> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "DrawingsNeedConsent", "value": Array<string> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
+citable: Citable, } } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "SourceView", "value": SourceView } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "FoundOnSlides", "value": Array<SlideSquiggle> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "SharedName", "value": string } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "DrawingsNeedConsent", "value": Array<string> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
 /**
  * What keeps the document from the standard chosen, each with its place.
  */
@@ -117,36 +119,7 @@ problems: Array<Diagnostic>,
 /**
  * The metadata the file would have.
  */
-written: WrittenMetadata, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": { 
-/**
- * Who saved the file last: their name signs the changes.
- */
-from: string, 
-/**
- * How many places both sides had changed in ways that cannot be joined: their wording shows there as a
- * change to ours. Accepting takes theirs, rejecting keeps ours.
- */
-conflicts: number, 
-/**
- * How many sentences both sides changed, each in other words.
- */
-same_sentence: number, 
-/**
- * What they did that nothing marks in the text, each in a sentence without its full stop.
- */
-moved: Array<string>, 
-/**
- * How many things outside the text both sides changed differently, which wait for a choice.
- */
-differences: number, 
-/**
- * What they added under a name we gave to something else, with the name it has here.
- */
-told_apart: Array<[string, string]>, 
-/**
- * What was not understood in the file, and what was done instead.
- */
-problems: Array<Diagnostic>, } } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
+written: WrittenMetadata, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).
@@ -155,7 +128,7 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "Compared", "value": Compared } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
 /**
  * The protocol the host speaks.
  */

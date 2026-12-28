@@ -7,6 +7,8 @@
 //! Checks only read. They are quick (one pass over the texts), so they are run again
 //! after every change rather than kept up to date piece by piece.
 
+mod unread;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Part, Place};
@@ -32,7 +34,7 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 7] = [
+const CHECKS: [Check; 9] = [
     differences,
     unknown_citations,
     unknown_references,
@@ -40,6 +42,8 @@ const CHECKS: [Check; 7] = [
     unusable_labels,
     missing_pictures,
     unknown_blocks,
+    unread::fields,
+    unread::attributes,
 ];
 
 /// Runs every check. The findings are in the order of the document within each check.
@@ -210,9 +214,11 @@ fn missing_pictures(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 
 /// A `:::` block of a kind decker does not know, `::: {.toc}`: its text is printed, and nothing else.
 fn unknown_blocks(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let mut said = BTreeSet::new();
     for block in checked.document.blocks() {
         let BlockKind::Theorem(theorem) = &block.kind else { continue };
-        if !theorem.is_plain() {
+        // Each kind once, where it is first used.
+        if !theorem.is_plain() || !said.insert(&theorem.kind) {
             continue;
         }
         let kind = &theorem.kind;
@@ -271,8 +277,8 @@ mod tests {
 
     #[test]
     fn a_block_of_an_unknown_kind_is_reported_and_kept_as_written() {
-        let text =
-            "::: {.toc}\nHere.\n:::\n\n::: {.lemma}\nThere.\n:::\n\n::: {.theorem kind=\"postulate\"}\nSo.\n:::\n";
+        let text = "::: {.toc}\nHere.\n:::\n\n::: {.lemma}\nThere.\n:::\n\n\
+                    ::: {.theorem kind=\"postulate\"}\nSo.\n:::\n\n::: {.toc}\nAgain.\n:::\n";
         assert_eq!(codes(text, &[]), ["block.unknown"]);
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         assert!(decker_doc::format::write(&document).expect("written").contains("::: {.toc}\nHere.\n:::"));

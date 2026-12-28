@@ -67,4 +67,8 @@ file: FileMetadata,
 /**
  * What is known of the pictures, by file: captions and credits (see [`PictureInfo`]).
  */
-pictures: Array<PictureInfo>, };
+pictures: Array<PictureInfo>, 
+/**
+ * The fields decker does not know: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

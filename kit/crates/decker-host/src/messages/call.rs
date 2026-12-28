@@ -390,8 +390,8 @@ pub enum Call {
         /// Who does it: the two versions this makes are signed.
         signer: Signer,
     },
-    /// Show what changed since a version: the document gets tracked changes that the
-    /// person reviews like any other, and that one undo takes away.
+    /// Show what changed since a version, on pages of their own: the document stays as it is. Answered by
+    /// [`Reply::Compared`], whose session is closed when it was looked at.
     CompareVersion {
         /// The session of the document.
         session: SessionId,
@@ -427,6 +427,14 @@ pub enum Call {
         key: Access,
         /// Who receives: signs the versions this makes.
         signer: Signer,
+    },
+    /// The name to propose for a copy of a shared document: that of the document. Answered by
+    /// [`Reply::SharedName`], or [`Reply::NeedsKey`].
+    SharedName {
+        /// The shared place.
+        place: String,
+        /// What opens the shared place, if it asks.
+        key: Access,
     },
     /// Make a copy of a shared document, with its history: how a co-author starts.
     /// Answered by [`Reply::Done`]; the window then opens it.

@@ -95,7 +95,7 @@ impl Document {
         &self.blocks
     }
 
-    /// The blocks, for the reader to put right what a person wrote (`format/limits.rs`).
+    /// The blocks, to change them where they are: their ids stay.
     pub(crate) fn blocks_mut(&mut self) -> &mut [Block] {
         &mut self.blocks
     }

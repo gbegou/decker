@@ -151,7 +151,7 @@ test("a Word file that comes back is merged, and says whose changes it brings", 
   await page.getByText("Exported to").waitFor();
   await menu(page, "File", "mergeWord");
   // Nobody changed the file: its last author is "Word", and no change comes with it.
-  await page.getByText("Merged the changes from Word.").waitFor();
+  await page.getByText("Merged the changes from Word").waitFor();
   page.off("dialog", answer);
   await page.close();
 });

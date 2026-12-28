@@ -75,6 +75,10 @@ impl Windows {
             (Asked::GoOn(session, path), Reply::Path(_)) => {
                 shown.open.insert(session, place_of(&path));
             }
+            // It has no file, and closes with the window.
+            (_, Reply::Compared(compared)) => {
+                shown.open.extend(compared.session.map(|session| (session, PathBuf::new())));
+            }
             (Asked::Close(session), Reply::Done) => {
                 shown.open.remove(&session);
             }

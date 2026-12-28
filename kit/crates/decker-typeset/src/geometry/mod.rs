@@ -53,6 +53,10 @@ pub struct Spot {
     #[serde(skip)]
     #[ts(skip)]
     pub rtl: bool,
+    /// Whether it is a space. The window has no use for it either.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub space: bool,
 }
 
 impl Spot {
@@ -227,6 +231,36 @@ impl Geometry {
         self.by_part.get(&(block, part.clone())).map(|rank| &*self.texts[*rank])
     }
 
+    /// Whether the place of a text is drawn on another line than the one before it.
+    fn starts_line(text: &TextGeometry, offset: usize) -> bool {
+        let Some(before) = offset.checked_sub(1).and_then(|before| text.spots.get(before)?.as_ref()) else {
+            return false;
+        };
+        let here = text.spots.get(offset).and_then(Option::as_ref);
+        here.is_some_and(|here| here.page != before.page || !same_line(here, before.top, before.bottom))
+    }
+
+    /// Whether what is drawn at a position is on another line than what is before it: a word was cut there, or the
+    /// space that ended the line is.
+    pub fn is_cut(&self, position: &Position) -> bool {
+        self.text(position.block, &position.part).is_some_and(|text| Geometry::starts_line(text, position.offset))
+    }
+
+    /// Whether the place just before a position is a space.
+    pub fn is_after_space(&self, position: &Position) -> bool {
+        let text = self.text(position.block, &position.part);
+        let before = position.offset.checked_sub(1).and_then(|before| *text?.spots.get(before)?);
+        before.is_some_and(|spot| spot.space)
+    }
+
+    /// Where the caret stands after what is before a position, which is at the end of its line when the position is
+    /// where the next one starts: where the End key puts it.
+    pub fn caret_after(&self, position: &Position) -> Option<Caret> {
+        let text = self.text(position.block, &position.part)?;
+        let spot = position.offset.checked_sub(1).and_then(|before| *text.spots.get(before)?)?;
+        Some(Caret { page: spot.page, x: spot.end(), top: spot.top, bottom: spot.bottom })
+    }
+
     /// Where the caret stands for a position; `None` when its text is not on the pages.
     ///
     /// The caret is at the left of what is drawn at its place. Where nothing is drawn
@@ -339,6 +373,8 @@ impl Geometry {
         };
         // The half of a character its text goes on from is the place after it.
         let after = (x > f64::midpoint(spot.left, spot.right)) != spot.rtl;
+        // After the last of a line comes the start of the next, where nobody pointed.
+        let after = after && !Geometry::starts_line(text, place + 1);
         Some(Position { block: text.block, part: text.part.clone(), offset: place + usize::from(after) })
     }
 

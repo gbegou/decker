@@ -9,6 +9,7 @@
 
 mod alone;
 mod bibliography;
+mod caret_place;
 mod chapter_shapes;
 mod chapters;
 mod definitions;
@@ -16,6 +17,7 @@ mod drawing;
 mod input;
 mod kept;
 mod label_marks;
+mod late_pages;
 mod library;
 mod library_files;
 mod manager;

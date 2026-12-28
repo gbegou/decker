@@ -111,7 +111,7 @@ impl OpenDocument {
         if laid.prints.len() > 1 {
             laid.prints.pop();
         }
-        self.view.open_with(laid, ends);
+        self.view.open_with(laid, self.revision, ends);
         Some(self.echoed())
     }
 

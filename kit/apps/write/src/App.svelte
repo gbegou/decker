@@ -178,16 +178,26 @@
   /** Whether the shared place asked who is there. */
   let needsKey = $state(false);
 
-  /** Asks where to put it, copies a shared document there, and opens it. */
+  /** Whether the shared document is being read, or copied. */
+  let fetching = $state(false);
+
+  /** Asks where to put it, under its own name, copies a shared document there, and opens it. */
   async function join(): Promise<void> {
-    const path = await backend.chooseNewDocument();
-    if (!path) return;
     failure = null;
+    fetching = true;
+    let path: string | null;
     try {
+      const name = await OpenDocument.sharedName(backend, place, key);
+      needsKey = name === null;
+      if (name === null) return;
+      path = await backend.chooseNewDocument(name);
+      if (!path) return;
       needsKey = (await OpenDocument.join(backend, place, path, key)) === "NeedsKey";
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
       return;
+    } finally {
+      fetching = false;
     }
     if (needsKey) return;
     joining = false;
@@ -283,7 +293,7 @@
         {#if needsKey}
           <KeyFields bind:key />
         {/if}
-        <button type="submit" class="main" disabled={place.trim() === ""}>{say("start.joinGo")}</button>
+        <button type="submit" class="main" disabled={place.trim() === "" || fetching}>{say("start.joinGo")}</button>
       </form>
     {/if}
   </StartScreen>

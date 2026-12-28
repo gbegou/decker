@@ -460,7 +460,9 @@ impl Drafting<'_> {
             meta.summary = markdown::read(summary.trim(), &names);
         }
         if let Some(authors) = head.authors {
-            meta.authors = authors.into_iter().map(author).collect();
+            let old = std::mem::take(&mut meta.authors);
+            let own = |name: &str| old.iter().find(|one| one.name == name).cloned().unwrap_or_default();
+            meta.authors = authors.into_iter().map(|writer| author(own(&writer.name), writer)).collect();
         }
         if let Some(pictures) = head.pictures {
             meta.pictures =
@@ -509,13 +511,15 @@ fn merge(fields: &mut Value, options: Map<String, Value>, inside: &str) -> Resul
     Ok(())
 }
 
-/// An author as the document keeps one: institutions counted from 0.
-fn author(writer: Writer) -> Author {
+/// An author as the document keeps one: institutions counted from 0. `old` is who had that name before, and may have
+/// more than an assistant sees.
+fn author(old: Author, writer: Writer) -> Author {
     Author {
         name: writer.name,
         affiliations: writer.affiliations.iter().map(|rank| rank.saturating_sub(1)).collect(),
         email: writer.email,
         orcid: writer.orcid,
         corresponding: writer.corresponding,
+        ..old
     }
 }

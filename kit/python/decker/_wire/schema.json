@@ -224,6 +224,12 @@
         },
         "orcid": {
           "type": "string"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -1222,6 +1228,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "unread": {
+          "type": [
+            "string",
+            "null"
           ]
         },
         "wide": {
@@ -2833,6 +2845,34 @@
                 "session",
                 "key",
                 "signer"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SharedName",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "key": {
+                  "$ref": "#/$defs/Access"
+                },
+                "place": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "place",
+                "key"
               ],
               "type": "object"
             }
@@ -5804,6 +5844,12 @@
         },
         "underline": {
           "type": "boolean"
+        },
+        "unread": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -7339,6 +7385,51 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "Compared": {
+      "properties": {
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "layout": {
+          "items": {
+            "$ref": "#/$defs/ProposedField"
+          },
+          "type": "array"
+        },
+        "moved": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "items": {
+            "$ref": "#/$defs/TitleChange"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "layout",
+        "moved",
+        "files"
+      ],
       "type": "object"
     },
     "ComparedSlide": {
@@ -9384,6 +9475,12 @@
             "string",
             "null"
           ]
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "type": "object"
@@ -10066,6 +10163,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "unread": {
+          "type": [
+            "string",
+            "null"
           ]
         }
       },
@@ -11026,6 +11129,12 @@
             "paragraph_spacing": "auto",
             "size": "11pt"
           }
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "type": "object"
@@ -13748,6 +13857,72 @@
       ],
       "type": "object"
     },
+    "MergedWord": {
+      "properties": {
+        "conflicts": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "differences": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "from": {
+          "type": "string"
+        },
+        "moved": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "same_sentence": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to_review": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "told_apart": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "from",
+        "to_review",
+        "conflicts",
+        "same_sentence",
+        "moved",
+        "differences",
+        "told_apart",
+        "problems"
+      ],
+      "type": "object"
+    },
     "Message": {
       "properties": {
         "author": {
@@ -13758,6 +13933,12 @@
         },
         "text": {
           "type": "string"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -13833,6 +14014,12 @@
         },
         "track_changes": {
           "type": "boolean"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -15989,6 +16176,12 @@
         },
         "source": {
           "type": "string"
+        },
+        "unread": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -16085,6 +16278,12 @@
         },
         "file": {
           "type": "string"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -17099,6 +17298,71 @@
       ],
       "type": "object"
     },
+    "Readable": {
+      "properties": {
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/ReadableLine"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "symbol": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReadableSymbol"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "reference",
+        "lines"
+      ],
+      "type": "object"
+    },
+    "ReadableLine": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ReadableSymbol": {
+      "properties": {
+        "arguments": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "latex": {
+          "type": "string"
+        },
+        "typst": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "typst",
+        "latex",
+        "arguments"
+      ],
+      "type": "object"
+    },
     "Received": {
       "properties": {
         "conflict_files": {
@@ -17134,6 +17398,11 @@
           "minimum": 0,
           "type": "integer"
         },
+        "to_review": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
         "told_apart": {
           "items": {
             "maxItems": 2,
@@ -17152,6 +17421,7 @@
         }
       },
       "required": [
+        "to_review",
         "conflicts",
         "conflict_files",
         "same_sentence",
@@ -17818,6 +18088,22 @@
         {
           "properties": {
             "type": {
+              "const": "SharedName",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Received",
               "type": "string"
             },
@@ -17945,64 +18231,7 @@
               "type": "string"
             },
             "value": {
-              "properties": {
-                "conflicts": {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "differences": {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "from": {
-                  "type": "string"
-                },
-                "moved": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                "problems": {
-                  "items": {
-                    "$ref": "#/$defs/Diagnostic"
-                  },
-                  "type": "array"
-                },
-                "same_sentence": {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "told_apart": {
-                  "items": {
-                    "maxItems": 2,
-                    "minItems": 2,
-                    "prefixItems": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "string"
-                      }
-                    ],
-                    "type": "array"
-                  },
-                  "type": "array"
-                }
-              },
-              "required": [
-                "from",
-                "conflicts",
-                "same_sentence",
-                "moved",
-                "differences",
-                "told_apart",
-                "problems"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/MergedWord"
             }
           },
           "required": [
@@ -18123,6 +18352,22 @@
             },
             "value": {
               "$ref": "#/$defs/SlidesOverview"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Compared",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Compared"
             }
           },
           "required": [
@@ -19812,6 +20057,26 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "ours_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Readable"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "theirs_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Readable"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -23735,6 +24000,33 @@
       ],
       "type": "object"
     },
+    "TitleChange": {
+      "properties": {
+        "after": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "author": {
+          "type": "string"
+        },
+        "before": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "author"
+      ],
+      "type": "object"
+    },
     "TitlePart": {
       "oneOf": [
         {
@@ -23886,6 +24178,9 @@
             "null"
           ]
         },
+        "sent": {
+          "type": "boolean"
+        },
         "shared": {
           "type": [
             "string",
@@ -23902,7 +24197,8 @@
       "required": [
         "versions",
         "changed",
-        "agreed"
+        "agreed",
+        "sent"
       ],
       "type": "object"
     },

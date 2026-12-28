@@ -4,7 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use decker_doc::BlockId;
+use decker_doc::{BlockId, Metadata};
+use decker_layout::Layout;
 use decker_science::bib::BibEntry;
 use decker_science::NotationSet;
 
@@ -81,9 +82,21 @@ pub struct Options {
     /// What the other chapters decide, when the document is one chapter of another typeset alone.
     /// Shared, as these options are copied at each key.
     pub alone: Option<Arc<ChapterAlone>>,
+    /// For a comparison, the document it is compared with: what changed in the lines of its title block and
+    /// in its running heads is marked, which no tracked change says.
+    pub earlier: Option<Arc<Earlier>>,
     /// The letters of other scripts, by the font they are printed with: a source to export names it
     /// for them. What decker typesets itself finds that font again.
     pub scripts: BTreeMap<String, BTreeSet<char>>,
+}
+
+/// What a comparison marks of the document it starts from, besides its text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Earlier {
+    /// Its title block.
+    pub meta: Metadata,
+    /// Its layout.
+    pub layout: Layout,
 }
 
 /// The forms of an acronym: its short and long form in the document's language, and in

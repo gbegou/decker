@@ -26,10 +26,12 @@
     changes?: number;
     /** Opens the list of the changes. */
     onreview?: () => void;
+    /** Opens the problems; `null` while they show. */
+    onproblems?: (() => void) | null;
     /** Opens the panel of properties with the keyboard in it. */
     onproperties?: () => void;
   }
-  let { document, counts, zoom, onchoose, inspector = true, tracking = false, changes = 0, onreview, onproperties }: Props = $props();
+  let { document, counts, zoom, onchoose, inspector = true, tracking = false, changes = 0, onreview, onproblems = null, onproperties }: Props = $props();
 
   /** What the caret is in that has properties, offered while the panel is closed. */
   const properties = $derived.by(() => {
@@ -72,6 +74,7 @@
   {properties}
   {review}
   {document}
+  {onproblems}
   numbers={document.oldNumbers ? () => document.updateNumbers() : null}
   {counts}
   {zoom}

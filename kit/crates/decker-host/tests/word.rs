@@ -62,7 +62,7 @@ fn a_word_file_that_comes_back_is_merged_as_tracked_changes() {
     assert_eq!(
         merged,
         json!({"type": "Merged", "value": {
-            "from": "Word", "conflicts": 0, "same_sentence": 0, "moved": [], "differences": 0, "told_apart": [],
+            "from": "Word", "to_review": 1, "conflicts": 0, "same_sentence": 0, "moved": [], "differences": 0, "told_apart": [],
             "problems": []
         }})
     );

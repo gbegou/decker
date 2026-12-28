@@ -298,3 +298,21 @@ test("a click on the title or on an author goes to its field, and what is typed 
   assert.match(text, /# Introduction\n\nThe first paragraph\./);
   await page.close();
 });
+
+test("the list of problems, once closed, stays closed until it is asked for", async () => {
+  const { page } = await rig.open("# Start\n\nSee [@nobody].\n\nThe end.\n");
+  const problems = page.locator("[data-pane=problems]");
+  const count = page.locator("[data-status=problems]");
+  await problems.waitFor();
+  assert.equal(await count.count(), 0, "the list itself says it");
+  await problems.getByRole("button", { name: "Close" }).click();
+  await until(async () => (await count.innerText()) === "1 problem", "how many there are");
+  // Changes, and one problem more.
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" More. $speed$ ");
+  await until(async () => (await count.innerText()) === "2 problems", "one more");
+  assert.equal(await problems.count(), 0, "still closed");
+  await count.click();
+  await problems.waitFor();
+  await page.close();
+});

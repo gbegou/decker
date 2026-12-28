@@ -285,6 +285,17 @@ class Document:
     def title(self, words: str) -> None:
         self.set_metadata(title=words)
 
+    @property
+    def track_changes(self) -> bool:
+        """Whether decker keeps a record of what you change, to accept or reject later. You can set it. It covers
+        words, formulas, code, pictures, and the blocks you add or remove. Options, such as a width, formatting, and
+        the rows and columns of a table change right away."""
+        return bool(self.metadata["track_changes"])
+
+    @track_changes.setter
+    def track_changes(self, on: bool) -> None:
+        self._run({"type": "SetTracking", "value": bool(on)})
+
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields in the title block. Give ``title`` and ``summary`` as plain text, and ``keywords`` as a
         list. You can also set ``date``, ``language``, ``hide_authors`` and ``numbers_on_demand`` (see

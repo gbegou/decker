@@ -33,4 +33,9 @@ crop: Crop | null,
  * Where its credit is printed here. The credit itself is the picture's, wherever it is used:
  * see [`crate::PictureInfo`].
  */
-credit: CreditPlace, };
+credit: CreditPlace, 
+/**
+ * The attributes decker does not know, as they are written, of a picture among several. Those of a figure of one
+ * picture are the figure's.
+ */
+unread?: string, };

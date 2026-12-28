@@ -15,6 +15,7 @@ use decker_doc::{
     Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation,
     Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, Theorem,
 };
+use decker_layout::unread::Unread;
 use decker_text::markdown::{self, Names};
 use decker_text::{Change, Revision, Text};
 use proptest::prelude::*;
@@ -68,6 +69,7 @@ fn attrs() -> impl Strategy<Value = BlockAttrs> {
             continues: false,
             landscape,
             wide,
+            unread: language.as_ref().map(|_| "level=\"3 a\"".to_string()),
             revision,
             language,
         },
@@ -88,14 +90,25 @@ fn picture() -> impl Strategy<Value = Picture> {
     let source = one_of(&["tank.png", "my fig (1).pdf", "dir/é.svg", "", "a>b\\c.png"]);
     let label = proptest::option::weighted(0.3, (0u8..9).prop_map(|n| format!("P{n}")));
     let credit = proptest::sample::select(vec![CreditPlace::Hidden, CreditPlace::Hidden, CreditPlace::Under]);
-    (source, text(), label, one_of(&["", "A tank", "say \"hi\" {x}"]), crop, credit)
-        .prop_map(|(source, caption, label, alt, crop, credit)| Picture { source, caption, label, alt, crop, credit })
+    (source, text(), label, one_of(&["", "A tank", "say \"hi\" {x}"]), crop, credit).prop_map(
+        |(source, caption, label, alt, crop, credit)| Picture {
+            // A picture alone in its figure has none: they are the figure's.
+            unread: label.is_some().then(|| format!(".framed note={alt:?}")),
+            source,
+            caption,
+            label,
+            alt,
+            crop,
+            credit,
+        },
+    )
 }
 
 /// What is known of a picture.
 fn picture_info() -> impl Strategy<Value = PictureInfo> {
     let file = one_of(&["tank.png", "my fig (1).pdf", "a>b\\c.png"]);
     (file, text(), words(), words(), words()).prop_map(|(file, caption, author, license, link)| PictureInfo {
+        unread: unread(&license),
         file,
         caption,
         credit: Credit { author, license, link },
@@ -204,6 +217,12 @@ fn words() -> impl Strategy<Value = String> {
     "[a-zé \"'\\\\#=\\[\\]]{0,12}"
 }
 
+/// Fields decker does not know, made from a text that is there anyway: none when it is empty.
+fn unread(text: &str) -> Unread {
+    let named = [("room", toml::Value::from(text)), ("\"a b\"", toml::Value::from(vec![1, 2]))];
+    named.into_iter().filter(|_| !text.is_empty()).map(|(name, value)| (name.to_string(), value.to_string())).collect()
+}
+
 /// What a document asks of the metadata of its files.
 fn file_metadata() -> impl Strategy<Value = FileMetadata> {
     let names = || proptest::option::of(proptest::collection::vec(words(), 0..3));
@@ -211,6 +230,7 @@ fn file_metadata() -> impl Strategy<Value = FileMetadata> {
     let date = prop_oneof![Just(FileDate::Automatic), Just(FileDate::None), on];
     (any::<bool>(), proptest::option::of(words()), names(), words(), names(), date).prop_map(
         |(anonymous, title, authors, subject, keywords, date)| FileMetadata {
+            unread: unread(&subject),
             anonymous,
             title,
             authors,
@@ -224,7 +244,14 @@ fn file_metadata() -> impl Strategy<Value = FileMetadata> {
 /// The title block.
 fn metadata() -> impl Strategy<Value = Metadata> {
     let author = (words(), proptest::collection::vec(0usize..3, 0..3), words(), words(), any::<bool>()).prop_map(
-        |(name, affiliations, email, orcid, corresponding)| Author { name, affiliations, email, orcid, corresponding },
+        |(name, affiliations, email, orcid, corresponding)| Author {
+            unread: unread(&orcid),
+            name,
+            affiliations,
+            email,
+            orcid,
+            corresponding,
+        },
     );
     (
         (text(), text(), proptest::collection::vec(author, 0..3)),
@@ -243,6 +270,7 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                 ((date, language), (track_changes, numbers_on_demand, hide_authors), bibliography, (file, pictures)),
             )| {
                 Metadata {
+                    unread: unread(&date),
                     title,
                     authors,
                     affiliations,
@@ -263,8 +291,14 @@ fn metadata() -> impl Strategy<Value = Metadata> {
 
 /// Comments, each with its own id.
 fn comments() -> impl Strategy<Value = Vec<Comment>> {
-    let note =
-        || ("[a-z \"\n]{0,12}", words(), words()).prop_map(|(text, author, date)| Message { text, author, date });
+    let note = || {
+        ("[a-z \"\n]{0,12}", words(), words()).prop_map(|(text, author, date)| Message {
+            unread: unread(&date),
+            text,
+            author,
+            date,
+        })
+    };
     let comment = (note(), proptest::collection::vec(note(), 0..3), any::<bool>());
     proptest::collection::btree_map(1u64..50, comment, 0..3).prop_map(|comments| {
         let comment = |(id, (note, replies, resolved))| Comment { id: CommentId(id), note, replies, resolved };
@@ -383,7 +417,7 @@ proptest! {
         }
         let mut document = read(&source, &BTreeSet::new()).expect("read");
         for id in 1..6 {
-            let note = Message { text: format!("Note {id}"), author: "Ana".into(), date: String::new() };
+            let note = Message { text: format!("Note {id}"), author: "Ana".into(), ..Message::default() };
             let comment = Comment { id: CommentId(id), note, replies: Vec::new(), resolved: false };
             document.apply(Operation::PutComment { comment }).expect("put");
         }

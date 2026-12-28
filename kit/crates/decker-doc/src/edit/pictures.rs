@@ -127,7 +127,7 @@ mod tests {
     /// What is known of the tank.
     fn tank(caption: &str) -> PictureInfo {
         let credit = Credit { author: "Ana".into(), ..Credit::default() };
-        PictureInfo { file: "tank.png".into(), caption: Text::plain(caption), credit }
+        PictureInfo { file: "tank.png".into(), caption: Text::plain(caption), credit, ..PictureInfo::default() }
     }
 
     /// The caption of a figure, in plain words.

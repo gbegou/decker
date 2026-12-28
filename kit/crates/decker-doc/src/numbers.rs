@@ -13,7 +13,9 @@
 //! - the panels of a figure by its number and a letter (2a, 2b);
 //! - a table or a listing of code only when it has a caption or a label;
 //! - each kind of theorem apart (Theorem 1, Lemma 1), and proofs, remarks and examples
-//!   not at all.
+//!   not at all;
+//! - what a tracked change removes has [`NO_NUMBER`] and is not counted: the others have the numbers
+//!   they will have once it is accepted.
 //!
 //! A cross-reference is a lookup in [`Numbers::labels`].
 
@@ -24,6 +26,7 @@ use decker_text::{InlineKind, Text};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
+use crate::figure::Picture;
 
 /// What a number counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +50,9 @@ pub enum Counted {
     /// A theorem, a lemma, a definition… (not a proof, a remark or an example, which have no number).
     Theorem,
 }
+
+/// What stands for the number of a block that a tracked change removes, in a reference to it.
+pub const NO_NUMBER: &str = "–";
 
 /// The number of a block, or of a panel of a figure.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,6 +78,11 @@ impl Number {
     /// A number printed in the same way everywhere.
     fn new(kind: Counted, text: String, count: usize, word: String) -> Number {
         Number { kind, over: text.clone(), listed: text.clone(), text, count, word }
+    }
+
+    /// The same for something that is removed, which is not counted.
+    fn uncounted(self) -> Number {
+        Number::new(self.kind, NO_NUMBER.to_string(), self.count, self.word)
     }
 }
 
@@ -100,7 +111,7 @@ pub struct Numbers {
 }
 
 /// The counters while the document is walked.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Counters {
     /// The numbers of the headings of each level, the current section.
     sections: [usize; 6],
@@ -141,21 +152,19 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
     // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
     let mut struck: HashSet<String> = HashSet::new();
     for block in blocks {
+        // Put back once a removed block has its word: it counts for nothing.
+        let earlier = block.is_struck().then(|| counters.clone());
         let found = match &block.kind {
             BlockKind::Heading(heading) => {
                 Some(heading_number(&mut counters, layout, heading.level, heading.numbered, heading.appendix))
             }
             BlockKind::Equation(equation) if equation.numbered => Some(counters.equation(layout)),
             BlockKind::Figure(figure) => {
-                let number = counters.figure(layout);
-                for (rank, picture) in figure.pictures.iter().enumerate().filter(|_| figure.pictures.len() > 1) {
-                    if let Some(label) = &picture.label {
-                        let text = format!("{}{}", number.text, panel_letter(rank));
-                        let panel = Number::new(Counted::Panel, text, number.count, number.word.clone());
-                        let target = Target { block: block.id, panel: Some(rank), number: panel };
-                        stands_for(&mut numbers, &mut struck, label, target, block.is_struck());
-                    }
+                let mut number = counters.figure(layout);
+                if block.is_struck() {
+                    number = number.uncounted();
                 }
+                panels(block, &figure.pictures, &number, &mut numbers, &mut struck);
                 Some(number)
             }
             BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => {
@@ -176,6 +185,13 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
             }
             _ => None,
         };
+        let found = match earlier {
+            Some(earlier) => {
+                counters = earlier;
+                found.map(Number::uncounted)
+            }
+            None => found,
+        };
         if let Some(number) = found {
             if let Some(label) = &block.attrs.label {
                 let target = Target { block: block.id, panel: None, number: number.clone() };
@@ -190,6 +206,18 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
         }
     }
     numbers
+}
+
+/// Notes what the labels of a figure's pictures stand for, when it has several: its number and a letter.
+fn panels(block: &Block, pictures: &[Picture], figure: &Number, numbers: &mut Numbers, struck: &mut HashSet<String>) {
+    for (rank, picture) in pictures.iter().enumerate().filter(|_| pictures.len() > 1) {
+        let Some(label) = &picture.label else { continue };
+        // One that is removed has no letter either.
+        let letter = if block.is_struck() { String::new() } else { panel_letter(rank) };
+        let text = format!("{}{letter}", figure.text);
+        let number = Number::new(Counted::Panel, text, figure.count, figure.word.clone());
+        stands_for(numbers, struck, label, Target { block: block.id, panel: Some(rank), number }, block.is_struck());
+    }
 }
 
 /// Notes what a label stands for. The first block that has it keeps it, unless that one is struck and this one is
@@ -337,8 +365,23 @@ mod tests {
     fn the_label_of_a_replaced_figure_goes_to_the_new_one() {
         let removed = "::: {.deletion author=\"Ben\" date=\"2026-12-01T10:00:00Z\"}\n![Old.](a.png){#fig:a}\n:::\n";
         let numbers = numbered(&format!("{removed}\n![New.](b.png){{#fig:a}}\n"));
-        assert_eq!(text(&numbers, "fig:a"), "2");
-        assert_eq!(text(&numbered(removed), "fig:a"), "1", "alone, it still has it");
+        assert_eq!(text(&numbers, "fig:a"), "1");
+        assert_eq!(text(&numbered(removed), "fig:a"), NO_NUMBER, "alone, it still has it");
+    }
+
+    #[test]
+    fn what_a_tracked_change_removes_is_not_counted() {
+        let struck = |block: &str| format!("::: {{.deletion author=\"Ben\"}}\n{block}\n:::\n\n");
+        let source = "# One\n\n## Two\n\n".to_string()
+            + &struck("# Gone {#sec:gone}")
+            + &struck("$$ x $$ {#eq:gone}")
+            + &struck("# More {.appendix}")
+            + "## Three {#sec:three}\n\n$$ y $$ {#eq:y}\n";
+        let numbers = numbered(&source);
+        assert_eq!(text(&numbers, "sec:three"), "1.2");
+        assert_eq!(numbers.labels["sec:three"].number.kind, Counted::Section);
+        assert_eq!(text(&numbers, "eq:y"), "1");
+        assert_eq!((text(&numbers, "sec:gone"), text(&numbers, "eq:gone")), (NO_NUMBER.into(), NO_NUMBER.into()));
     }
 
     #[test]

@@ -37,6 +37,7 @@ use crate::saving::Saving;
 use crate::settings::Settings;
 use crate::spelling_document::Spelling;
 use crate::view::View;
+use follow::followed;
 use numbers::Waiting;
 
 mod alone;
@@ -45,6 +46,8 @@ mod assistant;
 mod bibliography;
 mod changes;
 mod chapters;
+mod comparison;
+mod follow;
 mod found;
 mod input;
 mod label_marks;
@@ -66,6 +69,7 @@ mod stretch;
 pub(crate) use apply::{apply, Applied, Context as BibContext};
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError, OnClash};
 pub use changes::FoundChange;
+pub use comparison::with_both;
 pub use input::{CaptionPlace, Copied, Input, Key, Selection, Shown, TitlePart};
 pub use label_marks::LabelMark;
 pub use labels::LabelHints;
@@ -152,6 +156,9 @@ pub struct OpenDocument {
     /// How far from the left of the page the up and down arrows aim, while they are
     /// being pressed.
     column: Option<f64>,
+    /// The place the End key went to when it is also where the next line starts (a word is cut there): the caret
+    /// is drawn at the end of its line.
+    line_end: Option<Position>,
     /// When each file was last written, as last seen: the text, the notations, then
     /// the bibliography files and the chapters.
     seen: Vec<Option<Written>>,
@@ -270,6 +277,7 @@ impl OpenDocument {
             selection: Selection::Nothing,
             title_part: None,
             column: None,
+            line_end: None,
             seen: Vec::new(),
             asked: None,
             chapters_read: Vec::new(),
@@ -301,6 +309,11 @@ impl OpenDocument {
     /// Its pages, as last typeset.
     pub fn view(&self) -> &View {
         &self.view
+    }
+
+    /// The person who has it open: their name signs what they do.
+    pub fn author(&self) -> &str {
+        &self.author
     }
 
     /// Where it lives.
@@ -337,6 +350,7 @@ impl OpenDocument {
         let mut editor = Editor::new(&mut self.document, stamp).beside(taken.iter().map(String::as_str));
         let change = editor.run(command)?;
         let before = self.selected_at(before);
+        self.selection = followed(&self.selection, &change.undo);
         self.history.did(change.undo, before, continues);
         let done = self.changed(change.caret);
         // After `changed`, which ends a run of typing: this command starts or continues

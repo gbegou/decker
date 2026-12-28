@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::length::Length;
+use crate::unread::Unread;
 
 /// The name of the base layout the defaults of this file describe.
 pub const DEFAULT_BASE: &str = "A4 article";
@@ -54,6 +55,10 @@ pub struct Layout {
     pub citations: Citations,
     /// What concerns one output only: the PDF, LaTeX, a Typst template.
     pub output: Output,
+    /// The options decker does not know: see [`crate::unread`].
+    #[serde(skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 impl Default for Layout {
@@ -75,6 +80,7 @@ impl Default for Layout {
             notes: Notes::default(),
             citations: Citations::default(),
             output: Output::default(),
+            unread: Unread::new(),
         }
     }
 }
@@ -369,6 +375,36 @@ pub struct Running {
     pub footer: Heads,
     /// Pages are numbered at the foot.
     pub page_numbers: bool,
+}
+
+impl Running {
+    /// The fields a text of the header or the footer may have.
+    pub const FIELDS: [&'static str; 5] = ["{title}", "{authors}", "{section}", "{page}", "{pages}"];
+
+    /// The words between braces in the header and the footer that are no field, such as `{date}`: they are printed as
+    /// they are written.
+    ///
+    /// ```
+    /// let mut running = decker_layout::Running::default();
+    /// running.header.left = "{date}, {title}".into();
+    /// assert_eq!(running.unknown_fields(), ["{date}"]);
+    /// ```
+    pub fn unknown_fields(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        for heads in [&self.header, &self.footer] {
+            for text in [&heads.left, &heads.center, &heads.right] {
+                for part in text.split('{').skip(1) {
+                    let Some((word, _)) = part.split_once('}') else { continue };
+                    let field = format!("{{{word}}}");
+                    let is_word = !word.is_empty() && word.chars().all(|c| c.is_alphanumeric() || c == '_');
+                    if is_word && !Running::FIELDS.contains(&field.as_str()) && !found.contains(&field) {
+                        found.push(field);
+                    }
+                }
+            }
+        }
+        found
+    }
 }
 
 impl Default for Running {

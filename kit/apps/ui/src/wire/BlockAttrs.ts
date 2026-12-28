@@ -37,4 +37,9 @@ revision: Revision | null,
  * do not check". `None` is the language of the document. A language on a run of
  * words wins over this one.
  */
-language: string | null, };
+language: string | null, 
+/**
+ * The attributes decker does not know, as they are written: `.boxed level="3"`. They change nothing on the pages.
+ * They are kept, for the program or the newer decker that wrote them.
+ */
+unread?: string, };

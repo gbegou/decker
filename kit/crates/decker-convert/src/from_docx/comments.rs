@@ -107,6 +107,7 @@ fn said(node: Node<'_, '_>) -> Said {
             text: lines.join("\n").trim().to_string(),
             author: attr(node, "author").unwrap_or_default().to_string(),
             date: date.unwrap_or_default().to_string(),
+            ..Message::default()
         },
         paragraph: paragraphs.last().and_then(|paragraph| paragraph.attribute((W14, "paraId"))).map(str::to_string),
     }

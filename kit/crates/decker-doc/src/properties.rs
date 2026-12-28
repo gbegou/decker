@@ -5,6 +5,7 @@
 //! left alone follows the title block. [`WrittenMetadata`] is what comes out of it, ready to be
 //! written: an export writes it, and a window shows it, so that both say the same.
 
+use decker_layout::unread::{self, Unread};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -31,14 +32,18 @@ pub struct FileMetadata {
     pub keywords: Option<Vec<String>>,
     /// The date the files say they were made at.
     pub date: FileDate,
+    /// The fields decker does not know: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 /// [`FileMetadata`] as it is written in the file of a document or of a presentation (`[file]`):
-/// nothing is written for what is left alone, and a misspelled name is refused.
+/// nothing is written for what is left alone, and a name decker does not know is kept.
 ///
 /// It is a structure of its own because a window wants the opposite: every field, always.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(default)]
 pub struct FileMetadataEntry {
     /// Whether the files say nothing of who made them, nor of when.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -58,20 +63,26 @@ pub struct FileMetadataEntry {
     /// The date the files say they were made at; left out for the time of the export.
     #[serde(skip_serializing_if = "FileDate::is_automatic")]
     date: FileDate,
+    /// The fields decker does not know.
+    #[serde(flatten)]
+    #[schemars(skip)]
+    unread: toml::Table,
 }
 
 impl From<&FileMetadata> for FileMetadataEntry {
     fn from(file: &FileMetadata) -> FileMetadataEntry {
         // Taken apart by name, so that a field added to one is not forgotten in the other.
-        let FileMetadata { anonymous, title, authors, subject, keywords, date } = file.clone();
-        FileMetadataEntry { anonymous, title, authors, subject, keywords, date }
+        let FileMetadata { anonymous, title, authors, subject, keywords, date, unread } = file.clone();
+        let unread = unread::table(&unread);
+        FileMetadataEntry { anonymous, title, authors, subject, keywords, date, unread }
     }
 }
 
 impl From<FileMetadataEntry> for FileMetadata {
     fn from(entry: FileMetadataEntry) -> FileMetadata {
-        let FileMetadataEntry { anonymous, title, authors, subject, keywords, date } = entry;
-        FileMetadata { anonymous, title, authors, subject, keywords, date }
+        let FileMetadataEntry { anonymous, title, authors, subject, keywords, date, unread } = entry;
+        let unread = unread::kept(&unread);
+        FileMetadata { anonymous, title, authors, subject, keywords, date, unread }
     }
 }
 

@@ -109,6 +109,43 @@ fn keys_pressed_while_the_session_is_busy_are_typeset_together() {
     assert_eq!(deltas.last().map(|delta| delta.undo.clone()), Some(Some("Typing".to_string())));
 }
 
+/// Types words, moves the caret to the end of the line and types more, faster than the pages follow; gives the text.
+fn typed_then_moved(there: impl FnOnce(&Session) -> Input) -> String {
+    let (_place, session, received) = session("Tides\n");
+    until_delta(&received);
+    let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
+    let end = Position::body(block, 5);
+    session.send(Request::Input(Input::Select(Selection::Text { anchor: end.clone(), focus: end })));
+    let there = there(&session);
+    let release = hold(&session);
+    session.send(Request::Input(Input::Type(" and waves".into())));
+    session.send(Request::Input(there));
+    session.send(Request::Input(Input::Type(" and wind".into())));
+    drop(release);
+    let text = session.ask(move |open| open.document().text(block, &Part::Body).map(Text::to_plain));
+    text.flatten().expect("the paragraph is there")
+}
+
+#[test]
+fn a_click_after_the_words_just_typed_puts_the_caret_after_them() {
+    // The first line, far on its right.
+    let click = |session: &Session| {
+        let line = session.ask(|open| {
+            let geometry = open.view().geometry().expect("the page is typeset");
+            geometry.caret(&Position::body(open.document().blocks()[0].id, 0)).expect("the first letter is drawn")
+        });
+        let line = line.expect("the session answers");
+        Input::Click { page: 0, x: 400.0, y: f64::midpoint(line.top, line.bottom), extend: false, count: 1 }
+    };
+    assert_eq!(typed_then_moved(click), "Tides and waves and wind");
+}
+
+#[test]
+fn end_after_the_words_just_typed_goes_after_them() {
+    let end = Input::Key { key: Key::LineEnd, extend: false, word: false };
+    assert_eq!(typed_then_moved(|_| end), "Tides and waves and wind");
+}
+
 #[test]
 fn a_command_that_does_not_apply_is_refused_and_changes_nothing() {
     let (_place, session, received) = session("Deep water.\n");

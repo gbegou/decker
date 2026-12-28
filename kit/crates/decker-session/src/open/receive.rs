@@ -12,6 +12,7 @@ use ts_rs::TS;
 
 use super::{Done, OpenDocument, Selection, SourceError};
 use crate::history::FileEdit;
+use crate::receiving::readable::{self, both};
 use crate::receiving::{Files, TheirCopy, Told};
 
 /// What the person chose between ours and theirs.
@@ -43,7 +44,7 @@ impl OpenDocument {
         // Their text is read twice: which of its words are acronyms is known once the notations are merged, and
         // which of its pictures have other names here is not before it is read.
         let theirs = self.folder.parse(&copy.theirs, &known)?;
-        let files = Files::plan(&self.folder, &copy.files, (&theirs, &rule), stamp.clone())?;
+        let files = Files::plan(&self.folder, copy, (&theirs, &rule), stamp.clone())?;
         let acronyms = known.into_iter().chain(files.acronyms()).collect();
         let mut base = self.folder.parse(&copy.base, &acronyms)?;
         let mut theirs = self.folder.parse(&copy.theirs, &acronyms)?;
@@ -51,6 +52,13 @@ impl OpenDocument {
         follow(&mut base, &files.followed.base)?;
         follow(&mut ours, &files.followed.ours)?;
         follow(&mut theirs, &files.followed.theirs)?;
+        for (document, names) in
+            [(&mut base, &files.renamed.base), (&mut ours, &files.renamed.ours), (&mut theirs, &files.renamed.theirs)]
+        {
+            for (from, to) in names {
+                Editor::new(document, Stamp::default()).rename_notation(from, to)?;
+            }
+        }
         theirs.rename_pictures(&files.pictures);
         let mut merged = decker_doc::merge(&base, &ours, &theirs, &stamp);
         merged.differences += files.differences.len();
@@ -70,10 +78,12 @@ impl OpenDocument {
     /// changed then.
     pub fn receive(&mut self, copy: &TheirCopy) -> Result<(Told, Option<Done>), SourceError> {
         let (merged, files) = self.received(copy)?;
+        let review = decker_doc::review(&merged.document);
+        let to_review = review.changes.len() + review.layouts.len();
         let done = self.change_together("Receive changes", files.edits, &merged.document)?;
         let Merged { conflicts, conflict_files, same_sentence, moved, differences, .. } = merged;
         let told_apart = files.told_apart;
-        Ok((Told { conflicts, conflict_files, same_sentence, moved, differences, told_apart }, done))
+        Ok((Told { to_review, conflicts, conflict_files, same_sentence, moved, differences, told_apart }, done))
     }
 
     /// Writes files beside the document and changes the document, as one step to undo. `None` when nothing changes.
@@ -110,17 +120,23 @@ impl OpenDocument {
     /// What there is to review, with ours beside theirs for the entries and the notations too.
     pub fn review(&self) -> decker_doc::Review {
         let mut review = decker_doc::review(&self.document);
+        let notations = std::cell::OnceCell::new();
         for shown in &mut review.differences {
             let one = &shown.difference;
             let read = |file: &str| self.folder.read_beside(file).ok().flatten();
+            let theirs = one.theirs.as_deref();
             match one.of {
                 DifferenceOf::Entry => {
                     let source = read(&one.file).map(|text| BibSource::parse(&text));
                     shown.ours = source.and_then(|source| source.entry_text(&one.name).map(str::to_string));
+                    (shown.ours_read, shown.theirs_read) = both(shown.ours.as_deref(), theirs, readable::of_entry);
                 }
                 DifferenceOf::Notation => {
-                    let source = read(NOTATIONS_FILE).map(|text| NotationSource::parse(&text));
-                    shown.ours = source.and_then(|source| source.section(&one.name));
+                    let source: &NotationSource =
+                        notations.get_or_init(|| NotationSource::parse(&read(NOTATIONS_FILE).unwrap_or_default()));
+                    shown.ours = source.section(&one.name);
+                    let of = |text: &str| readable::of_notation(source, &one.name, text);
+                    (shown.ours_read, shown.theirs_read) = both(shown.ours.as_deref(), theirs, of);
                 }
                 _ => {}
             }

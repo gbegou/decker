@@ -11,24 +11,24 @@ use super::align::{align, Step};
 
 /// A word of a text, or a sign, a space or an element that is not characters (a formula,
 /// a citation): the unit texts are compared by.
-struct Token {
+pub(super) struct Token {
     /// Where it is in its text.
-    range: Range<usize>,
+    pub(super) range: Range<usize>,
     /// What it is compared by: its characters, or for an element that is not characters,
     /// all that it holds. The style of characters (bold, a color) is not compared.
-    key: String,
+    pub(super) key: String,
 }
 
 impl Token {
     /// Whether it is more than a space or a sign.
-    fn is_word(&self) -> bool {
+    pub(super) fn is_word(&self) -> bool {
         self.key.chars().any(char::is_alphanumeric)
     }
 }
 
 /// Cuts a text into tokens: each run of letters and digits is one, anything else is one
 /// by itself.
-fn tokens(text: &Text) -> Vec<Token> {
+pub(super) fn tokens(text: &Text) -> Vec<Token> {
     let mut tokens: Vec<Token> = Vec::new();
     let mut place = 0;
     // Whether the last token is a word the next letter goes on with. It is kept from one
@@ -94,6 +94,42 @@ pub(super) fn diff_text(old: &Text, new: &Text, author: &str, date: &str) -> Tex
                 marked(without_comments(&old.slice(old_tokens[a].range.clone()).unwrap_or_default()), &deleted)
             }
             Step::Added(b) => marked(new.slice(new_tokens[b].range.clone()).unwrap_or_default(), &inserted),
+        };
+        result.append(piece);
+    }
+    result
+}
+
+/// A text given anew while changes are tracked (by a script): its words, with those that are gone kept as deleted and
+/// those that are new marked as inserted. A word that is still there keeps its style, its marks and its comments when
+/// the new text says nothing of them.
+pub(crate) fn retyped(old: &Text, new: &Text, author: &str, date: &str) -> Text {
+    // Words struck in the old text are no longer in it: the new ones do not stand for them.
+    let marked = |text: &Text| -> Vec<(Token, bool)> {
+        let is_struck = |token: &Token| {
+            let word = text.slice(token.range.clone()).unwrap_or_default();
+            word.inlines().iter().any(|one| one.revision.as_ref().is_some_and(|mark| mark.change == Change::Deleted))
+        };
+        let with = |token: Token| {
+            let struck = is_struck(&token);
+            (token, struck)
+        };
+        tokens(text).into_iter().map(with).collect()
+    };
+    let (old_marked, new_marked) = (marked(old), marked(new));
+    let steps = align(&old_marked, &new_marked, |(a, struck), (b, too)| a.key == b.key && struck == too);
+    let of = |marked: Vec<(Token, bool)>| marked.into_iter().map(|(token, _)| token).collect::<Vec<_>>();
+    let (old_tokens, new_tokens) = (of(old_marked), of(new_marked));
+    let mut result = Text::new();
+    for step in steps {
+        let was = |a: usize| old.slice(old_tokens[a].range.clone()).unwrap_or_default();
+        let is = |b: usize| new.slice(new_tokens[b].range.clone()).unwrap_or_default();
+        let piece = match step {
+            Step::Same(a, b) if is(b) == Text::plain(&new_tokens[b].key) => was(a),
+            Step::Same(_, b) => is(b),
+            Step::Removed(a) => was(a).deleted_by(author, date),
+            Step::Added(b) if is(b).revisions().is_empty() => is(b).inserted_by(author, date),
+            Step::Added(b) => is(b),
         };
         result.append(piece);
     }
@@ -171,6 +207,16 @@ mod tests {
         assert_eq!(diff("same", "same"), "same");
         assert_eq!(diff("", "new"), "{+new+}");
         assert_eq!(diff("old", ""), "{-old-}");
+    }
+
+    #[test]
+    fn a_text_given_anew_keeps_what_it_says_nothing_of() {
+        let mut old = Text::styled("deep", decker_text::CharStyle { bold: true, ..Default::default() });
+        old.append(Text::plain(" water ").deleted_by("Ben", ""));
+        old.append(Text::plain("then").inserted_by("Ana", ""));
+        let result = retyped(&old, &Text::plain("deep tank"), "Ana", "");
+        assert_eq!(shown(&result), "deep{- water -}{+ tank+}");
+        assert_eq!(result.slice(0..4).unwrap(), old.slice(0..4).unwrap(), "still bold");
     }
 
     #[test]

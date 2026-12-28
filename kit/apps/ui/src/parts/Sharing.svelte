@@ -24,14 +24,13 @@
   import { say } from "../words/words";
   import KeyFields from "./KeyFields.svelte";
   import WrappedField from "./WrappedField.svelte";
-  import { told } from "./merged";
 
   interface Props {
     document: OpenDocument;
     /** The versions and where they are shared; replaced when something here changes them. */
     list: VersionList;
-    /** Called when changes were received: the window shows them. */
-    onreceived?: () => void;
+    /** Called when changes were received: the window shows them, and says what to look at. */
+    onreceived: (received: Received) => void;
   }
   let { document, list = $bindable(), onreceived }: Props = $props();
 
@@ -45,7 +44,7 @@
   /** What was asked last and needs a key to be tried again. */
   let waiting = $state<"send" | "receive" | null>(null);
   /** What the last thing done here brought. */
-  let outcome = $state<"sent" | Received | null>(null);
+  let outcome = $state<"sent" | "nothingNew" | null>(null);
   /** Why the last thing asked here could not be done. */
   let refused = $state<string | null>(null);
   /** Whether something asked here is being done: the buttons wait. */
@@ -104,9 +103,9 @@
       waiting = received === "NeedsKey" ? "receive" : null;
       if (received === "NeedsKey") return;
       remembered = { ...key };
-      outcome = received;
       list = (await document.versions.list()) ?? list;
-      if (received.from !== null) onreceived?.();
+      if (received.from === null) outcome = "nothingNew";
+      else onreceived(received);
     });
   }
 </script>
@@ -137,6 +136,9 @@
     </form>
   {:else}
     <p class="soft place">{say("sharing.sharedWith", { place: list.shared })}</p>
+    {#if !list.sent}
+      <p role="status">{say("sharing.notSent")}</p>
+    {/if}
     {#if waiting}
       <KeyFields bind:key />
     {/if}
@@ -149,7 +151,7 @@
         <button type="button" disabled={busy} data-tip={say("sharing.receive.help")} onclick={receive}>
           {say("sharing.receive")}
         </button>
-        <button type="button" disabled={busy} data-tip={say("sharing.send.help")} onclick={send}>
+        <button type="button" class:main={!list.sent} disabled={busy} data-tip={say("sharing.send.help")} onclick={send}>
           {say("sharing.send")}
         </button>
       {/if}
@@ -160,15 +162,8 @@
     {#if refused}
       <p class="refused" role="alert">{refused}</p>
     {/if}
-    {#if outcome === "sent"}
-      <p class="soft" role="status">{say("sharing.sent")}</p>
-    {:else if outcome && outcome.from === null}
-      <p class="soft" role="status">{say("sharing.nothingNew")}</p>
-    {:else if outcome}
-      <p role="status">{say("sharing.received", { name: outcome.from ?? "" })}</p>
-      {#each told(outcome) as sentence}
-        <p class="soft">{sentence}</p>
-      {/each}
+    {#if outcome}
+      <p class="soft" role="status">{say(outcome === "sent" ? "sharing.sent" : "sharing.nothingNew")}</p>
     {/if}
   </div>
 </section>

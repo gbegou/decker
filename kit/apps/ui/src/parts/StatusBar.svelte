@@ -10,6 +10,8 @@
   interface Open {
     modified: boolean;
     refused: string | null;
+    /** What is wrong in it. */
+    diagnostics: readonly unknown[];
   }
 
   interface Props {
@@ -20,6 +22,8 @@
      */
     counts: { name: string; text: string }[];
     zoom: number;
+    /** Opens the problems, whose number is said while there are some; `null` while they show. */
+    onproblems?: (() => void) | null;
     /** The button of the tracked changes: that they are recorded, how many wait. */
     review?: { text: string; help: string; open: () => void } | null;
     /** What a click does on the sign that the numbers are out of date; `null` while they are right. */
@@ -46,7 +50,7 @@
       notice?: string | null;
     };
   }
-  let { document, counts, zoom, language, numbers = null, properties = null, review = null }: Props = $props();
+  let { document, counts, zoom, language, numbers = null, properties = null, review = null, onproblems = null }: Props = $props();
 
   /** The debug mode of this window, whose mark is in this bar while it shows. */
   const wrong = diagnosis();
@@ -72,6 +76,11 @@
   <span data-status="saved" class:modified={document.modified}>
     {document.modified ? say("status.modified") : say("status.saved")}
   </span>
+  {#if onproblems && document.diagnostics.length > 0}
+    <button type="button" class="plain chip" data-status="problems" data-tip={say("status.problems.help")} onclick={onproblems}>
+      {say("status.problems", { count: document.diagnostics.length })}
+    </button>
+  {/if}
   {#if review}
     <button type="button" class="plain chip" data-status="review" data-tip={review.help} onclick={review.open}>{review.text}</button>
   {/if}

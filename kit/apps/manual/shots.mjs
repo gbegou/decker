@@ -49,6 +49,23 @@ async function endOfPaper(page) {
   await settle(page, 400);
 }
 
+/** Leaves in a document what Receive leaves when Ben changed the same entry and the same title as Ana. */
+async function bothChanged(folder) {
+  const file = join(folder, "document.md");
+  const waits = (id, of, name, theirs, more = "") =>
+    `[[differences]]\nid = ${id}\nof = "${of}"\nname = "${name}"\nauthor = "Ben Ito"\n${more}` +
+    `date = "2026-12-20T10:00:00Z"\ntheirs = ${JSON.stringify(theirs)}\n`;
+  const entry = (await readFile(join(folder, "references.bib"), "utf8")).match(/@article\{nelson1986[^]*?\n\}\n/)[0];
+  const theirs = entry.replace("{Nelson, Robert A. and Olsson, M. G.}", "{Nelson, R. A. and Olsson, M. G.}").replace("112--121", "112-121");
+  const title = 'title = "How long a pendulum takes at large amplitude"';
+  const both = [
+    waits(1, "entry", "nelson1986", theirs, 'file = "references.bib"\n'),
+    waits(2, "title", "title", title),
+  ].join("\n");
+  const text = await readFile(file, "utf8");
+  await writeFile(file, text.replace("\n+++\n", `\n\n${both}+++\n`));
+}
+
 /** Answers the next questions for a path, in order (a browser asks where the desktop app
  * shows the file window of the system). */
 function answer(page, ...paths) {
@@ -279,6 +296,35 @@ const pictures = {
     await settle(page, 500);
     await page.keyboard.type("Say how this was measured?");
     await button(page, "Add").click();
+    await settle(page);
+    return page;
+  },
+  "write-compare": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "File", "toggleVersions");
+    await page.getByPlaceholder("Description (optional)").fill("Sent to the group");
+    await button(page, "Save version").click();
+    await settle(page, 1500);
+    await goTo(page, "The exact period");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Home");
+    for (let step = 0; step < 3; step++) await page.keyboard.press("Shift+ArrowRight");
+    await page.keyboard.type("With");
+    await endOfPaper(page);
+    await page.keyboard.type(" A longer rod helps.");
+    await settle(page);
+    await button(page, "Compare").click();
+    await page.getByRole("region", { name: "Comparison" }).waitFor();
+    await settle(page, 1500);
+    await button(page, "Next change").click();
+    await settle(page);
+    return page;
+  },
+  "write-choices": async (rig) => {
+    const folder = await rig.copy("pendulum");
+    await bothChanged(folder);
+    const page = await rig.open("write", folder);
+    await page.locator("[data-difference]").first().waitFor();
     await settle(page);
     return page;
   },

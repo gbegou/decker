@@ -44,6 +44,11 @@ pub struct Picture {
     /// see [`crate::PictureInfo`].
     #[serde(default)]
     pub credit: CreditPlace,
+    /// The attributes decker does not know, as they are written, of a picture among several. Those of a figure of one
+    /// picture are the figure's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unread: Option<String>,
 }
 
 /// The ending of the name of a drawing's folder.

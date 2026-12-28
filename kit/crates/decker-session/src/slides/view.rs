@@ -49,7 +49,9 @@ pub(crate) struct SlideView {
     /// The last pages that could be typeset, one a slide; `None` before the first run,
     /// or if none ever succeeded.
     typeset: Option<Arc<Typeset>>,
-    /// The state of the presentation those pages are of (or of the run Typst refused since).
+    /// The revision of the presentation those pages are of.
+    placed: u64,
+    /// The state of the presentation last typeset whole, refused or not.
     state: Option<State>,
     /// What the typesetter said of them.
     said: Vec<Diagnostic>,
@@ -133,6 +135,7 @@ impl SlideView {
             self.failed = failed_in(&typeset, &whole.presentation);
         }
         self.typeset = Some(typeset);
+        self.placed = whole.state.revision;
         self.letters = None;
         true
     }
@@ -234,12 +237,18 @@ impl SlideView {
     /// asked for, then kept until the next run.
     pub fn letters(&mut self, slide: SlideId) -> Option<&SlideGeometry> {
         if self.letters.as_ref().is_none_or(|(of, _)| *of != slide) {
-            let whole = self.state.map_or(0, |state| state.revision);
-            let alone = self.alone.as_ref().filter(|(of, revision, _)| *of == slide && *revision >= whole);
+            let alone = self.alone.as_ref().filter(|(of, revision, _)| *of == slide && *revision >= self.placed);
             let done = alone.map(|(.., done)| done).or(self.typeset.as_deref())?;
             self.letters = Some((slide, geometry(done, slide)));
         }
         self.letters.as_ref().map(|(_, found)| found)
+    }
+
+    /// Whether the page of a slide, as last typeset, is that of the presentation at a revision: the lines of
+    /// another end elsewhere.
+    pub fn is_placed(&self, slide: SlideId, revision: u64) -> bool {
+        let alone = self.alone.as_ref().is_some_and(|(of, at, _)| *of == slide && *at == revision);
+        alone || (self.typeset.is_some() && self.placed == revision)
     }
 
     /// The page of a layout or a theme, as the canvas shows it while it is edited: the

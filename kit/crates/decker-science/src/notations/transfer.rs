@@ -74,7 +74,7 @@ fn adapt(text: &Translated, from: &NotationSet, to: &NotationSet, neutral: bool,
 
 /// A group of the source as the target keeps it.
 fn adapt_group(group: &Group, from: &NotationSet, to: &NotationSet) -> Group {
-    Group { key: group.key.clone(), title: adapt(&group.title, from, to, false, false) }
+    Group { title: adapt(&group.title, from, to, false, false), ..group.clone() }
 }
 
 impl NotationSet {

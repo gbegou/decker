@@ -81,7 +81,11 @@ impl Editor<'_> {
     ///
     /// [`EditError::Layout`] when a page could not be made with it: the text has size 0, or the
     /// margins leave no room for it.
-    pub fn set_layout(&mut self, layout: Layout) -> Result<Change, EditError> {
+    pub fn set_layout(&mut self, mut layout: Layout) -> Result<Change, EditError> {
+        // A layout made from a base, or by a program, has nothing of what decker does not know in the file.
+        if layout.unread.is_empty() {
+            layout.unread = self.document.layout.unread.clone();
+        }
         let refused = layout.clone().keep_within_limits(&self.document.layout);
         if let Some(refused) = refused.into_iter().next() {
             return Err(EditError::Layout(refused.fault));

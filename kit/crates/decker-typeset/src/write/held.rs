@@ -9,12 +9,13 @@
 //! This is for documents that cannot be typeset by parts (`parts/`). With chapters, the numbers
 //! wait in another way: the other chapters are simply not laid out again.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use decker_doc::{numbers, BlockId, Counted, Document, Numbers, Target};
+use decker_doc::{numbers, Block, BlockId, Counted, Document, Numbers, Target};
 use decker_text::ReferenceForm;
 
-use super::Writer;
+use super::{Changes, Writer};
 use crate::source::{Call, Value};
 
 /// What stands for the number of a thing that had none at the last update.
@@ -88,14 +89,23 @@ fn numbers_of(document: &Document) -> Numbers {
 }
 
 impl Writer<'_> {
-    /// The number to write for a block; `None` when Typst counts it.
-    pub(super) fn held_number(&self, block: BlockId) -> Option<Value> {
-        let printed = self.options.held.as_ref()?.number(block)?;
+    /// The number to write for a block; `None` when Typst counts it, and `false` for one that a tracked
+    /// change removes, which has none.
+    pub(super) fn held_number(&self, block: &Block) -> Option<Value> {
+        if self.is_uncounted(block) {
+            return Some(false.into());
+        }
+        let printed = self.options.held.as_ref()?.number(block.id)?;
         Some(Value::string(printed.text))
     }
 
+    /// Whether a block is shown as removed: the others are numbered without it.
+    pub(super) fn is_uncounted(&self, block: &Block) -> bool {
+        self.options.changes == Changes::Marked && block.is_struck()
+    }
+
     /// Adds to the call that prints a block the number to print; nothing when Typst counts it.
-    pub(super) fn with_held_number(&self, call: Call, block: BlockId) -> Call {
+    pub(super) fn with_held_number(&self, call: Call, block: &Block) -> Call {
         match self.held_number(block) {
             Some(number) => call.named("number", number),
             None => call,
@@ -103,8 +113,9 @@ impl Writer<'_> {
     }
 
     /// The same for a heading, whose number is not printed alike in a table of contents.
-    pub(super) fn with_held_heading(&self, call: Call, block: BlockId) -> Call {
-        match self.options.held.as_ref().and_then(|held| held.number(block)) {
+    pub(super) fn with_held_heading(&self, call: Call, block: &Block) -> Call {
+        let held = self.options.held.as_ref().filter(|_| !self.is_uncounted(block));
+        match held.and_then(|held| held.number(block.id)) {
             Some(number) => {
                 call.named("numbering", Call::new("decker.held").arg(number.listed).named("over", number.over))
             }
@@ -121,6 +132,16 @@ impl Writer<'_> {
         let letter = target.panel.map(decker_doc::panel_letter).unwrap_or_default();
         Some(reference_words(target, &format!("{}{letter}", number.text), form))
     }
+}
+
+/// The words of the references to what a tracked change removes: Typst counts none of it, and refuses a
+/// reference to what has no number.
+pub(super) fn uncounted_references(document: &Document, changes: Changes) -> BTreeMap<String, Target> {
+    if changes != Changes::Marked || !document.blocks().iter().any(Block::is_struck) {
+        return BTreeMap::new();
+    }
+    let struck = |target: &Target| document.block(target.block).is_some_and(Block::is_struck);
+    numbers_of(document).labels.into_iter().filter(|(_, target)| struck(target)).collect()
 }
 
 /// The words of a reference to something whose number, with the letter of its panel, is `number`.

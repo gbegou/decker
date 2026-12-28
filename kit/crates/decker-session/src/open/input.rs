@@ -189,6 +189,17 @@ pub enum Input {
     Redo,
 }
 
+impl Input {
+    /// Whether the input is about a place on the pages: which character is at a point, where a line ends. The pages
+    /// must then show all that was typed before it. On pages one word late, a click after the last word would put the
+    /// caret inside it.
+    pub(crate) fn reads_pages(&self) -> bool {
+        let is_by_line = |key: &Key| matches!(key, Key::Up | Key::Down | Key::LineStart | Key::LineEnd);
+        matches!(self, Input::Click { .. } | Input::Drag { .. })
+            || matches!(self, Input::Key { key, .. } if is_by_line(key))
+    }
+}
+
 /// How close to a line of text a click must be, in points, to put the caret in it
 /// rather than select the block under it.
 const NEAR_A_LINE: f64 = 3.0;
@@ -216,6 +227,7 @@ impl OpenDocument {
         }
         // The column the up and down arrows follow is kept only between such moves.
         let keeps_column = matches!(input, Input::Key { key: Key::Up | Key::Down, .. });
+        let ends_line = matches!(input, Input::Key { key: Key::LineEnd, .. });
         let changed = match input {
             Input::Begin if self.selection != Selection::Nothing => false,
             Input::Begin => self.key(Key::DocumentStart, false, false)?,
@@ -248,6 +260,9 @@ impl OpenDocument {
         };
         if !keeps_column {
             self.column = None;
+        }
+        if !ends_line {
+            self.line_end = None;
         }
         Ok(changed)
     }

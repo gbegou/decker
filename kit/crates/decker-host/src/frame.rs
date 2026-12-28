@@ -67,6 +67,7 @@ impl Heard {
             (_, Reply::Opened { session, .. }) => {
                 self.opened.insert(*session);
             }
+            (_, Reply::Compared(compared)) => self.opened.extend(compared.session),
             (_, Reply::Manager(said)) => {
                 if let ManagerReply::Opened { session, .. } = said.as_ref() {
                     self.opened.insert(*session);

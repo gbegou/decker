@@ -196,11 +196,11 @@ impl OpenDocument {
         }
         let (files, options) = self.sources();
         let shown = match self.view.stretch() {
-            None => self.view.echo(engine, &self.document, &files, &options),
+            None => self.view.echo(engine, (&self.document, self.revision), &files, &options),
             // What is shown is a stretch of the document, and so is what is compared with it.
             Some(ends) => {
                 let (stretch, options) = self.cut_stretch(ends, options)?;
-                self.view.echo(engine, &stretch, &files, &options)
+                self.view.echo(engine, (&stretch, self.revision), &files, &options)
             }
         };
         shown.then(|| self.echoed())

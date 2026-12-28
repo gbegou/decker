@@ -220,6 +220,7 @@ fn spot(page: usize, transform: Transform, from: Point, to: Point) -> Spot {
         top: a.y.min(b.y).to_pt(),
         bottom: a.y.max(b.y).to_pt(),
         rtl: false,
+        space: false,
     }
 }
 
@@ -259,8 +260,11 @@ impl Reader<'_> {
                     for glyph in &text.glyphs {
                         let next = x + glyph.x_advance.at(text.size);
                         // How many characters the glyph shows: several for a ligature.
-                        let shown = text.text.get(glyph.range()).map_or(1, |shown| shown.chars().count()).max(1);
-                        let found = Spot { rtl, ..spot(page, here, Point::new(x, -above), Point::new(next, -below)) };
+                        let letters = text.text.get(glyph.range()).unwrap_or_default();
+                        let shown = letters.chars().count().max(1);
+                        let space = !letters.is_empty() && letters.chars().all(char::is_whitespace);
+                        let found =
+                            Spot { rtl, space, ..spot(page, here, Point::new(x, -above), Point::new(next, -below)) };
                         self.glyph(glyph.span, shown, found);
                         x = next;
                     }
@@ -293,7 +297,13 @@ impl Reader<'_> {
                 return;
             };
             if let Some(slot) = self.spots(text).get_mut(place) {
-                *slot = Some(found);
+                // The words before a citation are its own, and are not in its box.
+                let words = slot.filter(|words| same_place(words, &found));
+                *slot = Some(words.map_or(found, |words| Spot {
+                    left: words.left.min(found.left),
+                    right: words.right.max(found.right),
+                    ..found
+                }));
             }
             self.in_block_of_text(text, found);
         }
@@ -432,6 +442,11 @@ pub(super) fn holding<'a>(
     range: impl Fn(usize) -> &'a Range<usize> + 'a,
 ) -> impl Iterator<Item = usize> + 'a {
     std::iter::successors(last, |rank| outer[*rank]).filter(move |rank| range(*rank).contains(&at))
+}
+
+/// Whether two things are drawn on one line of a page.
+fn same_place(one: &Spot, other: &Spot) -> bool {
+    one.page == other.page && super::same_line(one, other.top, other.bottom)
 }
 
 /// Widens the box a block has on the page of a spot, or gives it one there.

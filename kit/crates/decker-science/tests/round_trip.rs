@@ -86,6 +86,7 @@ fn notation() -> impl Strategy<Value = Notation> {
             symbol,
             description,
             units,
+            ..Notation::default()
         },
     )
 }
@@ -102,6 +103,7 @@ fn acronym() -> impl Strategy<Value = Acronym> {
             long,
             description,
             abbreviation,
+            ..Acronym::default()
         },
     )
 }
@@ -111,7 +113,7 @@ fn acronym() -> impl Strategy<Value = Acronym> {
 fn groups() -> impl Strategy<Value = Vec<Group>> {
     prop::collection::vec(translated(false), 3).prop_map(|titles| {
         let keys = ["sym", "sym.greek", "acr"];
-        keys.iter().zip(titles).map(|(key, title)| Group { key: key.to_string(), title }).collect()
+        keys.iter().zip(titles).map(|(key, title)| Group { key: key.to_string(), title, ..Group::default() }).collect()
     })
 }
 
@@ -135,11 +137,12 @@ fn set() -> impl Strategy<Value = NotationSet> {
             languages: vec!["en".into(), "fr".into(), "de".into()],
             styles: styles
                 .into_iter()
-                .map(|(template, description)| Style { name: name(), template, description })
+                .map(|(template, description)| Style { name: name(), template, description, ..Style::default() })
                 .collect(),
             groups,
             notations: std::iter::once(base).chain(named).collect(),
             acronyms: acronyms.into_iter().map(|acronym| Acronym { name: name(), ..acronym }).collect(),
+            ..NotationSet::default()
         }
     })
 }

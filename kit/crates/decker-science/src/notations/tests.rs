@@ -315,7 +315,11 @@ fn groups_and_languages() {
     let mut s = set();
     s.put_group(
         Some("sym"),
-        Group { key: "symbols".into(), title: Translated(vec![("en".into(), Rendered::both("Symbols"))]) },
+        Group {
+            key: "symbols".into(),
+            title: Translated(vec![("en".into(), Rendered::both("Symbols"))]),
+            ..Default::default()
+        },
     )
     .unwrap();
     assert_eq!(s.groups.iter().map(|g| g.key.as_str()).collect::<Vec<_>>(), ["symbols", "symbols.greek"]);

@@ -355,15 +355,4 @@ impl OpenDocument {
         self.take_around(read.alone, read.disk);
         Ok(read.document)
     }
-
-    /// The chapter as it was in an earlier text of the whole document.
-    pub(super) fn earlier_alone(&self, file: &str, whole: &Document) -> Result<Document, FolderError> {
-        let Some(cut) = whole.cut_out(file, None) else {
-            return Err(FolderError::NotInVersion { path: file.to_string() });
-        };
-        let mut earlier = cut.chapter;
-        earlier.meta = self.document.meta.clone();
-        earlier.layout = self.document.layout.clone();
-        Ok(earlier)
-    }
 }

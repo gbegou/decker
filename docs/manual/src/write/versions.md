@@ -12,10 +12,17 @@ Open the panel with **File, Versions**, say in a few words what changed if you l
 
 Each version in the list has two buttons:
 
-- **Compare** shows what you've changed since then, as [tracked changes](review.md), and tells you how
-  many changes it found.
+- **Compare** shows what has changed since then, on pages of its own.
 - **Restore** puts the document back as it was. decker saves what you have now as a version first,
   so you can always change your mind.
+
+![What changed since a version](../images/write-compare.png)
+
+A comparison only shows; it never touches your document. New words are underlined and removed ones struck out, each with
+the name of whoever wrote it. The list beside the pages also has what the pages can't mark: a new
+title, a layout option, a picture that was replaced. **Previous change** and **Next change** take you from one to the
+next. **Export as PDF…** saves the marked pages, for a reviewer who wants to see what you did. **Close comparison** or
+Esc takes you back.
 
 Saving with Ctrl+S only writes the file. It doesn't make a version.
 
@@ -29,17 +36,18 @@ can all reach, such as a network drive or a synchronized folder, or a git reposi
 
 **To share a document**, open the same panel, enter the folder or the repository's web
 address under **Sharing**, and click **Share**. A repository's address has to start with `https://`: the `ssh` one
-doesn't work.
+doesn't work. Then click **Send**: until you do, there is nothing for the others to join.
 
 **To join one**, choose **Join shared document…** on the start screen. Enter the folder or web address you were
-given, click **Download copy…**, and choose where to save your copy.
+given, click **Download copy…**, and choose where to save your copy. decker suggests the document's title as the file name.
 
 From then on, you both use two buttons:
 
 - **Send** gives your changes to the others. If you have unsaved changes, decker saves them as a
   version first.
 - **Receive changes** brings theirs in, as tracked changes with their names. Accept or reject
-  them, then send.
+  them, then send. decker tells you how many wait for you, or that there's nothing left to decide because the others
+  already accepted everything.
 
 Before it receives, decker saves what you have as a version. If the result isn't what you wanted, use
 Undo, or **Restore** that version.
@@ -49,16 +57,16 @@ Undo, or **Restore** that version.
 There's no need to take turns. Say a paragraph has three sentences. You correct the first while Ben
 rewrites the last: you get both. The same goes for two rows of a table, and for a caption you reword under a picture Ben replaced.
 
-After **Receive changes**, the panel tells you what to look at:
+After **Receive changes**, a line above the pages tells you what to look at:
 
 - **You both changed the same words.** You wrote "0.52 of the chord" and Ben wrote "48 % of the chord". The page shows
   yours struck out and Ben's inserted. Accept to take Ben's, or reject to keep yours. When both of you change
   a number, decker always asks.
 - **You both changed a sentence, in different words.** Both changes are in. Read the sentence again, as
   it may need a third touch.
-- **Ben moved a section.** The panel says so ("Section 3.2 moved after Section 4.1"), and it's
+- **Ben moved a section.** The line says so ("Section 3.2 moved after Section 4.1"), and it's
   already moved in your copy, with your edits in it. Nothing marks it on the page, so use Undo if you disagree.
-  The panel tells you the same way when he changed the title block or the layout.
+  It tells you the same way when he changed the title block or the layout.
 - **You both changed something outside the text**, such as an entry in the bibliography. Yours stays, and you choose
   under **Review, Changes and comments**. The next section shows how.
 - **You both used one name for two things.** You added a paper as `ito2001`, and so did Ben, but his is another
@@ -79,7 +87,7 @@ brought together:
 | What | How your copies are combined |
 |---|---|
 | Bibliography (`.bib`) | entry by entry, and field by field: you add the DOI, Ben corrects the year, you get both |
-| Notations and acronyms | one by one, by name |
+| Notations and acronyms | one by one, by name. If one of you renames a notation, the formulas the other wrote follow |
 | Title, authors, keywords and other fields at the top | field by field |
 | Layout | option by option. The panel tells you that the layout has changed. When you both set the same option, Ben's waits as a [proposal](review.md) |
 | Captions and credits kept with a picture | picture by picture |
@@ -93,6 +101,11 @@ now and shows a card with both under **Review, Changes and comments**:
 - **Keep mine** drops Ben's.
 - **Take theirs** replaces yours.
 - **Keep both** adds Ben's beside yours under another name. You'll find it for entries, notations and files.
+
+The card shows a reference as it prints, a symbol as it looks, and the fields that differ. Click **Source** to see what your
+files contain instead.
+
+![Choosing between two versions of an entry](../images/write-choices.png)
 
 Suppose you both replaced `tank.png`. Until you choose, Ben's picture sits next to yours as `tank-ben.png`, so you can
 open both and compare. Undo takes back a choice, and it takes back everything you received, files included.

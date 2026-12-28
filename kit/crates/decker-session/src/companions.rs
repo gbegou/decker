@@ -10,13 +10,13 @@
 //! a [`Diagnostic`], and the document is shown without it.
 
 use std::collections::BTreeSet;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use decker_doc::{Diagnostic, Place};
 use decker_science::bib::{bib_keys, BibSource};
 use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
 use decker_science::{BibFile, NotationSet};
-use decker_typeset::{readable_bib, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
+use decker_typeset::{readable_bib, Earlier, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
 
 use crate::folder::Folder;
 
@@ -66,11 +66,16 @@ pub struct Companions {
     notations_said: Vec<Diagnostic>,
     /// What went wrong reading the bibliography, and what was mended.
     bibliography_said: Vec<Diagnostic>,
+    /// For a comparison, the title block and the layout of the version compared with.
+    earlier: Option<Arc<Earlier>>,
     /// How many times files were read: see [`Companions::reads`].
     reads: u64,
     /// What [`Companions::options`] gave last, with the reads and the language it is for.
     options: Mutex<Option<(u64, String, Options)>>,
 }
+
+/// What to do about something decker does not know in a file.
+pub(crate) const UNREAD_HINT: &str = "It's kept in the file and changes nothing on the pages. Check how it is spelled.";
 
 impl Companions {
     /// Reads the notations of a folder. This comes first when a document is opened: the
@@ -112,6 +117,21 @@ impl Companions {
                 None
             }
         };
+        let unread = self.notations.iter().flat_map(NotationSet::unread);
+        self.notations_said.extend(unread.map(|(field, of)| {
+            let place = Place::File { name: NOTATIONS_FILE.to_string(), line: None };
+            let whose = match of.as_slice() {
+                [] => String::new(),
+                [one] => format!(" of {one}"),
+                [one, others @ ..] => format!(" of {one} and {} more", others.len()),
+            };
+            Diagnostic::warning(
+                "notations.unknown_field",
+                place,
+                format!("{NOTATIONS_FILE}: decker doesn't know the field `{field}`{whose}."),
+            )
+            .with_hint(UNREAD_HINT)
+        }));
     }
 
     /// Says which entries of the notations are left out, being `wrong` in the file, and which are shown as
@@ -228,9 +248,16 @@ impl Companions {
         options
     }
 
+    /// Has the pages mark what changed outside the text since an earlier version.
+    pub(crate) fn compares_with(&mut self, earlier: Arc<Earlier>) {
+        self.earlier = Some(earlier);
+        self.reads += 1;
+    }
+
     /// See [`Companions::options`].
     fn worked_out(&self, language: &str) -> Options {
-        let mut options = Options { definitions: self.definitions.clone(), ..Options::default() };
+        let mut options =
+            Options { definitions: self.definitions.clone(), earlier: self.earlier.clone(), ..Options::default() };
         if let Some(notations) = self.mended.as_ref().or(self.notations.as_ref()) {
             options = options.with_notations(notations, language);
         }

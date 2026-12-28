@@ -191,6 +191,7 @@ impl GivenMetadata {
             subject: self.subject.unwrap_or(kept.subject),
             keywords: self.keywords.or(kept.keywords),
             date: self.date.unwrap_or(kept.date),
+            unread: kept.unread,
         }
     }
 }

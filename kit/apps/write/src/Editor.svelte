@@ -8,13 +8,16 @@
   import { onDestroy, tick } from "svelte";
   import type { Backend } from "$ui/backend/backend";
   import { figureOf } from "$ui/document/figures";
-import { loadFonts } from "$ui/document/fonts.svelte";
+  import type { Received } from "$ui/wire/Received";
+  import type { ShownComparison } from "$ui/document/comparison";
+  import { loadFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane, WayBack } from "$ui/commands/panes";
   import { propertiesOf } from "$ui/document/properties";
   import { onMac } from "$ui/commands/shortcut";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentFinder } from "$ui/document/finder";
   import ChapterBar from "$ui/parts/ChapterBar.svelte";
+  import Comparison from "$ui/parts/Comparison.svelte";
   import ContinueLine from "$ui/parts/ContinueLine.svelte";
   import DocumentPanel from "$ui/parts/DocumentPanel.svelte";
   import FindBar from "$ui/parts/FindBar.svelte";
@@ -53,6 +56,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   import { DETACHABLE } from "$ui/panels/panels";
   import { Panels } from "$ui/panels/panels.svelte";
   import { PANEL_COMPONENTS } from "$ui/panels/registry";
+  import type { CommandId } from "$ui/commands/registry";
   import type { DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
   import Boxes from "./Boxes.svelte";
@@ -234,6 +238,14 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   // of the first drawing is the document for good.
   // svelte-ignore state_referenced_locally
   const commands = commandsOf(document, view);
+  // While a comparison shows, the document is out of sight: nothing may change it.
+  const inComparison: readonly CommandId[] = OF_THE_FILE;
+  commands.add(
+    ...commands.all().map((command) => ({
+      ...command,
+      enabled: () => (comparison === null || inComparison.includes(command.id)) && command.enabled?.() !== false,
+    })),
+  );
 
   /** The file input that asks for a `.bib` file; the command clicks it. */
   let bibFileField: HTMLInputElement | undefined = $state();
@@ -317,6 +329,11 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   function keyDown(event: KeyboardEvent): void {
     // While a drawing is edited, the keys are its own; those it has no use for come back (`onkey`).
     if (drawings.open) return;
+    if (comparison) {
+      // The keys of the pages have nothing to act on.
+      if (commands.press(event, onMac(), true, OF_THE_FILE)) event.preventDefault();
+      return;
+    }
     const target = event.target as HTMLElement;
     // The hidden field of the pages is the document itself; any other field (of a
     // panel, of the source editor) keeps the keys that mean something in a field.
@@ -373,8 +390,37 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     });
   });
 
-  /** What was just merged from a Word file, until the person has seen it. */
-  let merged = $state<{ from: string; told: string[]; problems: string[] } | null>(null);
+  /** What changed since a version, shown in the place of the pages. */
+  let comparison: ShownComparison | null = $state.raw(null);
+  onDestroy(() => void comparison?.pages.close());
+
+  /** Goes back to the pages of the document. */
+  async function closeComparison(): Promise<void> {
+    const { pages: compared } = comparison ?? {};
+    comparison = null;
+    await compared?.close();
+    await tick();
+    pages?.focus();
+  }
+
+  /** Writes the pages of the comparison in a PDF. */
+  function exportComparison(): void {
+    const compared = comparison?.pages;
+    if (!compared) return;
+    void work.exportWith(say("comparison.file", { name: document.name }), async (path) => {
+      await compared.exportPdf(path);
+      return [];
+    });
+  }
+
+  /** What to say of the changes that just came, received or merged from a Word file, until the person has seen it. */
+  let merged = $state.raw<{ said: string[]; problems: string[] } | null>(null);
+
+  /** Shows the changes received: a line over the pages says what to look at, the panel lists them. */
+  function showReceived(received: Received): void {
+    merged = { said: [say("sharing.received", { name: received.from ?? "" }), ...told(received)], problems: [] };
+    if (received.to_review > 0 || received.differences > 0) view.review = true;
+  }
 
   /** Shows the whole document, from a chapter that is open alone: its window, or this one. */
   async function openMain(): Promise<void> {
@@ -396,9 +442,12 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     if (!path) return;
     await work.attempt(async () => {
       const done = await document.mergeWord(path);
-      merged = { from: done.from, told: told(done), problems: done.problems.map((problem) => problem.message) };
-      // Their changes are there to accept or reject: the panel that lists them opens.
-      view.review = true;
+      const shared = (await document.versions.list())?.shared != null;
+      const undecided = shared && done.to_review > 0 ? [say("merge.undecided")] : [];
+      const said = [say("merge.done", { name: done.from, what: [...told(done), ...undecided].join(" ") })];
+      merged = { said, problems: done.problems.map((problem) => problem.message) };
+      // The panel that lists what is to be decided opens.
+      if (done.to_review > 0 || done.differences > 0) view.review = true;
     });
   }
 
@@ -427,9 +476,12 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     });
   });
 
-  // The problems panel opens by itself when the document has an error.
+  /** Whether the problems panel was open once: closed since, it stays so until it is asked for. */
+  let problemsSeen = false;
+  // It opens by itself the first time the document has an error. The status bar then says how many there are.
   $effect(() => {
-    if (document.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
+    if (view.problems) problemsSeen = true;
+    else if (!problemsSeen && document.diagnostics.some((problem) => problem.severity === "Error")) view.problems = true;
   });
 
   // The name of the document, with a dot when it is not saved, as the window's title.
@@ -455,7 +507,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
       <Toolbar {commands} items={["zoomOut", "zoomIn"]} />
     </div>
   {:else}
-    <div class="bar">
+    <div class="bar" inert={comparison !== null}>
       <Toolbar {commands} items={["undo", "redo", "|"]} />
       <ShapePicker bind:this={shapes} {document} onwent={() => pages?.focus()} />
       <Toolbar
@@ -470,7 +522,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     </div>
   {/if}
 
-  {#if view.find}
+  {#if view.find && !comparison}
     <FindBar
       {finder}
       onclose={() => {
@@ -480,7 +532,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
     />
   {/if}
 
-  {#if view.format}
+  {#if view.format && !comparison}
     <FormatBar
       style={document.shown?.style}
       onchange={(value) => document.input({ type: "Style", value })}
@@ -496,7 +548,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   <input bind:this={bibFileField} type="file" accept=".bib,.json" hidden data-bib-file onchange={() => void bibFileChosen()} />
   {#if merged}
     <Told
-      text={[say("merge.done", { name: merged.from }), ...merged.told].join(" ")}
+      text={merged.said.join(" ")}
       problems={merged.problems}
       label={say("merge.problems")}
       onclose={() => (merged = null)}
@@ -508,6 +560,8 @@ import { loadFonts } from "$ui/document/fonts.svelte";
 
   {#if drawings.open}
     <div class="middle"><Drawing {backend} drawing={drawings.open} onkey={keyPastDrawing} onclose={() => void drawings.close()} /></div>
+  {:else if comparison}
+    <div class="middle"><Comparison {comparison} onexport={exportComparison} onclose={() => void closeComparison()} /></div>
   {:else}
   <div class="middle">
     {#if view.outline && !document.sourceOnly}
@@ -555,7 +609,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
           <SidePanel name="macros" onclose={() => shut(() => (macros.panel = false))}><MacroPanel {macros} /></SidePanel>
         {/if}
         {#if view.versions}
-          <SidePanel name="versions" onclose={() => shut(() => (view.versions = false))}><Versions of={document} {document} onsign={onsettings} oncompared={() => (view.review = true)} /></SidePanel>
+          <SidePanel name="versions" onclose={() => shut(() => (view.versions = false))}><Versions of={document} {document} onsign={onsettings} onreceived={showReceived} oncompared={(found) => (comparison = found)} /></SidePanel>
         {/if}
         {#if view.problems}
           <SidePanel name="problems" onclose={() => shut(() => (view.problems = false))}><Problems {document} onwent={() => pages?.focus()} /></SidePanel>
@@ -565,7 +619,7 @@ import { loadFonts } from "$ui/document/fonts.svelte";
   </div>
   {/if}
 
-  <WriteStatus {document} tracking={view.tracking} changes={view.changes} onreview={() => (view.review = true)} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
+  <WriteStatus {document} tracking={view.tracking} changes={view.changes} onreview={() => (view.review = true)} onproblems={view.problems ? null : () => (view.problems = true)} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
       languagePlace = { x, y };
       view.language = "selection";
     }} counts={documentCounts(

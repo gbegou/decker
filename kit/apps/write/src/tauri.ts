@@ -119,11 +119,12 @@ export class TauriBackend implements Backend {
     return { text, html, picture };
   }
 
-  async chooseNewDocument(): Promise<string | null> {
+  async chooseNewDocument(name?: string): Promise<string | null> {
     // A document is one file: the ending is added when the person typed none, whatever the
     // system's box does.
     const filters = [fileFilter(DOCUMENT_FILE.words, DOCUMENT_FILE.extension)];
-    const path = await save({ title: say("file.newDocument"), defaultPath: DOCUMENT_FILE.proposed, filters });
+    const proposed = name ? `${name}.${DOCUMENT_FILE.extension}` : DOCUMENT_FILE.proposed;
+    const path = await save({ title: say("file.newDocument"), defaultPath: proposed, filters });
     return path ? withExtension(path, DOCUMENT_FILE.extension) : null;
   }
 

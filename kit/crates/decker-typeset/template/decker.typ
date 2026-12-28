@@ -216,15 +216,16 @@
   pattern.levels.first().first() + numbering(numeral, count.pos().last()) + pattern.suffix
 }
 
-// The argument that gives a figure such a number; nothing when Typst counts.
-#let held-number(number) = if number == none { (:) } else { (numbering: held(number)) }
+// The argument that gives a figure such a number; nothing when Typst counts. `false` is for one that a
+// tracked change removes: it has no number.
+#let held-number(number) = if number == none { (:) } else if number == false { (numbering: none) } else { (numbering: held(number)) }
 
 // A displayed formula. `alt` says it in words, for a screen reader; `number` is its number
 // when it is not counted.
 #let equation(numbered: true, alt: none, number: none, body) = {
-  set math.equation(numbering: held("(" + number + ")")) if number != none
+  set math.equation(numbering: held("(" + number + ")")) if type(number) == str
   set math.equation(alt: alt) if alt != none
-  set math.equation(numbering: none) if not numbered
+  set math.equation(numbering: none) if not numbered or number == false
   body
 }
 
@@ -517,7 +518,7 @@
   figure(
     kind: "decker-" + kind,
     supplement: title,
-    numbering: if number != none { held(number) } else if numbered { "1" } else { none },
+    numbering: if type(number) == str { held(number) } else if number == none and numbered { "1" } else { none },
     outlined: false,
     // The name travels as the caption; the rule in `document` lays all of it out.
     caption: name,
@@ -648,6 +649,10 @@
 // One piece of a running head: words, or a field (`(field: "page")`).
 #let head-piece(piece, meta, words) = {
   if type(piece) == str { return piece }
+  // In a comparison: what the head was, and what it is.
+  for (name, mark) in (deleted: deleted, inserted: inserted) {
+    if name in piece { return mark(piece.at(name).map(one => head-piece(one, meta, words)).join()) }
+  }
   let field = piece.field
   if field == "title" { meta.title }
   else if field == "authors" { name-list(meta.authors.map(author => author.name), words.and) }
@@ -704,7 +709,8 @@
       // A title is never cut at the end of a line.
       block(below: 1.4em, text(size: if alone { 2.2em } else { 1.7em }, weight: "bold", hyphenate: false, par(leading: 0.5em, meta.title)))
     }
-    if meta.authors.len() > 0 {
+    // Of a comparison: the names alone, those that came and those that went marked.
+    if "shown-authors" in meta { block(below: 0.8em, meta.shown-authors.join(", ")) } else if meta.authors.len() > 0 {
       // Institutions are numbered only when there are several.
       let numbered = meta.affiliations.len() > 1
       block(below: 0.8em, meta.authors.map(author => {
@@ -731,9 +737,9 @@
         set text(size: 0.95em)
         [*#words.abstract.* ]
         meta.abstract
-        if meta.keywords.len() > 0 {
+        if meta.at("shown-keywords", default: meta.keywords).len() > 0 {
           parbreak()
-          [*#words.keywords:* #meta.keywords.join(", ")]
+          [*#words.keywords:* #meta.at("shown-keywords", default: meta.keywords).join(", ")]
         }
       })
     }
@@ -929,7 +935,7 @@
   set figure(gap: 0.8em)
   show figure.caption: it => block(sticky: it.position == top, std.layout(room => {
     // The journals that number their tables I, II, III write TABLE I over them.
-    let shown = if numbers.roman-tables and it.kind == table {
+    let shown = if numbers.roman-tables and it.kind == table and it.numbering != none {
       [#upper(it.supplement)~#context it.counter.display(it.numbering)#it.separator#it.body]
     } else { it }
     if measure(shown).width <= room.width { shown } else {

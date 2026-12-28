@@ -55,7 +55,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use decker_container::KeptWork;
-use decker_slides::edit::Selection;
+use decker_slides::edit::{Position, Selection};
 use decker_slides::{format, Container, Presentation};
 use decker_text::CharStyle;
 use decker_typeset::{Files, Patience};
@@ -131,6 +131,9 @@ pub struct OpenPresentation {
     /// Where the up and down arrows aim, across the page, while they are pressed one
     /// after the other (see `typing/keys.rs`).
     column: Option<f64>,
+    /// The place the End key went to when it is also where the next line starts (a word is cut there): the caret
+    /// is drawn at the end of its line.
+    line_end: Option<Position>,
     /// The style set at a bare caret (bold, then type), with the caret it was set at:
     /// the next letters typed there take it. Forgotten once the selection moves.
     caret_style: Option<(Selection, CharStyle)>,
@@ -194,6 +197,7 @@ impl OpenPresentation {
             seen: Vec::new(),
             file: None,
             column: None,
+            line_end: None,
             caret_style: None,
             step: None,
             library: Library::new(Settings::standard()),

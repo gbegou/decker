@@ -25,7 +25,8 @@
 //!
 //! When the document tracks changes ([`crate::Metadata::track_changes`]), text typed is
 //! marked as inserted and text deleted stays, marked as deleted; a block added or removed
-//! is marked as a whole. Changes of structure (a paragraph split in two, a row added to a
+//! is marked as a whole. A formula, a code or a picture changed for another is one block struck and
+//! one inserted. Changes of structure (a paragraph split in two, a row added to a
 //! table) and of formatting are made directly and are not tracked.
 //!
 //! ```

@@ -5,11 +5,11 @@
 //! meet in this file, and the compiler checks neither side. An option added to the layout takes a
 //! line in [`layout`] and its use in the template; a test of the page is what shows that both agree.
 
-use decker_doc::Part;
+use decker_doc::{Metadata, Part};
 use decker_layout::{HeadPiece, Pattern, ResolvedHeads, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
-use crate::source::{Call, Value};
+use crate::source::{Call, Content, Value};
 
 /// The call of the template's `document` function.
 pub(super) fn document_call(writer: &mut Writer) -> Call {
@@ -77,6 +77,8 @@ fn strings(list: &[String]) -> Value {
 /// The resolved layout, group by group, under the names the template reads.
 fn layout(writer: &Writer) -> Value {
     let layout = &writer.layout;
+    let earlier = writer.options.earlier.as_ref();
+    let before = earlier.map(|one| decker_layout::resolve(&one.layout, &one.meta.language));
     let (page, text, headings, numbers) = (&layout.page, &layout.text, &layout.headings, &layout.numbering);
     let page = page_value(page);
     let text = Value::dict([
@@ -130,8 +132,8 @@ fn layout(writer: &Writer) -> Value {
         ("table-grid", layout.table_grid.into()),
         ("floating", layout.figures_top.into()),
         ("spanned", writer.spanned.into()),
-        ("header", heads(&layout.header)),
-        ("footer", heads(&layout.footer)),
+        ("header", heads(&layout.header, before.as_ref().map(|layout| &layout.header))),
+        ("footer", heads(&layout.footer, before.as_ref().map(|layout| &layout.footer))),
         ("notes", notes),
         ("words", words(writer)),
     ])
@@ -154,10 +156,47 @@ fn page_value(page: &decker_layout::ResolvedPage) -> Value {
     ])
 }
 
-/// A running head: for each of its three places, its pieces.
-fn heads(heads: &ResolvedHeads) -> Value {
-    let pieces = |pieces: &[HeadPiece]| Value::Array(pieces.iter().map(head_piece).collect());
-    Value::dict([("left", pieces(&heads.left)), ("center", pieces(&heads.center)), ("right", pieces(&heads.right))])
+/// A running head: for each of its three places, its pieces. Where it differs from what it was `before`, the
+/// pieces of both, marked.
+fn heads(heads: &ResolvedHeads, before: Option<&ResolvedHeads>) -> Value {
+    let list = |pieces: &[HeadPiece]| Value::Array(pieces.iter().map(head_piece).collect());
+    let marked = |name: &str, pieces: &[HeadPiece]| Value::dict([(name, list(pieces))]);
+    let place = |of: fn(&ResolvedHeads) -> &Vec<HeadPiece>| match before.map(of).filter(|was| *was != of(heads)) {
+        Some(was) => {
+            let both = [("deleted", was), ("inserted", of(heads))];
+            Value::Array(both.iter().filter(|(_, one)| !one.is_empty()).map(|(name, one)| marked(name, one)).collect())
+        }
+        None => list(of(heads)),
+    };
+    Value::dict([
+        ("left", place(|heads| &heads.left)),
+        ("center", place(|heads| &heads.center)),
+        ("right", place(|heads| &heads.right)),
+    ])
+}
+
+/// A line of the title block of a comparison: what it was, struck, and what it is.
+fn changed_line(was: &str, is: &str) -> Value {
+    let mut line = Content::new();
+    for (function, words) in [("decker.deleted", was), ("decker.inserted", is)] {
+        if !words.is_empty() {
+            let mut one = Content::new();
+            one.text(words);
+            line.append(one.inside(function));
+        }
+    }
+    Value::Content(line)
+}
+
+/// The names, or the keywords, that are printed: strings, and in a comparison those that came or went as marked
+/// content, the ones that went last. `None` when they are the same.
+fn changed_list(was: &[&str], are: &[&str]) -> Option<Value> {
+    if was == are {
+        return None;
+    }
+    let now = are.iter().map(|one| if was.contains(one) { Value::string(one) } else { changed_line("", one) });
+    let gone = was.iter().filter(|one| !are.contains(one)).map(|one| changed_line(one, ""));
+    Some(Value::Array(now.chain(gone).collect()))
 }
 
 /// A piece of a running head: words as a string, a field as `(field: "page")`.
@@ -259,16 +298,32 @@ fn meta(writer: &mut Writer) -> Value {
             ("corresponding", author.corresponding.into()),
         ])
     });
-    Value::dict([
+    let earlier = writer.options.earlier.as_ref().map(|one| &one.meta);
+    let date = match earlier.filter(|before| before.date != meta.date) {
+        Some(before) => changed_line(&before.date, &meta.date),
+        None => Value::string(&meta.date),
+    };
+    let mut lines = vec![
         ("title", title.unwrap_or(Value::None)),
         ("authors", Value::Array(authors.collect())),
         ("affiliations", strings(meta.printed_affiliations())),
         ("abstract", summary.unwrap_or(Value::None)),
         ("keywords", strings(&meta.keywords)),
-        ("date", Value::string(&meta.date)),
+        ("date", date),
         ("language", Value::string(&language(&meta.language))),
         ("region", region(&meta.language)),
-    ])
+    ];
+    if let Some(before) = earlier {
+        fn names(meta: &Metadata) -> Vec<&str> {
+            meta.printed_authors().map(|author| author.name.as_str()).collect()
+        }
+        fn words(meta: &Metadata) -> Vec<&str> {
+            meta.keywords.iter().map(String::as_str).collect()
+        }
+        lines.extend(changed_list(&names(before), &names(meta)).map(|shown| ("shown-authors", shown)));
+        lines.extend(changed_list(&words(before), &words(meta)).map(|shown| ("shown-keywords", shown)));
+    }
+    Value::dict(lines)
 }
 
 /// A numbering pattern for the template: the pattern as text where Typst reads it the same, else taken apart

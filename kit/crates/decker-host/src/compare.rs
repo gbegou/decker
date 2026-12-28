@@ -1,6 +1,6 @@
 //! What changed between two versions of an open presentation, or since one: the call of the
-//! Versions panel of decker Stage. (A document is compared by its text, which then shows the
-//! changes as tracked ones: `versions.rs`.)
+//! Versions panel of decker Stage. (A document is compared in `comparison.rs`, which shows the pages with the
+//! changes marked.)
 //!
 //! A version is read as a presentation of its own, in a folder of the area made for the time of
 //! the call: the slides of a version are drawn with the pictures and the notations of that

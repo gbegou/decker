@@ -63,25 +63,6 @@ impl OpenDocument {
         self.turn_into(&wanted)
     }
 
-    /// Shows what changed since an earlier text of the document (a version of its
-    /// history): the document gets tracked changes that say what was written and what
-    /// was removed since then (see [`decker_doc::diff`]). The person reviews them like
-    /// any tracked change; undo takes the marks away in one step. `None` when nothing
-    /// differs. `earlier` is the text of the whole document, also for a chapter open alone.
-    ///
-    /// # Errors
-    ///
-    /// [`SourceError::Read`] when the earlier text is not a document.
-    pub fn show_changes_since(&mut self, earlier: &str) -> Result<Option<Done>, SourceError> {
-        let mut before = self.folder.parse(earlier, &self.companions.acronyms())?;
-        if let Some(file) = self.chapter_alone() {
-            before = self.earlier_alone(file, &before)?;
-        }
-        let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
-        let compared = decker_doc::diff(&before, &self.document, &stamp);
-        self.turn_into(&compared)
-    }
-
     /// Changes the document into `wanted`, as one command that undo takes back. `None`
     /// when the document is `wanted` already.
     pub(super) fn turn_into(&mut self, wanted: &decker_doc::Document) -> Result<Option<Done>, SourceError> {

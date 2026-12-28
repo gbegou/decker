@@ -31,3 +31,19 @@ test("elements outside the slides are one line of Problems, which selects them s
   }
   await page.close();
 });
+
+test("the list of problems, once closed, stays closed until it is asked for", async () => {
+  const { page } = await rig.open(1, undefined, (text) => text.replace('source = "tank.png"', 'source = "gone.png"'));
+  const problems = page.locator("[data-pane=problems]");
+  const count = page.locator("[data-status=problems]");
+  await problems.waitFor();
+  await problems.getByRole("button", { name: "Close" }).click();
+  await until(async () => /^\d+ problems?$/.test(await count.innerText()), "how many there are");
+  await page.keyboard.press("Control+Shift+N");
+  await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Not saved", "the change");
+  await page.waitForTimeout(500);
+  assert.equal(await problems.count(), 0, "still closed");
+  await count.click();
+  await problems.waitFor();
+  await page.close();
+});
