@@ -63,7 +63,7 @@ pub use diff::{compare, diff, merge, Comparison, Merged, TitleChange, VersionSta
 pub use difference::{Difference, DifferenceOf, ShownDifference};
 pub use document::{Document, Position};
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};
-pub use label::{folded, label_fault, slug, usable_label};
+pub use label::{folded, label_fault, slug, usable_label, words_of_label};
 pub use layout_proposal::{LayoutProposal, ProposedLayout};
 pub use meta::{Author, Metadata};
 pub use notation_uses::{NotationUse, UseKind};

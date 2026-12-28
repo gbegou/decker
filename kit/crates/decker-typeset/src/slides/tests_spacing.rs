@@ -72,7 +72,7 @@ fn the_lines_of_a_paragraph_are_as_far_apart_as_it_says() {
 fn a_placeholder_gives_the_spaces_a_paragraph_does_not_say() {
     let mut presentation = Presentation::new();
     let style = PlaceholderStyle { space_after: Some(40.0), ..PlaceholderStyle::default() };
-    let place = Placeholder { name: "body".into(), rect: Some(RECT), style, prefix: String::new() };
+    let place = Placeholder { name: "body".into(), rect: Some(RECT), style, ..Placeholder::default() };
     presentation.push_theme(Theme { name: "Plain".into(), placeholders: vec![place], ..Theme::default() });
     let paragraphs = vec![
         Paragraph::plain("x"),

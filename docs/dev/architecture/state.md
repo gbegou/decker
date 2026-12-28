@@ -47,12 +47,12 @@ second is rebuilt at any time from what the first says.
 | The unpacked copy of an open `.dkw` or `.dks` | `open/` in the data folder of decker | `decker-container` |
 | The recovery copy | in `kept/` of the data folder of this computer; for a `.dkw` or `.dks`, in its working folder | the session, every 15 s while there is unsaved work |
 | Where each document was left: its section, and how far in it | `left/` in the data folder of this computer, never in the document | `decker-host/src/left_at.rs`, at Save and at Close |
-| The settings: the libraries, the Python of macros, the documents whose macros are trusted | `settings.toml` | `decker-session/src/settings.rs`, `macros.rs` |
+| The settings: the libraries, the name that signs, the Python of macros, the documents whose macros are trusted | `settings.toml` | `decker-session/src/settings.rs`, `macros.rs` |
 | The words added to the dictionary | `words.txt` | `decker-session/src/spelling.rs` |
 | Dictionaries the person added | `dictionaries/` | the person |
 | The logs, and whether the debug mode is on | `logs/` | `decker-host/src/diagnosis/` |
 | How the apps that run find each other | a small file for each, in `run/` | `decker-mcp/src/link/place.rs` |
-| The name of the author, the files opened lately, where the panels are | the storage of the web view (`localStorage`), one for each app | `apps/ui/src/settings/`, `panels/panels.ts` |
+| The name that signs, as this app knew it last, the files opened lately, where the panels are | the storage of the web view (`localStorage`), one for each app | `apps/ui/src/settings/`, `panels/panels.ts` |
 
 The **settings folder** holds `settings.toml`, `words.txt`, `dictionaries/` and `logs/`. The **data folder** holds `open/` and `run/`
 (on Linux, `run/` is in the folder that the system gives for it, `$XDG_RUNTIME_DIR/decker`, when there is one).

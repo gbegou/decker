@@ -35,4 +35,8 @@ trigger: Trigger,
  * Its rank among the steps of its click, from all the elements of the slide; steps
  * of the same rank go in the order of their elements.
  */
-order: number, };
+order: number, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

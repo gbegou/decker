@@ -4,6 +4,7 @@
 
 import type { Backend } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
+import { nameOf } from "../settings/settings";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { OpenFile } from "./openFile.svelte";
@@ -73,8 +74,13 @@ export class FileWork {
 
   /** Asks where, keeps a copy there (a file, or a folder), and goes on with the copy. */
   async saveAs(asFolder = false): Promise<void> {
-    const path = await (asFolder ? this.backend.chooseNewFolder() : this.backend.chooseNewDocument());
+    const path = await (asFolder ? this.backend.chooseNewFolder() : this.backend.chooseNewDocument(nameOf(this.file.path)));
     if (!path) return;
+    // The name proposed is that of the file: taken as it is, there is no other file to make.
+    if (path === this.file.path) {
+      this.file.save();
+      return;
+    }
     await this.attempt(async () => {
       if ((await this.elsewhere.settle?.()) === false) return;
       await this.file.saveAs(path);

@@ -45,10 +45,11 @@ test("the box remembers the standard and the slides in the presentation", async 
   assert.match(pdf, /pdfaid:part/);
   assert.doesNotMatch(pdf, /<dc:(title|creator|subject)/);
 
-  await page.keyboard.press("Control+s");
+  // The talk was saved: it still is, with the choices in its file.
   await until(async () => /pdf_standard = "a-2b"/.test(await readFile(file, "utf8")), "the standard to be saved");
   assert.match(await readFile(file, "utf8"), /anonymous = true/);
   assert.match(await readFile(file, "utf8"), /pdf_slides = "talk"/);
+  await until(async () => !(await page.getByText("Not saved").isVisible()), "the talk to stay saved");
   box = await boxOf(page);
   assert.equal(await box.locator('[data-field="slides"]').inputValue(), "Talk");
   assert.equal(await box.getByLabel("PDF standard").inputValue(), "a-2b");
@@ -66,7 +67,6 @@ test("a handout on paper has several slides on a page, and lines", async () => {
   await page.getByText("Exported to").waitFor();
   // A4, upright.
   assert.match(await readFile(target, "latin1"), /MediaBox\s*\[0 0 595\.\d+ 841\.\d+\]/);
-  await page.keyboard.press("Control+s");
   await until(async () => /pdf_slides = "handout-2-lines"/.test(await readFile(file, "utf8")), "the choice to be saved");
   box = await boxOf(page);
   assert.equal(await box.getByLabel("Slides per page").inputValue(), "2");
@@ -81,5 +81,21 @@ test("a problem of the standard leads to its slide", async () => {
   await box.locator(".problems").getByRole("button").first().click();
   await box.waitFor({ state: "detached" });
   await page.locator("[data-element-panel]").waitFor();
+  await page.close();
+});
+
+test("a talk with unsaved work is not saved by an export", async () => {
+  const { page, file } = await rig.open();
+  const before = await readFile(file, "utf8");
+  await page.getByRole("button", { name: "Add slide" }).click();
+  await page.getByText("Not saved").waitFor();
+  const box = await boxOf(page);
+  await box.locator('[data-field="slides"]').selectOption("Talk");
+  const target = join(await mkdtemp(join(tmpdir(), "decker-pdf-")), "talk.pdf");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await box.getByRole("button", { name: "Export…" }).click();
+  await page.getByText("Exported to").waitFor();
+  assert.ok(await page.getByText("Not saved").isVisible());
+  assert.equal(await readFile(file, "utf8"), before);
   await page.close();
 });

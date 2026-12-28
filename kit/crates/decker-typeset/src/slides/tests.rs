@@ -365,6 +365,25 @@ fn an_outline_stresses_the_section_of_its_slide() {
 }
 
 #[test]
+fn on_a_slide_before_the_first_section_no_entry_of_the_outline_is_gray() {
+    let page = |own: Option<&str>, color| {
+        let mut presentation = Presentation::new();
+        let section = |title: Option<&str>| SlideAttrs { section: title.map(String::from), ..SlideAttrs::default() };
+        let slide = presentation.push_slide(section(own));
+        presentation.push_slide(section(Some("Waves")));
+        let attrs = ElementAttrs { rect: RECT, ..ElementAttrs::default() };
+        let outline = ElementKind::Outline(Outline { color, ..Outline::default() });
+        presentation.push_element(&Container::Slide(slide), attrs, outline);
+        let page = sound(&presentation, &Options::default()).compiled.svg(0).expect("a page");
+        page.contains("#8c8c8c")
+    };
+    assert!(!page(None, None), "gray before the first section");
+    assert!(page(Some("Tides"), None), "the other sections are gray in one");
+    let gray = decker_text::Color { red: 140, green: 140, blue: 140 };
+    assert!(page(None, Some(gray.into())), "a color chosen is kept");
+}
+
+#[test]
 fn the_elements_of_a_group_are_placed_in_fractions_of_it() {
     let mut presentation = Presentation::new();
     let slide = presentation.push_slide(SlideAttrs::default());

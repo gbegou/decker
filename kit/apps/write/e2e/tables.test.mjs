@@ -138,3 +138,18 @@ test("a citation asked for in the menu and given up leaves nothing in the text",
   assert.match(await readFile(file, "utf8"), /^## Method one two \\?@ three$/m);
   await page.close();
 });
+
+test("the place of the caption is not over the heading right above the table", async () => {
+  const { page } = await rig.open("# The rate grows linearly with the thickness\n\n|  |  |  |\n|---|---|---|\n|  |  |  |\n");
+  const cells = await cellsOf(page);
+  await clickIn(page, cells[0]);
+  const place = page.locator("[data-caption-place]");
+  await place.waitFor();
+  const [caption, first, last] = [await place.boundingBox(), cells[0], cells[2]];
+  const under = caption.y >= first.top - 1 && (caption.x >= last.right || caption.y >= cells.at(-1).bottom);
+  assert.ok(under, `beside the table or under it: ${JSON.stringify([caption, first, last])}`);
+  await place.click();
+  await page.keyboard.type("Rates");
+  await page.getByText("Not saved").waitFor();
+  await page.close();
+});

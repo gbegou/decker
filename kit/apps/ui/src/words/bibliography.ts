@@ -123,6 +123,7 @@ export const bibliography = {
   "library.thereAs": status("Already in the document as {keys}"),
   "library.update": command("Update from library"),
   "library.send": command("Send to library"),
+  "library.sendMissing": command("Send missing to library ({count})"),
   "library.sent": status("Sent to the library: {count}"),
   "library.differsFromLibrary": status("Differs from library"),
   "library.notInLibrary": status("Not in library"),

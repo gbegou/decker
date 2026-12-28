@@ -255,6 +255,12 @@ pub enum ManagerCall {
     SetKeyRule(KeyRule),
     /// Choose how attached files are kept. Answered by [`ManagerReply::Options`].
     SetFileRule(FileRule),
+    /// Keep the name that signs comments and changes, for every program of decker. Answered by
+    /// [`ManagerReply::Options`].
+    SetSigner {
+        /// The name; empty to sign nothing.
+        name: String,
+    },
     /// The keys entries would get if they were made again. Answered by [`ManagerReply::NewKeys`].
     NewKeys {
         /// The library.
@@ -319,6 +325,8 @@ pub enum ManagerCall {
 /// The choices of the person about their libraries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct ManagerOptions {
+    /// The name that signs comments and changes; `None` when it was never given on this computer.
+    pub signer: Option<String>,
     /// Whether DOIs may be looked up.
     pub may_look_up: bool,
     /// What they look for in a paper.

@@ -4,6 +4,10 @@
 // The page is not a text field: the window does not see the text around the caret.
 // It only knows what was typed since the `@`, which is all the completion needs.
 // These functions keep that up to date; they hold no state themselves.
+//
+// A space does not end it: a paper is found by its author and its title ("@orbach foam"), a figure by words of its
+// caption. It ends as soon as nothing fits what is typed after a space (`naming.svelte.ts`), so that a name left as it
+// is in a sentence has no list over it.
 
 /** What was typed after an `@`, while the completion is open. */
 export interface Pending {
@@ -14,12 +18,13 @@ export interface Pending {
 const NAME = /^[\p{L}\p{N}_:.\-]+$/u;
 
 /**
- * The completion after some text was typed: `@` opens it, the characters of a name
- * extend what is looked for, anything else (a space, a comma) closes it.
+ * The completion after some text was typed: `@` opens it, the characters of a name and a
+ * space between two words extend what is looked for, anything else (a comma) closes it.
  */
 export function afterTyping(pending: Pending | null, text: string): Pending | null {
   if (pending === null) return text === "@" ? { typed: "" } : null;
-  return NAME.test(text) ? { typed: pending.typed + text } : null;
+  const between = text === " " && pending.typed !== "" && !pending.typed.endsWith(" ");
+  return between || NAME.test(text) ? { typed: pending.typed + text } : null;
 }
 
 /**

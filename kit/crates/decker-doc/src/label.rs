@@ -100,12 +100,19 @@ pub fn folded(text: &str) -> String {
 pub fn slug(text: &str) -> String {
     /// Words beyond these make a label long and tell nothing more.
     const WORDS: usize = 3;
+    let mut words = words_of_label(text);
+    words.truncate(WORDS);
+    words.join("-")
+}
+
+/// All the words of a text as they are written in a label: in lower case, without accents.
+pub fn words_of_label(text: &str) -> Vec<String> {
     // The name being typed after an `@` in this very text is left out: the label offered must
     // be the same at each letter of it, up to the moment it is chosen.
     let said: Vec<&str> = text.split_whitespace().filter(|word| !word.starts_with('@')).collect();
     let folded = folded(&said.join(" "));
     let words = folded.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
-    words.take(WORDS).collect::<Vec<_>>().join("-")
+    words.map(str::to_string).collect()
 }
 
 /// A cross-reference found in a text.

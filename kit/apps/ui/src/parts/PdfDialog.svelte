@@ -22,7 +22,7 @@
   interface Props {
     subject: PdfSubject;
     /** Asks where and writes the file. `keep` puts the choices in the document: called once the file has a place. */
-    onexport: (choices: PdfChoices, slides: SlidesPdf, keep: () => void) => void;
+    onexport: (choices: PdfChoices, slides: SlidesPdf, keep: () => Promise<void>) => void;
     /** Closes the box. */
     onclose: () => void;
   }
@@ -117,10 +117,10 @@
   }
 
   /** Puts the choices in the document. */
-  function keep(): void {
+  async function keep(): Promise<void> {
     if (!kept) return;
     const meta = kept.meta && { ...kept.meta, file: $state.snapshot(file), hide_authors: hidden };
-    subject.keep({ standard, meta, slides: kept.slides && slides }, { ...kept, standard: Pdf.standardOf(kept.standard).value });
+    await subject.keep({ standard, meta, slides: kept.slides && slides }, { ...kept, standard: Pdf.standardOf(kept.standard).value });
   }
 
   /** Today, for the field of the date when a date of one's own is first chosen. */

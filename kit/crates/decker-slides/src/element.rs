@@ -5,6 +5,7 @@
 //! structures (`kinds.rs`, `shape.rs`). The elements of a slide are drawn in order: the
 //! first is at the back.
 
+use decker_layout::unread::Unread;
 use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -70,6 +71,10 @@ pub struct ElementAttrs {
     /// slide's elements shows it, to bring it back.
     #[serde(default)]
     pub hidden: bool,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 /// What an element is.

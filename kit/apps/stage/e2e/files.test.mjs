@@ -43,9 +43,8 @@ test("another presentation is made and opened from the menu, and a folder and a 
   const out = await place();
   await choose(page, "File", "newPresentation", join(out, "waves"));
   await shows(page, "waves");
-  // The title of a presentation just made is typed over at once.
+  // The title of a presentation just made is typed at once.
   await page.locator("textarea.field").waitFor({ state: "attached" });
-  await until(async () => (await page.locator(".letters").count()) > 0, "the title to be selected");
   await page.keyboard.type("Long waves");
   await page.keyboard.press("Control+s");
   await until(async () => (await page.locator("[data-status=saved]").innerText()) === "Saved", "the title to be saved");
@@ -167,4 +166,42 @@ test("the title of the presentation is changed beside the slide, and the file ha
   await page.keyboard.press("Control+s");
   await until(async () => /^title = "Waves over a ridge"[^]*date = "May 2027"/.test(await readFile(file, "utf8")), "both in the file");
   await page.close();
+});
+
+test("Save as proposes the name of the presentation, and taking it as it is saves it", async () => {
+  const out = await place();
+  const { page, folder } = await rig.open();
+  await choose(page, "File", "newPresentation", join(out, "waves"));
+  await shows(page, "waves");
+  let proposed = "";
+  page.once("dialog", (dialog) => ((proposed = dialog.defaultValue()), dialog.accept(join(out, "waves.dks"))));
+  await page.locator("textarea.field").waitFor({ state: "attached" });
+  await page.keyboard.type("Long waves");
+  const status = page.locator("[data-status=saved]");
+  await until(async () => (await status.innerText()) === "Not saved", "the title typed");
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.locator("[data-menu-command=saveAs]").click();
+  await until(async () => (await status.innerText()) === "Saved", "it to be saved where it is");
+  assert.equal(proposed, "waves.dks");
+
+  await choose(page, "File", "openFolder", folder);
+  await until(async () => /3 slides/.test(await page.locator("[data-status=slides]").innerText()), "the sample to be open");
+  page.once("dialog", (dialog) => ((proposed = dialog.defaultValue()), dialog.dismiss()));
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.locator("[data-menu-command=saveAs]").click();
+  await until(() => proposed !== "waves.dks", "the question");
+  assert.equal(proposed, `${folder.split("/").at(-1)}.dks`);
+  await page.close();
+});
+
+test("the name given once is known in a window that never had it", async () => {
+  const first = await rig.startScreen();
+  await first.getByLabel("Your name").fill("Ana Lopes");
+  await first.getByLabel("Your name").press("Tab");
+  await until(async () => (await readFile(join(rig.settingsFolder, "settings.toml"), "utf8").catch(() => "")).includes('name = "Ana Lopes"'), "the name in the settings");
+  // A window with a storage of its own, as another app has.
+  const second = await rig.startScreen();
+  await until(async () => (await second.getByLabel("Your name").inputValue()) === "Ana Lopes", "the name to be known");
+  await first.close();
+  await second.close();
 });

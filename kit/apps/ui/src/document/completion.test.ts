@@ -11,8 +11,10 @@ test("an at sign opens the completion and the letters of a name extend it", () =
   expect(typedLength(pending!)).toBe(6);
 });
 
-test("a space or a comma closes it", () => {
-  expect(afterTyping({ typed: "kn" }, " ")).toBeNull();
+test("a space starts another word, and a comma, a space after the at sign or a second space closes it", () => {
+  expect(afterTyping({ typed: "kn" }, " ")).toEqual({ typed: "kn " });
+  expect(afterTyping({ typed: "" }, " ")).toBeNull();
+  expect(afterTyping({ typed: "kn " }, " ")).toBeNull();
   expect(afterTyping({ typed: "kn" }, ",")).toBeNull();
 });
 

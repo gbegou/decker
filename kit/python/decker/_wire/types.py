@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "4e3d82b5c42f417b"
+SCHEMA_FINGERPRINT = "2737bc59819ec4f8"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2783,6 +2783,7 @@ class _ElementAttrs_Optional(t.TypedDict, total=False):
     language: t.Optional[str]
     locked: bool
     reveal: t.Optional["Reveal"]
+    unread: t.Dict[str, str]
 
 
 class ElementAttrs(_ElementAttrs_Optional):
@@ -4169,6 +4170,15 @@ class ManagerCall_SetFileRule(t.TypedDict):
     value: "FileRule"
 
 
+class ManagerCall_SetSigner_Value(t.TypedDict):
+    name: str
+
+
+class ManagerCall_SetSigner(t.TypedDict):
+    type: t.Literal["SetSigner"]
+    value: "ManagerCall_SetSigner_Value"
+
+
 class ManagerCall_NewKeys_Value(t.TypedDict):
     keys: t.List[str]
     session: "SessionId"
@@ -4242,12 +4252,13 @@ class ManagerCall_Show(t.TypedDict):
     value: "ManagerCall_Show_Value"
 
 
-ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
+ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_SetSigner", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
 
 
 class _ManagerOptions_Optional(t.TypedDict, total=False):
     bibliography: t.Optional[str]
     notations: t.Optional[str]
+    signer: t.Optional[str]
 
 
 class ManagerOptions(_ManagerOptions_Optional):
@@ -5240,6 +5251,7 @@ class PlacedComment(_PlacedComment_Optional):
 
 class _Placeholder_Optional(t.TypedDict, total=False):
     rect: t.Optional["Rect"]
+    unread: t.Dict[str, str]
 
 
 class Placeholder(_Placeholder_Optional):
@@ -5319,7 +5331,11 @@ class Profile(t.TypedDict):
     text: str
 
 
-class Proposal(t.TypedDict):
+class _Proposal_Optional(t.TypedDict, total=False):
+    unread: t.Dict[str, str]
+
+
+class Proposal(_Proposal_Optional):
     author: str
     date: str
     id: int
@@ -6310,6 +6326,7 @@ class _SlideAttrs_Optional(t.TypedDict, total=False):
     layout: t.Optional[str]
     section: t.Optional[str]
     subsection: t.Optional[str]
+    unread: t.Dict[str, str]
 
 
 class SlideAttrs(_SlideAttrs_Optional):
@@ -6964,6 +6981,7 @@ class SlideLayers(t.TypedDict):
 class _SlideLayout_Optional(t.TypedDict, total=False):
     background: t.Optional["Paint"]
     theme: t.Optional[str]
+    unread: t.Dict[str, str]
 
 
 class SlideLayout(_SlideLayout_Optional):
@@ -7007,6 +7025,7 @@ class _SlideParagraph_Optional(t.TypedDict, total=False):
     space_after: t.Optional[float]
     space_before: t.Optional[float]
     start: t.Optional[int]
+    unread: t.Dict[str, str]
 
 
 class SlideParagraph(_SlideParagraph_Optional):
@@ -7231,7 +7250,11 @@ class Squiggle(t.TypedDict):
     start: int
 
 
-class Step(t.TypedDict):
+class _Step_Optional(t.TypedDict, total=False):
+    unread: t.Dict[str, str]
+
+
+class Step(_Step_Optional):
     at: int
     changes: "Changes"
     delay: float
@@ -7440,6 +7463,7 @@ class TextShown(_TextShown_Optional):
 
 class _Theme_Optional(t.TypedDict, total=False):
     background: t.Optional["Paint"]
+    unread: t.Dict[str, str]
 
 
 class Theme(_Theme_Optional):

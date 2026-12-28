@@ -6,6 +6,7 @@
 //! one. Making an element appear at click 2 is a step at 0 that hides it and a step at 2
 //! that shows it ([`Step::appear`]).
 
+use decker_layout::unread::Unread;
 use decker_text::Paint;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -70,6 +71,10 @@ pub struct Step {
     /// Its rank among the steps of its click, from all the elements of the slide; steps
     /// of the same rank go in the order of their elements.
     pub order: u32,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 impl Step {

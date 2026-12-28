@@ -12,9 +12,11 @@
   import { onMac } from "$ui/commands/shortcut";
   import { diagnosis } from "$ui/diagnosis/diagnosis.svelte";
   import InkInput from "$ui/parts/talk/InkInput.svelte";
+  import Overview from "$ui/parts/talk/Overview.svelte";
   import TalkScreen from "$ui/parts/talk/TalkScreen.svelte";
   import { dialog } from "$ui/parts/dialog";
   import Presenter from "$ui/parts/slides/Presenter.svelte";
+  import { presentedSlides } from "$ui/slides/present";
   import { elapsed, lengthText } from "$ui/slides/timer";
   import { Talk } from "$ui/slides/talk.svelte";
   import type { Deck } from "$ui/talk/deck";
@@ -231,6 +233,21 @@
       {/snippet}
     </TalkScreen>
   </div>
+  <!-- With one screen the audience sees the grid too: a slide it hides could not be found. -->
+  {#if view.overview}
+    <div class="always-dark">
+      <Overview
+        {deck}
+        slides={presentedSlides(talk.moments)}
+        current={talk.moment?.slide ?? null}
+        onchoose={(slide) => {
+          talk.show(slide);
+          view.overview = false;
+        }}
+        onclose={() => (view.overview = false)}
+      />
+    </div>
+  {/if}
 {:else}
   <Presenter
     {talk}

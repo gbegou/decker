@@ -20,13 +20,18 @@ export function documentPdf(document: OpenDocument): PdfSubject {
       return { standard: layout?.output.pdf_standard ?? "", meta: whole?.meta ?? null, slides: null, changes };
     },
     check: (choices) => (document.sourceOnly ? Promise.resolve(null) : document.checkPdf(choices)),
-    keep: (kept, before) => {
+    keep: async (kept, before) => {
       // The title block and the layout are the main document's: the choices are for this file only.
       if (document.chapter) return;
-      if (kept.meta && !same(kept.meta, before.meta)) document.run({ type: "SetMetadata", value: kept.meta });
-      if (layout && kept.standard !== before.standard) {
-        document.run({ type: "SetLayout", value: { ...layout, output: { ...layout.output, pdf_standard: kept.standard } } });
-      }
+      await document.quietly(() => {
+        const meta = kept.meta && !same(kept.meta, before.meta) ? kept.meta : null;
+        const changed = layout && kept.standard !== before.standard ? layout : null;
+        if (meta) document.run({ type: "SetMetadata", value: meta });
+        if (changed) {
+          document.run({ type: "SetLayout", value: { ...changed, output: { ...changed.output, pdf_standard: kept.standard } } });
+        }
+        return meta !== null || changed !== null;
+      });
     },
     reach: (problem) => document.reach(problem),
   };
@@ -42,14 +47,18 @@ export function slidesPdf(presentation: OpenPresentation): PdfSubject {
       return Promise.resolve({ standard: pdf_standard, meta: model?.meta ?? null, slides: pdf_slides });
     },
     check: (choices) => presentation.checkPdf(choices),
-    keep: (kept, before) => {
-      const settings = presentation.model?.settings;
-      if (kept.meta && !same(kept.meta, before.meta)) presentation.run({ type: "SetMetadata", value: kept.meta });
-      const pdf_slides = kept.slides ?? before.slides ?? "Handout";
-      if (settings && (kept.standard !== before.standard || !same(pdf_slides, before.slides))) {
-        presentation.run({ type: "SetSettings", value: { ...settings, pdf_standard: kept.standard, pdf_slides } });
-      }
-    },
+    keep: (kept, before) =>
+      presentation.quietly(() => {
+        const meta = kept.meta && !same(kept.meta, before.meta) ? kept.meta : null;
+        const pdf_slides = kept.slides ?? before.slides ?? "Handout";
+        const changed = kept.standard !== before.standard || !same(pdf_slides, before.slides);
+        const settings = changed ? (presentation.model?.settings ?? null) : null;
+        if (meta) presentation.run({ type: "SetMetadata", value: meta });
+        if (settings) {
+          presentation.run({ type: "SetSettings", value: { ...settings, pdf_standard: kept.standard, pdf_slides } });
+        }
+        return meta !== null || settings !== null;
+      }),
     reach: (problem) => presentation.reach(problem),
   };
 }

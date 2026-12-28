@@ -5,7 +5,9 @@
 //! ([`crate::source::Placed`]). Put together, a glyph leads to a place of a text.
 //!
 //! What has no usable span (a picture, the text Typst makes for a reference) is found
-//! by the label of the box the writer put it in.
+//! by the label of the box the writer put it in. In a formula, a symbol that a notation
+//! prints comes from where the notation is defined: it is found by the formula it is in,
+//! which Typst says with a tag at its start and one at its end.
 //!
 //! The same reading serves a presentation (`crate::slides::geometry`): what it needs of
 //! what was written is gathered in [`Traces`], which both writers can give. One label is
@@ -13,7 +15,7 @@
 //! not rotated, so that the places of a rotated text box are in its own directions.
 //!
 //! *Written for Typst 0.14. What to check at an upgrade: `Frame::items`, `FrameItem`,
-//! `TextItem` and `Glyph` (their spans and ranges), `GroupItem::label`,
+//! `TextItem` and `Glyph` (their spans and ranges), `GroupItem::label`, `Tag`,
 //! `Source::range`.*
 
 use std::collections::HashMap;
@@ -21,7 +23,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use decker_doc::BlockId;
+use typst::introspection::{Location, Tag};
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
+use typst::math::EquationElem;
 use typst::syntax::{LinkedNode, Source, Span};
 use typst::text::TextItem;
 
@@ -148,6 +152,8 @@ struct Reader<'a> {
     index: &'a Index<'a>,
     /// What was seen so far.
     seen: Seen,
+    /// The formulas being read, outermost first: where each starts in the source.
+    formulas: Vec<(Location, usize)>,
 }
 
 impl<'a> Index<'a> {
@@ -166,13 +172,24 @@ impl<'a> Index<'a> {
         }
     }
 
+    /// Whether a place of the source is in a text or a block, and not in what is written around them (the
+    /// definitions of the notations).
+    fn is_written(&self, at: usize) -> bool {
+        let blocks = self.written.blocks;
+        let block = blocks.partition_point(|(range, _)| range.start <= at).checked_sub(1);
+        let atom = self.atoms.partition_point(|placed| placed.source.start <= at).checked_sub(1);
+        holding(at, block, &self.outer, |rank| &blocks[rank].0).next().is_some()
+            || holding(at, atom, &self.around, |rank| &self.atoms[rank].source).next().is_some()
+    }
+
     /// Reads some pages, by rank.
     pub(super) fn pages(&self, compiled: &Compiled, pages: Range<usize>) -> Seen {
         let (texts, blocks) = (self.written.texts.len(), self.written.blocks.len());
         let seen = Seen { spots: vec![Vec::new(); texts], anchors: vec![None; texts], boxes: vec![Vec::new(); blocks] };
-        let mut reader = Reader { index: self, seen };
+        let mut reader = Reader { index: self, seen, formulas: Vec::new() };
         for (page, sheet) in compiled.document.pages.iter().enumerate().filter(|(page, _)| pages.contains(page)) {
             reader.frame(&sheet.frame, Transform::identity(), page);
+            reader.formulas.clear();
         }
         reader.seen
     }
@@ -274,8 +291,33 @@ impl Reader<'_> {
                     self.drawn(*span, spot(page, here, Point::zero(), size.to_point()));
                 }
                 FrameItem::Image(_, size, span) => self.drawn(*span, spot(page, here, Point::zero(), size.to_point())),
-                _ => {}
+                FrameItem::Tag(tag) => self.tag(tag),
+                FrameItem::Link(..) => {}
             }
+        }
+    }
+
+    /// The start or the end of something on the page: only formulas are followed.
+    fn tag(&mut self, tag: &Tag) {
+        match tag {
+            Tag::Start(content, _) if content.is::<EquationElem>() => {
+                if let (Some(location), Some(start)) = (content.location(), self.index.starts.of(content.span())) {
+                    self.formulas.push((location, start));
+                }
+            }
+            Tag::End(location, ..) if self.formulas.last().is_some_and(|(open, _)| open == location) => {
+                self.formulas.pop();
+            }
+            _ => {}
+        }
+    }
+
+    /// The place of the source something was drawn from: its own, or the start of the formula it is in for what
+    /// a notation prints there.
+    fn origin(&self, own: Option<usize>) -> Option<usize> {
+        match self.formulas.last() {
+            Some((_, formula)) if !own.is_some_and(|at| self.index.is_written(at)) => Some(*formula),
+            _ => own,
         }
     }
 
@@ -320,7 +362,7 @@ impl Reader<'_> {
 
     /// Something drawn from a span: it widens the boxes of the blocks it is in.
     fn drawn(&mut self, span: Span, found: Spot) {
-        if let Some(at) = self.index.starts.of(span) {
+        if let Some(at) = self.origin(self.index.starts.of(span)) {
             self.in_blocks_at(at, found);
         }
     }
@@ -344,7 +386,8 @@ impl Reader<'_> {
 
     /// A glyph drawn from a span, that shows `shown` characters.
     fn glyph(&mut self, span: (Span, u16), shown: usize, found: Spot) {
-        let Some(at) = self.index.starts.of(span.0).map(|start| start + usize::from(span.1)) else { return };
+        let own = self.index.starts.of(span.0).map(|start| start + usize::from(span.1));
+        let Some(at) = self.origin(own) else { return };
         self.in_blocks_at(at, found);
         // A character of a text, if the glyph is one.
         let leaf = self.index.leaves.partition_point(|placed| placed.source.end <= at);

@@ -243,6 +243,7 @@ export const write = {
   "completion.title": label("Citations and cross-references"),
   "completion.nothing": empty("Nothing to refer to yet. Your figures, equations, sections and acronyms show here."),
   "completion.unknown": empty("No match for “{name}”. To cite an entry that is not in the bibliography, add it first with Insert ▸ Entries from .bib file. Type a space to keep the text as it is."),
+  "completion.unknownLabel": empty("No match for “{name}”. Type a word of its caption or its title, or its number. Type a space to keep the text as it is."),
   "completion.unmatched": empty("No match for “{name}”. Type a space to keep the text as it is."),
   "completion.noEntries": hint("No papers to cite yet. Add some with Insert ▸ Entries from .bib file or Insert ▸ Bibliography library."),
   "completion.inLibrary": hint("Type a name or a word of the title to find a paper in your library."),

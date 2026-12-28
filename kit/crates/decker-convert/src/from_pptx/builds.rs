@@ -260,6 +260,7 @@ impl Reader<'_> {
                     easing: effect.easing,
                     trigger,
                     order,
+                    ..Step::default()
                 };
                 read.attrs.steps.push(step);
             }

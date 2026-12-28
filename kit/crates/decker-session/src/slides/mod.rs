@@ -45,6 +45,7 @@ mod shown;
 mod spell;
 mod starter;
 mod typing;
+mod unread;
 mod unseen;
 mod view;
 mod whole;

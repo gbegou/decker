@@ -66,6 +66,32 @@ pub fn credits_away<'p>(presentation: &'p Presentation, layout: &Layout, slide: 
     [at(CreditPlace::Corner), footer]
 }
 
+/// What the credits of the corner need above the lower edge of a slide, and from its right side, as shares of its size.
+const CORNER: (f64, f64) = (0.045, 0.25);
+
+/// The highest a text of the foot may be, as a share of the slide: a taller one is not a foot.
+const FOOT: f64 = 0.12;
+
+/// How high above the lower edge of a slide the credits of its corner start, in points: 0, or over the slide number or
+/// what else is written in that corner.
+pub fn corner_height(presentation: &Presentation, layout: &Layout, slide: &Slide) -> f64 {
+    let page = presentation.settings.size;
+    let written = |element: &&Element| {
+        let words =
+            element.kind.parts().iter().any(|part| element.kind.text(part).is_some_and(|text| !text.is_empty()));
+        words && !element.attrs.hidden && matches!(element.kind, ElementKind::Text(_))
+    };
+    let tops = layout.elements.iter().chain(&slide.elements).filter(written).filter_map(|element| {
+        let place = element.attrs.rect;
+        let in_corner = place.x + place.width > page.width * (1.0 - CORNER.1)
+            && place.x < page.width
+            && place.y + place.height > page.height * (1.0 - CORNER.0)
+            && place.y >= page.height * (1.0 - FOOT);
+        in_corner.then_some(page.height - place.y)
+    });
+    tops.fold(0.0, f64::max)
+}
+
 impl Writer<'_> {
     /// Writes the list of the credits of the pictures of the presentation.
     pub(super) fn credits_list(&self, scene: &Scene, credits: &Credits) -> Content {
@@ -93,6 +119,10 @@ impl Writer<'_> {
             .named("corner", lines(corner))
             .named("footer", lines(footer))
             .named("size", Value::Pt(self.presentation.settings.size.height * SHARE));
+        let over = corner_height(self.presentation, scene.layout, slide);
+        if over > 0.0 {
+            call = call.named("over", Value::Pt(over));
+        }
         if let Some(chosen) = scene.layout.style.color {
             call = call.named("color", color(chosen));
         }

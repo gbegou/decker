@@ -144,6 +144,36 @@ fn the_caret_of_an_empty_caption_is_where_the_caption_will_be() {
 }
 
 #[test]
+fn the_caret_of_an_empty_caption_is_not_on_the_heading_above_its_table() {
+    let mut document = Document::new();
+    let title = Heading { text: Text::plain("A long heading over the table"), ..Heading::default() };
+    let heading = document.push(BlockKind::Heading(title));
+    let table = document.push(BlockKind::Table(decker_doc::Table::new(2, 2)));
+    let geometry = geometry(&document);
+    let caret = geometry.caret(&Position { block: table, part: Part::Caption, offset: 0 }).unwrap();
+    let (heading, table) = (geometry.block(heading).unwrap().boxes[0], geometry.block(table).unwrap().boxes[0]);
+    assert!(heading.right > f64::midpoint(table.left, table.right), "the heading is over the middle of the table");
+    let beside = caret.x > table.right + 40.0 && caret.top >= table.top - 0.01;
+    assert!(caret.top > heading.bottom - 2.5 || beside, "{caret:?} {heading:?} {table:?}");
+}
+
+#[test]
+fn the_box_of_a_formula_holds_what_a_notation_prints_in_it() {
+    let place = |source: &str| {
+        let mut document = Document::new();
+        let equation = decker_doc::Equation { source: source.to_string(), numbered: false, alt: String::new() };
+        let id = document.push(BlockKind::Equation(equation));
+        let options = Options { notations: Some("#let wave = $H(t)$\n".to_string()), ..Options::default() };
+        let typeset = typeset(&Engine::new(), &document, &Files::none(), &options).unwrap();
+        Geometry::read(&typeset.compiled, &typeset.written).block(id).map(|block| block.boxes[0])
+    };
+    let width = |source: &str| place(source).map(|spot| spot.right - spot.left);
+    let (named, written) = (width("wave = 2 a").unwrap(), width("H(t) = 2 a").unwrap());
+    assert!((named - written).abs() < 0.5, "{named} {written}");
+    assert!(width("wave").unwrap() > 10.0, "a notation alone has its box");
+}
+
+#[test]
 fn the_cells_of_a_table_are_side_by_side_and_hold_what_is_in_them() {
     let mut table = decker_doc::Table::new(3, 3);
     table.rows[0][0] = Text::plain("A name");

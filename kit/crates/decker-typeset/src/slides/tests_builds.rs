@@ -223,3 +223,30 @@ fn a_displayed_formula_has_the_room_it_needs() {
     assert!(down(&format!("display({tall})")) > down(tall) + 10.0);
     assert!(down(&format!("text(fill: #rgb(\"#c00000\"), display({tall}))")) > down(tall) + 10.0);
 }
+
+/// The texts of a frame, each with how far down its line is.
+fn heights(frame: &typst::layout::Frame, top: f64, found: &mut Vec<(String, f64)>) {
+    for (at, item) in frame.items() {
+        let here = top + at.y.to_pt();
+        match item {
+            typst::layout::FrameItem::Group(group) => heights(&group.frame, here, found),
+            typst::layout::FrameItem::Text(text) => found.push((text.text.to_string(), here)),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn the_sign_of_a_point_that_is_a_displayed_formula_is_at_its_middle() {
+    let tall = Text::from_inlines(vec![Inline::math("display(frac(frac(a, b), frac(c, d)))")]);
+    let point = Paragraph { text: tall, bullet: Some(0), mark: Some("X".to_string()), ..Paragraph::default() };
+    let body = TextBody { paragraphs: vec![point], ..TextBody::default() };
+    let text = ElementKind::Text(TextBox { body, ..TextBox::default() });
+    let (presentation, _) = slide_of(vec![(ElementAttrs { rect: RECT, ..ElementAttrs::default() }, text)]);
+    let done = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).expect("typeset");
+    let mut letters = Vec::new();
+    heights(&done.compiled.document.pages[0].frame, 0.0, &mut letters);
+    let height = |letter: &str| letters.iter().find(|(shown, _)| shown == letter).expect("printed").1;
+    let (top, sign, bottom) = (height("𝑎"), height("X"), height("𝑑"));
+    assert!((sign - f64::midpoint(top, bottom)).abs() < 6.0, "{top} {sign} {bottom}");
+}

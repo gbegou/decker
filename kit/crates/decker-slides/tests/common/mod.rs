@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 
 use decker_doc::{Align, Crop, Merge, Picture, Table};
+use decker_layout::unread::Unread;
 use decker_slides::{
     Arrowheads, CellFill, Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout,
     LevelStyle, Mask, Outline, Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point,
@@ -223,6 +224,12 @@ pub fn leaf() -> impl Strategy<Value = ElementKind> {
     ]
 }
 
+/// Fields decker does not know, or none.
+fn unread(some: bool) -> Unread {
+    let fields = [("glow", "0.5"), ("\"door sign\"", "[1, 2]")];
+    fields.into_iter().filter(|_| some).map(|(name, value)| (name.into(), value.into())).collect()
+}
+
 /// A build step.
 fn step() -> impl Strategy<Value = Step> {
     (0u32..4, proptest::option::of(rect()), proptest::option::of(0.0..=1.0), color(), any::<bool>()).prop_map(
@@ -234,6 +241,7 @@ fn step() -> impl Strategy<Value = Step> {
             easing: if after { Easing::Linear } else { Easing::EaseInOut },
             trigger: if after { Trigger::After } else { Trigger::With },
             order: at,
+            unread: unread(after),
         },
     )
 }
@@ -254,6 +262,7 @@ pub fn attrs() -> impl Strategy<Value = ElementAttrs> {
             language,
             locked,
             hidden,
+            unread: unread(locked),
         })
 }
 
@@ -303,7 +312,14 @@ fn theme(name: &'static str) -> impl Strategy<Value = Theme> {
                 },
                 background: background.and_then(behind),
                 elements: Vec::new(),
-                placeholders: vec![Placeholder { name: "title".into(), rect, style, prefix: "{{section}}".into() }],
+                placeholders: vec![Placeholder {
+                    name: "title".into(),
+                    rect,
+                    style,
+                    prefix: "{{section}}".into(),
+                    ..Placeholder::default()
+                }],
+                unread: unread(true),
             }
         },
     )
@@ -325,6 +341,7 @@ fn slide_attrs() -> impl Strategy<Value = SlideAttrs> {
             background: background.map(Into::into),
             transition: if fade { Transition { effect: Effect::Fade, duration: 0.5 } } else { Transition::default() },
             visibility: VISIBILITIES[shown],
+            unread: unread(fade),
         },
     )
 }

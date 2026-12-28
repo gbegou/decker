@@ -78,6 +78,12 @@
 //! `width` or `height` has 16:9 slides, and an element with no `rect` is where its placeholder is, else where a
 //! new one is put.
 //!
+//! # What is not known
+//!
+//! A field decker does not know, misspelled or of another program, is kept where it is (the `unread` of a slide, of an
+//! element, of a paragraph…) and written again (see `unread.rs`); Problems names it. The fields an assistant or a
+//! script gives one by one are refused instead: who gives them can give others.
+//!
 //! # Old files
 //!
 //! The files of earlier months are read: a key that was replaced (`hidden`) keeps a field in
@@ -90,10 +96,13 @@ mod places;
 mod read;
 mod records;
 mod review;
+mod unread;
 mod write;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_unread;
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -123,7 +132,7 @@ pub const FORMAT: u32 = 5;
 /// Why a file could not be read or written.
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    /// The file is not valid TOML, or has a field decker does not know, with where and
+    /// The file is not valid TOML, or has a value that is not what its field takes, with where and
     /// why.
     #[error("the presentation cannot be read: {0}")]
     Read(#[from] toml::de::Error),
@@ -212,15 +221,27 @@ pub(crate) fn same_review(one: &Presentation, other: &Presentation) -> bool {
 ///
 /// # Errors
 ///
-/// A [`FormatError`] when the file is not valid TOML, has a field decker does not know,
-/// or a value that cannot be read (a color, the type of an element).
+/// A [`FormatError`] when the file is not valid TOML, or has a value that cannot be read (a color, the type of an element).
 pub fn read(source: &str, acronyms: &BTreeSet<String>) -> Result<Presentation, FormatError> {
-    let record: records::FileRecord = toml::from_str(source).map_err(|error| {
-        // A newer file may have fields this version does not know: say that, not which.
+    let read = toml::Deserializer::parse(source).and_then(unread::read::<records::FileRecord, _>);
+    let (mut record, ways) = read.map_err(|error| {
+        // A newer file may have values this version cannot read: say that, not which.
         too_new(source).map_or(FormatError::Read(error), FormatError::TooNew)
     })?;
     if let Some(number) = record.format.filter(|number| *number > FORMAT) {
         return Err(FormatError::TooNew(number));
+    }
+    if !ways.is_empty() {
+        let all = toml::Value::Table(source.parse()?);
+        for way in ways {
+            let value = way.iter().try_fold(&all, |value, name| match value {
+                toml::Value::Array(list) => list.get(name.parse::<usize>().ok()?),
+                value => value.get(name),
+            });
+            if let Some(value) = value.cloned() {
+                unread::keep(&mut record, &way, value);
+            }
+        }
     }
     // Slides have no labels to refer to: `@name` is an acronym or a citation.
     let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };

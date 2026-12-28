@@ -162,6 +162,10 @@
     flex-direction: column;
     gap: 4px;
   }
+  .atom :global(label.check) {
+    flex-direction: row;
+    align-items: center;
+  }
   .layers {
     margin-top: 16px;
     padding-top: 12px;

@@ -4,8 +4,10 @@
 //! left out because it is empty. `read.rs` is the same road the other way, with the checks.
 
 use decker_doc::{Author, Picture, PictureEntry};
+use decker_layout::unread::table;
 use decker_text::markdown;
 use decker_text::Paint;
+use toml::Table;
 
 use super::records::{
     AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, LevelRecord, NodeRecord,
@@ -13,6 +15,7 @@ use super::records::{
     VisibilityRecord,
 };
 use super::review;
+use super::unread::{part, ranked};
 use crate::animation::Step;
 use crate::element::{Element, ElementKind};
 use crate::geometry::{Point, Rect};
@@ -56,6 +59,7 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         slides: presentation.slides().iter().map(slide).collect(),
         comments: review::comments(presentation),
         proposals: review::proposals(presentation),
+        unread: table(&meta.unread),
     }
 }
 
@@ -184,8 +188,9 @@ fn point(point: Point) -> [f64; 2] {
 }
 
 /// A line as written.
-fn stroke(stroke: &Option<Stroke>) -> Option<StrokeRecord> {
-    stroke.map(|stroke| StrokeRecord { color: stroke.color.to_string(), width: stroke.width, dash: stroke.dash })
+fn stroke(stroke: &Option<Stroke>, unread: &mut Table) -> Option<StrokeRecord> {
+    let unread = part(unread, "stroke");
+    stroke.map(|own| StrokeRecord { color: own.color.to_string(), width: own.width, dash: own.dash, unread })
 }
 
 /// An author as written.
@@ -197,11 +202,12 @@ fn author(author: &Author) -> AuthorRecord {
         email: author.email.clone(),
         orcid: author.orcid.clone(),
         corresponding: author.corresponding,
+        unread: table(&author.unread),
     }
 }
 
 /// Fonts and colors as written.
-fn style(style: &Style) -> StyleRecord {
+fn style(style: &Style, unread: Table) -> StyleRecord {
     StyleRecord {
         font: style.font.clone(),
         size: style.size,
@@ -209,17 +215,19 @@ fn style(style: &Style) -> StyleRecord {
         accent: color(style.accent),
         quiet: color(style.quiet),
         palette: style.palette.iter().map(|own| own.to_hex()).collect(),
+        unread,
     }
 }
 
 /// The look of a level of a list as written.
-fn level(level: &LevelStyle) -> LevelRecord {
-    LevelRecord { size: level.size, color: color(level.color), mark: level.mark.clone() }
+fn level(level: &LevelStyle, unread: Table) -> LevelRecord {
+    LevelRecord { size: level.size, color: color(level.color), mark: level.mark.clone(), unread }
 }
 
 /// A placeholder as written.
 fn placeholder(placeholder: &Placeholder) -> PlaceholderRecord {
     let style = &placeholder.style;
+    let mut unread = table(&placeholder.unread);
     PlaceholderRecord {
         name: placeholder.name.clone(),
         rect: placeholder.rect.as_ref().map(rect),
@@ -234,32 +242,37 @@ fn placeholder(placeholder: &Placeholder) -> PlaceholderRecord {
         space_after: style.space_after,
         line_spacing: style.line_spacing,
         mark: style.mark.clone(),
-        levels: style.levels.iter().map(level).collect(),
+        levels: ranked(&mut unread, "levels", &style.levels, level),
         prefix: placeholder.prefix.clone(),
+        unread,
     }
 }
 
 /// A theme as written.
 pub(super) fn theme(theme: &Theme) -> ThemeRecord {
+    let mut unread = table(&theme.unread);
     ThemeRecord {
         name: theme.name.clone(),
         background: color(theme.background),
-        style: style(&theme.style),
+        style: style(&theme.style, part(&mut unread, "style")),
         placeholders: theme.placeholders.iter().map(placeholder).collect(),
         elements: theme.elements.iter().map(element).collect(),
+        unread,
     }
 }
 
 /// A layout as written.
 pub(super) fn layout(layout: &Layout) -> LayoutRecord {
+    let mut unread = table(&layout.unread);
     LayoutRecord {
         name: layout.name.clone(),
         theme: layout.theme.clone(),
         background: color(layout.background),
         hide_theme_elements: layout.hide_theme_elements,
-        style: style(&layout.style),
+        style: style(&layout.style, part(&mut unread, "style")),
         placeholders: layout.placeholders.iter().map(placeholder).collect(),
         elements: layout.elements.iter().map(element).collect(),
+        unread,
     }
 }
 
@@ -278,6 +291,7 @@ pub(super) fn slide(slide: &Slide) -> SlideRecord {
         hidden: false,
         notes: markdown::write(&slide.notes),
         elements: slide.elements.iter().map(element).collect(),
+        unread: table(&attrs.unread),
     }
 }
 
@@ -296,24 +310,30 @@ fn step(step: &Step) -> StepRecord {
         easing: step.easing,
         trigger: step.trigger,
         order: step.order,
+        unread: table(&step.unread),
     }
 }
+
+/// The parts of an element that are records of their own, and not things of the model.
+const PARTS: [&str; 5] = ["stroke", "reveal", "path", "columns", "fills"];
 
 /// An element as written: what every element has, then what its kind has.
 pub(super) fn element(placed: &Element) -> ElementRecord {
     let attrs = &placed.attrs;
+    let mut unread = table(&attrs.unread);
     let common = ElementRecord {
         name: attrs.name.clone(),
         rect: Some(rect(&attrs.rect)),
         rotation: attrs.rotation,
         steps: attrs.steps.iter().map(step).collect(),
-        reveal: attrs.reveal.map(RevealRecord::of),
+        reveal: attrs.reveal.map(|own| RevealRecord::of(own, part(&mut unread, "reveal"))),
         language: attrs.language.clone(),
         locked: attrs.locked,
         hidden: attrs.hidden,
+        unread,
         ..ElementRecord::default()
     };
-    match &placed.kind {
+    let mut record = match &placed.kind {
         ElementKind::Text(text_box) => text(text_box, common),
         ElementKind::Picture(picture) => picture_box(picture, common),
         ElementKind::Video(video) => video_record(video, common),
@@ -336,7 +356,10 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
         ElementKind::Group(group) => {
             ElementRecord { kind: "group".into(), elements: group.elements.iter().map(element).collect(), ..common }
         }
-    }
+    };
+    // What was kept for a part this kind of element does not have.
+    PARTS.iter().for_each(|name| drop(part(&mut record.unread, name)));
+    record
 }
 
 /// The paragraphs of a text as written.
@@ -355,12 +378,13 @@ fn paragraphs(body: &TextBody) -> Vec<ParagraphRecord> {
         space_after: paragraph.space_after,
         line_spacing: paragraph.line_spacing,
         click: paragraph.click,
+        unread: table(&paragraph.unread),
     };
     body.paragraphs.iter().map(paragraph).collect()
 }
 
 /// A text box as written.
-fn text(text_box: &TextBox, common: ElementRecord) -> ElementRecord {
+fn text(text_box: &TextBox, mut common: ElementRecord) -> ElementRecord {
     ElementRecord {
         kind: "text".into(),
         placeholder: text_box.placeholder.clone(),
@@ -370,19 +394,19 @@ fn text(text_box: &TextBox, common: ElementRecord) -> ElementRecord {
         no_wrap: text_box.body.no_wrap,
         not_bold: text_box.body.not_bold,
         fill: color(text_box.fill),
-        stroke: stroke(&text_box.stroke),
+        stroke: stroke(&text_box.stroke, &mut common.unread),
         ..common
     }
 }
 
 /// A picture as written.
-fn picture_box(picture_box: &PictureBox, common: ElementRecord) -> ElementRecord {
+fn picture_box(picture_box: &PictureBox, mut common: ElementRecord) -> ElementRecord {
     let Picture { source, caption, alt, crop, credit, .. } = &picture_box.picture;
     let (mask, radius, path) = match &picture_box.mask {
         Mask::Rectangle => ("", 0.0, Vec::new()),
         Mask::Ellipse => ("ellipse", 0.0, Vec::new()),
         Mask::Rounded(radius) => ("rounded", *radius, Vec::new()),
-        Mask::Path(nodes) => ("path", 0.0, nodes.iter().map(node).collect()),
+        Mask::Path(nodes) => ("path", 0.0, ranked(&mut common.unread, "path", nodes, node)),
     };
     ElementRecord {
         kind: "picture".into(),
@@ -417,17 +441,17 @@ fn video_record(video: &Video, common: ElementRecord) -> ElementRecord {
 }
 
 /// A node of a path as written.
-fn node(node: &crate::shape::PathNode) -> NodeRecord {
-    NodeRecord { point: point(node.point), before: node.before.map(point), after: node.after.map(point) }
+fn node(node: &crate::shape::PathNode, unread: Table) -> NodeRecord {
+    NodeRecord { point: point(node.point), before: node.before.map(point), after: node.after.map(point), unread }
 }
 
 /// A shape as written.
-fn shape_record(shape: &Shape, common: ElementRecord) -> ElementRecord {
+fn shape_record(shape: &Shape, mut common: ElementRecord) -> ElementRecord {
     ElementRecord {
         kind: "shape".into(),
         shape: shape.kind,
         fill: color(shape.fill),
-        stroke: stroke(&shape.stroke),
+        stroke: stroke(&shape.stroke, &mut common.unread),
         paragraphs: paragraphs(&shape.body),
         vertical: shape.body.align,
         shrink: shape.body.shrink,
@@ -435,7 +459,7 @@ fn shape_record(shape: &Shape, common: ElementRecord) -> ElementRecord {
         not_bold: shape.body.not_bold,
         flip: shape.flip,
         reverse: shape.reverse,
-        path: shape.path.iter().map(node).collect(),
+        path: ranked(&mut common.unread, "path", &shape.path, node),
         closed: shape.closed,
         heads: shape.heads,
         area: shape.area.as_ref().map(rect),
@@ -444,24 +468,26 @@ fn shape_record(shape: &Shape, common: ElementRecord) -> ElementRecord {
 }
 
 /// A table as written.
-fn table_record(table_box: &TableBox, common: ElementRecord) -> ElementRecord {
-    let table = &table_box.table;
+fn table_record(table_box: &TableBox, mut common: ElementRecord) -> ElementRecord {
+    let grid = &table_box.table;
     let row = |row: &Vec<decker_text::Text>| row.iter().map(markdown::write_on_one_line).collect();
-    let column = |column: &decker_doc::Column| ColumnRecord { align: column.align, width: column.width };
-    let fill = |fill: &crate::kinds::CellFill| FillRecord {
+    let column =
+        |column: &decker_doc::Column, unread| ColumnRecord { align: column.align, width: column.width, unread };
+    let fill = |fill: &crate::kinds::CellFill, unread| FillRecord {
         row: fill.row,
         column: fill.column,
         color: fill.color.to_string(),
+        unread,
     };
     ElementRecord {
         kind: "table".into(),
-        rows: table.rows.iter().map(row).collect(),
-        columns: table.columns.iter().map(column).collect(),
-        header_rows: table.header_rows,
-        merges: table.merges.iter().map(|merge| [merge.row, merge.column, merge.rows, merge.columns]).collect(),
-        caption: markdown::write_on_one_line(&table.caption),
-        fills: table_box.fills.iter().map(fill).collect(),
-        stroke: stroke(&table_box.stroke),
+        rows: grid.rows.iter().map(row).collect(),
+        columns: ranked(&mut common.unread, "columns", &grid.columns, column),
+        header_rows: grid.header_rows,
+        merges: grid.merges.iter().map(|merge| [merge.row, merge.column, merge.rows, merge.columns]).collect(),
+        caption: markdown::write_on_one_line(&grid.caption),
+        fills: ranked(&mut common.unread, "fills", &table_box.fills, fill),
+        stroke: stroke(&table_box.stroke, &mut common.unread),
         size: table_box.size,
         heights: table_box.heights.clone(),
         rtl: table_box.rtl,

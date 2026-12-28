@@ -26,6 +26,11 @@
   /** What to do to have entries to cite, when the list has none; nothing when it has. */
   const missing = $derived(citable === "Nothing" ? say("completion.noEntries") : citable === "InLibrary" && naming.pending?.typed === "" ? say("completion.inLibrary") : null);
 
+  /** What to say when nothing has the name typed: `fig:` is not looked for among the papers. */
+  const unmatched = $derived(
+    /^(sec|fig|tab|eq|lst|thm):/.test(naming.pending?.typed ?? "") ? "completion.unknownLabel" : citable === "Nothing" ? "completion.unmatched" : "completion.unknown",
+  );
+
   let list: HTMLElement | undefined = $state();
   let height = $state(0);
   let windowWidth = $state(0);
@@ -82,7 +87,7 @@
   </div>
 {:else if naming.nothing}
   <div class="offers menu-box says" role="status" bind:offsetHeight={height} style:left="{place.left}px" style:top="{place.top}px">
-    <p>{naming.pending?.typed ? say(citable === "Nothing" ? "completion.unmatched" : "completion.unknown", { name: naming.pending.typed }) : say("completion.nothing")}</p>
+    <p>{naming.pending?.typed ? say(unmatched, { name: naming.pending.typed }) : say("completion.nothing")}</p>
     {#if missing}<p>{missing}</p>{/if}
   </div>
 {/if}

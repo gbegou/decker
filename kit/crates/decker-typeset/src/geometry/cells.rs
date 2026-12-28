@@ -92,7 +92,7 @@ impl Geometry {
     }
 
     /// The box around what is drawn of a cell, on the page it starts on.
-    fn drawn(&self, block: BlockId, row: usize, column: usize) -> Option<Spot> {
+    pub(super) fn drawn(&self, block: BlockId, row: usize, column: usize) -> Option<Spot> {
         let text = self.text(block, &Part::Cell { row, column })?;
         let mut spots = text.spots.iter().flatten().chain(&text.anchor);
         let first = *spots.next()?;

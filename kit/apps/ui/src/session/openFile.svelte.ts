@@ -240,6 +240,15 @@ export abstract class OpenFile {
     });
   }
 
+  /**
+   * Makes changes (`changes` says whether there are any) the person did not make themselves, such as the choices of an export. A file that was saved is
+   * saved again with them: it would else say "Not saved" of work nobody did. One with unsaved work stays unsaved.
+   */
+  async quietly(changes: () => boolean): Promise<void> {
+    const saved = !(await this.isUnsaved()) && !this.fileChanged;
+    if (changes() && saved) await this.saveNow();
+  }
+
   /** What is open inside it, in a session of its own (a drawing), `null` when nothing is; set by its window. */
   inside = $state.raw<() => OpenFile | null>(() => null);
   /** Saves and closes what is open inside it. Gives whether it could: it stays open otherwise. Set by its window. */

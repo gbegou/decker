@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { author, forget, nameOf, recent, remember, setAuthor, type Storage } from "./settings";
+import type { Backend } from "../backend/backend";
+import { author, forget, knownAuthor, nameOf, recent, remember, setAuthor, type Storage } from "./settings";
 
 /** A storage that lives for one test. */
 function storage(): Storage {
@@ -12,6 +13,27 @@ test("the name of the person is kept without the spaces around it", () => {
   expect(author(kept)).toBe("");
   setAuthor(kept, "  Ana Diaz ");
   expect(author(kept)).toBe("Ana Diaz");
+});
+
+test("the name given in another app is known, and one only this app has is given to the others", async () => {
+  let signer: string | null = null;
+  const backend = {
+    call: async (call: { value: { type: string; value?: { name: string } } }) => {
+      if (call.value.type === "SetSigner") signer = call.value.value!.name;
+      return { type: "Manager", value: { type: "Options", value: { signer } } };
+    },
+  } as unknown as Backend;
+  const [write, stage] = [storage(), storage()];
+  setAuthor(write, "Ana Diaz");
+  expect(await knownAuthor(backend, write)).toBe("Ana Diaz");
+  expect(await knownAuthor(backend, stage)).toBe("Ana Diaz");
+  expect(author(stage)).toBe("Ana Diaz");
+  // Taken away in one, it does not come back from the other.
+  signer = "";
+  expect(await knownAuthor(backend, write)).toBe("");
+  const broken = { call: () => Promise.reject(new Error("no")) } as unknown as Backend;
+  setAuthor(write, "Bo");
+  expect(await knownAuthor(broken, write)).toBe("Bo");
 });
 
 test("the document opened last comes first, once, and only a few are kept", () => {

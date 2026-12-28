@@ -66,4 +66,8 @@ font: string | null,
  * The click it comes at, in a text that comes paragraph by paragraph ([`crate::RevealBy::Paragraphs`]):
  * `None` for the click after the paragraph before. It never comes before that one.
  */
-click: number | null, };
+click: number | null, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

@@ -1,5 +1,6 @@
 //! Slides: their elements, their speaker notes, and what each slide may have.
 
+use decker_layout::unread::Unread;
 use decker_text::{Paint, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -54,6 +55,10 @@ pub struct SlideAttrs {
     pub transition: Transition,
     /// Whether it is in the talk, the handout, both, or neither (a draft).
     pub visibility: Visibility,
+    /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+    #[serde(default, skip_serializing_if = "Unread::is_empty")]
+    #[ts(as = "Option<Unread>", optional)]
+    pub unread: Unread,
 }
 
 /// A slide.

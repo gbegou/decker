@@ -20,7 +20,7 @@
   import LeaveBox from "$ui/parts/LeaveBox.svelte";
   import Settings from "$ui/parts/Settings.svelte";
   import StartScreen from "$ui/parts/StartScreen.svelte";
-  import { author, forget, nameOf, recent, remember, setAuthor } from "$ui/settings/settings";
+  import { author, forget, knownAuthor, nameOf, recent, remember, setAuthor, shareAuthor } from "$ui/settings/settings";
   import type { Diagnostic } from "$ui/wire/Diagnostic";
   import { say } from "$ui/words/words";
   import Editor from "./Editor.svelte";
@@ -209,6 +209,7 @@
     settings = false;
     setAuthor(localStorage, as);
     name = author(localStorage);
+    void shareAuthor(backend, name);
     document?.setAuthor(name);
   }
 
@@ -229,6 +230,7 @@
   // The app may have been started for a document. `onMount` runs once, when this
   // component is first shown.
   onMount(async () => {
+    name = await knownAuthor(backend, localStorage);
     const path = await backend.startDocument();
     if (path) await open(path);
     // The files a Mac hands over, now and later.

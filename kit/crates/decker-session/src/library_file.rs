@@ -11,7 +11,7 @@
 //! * a document's entry and its twin in the library file are compared the same way
 //!   ([`Presence`]).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use decker_science::bib::{BibSource, KeyRule};
 use decker_science::notations::{NotationSet, NotationSource};
@@ -61,6 +61,29 @@ impl LibraryText for LibraryNotations {
     fn kept(&self) -> String {
         self.source.text().to_string()
     }
+}
+
+/// Why a file someone chose cannot be a library of this kind: it is a document, a picture, or notations
+/// asked of a text that holds none. `None` for one that can, or that is not there: reading it says why.
+pub(crate) fn not_a_library(path: &Path, kind: LibraryKind) -> Option<String> {
+    /// How much of the file is looked at: a text has no zero byte, and nearly every other file soon has one.
+    const LOOKED_AT: usize = 1024;
+    let bytes = std::fs::read(path).ok()?;
+    let ending = |wanted: &str| path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case(wanted));
+    let is_other = match kind {
+        LibraryKind::Bibliography => false,
+        LibraryKind::Notations => {
+            !ending("toml") && kept_text::Encoding::read(&bytes).0.parse::<toml::Table>().is_err()
+        }
+    };
+    if !is_other && !bytes.iter().take(LOOKED_AT).any(|byte| *byte == 0) {
+        return None;
+    }
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    Some(match kind {
+        LibraryKind::Bibliography => format!("{name} is not a bibliography. Choose a file that ends in .bib."),
+        LibraryKind::Notations => format!("{name} is not a notation file. Choose a file that ends in .toml."),
+    })
 }
 
 /// Whether the document has an entry, and whether it differs from its twin in the library
@@ -161,9 +184,12 @@ impl<T: LibraryText> LibraryFile<T> {
     ///
     /// # Errors
     ///
-    /// A sentence saying why the setting could not be saved.
+    /// A sentence saying why: the file is no library, or the setting could not be saved. The one chosen before stays.
     pub fn choose(&mut self, path: Option<&str>) -> Result<(), String> {
         let path = path.map(str::trim).filter(|path| !path.is_empty()).map(PathBuf::from);
+        if let Some(why) = path.as_deref().and_then(|path| not_a_library(path, self.kind)) {
+            return Err(why);
+        }
         self.settings.set_library(self.kind, path.as_deref()).map_err(|error| error.to_string())?;
         self.load(true);
         Ok(())
@@ -244,6 +270,20 @@ mod tests {
         assert!(library.parsed().is_none() && library.error().is_some());
         library.choose(None).expect("cleared");
         assert!(library.parsed().is_none() && library.error().is_none() && library.path().is_none());
+    }
+
+    #[test]
+    fn a_document_chosen_as_a_library_is_refused_by_name_and_the_library_stays() {
+        let (mut library, place, file) = library("[notations.aa]\nsymbol = 'a'\n");
+        for (name, bytes) in
+            [("paper.dkw", &b"PK\x03\x04\x14\0"[..]), ("notes.md", b"Words of a note.\n"), ("a.toml", b"\0")]
+        {
+            std::fs::write(place.path().join(name), bytes).expect("written");
+            let why = library.choose(Some(&place.path().join(name).to_string_lossy())).expect_err(name);
+            assert_eq!(why, format!("{name} is not a notation file. Choose a file that ends in .toml."));
+        }
+        assert_eq!(library.path(), Some(file));
+        assert!(library.parsed().is_some());
     }
 
     #[test]

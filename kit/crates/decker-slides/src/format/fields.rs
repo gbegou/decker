@@ -20,11 +20,13 @@ use std::collections::BTreeSet;
 
 use decker_doc::{Diagnostic, Metadata};
 use decker_text::markdown::Names;
+use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::records::{ElementRecord, FileRecord, LayoutRecord, SlideRecord, ThemeRecord};
+use super::unread::{self, Keeps, Way};
 use super::{read::Reader, write, FormatError};
 use crate::element::{Element, ElementKind};
 use crate::presentation::{Presentation, Settings};
@@ -53,9 +55,50 @@ fn object(record: &impl Serialize) -> Map<String, Value> {
     }
 }
 
-/// A record from a JSON object.
-fn record<T: DeserializeOwned>(fields: Value) -> Result<T, FormatError> {
-    serde_json::from_value(fields).map_err(|error| FormatError::Fields(error.to_string()))
+/// The names a record of the presentation has already that decker does not know: they may stay.
+type Known = BTreeSet<String>;
+
+/// The last name of the way to a field.
+fn last(way: &Way) -> String {
+    way.last().cloned().unwrap_or_default()
+}
+
+/// The names in some fields that decker does not know.
+fn unknown<T: DeserializeOwned>(fields: &Map<String, Value>) -> Known {
+    unread::read::<T, _>(fields).map_or_else(|_| Known::new(), |(_, ways)| ways.iter().map(last).collect())
+}
+
+/// A record from a JSON object. A field decker does not know is refused, unless it is one of `known`, or `known` is
+/// `None`.
+fn record<T: DeserializeOwned + Keeps + JsonSchema>(fields: Value, known: Option<&Known>) -> Result<T, FormatError> {
+    let refused = |error: serde_json::Error| FormatError::Fields(error.to_string());
+    let (mut record, ways) = unread::read::<T, _>(&fields).map_err(refused)?;
+    for way in ways {
+        let name = last(&way);
+        if known.is_some_and(|known| !known.contains(&name)) {
+            return Err(FormatError::Fields(not_known::<T>(&way, &name)));
+        }
+        let value = way.iter().try_fold(&fields, |value, name| match value {
+            Value::Array(list) => list.get(name.parse::<usize>().ok()?),
+            value => value.get(name),
+        });
+        // TOML has no `null`: a field with nothing in it is left out.
+        if let Some(value) = value.and_then(|value| serde_json::from_value(value.clone()).ok()) {
+            unread::keep(&mut record, &way, value);
+        }
+    }
+    Ok(record)
+}
+
+/// Says that a field is not known, with those there are when it is one of the record itself.
+fn not_known<T: JsonSchema>(way: &Way, name: &str) -> String {
+    let schema = schemars::schema_for!(T);
+    let fields = schema.get("properties").and_then(Value::as_object).filter(|_| way.len() == 1);
+    let names: Vec<String> = fields.into_iter().flat_map(Map::keys).map(|field| format!("`{field}`")).collect();
+    if names.is_empty() {
+        return format!("unknown field `{name}`");
+    }
+    format!("unknown field `{name}`: the fields are {}", names.join(", "))
 }
 
 /// Puts the changes over the fields: `null` takes a field out, anything else takes its
@@ -163,7 +206,7 @@ pub fn new_element(
     fields: Value,
     acronyms: &BTreeSet<String>,
 ) -> Result<Element, FormatError> {
-    let record: ElementRecord = record(fields)?;
+    let record: ElementRecord = record(fields, Some(&Known::new()))?;
     reading(presentation, acronyms, |reader| reader.element(record))
 }
 
@@ -178,7 +221,7 @@ pub fn new_slide(
     fields: Value,
     acronyms: &BTreeSet<String>,
 ) -> Result<Slide, FormatError> {
-    let record: SlideRecord = record(fields)?;
+    let record: SlideRecord = record(fields, Some(&Known::new()))?;
     reading(presentation, acronyms, |reader| reader.slide(record))
 }
 
@@ -200,8 +243,10 @@ pub fn changed_element(
     if changes.contains_key("elements") {
         return Err(FormatError::Fields("the elements of a group are changed one by one, each by its id".into()));
     }
+    let known = unknown::<ElementRecord>(&fields);
     change(&mut fields, changes);
-    let mut changed = new_element(presentation, Value::Object(fields), acronyms)?;
+    let record: ElementRecord = record(Value::Object(fields), Some(&known))?;
+    let mut changed = reading(presentation, acronyms, |reader| reader.element(record))?;
     changed.id = element.id;
     if let (ElementKind::Group(new), ElementKind::Group(old)) = (&mut changed.kind, &element.kind) {
         new.elements.clone_from(&old.elements);
@@ -226,8 +271,10 @@ pub fn changed_slide(
     if changes.contains_key("elements") {
         return Err(FormatError::Fields("the elements of a slide are changed one by one, each by its id".into()));
     }
+    let known = unknown::<SlideRecord>(&fields);
     change(&mut fields, changes);
-    let changed = new_slide(presentation, Value::Object(fields), acronyms)?;
+    let record: SlideRecord = record(Value::Object(fields), Some(&known))?;
+    let changed = reading(presentation, acronyms, |reader| reader.slide(record))?;
     Ok(Slide { id: slide.id, elements: slide.elements.clone(), ..changed })
 }
 
@@ -247,8 +294,9 @@ pub fn changed_head(
     if let Some(list) = LISTS.iter().find(|list| changes.contains_key(**list)) {
         return Err(FormatError::Fields(format!("the {list} are not a field of the presentation as a whole")));
     }
+    let known = unknown::<FileRecord>(&fields);
     change(&mut fields, changes);
-    read_head(Value::Object(fields), acronyms)
+    read_head(Value::Object(fields), Some(&known), acronyms)
 }
 
 /// The title block and the settings as fields say they are, all of them given.
@@ -257,12 +305,16 @@ pub fn changed_head(
 ///
 /// As [`changed_element`].
 pub(crate) fn head_of(fields: Value) -> Result<(Metadata, Settings), FormatError> {
-    read_head(fields, &BTreeSet::new())
+    read_head(fields, None, &BTreeSet::new())
 }
 
 /// Reads all the fields of a title block and its settings.
-fn read_head(fields: Value, acronyms: &BTreeSet<String>) -> Result<(Metadata, Settings), FormatError> {
-    let record: FileRecord = record(fields)?;
+fn read_head(
+    fields: Value,
+    known: Option<&Known>,
+    acronyms: &BTreeSet<String>,
+) -> Result<(Metadata, Settings), FormatError> {
+    let record: FileRecord = record(fields, known)?;
     let names = Names { labels: BTreeSet::new(), acronyms: acronyms.clone() };
     let read = Reader::new(&names, Presentation::new()).file(record)?;
     accepted(&read.put_right)?;
@@ -284,8 +336,12 @@ pub fn changed_design(
     let changes = asked(changes)?;
     let own_elements = !changes.contains_key("elements");
     let Some(Value::Object(mut fields)) = design_fields(presentation, name) else { return Ok(None) };
+    let known = match presentation.layout(name) {
+        Some(_) => unknown::<LayoutRecord>(&fields),
+        None => unknown::<ThemeRecord>(&fields),
+    };
     change(&mut fields, changes);
-    design_of(presentation, name, fields, own_elements, acronyms)
+    read_design(presentation, name, (fields, Some(&known)), own_elements, acronyms)
 }
 
 /// The layout or the theme of that name as other fields say it is, all of them given; `None` when there is
@@ -301,9 +357,20 @@ pub(crate) fn design_of(
     own_elements: bool,
     acronyms: &BTreeSet<String>,
 ) -> Result<Option<Design>, FormatError> {
+    read_design(presentation, name, (fields, None), own_elements, acronyms)
+}
+
+/// Reads all the fields of a layout or a theme, given with the names not known that may stay (see [`record`]).
+fn read_design(
+    presentation: &mut Presentation,
+    name: &str,
+    (fields, known): (Map<String, Value>, Option<&Known>),
+    own_elements: bool,
+    acronyms: &BTreeSet<String>,
+) -> Result<Option<Design>, FormatError> {
     let fields = Value::Object(fields);
     if let Some(old) = presentation.layout(name).cloned() {
-        let record: LayoutRecord = record(fields)?;
+        let record: LayoutRecord = record(fields, known)?;
         let mut layout = reading(presentation, acronyms, |reader| reader.layout(record))?;
         if own_elements {
             layout.elements = old.elements;
@@ -311,7 +378,7 @@ pub(crate) fn design_of(
         return Ok(Some(Design::Layout(layout)));
     }
     let Some(old) = presentation.theme(name).cloned() else { return Ok(None) };
-    let record: ThemeRecord = record(fields)?;
+    let record: ThemeRecord = record(fields, known)?;
     let mut theme = reading(presentation, acronyms, |reader| reader.theme(record))?;
     if own_elements {
         theme.elements = old.elements;

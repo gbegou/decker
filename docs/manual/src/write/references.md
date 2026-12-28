@@ -5,8 +5,9 @@ figures, tables, sections, acronyms, and the entries in your bibliography.
 
 ![The list that opens after @](../images/write-complete.png)
 
-Keep typing to shorten the list: a few letters of the label or the caption, or the number, such as `@energy`, `@tank`
-or `@2`. Choose with **↑** and **↓**, and press **Enter**. decker writes "Equation (2)", "Figure 1" or "[3]", and
+Keep typing to shorten the list: a few letters of the label, words from the caption, or the number, such as `@energy`,
+`@tank seen` or `@2`. To get figures only, type `@fig:tank`. You'll find a paper by its author, its year or words from
+its title, such as `@orbach foam`. Choose with **↑** and **↓**, and press **Enter**. decker writes "Equation (2)", "Figure 1" or "[3]", and
 corrects the numbers when things move.
 
 You can also open the list with **Insert, Citation or cross-reference**. Changed your mind? Press **Escape**: the list
@@ -23,7 +24,7 @@ empty field is the label decker would use.
 
 | What you label | Where decker takes the label from | Example |
 |---|---|---|
-| **Section**, **figure**, **table**, **code**, **theorem** | its title, caption or name | `fig:wave-tank` |
+| **Section**, **figure**, **table**, **code**, **theorem** | the first two words that count in its title, caption or name | `fig:wave-tank` |
 | **Figure** without a caption | the picture's file name | `fig:map` |
 | **Equation** that defines one of your [notations](notations.md) | the notation's name | `eq:energy` |
 | **Equation** that defines a symbol, such as `E = m c^2` | the symbol | `eq:E` |
@@ -84,7 +85,7 @@ Page numbers, footnotes and citation numbers are always up to date.
 If your bibliography is still empty, the list tells you how to fill it. If it doesn't find what you type after **@**, it
 says so. A paper must be in your [bibliography](bibliography.md)
 before you can cite it. If you didn't mean to refer to anything, as with a user name, type a space to keep the text
-as it is.
+as it is. After words that decker does find, press **Escape**.
 
 If a cross-reference points to a label that doesn't exist, or a citation to an entry you don't have, you see the name in
 red, such as `[fig:tank?]`. That's fine while you're writing: as soon as something has that label, the number takes its

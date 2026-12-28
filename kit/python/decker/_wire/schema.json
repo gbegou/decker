@@ -8385,6 +8385,12 @@
             "$ref": "#/$defs/Step"
           },
           "type": "array"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -12906,6 +12912,30 @@
         {
           "properties": {
             "type": {
+              "const": "SetSigner",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "NewKeys",
               "type": "string"
             },
@@ -13206,6 +13236,12 @@
         },
         "profile": {
           "$ref": "#/$defs/Profile"
+        },
+        "signer": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "styles": {
           "items": {
@@ -16513,6 +16549,12 @@
         },
         "style": {
           "$ref": "#/$defs/PlaceholderStyle"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -16862,6 +16904,12 @@
         },
         "label": {
           "type": "string"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         },
         "what": {
           "$ref": "#/$defs/Proposed"
@@ -20179,6 +20227,12 @@
         "transition": {
           "$ref": "#/$defs/Transition"
         },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
         "visibility": {
           "$ref": "#/$defs/Visibility"
         }
@@ -22249,6 +22303,12 @@
             "string",
             "null"
           ]
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -22433,6 +22493,12 @@
         },
         "text": {
           "$ref": "#/$defs/Text"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -23250,6 +23316,12 @@
         },
         "trigger": {
           "$ref": "#/$defs/Trigger"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -23967,6 +24039,12 @@
         },
         "style": {
           "$ref": "#/$defs/Style"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "required": [

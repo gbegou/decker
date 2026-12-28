@@ -21,6 +21,7 @@ use decker_typeset::Engine;
 use super::called::{as_first_slide, follow_first_slide};
 use super::shown::{ElementFrame, SlideDelta, SlideLayers, SlidePage, SlideShown};
 use super::typing::follows;
+use super::unread::unread;
 use super::unseen::unseen;
 use super::view::{Asked, SlideView};
 use super::whole::{SlideJob, SlideWhole};
@@ -272,6 +273,7 @@ impl OpenPresentation {
         diagnostics.extend_from_slice(&self.presentation.put_right);
         diagnostics.extend_from_slice(self.view.said());
         diagnostics.extend(unseen(&self.presentation));
+        diagnostics.extend(unread(&self.presentation));
         // A stable sort keeps the order of the slides among equals.
         diagnostics.sort_by_key(|one| one.severity);
         let slides: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();

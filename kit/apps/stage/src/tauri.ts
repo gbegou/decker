@@ -105,12 +105,13 @@ export class TauriBackend implements Backend {
     return readImage().then(pngOf, () => null);
   }
 
-  async chooseNewDocument(): Promise<string | null> {
+  async chooseNewDocument(name?: string): Promise<string | null> {
     // A presentation is one file: the ending is added when the person typed none, whatever
     // the system's box does.
     const kind = PRESENTATION_FILE;
     const filters = [fileFilter(kind.words, kind.extension)];
-    const path = await save({ title: say("file.newPresentation"), defaultPath: kind.proposed, filters });
+    const proposed = name ? `${name}.${kind.extension}` : kind.proposed;
+    const path = await save({ title: say("file.newPresentation"), defaultPath: proposed, filters });
     return path ? withExtension(path, kind.extension) : null;
   }
 

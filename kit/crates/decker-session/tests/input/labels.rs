@@ -46,7 +46,7 @@ fn the_label_decker_would_give_is_known_for_a_block_and_for_its_panels() {
     assert_eq!(hints(1).block, "eq:wave-tank");
     assert_eq!(
         (hints(2).block.as_str(), hints(2).panels),
-        ("fig:the-tank", vec!["fig:the-tank-a".to_string(), "fig:the-tank-b".to_string()])
+        ("fig:tank", vec!["fig:tank-a".to_string(), "fig:tank-b".to_string()])
     );
     assert_eq!(hints(3), decker_session::LabelHints::default());
 }

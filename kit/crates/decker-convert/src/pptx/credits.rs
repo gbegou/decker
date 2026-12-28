@@ -13,7 +13,7 @@ use decker_slides::{
     PictureBox, Presentation, Rect, SlideId, TextBody, TextBox, VerticalAlign,
 };
 use decker_text::{Paint, Text};
-use decker_typeset::slides::credits_away;
+use decker_typeset::slides::{corner_height, credits_away};
 
 /// The size of the texts of a slide whose layout says none, as on decker's pages.
 const USUAL_SIZE: f64 = 20.0;
@@ -110,7 +110,8 @@ impl Maker<'_, '_> {
         let mut top = (1.0 - heights.iter().sum::<f64>()).max(0.1);
         let bare = Picture { caption: Text::new(), ..picture.picture.clone() };
         let bare = ElementKind::Picture(PictureBox { picture: bare, ..picture.clone() });
-        let mut elements = vec![self.element(Rect::new(0.0, 0.0, 1.0, top), bare)];
+        // Smaller, not flatter: the group has the proportions of the picture, which then has its own.
+        let mut elements = vec![self.element(Rect::new((1.0 - top) / 2.0, 0.0, top, top), bare)];
         for (text, height) in texts.into_iter().zip(heights) {
             elements.push(self.element(Rect::new(0.0, top, 1.0, height), text));
             top += height;
@@ -178,7 +179,8 @@ fn away(presentation: &Presentation, id: SlideId, spelled: &mut Cow<'_, Presenta
             text_box.fill = Some(Paint::Fixed(look.behind).seen_at(75));
             text_box.body.align = Some(VerticalAlign::Bottom);
         }
-        let rect = Rect::new(x, page.height - height, width, height);
+        let over = if align == Align::Right { corner_height(presentation, &look.layout, slide) } else { 0.0 };
+        let rect = Rect::new(x, page.height - height - over, width, height);
         let copy = spelled.to_mut();
         copy.push_element(&Container::Slide(id), ElementAttrs { rect, ..ElementAttrs::default() }, kind);
     }

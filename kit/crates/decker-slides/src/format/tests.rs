@@ -184,6 +184,7 @@ fn body() -> TextBody {
         space_after: Some(0.0),
         line_spacing: Some(1.5),
         click: Some(2),
+        ..Paragraph::default()
     };
     TextBody {
         paragraphs: vec![paragraph, Paragraph::plain("Drag")],
@@ -292,6 +293,7 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
         easing: Easing::Linear,
         trigger: Trigger::After,
         order: 3,
+        ..Step::default()
     };
     for (rank, kind) in every_kind().into_iter().enumerate() {
         let offset = rank as f64;
@@ -306,6 +308,7 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
             language: (rank % 2 == 1).then(|| "fr-CA".to_string()),
             locked: rank % 3 == 0,
             hidden: rank % 4 == 1,
+            ..ElementAttrs::default()
         };
         presentation.push_element(&Container::Slide(slide), attrs, kind);
     }
@@ -332,7 +335,7 @@ fn groups_and_notes_come_back() {
 #[test]
 fn what_cannot_be_read_says_why() {
     let cases = [
-        ("width = 1.0\nheight = 1.0\ncolor = \"red\"\n", "unknown field `color`"),
+        ("width = 1.0\nheight = 1.0\n[[slides]]\nname = 3\n", "line 4"),
         ("width = 1.0\nheight = 1.0\n[[slides]]\nbackground = \"red\"\n", "the color \"red\" cannot be read"),
         ("width = 1.0\nheight = 1.0\n[[slides]]\n[[slides.elements]]\ntype = \"sound\"\nrect = [0, 0, 1, 1]\n", "the type \"sound\""),
         ("width = 1.0\nheight = 1.0\n[[slides]]\n[[slides.elements]]\ntype = \"picture\"\nrect = [0, 0, 1, 1]\nmask = \"star\"\n", "the mask \"star\""),
@@ -465,6 +468,6 @@ fn a_file_of_a_newer_decker_is_refused_with_what_to_do() {
         let said = read(&source, &BTreeSet::new()).expect_err("too new").to_string();
         assert!(said.contains("newer version of decker (format 6). Update decker"), "{said}");
     }
-    let said = read("format = 3\nsparkle = true\n", &BTreeSet::new()).expect_err("a wrong name").to_string();
-    assert!(said.contains("sparkle"), "{said}");
+    let said = read("format = 3\nwidth = \"wide\"\n", &BTreeSet::new()).expect_err("a wrong value").to_string();
+    assert!(said.contains("line 2"), "{said}");
 }

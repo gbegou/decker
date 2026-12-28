@@ -1,5 +1,5 @@
-//! The label decker would give to what has none: `kind:words`, without accents, three
-//! words at most.
+//! The label decker would give to what has none: `kind:words`, without accents and without small words
+//! ("the", "of"), two words at most, since it is read again and again in the text.
 //!
 //! Nothing is written in the document for it. It shows in gray in the field of the label,
 //! and in the list after `@`; the block gets it when a cross-reference to it is made.
@@ -18,11 +18,24 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use decker_doc::{slug, BlockId, BlockKind, Document, Figure, Part};
+use decker_doc::{slug, words_of_label, BlockId, BlockKind, Document, Figure, Part};
 use decker_text::Text;
 
 use crate::companions::Companions;
 use crate::others::Others;
+
+/// The words that tell nothing of a thing, in the languages decker is most used in, without accents.
+const SMALL: [&str; 84] = [
+    // English
+    "a", "an", "the", "this", "its", "and", "or", "of", "in", "on", "at", "to", "for", "from", "by", "with", "as", "is",
+    "are", "between", "against", // French
+    "le", "la", "les", "l", "un", "une", "des", "du", "de", "d", "et", "ou", "dans", "sur", "par", "pour", "avec",
+    "en", "au", "aux", "est", "entre", "selon", // German
+    "der", "die", "das", "den", "dem", "ein", "eine", "einer", "und", "oder", "von", "vom", "im", "auf", "mit", "fur",
+    "zu", "zur", "zum", "bei", "ist", // Spanish, Italian, Portuguese
+    "el", "los", "las", "una", "y", "o", "del", "con", "por", "para", "il", "lo", "gli", "di", "da", "della", "e",
+    "per", "os",
+];
 
 /// The words of a label in a document without sections, for what has no words of its own.
 const NO_SECTION: &str = "main";
@@ -39,8 +52,8 @@ pub(crate) fn suggested(document: &Document, others: Others<'_>, companions: &Co
         if let (None, Some((prefix, words))) = (&block.attrs.label, prefix_and_words(&block.kind)) {
             let words = match &block.kind {
                 BlockKind::Equation(equation) => of_formula(&equation.source, companions, &document.meta.language),
-                BlockKind::Figure(figure) if words.trim().is_empty() => slug(&name_of_picture(figure)),
-                _ => slug(&words),
+                BlockKind::Figure(figure) if words.trim().is_empty() => short(&name_of_picture(figure)),
+                _ => short(&words),
             };
             let label = free_label(prefix, if words.is_empty() { &section } else { &words }, &taken);
             taken.insert(label.clone());
@@ -49,11 +62,25 @@ pub(crate) fn suggested(document: &Document, others: Others<'_>, companions: &Co
         if let BlockKind::Heading(heading) = &block.kind {
             // The words of the label of the section, when it has one: the person chose them.
             let own = block.attrs.label.as_deref().map(|label| label.split_once(':').map_or(label, |(_, words)| words));
-            let words = own.map_or_else(|| slug(&heading.text.to_plain()), str::to_string);
+            let words = own.map_or_else(|| short(&heading.text.to_plain()), str::to_string);
             section = if words.is_empty() { NO_SECTION.to_string() } else { words };
         }
     }
     found
+}
+
+/// The first two words of a text that say something, as they are written in a label: `wave-tank` for "The wave tank of
+/// Brest". The first words as they are when all are small.
+fn short(text: &str) -> String {
+    /// More make a label long, and a caption is a sentence.
+    const WORDS: usize = 2;
+    let words = words_of_label(text);
+    let telling: Vec<&str> = words.iter().map(String::as_str).filter(|word| !SMALL.contains(word)).collect();
+    if telling.is_empty() {
+        slug(text)
+    } else {
+        telling.into_iter().take(WORDS).collect::<Vec<_>>().join("-")
+    }
 }
 
 /// The name of the file of the first picture of a figure, without its folder and its extension.
@@ -158,7 +185,7 @@ mod tests {
     fn what_has_words_is_named_by_them_without_accents() {
         let text = "# The Wave Tank {#sec:the-wave-tank}\n\n# The wave tank\n\n## L'été à Brest\n\n\
                     ![A long tank seen from above.](t.png)\n\n::: {.lemma name=\"Œuvre\"}\nX.\n:::\n\nWords.\n";
-        assert_eq!(labels(text, ""), ["sec:the-wave-tank-2", "sec:l-ete-a", "fig:a-long-tank", "thm:oeuvre"]);
+        assert_eq!(labels(text, ""), ["sec:wave-tank", "sec:ete-brest", "fig:long-tank", "thm:oeuvre"]);
     }
 
     #[test]
@@ -186,7 +213,7 @@ mod tests {
             "eq:how-3",
             "sec:results",
             "eq:results",
-            "fig:map-of-brest",
+            "fig:map-brest",
         ];
         assert_eq!(labels(text, notations), expected);
     }

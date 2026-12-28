@@ -46,8 +46,11 @@ export interface PdfSubject {
   kept(): Promise<PdfKept>;
   /** What the PDF would be; `null` for a Typst project, which is not looked at beforehand. */
   check(choices: PdfChoices): Promise<PdfChecked | null>;
-  /** Changes what the document said before to what it says from now on, as edits. */
-  keep(kept: PdfKept, before: PdfKept): void;
+  /**
+   * Changes what the document said before to what it says from now on. The choices are in the file, so that they
+   * travel with it, and a file that was saved stays so: see `OpenFile.quietly`.
+   */
+  keep(kept: PdfKept, before: PdfKept): Promise<void>;
   /** What to do to show the place of a problem, `null` when it has none. */
   reach(problem: Diagnostic): (() => void) | null;
 }

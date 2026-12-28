@@ -124,6 +124,8 @@
   const uncited = $derived(
     (entries?.entries ?? []).filter((entry) => entry.file === entries?.files[0] && entries.uncited.includes(entry.key)),
   );
+  /** The entries of the document the library lacks: they can go there at once. */
+  const unsent = $derived((entries?.entries ?? []).filter((entry) => entry.in_library === false).map((entry) => entry.key));
   const keys = $derived((entries?.entries ?? []).map((entry) => entry.key));
 
   /** Does `next`, which takes the place of the form: asks first when the form holds something typed. */
@@ -269,9 +271,9 @@
   }
 
   /** Writes an entry of the document into the library file. */
-  async function send(key: string): Promise<void> {
+  async function send(sent: string[]): Promise<void> {
     await change(async () => {
-      const done = await document.changeLibrary({ type: "Send", value: { keys: [key] } });
+      const done = await document.changeLibrary({ type: "Send", value: { keys: sent } });
       await refresh(false);
       return say("library.sent", { count: done.count });
     });
@@ -343,6 +345,9 @@
       {#if missing.length > 0}
         <button type="button" onclick={() => void addMissing()}>{say("library.addMissing", { count: missing.length })}</button>
       {/if}
+      {#if unsent.length > 0}
+        <button type="button" onclick={() => void send(unsent)}>{say("library.sendMissing", { count: unsent.length })}</button>
+      {/if}
     </div>
     {#if sure}
       <div class="sure" role="alert">
@@ -389,7 +394,7 @@
           ondelete={() => act(entry, () => document.changeBibEntries({ type: "Remove", value: { key: entry.key } }, entry.file))}
           ongo={go}
           onupdate={() => void update(entry)}
-          onsend={() => void send(entry.key)}
+          onsend={() => void send([entry.key])}
           onkeyword={(word) => (picked = toggled(picked, word))}
         />
       {:else}

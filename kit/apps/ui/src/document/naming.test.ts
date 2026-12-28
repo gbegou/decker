@@ -35,6 +35,32 @@ it("says when nothing has the name being typed, and stops with the name", async 
   expect(naming.nothing).toBe(false);
 });
 
+it("goes on after a space while something has the words, and leaves the text when nothing has", async () => {
+  const put = vi.fn();
+  const titles = ["orbach foam in tanks", "orbach rain"];
+  const naming = new Naming(async (typed) => titles.filter((title) => title.startsWith(typed.trim())).map(offer), put, vi.fn());
+  for (const letter of "@orbach") naming.typed(letter);
+  naming.typed(" ");
+  await settled();
+  expect(naming.offers).toHaveLength(2);
+  naming.typed("f");
+  await settled();
+  expect(naming.offers).toHaveLength(1);
+  expect(naming.key("Enter")).toBe(true);
+  expect(put).toHaveBeenCalledWith(9, offer(titles[0]!));
+
+  for (const letter of "@orbach is") naming.typed(letter);
+  await settled();
+  expect(naming.pending).toBeNull();
+  expect(naming.nothing).toBe(false);
+
+  // A space, then Enter: a new paragraph, not a citation.
+  for (const letter of "@orbach ") naming.typed(letter);
+  await settled();
+  expect(naming.key("Enter")).toBe(false);
+  expect(naming.pending).toBeNull();
+});
+
 it("takes away the @ a command typed when nothing is chosen, and leaves the one of the person", () => {
   const erase = vi.fn();
   const naming = new Naming(async () => [], vi.fn(), erase);

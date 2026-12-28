@@ -36,4 +36,8 @@ transition: Transition,
 /**
  * Whether it is in the talk, the handout, both, or neither (a draft).
  */
-visibility: Visibility, };
+visibility: Visibility, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

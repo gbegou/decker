@@ -47,4 +47,8 @@ locked: boolean,
  * Left out of every page and of the canvas, as if it were not there; the list of the
  * slide's elements shows it, to bring it back.
  */
-hidden: boolean, };
+hidden: boolean, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

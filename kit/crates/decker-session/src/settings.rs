@@ -3,7 +3,8 @@
 //!
 //! It holds the paths of the person's two library files, from which documents take what they
 //! need: the library `.bib` file (entries to cite) and the library `notations.toml` (notations,
-//! styles, groups and acronyms to use). The file is a plain TOML table. A key this program
+//! styles, groups and acronyms to use). It holds the name that signs too, the same in every
+//! program of decker. The file is a plain TOML table. A key this program
 //! does not know is kept when the file is written again (another version of decker, or the
 //! person, may have put it there); comments are not kept, since the table is read as data.
 //! The file is written beside itself and then renamed, so a crash never leaves half of it.
@@ -12,6 +13,7 @@
 //! # settings.toml
 //! bibliography_library = "/home/ana/papers/library.bib"
 //! notations_library = "/home/ana/papers/notations.toml"
+//! name = "Ana Silva"
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -22,6 +24,9 @@ use ts_rs::TS;
 
 /// The name of the settings file.
 pub const SETTINGS_FILE: &str = "settings.toml";
+
+/// The key of the settings file that holds the name that signs.
+const NAME: &str = "name";
 
 /// Which library file a setting is about. Both are read, chosen and cleared the same way
 /// (see `library_file.rs`).
@@ -157,6 +162,21 @@ impl Settings {
         self.set(kind.key(), path.map(|path| toml::Value::String(path.to_string_lossy().into_owned())))
     }
 
+    /// The name that signs comments and changes; `None` when it was never given on this computer, and empty when
+    /// the person took it away.
+    pub fn signer(&self) -> Option<String> {
+        self.table().ok()?.get(NAME)?.as_str().map(str::to_string)
+    }
+
+    /// Keeps the name that signs.
+    ///
+    /// # Errors
+    ///
+    /// [`SettingsError`], as [`Settings::set_library`].
+    pub fn set_signer(&self, name: &str) -> Result<(), SettingsError> {
+        self.set(NAME, Some(toml::Value::String(name.trim().to_string())))
+    }
+
     /// Writes one setting (`None` removes it), keeping the others.
     pub(crate) fn set(&self, name: &str, value: Option<toml::Value>) -> Result<(), SettingsError> {
         let file = self.file().ok_or(SettingsError::NoFolder)?;
@@ -216,6 +236,18 @@ mod tests {
         assert_eq!(settings.library(LibraryKind::Bibliography), None);
         assert!(settings.library(LibraryKind::Notations).is_some(), "the other file's path stays");
         assert!(std::fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("read").contains("theme"));
+    }
+
+    #[test]
+    fn the_name_that_signs_is_kept_and_an_empty_one_is_not_one_never_given() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let settings = Settings::at(Some(folder.path().to_path_buf()));
+        assert_eq!(settings.signer(), None);
+        settings.set_signer(" Ana Silva ").expect("written");
+        assert_eq!(settings.signer().as_deref(), Some("Ana Silva"));
+        assert!(!format!("{:?}", settings.described()).contains("Ana"), "a report does not say it");
+        settings.set_signer("").expect("written");
+        assert_eq!(settings.signer().as_deref(), Some(""));
     }
 
     #[test]

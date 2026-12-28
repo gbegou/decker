@@ -152,7 +152,7 @@ use which is in [the table of crates](architecture.md#the-crates).
 | `#[serde(default)]` | what is absent from the file takes its default value |
 | `#[serde(skip_serializing_if = "is_default")]` | what has its default value is not written |
 | `#[serde(rename = "abstract")]` | the name in the file, when it is not a possible name in Rust |
-| `#[serde(deny_unknown_fields)]` | a misspelled name is an error, not a silence |
+| `#[serde(deny_unknown_fields)]` | a misspelled name is an error, not a silence; in the files of a person it is kept instead, and named in Problems (`decker-layout/src/unread.rs`, `decker-slides/src/format/unread.rs`) |
 
 The same derive carries the messages between a window and the host. `TS` beside it writes the type in TypeScript, and
 `JsonSchema` serves the Python package. So after a change to such a type, [write them again](recipes.md#change-a-type-that-travels-to-a-window).

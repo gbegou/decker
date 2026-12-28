@@ -5,7 +5,9 @@
 //! [`Candidate`]s, ordered the same way everywhere:
 //!
 //! 1. the names that **start with** the typed text, in alphabetical order;
-//! 2. then the names that **contain** it, in alphabetical order.
+//! 2. then the names that **contain** it, in alphabetical order;
+//! 3. for acronyms and entries, then those whose description (the author, the title) has
+//!    each word typed at the start of one of its own.
 //!
 //! Upper and lower case are the same when matching and when ordering. An empty typed text
 //! matches everything.
@@ -58,6 +60,29 @@ enum Fit {
     StartsWith,
     /// The label holds the typed text further on.
     Contains,
+    /// What is said of it has each word typed.
+    Says,
+}
+
+/// Whether each word of `typed` starts a word of `said`, both already in lower case and without accents. One letter
+/// alone starts a word of nearly every title: it says nothing.
+///
+/// ```
+/// use decker_science::complete::has_words;
+///
+/// assert!(has_words("the tray seen from above", "seen tray"));
+/// assert!(has_words("the tray seen from above", "tr"));
+/// assert!(!has_words("the tray seen from above", "tray wave") && !has_words("the tray", "t"));
+/// ```
+#[must_use]
+pub fn has_words(said: &str, typed: &str) -> bool {
+    let words = |text: &'_ str| {
+        let words = text.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
+        words.map(str::to_string).collect::<Vec<_>>()
+    };
+    let (said, typed) = (words(said), words(typed));
+    typed.iter().any(|word| word.chars().count() > 1)
+        && typed.iter().all(|word| said.iter().any(|one| one.starts_with(word)))
 }
 
 /// How `label` fits `typed`, both already in lower case; `None` when it does not.
@@ -71,15 +96,17 @@ fn fit(label: &str, typed: &str) -> Option<Fit> {
     }
 }
 
-/// The candidates that fit `typed`, best first, `limit` at most.
-fn ranked(candidates: impl Iterator<Item = Candidate>, typed: &str, limit: usize) -> Vec<Candidate> {
+/// The candidates that fit `typed`, best first, `limit` at most; with `by_words`, also by what is said of them.
+fn ranked(candidates: impl Iterator<Item = Candidate>, typed: &str, by_words: bool, limit: usize) -> Vec<Candidate> {
     let typed = typed.to_lowercase();
+    let folded = crate::bib::fold(&typed);
     // Each candidate that fits, with what orders it: how it fits, then its label without
     // case, then its label as written so that `Re` and `re` always come the same way.
     let mut fitting: Vec<((Fit, String, String), Candidate)> = candidates
         .filter_map(|candidate| {
             let lower = candidate.label.to_lowercase();
-            let how = fit(&lower, &typed)?;
+            let says = || by_words && has_words(&crate::bib::fold(&candidate.detail), &folded);
+            let how = fit(&lower, &typed).or_else(|| says().then_some(Fit::Says))?;
             Some(((how, lower, candidate.label.clone()), candidate))
         })
         .collect();
@@ -128,10 +155,10 @@ fn entry_detail(entry: &BibEntry) -> String {
 /// translated, or when `language` is empty).
 pub fn notations(set: &NotationSet, typed: &str, language: &str, limit: usize) -> Vec<Candidate> {
     let all = set.notations.iter().map(|n| Candidate::named(&n.name, notation_detail(set, n, language)));
-    ranked(all, typed, limit)
+    ranked(all, typed, false, limit)
 }
 
-/// The acronyms and abbreviations of `set` whose name fits `typed`, `limit` at most.
+/// The acronyms and abbreviations of `set` whose name or words fit `typed`, `limit` at most.
 ///
 /// A candidate inserts the name of the acronym; its detail is the short and the long form
 /// in `language`.
@@ -148,10 +175,10 @@ pub fn notations(set: &NotationSet, typed: &str, language: &str, limit: usize) -
 /// ```
 pub fn acronyms(set: &NotationSet, typed: &str, language: &str, limit: usize) -> Vec<Candidate> {
     let all = set.acronyms.iter().map(|a| Candidate::named(&a.name, acronym_detail(set, a, language)));
-    ranked(all, typed, limit)
+    ranked(all, typed, true, limit)
 }
 
-/// The entries of a bibliography whose key fits `typed`, `limit` at most.
+/// The entries of a bibliography whose key, author, year or title fits `typed`, `limit` at most.
 ///
 /// A candidate inserts the key; its detail is the first author, the year and the title.
 ///
@@ -167,10 +194,10 @@ pub fn references(bib: &BibFile, typed: &str, limit: usize) -> Vec<Candidate> {
     entries(bib.entries(), typed, limit)
 }
 
-/// The entries given whose key fits `typed`, `limit` at most, as [`references`] gives them:
+/// The entries given that fit `typed`, `limit` at most, as [`references`] gives them:
 /// for entries that are not all those of one file.
 pub fn entries<'a>(entries: impl IntoIterator<Item = &'a BibEntry>, typed: &str, limit: usize) -> Vec<Candidate> {
-    ranked(entries.into_iter().map(|entry| Candidate::named(&entry.key, entry_detail(entry))), typed, limit)
+    ranked(entries.into_iter().map(|entry| Candidate::named(&entry.key, entry_detail(entry))), typed, true, limit)
 }
 
 #[cfg(test)]
@@ -272,5 +299,18 @@ mod tests {
         assert_eq!((found[0].insert.as_str(), found[0].detail.as_str()), ("Knuth1984", "Knuth, 1984, The Book"));
         assert_eq!(references(&bib, "bare", 10)[0].detail, "");
         assert_eq!(labels(&references(&bib, "", 2)), ["asmith", "bare"]);
+    }
+
+    #[test]
+    fn an_entry_is_found_by_words_of_its_title_after_those_found_by_their_key() {
+        let bib = BibFile::parse(
+            "@article{smith2020, author = {Smith, Ann}, title = {Écume on Deep {W}ater}, year = 2020}\n\
+             @misc{water1, title = {Rain}}\n",
+        );
+        assert_eq!(labels(&references(&bib, "water", 10)), ["water1", "smith2020"]);
+        assert_eq!(labels(&references(&bib, "smith ecume", 10)), ["smith2020"]);
+        assert!(references(&bib, "deep rain", 10).is_empty());
+        let set = NotationSet::from_toml("[notations.flow]\nsymbol = 'u'\ndescription = 'Speed'\n").unwrap();
+        assert!(notations(&set, "speed", "", 10).is_empty(), "in a formula, only the name is typed");
     }
 }

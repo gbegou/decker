@@ -35,4 +35,8 @@ placeholders: Array<Placeholder>,
 /**
  * The theme's elements (a logo, a footer) are not drawn on its slides.
  */
-hide_theme_elements: boolean, };
+hide_theme_elements: boolean, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

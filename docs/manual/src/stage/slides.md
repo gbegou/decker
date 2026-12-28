@@ -108,7 +108,7 @@ shows both: "Slide 7 (handout 9) of 12".
 
 What you type as the title on your first slide also becomes the presentation's title, which appears in the footers, the
 PDF and PowerPoint. To use a different one, click an empty part of the slide and scroll down the panel to **Title**. The
-**Date** is there too. Until you type a title, decker uses the file name.
+**Date** is there too. Until you type a title, the footers don't have one.
 
 ## Slide size
 

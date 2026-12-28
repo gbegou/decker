@@ -29,4 +29,8 @@ elements: Array<Element>,
  * The style of each kind of placeholder (`title`, `subtitle`, `body`). Those with a
  * rectangle are also the placeholders of the theme used as a layout.
  */
-placeholders: Array<Placeholder>, };
+placeholders: Array<Placeholder>, 
+/**
+ * The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
+ */
+unread?: { [key in string]: string }, };

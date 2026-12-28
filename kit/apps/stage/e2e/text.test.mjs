@@ -74,6 +74,13 @@ test("a formula in a text is displayed, and part of it has a color of the theme"
   const field = page.getByLabel("Typst math");
   await until(async () => await field.evaluate((one) => one === document.activeElement).catch(() => false), "the field of the formula");
   await field.fill("sum_i x_i, y");
+  // The box is beside its words, not above them.
+  const [box, words] = await page.locator("label", { hasText: "Displayed formula" }).evaluate((label) => {
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    return [label.querySelector("input").getBoundingClientRect().toJSON(), [...range.getClientRects()].at(-1).toJSON()];
+  });
+  assert.ok(words.left > box.right && Math.abs((box.top + box.bottom - words.top - words.bottom) / 2) < 6, JSON.stringify([box, words]));
   await page.getByLabel("Displayed formula").check();
   assert.equal(await field.inputValue(), "display(sum_i x_i\\, y)");
   // The part selected in the field takes the color.

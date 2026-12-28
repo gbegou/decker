@@ -34,6 +34,9 @@ release). On 22 December all four pass:
 The crate `interprocess` 2.4 (0BSD or Apache-2.0; with `recvmsg` and `widestring` on Windows)
 is the local connection of `decker mcp` with the apps; it brings no network code.
 
+The crate `serde_ignored` 0.1 (MIT or Apache-2.0) notes the fields of `presentation.toml` that decker does not know, and
+still says the line of a value that cannot be read.
+
 On Windows, `win32job` 2 (MIT or Apache-2.0) ends a command when the small `decker.exe` that started it is ended: a
 wrapper of the system's functions that needs no `unsafe` in decker.
 
