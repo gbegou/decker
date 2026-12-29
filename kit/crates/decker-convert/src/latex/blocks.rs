@@ -9,6 +9,7 @@ use decker_text::{Change, InlineKind, Text};
 
 use super::formula::formula;
 use super::{escape, Writer};
+use crate::answers;
 
 /// The names, without their ending, no chapter can have: those of the files of the export itself.
 const OWN_NAMES: [&str; 2] = ["main", "notations"];
@@ -139,6 +140,10 @@ impl Writer<'_> {
                 // the name stays as a comment for whoever wants to give it a meaning.
                 let text = self.text(&styled.text, block.id);
                 format!("% style: {}\n{}", styled.style.replace('\n', " "), self.with_inside(text, inside).trim_end())
+            }
+            BlockKind::Answer(answer) => {
+                self.answers.extend(answers::macro_of(answer.form));
+                answers::written(answer, answer.points_said(&self.language).as_deref())
             }
             BlockKind::PageBreak => String::from("\\newpage"),
             BlockKind::Listing(listing) => self.listing(block, *listing),

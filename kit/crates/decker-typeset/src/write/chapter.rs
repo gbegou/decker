@@ -26,7 +26,7 @@ use decker_layout::{resolve, ResolvedLayout};
 use decker_text::{AcronymForm, InlineKind, ReferenceForm, Text};
 
 use super::alone::Counted;
-use super::held::{reference_words, NEW};
+use super::held::NEW;
 use super::{Content, Piece, Writer};
 use crate::source::{Call, Value};
 
@@ -129,7 +129,7 @@ impl ChapterAlone {
         let target = self.outside.get(label)?;
         Some(match form {
             ReferenceForm::Page => self.places.labels.get(label).map_or(NEW.to_string(), ToString::to_string),
-            _ => reference_words(target, &target.number.text, form, layout),
+            _ => target.words(&target.number.text, form, layout),
         })
     }
 

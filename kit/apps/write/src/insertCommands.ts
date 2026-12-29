@@ -6,7 +6,7 @@
 // to the registry with the others.
 
 import type { Command } from "$ui/commands/registry";
-import { LISTINGS, listingBlock } from "$ui/document/insert";
+import { ANSWER, LISTINGS, listingBlock } from "$ui/document/insert";
 import type { OpenDocument } from "$ui/document/open.svelte";
 import type { Shape } from "$ui/wire/Shape";
 
@@ -32,6 +32,7 @@ export function insertCommands(document: OpenDocument, window: InsertWindow): Co
       shortcut: "Mod+Enter",
       run: () => document.input({ type: "PutBlock", value: { type: "PageBreak" } }),
     },
+    { id: "insertAnswer", run: () => document.input({ type: "PutBlock", value: ANSWER }) },
     ...LISTINGS.map(
       ({ id, listing }): Command => ({ id, run: () => document.input({ type: "PutBlock", value: listingBlock(listing) }) }),
     ),

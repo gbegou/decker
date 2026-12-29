@@ -71,6 +71,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Raw Typst |  | Insert your own Typst code, with LaTeX code to use instead in the LaTeX export. |
 | Page break | `Ctrl+Enter` | Start a new page at the cursor. |
 | Appendix |  | Start an appendix at the cursor. This section and the ones after it get letters: Appendix A, B… |
+| Answer space |  | Leave room for an answer after the question. |
 | Table of contents |  | Insert the list of sections with their page numbers. |
 | List of figures |  | Insert the list of figures with their captions and page numbers. |
 | List of tables |  | Insert the list of tables with their captions and page numbers. |

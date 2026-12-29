@@ -41,6 +41,10 @@ numbering: string,
  */
 own_number_only: boolean, 
 /**
+ * A heading, the few words after it and the figure or the table that follows them are on one page.
+ */
+keep_figure: boolean, 
+/**
  * Headings of level 1 are chapters, as in theses and books: each starts a page,
  * under "Chapter 1".
  */

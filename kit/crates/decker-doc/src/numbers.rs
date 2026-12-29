@@ -25,7 +25,7 @@
 use std::collections::{HashMap, HashSet};
 
 use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
-use decker_text::{Citation, InlineKind, Text};
+use decker_text::{Citation, InlineKind, ReferenceForm, Text};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
@@ -95,6 +95,21 @@ pub struct Target {
     pub panel: Option<usize>,
     /// The number a reference to the label prints.
     pub number: Number,
+}
+
+impl Target {
+    /// The words of a reference to it, when its number, with the letter of its panel, is `number`. `layout` has the
+    /// words of the language of the sentence.
+    pub fn words(&self, number: &str, form: ReferenceForm, layout: &ResolvedLayout) -> String {
+        let word = self.number.word_in(layout);
+        match (form, self.number.kind) {
+            // The number alone has no brackets, as in the template.
+            (ReferenceForm::Number, _) => number.to_string(),
+            (ReferenceForm::Parens, _) => format!("({number})"),
+            (_, Counted::Equation) => format!("{word}\u{a0}({number})"),
+            _ => format!("{word}\u{a0}{number}"),
+        }
+    }
 }
 
 /// The numbers of a document.

@@ -90,15 +90,13 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
   same in Stage and Talk, where "Talk", "Handout" and "Draft" become tags. Not planned until somebody asks: tags on words inside a paragraph.
 - **Named values**: done ([Named values](../manual/src/write/values.md)). A variant of a paper is the same document with another file of
   values. Left: a list of them in Stage, where slides already print them.
-- **Four outputs from one source**, with the same question numbers, points and variant letter in all of them:
-  - a questions booklet;
-  - an answer booklet: each question number with its points and an answer space. Its first page comes from the template
-    of the school (student number, name). The owner gives that template later, so the cover is a page that can be replaced;
-  - a single booklet, with the answer space below each question;
-  - the key, which can also be laid out like the answer booklet, with the solutions in the spaces.
-- **Answer spaces**: a question, or a part of one (a, b, c), says once what space it gets: lines, a height, a blank box, squared
-  paper, or none. Ruled lines are the default. A space never splits across pages.
-- **A heading, its text and its figure kept together** on a page: an option of the layout.
+- **Answer spaces and booklets**: done ([Exercises and exams](../manual/src/write/exams.md#leave-room-for-the-answers)). A question has a
+  space for its answer (lines, blank, a box, squared paper, none) and points; an edition prints the spaces under the questions, in a
+  booklet of their own, or not at all, with the same numbers everywhere. Left: the first page of the school (student number, name), whose
+  template the owner gives later. Until then it is made of blocks with a tag that only the booklet shows. The variant letter comes with
+  the template "Exam".
+- **The letter of a tag**, and whether it is numbered with the rest, are set in the file only (`[tags.internal]`): a field in the panel is
+  left.
 - **A template "Exam"**: a bank of questions, variants made from a seed, the total of the points, a marking grid, and a check that the
   paper and its key agree. Tested by the CI, with a page in the manual.
 

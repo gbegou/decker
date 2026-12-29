@@ -343,3 +343,11 @@ def test_a_copy_is_a_file_or_a_folder(folder: Path, tmp_path: Path):
         assert copy.paragraphs()[-1].text == "Not saved."
         copy.save_copy(tmp_path / "copy")
     assert "Not saved." in (tmp_path / "copy" / "document.md").read_text(encoding="utf-8")
+
+
+def test_an_answer_space_has_a_form_a_size_and_points(doc: decker.Document):
+    [question, space] = doc.append_markdown('Why?\n\n::: {.answer squares="5cm" points="2"}\n:::\n')
+    assert isinstance(space, decker.AnswerSpace)
+    assert (space.form, space.size, space.points) == ("Squares", 5.0, 2.0)
+    space.size, space.points = 4, None
+    assert '::: {.answer squares="4cm"}' in doc.source and question.text == "Why?"

@@ -163,6 +163,7 @@ decker export paper.dkw --to word             paper.docx
 decker export paper.dkw --to pandoc
 decker export paper.dkw --to typst
 decker export exam.dkw --to word --edition all       with the solutions
+decker export exam.dkw --to word --edition booklet   the answer booklet
 decker export talk.dks --to powerpoint        talk.pptx
 decker export talk.dks --to png               one picture per slide
 decker import thesis.tex                      thesis.dkw

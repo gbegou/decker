@@ -57,9 +57,19 @@ A gate of width $b = 2 thin "m"$ holds water.^[Fresh water.]
     :::
     :::
 
+    ::: {.answer squares="4cm" points="2"}
+    :::
+
 2. Find the moment.
     1. At the hinge.
+
+        ::: {.answer lines="30" points="1.5"}
+        :::
+
     2. At the foot.
+
+        ::: {.answer box="2cm"}
+        :::
 
 ::: {only="marking"}
 Take a point off for a moment about the foot, which is

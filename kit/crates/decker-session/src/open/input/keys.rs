@@ -229,10 +229,19 @@ impl OpenDocument {
         }
     }
 
-    /// Adds an empty paragraph after a block: inside the theorem or the solution that block is in.
+    /// Adds an empty paragraph after a block: inside the theorem or the solution that block is in, and in its editions.
     pub(super) fn paragraph_after(&mut self, block: BlockId) -> Result<bool, EditError> {
         let depth = self.document.block(block).map_or(0, decker_doc::depth_next_to);
-        self.command(insertion(Some(block), BlockKind::Paragraph(Paragraph::default()), depth))
+        let before = self.document.block(block).filter(|before| before.attrs.depth() == depth);
+        let only = before.map(|before| before.attrs.only.clone()).unwrap_or_default();
+        let steps = self.history.depth();
+        self.command(insertion(Some(block), BlockKind::Paragraph(Paragraph::default()), depth))?;
+        let made = self.document.index_of(block).and_then(|rank| self.document.blocks().get(rank + 1));
+        if let Some(made) = made.filter(|made| made.attrs.only != only).map(|made| made.id) {
+            self.command(Command::SetOnly { blocks: vec![made], only })?;
+            self.join_gesture(steps);
+        }
+        Ok(true)
     }
 
     /// Enter: a new paragraph.

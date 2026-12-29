@@ -24,6 +24,7 @@ mod citations;
 mod credits;
 mod held;
 mod inline;
+mod keep;
 mod lists;
 mod math;
 mod options;
@@ -436,6 +437,7 @@ impl Writer<'_> {
             after_heading = matches!(block.kind, BlockKind::Heading(_));
             // The blocks that belong to this one follow it, marked as continuing it.
             let mut end = index + 1;
+            let mut written = Content::new();
             if matches!(block.kind, BlockKind::ListItem(_)) {
                 // A list is its items, whatever their level, and what continues them.
                 while end < blocks.len()
@@ -443,14 +445,16 @@ impl Writer<'_> {
                 {
                     end += 1;
                 }
-                self.write_list(&blocks[index..end], out);
+                self.write_list(&blocks[index..end], &mut written);
             } else {
                 // What follows a block that holds none is beside it.
                 if block.kind.holds_blocks() {
                     end = group_end(blocks, index);
                 }
-                self.write_block(block, &blocks[index + 1..end], out);
+                self.write_block(block, &blocks[index + 1..end], &mut written);
             }
+            let stays = keep::stays_with_next(blocks, index..end, &self.layout);
+            out.append(if stays { written.inside("decker.with-next") } else { written });
             out.paragraph_break();
             index = end;
         }

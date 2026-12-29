@@ -79,7 +79,8 @@ pub(super) fn can_stand_alone(blocks: &[Block], layout: &ResolvedLayout) -> bool
     }
     blocks.iter().enumerate().all(|(rank, block)| {
         let kind = match &block.kind {
-            BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => false,
+            // Another space moves the question it is kept with.
+            BlockKind::Answer(_) | BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => false,
             // A chapter starts a page: only as the first thing is it where it was.
             BlockKind::Heading(heading) => {
                 !heading.appendix && (rank == 0 || !layout.headings.chapters || heading.level > 1)

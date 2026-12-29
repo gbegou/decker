@@ -109,3 +109,62 @@ test("an export to LaTeX asks which edition, and the file has nothing of the oth
   await page.locator("[data-edition-box]").waitFor({ state: "detached" });
   await page.close();
 });
+
+test("an answer space goes in the question, and the panel sets its form and points", async () => {
+  const { page, file } = await rig.open("# Exam\n\n1. Why?\n2. How?\n");
+  await page.getByRole("button", { name: "Exam", exact: true }).click();
+  await page.keyboard.press("ArrowDown");
+  await menu(page, "Insert", "insertAnswer");
+  const form = page.locator("[data-field=answer-form]");
+  await form.selectOption("Squares");
+  await page.locator("[data-field=answer-size]").fill("4,5");
+  await page.locator("[data-field=answer-points]").fill("2");
+  await page.locator("[data-field=answer-points]").press("Enter");
+  await page.keyboard.press("Control+s");
+  const written = () => readFile(file, "utf8");
+  await until(async () => /1\. Why\?\n\n    ::: \{\.answer squares="4\.5cm" points="2"\}\n    :::\n\n2\. How\?/.test(await written()), "the space in the file");
+  await page.close();
+});
+
+test("the export offers the questions and the answer booklet, without an edition of one's own", async () => {
+  const { page } = await rig.open('# Exam\n\n1. Why?\n\n    ::: {.answer points="2"}\n    :::\n');
+  // The view dims the question in the booklet, and the space in the questions.
+  const dimmed = page.locator("[data-left-out] > div");
+  await menu(page, "View", "viewEdition");
+  await page.getByRole("menu", { name: "Edition" }).getByText("Answer booklet").click();
+  await until(async () => (await dimmed.count()) === 1, "the question dimmed");
+  const target = join(await mkdtemp(join(tmpdir(), "decker-tex-")), "out");
+  await menu(page, "File", "exportLatex");
+  const box = page.locator("[data-edition-box]");
+  await box.waitFor();
+  assert.deepEqual(await box.locator("option").evaluateAll((all) => all.map((one) => one.value)), ["", "questions", "booklet", "all"]);
+  await box.getByLabel("Edition").selectOption("Answer booklet");
+  await box.getByText("Prints the answer spaces alone").waitFor();
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await box.getByRole("button", { name: "Export…" }).click();
+  await page.locator(".question", { hasText: target }).getByRole("button", { name: "Close" }).click();
+  const tex = await readFile(join(target, "main.tex"), "utf8");
+  assert.match(tex, /answerlines\{/);
+  assert.doesNotMatch(tex, /Why/);
+  await page.close();
+});
+
+test("an edition of one's own is made the answer booklet in the panel", async () => {
+  const { page, file } = await rig.open('+++\n[editions.answers]\nname = "Answers"\n+++\n\nWhy?\n\n::: {.answer}\n:::\n');
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  await panel.locator("[data-edition-answers]").selectOption("booklet");
+  await panel.getByLabel("Question text").check();
+  await page.keyboard.press("Control+s");
+  await until(async () => /answers = "booklet"\nquestion_text = true/.test(await readFile(file, "utf8")), "the choice in the file");
+  await page.close();
+});
+
+test("two paragraphs of other editions are not joined, and the window says why", async () => {
+  const { page, file } = await rig.open("# Works\n\nAll.\n\n::: {only=\"internal\"}\nCost.\n:::\n");
+  await page.getByRole("button", { name: "Works", exact: true }).click();
+  for (const key of ["ArrowDown", "ArrowDown", "Home", "Backspace"]) await page.keyboard.press(key);
+  await page.getByText("These two paragraphs are not in the same editions.").first().waitFor();
+  assert.match(await readFile(file, "utf8"), /All\.\n\n::: \{only="internal"\}\nCost\./);
+  await page.close();
+});

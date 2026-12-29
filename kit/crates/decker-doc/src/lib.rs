@@ -21,7 +21,9 @@
 //! What decker has to say about a document (a check, an import, the typesetter) is a list
 //! of [`Diagnostic`]s.
 
+mod answers;
 mod block;
+mod booklet;
 mod chapter_files;
 mod citations;
 mod comment;
@@ -57,6 +59,7 @@ mod table_edit;
 mod values;
 mod walk;
 
+pub use answers::{leads_to_answer, AnswerForm, AnswerSpace, Answers};
 pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { editionId, editionName, tagsOf } from "./editions.svelte";
+import { editionHint, editionId, editionName, newEdition, tagsOf } from "./editions.svelte";
 
 test("the id of an edition comes from its name, and no two are the same", () => {
   expect(editionId("Copie de l’élève", [])).toBe("copie-de-l-eleve");
@@ -14,5 +14,10 @@ test("tags are the words of a field, each once", () => {
 });
 
 test("an edition without a name is called by its id", () => {
-  expect(editionName({ id: "key", name: "", shows: [], values: "" })).toBe("key");
+  expect(editionName(newEdition("key"))).toBe("key");
+});
+
+test("the hint of an answer booklet says that it has the spaces alone", () => {
+  expect(editionHint({ ...newEdition("booklet"), answers: "booklet" })).toMatch(/ Prints the answer spaces alone/);
+  expect(editionHint(newEdition("paper"))).not.toMatch(/answer/);
 });

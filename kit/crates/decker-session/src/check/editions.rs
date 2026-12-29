@@ -63,7 +63,9 @@ fn references_to(document: &Document, blocks: &[&Block], edition: &Edition) -> V
     if labels.is_empty() {
         return Vec::new();
     }
-    let atoms = atoms(document).into_iter().filter(|atom| !hidden.contains(&atom.block));
+    // An answer booklet has not the questions either.
+    let absent = document.not_printed(edition);
+    let atoms = atoms(document).into_iter().filter(|atom| !absent.contains(&atom.block));
     let wrong = atoms.filter_map(|atom| match atom.kind {
         InlineKind::Reference(reference) => {
             let is_solution = labels.get(reference.label.as_str())?;

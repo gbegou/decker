@@ -37,6 +37,8 @@
   /** The title block and the layout, as the session last gave them. */
   let meta: Metadata | null = $state(null);
   let layout: Layout | null = $state(null);
+  /** Whether the document has answer spaces. */
+  let hasAnswers = $state(false);
   /** The layouts a document can start from. They do not change: asked once. */
   let bases: Layout[] = $state([]);
 
@@ -58,6 +60,8 @@
       meta = whole?.meta ?? null;
       layout = whole?.layout ?? null;
     });
+    // An answer booklet is offered for a document with answer spaces.
+    void document.editions().then((offered) => (hasAnswers = offered.some((edition) => edition.answers !== "space")));
   });
   $effect(() => {
     void document.bases().then((found) => (bases = found));
@@ -261,7 +265,7 @@
     <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
     <LanguageSelect label={say("whole.language")} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
 
-    <Editions editions={meta.editions} onchange={(change) => changeMeta((copy) => change(copy.editions))} />
+    <Editions editions={meta.editions} {hasAnswers} onchange={(change) => changeMeta((copy) => change(copy.editions))} />
 
     <h2>{say("layout.title")}</h2>
     <label>

@@ -15,7 +15,6 @@ use decker_text::{
     Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Note, Reference, ReferenceForm, Revision, Script, Text,
 };
 
-use super::held::reference_words;
 use super::{language_call, math, Changes, Writer, WrongFormula, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Origin, Value};
 
@@ -278,7 +277,7 @@ impl Writer<'_> {
             // Struck, as the thing is. Its page is not known once Typst counts without it.
             let words = match reference.form {
                 ReferenceForm::Page => "–".to_string(),
-                form => reference_words(target, &target.number.text, form, &self.layout.in_language(&self.language)),
+                form => target.words(&target.number.text, form, &self.layout.in_language(&self.language)),
             };
             out.value(Call::new("decker.deleted").arg(words));
             return;

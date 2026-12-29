@@ -119,6 +119,11 @@ impl Writer<'_> {
             BlockKind::Figure(figure) => self.figure(figure),
             BlockKind::Theorem(theorem) if theorem.is_plain() => self.element("p", &theorem.text),
             BlockKind::Theorem(theorem) => self.theorem(theorem),
+            // Nobody writes in what is pasted: the points alone.
+            BlockKind::Answer(answer) => {
+                let points = answer.points_said(self.fragment.block.as_deref().unwrap_or_default());
+                points.into_iter().for_each(|points| self.out.push_str(&format!("<p>{}</p>", escape(&points))));
+            }
             BlockKind::PageBreak => self.out.push_str("<hr>"),
             // A list built from the document, or markup for another program: nothing a
             // reader of the clipboard can use.

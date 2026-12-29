@@ -55,6 +55,7 @@ export const layout = {
   "layout.captions": heading("Captions and tables"),
   "layout.numbered": label("Section numbers"),
   "layout.chapters": label("Chapter headings"),
+  "layout.keepFigure": label("Keep with figure"),
   "layout.equationsBySection": label("Equations by section"),
   "layout.figuresBySection": label("Figures and tables by section"),
   "layout.more": heading("More"),

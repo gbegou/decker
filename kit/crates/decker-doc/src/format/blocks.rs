@@ -17,7 +17,7 @@ use crate::block::{Block, BlockAttrs, BlockId, BlockKind, ListItem, Paragraph};
 use crate::nesting::group_end;
 
 use super::syntax::{is_plain, write_common, COMMON_CLASSES, ONLY};
-use super::{code, containers, equation, figure, heading, lists, scan, table};
+use super::{answer, code, containers, equation, figure, heading, lists, scan, table};
 
 /// A block as it is read, before the document gives it an id.
 pub(super) type Draft = (BlockAttrs, BlockKind);
@@ -153,6 +153,7 @@ fn write_block(block: &Block, inner: Vec<String>, number: u32) -> Vec<String> {
         BlockKind::Code(code) => return code::write(code, attrs),
         BlockKind::Theorem(theorem) => return containers::write_theorem(theorem, attrs, inner),
         BlockKind::Styled(styled) => return containers::write_styled(styled, attrs, inner),
+        BlockKind::Answer(answer) => return answer::write(answer, attrs),
         BlockKind::Listing(listing) => return containers::write_listing(*listing, attrs),
         _ => {}
     }

@@ -16,6 +16,7 @@
 use decker_doc::{ApartParts, Block, BlockKind, Heading, ListItem, Listing, Theorem};
 use decker_text::{InlineKind, Revision, Text};
 
+use super::answers::with_next;
 use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
 use super::numbering::{APPENDICES, BULLETS, LEVELS};
 use super::sections::{PageNumbers, Shape, Start};
@@ -119,8 +120,9 @@ impl Writer<'_> {
             out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
         }
         let mut parts = ApartParts::of(&document.meta);
-        for block in document.blocks() {
+        for (rank, block) in document.blocks().iter().enumerate() {
             self.block = block.id;
+            self.keep_next = decker_doc::leads_to_answer(&document.blocks()[rank + 1..]);
             self.letter = parts.next(block).map(String::from);
             let before = self.before_block(block, &mut flow, out.is_empty());
             out.push_str(&before);
@@ -133,6 +135,7 @@ impl Writer<'_> {
             }
             out.push_str(&written);
         }
+        self.keep_next = false;
         self.block = decker_doc::BlockId(0);
         self.letter = None;
         if self.bibliography.any() && !self.listed {
@@ -304,6 +307,7 @@ impl Writer<'_> {
                 let content = self.text(&styled.text);
                 self.paragraph(&style(&style_id(&styled.style)), &content)
             }
+            BlockKind::Answer(answer) => self.answer(block, answer, &continued(flow.around(), &self.layout)),
             BlockKind::PageBreak => self.paragraph("", "<w:r><w:br w:type=\"page\"/></w:r>"),
             BlockKind::Listing(listing) => self.listing(*listing),
             BlockKind::Raw(_) => {
@@ -347,6 +351,9 @@ impl Writer<'_> {
     /// its paragraph mark is one too, so that accepting or rejecting it joins or keeps the
     /// paragraphs as they were.
     pub(super) fn paragraph(&mut self, properties: &str, content: &str) -> String {
+        // A question stays on the page of the space for its answer.
+        let kept = self.keep_next.then(|| with_next(properties));
+        let properties = kept.as_deref().unwrap_or(properties);
         match self.block_revision.clone() {
             Some(revision) => {
                 let mark = self.mark(&revision);

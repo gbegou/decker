@@ -32,6 +32,7 @@
 //! shows after the export or the import. `docs/dev/architecture/formats.md` tells more.
 
 mod anonymous;
+mod answers;
 mod chapter_only;
 mod chapters;
 mod cited;
@@ -267,6 +268,8 @@ pub fn import_presentation(
     Ok((imported.presentation, imported.diagnostics))
 }
 
+#[cfg(test)]
+mod tests_answers;
 #[cfg(test)]
 mod tests_notation_languages;
 #[cfg(test)]

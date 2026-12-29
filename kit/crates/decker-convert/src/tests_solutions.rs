@@ -94,7 +94,7 @@ fn paper(copy: Copy) -> (Document, tempfile::TempDir) {
 }
 
 /// The name and the bytes of every file in a folder, and of those inside the archives among them.
-fn everything_in(folder: &Path) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn everything_in(folder: &Path) -> Vec<(String, Vec<u8>)> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(folder).expect("a folder").map(|entry| entry.expect("an entry")) {
         if entry.path().is_dir() {
@@ -111,7 +111,7 @@ fn everything_in(folder: &Path) -> Vec<(String, Vec<u8>)> {
 }
 
 /// Adds a file, and what it holds when it is an archive.
-fn unpacked(name: String, bytes: Vec<u8>, found: &mut Vec<(String, Vec<u8>)>) {
+pub(crate) fn unpacked(name: String, bytes: Vec<u8>, found: &mut Vec<(String, Vec<u8>)>) {
     if bytes.starts_with(b"PK") {
         let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).expect("an archive");
         for rank in 0..archive.len() {
@@ -126,7 +126,7 @@ fn unpacked(name: String, bytes: Vec<u8>, found: &mut Vec<(String, Vec<u8>)>) {
 }
 
 /// Whether a word is in one of the files, or in its name.
-fn says(files: &[(String, Vec<u8>)], word: &str) -> bool {
+pub(crate) fn says(files: &[(String, Vec<u8>)], word: &str) -> bool {
     let holds = |bytes: &[u8]| bytes.windows(word.len()).any(|window| window == word.as_bytes());
     files.iter().any(|(name, bytes)| name.contains(word) || holds(bytes))
 }

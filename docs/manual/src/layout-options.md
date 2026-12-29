@@ -69,6 +69,7 @@ These go under `[layout.headings]`.
 | `numbering` | how, by example: `"1.1"`, `"I.A.1"`, `"Exercise 1"` ([more about this](write/layout.md#changing-the-layout)) |
 | `own_number_only` | prints "A." instead of "II.A." over a subsection |
 | `chapters` | starts a page at each heading of level 1, under "Chapter 1" |
+| `keep_figure` | keeps a heading, its first words and the figure or table after them on one page |
 
 ## Headers and footers
 

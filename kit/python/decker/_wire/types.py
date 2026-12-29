@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "4cb0f96671e2b6a2"
+SCHEMA_FINGERPRINT = "e43c3688541cdb3d"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -37,6 +37,21 @@ Alignment = t.Literal["Left", "Center", "Right", "Top", "Middle", "Bottom"]
 
 
 Amount = t.Union[float, str]
+
+
+AnswerForm = t.Literal["Lines", "Blank", "Box", "Squares", "None"]
+
+
+class _AnswerSpace_Optional(t.TypedDict, total=False):
+    points: t.Optional[float]
+
+
+class AnswerSpace(_AnswerSpace_Optional):
+    form: "AnswerForm"
+    size: float
+
+
+Answers = t.Literal["space", "booklet", "none"]
 
 
 Arrowheads = t.Literal["none", "end", "start", "both"]
@@ -428,6 +443,11 @@ class BlockKind_Styled(t.TypedDict):
     value: "Styled"
 
 
+class BlockKind_Answer(t.TypedDict):
+    type: t.Literal["Answer"]
+    value: "AnswerSpace"
+
+
 class BlockKind_PageBreak(t.TypedDict):
     type: t.Literal["PageBreak"]
 
@@ -442,7 +462,7 @@ class BlockKind_Raw(t.TypedDict):
     value: "Raw"
 
 
-BlockKind = t.Union["BlockKind_Paragraph", "BlockKind_Heading", "BlockKind_ListItem", "BlockKind_Equation", "BlockKind_Figure", "BlockKind_Table", "BlockKind_Code", "BlockKind_Theorem", "BlockKind_Quote", "BlockKind_Styled", "BlockKind_PageBreak", "BlockKind_Listing", "BlockKind_Raw"]
+BlockKind = t.Union["BlockKind_Paragraph", "BlockKind_Heading", "BlockKind_ListItem", "BlockKind_Equation", "BlockKind_Figure", "BlockKind_Table", "BlockKind_Code", "BlockKind_Theorem", "BlockKind_Quote", "BlockKind_Styled", "BlockKind_Answer", "BlockKind_PageBreak", "BlockKind_Listing", "BlockKind_Raw"]
 
 
 BroughtFormatting = t.Literal["Ours", "Theirs"]
@@ -2863,7 +2883,9 @@ class EchoPage(t.TypedDict):
 
 
 class _Edition_Optional(t.TypedDict, total=False):
+    answers: "Answers"
     name: str
+    question_text: bool
     shows: t.List[str]
     unread: t.Dict[str, str]
     values: str
@@ -3334,6 +3356,7 @@ class _Headings_Optional(t.TypedDict, total=False):
     bold: bool
     chapters: bool
     font: str
+    keep_figure: bool
     numbered: bool
     numbering: str
     own_number_only: bool

@@ -8,8 +8,12 @@ the costs in it. Keep both in one document, and make an edition for each.
 Click in the paragraph, or select several blocks. Choose **Format, Only in**, and type a tag, such as `internal`. A tag is a
 word you make up. A block can have several, with spaces between them.
 
-A block with tags is only printed in the editions that show one of its tags. A block without tags is always printed. If you
-press **Enter** after a tagged block, the new one gets the same tags.
+A block with tags is only printed in the editions that show one of its tags. A block without tags is always printed. A new
+block gets tags by itself in two cases: you press **Enter** at the end of a tagged block, or you insert it between two blocks with the
+same tags.
+
+If you press **Backspace** between two paragraphs with different tags, decker doesn't join them: the words of one would end up in
+copies they aren't meant for.
 
 ## Add your editions
 

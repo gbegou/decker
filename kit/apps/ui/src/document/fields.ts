@@ -238,6 +238,7 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "headings.above", words: "layout.headingAbove", hint: "layout.lengthHint", short: true },
       { kind: "text", path: "headings.below", words: "layout.headingBelow", hint: "layout.lengthHint", short: true },
       { kind: "check", path: "headings.chapters", words: "layout.chapters" },
+      { kind: "check", path: "headings.keep_figure", words: "layout.keepFigure" },
     ],
   },
   {

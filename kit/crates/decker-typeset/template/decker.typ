@@ -598,6 +598,42 @@
   )
 }
 
+// A question with the space for its answer, on one page. Only what is longer than a page, `most`, is cut.
+#let keep(most, body) = std.layout(room => {
+  block(width: 100%, inset: (bottom: 0.6em), breakable: measure(width: room.width, body).height > most, body)
+})
+
+// Words that stay on the page of what follows them: the space for an answer, a figure.
+#let with-next(body) = context block(width: 100%, sticky: true, above: par.spacing, below: par.spacing, body)
+
+// The space for an answer: ruled lines (`rows` of them, `pitch` apart), squared paper, a frame, or white paper of a
+// height. `points` are those of the question, in words, or `none`; `long` says that the space is longer than a page.
+// `beside`: they go on the empty line above, that of the number of the question.
+#let answer-space(form, height: 0pt, rows: 0, pitch: 0pt, points: none, beside: false, long: false) = {
+  let ink = 0.4pt + luma(150)
+  let space = if form == "lines" {
+    for row in range(rows) { place(top + left, dy: (row + 1) * pitch, line(length: 100%, stroke: ink)) }
+  } else if form == "squares" {
+    std.layout(room => {
+      let across = calc.max(1, calc.floor(room.width / pitch))
+      for row in range(rows + 1) { place(top + left, dy: row * pitch, line(length: across * pitch, stroke: ink)) }
+      for column in range(across + 1) { place(top + left, dx: column * pitch, line(angle: 90deg, length: height, stroke: ink)) }
+    })
+  }
+  let said = if points == none { none } else if beside {
+    context block(width: 100%, sticky: true, above: par.spacing, below: 0.2em, place(end + top, dy: -par.spacing - 0.66em, points))
+  } else { block(width: 100%, sticky: true, above: 0.4em, below: 0.6em, align(end, points)) }
+  if form == "none" { return said }
+  said
+  // Longer than a page, it is cut between two lines.
+  if long and form == "lines" {
+    for row in range(rows) { block(width: 100%, height: pitch, spacing: 0pt, stroke: (bottom: ink)) }
+  } else {
+    let drawn = pdf.artifact(space)
+    block(width: 100%, height: height, breakable: false, stroke: if form == "box" { 0.6pt + luma(90) }, drawn)
+  }
+}
+
 // A page turned sideways for a wide table or figure.
 #let landscape(body) = page(flipped: true, body)
 

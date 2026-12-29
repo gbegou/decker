@@ -30,7 +30,7 @@ const STEP: usize = 4;
 /// The lists the lines are in: the number each has come to, which tells the number the next item
 /// takes, and where the items being read stand on their lines, which tells what is under them.
 #[derive(Default)]
-pub(super) struct Numbers {
+pub(crate) struct Numbers {
     /// For each level, the number of the last numbered item of the list being read or
     /// written there; `None` when the list at that level is not numbered.
     last: Vec<Option<u32>>,
@@ -122,7 +122,7 @@ impl Numbers {
 
     /// The `start` of a numbered item read with a number: `None` when it follows the item
     /// before.
-    fn start(&mut self, level: u8, written: u32) -> Option<u32> {
+    pub fn start(&mut self, level: u8, written: u32) -> Option<u32> {
         let expected = self.expected(level, true);
         self.set(level, written);
         (written != expected).then_some(written)

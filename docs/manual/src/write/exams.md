@@ -41,6 +41,67 @@ decker typeset exam.dkw -o paper.pdf
 decker typeset exam.dkw -o key.pdf --edition all
 ```
 
+## Leave room for the answers
+
+Click in a question and choose **Insert, Answer space**. You get six ruled lines after the question. In the panel, **Form** can also
+be blank paper, a box or squared paper, and you set the number of **Lines** or the **Height**. Type the **Points** there too: they're
+printed at the right, such as "(2 points)".
+
+A question always stays on the same page as its answer space. If a question has parts, give each part its own space: then a part
+can go to the next page, but it's never cut from its lines.
+
+In the file, a question with its space looks like this:
+
+```markdown
+1.  How fast does the water leave the tank?
+
+    ::: {.answer lines="8" points="2"}
+    :::
+```
+
+Write `height="5cm"`, `box="5cm"` or `squares="5cm"` for the other forms, and `space="none"` for a question that needs no room but has
+points. If you forget a question, **View, Problems** tells you: it warns about each one without a space when others beside it have one.
+
+In the copy with the solutions, each solution replaces the space.
+
+## Print an answer booklet
+
+Some teachers hand out the questions, and a second booklet to write in. As soon as your exam has answer spaces, the **Edition**
+list has both when you export:
+
+| Edition | What it prints |
+|---|---|
+| Without tagged blocks | The questions, with a space under each one |
+| Questions | The questions alone |
+| Answer booklet | The spaces alone, each with its question number and points |
+| Everything | The questions with their solutions |
+
+The numbers are the same in all four. The answer booklet keeps your section headings, so students can find their way.
+
+If you add [editions](editions.md) of your own, each has an **Answers** list: *Under each question*, *Answer booklet* or *No answer
+spaces*. Check **Question text** to print the questions in the booklet too. For a key laid out like the booklet, choose *Answer
+booklet* and show the tag `solution`: your solutions are then where the students write.
+
+To put something of your own in the booklet, such as a first page with a line for the name, give it a tag that only the booklet shows, and
+end it with a page break. In the file, the editions of such an exam are:
+
+```toml
+[editions.questions]
+answers = "none"
+
+[editions.booklet]
+name = "Answer booklet"
+shows = ["cover"]
+answers = "booklet"
+
+[editions.key]
+shows = ["solution"]
+answers = "booklet"
+question_text = true
+```
+
+Word and LaTeX files have the answer spaces too. In Markdown for pandoc, you only get them if you make a PDF or a LaTeX file from it.
+
 ## Add notes for whoever marks
 
 Solutions work like any other [edition](editions.md): they have the tag `solution` without you typing it. So you can add blocks of

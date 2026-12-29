@@ -142,6 +142,8 @@ pub struct ResolvedHeadings {
     /// Each heading prints the number of its own level only (see [`Pattern::own`]); not in the
     /// appendices, where `1` alone would say nothing.
     pub own_number_only: bool,
+    /// The words between a heading and the figure soon after it stay on the page of both.
+    pub keep_figure: bool,
     /// Headings of level 1 are chapters.
     pub chapters: bool,
 }
@@ -474,6 +476,7 @@ fn headings(layout: &Layout) -> ResolvedHeadings {
         below: headings.below.points(),
         numbering,
         own_number_only: headings.own_number_only,
+        keep_figure: headings.keep_figure,
         chapters: headings.chapters,
     }
 }

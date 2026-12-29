@@ -5,7 +5,7 @@ when you set one, you make an edit, as you would in the app. Reading a block tha
 :class:`~decker.errors.BlockGone`.
 
 Each type of block has its own class: :class:`Paragraph`, :class:`Heading`, :class:`Figure`,
-:class:`Table`, :class:`Equation`, :class:`Code` and so on. Types without one are a plain
+:class:`Table`, :class:`Equation`, :class:`Code`, :class:`AnswerSpace` and so on. Types without one are a plain
 :class:`Block`.
 """
 
@@ -207,6 +207,36 @@ class PageBreak(Block):
     """A page break."""
 
     KIND = "PageBreak"
+
+
+class AnswerSpace(Block):
+    """The room left for the answer to an exam question."""
+
+    KIND = "Answer"
+
+    @property
+    def form(self) -> str:
+        """``"Lines"``, ``"Blank"``, ``"Box"``, ``"Squares"`` or ``"None"``."""
+        return str(self.data["form"])
+
+    @property
+    def size(self) -> float:
+        """The number of lines if it's ruled, otherwise the height in centimeters."""
+        return float(self.data["size"])
+
+    @size.setter
+    def size(self, size: float) -> None:
+        self._change(self._with(size=float(size)))
+
+    @property
+    def points(self) -> float | None:
+        """The question's points, or ``None``."""
+        points = self.data["points"]
+        return None if points is None else float(points)
+
+    @points.setter
+    def points(self, points: float | None) -> None:
+        self._change(self._with(points=None if points is None else float(points)))
 
 
 class Equation(Block):
@@ -483,7 +513,7 @@ class Table(Block):
 #: The class that stands for each kind of block of the wire.
 KINDS: dict[str, type[Block]] = {
     cls.KIND: cls
-    for cls in (Paragraph, Heading, ListItem, Quote, Theorem, PageBreak, Equation, Code, Figure, Table)
+    for cls in (Paragraph, Heading, ListItem, Quote, Theorem, PageBreak, AnswerSpace, Equation, Code, Figure, Table)
 }
 
 

@@ -167,7 +167,7 @@ impl OpenDocument {
         self.delete_range()?;
         let Room { mut after, emptied, depth } = self.make_room()?;
         // The tags of the place, for the blocks that have none of their own.
-        let mut place: Option<Vec<String>> = None;
+        let mut place = emptied.and_then(|id| self.document.block(id)).map(|block| block.attrs.only.clone());
         for Pasted { depth: own, only, kind } in blocks {
             self.command(super::insertion(after, kind, depth.saturating_add(own)))?;
             // The new block is the one after `after`, or the first of the document.
@@ -175,7 +175,7 @@ impl OpenDocument {
             let Some(made) = self.document.blocks().get(rank) else { continue };
             after = Some(made.id);
             let given = &made.attrs.only;
-            // The first one is made beside what was there.
+            // The first one is made between what was there.
             let place = place.get_or_insert_with(|| given.clone());
             let wanted = match own {
                 _ if !only.is_empty() => only,

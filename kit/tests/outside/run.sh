@@ -48,9 +48,10 @@ openxml() {
   done
   try "decker writes an anonymous Word file" "$decker" export "$work/blind-paper" --to word -o "$work/blind.docx"
   try "decker writes an anonymous PowerPoint file" "$decker" export "$work/blind-talk" --to powerpoint -o "$work/blind.pptx"
+  try "decker writes an answer booklet for Word" "$decker" export "$here/exam" --to word --edition booklet -o "$work/booklet.docx"
   # Built outside the repository, so that no file of the build is left in it.
   cp -r "$here/openxml" "$work/openxml"
-  try "the Open XML SDK accepts them" dotnet run --project "$work/openxml" -- "$work"/{paper,blind}.docx "$work"/{talk,blind,charts}.pptx
+  try "the Open XML SDK accepts them" dotnet run --project "$work/openxml" -- "$work"/{paper,blind,booklet}.docx "$work"/{talk,blind,charts}.pptx
 }
 
 # A reference or an entry that is not found is only said, and attributes pandoc does not know are printed as text.
@@ -134,6 +135,8 @@ latex() {
   # Numbers in words, running heads and notes that the class does not have.
   try "decker writes an exam and its solutions" "$decker" export "$here/exam" --to latex --edition key -o "$work/exam"
   try "pdflatex typesets it" latexmk_makes "$work/exam"
+  try "decker writes its answer booklet" "$decker" export "$here/exam" --to latex --edition booklet -o "$work/booklet"
+  try "pdflatex typesets it" latexmk_makes "$work/booklet"
   # A thesis with its chapters in files, whole, then from the window of one of them.
   try "decker writes a thesis" "$decker" export "$here/thesis" --to latex -o "$work/thesis"
   try "its chapters are in files" in_files "$work/thesis" '\\include{chapters/%s}' tex

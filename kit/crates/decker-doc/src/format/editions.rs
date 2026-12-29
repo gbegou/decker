@@ -7,6 +7,7 @@
 //! name = "Internal"
 //! shows = ["internal"]
 //! values = "values-B.toml"
+//! answers = "none"
 //!
 //! [tags.internal]
 //! letter = "N"
@@ -18,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use toml::{Table, Value};
 
 use super::FormatError;
+use crate::answers::Answers;
 use crate::editions::{Edition, TagSettings};
 
 /// An edition as written: its id is the name of the table.
@@ -33,6 +35,12 @@ struct EditionEntry {
     /// The file of its named values.
     #[serde(skip_serializing_if = "String::is_empty")]
     values: String,
+    /// What it does with the answer spaces.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    answers: Option<Answers>,
+    /// Whether an answer booklet has the words of the questions.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    question_text: bool,
     /// The fields decker does not know.
     #[serde(flatten)]
     unread: Table,
@@ -70,6 +78,8 @@ pub(super) fn written(editions: &[Edition]) -> Table {
             name: edition.name.clone(),
             shows: edition.shows.clone(),
             values: edition.values.clone(),
+            answers: Some(edition.answers).filter(|answers| *answers != Answers::default()),
+            question_text: edition.question_text,
             unread: unread::table(&edition.unread),
         };
         (edition.id.clone(), entry)
@@ -83,6 +93,8 @@ pub(super) fn read(tables: Table) -> Result<Vec<Edition>, FormatError> {
         name: entry.name,
         shows: entry.shows,
         values: entry.values,
+        answers: entry.answers.unwrap_or_default(),
+        question_text: entry.question_text,
         unread: unread::kept(&entry.unread),
     });
     Ok(editions.collect())

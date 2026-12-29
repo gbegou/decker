@@ -118,6 +118,8 @@ Two bodies never share a place.
 A `.solution` holds the answer to an exercise. Your exports leave it out unless you
 [ask for it](write/exams.md#give-the-paper-without-the-solutions).
 
+An `.answer` is [room to write](write/exams.md#leave-room-for-the-answers), so it stays empty: `::: {.answer lines="6" points="2"}`, then `:::`.
+
 To keep other blocks for some of your readers, put them in `::: {only="internal"}`, and say which [editions](write/editions.md)
 show that tag.
 

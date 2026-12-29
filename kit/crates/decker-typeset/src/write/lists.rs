@@ -6,7 +6,7 @@
 use decker_doc::{from_inside, Block, BlockKind, ListItem, Part};
 
 use super::inline::{with_change, wrap};
-use super::{language_call, Piece, Writer};
+use super::{keep, language_call, Piece, Writer};
 use crate::source::{Call, Content};
 
 /// An item ready to be put in a list.
@@ -19,6 +19,8 @@ struct Item {
     start: Option<u32>,
     /// What it holds: its text and the blocks that belong to it.
     content: Content,
+    /// Whether it leads to the space for an answer: its own, or that of an item below.
+    asks: bool,
 }
 
 impl Writer<'_> {
@@ -67,11 +69,15 @@ impl Writer<'_> {
         let text = with_change(text, block.attrs.revision.as_ref(), self.options.changes, false)?;
         let mut content = Content::new();
         content.region(text, tag);
+        let asks = keep::holds_space(inside);
         if !inside.is_empty() {
             content.paragraph_break();
             self.write_inside(&from_inside(inside), &mut content);
         }
-        Some(Item { level: item.level, ordered: item.ordered, start: item.start, content })
+        if asks {
+            content = self.kept(content);
+        }
+        Some(Item { level: item.level, ordered: item.ordered, start: item.start, content, asks })
     }
 }
 
@@ -102,9 +108,13 @@ fn nest(items: &mut [Item], next: &mut usize, level: u8) -> Content {
             }
             first = false;
             // `take` moves the content out and leaves an empty one in its place.
-            let mut content = std::mem::take(&mut item.content);
+            let (mut content, asks) = (std::mem::take(&mut item.content), item.asks);
             *next += 1;
             if *next < items.len() && items[*next].level > level {
+                // The words before the first part of a question stay with it.
+                if !asks && !content.is_empty() && items[*next].asks {
+                    content = content.inside("decker.with-next");
+                }
                 content.append(nest(items, next, level + 1));
             }
             list = list.arg(content);

@@ -4,19 +4,23 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { editionId, editionName, tagsOf } from "../../document/editions.svelte";
+  import { editionId, editionName, newEdition, tagsOf } from "../../document/editions.svelte";
   import { keptFields } from "../../document/kept.svelte";
   import Icon from "../../icons/Icon.svelte";
+  import type { Answers } from "../../wire/Answers";
   import type { Edition } from "../../wire/Edition";
   import { say } from "../../words/words";
 
   interface Props {
     editions: Edition[];
+    /** Whether the document has answer spaces, which an edition does something with. */
+    hasAnswers: boolean;
     /** Changes them: `change` gets a copy to modify. */
     onchange: (change: (copy: Edition[]) => void) => void;
   }
-  let { editions, onchange }: Props = $props();
+  let { editions, hasAnswers, onchange }: Props = $props();
   const kept = keptFields();
+  const ANSWERS = ["space", "booklet", "none"] as const satisfies readonly Answers[];
   let group: HTMLElement | undefined = $state();
 
   /** Changes one of them, wherever it is by then. */
@@ -30,7 +34,7 @@
   /** Adds one and gives the keyboard to its name. */
   async function add(): Promise<void> {
     const name = say("edition.edition");
-    onchange((copy) => copy.push({ id: editionId(name, copy.map((one) => one.id)), name: "", shows: [], values: "" }));
+    onchange((copy) => copy.push(newEdition(editionId(name, copy.map((one) => one.id)))));
     await tick();
     [...(group?.querySelectorAll<HTMLInputElement>("[data-edition-name]") ?? [])].at(-1)?.focus();
   }
@@ -79,6 +83,34 @@
         spellcheck="false"
         {@attach kept(() => edition.values, (typed, of) => changeOne(of, (one) => (one.values = typed.trim())), { of: () => edition.id })}
       />
+      {#if hasAnswers || edition.answers !== "space"}
+        <label class="answers">
+          <span>{say("edition.answers")}</span>
+          <select
+            data-edition-answers
+            value={edition.answers}
+            onchange={(event) => {
+              const answers = event.currentTarget.value as Answers;
+              changeOne(edition.id, (one) => (one.answers = answers));
+            }}
+          >
+            {#each ANSWERS as answers}<option value={answers}>{say(`edition.answers.${answers}`)}</option>{/each}
+          </select>
+        </label>
+        {#if edition.answers === "booklet"}
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={edition.question_text}
+              onchange={(event) => {
+                const shown = event.currentTarget.checked;
+                changeOne(edition.id, (one) => (one.question_text = shown));
+              }}
+            />
+            <span>{say("edition.questionText")}</span>
+          </label>
+        {/if}
+      {/if}
       {#if rank === 0}
         <p class="hint">{say("edition.default")}</p>
       {:else}
@@ -116,6 +148,12 @@
   }
   .edition > :not([data-edition-name], .icon) {
     grid-column: 1 / -1;
+  }
+  .answers {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 8px;
   }
   .icon {
     grid-area: 1 / 2;

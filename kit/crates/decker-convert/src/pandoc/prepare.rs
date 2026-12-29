@@ -9,8 +9,8 @@
 use std::collections::BTreeSet;
 
 use decker_doc::{
-    ApartParts, Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading, Listing,
-    Metadata, Paragraph, Place, Raw,
+    AnswerSpace, ApartParts, Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure,
+    Heading, Listing, Metadata, Paragraph, Place, Raw,
 };
 use decker_science::notations::NotationSet;
 use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, ReferenceForm, Run, Text};
@@ -84,6 +84,10 @@ impl<'a> Preparer<'a> {
                 self.credit_list(document, &mut copy);
                 continue;
             }
+            if let BlockKind::Answer(answer) = &block.kind {
+                self.answer(block, answer, &mut copy);
+                continue;
+            }
             let (attrs, mut kind) = self.block(block);
             if let (true, BlockKind::Heading(heading)) = (is_apart, &mut kind) {
                 heading.numbered = false;
@@ -92,6 +96,30 @@ impl<'a> Preparer<'a> {
             copy.insert(usize::MAX, attrs, kind);
         }
         copy
+    }
+
+    /// The points of a question, and the space for its answer, which only LaTeX can draw.
+    fn answer(&mut self, block: &Block, answer: &AnswerSpace, copy: &mut Document) {
+        let inside =
+            || BlockAttrs { continues: block.attrs.continues, deeper: block.attrs.deeper, ..BlockAttrs::default() };
+        let language = block.attrs.language.as_deref().unwrap_or(self.language);
+        if let Some(points) = answer.points_said(language) {
+            copy.insert(usize::MAX, inside(), BlockKind::Paragraph(Paragraph { text: Text::plain(&points) }));
+        }
+        let latex = crate::answers::spelled_out(answer);
+        if !latex.is_empty() {
+            copy.insert(usize::MAX, inside(), BlockKind::Raw(Raw { latex, ..Raw::default() }));
+            // Said once.
+            if self.diagnostics.iter().all(|one| one.code != "pandoc.answer") {
+                let message = String::from("Pandoc draws the answer spaces in LaTeX and PDF only.");
+                self.warn(
+                    "pandoc.answer",
+                    &Place::Block(block.id),
+                    message,
+                    "Export to Word from decker to have them there.",
+                );
+            }
+        }
     }
 
     /// The credits of the pictures, a paragraph each under their title: pandoc has no such list.

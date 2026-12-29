@@ -243,6 +243,8 @@ pub struct Headings {
     /// Each heading prints the number of its own level only: `A.` over the first part of section
     /// II, as IEEE and the American Physical Society do. References still say `II.A`.
     pub own_number_only: bool,
+    /// A heading, the few words after it and the figure or the table that follows them are on one page.
+    pub keep_figure: bool,
     /// Headings of level 1 are chapters, as in theses and books: each starts a page,
     /// under "Chapter 1".
     pub chapters: bool,
@@ -260,6 +262,7 @@ impl Default for Headings {
             numbered: true,
             numbering: String::from("1.1"),
             own_number_only: false,
+            keep_figure: false,
             chapters: false,
         }
     }

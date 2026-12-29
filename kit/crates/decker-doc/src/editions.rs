@@ -15,18 +15,23 @@
 //! ([`TagSettings::with_the_rest`]).
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use decker_layout::unread::Unread;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::block::{Block, BlockId, BlockKind, Theorem};
+use crate::answers::{answered, AnswerForm, Answers};
+use crate::block::{Block, BlockId, BlockKind, Part, Theorem};
 use crate::document::Document;
 use crate::meta::Metadata;
 
 /// The name of the edition that shows every tag, which each document has without saying so.
 pub const EVERYTHING: &str = "all";
+/// The edition with the answer spaces alone, which a document with some has without saying so.
+const BOOKLET: &str = "booklet";
+/// The edition without the answer spaces, which such a document has when it has no editions of its own.
+const QUESTIONS: &str = "questions";
 /// The edition of a document that is itself what one edition shows: the reader is not told which one.
 const PRINTED: &str = "printed";
 /// The letter before the numbers of the solutions.
@@ -46,6 +51,12 @@ pub struct Edition {
     /// The file of the folder whose named values it prints, `values-B.toml`; empty for `values.toml`.
     #[serde(default)]
     pub values: String,
+    /// What it does with the answer spaces.
+    #[serde(default)]
+    pub answers: Answers,
+    /// Whether an answer booklet has the words of the questions too.
+    #[serde(default)]
+    pub question_text: bool,
     /// The fields decker does not know: see [`decker_layout::unread`].
     #[serde(default, skip_serializing_if = "Unread::is_empty")]
     #[ts(as = "Option<Unread>", optional)]
@@ -214,13 +225,24 @@ impl Document {
 
     /// The same when `blocks` are those of the whole document, of which this is a chapter.
     pub fn editions_among<'a>(&self, blocks: impl IntoIterator<Item = &'a Block>) -> Vec<Edition> {
-        let mut shows = tags_of(blocks);
+        let blocks: Vec<&Block> = blocks.into_iter().collect();
+        let mut shows = tags_of(blocks.iter().copied());
+        let has_answers = blocks.iter().any(|block| block.kind.answer().is_some());
         let mut offered = self.meta.editions.clone();
         if offered.is_empty() {
-            if shows.is_empty() {
+            if shows.is_empty() && !has_answers {
                 return offered;
             }
             offered.push(Edition::default());
+            if has_answers {
+                let answers = Answers::None;
+                offered.push(Edition { id: QUESTIONS.into(), name: "Questions".into(), answers, ..Edition::default() });
+            }
+        }
+        let has_booklet = |edition: &Edition| edition.answers == Answers::Booklet || edition.id == BOOKLET;
+        if has_answers && !offered.iter().any(has_booklet) {
+            let answers = Answers::Booklet;
+            offered.push(Edition { id: BOOKLET.into(), name: "Answer booklet".into(), answers, ..Edition::default() });
         }
         shows.extend(offered.iter().flat_map(|edition| edition.shows.clone()));
         if offered.iter().all(|edition| edition.id != EVERYTHING) {
@@ -278,10 +300,18 @@ impl Document {
         Ok(Cow::Owned(document))
     }
 
-    /// The tags of a new block put at a rank and a depth: those of the one before it at that depth.
+    /// The tags of a block that comes after what is at a rank and a depth, as Enter makes one: those of the block before
+    /// it at that depth.
     pub(crate) fn only_beside(&self, index: usize, depth: u8) -> Vec<String> {
         let before = self.blocks()[..index].iter().rev().find(|block| block.attrs.depth() <= depth);
         before.filter(|block| block.attrs.depth() == depth).map(|block| block.attrs.only.clone()).unwrap_or_default()
+    }
+
+    /// The tags of a block put at a rank and a depth between two others: those they have, when they have the same.
+    pub(crate) fn only_between(&self, index: usize, depth: u8) -> Vec<String> {
+        let before = self.only_beside(index, depth);
+        let after = self.blocks().get(index).filter(|block| block.attrs.depth() == depth);
+        after.filter(|after| after.attrs.only == before).map(|_| before).unwrap_or_default()
     }
 
     /// The blocks that its files leave out, with all they hold.
@@ -291,7 +321,36 @@ impl Document {
 
     /// Whether its files leave something out.
     pub fn leaves_out(&self) -> bool {
-        !self.blocks_left_out().is_empty()
+        let is_booklet = self.meta.editions.first().is_some_and(|edition| edition.answers == Answers::Booklet);
+        is_booklet && self.has_answers() || !self.blocks_left_out().is_empty()
+    }
+
+    /// The blocks that a file of this edition does not print, or prints as a number alone: what it leaves out, the answer
+    /// spaces it closes, and in an answer booklet the questions.
+    ///
+    /// ```
+    /// use decker_doc::{format::read, Answers, Edition};
+    ///
+    /// let document = read("Read this.\n\n1. Why?\n\n    ::: {.answer}\n    :::\n", &Default::default())?;
+    /// let left = |answers| document.not_printed(&Edition { answers, ..Edition::default() }).len();
+    /// assert_eq!((left(Answers::Space), left(Answers::Booklet), left(Answers::None)), (0, 2, 1));
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    pub fn not_printed(&self, edition: &Edition) -> BTreeSet<BlockId> {
+        if !self.has_answers() {
+            return left_out(self.blocks(), &edition.shows);
+        }
+        let mut asked = self.clone();
+        asked.meta.editions = vec![edition.clone()];
+        let printed = asked.as_printed();
+        let still: BTreeMap<BlockId, &Block> = printed.blocks().iter().map(|block| (block.id, block)).collect();
+        let is_same = |block: &Block| {
+            let Some(now) = still.get(&block.id) else { return false };
+            let has_words = |block: &Block| block.kind.text(&Part::Body).is_some_and(|text| !text.is_empty());
+            let is_open = |block: &Block| block.kind.answer().is_some_and(|answer| answer.form != AnswerForm::None);
+            has_words(block) == has_words(now) && is_open(block) == is_open(now)
+        };
+        self.blocks().iter().filter(|block| !is_same(block)).map(|block| block.id).collect()
     }
 
     /// The document as its files show it: without what its edition leaves out, nor the comments on it, and without
@@ -311,6 +370,7 @@ impl Document {
     #[must_use]
     pub fn as_printed(&self) -> Cow<'_, Document> {
         let has_none = self.meta.editions.is_empty() && self.meta.tags.is_empty();
+        // Without editions, the answer spaces are printed as they are.
         if has_none && self.blocks().iter().all(|block| block.tags().next().is_none()) {
             return Cow::Borrowed(self);
         }
@@ -319,6 +379,7 @@ impl Document {
         if !hidden.is_empty() {
             printed.leave_out(&hidden, self);
         }
+        printed.lay_out_answers(self.meta.editions.first().unwrap_or(&Edition::default()));
         let shows = self.shown_tags();
         printed.each_attrs(|attrs| attrs.only = told(&attrs.only, shows, &self.meta.tags));
         let still = tags_of(printed.blocks());
@@ -334,8 +395,23 @@ impl Document {
         Cow::Owned(printed)
     }
 
+    /// Does with the answer spaces what an edition says. A solution that is there takes the place of the space.
+    fn lay_out_answers(&mut self, edition: &Edition) {
+        if !self.has_answers() {
+            return;
+        }
+        let closed = match edition.answers {
+            Answers::None => self.blocks().iter().map(|block| block.id).collect(),
+            _ => answered(self.blocks()),
+        };
+        if edition.answers == Answers::Booklet {
+            self.as_booklet(edition);
+        }
+        self.close_answers(&closed);
+    }
+
     /// Takes blocks out of the document `whole`, of which this is a copy, and what is known of them alone.
-    fn leave_out(&mut self, hidden: &BTreeSet<BlockId>, whole: &Document) {
+    pub(crate) fn leave_out(&mut self, hidden: &BTreeSet<BlockId>, whole: &Document) {
         let before = pictures_of(whole);
         self.keep_blocks(|block| !hidden.contains(&block.id));
         // Nor what the title block knows of the pictures that only they show.

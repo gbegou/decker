@@ -105,6 +105,70 @@
         }
       ]
     },
+    "AnswerForm": {
+      "oneOf": [
+        {
+          "const": "Lines",
+          "type": "string"
+        },
+        {
+          "const": "Blank",
+          "type": "string"
+        },
+        {
+          "const": "Box",
+          "type": "string"
+        },
+        {
+          "const": "Squares",
+          "type": "string"
+        },
+        {
+          "const": "None",
+          "type": "string"
+        }
+      ]
+    },
+    "AnswerSpace": {
+      "properties": {
+        "form": {
+          "$ref": "#/$defs/AnswerForm"
+        },
+        "points": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "form",
+        "size"
+      ],
+      "type": "object"
+    },
+    "Answers": {
+      "oneOf": [
+        {
+          "const": "space",
+          "type": "string"
+        },
+        {
+          "const": "booklet",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "type": "string"
+        }
+      ]
+    },
     "Arrowheads": {
       "oneOf": [
         {
@@ -1429,6 +1493,22 @@
             },
             "value": {
               "$ref": "#/$defs/Styled"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Answer",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/AnswerSpace"
             }
           },
           "required": [
@@ -8627,12 +8707,20 @@
     },
     "Edition": {
       "properties": {
+        "answers": {
+          "$ref": "#/$defs/Answers",
+          "default": "space"
+        },
         "id": {
           "type": "string"
         },
         "name": {
           "default": "",
           "type": "string"
+        },
+        "question_text": {
+          "default": false,
+          "type": "boolean"
         },
         "shows": {
           "default": [],
@@ -10207,6 +10295,10 @@
           "default": "",
           "type": "string"
         },
+        "keep_figure": {
+          "default": false,
+          "type": "boolean"
+        },
         "numbered": {
           "default": true,
           "type": "boolean"
@@ -11440,6 +11532,7 @@
             "bold": true,
             "chapters": false,
             "font": "",
+            "keep_figure": false,
             "numbered": true,
             "numbering": "1.1",
             "own_number_only": false,

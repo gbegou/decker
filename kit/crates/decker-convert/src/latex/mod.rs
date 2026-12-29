@@ -114,6 +114,8 @@ struct Writer<'a> {
     in_apart: bool,
     /// Whether the environment `apart` is used.
     has_apart: bool,
+    /// The forms of the answer spaces written, each a command of the preamble (`crate::answers`).
+    answers: BTreeSet<crate::answers::Macro>,
     /// The entries to cite unseen before the first part counted apart that cites (`decker_doc::cited_before_apart`).
     cited_first: Vec<String>,
     /// Whether the blocks being written come before the first numbered section, on pages numbered i, ii, iii.
@@ -171,6 +173,7 @@ impl<'a> Writer<'a> {
             letters,
             in_apart: false,
             has_apart: false,
+            answers: BTreeSet::new(),
             cited_first: decker_doc::cited_before_apart(document),
             front,
             appendix: false,

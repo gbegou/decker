@@ -32,10 +32,10 @@ use crate::block::{BlockAttrs, BlockKind, Heading, Listing, Paragraph, Quote, St
 use crate::chapter_files::unread_heading;
 
 use super::blocks::{read_blocks, read_blocks_numbered, text_lines, Draft, Reader};
-use super::figure;
 use super::lists::Numbers;
 use super::scan::closing_colons;
 use super::syntax::{only_in, only_of, read_common, read_unread, write_common, COMMON_CLASSES};
+use super::{answer, figure};
 
 /// The line that ends a page.
 pub(super) const PAGE_BREAK: &str = "\\newpage";
@@ -247,6 +247,8 @@ pub(super) fn read_fenced(
             block.label = None;
         }
         drafts.push((block, BlockKind::Listing(listing)));
+    } else if let Some(space) = answer::read(&attrs, kind_class, inside) {
+        drafts.push(space);
     } else if kind_class.is_some_and(|class| class == figure::PANELS) {
         drafts.push(figure::read_panels(reader, &attrs, inside));
     } else if let Some(kind) = kind_class {

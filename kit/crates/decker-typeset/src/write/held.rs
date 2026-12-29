@@ -12,8 +12,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use decker_doc::{numbers, ApartParts, Block, BlockId, Counted, Document, Numbers, Target};
-use decker_layout::ResolvedLayout;
+use decker_doc::{numbers, ApartParts, Block, BlockId, Document, Numbers, Target};
 use decker_text::ReferenceForm;
 
 use super::{Changes, Writer};
@@ -134,7 +133,7 @@ impl Writer<'_> {
         let number = held.number(target.block)?;
         let letter = target.panel.map(decker_doc::panel_letter).unwrap_or_default();
         let layout = self.layout.in_language(&self.language);
-        Some(reference_words(target, &format!("{}{letter}", number.text), form, &layout))
+        Some(target.words(&format!("{}{letter}", number.text), form, &layout))
     }
 }
 
@@ -171,17 +170,4 @@ pub(super) fn uncounted_references(document: &Document, changes: Changes) -> BTr
     }
     let struck = |target: &Target| document.block(target.block).is_some_and(Block::is_struck);
     numbers_of(document).labels.into_iter().filter(|(_, target)| struck(target)).collect()
-}
-
-/// The words of a reference to something whose number, with the letter of its panel, is `number`. `layout` has
-/// the words of the language of the sentence.
-pub(super) fn reference_words(target: &Target, number: &str, form: ReferenceForm, layout: &ResolvedLayout) -> String {
-    let word = target.number.word_in(layout);
-    match (form, target.number.kind) {
-        // The number alone has no brackets, as in the template.
-        (ReferenceForm::Number, _) => number.to_string(),
-        (ReferenceForm::Parens, _) => format!("({number})"),
-        (_, Counted::Equation) => format!("{word}\u{a0}({number})"),
-        _ => format!("{word}\u{a0}{number}"),
-    }
 }

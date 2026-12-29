@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use decker_doc::edit::{Editor, Stamp};
 use decker_doc::format::{join, read, write, write_files, ChapterFault};
 use decker_doc::{
-    Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Credit, CreditPlace, Crop, Document,
-    Edition, Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation,
-    Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, TagSettings, Theorem,
+    Align, AnswerForm, AnswerSpace, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Credit,
+    CreditPlace, Crop, Document, Edition, Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge,
+    Message, Metadata, Operation, Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, TagSettings, Theorem,
 };
 use decker_layout::unread::Unread;
 use decker_text::markdown::{self, Names};
@@ -178,6 +178,12 @@ fn kind() -> impl Strategy<Value = BlockKind> {
         1 => text().prop_map(|text| BlockKind::Quote(Quote { text })),
         1 => (one_of(&["Key point", "note"]), text()).prop_map(|(style, text)| BlockKind::Styled(Styled { style, text })),
         1 => Just(BlockKind::PageBreak),
+        1 => (0..AnswerForm::ALL.len(), 1u8..60, proptest::option::of(0u8..20)).prop_map(|(form, size, points)| {
+            let form = AnswerForm::ALL[form];
+            // No space has no size.
+            let size = if form == AnswerForm::None { 0.0 } else { f64::from(size) };
+            BlockKind::Answer(AnswerSpace { form, size, points: points.map(|points| f64::from(points) / 2.0) })
+        }),
         1 => listing.prop_map(BlockKind::Listing),
         1 => (code(), code(), any::<bool>()).prop_map(|(typst, latex, from_here)| BlockKind::Raw(Raw { typst, latex, from_here })),
     ]

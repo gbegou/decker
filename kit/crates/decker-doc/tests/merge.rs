@@ -427,3 +427,14 @@ fn one_block_put_in_two_editions_is_a_choice_and_never_in_both() {
     let both = of("internal").replace("cost", "cost is high");
     both_apply("One.\n\nThe cost.\n\nTwo.\n", &of("internal"), theirs, &both);
 }
+
+#[test]
+fn a_paragraph_joined_by_one_and_given_a_tag_by_the_other_is_a_choice() {
+    let base = "One tank stands.\n\nThe cost is high.\n\nTwo.\n";
+    let joined = "One tank stands. The cost is high.\n\nTwo.\n";
+    let tagged = "One tank stands.\n\n::: {only=\"internal\"}\nThe cost is high.\n:::\n\nTwo.\n";
+    for (ours, theirs) in [(joined, tagged), (tagged, joined)] {
+        let merged = received(base, ours, theirs);
+        assert_eq!(merged.conflicts, 1, "{}", write(&merged.document));
+    }
+}

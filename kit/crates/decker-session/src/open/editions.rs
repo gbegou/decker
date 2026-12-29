@@ -2,7 +2,7 @@
 //! leaves out.
 
 use decker_doc::edit::EditError;
-use decker_doc::{left_out, Block, Edition};
+use decker_doc::{Block, Edition};
 use decker_typeset::Spot;
 
 use super::{OpenDocument, Selection};
@@ -22,7 +22,7 @@ impl OpenDocument {
         if edition.id == decker_doc::EVERYTHING {
             return Vec::new();
         }
-        let hidden = left_out(self.document.blocks(), &edition.shows);
+        let hidden = self.document.not_printed(edition);
         let boxes = hidden.into_iter().filter_map(|block| geometry.block(block)).flat_map(|block| &block.boxes);
         let columns = decker_layout::resolve(&self.document.layout, &self.document.meta.language).page.columns;
         let across = |spot: &Spot| {

@@ -13,6 +13,7 @@ use decker_text::{Change, Revision, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::answers::AnswerSpace;
 use crate::figure::Figure;
 use crate::table::Table;
 
@@ -127,6 +128,8 @@ pub enum BlockKind {
     Quote(Quote),
     /// A paragraph in a named style of the document.
     Styled(Styled),
+    /// The space left for an answer.
+    Answer(AnswerSpace),
     /// The page ends here.
     PageBreak,
     /// A list built from the document: its table of contents, its figures, its index…
@@ -472,7 +475,8 @@ impl BlockKind {
                 parts.push(Part::Caption);
                 parts
             }
-            BlockKind::Equation(_) | BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => Vec::new(),
+            BlockKind::Equation(_) | BlockKind::Answer(_) => Vec::new(),
+            BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => Vec::new(),
         }
     }
 }

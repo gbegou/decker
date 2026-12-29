@@ -23,6 +23,7 @@
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
   import type { BibEntryRow } from "../wire/BibEntryRow";
+  import AnswerPanel from "./inspect/AnswerPanel.svelte";
   import AtomPanel from "./inspect/AtomPanel.svelte";
   import FigurePanel from "./inspect/FigurePanel.svelte";
   import Formula from "./inspect/Formula.svelte";
@@ -365,6 +366,8 @@
     {@render labelField(block)}
   {:else if block?.kind.type === "ListItem"}
     <ItemPanel item={block.kind.value} onchange={changeBlock} />
+  {:else if block?.kind.type === "Answer"}
+    <AnswerPanel answer={block.kind.value} onchange={changeBlock} />
   {:else if block?.kind.type === "Code"}
     {@const code = block.kind.value}
     <h2>{say("inspector.code")}</h2>

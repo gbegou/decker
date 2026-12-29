@@ -18,12 +18,21 @@ export function editionName(edition: Edition): string {
   return edition.id || say("edition.untagged");
 }
 
-/** What an edition prints, in a sentence. */
-export function editionHint(edition: Edition): string {
+/** What an edition does with the tags, in a sentence. */
+function tagsHint(edition: Edition): string {
   if (edition.id === EVERYTHING) return say("edition.everythingHint");
   if (edition.shows.length === 0) return say("edition.untaggedHint");
   return say("edition.showsOnly", { tags: edition.shows.join(", ") });
 }
+
+/** What an edition prints, in a sentence or two. */
+export function editionHint(edition: Edition): string {
+  const answers = { space: "", booklet: say("edition.answers.bookletHint"), none: say("edition.answers.noneHint") }[edition.answers];
+  return [tagsHint(edition), answers].filter(Boolean).join(" ");
+}
+
+/** An edition with a name, which shows no tags. */
+export const newEdition = (id: string): Edition => ({ id, name: "", shows: [], values: "", answers: "space", question_text: false });
 
 /** Words of a field as tags, each once. A tag has no space; a comma between two is taken for one. */
 export const tagsOf = (typed: string): string[] => [...new Set(typed.split(/[\s,;]+/).filter((tag) => tag !== ""))];

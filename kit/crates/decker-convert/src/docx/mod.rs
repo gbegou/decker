@@ -79,6 +79,7 @@
 //! | `comments.rs` | the passages of comments and `word/comments.xml` |
 //! | `package.rs` | the other parts, and the zip |
 
+mod answers;
 mod bibliography;
 mod blocks;
 mod column_widths;
@@ -182,6 +183,8 @@ struct Writer<'a> {
     /// The language of the block being written, when it has one: Word has no language
     /// for a paragraph, so each run of the block is given it.
     block_language: Option<String>,
+    /// The paragraphs of the block being written stay on the page of what follows.
+    keep_next: bool,
     /// The text being written is the content of a note: no comment is marked there.
     in_note: bool,
     /// The acronyms already written in full.
@@ -274,6 +277,14 @@ pub fn export(
     Ok(problems)
 }
 
+/// The bookmark of each label. They are named in the order of the labels, so that a document gives the same file every
+/// time.
+fn label_bookmarks(numbers: &decker_doc::Numbers) -> HashMap<String, String> {
+    let labels: BTreeSet<&String> = numbers.labels.keys().collect();
+    let named = labels.iter().enumerate();
+    named.map(|(rank, label)| (label.to_string(), markup::bookmark_name("_Ref", label, rank + 1))).collect()
+}
+
 impl<'a> Writer<'a> {
     /// A writer for a document, with its numbers worked out and its bibliography read.
     fn new(
@@ -295,14 +306,7 @@ impl<'a> Writer<'a> {
         };
         let (bibliography, mut diagnostics) =
             crate::cited::Bibliography::read(&sources, &decker_doc::citations_of(document));
-        // Bookmarks are named in the order of the labels, so that a document gives the
-        // same file every time.
-        let labels: std::collections::BTreeSet<&String> = numbers.labels.keys().collect();
-        let bookmarks = labels
-            .iter()
-            .enumerate()
-            .map(|(rank, label)| (label.to_string(), markup::bookmark_name("_Ref", label, rank + 1)))
-            .collect();
+        let bookmarks = label_bookmarks(&numbers);
         let marks = comments::Marks::new(document, &mut diagnostics);
         diagnostics.extend(only.iter().flat_map(|only| only.diagnostics.clone()));
         Writer {
@@ -335,6 +339,7 @@ impl<'a> Writer<'a> {
             revision: None,
             block_revision: None,
             block_language: None,
+            keep_next: false,
             in_note: false,
             expanded: BTreeSet::new(),
             has_lists: document.blocks().iter().any(|block| {

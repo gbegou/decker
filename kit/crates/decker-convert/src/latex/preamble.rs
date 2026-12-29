@@ -325,6 +325,11 @@ impl Writer<'_> {
         if self.has_apart || self.theorems.contains(Theorem::SOLUTION) {
             out.push_str(&self.apart());
         }
+        self.answers.iter().for_each(|drawn| out.push_str(&drawn.defined()));
+        if !self.answers.is_empty() {
+            // A formula that ends a question is not cut from the space for its answer.
+            out.push_str("\\postdisplaypenalty=10000\n");
+        }
         if self.notations.is_some() {
             let _ = writeln!(out, "\\makenomenclature\n\\input{{{}}}", super::NOTATIONS_FILE.trim_end_matches(".tex"));
             let _ = writeln!(out, "\\renewcommand{{\\nomname}}{{{}}}", escape(&self.layout.symbols_title));

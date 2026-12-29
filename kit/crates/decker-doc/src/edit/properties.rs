@@ -21,6 +21,7 @@ fn says(kind: &BlockKind) -> Vec<&str> {
             std::iter::once("figure").chain(figure.pictures.iter().map(|picture| picture.source.as_str())).collect()
         }
         BlockKind::Table(_) => vec!["table"],
+        BlockKind::Answer(_) => vec!["answer"],
         BlockKind::PageBreak => vec!["break"],
         BlockKind::Listing(_) => vec!["list"],
         _ => Vec::new(),

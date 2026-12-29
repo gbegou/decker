@@ -65,7 +65,7 @@ fn same_kind(a: &Block, b: &Block) -> bool {
 /// Whether a block has words enough to be known somewhere else: a page break is like any other.
 fn says_something(block: &Block) -> bool {
     match &block.kind {
-        BlockKind::PageBreak | BlockKind::Listing(_) => false,
+        BlockKind::Answer(_) | BlockKind::PageBreak | BlockKind::Listing(_) => false,
         kind => kind.text(&Part::Body).is_none_or(|text| !text.is_empty()),
     }
 }

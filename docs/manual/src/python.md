@@ -188,6 +188,19 @@ with decker.open("pendulum") as doc:
 
 To save a choice in the document, use `doc.set_metadata(file={"anonymous": True})`. Presentations have the same options.
 
+## Points in an exam
+
+Each [answer space](write/exams.md#leave-room-for-the-answers) is a block with a `form`, a `size` and `points`. To add up the points
+before you print:
+
+```python
+import decker
+
+with decker.open("midterm") as doc:
+    spaces = [block for block in doc.blocks if isinstance(block, decker.AnswerSpace)]
+    print(sum(space.points or 0 for space in spaces), "points")
+```
+
 ## Chapters in files
 
 If your thesis has its [chapters in files](write/chapters.md), you can open a single chapter. Its sections and figures keep

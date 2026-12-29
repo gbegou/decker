@@ -81,6 +81,7 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   insertNote: ["endnote", "comment at the foot"],
   insertTable: ["grid", "rows", "columns"],
   insertCode: ["program", "verbatim"],
+  insertAnswer: ["exam", "lines", "box", "squared paper", "student", "question"],
   insertContents: ["summary"],
   chooseShape: ["theorem", "lemma", "proposition", "corollary", "definition", "proof", "solution", "answer", "remark", "example", "quotation", "style"],
   bulletList: ["itemize", "unordered list"],

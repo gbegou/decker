@@ -15,7 +15,7 @@ use decker_text::nesting::brackets;
 use decker_text::Change;
 
 use super::inline::{with_change, wrap};
-use super::{credit_line, language_call, math, Changes, Writer, DEFINITIONS_NAME};
+use super::{credit_line, keep, language_call, math, Changes, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
 
 /// How many brackets inside one another raw Typst may have.
@@ -139,6 +139,9 @@ impl Writer<'_> {
         if let Some(label) = block.attrs.label.as_ref().filter(|label| self.takes_label(block, label)) {
             content.label(label);
         }
+        if block.kind.holds_blocks() && keep::holds_space(inside) {
+            content = self.kept(content);
+        }
         // Inside another block there is no page to turn.
         if block.attrs.landscape && !self.nested {
             content = content.inside("decker.landscape");
@@ -233,6 +236,7 @@ impl Writer<'_> {
                 let text = body(self, &styled.text);
                 out.value(self.styled_call(&styled.style).arg(self.with_inside(text, inside)));
             }
+            BlockKind::Answer(answer) => out.value(self.answer(block, answer)),
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => self.boxed_listing(block, *listing, &mut out),
             // Nested without end, it would fill the stack of Typst's parser, which ends the
@@ -304,8 +308,12 @@ impl Writer<'_> {
     /// The first paragraph of a block, then the blocks that belong to it.
     pub(super) fn with_inside(&mut self, mut first: Content, inside: &[Block]) -> Content {
         if !inside.is_empty() {
+            let inside = &*from_inside(inside);
+            if !first.is_empty() && decker_doc::leads_to_answer(inside) {
+                first = first.inside("decker.with-next");
+            }
             first.paragraph_break();
-            self.write_inside(&from_inside(inside), &mut first);
+            self.write_inside(inside, &mut first);
             // A paragraph ended here would put the sign at the end of a proof on a line of its own.
             if first.pieces.last() == Some(&Piece::Break) {
                 first.pieces.pop();
