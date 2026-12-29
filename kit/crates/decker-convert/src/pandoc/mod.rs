@@ -112,7 +112,7 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
         )),
     }
     preparer.diagnostics.extend(crate::files::review_problem(document, "pandoc.review"));
-    Written { markdown, diagnostics: preparer.diagnostics }
+    Written { markdown: preparer.labels.numbers_alone(markdown), diagnostics: preparer.diagnostics }
 }
 
 /// Writes `document` as pandoc Markdown in the file `to` (`exported/paper.md`), and

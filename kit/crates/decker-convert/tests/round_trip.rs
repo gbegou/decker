@@ -37,6 +37,7 @@ const PIECES: &[Piece] = &[
     Piece { name: "note", text: "Words^[A note, with $x$.] go on.\n" },
     Piece { name: "link", text: "See [the site](https://example.org/a_b?c=1%202).\n" },
     Piece { name: "citations", text: "Known [@knuth1984], [@knuth1984; @lamport1994], as @knuth1984 says, [see @knuth1984, p. 3].\n" },
+    Piece { name: "keys like labels", text: "Known [[@eq:0]]{.cite}, as [@eq:0]{.cite} says.\n" },
     Piece { name: "page break", text: "One.\n\n\\newpage\n\nTwo.\n" },
     Piece { name: "language", text: "He said [bonjour]{lang=\"fr\"}.\n" },
     Piece { name: "contents", text: "::: {.contents}\n:::\n\n# One\n\nText.\n" },
@@ -101,14 +102,17 @@ fn check(
 }
 
 /// What comes back otherwise from LaTeX: the place of the bibliography, which LaTeX has to say.
-const KNOWN_LATEX: &[(&str, &str)] = &[(
-    "citations",
-    "Known [@knuth1984], [@knuth1984; @lamport1994], as @knuth1984 says, [see @knuth1984, p. 3].
+const KNOWN_LATEX: &[(&str, &str)] = &[
+    ("keys like labels", "Known [[@eq:0]]{.cite}, as [@eq:0]{.cite} says.\n\n::: {#refs}\n:::\n"),
+    (
+        "citations",
+        "Known [@knuth1984], [@knuth1984; @lamport1994], as @knuth1984 says, [see @knuth1984, p. 3].
 
 ::: {#refs}
 :::
 ",
-)];
+    ),
+];
 
 /// What comes back otherwise from pandoc's Markdown: the label of a table, which pandoc-crossref wants to start
 /// with `tbl:`, and the parentheses around the number of an equation, which are words there.

@@ -16,6 +16,7 @@
 //! first words. In the other styles nothing tells the words before the first entry from those of the sentence,
 //! and they stay there. In a style of numbers, a citation by its year alone is printed as any other, and comes back as one.
 
+use decker_text::markdown::surely_cited;
 use typst_syntax::ast::{self, AstNode};
 
 use super::{arguments, callee, named, string};
@@ -49,12 +50,16 @@ pub(super) struct Cited {
     written: String,
     /// The bracket that opens it, which is before the box with its first words.
     opened: Option<char>,
+    /// The key of its entry when there is one only.
+    key: String,
 }
 
 impl Cited {
     /// The citation as it goes after `out`, from which its first words are taken.
     pub(super) fn after(self, out: &mut String) -> String {
-        let Some(at) = self.opened.and_then(|open| out.rfind(open)) else { return self.written };
+        let Some(at) = self.opened.and_then(|open| out.rfind(open)) else {
+            return surely_cited(self.written, &self.key);
+        };
         let words = out[at + 1..].trim().to_string();
         out.truncate(at);
         // A bracket is escaped in Markdown.
@@ -62,7 +67,7 @@ impl Cited {
             out.pop();
         }
         match words.as_str() {
-            "" => self.written,
+            "" => surely_cited(self.written, &self.key),
             words => self.written.replacen('[', &format!("[{words} "), 1),
         }
     }
@@ -73,9 +78,19 @@ pub(super) fn citation_in(positional: &[ast::Expr]) -> Option<Cited> {
     let [ast::Expr::ContentBlock(block)] = positional else { return None };
     if let Some(entries) = words_inside(block.body().exprs()) {
         let (entries, opened) = entries;
-        return Some(Cited { written: in_brackets(&entries), opened: Some(opened) });
+        return Some(Cited { written: in_brackets(&entries), opened: Some(opened), key: only_key(&entries) });
     }
-    Some(Cited { written: with_own_brackets(block)?, opened: None })
+    let (written, key) = with_own_brackets(block)?;
+    Some(Cited { written, opened: None, key })
+}
+
+/// The key of the entry when there is one; nothing for several, which no label can be taken for.
+fn only_key(entries: &[Entry]) -> String {
+    if let [one] = entries {
+        one.key.clone()
+    } else {
+        String::new()
+    }
 }
 
 /// Several entries as one citation.
@@ -144,8 +159,8 @@ fn words_inside<'a>(exprs: impl Iterator<Item = ast::Expr<'a>>) -> Option<(Vec<E
     Some((entries, open)).filter(|(entries, _)| !entries.is_empty())
 }
 
-/// The citation of a box in which each entry has the brackets of its own.
-fn with_own_brackets(block: &ast::ContentBlock) -> Option<String> {
+/// The citation of a box in which each entry has the brackets of its own, and the key when there is one entry.
+fn with_own_brackets(block: &ast::ContentBlock) -> Option<(String, String)> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut words = String::new();
     for expr in block.body().exprs() {
@@ -167,14 +182,15 @@ fn with_own_brackets(block: &ast::ContentBlock) -> Option<String> {
     if !after(entries.last_mut(), &words)?.is_empty() {
         return None;
     }
-    match entries.as_slice() {
-        [] => None,
-        [one] if one.form == "prose" && one.prefix.is_empty() => Some(match one.locator.as_str() {
+    let written = match entries.as_slice() {
+        [] => return None,
+        [one] if one.form == "prose" && one.prefix.is_empty() => match one.locator.as_str() {
             "" => format!("@{}", one.key),
             locator => format!("@{} [{locator}]", one.key),
-        }),
-        several => Some(in_brackets(several)),
-    }
+        },
+        several => in_brackets(several),
+    };
+    Some((written, only_key(&entries)))
 }
 
 /// `#cite(<key>, supplement: [p. 3], form: "prose")`.

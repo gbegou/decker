@@ -44,6 +44,10 @@ Others agree [see @baker2005, p. 3; @lima2006].
 The first gives "(Nelson, 1986)" or "[1]", depending on the style. Without brackets, as in the last line, the
 author's name is part of your sentence. To leave the name out, write `[-@nelson1986]`.
 
+If a key looks like a label (`eq:0`, `fig:smith`), decker takes `@eq:0` for a cross-reference. To cite that entry, write
+`[[@eq:0]]{.cite}`, or `[@eq:0]{.cite}` in the sentence. When you insert a citation from the list, decker does this for
+you.
+
 ### Cross-references
 
 Give things a label in `{#…}`, then refer to them with `@`:
