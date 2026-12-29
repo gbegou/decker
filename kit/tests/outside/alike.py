@@ -21,7 +21,12 @@ EVERYWHERE = [
     "Laboratory of Waves, Harbour Street, Brest, France",
     "Institute of Tides, Roscoff, France",
     "We use Equation (1) in Section 1 and Section 1.1, with the detail in Appendix A.",
+    # The small word stays before the family name.
+    "van Dijk [6] wrote of locks.",
 ]
+
+# What the entries of a thesis and of a later edition hold, whatever the style writes around it.
+IN_THE_LIST = [r"T\. Lind, Beds of sand, .*University of Nowhere", r"R\. Sorrel, Heat, 2nd ed", r"P\. van Dijk, Locks and weirs, 3rd ed"]
 
 
 def pages(pdf: str, *options: str) -> str:
@@ -66,6 +71,9 @@ def main() -> int:
     read = {"the PDF": plain(pages(own)), "LaTeX": plain(pages(latex)), "Word": plain("\n".join(word))}
     wrong = [f"{where} does not print: {words}" for words in EVERYWHERE for where, text in read.items() if words not in text]
 
+    for entry in IN_THE_LIST:
+        wrong += [f"{where} does not list: {entry}" for where, text in read.items() if not re.search(entry, text, re.IGNORECASE)]
+
     # Where the paragraphs start, after a heading, another and a formula: the class of the journal says.
     ours, theirs = lefts(own), lefts(latex)
     if len(ours) != 3 or any(abs(ours[word] - theirs.get(word, 0)) > 0.5 for word in ours):
@@ -74,12 +82,12 @@ def main() -> int:
         wrong.append(f"the text after a formula is pushed in: {ours}")
 
     # The words around the citations, then the list.
-    sentence = re.search(r"As shown before.*?\(?with a book.*?\.(?= |$)", read["the PDF"])
+    sentence = re.search(r"As shown before.*?wrote of locks\.", read["the PDF"])
     if not sentence or signs(sentence.group()) not in signs(read["Word"]):
         wrong.append(f"Word cites otherwise than the PDF: {sentence and sentence.group()}")
     entries = [one for one in word if re.match(r"\[\d+\]", one)]
-    if len(entries) != 5:
-        wrong.append(f"Word lists {len(entries)} references, not 5")
+    if len(entries) != 6:
+        wrong.append(f"Word lists {len(entries)} references, not 6")
     wrong += [f"the PDF does not list, as Word does: {one}" for one in entries if signs(one) not in signs(read["the PDF"])]
 
     print("\n".join(wrong))

@@ -312,7 +312,8 @@ where it led), and what is received goes to `refs/remotes/<name>/`, never over o
   `git worktree` and of submodules do.
 
 decker starts no `git` program on a document. The one it may start is the credential helper that the settings of the computer name,
-when a shared place asks for a key and none was typed. Where a document may be shared is in [sharing.md](sharing.md#the-address-of-the-shared-place).
+when a shared place asks for a key and none was typed. It starts in a new empty folder, never in the folder decker was started from:
+a helper is often `git` itself, which obeys the settings it finds around it (`decker-history/src/keeper.rs`). Where a document may be shared is in [sharing.md](sharing.md#the-address-of-the-shared-place).
 
 ## Drawings in a document
 
