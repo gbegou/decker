@@ -22,7 +22,7 @@ You can also open the list with **Insert, Citation or cross-reference**. Changed
 closes and nothing stays in your text.
 
 You can refer to something you haven't written yet: type `[@fig:tank]`, and the reference gets its number as soon as a
-figure has the label `fig:tank`. Until then it's red on the page, and the problems say that no figure has this label.
+figure has the label `fig:tank`. Until then it's red on the page, and **View, Problems** says that no figure has this label.
 
 ## Labels
 

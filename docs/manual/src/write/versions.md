@@ -55,7 +55,7 @@ Undo, or **Restore** that version.
 
 ## Without opening decker
 
-The same buttons exist as commands, which is handy in a script:
+You can do all this from a terminal or a script too:
 
 ```text
 decker share report.dkw /shared/report        choose where you share it
@@ -74,8 +74,8 @@ There's no need to take turns. Say a paragraph has three sentences. You correct 
 rewrites the last: you get both. The same goes for two rows of a table, and for a caption you reword under a picture Ben replaced.
 
 After **Receive changes**, a line above the pages tells you what to look at. A *conflict* is a place where you both changed
-the same words, so decker can't keep both. Nothing is lost: both versions are in your document until you choose. What it says
-you *kept* is your own version, where you both changed something outside the text.
+the same words. Nothing is lost: both versions are in your document until you choose. When you both changed something
+outside the text, decker keeps yours until you choose.
 
 - **You both changed the same words.** You wrote "0.52 of the chord" and Ben wrote "48 % of the chord". The page shows
   yours struck out and Ben's inserted. Accept to take Ben's, or reject to keep yours. When both of you change
@@ -131,16 +131,15 @@ open both and compare. Undo takes back a choice, and it takes back everything yo
 ## If your folder is already a git repository
 
 You can save versions in a folder you manage with git yourself. A version is then an ordinary commit, with only the
-document's own files in it: the text, chapters, bibliography, notations, figures and macros. Your other files stay out, and so
-do the ones git ignores.
+document's own files in it: the text, chapters, bibliography, notations, figures and macros. It leaves out your other files and
+anything git ignores.
 
 If you've already cloned the repository from somewhere, sharing the document somewhere else doesn't touch your `origin`. decker
 adds a second remote called `decker`.
 
-You can also merge with git. When it can't decide, it writes both versions in the file, between lines that start with
+You can also merge with git. When git can't decide, it writes both versions in the file, between lines that start with
 `<<<<<<<` and `>>>>>>>`. Open the document in decker: it reads the two versions, shows the other person's as tracked
-changes, and removes those lines the next time you save. Until then, `decker check` reports them as an error, so they never
-end up in a PDF unnoticed. In `references.bib`, `notations.toml` or `definitions.typ`, correct them by hand; **Problems** gives you
+changes, and removes those lines the next time you save. Until then, `decker check` reports an error. In `references.bib`, `notations.toml` or `definitions.typ`, correct them by hand; **Problems** gives you
 the line.
 
 ## Signing in, and addresses

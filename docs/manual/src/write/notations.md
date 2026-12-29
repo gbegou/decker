@@ -15,7 +15,7 @@ Click **New notation** and fill in:
 
 - **Type**: notation, acronym or abbreviation.
 - **Name**: what you'll type in your formulas. Use at least two letters from a to z, capitals or not, with no accents, digits or
-  spaces: the name also becomes a LaTeX command, which can't have any. You can put one prefix before a dot, as in
+  spaces, because the name also becomes a LaTeX command. You can put one prefix before a dot, as in
   `flow.speed`; it follows the same rule.
 - **Typst symbol**: what prints, written like [a formula](formulas.md). decker uses the **LaTeX symbol** when you
   export to LaTeX.
@@ -38,7 +38,7 @@ without a group come first, then each group. Inside a group, they come as you se
 move one with **Move up** and **Move down**.
 
 You can also have them in alphabetical order, or in the order you first use them: change **Symbol list order** in the
-[layout](layout.md#changing-the-layout). The alphabetical order goes by name, not by symbol. To place one elsewhere, give
+[layout](layout.md#changing-the-layout). Alphabetical order goes by symbol, not by name. To place one elsewhere, give
 it a `sort` text in the [notations file](../source.md#the-notations-file). The title is **Symbol list title**, in the
 layout too.
 

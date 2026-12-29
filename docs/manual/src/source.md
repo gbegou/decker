@@ -44,9 +44,9 @@ Others agree [see @baker2005, p. 3; @lima2006].
 The first gives "(Nelson, 1986)" or "[1]", depending on the style. Without brackets, as in the last line, the
 author's name is part of your sentence. To leave the name out, write `[-@nelson1986]`.
 
-If a key looks like a label (`eq:0`, `fig:smith`), decker takes `@eq:0` for a cross-reference. To cite that entry, write
-`[[@eq:0]]{.cite}`, or `[@eq:0]{.cite}` in the sentence. When you insert a citation from the list, decker does this for
-you.
+Some keys look like labels, such as `eq:0` or `fig:smith`, and decker reads `@eq:0` as a cross-reference. To cite that entry, write
+`[[@eq:0]]{.cite}`, or `[@eq:0]{.cite}` when the author's name is part of the sentence. You don't need to think about this if you
+pick the entry from the list: decker writes it for you.
 
 ### Cross-references
 
@@ -258,8 +258,7 @@ La houle se propage sans vent.
 Headings, figures, tables and equations take `lang="fr"` in their own braces. On a heading, `lang` is for
 the title only. Write `# Results {section-lang="en"}` to change the language of everything under it as well.
 
-Use `lang="zxx"` for text in no language,
-such as a data sample, so that decker doesn't check its spelling.
+Use `lang="zxx"` for text in no language, such as a data sample, so that decker doesn't check its spelling.
 
 ## Raw Typst and LaTeX
 
@@ -328,7 +327,7 @@ long = "approximately"
 - When Typst and LaTeX need different code, give both: `{ typst = "theta", latex = "\\theta" }`.
 - `#1`, `#2`… stand for arguments. With the file above, `norm(x)` prints |*x*|.
 - `units`, `description` and `group` are for the printed lists. The lists print the entries as
-  they come in the file. If the layout asks for alphabetical order, `sort = "a"` puts an entry where the letter a goes.
+  they come in the file. If you've chosen alphabetical order in the layout, `sort = "a"` puts an entry where the letter a goes.
 - An acronym prints in full the first time. An abbreviation is always short.
 
 To change how several symbols look at once, define a style and use it:

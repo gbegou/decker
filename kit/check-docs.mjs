@@ -98,11 +98,6 @@ const ACCEPTED_OF = {
   "instead of": "a preposition, not a chain",
 };
 
-/** Pages still to be rewritten. Take a page off once it is done; the list goes when it is empty. */
-const NOT_REWRITTEN = [
-  "write/layout.md",
-];
-
 /** A word, and the patterns: "the [one to three words] of the/a/its… word", and "of [one to three words] of". */
 const WORD = String.raw`[\p{L}\d'’-]+`;
 const OF_CHAINS = [
@@ -169,7 +164,6 @@ for (const picture of readdirSync(join(manual, "images"))) {
 
 for (const page of pages(manual)) {
   const name = relative(manual, page).replaceAll("\\", "/");
-  if (NOT_REWRITTEN.includes(name)) continue;
   for (const chain of ofChains(page)) wrong.push(`docs/manual/src/${name}:${chain}: say it without "of" (docs/dev/wording.md, section 11)`);
 }
 

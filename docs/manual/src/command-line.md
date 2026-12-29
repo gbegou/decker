@@ -28,7 +28,7 @@ decker typeset talk.dks --per-page 4 --lines  4 slides on each A4 page, with lin
 ```
 
 If something in the document is wrong, such as a formula decker can't read, you still get the PDF, with the message in
-the terminal. The command then ends with exit code 1, so your script can stop there.
+the terminal. The exit code is then 1, so your script can stop there.
 
 decker uses the PDF options saved in the document. To change some for this file only, add:
 
@@ -130,7 +130,7 @@ decker join /shared/report my-copy.dkw
 decker merge report.dkw report-ben.docx       a Word file somebody sent back
 ```
 
-`receive` and `merge` say how many changes wait, and where you both changed the same words. `review` lists them and lets you
+`receive` and `merge` tell you how many changes are waiting, and whether you both changed the same words. `review` lists them and lets you
 decide:
 
 ```text
@@ -140,10 +140,11 @@ decker review report.dkw --keep theirs --choice 2
 ```
 
 A *choice* is something you both changed outside the text, such as a bibliography entry. Keep `mine`, `theirs` or `both`; without
-`--choice`, your answer goes for all of them. To decide on changes one by one, open the document in decker Write.
+`--choice`, your answer applies to all of them. To decide on changes one by one, open the document in decker Write.
 
 If the repository asks you to sign in, add `--user` with your user name, and put your access token in the environment variable
-`DECKER_TOKEN`. What you do is signed with `--author`, with `DECKER_AUTHOR` if you don't give it, or else with your login name.
+`DECKER_TOKEN`. Add `--author` to say who you are. Without it, decker takes the name from the
+environment variable `DECKER_AUTHOR`, or else your login name.
 
 ## Other formats
 

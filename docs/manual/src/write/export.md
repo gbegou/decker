@@ -23,7 +23,7 @@ file per chapter too. When splitting a Typst export would change the pages, deck
 a single file and tells you.
 
 When a chapter is [open alone](chapters.md#open-one-chapter-alone), decker asks whether you want **Chapter only** or the
-**Whole document**. Alone, the chapter keeps its numbers, and a reference to another chapter is plain text: "Figure 2.1".
+**Whole document**. A chapter exported alone keeps its numbers, and references to other chapters become plain text, such as "Figure 2.1".
 In LaTeX you get every chapter either way, and `main.tex` has an `\includeonly` line that prints yours; delete it to
 print them all. For pandoc Markdown, open the whole document.
 
@@ -44,9 +44,6 @@ page.
 | **Title, Authors, Subject, Keywords, Date** | What PDF viewers show under Properties. decker fills them in from the title block; clear a field to leave it out. | You want the file to say something different from its first page. |
 
 Fonts are always included, pictures keep their full quality, and links and bookmarks are always there.
-
-If you have SVG pictures with text in them, look at them in the PDF before you send it: for now, their letters can look
-different there.
 
 If you choose a standard, decker lists what's missing. Click a line to go and fix it. You can export
 anyway, but decker may refuse, or the file may not meet the standard.
@@ -80,7 +77,7 @@ decker prints Japanese, Arabic, emoji and other scripts it has no font for with 
 pages.
 
 If the project has a `fonts` folder, tell Typst about it: `typst compile --font-path fonts main.typ`. Otherwise it
-prints some letters in another font, for example in your SVG pictures.
+may use another font, for example in your SVG pictures.
 
 You can [import](import.md) the project back into decker. The text, labels, figures and tables come back. The layout and
 the comments don't, nor does the record of who changed what, so you'll have to choose the layout again.

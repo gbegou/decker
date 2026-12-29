@@ -118,9 +118,9 @@ with decker.open("pendulum") as doc:
 
 `doc.layout` gives you all the options as they are now. If you misspell one, you get an error that lists the right names.
 
-Python can't edit the bibliography, the notations or your Typst definitions through `doc`. In a document
-[folder](files.md#a-folder-instead-of-a-file), your script can write `references.bib`, `notations.toml` and `definitions.typ` itself;
-call `doc.reload()` afterwards.
+`doc` has no methods to edit the bibliography or your Typst definitions, and it can only add notations from LaTeX. If your document is a
+[folder](files.md#a-folder-instead-of-a-file), your script can write `references.bib`, `notations.toml` and `definitions.typ` itself.
+Call `doc.reload()` afterwards.
 
 ## Numbering on demand
 
@@ -207,8 +207,8 @@ To [share a document](write/versions.md#working-with-others), choose a place onc
 `doc.send()` and `doc.receive()`. A co-author starts with `decker.join("/shared/pendulum", "my-copy.dkw")`. `doc.merge_word("back.docx")`
 merges a Word file somebody sent back.
 
-`receive` and `merge_word` tell you what arrived: `received.to_review` changes wait, and `received.conflicts` of them are
-places where you both changed the same words. Accept or reject them all with `doc.accept_all()` or `doc.reject_all()`. Where you
+`receive` and `merge_word` tell you what arrived. If you write `received = doc.receive()`, then `received.to_review` is how many changes
+are waiting, and `received.conflicts` how many places you both changed in the same words. Accept or reject them all with `doc.accept_all()` or `doc.reject_all()`. Where you
 both changed something outside the text, `doc.choices()` gives you both versions:
 
 ```python

@@ -12,7 +12,7 @@ Under **Formatting**, choose how they should look:
 - **Keep source formatting** leaves them as they are and brings their layouts along.
 
 Their pictures, cited entries and [notations](notations.md) come with them. If both talks have a notation with the same name but
-another symbol, this talk's version stays, and decker tells you which ones.
+different symbols, this talk keeps its own, and decker tells you which ones.
 
 ## From PowerPoint
 
