@@ -16,4 +16,8 @@ formula: string,
 /**
  * How many times the document uses it.
  */
-uses: number, };
+uses: number, 
+/**
+ * In the values of a variant, whether it is printed as `values.toml` has it.
+ */
+as_usual: boolean, };

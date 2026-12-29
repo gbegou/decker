@@ -56,10 +56,11 @@ use crate::operation::Operation;
 use align::align_by_worth;
 pub(crate) use align::{align, Step};
 pub use compare::{compare, Comparison, TitleChange, VersionState};
-pub(crate) use merge::each_formula;
+pub(crate) use merge::{each_formula, each_inline};
 pub use merge::{merge, resaved, translated, Merged};
 pub use signed_words::{signed_words, SignedWords};
 pub(crate) use words::retyped;
+pub(crate) use words::without_comments;
 
 /// Whether two blocks are the same, unchanged. The file their chapter is kept in is not
 /// looked at: nothing a reader sees differs.

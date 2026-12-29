@@ -28,7 +28,7 @@ For the report, you'd have two:
 If you don't choose an edition when you export, you get the first one. So put the copy that's safe to send first. **Make default** moves
 an edition to the top.
 
-An edition can also have a **Values file**, if it prints other [named values](values.md).
+An edition can also have a **Values file**, if it prints other [named values](values.md#make-a-variant).
 
 ## Export one
 

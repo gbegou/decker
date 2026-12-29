@@ -94,7 +94,12 @@ with decker.create("exam", title="Pumps") as doc:
 The question says `$val.D1$` and `$val.U1$`, and the solution `$Q = val.Q$`. Leave out `unit` or `digits` to keep the ones the
 value has. `doc.values()` gives you all of them, and `doc.remove_value("Q")` deletes one.
 
-`doc.export_pdf("paper-B.pdf", values="values-B.toml")` prints another file of values.
+If the answer is one line of arithmetic, let decker do it: `doc.set_value("A", compute="pi * D1^2 / 4", unit="m^2")`. It's computed
+again whenever `D1` changes.
+
+`doc.add_variant()` starts a [variant](write/values.md#make-a-variant) and gives you its file's name, such as `values-B.toml`. Set its
+numbers with `doc.set_value("D1", 0.3, file="values-B.toml")`, and print them with
+`doc.export_pdf("paper-B.pdf", values="values-B.toml")`.
 
 ## Figures
 
@@ -187,6 +192,68 @@ with decker.open("pendulum") as doc:
 ```
 
 To save a choice in the document, use `doc.set_metadata(file={"anonymous": True})`. Presentations have the same options.
+
+## Make an exam from a bank
+
+This makes a small [bank](write/exams.md#pick-questions-from-a-bank), draws two easy questions from it, and prints a paper, an answer
+booklet and a key for two variants:
+
+```python
+import random
+import decker
+
+with decker.create("pump-questions", title="Pump questions") as bank:
+    bank.append_markdown(r"""
+::: {.exercise only="easy"}
+A pump lifts $val.m$ of water per second, $val.h$ up. What power does it need?
+
+::: {.answer lines="6" points="2"}
+:::
+
+::: {.solution}
+$$ P = dot(m) g h = val.P $$
+:::
+:::
+
+::: {.exercise only="easy"}
+Why do you fill a pump with water before you start it?
+
+::: {.answer lines="4" points="1"}
+:::
+:::
+
+::: {.exercise only="hard"}
+How high above the river can the pump stand?
+
+::: {.answer lines="10" points="4"}
+:::
+:::
+""")
+    bank.set_value("m", 3, unit="kg")
+    bank.set_value("h", 10, unit="m")
+    bank.set_value("P", compute="m * 9.81 * h", unit="W", digits=3)
+    bank.save()
+
+seed = 2027
+draw = random.Random(seed)
+easy = [question for question in decker.questions("pump-questions") if "easy" in question["tags"]]
+
+with decker.create("pump-exam", title="Pumps", exam=True) as exam:
+    exam.insert_questions("pump-questions", draw.sample(easy, 2))
+    exam.set_value("h", draw.randint(8, 15))
+    variant = exam.add_variant()
+    exam.set_value("h", draw.randint(16, 25), file=variant)
+    exam.append_markdown(f"::: {{only=\"solution\"}}\nDrawn with seed {seed}, variant $val.variant$.\n:::")
+    exam.save()
+    for edition in ["questions", "answers", "key", "questions-b", "answers-b", "key-b"]:
+        exam.export_pdf(f"{edition}.pdf", edition=edition)
+```
+
+You never type an answer: `P` is computed from the height drawn for each variant. The same seed always gives the same paper, as long as
+the bank doesn't change. The last block has the tag `solution`, so only the keys say which seed you used.
+
+`decker.questions` gives a list of dictionaries. Choose with their `tags`, `points`, `section` (the heading they're under), `text`
+or `values`.
 
 ## Points in an exam
 

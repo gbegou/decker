@@ -96,7 +96,12 @@ pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoice
     let document = open.document();
     let problems = decker_session::check_pdf(document, choices);
     let (editions, value_files) = (open.editions(), open.value_files());
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)), editions, value_files }
+    let mut meta = document.meta.clone();
+    // An edition or a file that is not there is said by the export itself.
+    if let Ok(file) = open.for_file(choices.edition.as_deref(), choices.values.as_deref()) {
+        meta.put_values(&file.values);
+    }
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&meta)), editions, value_files }
 }
 
 /// What is asked of an export.

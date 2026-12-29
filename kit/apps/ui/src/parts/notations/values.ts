@@ -12,3 +12,14 @@ export function amountOf(typed: string): number | string {
   const number = /^[-+−]?(\d+([.,]\d*)?|[.,]\d+)(e[-+]?\d+)?$/i.test(word) ? Number(word.replace(",", ".").replace("−", "-")) : NaN;
   return Number.isFinite(number) ? number : word;
 }
+
+/** What is computed when the field starts with an equals sign, `= pi * D1^2 / 4`; empty for a number or a word. */
+export function computeOf(typed: string): string {
+  const after = /^\s*=(.*)$/s.exec(typed);
+  return after?.[1]?.trim() ?? "";
+}
+
+/** The name a list has for a file of values: `B` for `values-B.toml`, `null` for `values.toml`. */
+export function variantOf(file: string): string | null {
+  return /^values-?(.+)\.toml$/.exec(file)?.[1] ?? null;
+}

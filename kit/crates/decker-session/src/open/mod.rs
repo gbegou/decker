@@ -44,6 +44,7 @@ use numbers::Waiting;
 mod alone;
 mod apply;
 mod assistant;
+mod bank;
 mod bibliography;
 mod changes;
 mod chapters;
@@ -68,8 +69,10 @@ mod source;
 mod spell;
 mod stretch;
 mod values;
+mod variants;
 
 pub(crate) use apply::{apply, Applied, Context as BibContext};
+pub use bank::BroughtQuestions;
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError, OnClash};
 pub use changes::FoundChange;
 pub use comparison::with_both;
@@ -83,7 +86,8 @@ pub use pages::{Delta, EchoDelta};
 pub use receive::Keep;
 pub use source::SourceError;
 pub use spell::Squiggle;
-pub use values::{ForFile, ValueChange, ValueRow};
+pub use values::{ForFile, ValueChange, ValueRow, ValuesView};
+pub(crate) use variants::VARIANT;
 
 /// Typing goes on as one step of undo until the person stops for this long.
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_secs(2);

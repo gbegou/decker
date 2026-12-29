@@ -328,6 +328,31 @@
         }
       ]
     },
+    "Bank": {
+      "properties": {
+        "beside": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/Question"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "questions",
+        "beside"
+      ],
+      "type": "object"
+    },
     "BibChange": {
       "oneOf": [
         {
@@ -1575,6 +1600,64 @@
         }
       ]
     },
+    "BroughtQuestions": {
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/BlockId"
+          },
+          "type": "array"
+        },
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "definitions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "count",
+        "blocks",
+        "values",
+        "missing",
+        "notations",
+        "definitions"
+      ],
+      "type": "object"
+    },
     "Call": {
       "oneOf": [
         {
@@ -1641,6 +1724,10 @@
             },
             "value": {
               "properties": {
+                "exam": {
+                  "default": false,
+                  "type": "boolean"
+                },
                 "locale": {
                   "default": "",
                   "type": "string"
@@ -3965,6 +4052,78 @@
         {
           "properties": {
             "type": {
+              "const": "Questions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "BringQuestions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "after": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/BlockId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "path": {
+                  "type": "string"
+                },
+                "questions": {
+                  "items": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path",
+                "questions"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "LayoutsApply",
               "type": "string"
             },
@@ -4397,6 +4556,13 @@
             },
             "value": {
               "properties": {
+                "file": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "session": {
                   "$ref": "#/$defs/SessionId"
                 }
@@ -4423,6 +4589,13 @@
               "properties": {
                 "change": {
                   "$ref": "#/$defs/ValueChange"
+                },
+                "file": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
@@ -17916,6 +18089,52 @@
       ],
       "type": "object"
     },
+    "Question": {
+      "properties": {
+        "has_solution": {
+          "type": "boolean"
+        },
+        "points": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "section": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rank",
+        "text",
+        "section",
+        "tags",
+        "values",
+        "has_solution"
+      ],
+      "type": "object"
+    },
     "Quote": {
       "properties": {
         "text": {
@@ -19198,6 +19417,38 @@
         {
           "properties": {
             "type": {
+              "const": "Questions",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Bank"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "QuestionsBrought",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/BroughtQuestions"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Followed",
               "type": "string"
             },
@@ -19346,10 +19597,7 @@
               "type": "string"
             },
             "value": {
-              "items": {
-                "$ref": "#/$defs/ValueRow"
-              },
-              "type": "array"
+              "$ref": "#/$defs/ValuesView"
             }
           },
           "required": [
@@ -25136,6 +25384,9 @@
     },
     "Value": {
       "properties": {
+        "compute": {
+          "type": "string"
+        },
         "description": {
           "default": "",
           "type": "string"
@@ -25222,11 +25473,26 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NewVariant",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
         }
       ]
     },
     "ValueRow": {
       "properties": {
+        "as_usual": {
+          "type": "boolean"
+        },
         "formula": {
           "type": "string"
         },
@@ -25242,7 +25508,33 @@
       "required": [
         "value",
         "formula",
-        "uses"
+        "uses",
+        "as_usual"
+      ],
+      "type": "object"
+    },
+    "ValuesView": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ValueRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "files",
+        "file",
+        "rows"
       ],
       "type": "object"
     },

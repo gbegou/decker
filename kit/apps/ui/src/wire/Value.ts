@@ -24,4 +24,8 @@ digits: number | null,
 /**
  * What it is, for whoever writes. It is never printed.
  */
-description: string, };
+description: string, 
+/**
+ * How it is computed from others, `pi * D1^2 / 4`; empty when it is given. `value` is then the result.
+ */
+compute?: string, };

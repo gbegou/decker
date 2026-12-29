@@ -7,6 +7,7 @@ use decker_science::values::{uses, VALUES_FILE};
 use decker_text::InlineKind;
 
 use super::Checked;
+use crate::open::VARIANT;
 
 /// A formula that uses a value the file does not have.
 pub(super) fn missing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
@@ -75,7 +76,12 @@ pub(super) fn unused(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     if !(checked.others.before.is_empty() && checked.others.after.is_empty()) {
         return;
     }
-    let used: BTreeSet<String> = checked.document.value_uses().into_iter().map(|(name, _)| name).collect();
+    let mut used: BTreeSet<String> = checked.document.value_uses().into_iter().map(|(name, _)| name).collect();
+    used.extend(checked.document.values_in_title());
+    // The letter of the variant is there to be printed or not.
+    used.insert(VARIANT.to_string());
+    let words = |compute: &str| compute.split(|sign: char| !sign.is_ascii_alphanumeric()).map(String::from).collect();
+    used.extend(checked.companions.values.list.iter().flat_map(|value| -> Vec<String> { words(&value.compute) }));
     let values = checked.companions.values.list.iter().map(|value| value.name.as_str());
     let unused: Vec<&str> = values.filter(|name| !used.contains(*name)).collect();
     let (names, is) = match unused.as_slice() {

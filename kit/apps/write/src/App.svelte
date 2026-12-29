@@ -123,18 +123,18 @@
     if (path) await open(path);
   }
 
-  /** Asks where, makes a new document there, and opens it. */
-  async function create(): Promise<void> {
+  /** Asks where, makes a new document there, or an exam, and opens it. */
+  async function create(exam = false): Promise<void> {
     const path = await backend.chooseNewDocument();
-    if (path) await leaving.leave(document, () => createAt(path));
+    if (path) await leaving.leave(document, () => createAt(path, exam));
   }
 
   /** Makes a new document at a path, and shows it. */
-  async function createAt(path: string): Promise<void> {
+  async function createAt(path: string, exam: boolean): Promise<void> {
     failure = null;
     try {
       // The document starts with the name of its file as its title.
-      await OpenDocument.create(backend, path, nameOf(path));
+      await OpenDocument.create(backend, path, nameOf(path), exam);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
       report("open", `a new document: ${failure}`);
@@ -252,7 +252,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void closeFile()} onsaved={saved} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={(exam) => void create(exam)} onopenat={(path) => void open(path)} onclose={() => void closeFile()} onsaved={saved} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <ImportNotice {imported} now={document.diagnostics} onclose={() => (imported = null)} />
@@ -269,7 +269,8 @@
     title={say("start.title")}
     lead={say("start.lead")}
     actions={[
-      { name: say("start.new"), icon: "newFile", run: create, shortcut: "Mod+N" },
+      { name: say("start.new"), icon: "newFile", run: () => void create(), shortcut: "Mod+N" },
+      { name: say("newExam"), icon: "newFile", run: () => void create(true) },
       { name: say("start.open"), icon: "file", run: choose, shortcut: "Mod+O" },
       { name: say("start.openFolder"), icon: "folder", run: chooseFolder },
       { name: say("start.import"), icon: "import", run: importFile },

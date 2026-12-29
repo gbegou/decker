@@ -16,6 +16,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Command | Keys | What it does |
 |---|---|---|
 | New document… | `Ctrl+N` | Create a document. Its pictures and versions are kept in the same file. |
+| New exam… |  | Create an exam with a first question, an answer booklet and a key. |
 | Open… | `Ctrl+O` | Open another document. |
 | Open folder… |  | Open a document or a presentation saved as a folder. |
 | Close | `Ctrl+W` | Close the document and go back to the start screen. |
@@ -72,6 +73,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Page break | `Ctrl+Enter` | Start a new page at the cursor. |
 | Appendix |  | Start an appendix at the cursor. This section and the ones after it get letters: Appendix A, B… |
 | Answer space |  | Leave room for an answer after the question. |
+| Questions from bank… |  | Copy questions from another document, with their solutions, pictures and values. |
 | Table of contents |  | Insert the list of sections with their page numbers. |
 | List of figures |  | Insert the list of figures with their captions and page numbers. |
 | List of tables |  | Insert the list of tables with their captions and page numbers. |

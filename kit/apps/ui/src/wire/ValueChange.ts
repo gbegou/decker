@@ -16,4 +16,4 @@ value: Value, } } | { "type": "Remove", "value": {
 /**
  * Its name.
  */
-name: string, } };
+name: string, } } | { "type": "NewVariant" };

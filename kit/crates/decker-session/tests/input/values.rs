@@ -40,6 +40,7 @@ fn meters(name: &str, value: f64) -> decker_science::values::Value {
         unit: "m".into(),
         digits: None,
         description: String::new(),
+        compute: String::new(),
     }
 }
 
@@ -78,17 +79,18 @@ fn a_change_is_one_step_and_the_formulas_follow_a_new_name() {
     let (place, mut open) = with_files(TEXT, &[("values.toml", VALUES)]);
     let read = || std::fs::read_to_string(place.path().join("paper/values.toml")).expect("there");
     let put = |old: &str, value| ValueChange::Put { old: Some(old.into()), value };
-    open.change_values(put("D1", meters("D", 0.5))).expect("changed");
+    open.change_values(None, put("D1", meters("D", 0.5))).expect("changed");
     assert!(read().starts_with("# The pipe\n[values.D]\nvalue = 0.5\nunit = \"m\"\n\n[values.A]"), "{}", read());
     let text = saved(open.document());
     assert!(text.contains("$val.D$") && text.contains("num.D^2"), "{text}");
-    let rows: Vec<_> = open.values().into_iter().map(|row| (row.value.name, row.uses)).collect();
+    let rows: Vec<_> =
+        open.values(None).expect("read").rows.into_iter().map(|row| (row.value.name, row.uses)).collect();
     assert_eq!(rows, [("D".into(), 2), ("A".into(), 1)]);
     open.undo(None).expect("undone");
     assert_eq!((read().as_str(), saved(open.document()).contains("val.D1")), (VALUES, true));
-    assert_eq!(open.values()[0].value.name, "D1");
-    assert!(open.change_values(put("D1", meters("A", 1.0))).is_err_and(|why| why.contains("Another value")));
-    assert!(open.change_values(put("D1", meters("D 1", 1.0))).is_err());
+    assert_eq!(open.values(None).expect("read").rows[0].value.name, "D1");
+    assert!(open.change_values(None, put("D1", meters("A", 1.0))).is_err_and(|why| why.contains("Another value")));
+    assert!(open.change_values(None, put("D1", meters("D 1", 1.0))).is_err());
 }
 
 #[test]
@@ -108,7 +110,8 @@ fn a_pdf_can_print_the_values_of_another_file() {
         open.pdf_and_pages(&engine, &choices).expect("there are pages").map(|(_, pages)| pages)
     };
     assert!(made(Some("values-B.toml")).expect("a PDF") > made(None).expect("a PDF"));
-    assert_eq!(made(Some("values-C.toml")), Err("values-C.toml has no value for D1, which the document uses.".into()));
+    let unknown = "values-C.toml: could not read the value \"x\": values.toml has no such value.";
+    assert_eq!(made(Some("values-C.toml")), Err(unknown.into()));
     assert_eq!(made(Some("values-D.toml")), Err("values-D.toml is not in the document folder.".into()));
 }
 
@@ -117,7 +120,7 @@ fn a_file_changed_elsewhere_is_read_again() {
     let (place, mut open) = with_files("$val.D1$\n", &[("values.toml", VALUES)]);
     std::fs::write(place.path().join("paper/values.toml"), "[values.D1]\nvalue = 3.75\n").expect("written");
     open.look_outside();
-    assert_eq!(open.values()[0].formula, "3.75");
+    assert_eq!(open.values(None).expect("read").rows[0].formula, "3.75");
 }
 
 #[test]
@@ -131,4 +134,36 @@ fn a_file_has_no_symbol_that_only_a_hidden_solution_uses() {
         assert_eq!(options.symbols.contains("answer"), is_there);
         assert_eq!(options.notations.expect("a module").contains("answer"), is_there);
     }
+}
+
+#[test]
+fn a_variant_says_only_its_own_numbers_and_its_answers_follow() {
+    let main = "[values.D]\nvalue = 2\nunit = \"m\"\n[values.A]\ncompute = \"D^2\"\n";
+    let text = "+++\n[editions.paper]\n\n[editions.key]\nshows = [\"solution\"]\n+++\n\nPaper $val.variant$: $val.D$, $val.A$.\n";
+    let (place, mut open) = with_files(text, &[("values.toml", main)]);
+    let read = |name: &str| std::fs::read_to_string(place.path().join("paper").join(name)).unwrap_or_default();
+    open.change_values(None, ValueChange::NewVariant).expect("made");
+    assert_eq!(open.value_files(), ["values.toml", "values-B.toml"]);
+    let b = Some("values-B.toml");
+    let put = |name: &str, value| ValueChange::Put { old: Some(name.into()), value: meters(name, value) };
+    open.change_values(b, put("D", 3.0)).expect("changed");
+    assert_eq!(read("values-B.toml"), "[values]\nvariant = \"B\"\n\n[values.D]\nvalue = 3\n");
+    let shown = |open: &OpenDocument, edition: &str| {
+        saved(&open.for_file(Some(edition), None).expect("a file").with_numbers()).lines().last().map(String::from)
+    };
+    assert_eq!(shown(&open, "key").as_deref(), Some("Paper $\"A\"$: $2 thin \"m\"$, $4.00$."));
+    assert_eq!(shown(&open, "key-b").as_deref(), Some("Paper $\"B\"$: $3 thin \"m\"$, $9.00$."));
+    let rows = open.values(b).expect("read").rows;
+    let own: Vec<&str> = rows.iter().filter(|row| !row.as_usual).map(|row| row.value.name.as_str()).collect();
+    assert_eq!(own, ["D", "A", "variant"]);
+    // A new name goes to every file, and a number that would stop a computation is refused.
+    open.change_values(None, ValueChange::Put { old: Some("D".into()), value: meters("d", 2.0) }).expect("renamed");
+    assert!(read("values-B.toml").contains("[values.d]") && read("values.toml").contains("compute = \"d^2\""));
+    let refused = open.change_values(None, ValueChange::Remove { name: "d".into() });
+    assert_eq!(refused.expect_err("A needs it"), "Could not compute A: no value is named d.");
+    assert!(open.change_values(b, put("x", 1.0)).is_err());
+    open.undo(None).expect("undone");
+    open.undo(None).expect("undone");
+    open.undo(None).expect("undone");
+    assert_eq!((read("values.toml").as_str(), open.document().meta.editions.len()), (main, 2));
 }

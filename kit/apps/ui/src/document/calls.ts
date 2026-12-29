@@ -10,6 +10,8 @@ import type { LatexFormula } from "../wire/LatexFormula";
 import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
+import type { Bank } from "../wire/Bank";
+import type { BroughtQuestions } from "../wire/BroughtQuestions";
 import type { BibChange } from "../wire/BibChange";
 import type { LibraryChange } from "../wire/LibraryChange";
 import type { LibraryChanged } from "../wire/LibraryChanged";
@@ -25,7 +27,7 @@ import type { Keep } from "../wire/Keep";
 import type { Received } from "../wire/Received";
 import type { Reply } from "../wire/Reply";
 import type { ValueChange } from "../wire/ValueChange";
-import type { ValueRow } from "../wire/ValueRow";
+import type { ValuesView } from "../wire/ValuesView";
 import type { VersionList } from "../wire/VersionList";
 import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
@@ -44,17 +46,38 @@ export abstract class DocumentCalls extends SharedFile {
     return reply.type === "LeftAt" ? reply.value : null;
   }
 
-  /** The named values, with the number of times each is used. */
-  async values(): Promise<ValueRow[]> {
-    const reply = await this.backend.call({ type: "Values", value: { session: this.session } });
-    return reply.type === "Values" ? reply.value : [];
+  /**
+   * The named values of a file, `values.toml` when none is asked, with the number of times each is used. `null` when
+   * that file cannot be read, as after the undoing of a new variant.
+   */
+  async values(file: string | null = null): Promise<ValuesView | null> {
+    const reply = await this.backend.call({ type: "Values", value: { session: this.session, file } });
+    return reply.type === "Values" ? reply.value : null;
   }
 
-  /** Adds, changes, renames or deletes a named value: one step of undo. Throws `CallFailed` with the reason. */
-  async changeValues(change: ValueChange): Promise<void> {
+  /**
+   * Adds, changes, renames or deletes a named value of a file, or makes a variant: one step of undo. Throws `CallFailed`
+   * with the reason.
+   */
+  async changeValues(change: ValueChange, file: string | null = null): Promise<void> {
     this.flush();
-    const reply = await this.backend.call({ type: "ChangeValues", value: { session: this.session, change } });
+    const reply = await this.backend.call({ type: "ChangeValues", value: { session: this.session, file, change } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /** The questions of another document. Throws `CallFailed` with the reason. */
+  async bank(path: string): Promise<Bank> {
+    const reply = await this.backend.call({ type: "Questions", value: { path } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "Questions" ? reply.value : { title: "", questions: [], beside: [] };
+  }
+
+  /** Copies questions of another document, by rank, after the one at the caret. Throws `CallFailed` with the reason. */
+  async bringQuestions(path: string, questions: number[]): Promise<BroughtQuestions | null> {
+    this.flush();
+    const reply = await this.backend.call({ type: "BringQuestions", value: { session: this.session, path, questions, after: null } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "QuestionsBrought" ? reply.value : null;
   }
 
   /** The headings of the document, in order. */

@@ -130,6 +130,10 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   open: () => void;
   /** Asks where and makes a new document. */
   create: () => void;
+  /** Asks where and makes a new exam. */
+  createExam: () => void;
+  /** Shows the questions of another document, to copy some. */
+  insertQuestions: () => void;
   /** Asks for a file of another format and reads it as a new document. */
   importFile: () => void;
   /** Opens the box where the person sets their name. */
@@ -223,6 +227,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "openMain", run: window.openMain, enabled: () => !whole(), everywhere: true },
     { id: "closeFile", shortcut: "Mod+W", run: window.close, everywhere: true },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
+    { id: "newExam", run: window.createExam, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importFile", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true, opens: true },
@@ -232,6 +237,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "exportLatex", run: window.exportLatex },
     { id: "exportWord", run: window.exportWord },
     { id: "exportPandoc", run: window.exportPandoc, enabled: whole },
+    { id: "insertQuestions", run: window.insertQuestions, opens: true },
     { id: "mergeWord", run: window.mergeWord, enabled: whole },
     {
       id: "undo",

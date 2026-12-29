@@ -71,6 +71,7 @@ use crate::saving::Saving;
 use crate::settings::Settings;
 
 pub use carry::Carried;
+pub(crate) use carry::{defined, inside, is_name, take_in};
 pub use compare::{compare, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};
 pub use create::{create_presentation, create_presentation_with};
 pub use drawing::{create_drawing, drawing_folder};

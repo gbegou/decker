@@ -3,7 +3,8 @@
 
 use toml::Table;
 
-use super::{Amount, Value};
+use super::compute::renamed_in_compute;
+use super::{Amount, Value, Values};
 
 /// The text with a value put in, in the place of the one that has its name, or at the end. `None` for `value`
 /// takes it out. A field decker does not know stays with its value.
@@ -14,6 +15,7 @@ use super::{Amount, Value};
 /// let text = "# The pump\n[values.D1]\nvalue = 0.2 # old\nsource = \"p. 3\"\n\n# Water\n[values.rho]\nvalue = 998\n";
 /// let value = Value {
 ///     name: "D1".into(), value: Amount::Number(0.25), unit: "m".into(), digits: Some(3), description: String::new(),
+///     compute: String::new(),
 /// };
 /// let changed = with_value(text, "D1", Some(&value));
 /// assert_eq!(
@@ -39,7 +41,37 @@ pub fn with_value(text: &str, name: &str, value: Option<&Value>) -> String {
 }
 
 /// The fields of a value.
-const FIELDS: [&str; 4] = ["value", "unit", "digits", "description"];
+const FIELDS: [&str; 5] = ["value", "unit", "digits", "description", "compute"];
+
+/// The text where a value has another name, in its own place and in what is computed from it.
+///
+/// ```
+/// use decker_science::values::renamed;
+///
+/// let text = "[values]\nU = 2\n[values.D]\nvalue = 1 # m\n[values.Q]\ncompute = \"D * U\"\n";
+/// assert_eq!(renamed(text, "D", "d1"), "[values]\nU = 2\n[values.d1]\nvalue = 1 # m\n[values.Q]\ncompute = \"d1 * U\"\n");
+/// assert_eq!(renamed(text, "U", "V"), "[values]\nV = 2\n[values.D]\nvalue = 1 # m\n[values.Q]\ncompute = \"D * V\"\n");
+/// ```
+#[must_use]
+pub fn renamed(text: &str, from: &str, to: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let at = place_of(&lines, from).map(|(at, _)| at).or_else(|| short_line(&lines, from));
+    let mut lines: Vec<String> = lines.into_iter().map(String::from).collect();
+    if let Some(line) = at.and_then(|at| lines.get_mut(at)) {
+        // After the point of `[values.D]`; a line in short starts with the name.
+        let name = if line.trim_start().starts_with('[') { line.find('.').map_or(0, |point| point + 1) } else { 0 };
+        *line = format!("{}{}", &line[..name], line[name..].replacen(from, to, 1));
+    }
+    let mut out: String = lines.iter().flat_map(|line| [line.as_str(), "\n"]).collect();
+    let computed = Values::given(&out).map(|(values, _)| values.list).unwrap_or_default();
+    for value in computed.iter().filter(|value| value.is_computed()) {
+        let compute = renamed_in_compute(&value.compute, from, to);
+        if compute != value.compute {
+            out = with_value(&out, &value.name, Some(&Value { compute, ..value.clone() }));
+        }
+    }
+    out
+}
 
 /// The lines with a section in the place of the one of a value, or at the end; `None` takes it out.
 fn with_section(lines: &[&str], name: &str, section: Option<&str>) -> String {
@@ -170,7 +202,9 @@ fn section(value: &Value) -> String {
         Amount::Number(number) => toml::Value::Float(*number).to_string(),
         Amount::Word(word) => words(word),
     };
-    let mut out = format!("[values.{}]\nvalue = {amount}\n", value.name);
+    let given =
+        if value.is_computed() { format!("compute = {}", words(&value.compute)) } else { format!("value = {amount}") };
+    let mut out = format!("[values.{}]\n{given}\n", value.name);
     if !value.unit.is_empty() {
         out.push_str(&format!("unit = {}\n", words(&value.unit)));
     }
@@ -196,6 +230,7 @@ mod tests {
             unit: String::new(),
             digits: None,
             description: String::new(),
+            compute: String::new(),
         }
     }
 
@@ -217,10 +252,14 @@ mod tests {
             unit: "N/mm^2".into(),
             digits: Some(2),
             description: "the \\ grade".into(),
+            compute: String::new(),
         };
         let (values, wrong) = Values::parse(&with_value("", "steel", Some(&value))).expect("TOML");
         assert_eq!((values.list, wrong), (vec![value], vec![]));
         let (values, _) = Values::parse(&with_value("", "x", Some(&number("x", -1.25e-9)))).expect("TOML");
         assert_eq!(values.list[0].value, Amount::Number(-1.25e-9));
+        let double = Value { compute: "2 * 3".into(), ..number("x", 6.0) };
+        let (values, _) = Values::parse(&with_value("[values.x]\nvalue = 1\n", "x", Some(&double))).expect("TOML");
+        assert_eq!(values.list, [double]);
     }
 }

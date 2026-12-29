@@ -1,7 +1,7 @@
 // The words about the editions of a document: the panel, the export boxes, the view.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, example, explain, heading, help, hint, label, option, status, type Table } from "./kinds";
+import { command, empty, example, explain, heading, help, hint, label, option, status, type Table } from "./kinds";
 
 export const editions = {
   "edition.title": heading("Editions"),
@@ -29,6 +29,24 @@ export const editions = {
   "edition.answers.bookletHint": hint("Prints the answer spaces alone, with the question numbers and points."),
   "edition.answers.noneHint": hint("Prints no answer spaces."),
   "edition.questionText": label("Question text"),
+  "newExam": command("New exam…"),
+  "newExam.help": help("Create an exam with a first question, an answer booklet and a key."),
+  "insertQuestions": command("Questions from bank…"),
+  "insertQuestions.help": help("Copy questions from another document, with their solutions, pictures and values."),
+  "bank.title": heading("Questions in {name}"),
+  "bank.document": label("Document"),
+  "bank.other": command("Other document…"),
+  "bank.search": command("Search questions…"),
+  "bank.empty": empty("No questions here. A question is an exercise, or an item of a numbered list."),
+  "bank.nothing": empty("No question has these words."),
+  "bank.chosen": status("{count} {count|question|questions}"),
+  "bank.points": status("{count} {count|point|points}"),
+  "bank.noSolution": status("no solution"),
+  "bank.bring": command("Insert"),
+  "bank.cancel": command("Cancel"),
+  "bank.renamed": status("Values renamed, because yours differ: {names}"),
+  "bank.missing": status("Not found in the other document: {names}"),
+  "bank.definitions": status("Typst definitions used in these questions, missing here: {names}"),
   "insertAnswer": command("Answer space"),
   "insertAnswer.help": help("Leave room for an answer after the question."),
   "inspector.answer": heading("Answer space"),

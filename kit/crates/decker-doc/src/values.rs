@@ -10,6 +10,7 @@ use decker_text::{InlineKind, Text};
 use crate::block::BlockKind;
 use crate::diff::each_formula;
 use crate::document::{Document, Position};
+use crate::meta::Metadata;
 
 impl Document {
     /// Every use of a value in a formula, in reading order: the name, and the place of the formula.
@@ -34,6 +35,16 @@ impl Document {
             }
         }
         found
+    }
+
+    /// The names of the values that the title and the abstract use, which have no place in the blocks.
+    pub fn values_in_title(&self) -> Vec<String> {
+        let texts = [&self.meta.title, &self.meta.summary].into_iter().flat_map(Text::inlines);
+        let used = texts.filter_map(|inline| match &inline.kind {
+            InlineKind::Math(math) => Some(uses(&math.source)),
+            _ => None,
+        });
+        used.flatten().map(|used| used.name).collect()
     }
 
     /// The document with the numbers in the place of the names of the values; itself when it uses none.
@@ -62,14 +73,27 @@ impl Document {
             }
         };
         each_formula(&mut document, &mut replace);
-        for text in [&mut document.meta.title, &mut document.meta.summary] {
-            formulas_in(text, &mut replace);
-        }
+        formulas_of_title(&mut document.meta, &mut replace);
         if has_changed {
             Cow::Owned(document)
         } else {
             Cow::Borrowed(self)
         }
+    }
+}
+
+impl Metadata {
+    /// Puts the numbers in the place of the names of the values, in the title and the abstract.
+    pub fn put_values(&mut self, values: &Values) {
+        let form = For::Files { comma: has_decimal_comma(&self.language) };
+        formulas_of_title(self, &mut |source| *source = values.in_formula(source, form).into_owned());
+    }
+}
+
+/// Calls `change` for the source of each formula of the title and of the abstract.
+fn formulas_of_title(meta: &mut Metadata, change: &mut dyn FnMut(&mut String)) {
+    for text in [&mut meta.title, &mut meta.summary] {
+        formulas_in(text, change);
     }
 }
 

@@ -11,7 +11,7 @@ import { TABLE_MENU } from "./commands";
 
 /** The menus of a Typst project: it is edited as source, so most commands are not for it. */
 export const PROJECT_MENUS: Menu[] = [
-  { title: "menu.file", items: ["newDocument", "open", "openFolder", "closeFile", "importFile", "save", "saveAs", "saveAsFolder", "|", "exportPdf", "|", "settings", "quit"] },
+  { title: "menu.file", items: ["newDocument", "newExam", "open", "openFolder", "closeFile", "importFile", "save", "saveAs", "saveAsFolder", "|", "exportPdf", "|", "settings", "quit"] },
   { title: "menu.view", items: ["toggleProblems", "|", "zoomIn", "zoomOut", "zoomReset"] },
   { title: "menu.help", items: DIAGNOSIS_ITEMS },
 ];
@@ -33,14 +33,14 @@ export function chapterMenus(macros: Macros): Menu[] {
 /** The menu bar of a document; the menu of macros lists those of the document too. */
 export function documentMenus(macros: Macros): Menu[] {
   return [
-    { title: "menu.file", items: ["newDocument", "open", "openFolder", "closeFile", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings", "quit"] },
+    { title: "menu.file", items: ["newDocument", "newExam", "open", "openFolder", "closeFile", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings", "quit"] },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "updateNumbers", "numbersOnDemand", "|", "chaptersInFiles", "openChapter", "|", "palette"] },
     {
       title: "menu.insert",
       items: [
         "insertFormula", "insertEquation", "insertCitation", "addBibEntries", "openBibliography", "openNotations", "insertNote", "|",
         "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
-        "insertPageBreak", "insertAppendix", "insertAnswer", "|",
+        "insertPageBreak", "insertAppendix", "insertAnswer", "insertQuestions", "|",
         "insertContents", "insertFigureList", "insertTableList", "insertIndex", "insertIndexEntry",
         "insertSymbolList", "insertAcronymList", "insertCreditList", "|", "newBibEntry", "newNotation",
       ],

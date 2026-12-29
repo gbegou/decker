@@ -30,8 +30,8 @@ mod tokens;
 mod translated;
 mod words;
 
-pub(crate) use resaved::each_formula;
 pub use resaved::resaved;
+pub(crate) use resaved::{each_formula, each_inline};
 pub use translated::translated;
 
 use std::collections::BTreeSet;

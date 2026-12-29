@@ -1,6 +1,32 @@
 # Exercises and exams
 
-You can write a question and its solution in one document, and give your students a copy without the solutions.
+Write your questions and their solutions in one document. decker prints the paper, the answer booklet and the key from it, and
+a second variant with other numbers if you want one.
+
+## Start an exam
+
+Choose **File, New exam…** and say where to keep it. You get a first question to replace, with its answer space, its solution and
+its numbers. When you export, the **Edition** list has four copies: *Questions*, *Answers* (the booklet to write in), *Single booklet* and *Key*.
+
+You don't have to start there. Everything below works in any document.
+
+## Pick questions from a bank
+
+A bank is a document like any other, with questions you want to use again. Write each one as an item of a numbered list, or as an
+exercise (**Exercise** in the toolbar's list). Put its answer space and its solution in it, and its numbers in the bank's
+[named values](values.md).
+
+In your exam, click where the questions should go, choose **Insert, Questions from bank…**, and pick the bank. Check the questions
+you want, and click **Insert**. If your banks are in one folder, the list at the top takes you from one to another.
+
+Each question comes with its solution, answer space, pictures, values, notations and references. The bank doesn't change, and
+nothing links the two afterwards, so you can edit the question in your exam.
+
+If your exam already has a value with the same name but another number, decker gives the new one another name, such as `Db` for `D`,
+and tells you. The question's formulas follow.
+
+To find questions faster, put them under headings and give them [tags](editions.md#say-who-gets-a-block), such as `easy`. The
+search box looks at both. Tags on a question in the bank stay in the bank, since in your exam they'd hide it.
 
 ## Write a solution
 
@@ -115,15 +141,28 @@ your own, such as marking advice with the tag `marking`, and say who gets what:
 
 For a textbook that always has its solutions, add one edition that shows `solution`.
 
-## Give each group other numbers
+## Make variant B
 
-Write the numbers in your questions as [named values](values.md), and keep one file of values for each variant. The
-questions stay the same, and each paper prints its own numbers:
+Your neighbor's paper can have the same questions with other numbers. This works for every number that's a
+[named value](values.md).
 
-```text
-decker typeset exam -o paper-B.pdf --values values-B.toml
-decker typeset exam -o key-B.pdf --values values-B.toml --edition all
+Open **View, Notations**, and click **New variant** next to **Values**. The list now shows variant B. Click **Edit** next to a
+value, and give it the number for B. Whatever you don't change is the same as in variant A.
+
+Your answers follow if decker [computes them](values.md#let-decker-compute-a-value). In variant B, the flow rate below comes from B's
+diameter:
+
+```toml
+[values.Q]
+compute = "pi * D^2 / 4 * U"
+unit = "m^3/s"
+digits = 2
 ```
+
+When you export, the **Edition** list has a copy of each edition for B, such as *Key B*. The letter prints wherever you write
+`$val.variant$`. An exam made with **New exam…** has it in the title, so it's on the paper, the booklet and the key.
+
+To draw the questions and the numbers at random, use [Python](../python.md#make-an-exam-from-a-bank).
 
 ## Numbers are the same in both copies
 

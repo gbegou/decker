@@ -227,7 +227,7 @@ fn create(desk: &Desk, caller: &Caller, asked: Creating) -> Answer {
     } else if ending == "dks" {
         Call::CreatePresentation { path: file, title, theme: "Theme".to_string(), locale: String::new() }
     } else {
-        Call::Create { path: file, title, locale: asked.language }
+        Call::Create { path: file, title, locale: asked.language, exam: false }
     })?;
     desk.find(caller, &asked.document)?;
     Ok(Outcome::text(format!("{} is made and open. `outline` shows what it starts with.", shown(caller, &path))))

@@ -60,6 +60,8 @@
   import type { CommandId } from "$ui/commands/registry";
   import type { DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
+  import BankPicker from "$ui/parts/BankPicker.svelte";
+  import { BankPicking } from "$ui/document/bank.svelte";
   import Boxes from "./Boxes.svelte";
   import { commandsOf, OF_THE_FILE, type Window } from "./commands";
   import { continueWhereLeft, gotoBlock, gotoChange, gotoMisspelt } from "./goto";
@@ -85,8 +87,8 @@
     documents: DocumentWindows;
     /** Asks which document and opens it instead of this one. */
     onopen: () => void;
-    /** Asks where and makes a new document, opened instead of this one. */
-    oncreate: () => void;
+    /** Asks where and makes a new document, or an exam, opened instead of this one. */
+    oncreate: (exam: boolean) => void;
     /** Opens the document in a folder instead of this one. */
     onopenat: (path: string) => void;
     /** Closes the file and shows the start screen. */
@@ -214,7 +216,9 @@
     openMain: () => void openMain(),
     openChapter: (file) => void openChapter(file),
     open: () => onopen(),
-    create: () => oncreate(),
+    create: () => oncreate(false),
+    createExam: () => oncreate(true),
+    insertQuestions: () => void bank.open(),
     importFile: () => onimport(),
     settings: () => onsettings(),
     pdf: false,
@@ -403,6 +407,9 @@
     return source;
   }
 
+  /** The questions being picked from another document. */
+  // svelte-ignore state_referenced_locally
+  const bank = new BankPicking(backend, document);
   /** The drawing of the document that is edited on the canvas, in place of the pages. */
   // svelte-ignore state_referenced_locally
   const drawings = new Drawings(backend, document, work, () => pages?.focus());
@@ -668,6 +675,7 @@
     )} zoom={view.zoom ?? view.fits} />
 
   <Boxes {document} {commands} bind:view {work} menus={document.chapter ? chapterMenus(macros) : documentMenus(macros)} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
+  <BankPicker picking={bank} onclose={() => pages?.focus()} />
 </div>
 
 <style>

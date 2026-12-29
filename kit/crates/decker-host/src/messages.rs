@@ -13,7 +13,7 @@ mod call;
 mod reply;
 
 pub use call::Call;
-pub use reply::Reply;
+pub use reply::{Bank, Reply};
 
 use decker_doc::BlockId;
 use decker_session::{Event, Shown, SlideShown};

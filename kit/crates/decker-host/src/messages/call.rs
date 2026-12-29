@@ -68,6 +68,9 @@ pub enum Call {
         /// document its language and its paper; empty or missing when it is not known.
         #[serde(default)]
         locale: String,
+        /// Whether it is an exam: a question to start from, its values, and the copies a teacher prints.
+        #[serde(default)]
+        exam: bool,
     },
     /// The layouts a document can start from (an article, a journal's page). Answered
     /// by [`Reply::Bases`].
@@ -740,6 +743,25 @@ pub enum Call {
         /// The picture, as the presentation names it.
         source: String,
     },
+    /// The questions of another document, a `.dkw` file or a folder, to pick some for an exam. It is only read.
+    /// Answered by [`Reply::Questions`].
+    Questions {
+        /// The other document.
+        path: String,
+    },
+    /// Copy questions of another document into this one, with their solutions, pictures and values: one step of undo.
+    /// Answered by [`Reply::QuestionsBrought`].
+    BringQuestions {
+        /// The session of the document.
+        session: SessionId,
+        /// The other document.
+        path: String,
+        /// The questions to copy, by rank from 0 in the other document, in the order they are to have.
+        questions: Vec<usize>,
+        /// The block they come after; `None` for the question the selection is in, or the end.
+        #[serde(default)]
+        after: Option<BlockId>,
+    },
     /// Give a presentation the layouts and themes of another. Answered by
     /// [`Reply::SlidesBrought`].
     LayoutsApply {
@@ -874,11 +896,17 @@ pub enum Call {
     Values {
         /// The session of the document.
         session: SessionId,
+        /// The file of values, `values-B.toml`; `None` for `values.toml`.
+        #[serde(default)]
+        file: Option<String>,
     },
     /// Changes the named values: one step of undo. Answered by [`Reply::Done`]; the pages follow as pushes.
     ChangeValues {
         /// The session of the document.
         session: SessionId,
+        /// The file of values, `values-B.toml`; `None` for `values.toml`.
+        #[serde(default)]
+        file: Option<String>,
         /// The change.
         change: Box<ValueChange>,
     },

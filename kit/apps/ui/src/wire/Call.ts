@@ -76,7 +76,11 @@ title: string,
  * The locale of the person's system (`fr-CA`, `en_US.UTF-8`), which gives the new
  * document its language and its paper; empty or missing when it is not known.
  */
-locale: string, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
+locale: string, 
+/**
+ * Whether it is an exam: a question to start from, its values, and the copies a teacher prints.
+ */
+exam: boolean, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
 /**
  * The session of the document or presentation.
  */
@@ -712,7 +716,27 @@ session: SessionId,
 /**
  * The picture, as the presentation names it.
  */
-source: string, } } | { "type": "LayoutsApply", "value": { 
+source: string, } } | { "type": "Questions", "value": { 
+/**
+ * The other document.
+ */
+path: string, } } | { "type": "BringQuestions", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The other document.
+ */
+path: string, 
+/**
+ * The questions to copy, by rank from 0 in the other document, in the order they are to have.
+ */
+questions: Array<number>, 
+/**
+ * The block they come after; `None` for the question the selection is in, or the end.
+ */
+after: BlockId | null, } } | { "type": "LayoutsApply", "value": { 
 /**
  * The session of the presentation.
  */
@@ -849,11 +873,19 @@ change: LibraryChange, } } | { "type": "Values", "value": {
 /**
  * The session of the document.
  */
-session: SessionId, } } | { "type": "ChangeValues", "value": { 
+session: SessionId, 
+/**
+ * The file of values, `values-B.toml`; `None` for `values.toml`.
+ */
+file: string | null, } } | { "type": "ChangeValues", "value": { 
 /**
  * The session of the document.
  */
 session: SessionId, 
+/**
+ * The file of values, `values-B.toml`; `None` for `values.toml`.
+ */
+file: string | null, 
 /**
  * The change.
  */

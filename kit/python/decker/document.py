@@ -17,7 +17,7 @@ import getpass
 import os
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from ._pdf import choices, title_block
 from ._step import Step
@@ -386,39 +386,61 @@ class Document(Shared):
         self._look()
         return [dict(row["entry"]) for row in self._call("Notations")["value"]["rows"]]
 
-    def values(self) -> dict[str, dict[str, Any]]:
-        """The named values in ``values.toml``, by name: each is a dict with ``value``, ``unit``, ``digits`` and
-        ``description``. Use :meth:`set_value` to change them."""
+    def values(self, file: str | None = None) -> dict[str, dict[str, Any]]:
+        """The named values, by name: each is a dict with ``value``, ``unit``, ``digits`` and ``description``, and
+        ``compute`` if it's computed from others. ``file`` is the values file of a variant, such as
+        ``"values-B.toml"``. Use :meth:`set_value` to change them."""
         self._look()
-        rows = [dict(row["value"]) for row in self._call("Values")["value"]]
+        rows = [dict(row["value"]) for row in self._call("Values", file=file)["value"]["rows"]]
         return {row.pop("name"): row for row in rows}
 
     def set_value(
-        self, name: str, value: float | str, *, unit: str | None = None, digits: int | None = None, description: str | None = None
+        self,
+        name: str,
+        value: float | str | None = None,
+        *,
+        compute: str | None = None,
+        unit: str | None = None,
+        digits: int | None = None,
+        description: str | None = None,
+        file: str | None = None,
     ) -> None:
         """Gives a named value a number (or a word), and adds it if it's new. A formula prints it as ``val.D1``, or
         ``num.D1`` without the unit. ``digits`` is the number of significant figures. Anything you leave out stays
-        as it was::
+        as it was. To compute it from other values instead, give ``compute``. For a variant, give its ``file``::
 
             document.set_value("D1", 0.25, unit="m", digits=3)
-            document.set_value("area", math.pi * 0.25**2 / 4, unit="m^2", digits=3)
+            document.set_value("area", compute="pi * D1^2 / 4", unit="m^2", digits=3)
+            document.set_value("D1", 0.30, file="values-B.toml")
         """
+        if (value is None) == (compute is None):
+            raise ValueError("Give a value, or compute.")
         if isinstance(value, bool) or not isinstance(value, (int, float, str)):
             # A number of NumPy gives its own; anything else is refused by Python.
-            value = float(value)
-        before = self.values().get(name)
+            value = float(value or 0)
+        before = self.values(file).get(name)
         kept = before or {"unit": "", "digits": None, "description": ""}
         given = {"unit": unit, "digits": digits, "description": description}
-        after = {**kept, **{field: one for field, one in given.items() if one is not None}, "name": name, "value": value}
+        after = {**kept, **{field: one for field, one in given.items() if one is not None}, "name": name, "value": value, "compute": compute or ""}
         change = {"old": name if before else None, "value": after}
-        self._call("ChangeValues", change={"type": "Put", "value": change})
+        self._call("ChangeValues", file=file, change={"type": "Put", "value": change})
         self._invalidate()
 
-    def remove_value(self, name: str) -> None:
-        """Takes a named value out of ``values.toml``."""
+    def remove_value(self, name: str, file: str | None = None) -> None:
+        """Deletes a named value. With the ``file`` of a variant, that variant prints the main value again."""
         self._look()
-        self._call("ChangeValues", change={"type": "Remove", "value": {"name": name}})
+        self._call("ChangeValues", file=file, change={"type": "Remove", "value": {"name": name}})
         self._invalidate()
+
+    def add_variant(self) -> str:
+        """Makes a variant and returns its values file, such as ``"values-B.toml"``. Each of the document's editions
+        gets one that prints this file: the edition ``key`` gets ``key-b``."""
+        self._look()
+        before = self._call("Values", file=None)["value"]["files"]
+        self._call("ChangeValues", file=None, change={"type": "NewVariant"})
+        self._invalidate()
+        made = [name for name in self._call("Values", file=None)["value"]["files"] if name not in before]
+        return str(next(name for name in made if name != "values.toml"))
 
     def diagnostics(self) -> list[Diagnostic]:
         """The problems decker finds in the document, the most serious first. Waits until the pages are
@@ -466,6 +488,20 @@ class Document(Shared):
         reply = self._call("InsertMarkdown", after=_id_of(after), markdown=markdown)
         self._invalidate()
         return [self._handle(block_id) for block_id in reply["value"]]
+
+    def insert_questions(
+        self, bank: str | os.PathLike[str], questions: Iterable[dict[str, Any] | int], after: Block | int | None = None
+    ) -> list[Block]:
+        """Copies questions from another document, with their solutions, answer spaces, pictures and named values.
+        ``questions`` are some of those :func:`decker.questions` gives, in the order you want them. They go after a
+        block, or at the end. Returns the first block of each."""
+        self._flush()
+        ranks = [one if isinstance(one, int) else int(one["rank"]) for one in questions]
+        order, _ = self._model()
+        place = _id_of(after) if after is not None else (order[-1] if order else None)
+        reply = self._call("BringQuestions", path=str(Path(bank).resolve()), questions=ranks, after=place)
+        self._invalidate()
+        return [self._handle(block_id) for block_id in reply["value"]["blocks"]]
 
     def append_paragraph(self, words: str) -> Block:
         """Adds a paragraph of plain text at the end. This doesn't read Markdown: ``*`` stays ``*``."""

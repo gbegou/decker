@@ -17,13 +17,13 @@ use crate::talk::PdfTalk;
 use crate::versions::VersionList;
 use crate::word::MergedWord;
 use decker_doc::edit::Span;
-use decker_doc::{Block, BlockId, Diagnostic, Edition, Metadata, PictureInfo, Review, WrittenMetadata};
+use decker_doc::{Block, BlockId, Diagnostic, Edition, Metadata, PictureInfo, Question, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
-    BibEntries, BibEntriesChanged, Carried, Citable, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
-    LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations,
-    NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared,
-    SlidesOverview, SourceView, Squiggle, Suggestion, ValueRow,
+    BibEntries, BibEntriesChanged, BroughtQuestions, Carried, Citable, EntrySummary, FoundAgain, FoundChange,
+    FoundMisspelt, LabelHints, LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview,
+    NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage,
+    SlideSquiggle, SlidesCompared, SlidesOverview, SourceView, Squiggle, Suggestion, ValuesView,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
@@ -33,6 +33,17 @@ use ts_rs::TS;
 // For the links of the documentation only.
 #[cfg(doc)]
 use super::Call;
+
+/// A document as a bank of questions.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct Bank {
+    /// Its title; empty when it has none.
+    pub title: String,
+    /// Its questions, in order.
+    pub questions: Vec<Question>,
+    /// The documents in the same folder, this one included: a bank can be several.
+    pub beside: Vec<String>,
+}
 
 /// The answer to a [`Call`].
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
@@ -197,6 +208,10 @@ pub enum Reply {
     PictureSize(Option<decker_slides::Size>),
     /// Slides or layouts were brought: what the person should know of it.
     SlidesBrought(Carried),
+    /// The questions of another document, to pick some.
+    Questions(Bank),
+    /// Questions were copied: what the person should know of it. Boxed because it is large.
+    QuestionsBrought(Box<BroughtQuestions>),
     /// A window is attached to a session: what it holds.
     Followed(Followed),
     /// The entries of the bibliography. Boxed because it is large.
@@ -216,7 +231,7 @@ pub enum Reply {
     /// What a change of the notations did.
     NotationsChanged(Box<NotationsChanged>),
     /// The answer to [`Call::Values`].
-    Values(Vec<ValueRow>),
+    Values(ValuesView),
     /// Symbols drawn, each as an SVG picture; `None` for one that cannot be.
     Drawn(Vec<Option<String>>),
     /// The definitions of a preamble, each with what accepting it would do.

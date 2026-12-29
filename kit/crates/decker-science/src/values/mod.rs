@@ -12,11 +12,16 @@
 //! number is written as the language of the document has it (0,250 in French), and the unit as those of the
 //! notations are ([`units_formula`]). A value can also be a word, `value = "water"`.
 //!
-//! The same document with another file of values is another paper: an exam and its variants.
+//! A value can be worked out from others: `compute = "pi * D1^2 / 4 * U1"` (`compute.rs`).
+//!
+//! The same document with another file of values is another paper: an exam and its variants. Such a file has only the
+//! numbers that are its own; the units, the words and what is computed are those of `values.toml`
+//! ([`Values::variant`]).
 //!
 //! No file has the names, only the numbers: they take the place of the names as a file is written
 //! ([`Values::in_formula`]), so what a paper does not print, such as an answer, is in none of its files.
 
+mod compute;
 mod number;
 mod source;
 mod uses;
@@ -28,7 +33,8 @@ use toml::Table;
 use ts_rs::TS;
 
 use crate::notations::units_formula;
-pub use source::{merge, with_value};
+pub use compute::renamed_in_compute;
+pub use source::{merge, renamed, with_value};
 pub use uses::{rename_value_in_formula, uses, ValueUse};
 
 /// The file of the values, beside the document.
@@ -60,6 +66,10 @@ pub struct Value {
     /// What it is, for whoever writes. It is never printed.
     #[serde(default)]
     pub description: String,
+    /// How it is computed from others, `pi * D1^2 / 4`; empty when it is given. `value` is then the result.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[ts(as = "Option<String>", optional)]
+    pub compute: String,
 }
 
 /// What is wrong in a file of values.
@@ -110,6 +120,11 @@ pub fn valid_name(name: &str) -> bool {
 }
 
 impl Value {
+    /// Whether it is worked out from others.
+    pub fn is_computed(&self) -> bool {
+        !self.compute.is_empty()
+    }
+
     /// What a formula has in the place of `val.D1` or, without its unit, of `num.D1`.
     ///
     /// ```
@@ -124,7 +139,11 @@ impl Value {
     /// ```
     pub fn formula(&self, form: For, with_unit: bool) -> String {
         let number = match &self.value {
-            Amount::Number(number) => number::formula(*number, self.digits, form),
+            Amount::Number(number) => {
+                /// How many figures a result has when nobody says: nobody typed it, so it could have sixteen.
+                const OF_A_RESULT: u8 = 3;
+                number::formula(*number, self.digits.or(self.is_computed().then_some(OF_A_RESULT)), form)
+            }
             Amount::Word(word) => quoted(word),
         };
         let unit = self.unit.trim();
@@ -165,6 +184,59 @@ impl Values {
     ///
     /// A sentence, when the text is not TOML.
     pub fn parse(text: &str) -> Result<(Values, Vec<Wrong>), String> {
+        let (mut values, mut wrong) = Values::given(text)?;
+        values.compute(&mut wrong);
+        Ok((values, wrong))
+    }
+
+    /// Reads the text of a file that has other numbers for the same names. What it does not say of a value (its unit,
+    /// its figures, what it is) is as in these values, and what these compute is computed again.
+    ///
+    /// ```
+    /// use decker_science::values::{Amount, Values};
+    ///
+    /// let main = "[values.D]\nvalue = 2\nunit = \"m\"\n[values.area]\ncompute = \"D^2\"\nunit = \"m^2\"\n";
+    /// let (main, _) = Values::parse(main)?;
+    /// let (other, wrong) = main.variant("[values]\nD = 3\n")?;
+    /// assert_eq!((other.list[0].unit.as_str(), wrong.len()), ("m", 0));
+    /// assert_eq!(other.get("area").map(|area| area.value.clone()), Some(Amount::Number(9.0)));
+    /// # Ok::<(), String>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Values::parse`].
+    pub fn variant(&self, text: &str) -> Result<(Values, Vec<Wrong>), String> {
+        let (given, mut wrong) = Values::given(text)?;
+        let mut values = Values { list: self.list.clone(), others: given.others };
+        for value in values.list.iter_mut().filter(|value| value.is_computed()) {
+            value.value = Amount::Number(f64::NAN);
+        }
+        for own in given.list {
+            let Some(value) = values.list.iter_mut().find(|value| value.name == own.name) else {
+                // Without a first file, this one is all there is.
+                if self.list.is_empty() {
+                    values.list.push(own);
+                } else {
+                    let message = format!("{VALUES_FILE} has no such value");
+                    wrong.push(Wrong { name: own.name, message, is_unknown_field: false });
+                }
+                continue;
+            };
+            (value.value, value.compute) = (own.value, own.compute);
+            value.digits = own.digits.or(value.digits);
+            for (word, own) in [(&mut value.unit, own.unit), (&mut value.description, own.description)] {
+                if !own.is_empty() {
+                    *word = own;
+                }
+            }
+        }
+        values.compute(&mut wrong);
+        Ok((values, wrong))
+    }
+
+    /// Reads the text of a file; what is computed is still to be (a number that is none).
+    fn given(text: &str) -> Result<(Values, Vec<Wrong>), String> {
         let mut others: Table = toml::from_str(text).map_err(|error: toml::de::Error| error.message().to_string())?;
         let mut wrong = Vec::new();
         let mut list = Vec::new();
@@ -253,6 +325,7 @@ fn read(name: &str, entry: toml::Value, wrong: &mut Vec<Wrong>) -> Result<Value,
         unit: String::new(),
         digits: None,
         description: String::new(),
+        compute: String::new(),
     };
     let mut table = match entry {
         toml::Value::Table(table) => table,
@@ -262,7 +335,16 @@ fn read(name: &str, entry: toml::Value, wrong: &mut Vec<Wrong>) -> Result<Value,
             return Ok(value);
         }
     };
-    value.value = amount_of(table.remove("value").ok_or("it has no value")?)?;
+    value.value = match (table.remove("value"), table.remove("compute")) {
+        (Some(amount), None) => amount_of(amount)?,
+        (None, Some(toml::Value::String(compute))) if !compute.trim().is_empty() => {
+            value.compute = compute;
+            Amount::Number(f64::NAN)
+        }
+        (None, Some(_)) => return Err("`compute` is a computation between quotes, such as \"2 * D1\"".into()),
+        (Some(_), Some(_)) => return Err("it has a `value` and a `compute`: keep one".into()),
+        (None, None) => return Err("it has no value".into()),
+    };
     let mut words = |field: &str| match table.remove(field) {
         None => Ok(String::new()),
         Some(toml::Value::String(words)) => Ok(words),

@@ -54,7 +54,9 @@ impl OpenDocument {
         let (is_other, values) = (has_choice || file.document.leaves_out(), file.values);
         let same_values = *values == *self.companions.values;
         let same_pages = !is_other && same_values && meta.hide_authors == self.document.meta.hide_authors;
-        let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
+        let mut named = meta.clone();
+        named.put_values(&values);
+        let metadata = named.written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
         let symbols = SymbolLinks::of(shown, &self.companions.options_for(&self.document));
         let write = |compiled: &Compiled, geometry: Option<&Geometry>, symbols: Option<&SymbolLinks>| {

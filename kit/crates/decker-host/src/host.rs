@@ -17,7 +17,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, OnlyWindow, Scratch, Working};
-use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
+use decker_session::{create_exam, ChapterAt, Event, Folder, ProjectSession, Request, Session};
 use decker_typeset::Engine;
 
 use crate::exchange::{fonts_of, import};
@@ -205,6 +205,10 @@ impl Host {
             Ok(reply) => return reply,
             Err(call) => call,
         };
+        let call = match self.bank_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         let call = match self.file_call(call) {
             Ok(reply) => return reply,
             Err(call) => call,
@@ -269,8 +273,9 @@ impl Host {
             Call::Close { session } => self.close(session),
             Call::Input { session, input } => self.send(session, Request::Input(input)),
             Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
-            Call::Create { path, title, locale } => {
-                match Folder::create_with(Path::new(&path), &title, &decker_layout::starting_for(&locale)) {
+            Call::Create { path, title, locale, exam } => {
+                let create = if exam { create_exam } else { Folder::create_with };
+                match create(Path::new(&path), &title, &decker_layout::starting_for(&locale)) {
                     Ok(_) => Reply::Done,
                     Err(error) => Reply::Failed(error.to_string()),
                 }

@@ -116,8 +116,8 @@ def test_a_script_computes_the_values_that_the_formulas_print(tmp_path: Path, pr
         with pytest.raises(decker.Refused):
             doc.set_value("no good", 1)
         doc.save()
-        (tmp_path / "exam" / "values-B.toml").write_text("[values.D1]\nvalue = 0.4\n")
-        with pytest.raises(decker.Refused, match="has no value for Q"):
+        (tmp_path / "exam" / "values-B.toml").write_text("[values.D2]\nvalue = 0.4\n")
+        with pytest.raises(decker.Refused, match="has no such value"):
             doc.export_pdf(tmp_path / "b.pdf", values="values-B.toml")
         doc.export(tmp_path / "tex", "latex")
     source = (tmp_path / "tex" / "main.tex").read_text()

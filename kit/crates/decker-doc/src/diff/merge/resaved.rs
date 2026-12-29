@@ -82,7 +82,7 @@ fn is_file_name(alt: &str) -> bool {
 }
 
 /// Calls `change` for each element of the texts of a document, those inside notes too.
-fn each_inline(document: &mut Document, change: &mut dyn FnMut(&mut Inline)) {
+pub(crate) fn each_inline(document: &mut Document, change: &mut dyn FnMut(&mut Inline)) {
     document.kinds_mut().for_each(|kind| each_text(kind, |_, text| within(text, change)));
 }
 
