@@ -7,7 +7,7 @@
   import { keptFields } from "../../document/kept.svelte";
   import { decimalOf, GREY, type Group, isOffered, type Rgb, roundedTo, valueAt, withValue } from "../../document/fields";
   import { differs } from "../../document/folds";
-  import { fonts, isMissing } from "../../document/fonts.svelte";
+  import { fonts, isMissing, notCopied } from "../../document/fonts.svelte";
   import { PALETTE_SIZE, providedColors, WHITE } from "../../slides/colors";
   import type { Dash } from "../../wire/Dash";
   import type { Paint } from "../../wire/Paint";
@@ -29,8 +29,12 @@
      * the usual values, if it is known: a folded group that says something else has a mark.
      */
     folds?: { open: readonly string[]; usual: object | null; onfold: (title: string, open: boolean) => void };
+    /** Copies a font for formulas of the computer into the document, then does `chosen`; not done when it cannot be copied. */
+    ontake?: (family: string, chosen: () => void) => void;
   }
-  let { of, groups, onchange, fallback = null, folds }: Props = $props();
+  let { of, groups, onchange, fallback = null, folds, ontake }: Props = $props();
+  /** The font of the computer chosen last, once copied: said under its field while it is the one. */
+  let copied: string | null = $state(null);
   const kept = keptFields();
 
   /** What is used where the field at a path is empty, if it is known. */
@@ -66,6 +70,8 @@
   </datalist>
   <datalist id="{unique}-math">
     {#each fonts.math as name}<option value={name}></option>{/each}
+    {#each fonts.mathFolder as name}<option value={name} label={say("fields.fontInFolder")}></option>{/each}
+    {#each ontake ? notCopied() : [] as name}<option value={name} label={say("fields.fontOnComputer")}></option>{/each}
   </datalist>
 {/if}
 <!-- A group whose fields all do nothing now does not show. -->
@@ -243,11 +249,21 @@
             spellcheck="false"
             {@attach kept(() => String(valueAt(of, field.path) ?? ""), (text) => {
               const typed = text.trim();
+              const taken = field.kind === "font" && field.math && ontake && notCopied().find((name) => name.toLowerCase() === typed.toLowerCase());
+              if (taken) {
+                ontake?.(taken, () => {
+                  copied = taken;
+                  onchange(withValue(of, field.path, taken));
+                });
+                return false;
+              }
               onchange(withValue(of, field.path, typed === "" && field.nullable ? null : typed));
               return typed;
             })}
           />
-          {#if field.kind === "font" && isMissing(value)}<span class="missing" data-missing-font>{say("fields.fontMissing")}</span>{/if}
+          {#if field.kind === "font" && field.math && copied !== null && value === copied}
+            <span class="missing" data-copied-font>{say("fields.fontCopied")}</span>
+          {:else if field.kind === "font" && isMissing(value)}<span class="missing" data-missing-font>{say("fields.fontMissing")}</span>{/if}
         </label>
       {/if}
     {/each}

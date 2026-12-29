@@ -47,6 +47,29 @@ fn the_working_folder_is_named_in_the_reply_and_holds_the_files_of_the_document(
 }
 
 #[test]
+fn a_font_put_in_the_folder_travels_with_the_file_and_one_the_computer_does_not_have_is_refused() {
+    let place = Place::new();
+    let (host, _received) = place.host();
+    let file = place.path("marées.dkw");
+    create(&host, &file);
+    let fonts =
+        |opened: &serde_json::Value| PathBuf::from(opened["value"]["folder"].as_str().expect("a folder")).join("fonts");
+    let opened = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
+    let session = serde_json::from_value(opened["value"]["session"].clone()).expect("a session");
+    let asked = json!({"type": "AddComputerFont", "value": {"session": session, "family": "No Such Math"}});
+    let refused = call(&host, asked);
+    assert_eq!(refused["value"], "The font \"No Such Math\" is not on this computer.");
+    assert!(!fonts(&opened).exists());
+
+    std::fs::create_dir(fonts(&opened)).expect("made");
+    std::fs::write(fonts(&opened).join("Tide.otf"), "a font").expect("written");
+    write(&host, session, "+++\n[layout.text]\nmath_font = \"Tide\"\n+++\n\n$x$\n");
+    close(&host, session);
+    let again = call(&host, json!({"type": "Open", "value": {"path": file, "author": ""}}));
+    assert_eq!(std::fs::read(fonts(&again).join("Tide.otf")).expect("kept"), b"a font");
+}
+
+#[test]
 fn the_versions_travel_with_the_file() {
     let place = Place::new();
     let (host, _received) = place.host();

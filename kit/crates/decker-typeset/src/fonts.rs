@@ -94,16 +94,27 @@ pub fn families_for_text(engine: &Engine, files: &Files) -> Vec<String> {
     families(engine, files, |font| !is_for_formulas(&font.family))
 }
 
-/// The families a person can choose for formulas, from the same places: those made for them, which say so in their
+/// The families for formulas a document can use as it is, each list in alphabetical order.
+#[derive(Debug, PartialEq, Eq)]
+pub struct MathFonts {
+    /// Those decker comes with.
+    pub own: Vec<String>,
+    /// Those of the `fonts/` folder of the document that decker does not have.
+    pub folder: Vec<String>,
+}
+
+/// The families a person can choose for formulas: those made for them, which say so in their
 /// file. Typst sets no formula in another. A font for text that can do both, New Computer Modern, is left out for the one
 /// that goes with it, New Computer Modern Math.
-pub fn families_for_formulas(engine: &Engine, files: &Files) -> Vec<String> {
+pub fn families_for_formulas(engine: &Engine, files: &Files) -> MathFonts {
     let made = |font: &FontInfo| font.flags.contains(FontFlags::MATH) || is_for_formulas(&font.family);
-    let mut found = families(engine, files, made);
-    let beside: Vec<String> = found.iter().map(|family| format!("{family} Math")).collect();
-    let paired: Vec<String> = beside.into_iter().filter(|family| found.contains(family)).collect();
-    found.retain(|family| !paired.contains(&format!("{family} Math")));
-    found
+    let mut all = families(engine, files, made);
+    let beside: Vec<String> = all.iter().map(|family| format!("{family} Math")).collect();
+    let paired: Vec<String> = beside.into_iter().filter(|family| all.contains(family)).collect();
+    all.retain(|family| !paired.contains(&format!("{family} Math")));
+    let (own, folder) =
+        all.into_iter().partition(|family| engine.fonts.iter().any(|font| font.info().family == *family));
+    MathFonts { own, folder }
 }
 
 /// The families of the fonts that are kept, in alphabetical order, each once.
@@ -298,7 +309,9 @@ mod tests {
     #[test]
     fn the_fonts_offered_for_formulas_are_made_for_them_those_of_the_folder_included() {
         let engine = Engine::new();
-        assert_eq!(families_for_formulas(&engine, &Files::none()), ["Fira Math", "New Computer Modern Math"]);
+        let own = families_for_formulas(&engine, &Files::none());
+        assert_eq!(own.own, ["Fira Math", "New Computer Modern Math"]);
+        assert!(own.folder.is_empty());
         // One put in the `fonts` folder, under a name decker does not have.
         let place = tempfile::tempdir().expect("a folder");
         std::fs::create_dir(place.path().join(crate::FONTS_FOLDER)).expect("made");
@@ -315,7 +328,7 @@ mod tests {
         }
         std::fs::write(place.path().join(crate::FONTS_FOLDER).join("math.otf"), data).expect("written");
         let files = Files::folder(place.path());
-        assert!(families_for_formulas(&engine, &files).contains(&"Tide Math".to_string()));
+        assert_eq!(families_for_formulas(&engine, &files), MathFonts { folder: vec!["Tide Math".into()], ..own });
         assert!(!families_for_text(&engine, &files).contains(&"Tide Math".to_string()));
     }
 

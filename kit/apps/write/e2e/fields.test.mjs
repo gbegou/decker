@@ -315,7 +315,8 @@ test("the fonts there are for formulas are offered, and one that is not there is
   await panel.locator("[data-missing-font]").waitFor();
   assert.equal(await math.inputValue(), "Garamond-Math");
   assert.match(await panel.locator("[data-missing-font]").innerText(), /Font not found/);
-  const offered = await math.evaluate((field) => [...field.list.options].map((one) => one.value));
+  // Those of the computer come after, with where they are.
+  const offered = await math.evaluate((field) => [...field.list.options].filter((one) => one.label !== "On this computer").map((one) => one.value));
   assert.deepEqual(offered, ["Fira Math", "New Computer Modern Math"]);
   await math.fill("Fira Math");
   await math.press("Tab");

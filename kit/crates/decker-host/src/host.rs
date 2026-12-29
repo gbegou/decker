@@ -18,9 +18,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, OnlyWindow, Scratch, Working};
 use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
-use decker_typeset::{families_for_formulas, families_for_text, Engine, Files};
+use decker_typeset::Engine;
 
-use crate::exchange::import;
+use crate::exchange::{fonts_of, import};
 use crate::macros::Macros;
 use crate::messages::{Call, OpenedKind, Push, Reply, SessionId};
 use crate::saving::repacked_by;
@@ -276,16 +276,10 @@ impl Host {
                 }
             }
             Call::Bases => Reply::Bases(decker_layout::offered().cloned().collect()),
-            Call::Fonts { session } => match self.folder_of(session) {
-                Ok(folder) => {
-                    let (engine, files) = (&self.engine, Files::folder(&folder));
-                    Reply::Fonts {
-                        text: families_for_text(engine, &files),
-                        math: families_for_formulas(engine, &files),
-                    }
-                }
-                Err(refused) => refused,
-            },
+            Call::Fonts { session } => self.folder_of(session).map_or_else(|no| no, |at| fonts_of(&self.engine, &at)),
+            Call::ComputerFonts => Reply::ComputerFonts(
+                decker_typeset::computer_math_fonts().iter().map(|font| font.family.clone()).collect(),
+            ),
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),

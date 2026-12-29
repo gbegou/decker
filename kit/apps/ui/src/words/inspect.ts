@@ -7,6 +7,10 @@ export const inspect = {
   // Fields of the panels drawn from a description (parts/inspect/Fields.svelte).
   "fields.gradient": label("Gradient"),
   "fields.colorOf": label("Color {rank}"),
+  "fields.fontCopied": hint("Copied into the document's fonts folder."),
+  "fields.fontNotCopied": error("Could not copy {font} into the document: {why}"),
+  "fields.fontInFolder": status("In the fonts folder"),
+  "fields.fontOnComputer": status("On this computer"),
   "fields.fontMissing": hint("Font not found. To use it, put its file in the fonts folder."),
   "fields.place": label("Position (%)"),
   "fields.dropColor": command("Remove color {rank}"),

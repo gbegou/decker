@@ -81,7 +81,15 @@ locale: string, } } | { "type": "Bases" } | { "type": "Fonts", "value": {
 /**
  * The session of the document or presentation.
  */
-session: SessionId, } } | { "type": "SetAuthor", "value": { 
+session: SessionId, } } | { "type": "ComputerFonts" } | { "type": "AddComputerFont", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * Its family, one of [`Reply::ComputerFonts`].
+ */
+family: string, } } | { "type": "SetAuthor", "value": { 
 /**
  * The session of the document or presentation.
  */

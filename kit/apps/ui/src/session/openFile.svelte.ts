@@ -165,10 +165,14 @@ export abstract class OpenFile {
     void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
   }
 
+  /** What a change waits for before it can be sent, a font to be copied: a command that comes next waits for it too. */
+  protected underway: Promise<unknown> | null = null;
+
   /** Asks the session where things stand now, ahead of the pages. */
   private async catchUp(): Promise<void> {
     // The answer would else be that there is nothing to save, just after a key in the source.
     this.flush();
+    if (this.underway) await this.underway;
     const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
     if (reply.type !== "Now") return;
     this.takeShown(reply.value);

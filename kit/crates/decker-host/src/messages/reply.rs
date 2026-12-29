@@ -121,9 +121,13 @@ pub enum Reply {
     Fonts {
         /// Those for text.
         text: Vec<String>,
-        /// Those for formulas.
+        /// Those for formulas that decker comes with.
         math: Vec<String>,
+        /// Those for formulas of the `fonts` folder.
+        math_folder: Vec<String>,
     },
+    /// The names of the fonts for formulas of this computer, in alphabetical order.
+    ComputerFonts(Vec<String>),
     /// The path of a file, relative to the document's folder; a whole path for [`Call::ChapterPath`].
     Path(String),
     /// The versions of the document. Boxed because it is large.

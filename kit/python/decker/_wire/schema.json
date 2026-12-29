@@ -1618,6 +1618,46 @@
         {
           "properties": {
             "type": {
+              "const": "ComputerFonts",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AddComputerFont",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "family": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "family"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetAuthor",
               "type": "string"
             },
@@ -18398,6 +18438,12 @@
                   },
                   "type": "array"
                 },
+                "math_folder": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "text": {
                   "items": {
                     "type": "string"
@@ -18407,9 +18453,29 @@
               },
               "required": [
                 "text",
-                "math"
+                "math",
+                "math_folder"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ComputerFonts",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [

@@ -4,7 +4,7 @@
 use crate::messages::{Call, DrawingsAsked, ExportFormat, OutlineEntry, Reply};
 use decker_doc::{BlockKind, Part, Solutions};
 use decker_session::{Folder, PdfChoices, SourceForm};
-use decker_typeset::Engine;
+use decker_typeset::{computer_math_font, families_for_formulas, families_for_text, Engine, Files};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -24,6 +24,21 @@ pub(crate) fn taken_in(path: Result<String, decker_session::FolderError>) -> Rep
     match path {
         Ok(inside) => Reply::Path(inside),
         Err(error) => Reply::Failed(error.to_string()),
+    }
+}
+
+/// The fonts a document or a presentation in this folder can use.
+pub(crate) fn fonts_of(engine: &Engine, folder: &Path) -> Reply {
+    let files = Files::folder(folder);
+    let math = families_for_formulas(engine, &files);
+    Reply::Fonts { text: families_for_text(engine, &files), math: math.own, math_folder: math.folder }
+}
+
+/// Copies a font for formulas of this computer into the folder of a document (see [`Call::AddComputerFont`]).
+pub(crate) fn font_taken_in(folder: &Folder, family: &str) -> Reply {
+    match computer_math_font(family) {
+        Some(file) => taken_in(folder.take_in_font(file)),
+        None => Reply::Failed(format!("The font \"{family}\" is not on this computer.")),
     }
 }
 

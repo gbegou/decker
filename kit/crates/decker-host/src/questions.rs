@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use decker_session::Request;
 
-use crate::exchange::{about_picture, export, export_pdf, outline, pdf_check, source_view, Exported};
+use crate::exchange::{about_picture, export, export_pdf, font_taken_in, outline, pdf_check, source_view, Exported};
 use crate::host::{Host, Question};
 use crate::messages::{Call, DrawingsAsked, ExportFormat, Now, Reply, SessionId};
 use crate::versions;
@@ -61,6 +61,9 @@ impl Host {
             | Call::AddPictureData { session, .. }
             | Call::PictureSays { session, .. }) => {
                 (session, Box::new(move |open| about_picture(open.folder(), &about)))
+            }
+            Call::AddComputerFont { session, family } => {
+                (session, Box::new(move |open| font_taken_in(open.folder(), &family)))
             }
             Call::SayFormula { session, formula } => {
                 let engine = Arc::clone(&self.engine);

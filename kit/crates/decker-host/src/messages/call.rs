@@ -78,6 +78,18 @@ pub enum Call {
         /// The session of the document or presentation.
         session: SessionId,
     },
+    /// The fonts for formulas installed on this computer, which a document can be given with
+    /// [`Call::AddComputerFont`]. The first time takes a moment: every font file is looked at. Answered by
+    /// [`Reply::ComputerFonts`].
+    ComputerFonts,
+    /// Copy a font for formulas of this computer into the `fonts` folder of the document, so that it is printed with it
+    /// everywhere. The layout stays as it is. Answered by [`Reply::Path`].
+    AddComputerFont {
+        /// The session of the document.
+        session: SessionId,
+        /// Its family, one of [`Reply::ComputerFonts`].
+        family: String,
+    },
     /// Sign the tracked changes and the comments made from now on with another name:
     /// the person changed it in the settings.
     SetAuthor {

@@ -44,6 +44,7 @@ import { mergePages, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
 import type { ShownComparison } from "./comparison";
 import { signed } from "./versions";
+import { loadComputerFonts, loadFonts } from "./fonts.svelte";
 import { FoundMarks } from "./found.svelte";
 import { DocumentSpell } from "./spell.svelte";
 
@@ -230,6 +231,25 @@ export class OpenDocument extends DocumentCalls {
       const before = selection?.type === "Text" ? selection.value.focus : null;
       this.ask({ type: "Run", value: { session: this.session, command, before } });
     });
+  }
+
+  /** Has the fonts for formulas of the computer offered with the others: the panel of the layout asks for it. */
+  offerComputerFonts(): void {
+    void loadComputerFonts(this.backend).catch(() => {});
+  }
+
+  /**
+   * Copies a font for formulas of the computer into the document's `fonts` folder, then does `chosen`, which names it
+   * in the layout. When it cannot be copied, `refused` says why and nothing is chosen.
+   */
+  takeFont(family: string, chosen: () => void): void {
+    const copy = async (): Promise<void> => {
+      const reply = await this.backend.call({ type: "AddComputerFont", value: { session: this.session, family } });
+      if (reply.type !== "Path") throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+      this.order.part(chosen);
+      void loadFonts(this.backend, this.session).catch(() => {});
+    };
+    this.underway = copy().catch((error: unknown) => (this.refused = say("fields.fontNotCopied", { font: family, why: messageOf(error) })));
   }
 
   /**

@@ -61,6 +61,7 @@
   $effect(() => {
     void document.bases().then((found) => (bases = found));
   });
+  $effect(() => document.offerComputerFonts());
 
   /** Sets the language of the document; an empty tag is not taken. */
   function setLanguage(tag: string): void {
@@ -300,6 +301,7 @@
       of={$state.snapshot(layout) as Layout}
       groups={LAYOUT}
       folds={{ open, usual: bases.find((base) => base.base === layout?.base) ?? null, onfold: fold }}
+      ontake={(family, chosen) => document.takeFont(family, chosen)}
       onchange={(changed) => layout && setLayout(withChapterSize(layout, changed))}
     />
   {/if}
