@@ -461,9 +461,9 @@ jobs:
       # The tests of the four apps in Chromium, against the `decker` program just built.
       - name: Browser tests (npm run e2e)
         working-directory: kit/apps
-        # Write and Stage take about ten minutes each: a test that hangs is stopped here, not at
-        # the end of the hour.
-        timeout-minutes: 40
+        # Two test files at a time on the four processors of the runner (kit/apps/ui/e2e/run.mjs): about
+        # twelve minutes. A test that hangs is stopped here, not at the end of the job.
+        timeout-minutes: 25
         run: |
           npx playwright install --with-deps chromium
           DECKER=$PWD/../target/release/decker npm run e2e

@@ -108,7 +108,7 @@ test("the numbers of a chart are typed in a table, each one step to undo, and th
 
   await page.keyboard.press("Control+s");
   await until(async () => /\("Sea", 4, 2\)/.test(await readFile(file, "utf8")), "the chart in the file");
-  assert.equal(await page.locator("aside.right button.error").count(), 0);
+  assert.deepEqual(await page.locator("aside.right button.error").allInnerTexts(), []);
   await page.close();
 });
 
@@ -143,7 +143,7 @@ test("rows and series are added, colored and deleted, with the keyboard alone", 
   await page.locator("[data-chart-remove-row]").click();
   await until(async () => JSON.stringify(await shown(page)) === JSON.stringify(FIRST), "the chart as it was");
   await until(async () => (await page.locator("[data-status=saved]").innerText()) !== "", "the session to rest");
-  assert.equal(await page.locator("aside.right button.error").count(), 0);
+  assert.deepEqual(await page.locator("aside.right button.error").allInnerTexts(), []);
   await page.close();
 });
 
@@ -167,7 +167,7 @@ test("cells copied from a spreadsheet go in the table, which grows, in one step"
   await page.keyboard.press("Control+a");
   await paste(page, "7\n");
   assert.equal((await shown(page)).length, 3);
-  assert.equal(await page.locator("aside.right button.error").count(), 0);
+  assert.deepEqual(await page.locator("aside.right button.error").allInnerTexts(), []);
   await page.close();
 });
 

@@ -174,7 +174,9 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 | `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the four apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
 
 `npm run e2e` needs `cargo build -p decker` first, and a browser for Playwright
-(`npx playwright install chromium`, once).
+(`npx playwright install chromium`, once). Its test files run side by side, one for every two processors
+(`apps/ui/e2e/run.mjs`): each has its own program, settings and browser, so a new test file never counts on what another left.
+`npm run e2e -- --test-concurrency=1` runs them one at a time, to tell a test that others disturb from one that is wrong.
 
 `npm run smoke` (in `write/`, `stage/`, `talk/` or `library/`) starts the real app in its own window,
 with the web view of the system, and drives it through WebDriver
