@@ -161,11 +161,8 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
             }
             _ => whole,
         };
-        let was = if block.is_added() {
-            None
-        } else {
-            before.number(block, layout, rows_before.take(block, true).letter)
-        };
+        let was =
+            if block.is_added() { None } else { before.number(block, layout, rows_before.take(block, true).letter) };
         let found = if block.is_struck() { was } else { now.number(block, layout, letter) };
         if let (BlockKind::Figure(figure), Some(number)) = (&block.kind, &found) {
             panels(block, &figure.pictures, number, &mut numbers, &mut struck);
@@ -431,7 +428,8 @@ mod tests {
         let of = |label| text(&numbers, label);
         assert_eq!([of("eq:a"), of("eq:e"), of("eq:g"), of("eq:i")], ["1a", "1b", "2", "4"]);
         // What is removed keeps the letter it had, and what is added has none among the old ones.
-        let changed = "$$ a = b $$ {.lettered}\n\n::: {.insertion author=\"Ben\"}\n$$ n = m $$ {#eq:new .aligned}\n:::\n\n\
+        let changed =
+            "$$ a = b $$ {.lettered}\n\n::: {.insertion author=\"Ben\"}\n$$ n = m $$ {#eq:new .aligned}\n:::\n\n\
                        ::: {.deletion author=\"Ben\"}\n$$ x = y $$ {#eq:old .aligned}\n:::\n";
         let numbers = numbered(changed);
         assert_eq!([text(&numbers, "eq:new"), text(&numbers, "eq:old")], ["1b", "1b"]);
