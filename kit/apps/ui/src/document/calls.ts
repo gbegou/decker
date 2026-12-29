@@ -1,7 +1,7 @@
-// What a window asks about an open document, and what it has done to its files, its entries, its
-// notations and its versions: one call to the session each, with its answer.
+// What a window asks about an open document, and what it has done to its files, its entries and its
+// versions: one call to the session each, with its answer.
 //
-// What it has in common with a presentation is in `OpenFile` (`session/openFile.svelte.ts`), which
+// What it has in common with a presentation is in `SharedFile` (`session/shared.svelte.ts`), which
 // this extends. `OpenDocument` (`open.svelte.ts`) adds what the window keeps of the document.
 
 import { CallFailed } from "../backend/backend";
@@ -14,16 +14,9 @@ import type { BibChange } from "../wire/BibChange";
 import type { LibraryChange } from "../wire/LibraryChange";
 import type { LibraryChanged } from "../wire/LibraryChanged";
 import type { LibraryView } from "../wire/LibraryView";
-import type { LibraryKind } from "../wire/LibraryKind";
-import type { NotationLibraryChange } from "../wire/NotationLibraryChange";
-import type { NotationLibraryView } from "../wire/NotationLibraryView";
 import type { FoundAgain } from "../wire/FoundAgain";
 import type { FoundChange } from "../wire/FoundChange";
 import type { Review } from "../wire/Review";
-import type { MacroReview } from "../wire/MacroReview";
-import type { NotationChange } from "../wire/NotationChange";
-import type { Notations } from "../wire/Notations";
-import type { NotationsChanged } from "../wire/NotationsChanged";
 import type { BibEntriesChanged } from "../wire/BibEntriesChanged";
 import type { BibEntries } from "../wire/BibEntries";
 import type { BibEntryEdit } from "../wire/BibEntryEdit";
@@ -39,10 +32,10 @@ import type { Diagnostic } from "../wire/Diagnostic";
 import type { OutlineEntry } from "../wire/OutlineEntry";
 import { readLatex } from "./latex";
 import { AS_THE_DOCUMENT_SAYS } from "./pdf";
-import { OpenFile } from "../session/openFile.svelte";
+import { SharedFile } from "../session/shared.svelte";
 
 /** The calls about one open document. */
-export abstract class DocumentCalls extends OpenFile {
+export abstract class DocumentCalls extends SharedFile {
   /** Where the document was left the last time on this computer; `null` when there is nothing to offer. */
   async leftAt(): Promise<FoundAgain | null> {
     const reply = await this.backend.call({ type: "LeftAt", value: { session: this.session } });
@@ -143,62 +136,6 @@ export abstract class DocumentCalls extends OpenFile {
     this.flush();
     const reply = await this.backend.call({ type: "ChangeLibrary", value: { session: this.session, change } });
     if (reply.type === "LibraryChanged") return reply.value;
-    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
-  }
-
-  /** Asks the person for a library file; `null` when they change their mind or this backend cannot ask. */
-  async chooseLibrary(kind: LibraryKind): Promise<string | null> {
-    return (await this.backend.chooseLibrary?.(kind)) ?? null;
-  }
-
-  /**
-   * Sets a library file (the `.bib` library or the notations file), or clears the setting
-   * with `null`; the session reads it. Throws `CallFailed` with the reason.
-   */
-  async setLibrary(kind: LibraryKind, path: string | null): Promise<void> {
-    const reply = await this.backend.call({ type: "ChooseLibrary", value: { session: this.session, kind, path } });
-    if (reply.type !== "LibraryChanged") throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
-  }
-
-  /** The person's notation library, as summaries; `reload` reads its file again. */
-  async notationLibrary(reload = false): Promise<NotationLibraryView | null> {
-    const reply = await this.backend.call({ type: "NotationLibrary", value: { session: this.session, reload } });
-    return reply.type === "NotationLibrary" ? reply.value : null;
-  }
-
-  /**
-   * Sends entries of the document to the notation library (not a step of undo). Throws
-   * `CallFailed` with the reason when it cannot be done.
-   */
-  async changeNotationLibrary(change: NotationLibraryChange): Promise<LibraryChanged> {
-    this.flush();
-    const reply = await this.backend.call({ type: "ChangeNotationLibrary", value: { session: this.session, change } });
-    if (reply.type === "LibraryChanged") return reply.value;
-    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
-  }
-
-  /** The notations and acronyms, with where each is used; `null` when they cannot be read. */
-  async notations(): Promise<Notations | null> {
-    const reply = await this.backend.call({ type: "Notations", value: { session: this.session } });
-    return reply.type === "Notations" ? reply.value : null;
-  }
-
-  /**
-   * Adds, changes, renames, deletes, duplicates, moves or imports notations (one step of
-   * undo). A new name changes the formulas and the text that use the old one. Throws
-   * `CallFailed` with the reason when it cannot be done.
-   */
-  async changeNotations(change: NotationChange): Promise<NotationsChanged> {
-    this.flush();
-    const reply = await this.backend.call({ type: "ChangeNotations", value: { session: this.session, change } });
-    if (reply.type === "NotationsChanged") return reply.value;
-    throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
-  }
-
-  /** Reads the macros and acronyms of a LaTeX preamble: what accepting each would do. */
-  async readPreamble(text: string): Promise<MacroReview[]> {
-    const reply = await this.backend.call({ type: "ReadPreamble", value: { session: this.session, text } });
-    if (reply.type === "PreambleRead") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
   }
 

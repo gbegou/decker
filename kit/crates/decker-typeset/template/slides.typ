@@ -848,6 +848,16 @@
   fitted(entries.map(par).join())
 })
 
+// The notations the slides use, in their box, smaller if they do not fit. `list` is the call that lists
+// them, or none when the slides use none; `explained` says so on the page of the editor.
+#let symbols(size: 18pt, color: none, explained: false, list) = block(width: 100%, height: 100%, inset: text-inset, {
+  set text(size: size)
+  set text(fill: color) if color != none
+  if list != none { fitted(list) } else if explained {
+    text(fill: default-other, style: "italic", [The notations used in the formulas of the slides are listed here.])
+  }
+})
+
 // The sections of the presentation, the current one stressed. `entries` are `(level:,
 // title:, current:)`; subsections are indented under their section. On a slide before the first section none
 // is current, and none is another one than it either: all are in the color of the text. Before the first section

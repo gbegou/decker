@@ -3,7 +3,7 @@ import type { GroupRow } from "./GroupRow";
 import type { NotationRow } from "./NotationRow";
 
 /**
- * The notations of a document, for its window.
+ * The notations of a document or a presentation, for its window.
  */
 export type Notations = { 
 /**

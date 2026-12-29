@@ -46,6 +46,7 @@ export const inspect = {
   "inspect.outlineHighlight": label("Current section color"),
   "inspect.outlineSubsections": label("Show subsections"),
   "inspect.credits": heading("Picture credits"),
+  "inspect.symbols": heading("Symbols"),
   "inspect.references": heading("Bibliography"),
   "inspect.keepRatio": label("Lock aspect ratio"),
   // decker Stage: the panel of what is selected.

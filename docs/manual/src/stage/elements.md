@@ -20,6 +20,7 @@ slide it lands on top. It's already selected, so you can drag it right away.
 | **Code listing** | Your code, colored for its language. |
 | **Outline**, **Bibliography** | Your sections, or the entries you cite. decker keeps them up to date. |
 | **Picture credits** | Who made each [picture](#captions-and-credits), and which slides it's on. |
+| **List of symbols** | The [notations](notations.md) your formulas use, with their meanings and units. |
 | **Slide number**, **Date**, **Footer** | You'll usually want these in a [theme](layouts.md), once for all your slides. |
 
 ## Changing an element

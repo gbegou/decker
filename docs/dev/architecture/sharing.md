@@ -119,7 +119,8 @@ Three more rules:
   joins (`sharing.rs`, `waiting`).
 - **Track changes is a setting of each person.** It does not travel.
 
-Presentations cannot be shared yet.
+Presentations cannot be shared yet. Their notations are in the same file as a document's, so they will merge by name
+as they are.
 
 The command line (`decker-cli/src/together/`), Python (`decker/sharing.py`) and the assistants (`decker-mcp/src/tools/share.rs`)
 make the calls of the panel, so the rules are the same everywhere. An assistant cannot say where a document is shared: one that

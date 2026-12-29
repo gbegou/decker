@@ -3,7 +3,7 @@
 // Inside an app a window is a window of the system, made by the Rust side (the Tauri form is
 // in each app's `tauri.ts`); in a browser (development, tests) it is a second page. Both are
 // pages of the same app with `?panel=…&session=…` in their address, which follow the
-// session the main window opened (see `OpenDocument.follow`).
+// session the main window opened (see `follow` in `session/follow.ts`).
 
 import type { Storage } from "../settings/settings";
 import type { SessionId } from "../wire/SessionId";

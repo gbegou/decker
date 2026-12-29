@@ -9,7 +9,10 @@ import type { Backend } from "$ui/backend/backend";
 import { SocketBackend } from "$ui/backend/socket";
 import { BrowserPanelWindows, type PanelWindows } from "$ui/panels/windows";
 import { BrowserDocumentWindows, type DocumentWindows } from "$ui/panels/documents";
-import { TauriDocumentWindows, TauriPanelWindows } from "./panelWindows";
+import { TauriPanelWindows } from "$ui/panels/tauri";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+import { TauriDocumentWindows } from "./chapterWindows";
 import { TauriBackend } from "./tauri";
 
 /** Whether the page runs inside the app. */
@@ -28,5 +31,5 @@ export function chooseDocumentWindows(): DocumentWindows {
 
 /** How the managers get windows: windows of the app, or pages of the browser. */
 export function choosePanelWindows(): PanelWindows {
-  return inApp() ? new TauriPanelWindows() : new BrowserPanelWindows();
+  return inApp() ? new TauriPanelWindows({ invoke, window: getCurrentWindow }) : new BrowserPanelWindows();
 }

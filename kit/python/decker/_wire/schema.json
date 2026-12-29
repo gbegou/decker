@@ -8635,6 +8635,22 @@
         {
           "properties": {
             "type": {
+              "const": "Symbols",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SymbolList"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Group",
               "type": "string"
             },
@@ -14479,6 +14495,18 @@
         {
           "properties": {
             "type": {
+              "const": "Symbols",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Kind",
               "type": "string"
             },
@@ -14540,6 +14568,18 @@
           "properties": {
             "type": {
               "const": "Credits",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Symbols",
               "type": "string"
             }
           },
@@ -15043,7 +15083,7 @@
     "NotationUse": {
       "properties": {
         "at": {
-          "$ref": "#/$defs/Position"
+          "$ref": "#/$defs/UsePlace"
         },
         "context": {
           "type": "string"
@@ -21772,6 +21812,34 @@
         {
           "properties": {
             "type": {
+              "const": "RenameNotation",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "AddLayout",
               "type": "string"
             },
@@ -23844,6 +23912,18 @@
       ],
       "type": "object"
     },
+    "SymbolList": {
+      "properties": {
+        "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Symbols": {
       "additionalProperties": false,
       "properties": {
@@ -24377,6 +24457,42 @@
         {
           "const": "Acronym",
           "type": "string"
+        }
+      ]
+    },
+    "UsePlace": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Document",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Slides",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlideSelection"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },

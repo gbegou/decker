@@ -34,7 +34,7 @@ import {
 
 /** A row with what a test cares about. */
 function row(name: string, over: Partial<EntryEdit> = {}, uses = 0, symbol = name.slice(0, 1)): NotationRow {
-  const at = { block: 1, part: { type: "Body" as const }, offset: 0 };
+  const at = { type: "Document" as const, value: { block: 1, part: { type: "Body" as const }, offset: 0 } };
   const entry = { ...emptyEntry(), name, symbol: [{ language: "en", latex: symbol, typst: symbol }], ...over };
   const used = Array.from({ length: uses }, () => ({ name, kind: "Formula" as const, at, context: name }));
   return { entry, uses: used, in_library: null, differs: false };

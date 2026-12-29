@@ -29,6 +29,7 @@ mod open;
 mod opening;
 mod session;
 mod slide_fonts;
+mod slide_notations;
 mod slide_session;
 mod slide_spelling;
 mod slide_typing;

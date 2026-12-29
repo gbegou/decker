@@ -87,7 +87,7 @@ mod floats;
 pub(crate) mod formula;
 mod inline;
 pub(crate) mod kept;
-mod listings;
+pub(crate) mod listings;
 pub(crate) mod markup;
 mod numbering;
 pub(crate) mod package;

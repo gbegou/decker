@@ -28,12 +28,12 @@ export function menusOf(macros: Macros): Menu[] {
     {
       title: "menu.insert",
       items: [
-        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addBibEntries", "openBibliography", "openNotations", "|",
+        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addBibEntries", "openBibliography", "openNotations", "newNotation", "|",
         "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
         "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
         "insertFreehand", "insertPath", "|",
         "insertTypstFigure", "insertChart", "insertPlot", "insertCodeListing", "|",
-        "insertOutline", "insertReferences", "insertCredits", "|",
+        "insertOutline", "insertReferences", "insertCredits", "insertSymbolList", "|",
         "insertSlideNumber", "insertDateField", "insertFooterField", "shareRepeated",
       ],
     },
@@ -51,7 +51,7 @@ export function menusOf(macros: Macros): Menu[] {
     {
       title: "menu.slide",
       items: [
-        "newSlide", "newOutlineSlide", "newSectionSlide", "newReferencesSlide", "newCreditsSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
+        "newSlide", "newOutlineSlide", "newSectionSlide", "newReferencesSlide", "newCreditsSlide", "newSymbolsSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
         "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
         "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
       ],
@@ -75,7 +75,7 @@ export function menusOf(macros: Macros): Menu[] {
     {
       title: "menu.view",
       items: [
-        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleVersions", "toggleProblems", "|",
+        "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleNotations", "toggleVersions", "toggleProblems", "|",
         "toggleSnapping", "toggleGrid", "|",
         "nextClick", "previousClick", "|",
         "nextPane", "previousPane", "|",

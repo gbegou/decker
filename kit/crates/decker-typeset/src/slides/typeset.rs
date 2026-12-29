@@ -18,7 +18,7 @@ use crate::engine::{CompileError, Compiled, Engine};
 use crate::files::Files;
 use crate::said::said_in;
 use crate::typeset::formula_at;
-use crate::write::WrongFormula;
+use crate::write::{hint_for_name, WrongFormula};
 
 /// How many times a presentation is written again with what Typst refused set aside.
 /// Each round sets aside at least one more element (or the notations, or the preamble).
@@ -275,6 +275,7 @@ impl Typeset {
                 slide: written.slide.0,
                 element: Some(element.0),
             });
+            let hint = hint_for_name(message);
             // An element that was not written cannot have been refused; should it happen,
             // its label says which it is.
             let message = match &place {
@@ -286,7 +287,7 @@ impl Typeset {
             };
             found.push(
                 Diagnostic::error("slides.element-refused", place, message)
-                    .with_hint("A box with this message takes its place on the slide."),
+                    .with_hint(hint.as_deref().unwrap_or("A box with this message takes its place on the slide.")),
             );
         }
         found.extend(self.wrong_formulas(presentation));
@@ -338,7 +339,11 @@ impl Typeset {
                     slide: written.slide.0,
                     element: Some(element.0),
                 });
-                Diagnostic::error("typeset.formula", place, one.sentence())
+                let said = Diagnostic::error("typeset.formula", place, one.sentence());
+                match hint_for_name(&one.message) {
+                    Some(hint) => said.with_hint(hint),
+                    None => said,
+                }
             })
             .collect()
     }

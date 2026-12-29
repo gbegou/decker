@@ -5,14 +5,15 @@
 // the same component with the same props; nothing else is written per panel.
 
 import type { Component } from "svelte";
-import type { OpenDocument } from "../document/open.svelte";
+import { OpenDocument } from "../document/open.svelte";
 import Bibliography from "../parts/bibliography/Bibliography.svelte";
 import Notations from "../parts/notations/Notations.svelte";
+import type { SharedFile } from "../session/shared.svelte";
 
-/** What every detachable panel takes: the document, and what the two places differ in. */
+/** What every detachable panel takes: the file, and what the two places differ in. */
 export interface PanelProps {
-  /** The document the panel shows: the session's end of this window. */
-  document: OpenDocument;
+  /** The document or presentation the panel shows: the session's end of this window. */
+  document: SharedFile;
   /** Grows when a new entry is asked for: the panel opens its form. */
   newRequest?: number;
   /** Called after a click that goes to the pages, so that the pages get the keyboard. */
@@ -23,8 +24,10 @@ export interface PanelProps {
   onplace?: () => void;
 }
 
-/** The components of the panels in `DETACHABLE`. */
-export const PANEL_COMPONENTS: Record<string, Component<PanelProps>> = {
-  notations: Notations,
-  bibliography: Bibliography,
-};
+/** The component of a panel in `DETACHABLE` for a file; `undefined` when a file of its kind has no such panel. */
+export function componentOf(id: string, file: SharedFile): Component<PanelProps> | undefined {
+  if (id === "notations") return Notations;
+  // The bibliography of a presentation is changed in decker Library.
+  if (id === "bibliography" && file instanceof OpenDocument) return Bibliography as Component<never> as Component<PanelProps>;
+  return undefined;
+}

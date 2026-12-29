@@ -24,7 +24,7 @@
   import type { SlideParagraph } from "../../wire/SlideParagraph";
   import type { SlideShape } from "../../wire/SlideShape";
   import {
-    CREDITS, FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, shapeChanged, shapeFields, TABLE, TEXT_BOX, TYPST, VIDEO,
+    CREDITS, SYMBOLS, FORMULA, OUTLINE, PARAGRAPHS, paragraphChanges, PICTURE, PLACE, REFERENCES, SHAPE, shapeChanged, shapeFields, TABLE, TEXT_BOX, TYPST, VIDEO,
   } from "../../slides/fields";
   import { say } from "../../words/words";
   import type { Offer } from "../../wire/Offer";
@@ -96,6 +96,7 @@
     Outline: OUTLINE,
     References: REFERENCES,
     Credits: CREDITS,
+    Symbols: SYMBOLS,
   };
 
   /** A paragraph with no options of its own: what an empty box shows. */

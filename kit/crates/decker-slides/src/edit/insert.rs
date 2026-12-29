@@ -14,7 +14,7 @@ use super::room::room;
 use super::{transaction, Change, EditError, Editor, Position, Selection};
 use crate::element::{ElementAttrs, ElementKind, Part};
 use crate::geometry::{Point, Rect, Size};
-use crate::kinds::{Credits, Formula, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
+use crate::kinds::{Credits, Formula, Outline, PictureBox, References, SymbolList, TableBox, TextBox, TypstBox, Video};
 use crate::operation::Operation;
 use crate::shape::{ellipse_area, PathNode, Polygon, Shape, ShapeKind};
 use crate::style::Stroke;
@@ -72,6 +72,8 @@ pub enum NewElement {
     References,
     /// The list of the credits of the pictures.
     Credits,
+    /// The list of the notations used.
+    Symbols,
     /// Any content, as given: a path just drawn, an element from a picker. Boxed (kept
     /// behind a pointer) because a content is large and would make every value as large.
     Kind(Box<ElementKind>),
@@ -171,6 +173,7 @@ fn made(what: NewElement, size: Size) -> (Rect, ElementKind) {
             (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::References(References::default()))
         }
         NewElement::Credits => (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::Credits(Credits::default())),
+        NewElement::Symbols => (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::Symbols(SymbolList::default())),
         NewElement::Kind(kind) => (part_of(size, 0.25, 0.25, 0.5, 0.5), *kind),
     }
 }
@@ -189,6 +192,7 @@ pub(crate) fn usual_place(kind: &ElementKind, size: Size) -> Rect {
         ElementKind::Outline(_) => NewElement::Outline,
         ElementKind::References(_) => NewElement::References,
         ElementKind::Credits(_) => NewElement::Credits,
+        ElementKind::Symbols(_) => NewElement::Symbols,
         ElementKind::Group(_) => return part_of(size, 0.25, 0.25, 0.5, 0.5),
     };
     made(as_new, size).0

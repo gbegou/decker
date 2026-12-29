@@ -32,6 +32,7 @@
 - [Arranging](stage/arranging.md)
 - [Builds](stage/builds.md)
 - [Layouts and themes](stage/layouts.md)
+- [Notations on your slides](stage/notations.md)
 - [Reusing slides](stage/reuse.md)
 - [Moving a course from PowerPoint](stage/from-powerpoint.md)
 - [Handouts and other outputs](stage/outputs.md)

@@ -1,32 +1,15 @@
-// The windows of the managers inside the app: Tauri windows made by the Rust side
+// The windows of the managers inside an app: Tauri windows made by the Rust side
 // (kit/crates/decker/src/apps/panels.rs), which follow the session of the main window.
 //
 // Only the commands of the app are called here, so the capabilities of the windows need no
 // more than they have; what is seen of the window itself (its size and place, to remember
-// them) comes as events, which the windows may listen to.
+// them) comes as events, which the windows may listen to. Each app gives it Tauri: what the
+// apps share does not import it, because it runs in a browser too.
 
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { invoke } from "@tauri-apps/api/core";
-import { setFrame, windowLabel, type Frame, type PanelRequest } from "$ui/panels/panels";
-import type { DocumentWindows } from "$ui/panels/documents";
-import type { PanelWindows } from "$ui/panels/windows";
-import type { Storage } from "$ui/settings/settings";
-import type { SessionId } from "$ui/wire/SessionId";
-
-/** The windows of the chapters, in the app: see kit/crates/decker/src/apps/documents.rs. */
-export class TauriDocumentWindows implements DocumentWindows {
-  open(path: string): Promise<void> {
-    return invoke("open_window", { path });
-  }
-
-  show(path: string): Promise<boolean> {
-    return invoke<boolean>("show_window", { path });
-  }
-
-  closeThis(): Promise<void> {
-    return invoke("close_self");
-  }
-}
+import type { Storage } from "../settings/settings";
+import type { SessionId } from "../wire/SessionId";
+import { setFrame, windowLabel, type Frame, type PanelRequest } from "./panels";
+import type { PanelWindows } from "./windows";
 
 /** What the page of a panel's window is told in its address: what to follow. */
 function queryOf(request: PanelRequest): string {
@@ -37,10 +20,21 @@ function queryOf(request: PanelRequest): string {
   return query.toString();
 }
 
+/** What is asked of Tauri: its commands, and what it says of the window this code runs in. */
+export interface Tauri {
+  invoke: (command: string, values?: Record<string, unknown>) => Promise<unknown>;
+  window: () => {
+    onResized: (heard: () => void) => Promise<unknown>;
+    onMoved: (heard: (moved: { payload: { x: number; y: number } }) => void) => Promise<unknown>;
+  };
+}
+
 /** The panels' windows in the app. */
 export class TauriPanelWindows implements PanelWindows {
+  constructor(private readonly tauri: Tauri) {}
+
   open(request: PanelRequest, title: string, size: Frame | null): void {
-    void invoke("open_panel", {
+    void this.tauri.invoke("open_panel", {
       label: windowLabel(request.panel, request.session),
       query: queryOf(request),
       title,
@@ -49,23 +43,23 @@ export class TauriPanelWindows implements PanelWindows {
   }
 
   close(panel: string, session: SessionId): void {
-    void invoke("close_panel", { label: windowLabel(panel, session) });
+    void this.tauri.invoke("close_panel", { label: windowLabel(panel, session) });
   }
 
   closeAll(session: SessionId): void {
-    void invoke("close_panels_of", { session });
+    void this.tauri.invoke("close_panels_of", { session });
   }
 
   closeSelf(): void {
-    void invoke("close_self");
+    void this.tauri.invoke("close_self");
   }
 
   raiseSelf(): void {
-    void invoke("raise_self");
+    void this.tauri.invoke("raise_self");
   }
 
   remember(panel: string, storage: Storage): void {
-    const window = getCurrentWindow();
+    const window = this.tauri.window();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pending: Partial<Frame> = {};
     // A window being dragged says where it is many times a second: one write when it stops.

@@ -190,7 +190,15 @@ query: Query,
 /**
  * The words that take its place.
  */
-with: string, } } | { "type": "AddLayout", "value": { 
+with: string, } } | { "type": "RenameNotation", "value": { 
+/**
+ * The name it has.
+ */
+from: string, 
+/**
+ * The name it takes.
+ */
+to: string, } } | { "type": "AddLayout", "value": { 
 /**
  * Its name.
  */

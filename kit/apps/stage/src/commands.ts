@@ -7,6 +7,7 @@
 import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
+import type { Panels } from "$ui/panels/panels.svelte";
 import type { WayBack } from "$ui/commands/panes";
 import { Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
@@ -30,6 +31,8 @@ import { reuseCommands, type ReuseWindow } from "./reuseCommands";
 export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWindow, FormatWindow {
   /** The macros of this presentation: the list, the run, the panel. */
   macros: Macros;
+  /** The panel of the notations, beside the slide or in a window of its own. */
+  panels: Panels;
   zoom: number;
   /** Whether the strip of slides shows. */
   sorter: boolean;
@@ -266,6 +269,8 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true, opens: "perhaps" },
     { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true, opens: "perhaps" },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
+    { id: "toggleNotations", run: () => window.panels.show("notations"), active: () => window.panels.isDocked("notations") },
+    { id: "newNotation", run: () => window.panels.create("notations") },
     { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
     { id: "toggleProblems", run: () => (window.problems = !window.problems), active: () => window.problems },
     {

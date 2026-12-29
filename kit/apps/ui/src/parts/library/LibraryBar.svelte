@@ -4,12 +4,12 @@
   outside the document's undo, and why it cannot be read when that is so.
 -->
 <script lang="ts">
-  import type { OpenDocument } from "../../document/open.svelte";
+  import type { SharedFile } from "../../session/shared.svelte";
   import type { LibraryKind } from "../../wire/LibraryKind";
   import { say } from "../../words/words";
 
   interface Props {
-    document: OpenDocument;
+    document: SharedFile;
     /** Which library file this is. */
     kind: LibraryKind;
     /** Its path, when one is set. */

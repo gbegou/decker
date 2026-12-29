@@ -1,4 +1,4 @@
-//! The windows of the managers (notations, bibliography) of decker Write.
+//! The windows of the managers: notations and bibliography of decker Write, notations of decker Stage.
 //!
 //! A manager can be shown in a window of its own. It is a second window of the same app, on
 //! the same sessions: it asks the same [`Host`](decker_host::Host) the same calls and hears the
@@ -11,11 +11,11 @@
 //! with the panel and the session in its address (see `kit/apps/ui/src/panels/panels.ts`).
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow, Window, WindowEvent};
 
 use crate::identity;
 use crate::shell;
-use decker_mode::App;
+use decker_mode::Start;
 
 /// What every panel window's name starts with.
 const PREFIX: &str = "panel-";
@@ -48,6 +48,7 @@ pub fn open_panel(
     query: String,
     title: String,
     frame: Option<Frame>,
+    started: State<'_, Start>,
 ) -> Result<(), String> {
     if !label.starts_with(PREFIX) {
         return Err(format!("{label} is not the name of a panel window"));
@@ -59,7 +60,7 @@ pub fn open_panel(
         return window.set_focus().map_err(|error| error.to_string());
     }
     let (width, height) = frame.as_ref().map_or((920.0, 680.0), |frame| (frame.width, frame.height));
-    let builder = tauri::WebviewWindowBuilder::new(&app, &label, identity::page(App::Write, &query))
+    let builder = tauri::WebviewWindowBuilder::new(&app, &label, identity::page(started.app, &query))
         .title(title)
         .inner_size(width, height)
         .min_inner_size(360.0, 300.0)
@@ -101,13 +102,26 @@ pub fn close_panel(app: AppHandle, label: String) -> Result<(), String> {
 /// showed it is gone.
 #[tauri::command]
 pub fn close_panels_of(app: AppHandle, session: u32) -> Result<(), String> {
-    let end = format!("-{session}");
+    close_named(&app, &format!("-{session}"))
+}
+
+/// Closes the panel windows whose name ends so.
+fn close_named(app: &AppHandle, end: &str) -> Result<(), String> {
     for (label, window) in app.webview_windows() {
-        if label.starts_with(PREFIX) && label.ends_with(&end) {
+        if label.starts_with(PREFIX) && label.ends_with(end) {
             window.destroy().map_err(|error| error.to_string())?;
         }
     }
     Ok(())
+}
+
+/// Closes every panel window once the window of the app they belong to is gone: they have nothing left
+/// to show, and one alone would keep the app running. For an app of one main window (decker Stage).
+pub fn window_event(window: &Window, event: &WindowEvent) {
+    if matches!(event, WindowEvent::Destroyed) && !window.label().starts_with(PREFIX) {
+        // A window that cannot be closed (it is gone already) is nothing to report.
+        let _ = close_named(window.app_handle(), "");
+    }
 }
 
 /// Closes the window that asks: a panel's window asked to be closed (its Dock button, or Ctrl+W), or

@@ -9,6 +9,7 @@ use decker_text::{Inline, InlineKind, Text};
 use crate::complete::{formula_closed, Names, Offer, Offered};
 use crate::open::{BibEntriesChanged, Done};
 use crate::others::Others;
+use crate::slides::notations::formula_alone;
 use crate::slides::OpenPresentation;
 
 /// The file entries are put in when the presentation names no `.bib` file.
@@ -28,11 +29,15 @@ impl OpenPresentation {
         }
     }
 
-    /// Puts a text with what it holds (a formula, a citation) over the selection. Nothing
-    /// happens when no text is being typed in.
-    pub(super) fn put(&mut self, text: Text) -> Result<bool, EditError> {
-        if text.is_empty() || !matches!(self.selection, Selection::Text { .. }) {
+    /// Puts a text with what it holds (a formula, a citation) over the selection. When no text is
+    /// being typed in, a formula goes to the one selected or to a box of its own, and nothing
+    /// happens for the rest.
+    pub(in crate::slides) fn put(&mut self, text: Text) -> Result<bool, EditError> {
+        if text.is_empty() {
             return Ok(false);
+        }
+        if !matches!(self.selection, Selection::Text { .. }) {
+            return formula_alone(&text).map_or(Ok(false), |source| self.put_formula(source));
         }
         self.run(Command::Insert(text))?;
         Ok(true)

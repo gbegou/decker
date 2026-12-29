@@ -110,8 +110,9 @@ pub use manager::{
 };
 pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
 pub use notations::{
-    missing_from, notations, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow, ImportItem, MacroRead,
-    MacroReview, NotationChange, NotationRow, Notations, ReviewStatus, Spelled, Words,
+    missing_from, notations, notations_of_slides, review_acronym, review_macro, EntryEdit, EntryKind, GroupRow,
+    ImportItem, MacroRead, MacroReview, NotationChange, NotationRow, NotationUse, Notations, ReviewStatus, Spelled,
+    UsePlace, Words,
 };
 pub use open::{
     with_both, BibChange, BibEntriesChanged, BibliographyError, CaptionPlace, Copied, Delta, Done, EchoDelta,

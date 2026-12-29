@@ -45,7 +45,10 @@ import type { SlidesPdf } from "../wire/SlidesPdf";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideShown } from "../wire/SlideShown";
+import type { Text } from "../wire/Text";
 import type { TextShown } from "../wire/TextShown";
+import type { Push } from "../wire/Push";
+import type { UsePlace } from "../wire/UsePlace";
 import { say } from "../words/words";
 import { findElement, findSlide } from "./model";
 import { mergeSlidePages } from "./pages";
@@ -57,7 +60,8 @@ import { SlideFinds } from "./found.svelte";
 import { LayoutPictures } from "./layoutPictures.svelte";
 import { SlideSpell } from "./spell.svelte";
 import type { SlideSource } from "./source";
-import { OpenFile, openSession } from "../session/openFile.svelte";
+import { openSession } from "../session/openFile.svelte";
+import { SharedFile } from "../session/shared.svelte";
 import type { Now } from "../wire/Now";
 
 /**
@@ -70,7 +74,7 @@ let copied: { clipboard: Clipboard; plain: string } | null = null;
 /** The size of a slide when nothing says otherwise: 16:9, as a new presentation has. */
 const USUAL_SIZE: Size = { width: 960, height: 540 };
 
-export class OpenPresentation extends OpenFile implements SlideSource {
+export class OpenPresentation extends SharedFile implements SlideSource {
   /** The slides, in order. */
   slides = $state.raw<SlideId[]>([]);
   /** The page of each slide, once it has arrived. */
@@ -116,7 +120,13 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   /** What each layout and theme looks like, for the lists they are chosen in. */
   readonly layoutPictures: LayoutPictures;
 
-  private constructor(backend: Backend, session: SessionId, path: string) {
+  private constructor(
+    backend: Backend,
+    session: SessionId,
+    path: string,
+    /** Whether this window opened the session. One that follows it does not close it, nor keep its slides. */
+    private readonly owner = true,
+  ) {
     super(backend, session, path);
     this.spell = new SlideSpell(backend, session);
     this.found = new SlideFinds(backend, session);
@@ -144,6 +154,13 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   static async openDrawing(backend: Backend, document: SessionId, source: string, author: string): Promise<OpenPresentation> {
     const call: Call = { type: "OpenDrawing", value: { session: document, source, author } };
     return OpenPresentation.opening(backend, call, source, author, source);
+  }
+
+  /** A presentation another window opened, heard here too: see `follow` in `session/follow.ts`. */
+  static following(backend: Backend, session: SessionId, path: string, early: Push[]): OpenPresentation {
+    const follower = new OpenPresentation(backend, session, path, false);
+    follower.hear(early);
+    return follower;
   }
 
   /** Makes a call that opens a presentation, and listens to its session. */
@@ -359,6 +376,14 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     });
   }
 
+  putInline(content: Text): void {
+    this.input({ type: "Put", value: content });
+  }
+
+  goToUse(at: UsePlace): void {
+    if (at.type === "Slides") this.select(at.value);
+  }
+
   /** Reads a formula written in LaTeX as Typst math; `null` when it cannot. */
   async readLatex(latex: string): Promise<string | null> {
     return (await readLatex(this.backend, latex))?.source ?? null;
@@ -494,12 +519,15 @@ export class OpenPresentation extends OpenFile implements SlideSource {
     return this.modelAsk <= this.asksAtReading;
   }
 
-  /** Closes the session. Unsaved work is kept by the Rust side in a recovery copy. */
+  /**
+   * Closes the session (unsaved work is kept by the Rust side in a recovery copy); a window that
+   * only follows it just stops listening.
+   */
   async close(): Promise<void> {
     this.flush();
     this.stop();
     this.layoutPictures.clear();
-    await this.backend.call({ type: "Close", value: { session: this.session } });
+    if (this.owner) await this.backend.call({ type: "Close", value: { session: this.session } });
   }
 
   /**
@@ -529,6 +557,11 @@ export class OpenPresentation extends OpenFile implements SlideSource {
   private takeDelta(delta: SlideDelta): void {
     // A delta older than what is shown is out of date.
     if (delta.revision < this.revision) return;
+    if (!this.owner) {
+      // A manager in a window of its own has no use for the slides.
+      this.revision = delta.revision;
+      return;
+    }
     this.slides = delta.slides;
     this.pages = mergeSlidePages(this.pages, delta);
     if (delta.design) this.designPage = delta.design;

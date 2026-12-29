@@ -300,6 +300,49 @@ fn a_presentation_that_has_the_key_cites_the_entry_that_comes_by_its_new_one() {
 }
 
 #[test]
+fn a_notation_of_the_library_is_inserted_in_a_presentation_and_undone_with_its_file() {
+    let home = tempfile::tempdir().expect("a folder");
+    let app = program(home.path());
+    let call = |call: serde_json::Value| {
+        let call: Call = serde_json::from_value(call).expect("a call the host knows");
+        serde_json::to_value(app.host.call(call)).expect("a reply is JSON")
+    };
+    let talk = home.path().join("talk");
+    call(json!({"type": "CreatePresentation", "value": {"path": talk, "title": "Tides", "theme": "Ocean"}}));
+    let slides = call(json!({"type": "Open", "value": {"path": talk, "author": "A"}}))["value"]["session"].clone();
+    let model = || call(json!({"type": "SlidesModel", "value": {"session": slides}}))["value"].clone();
+    let title = model()["slides"][0]["elements"][0]["id"].clone();
+    let caret = json!({"element": title, "part": {"type": "Paragraph", "value": 0}, "offset": 5});
+    let selection = json!({"type": "Text", "value": {"from": caret, "to": caret}});
+    call(json!({"type": "SlidesSelect", "value": {"session": slides, "selection": selection}}));
+
+    let symbols = home.path().join("symbols.toml");
+    let text = "languages = [\"en\"]\n\n[notations.depth]\nsymbol = \"h\"\ndescription = \"Depth\"\n";
+    std::fs::write(&symbols, text).expect("written");
+    let session = app.opens(Some(&symbols), LibraryKind::Notations);
+    let ManagerReply::Places(places) = app.asks(ManagerCall::Places) else { panic!("places") };
+    let place = places[0].place.clone();
+    let give = ManagerCall::Use {
+        session,
+        names: vec!["depth".into()],
+        place: place.clone(),
+        clash: OnClash::Ask,
+        insert: true,
+    };
+    assert_eq!(app.asks(give), ManagerReply::Used { clashes: vec![], renamed: vec![] });
+    let rows = || call(json!({"type": "Notations", "value": {"session": slides}}))["value"]["rows"].clone();
+    assert_eq!(rows()[0]["entry"]["name"], "depth");
+    assert_eq!(rows()[0]["uses"].as_array().map(Vec::len), Some(1), "it is in the title: {}", rows());
+    // The library sees that the presentation uses it.
+    let used = app.asks(ManagerCall::UsedIn { kind: LibraryKind::Notations, place });
+    assert_eq!(used, ManagerReply::Names(vec!["depth".into()]));
+    // One undo takes back the slide and the file.
+    call(json!({"type": "SlidesUndo", "value": {"session": slides}}));
+    assert_eq!(rows(), json!([]));
+    assert!(!model().to_string().contains("depth"), "{}", model());
+}
+
+#[test]
 fn a_library_has_one_window_whoever_asks() {
     let (here, there) = (tempfile::tempdir().expect("a folder"), tempfile::tempdir().expect("a folder"));
     let (managers, write) = (program(here.path()), program(there.path()));

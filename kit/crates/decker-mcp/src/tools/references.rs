@@ -3,7 +3,7 @@
 //!
 //! `list_references` says by which names a text may refer to these things, so that an assistant
 //! does not guess a label. `edit_references` changes the document's bibliography and notations, each
-//! call as one step of undo with the assistant's name; for a presentation it only adds entries,
+//! call as one step of undo with the assistant's name; entries of a presentation are only added,
 //! the rest being done in the app. `add_picture` puts a picture in the folder of the document, which
 //! an edit then names.
 //!
@@ -16,7 +16,8 @@ use decker_doc::BlockKind;
 use decker_host::{Call, OpenedKind, OpenedPlace, Reply};
 use decker_science::bib::{BibEntry, BibSource, ImportReport, KeyRule};
 use decker_session::{
-    describe_block, BibChange, EntryEdit, EntryKind, NotationChange, OpenDocument, OpenPresentation, Spelled, Words,
+    describe_block, BibChange, EntryEdit, EntryKind, NotationChange, Notations, OpenDocument, OpenPresentation,
+    Spelled, Words,
 };
 use decker_slides::format;
 use schemars::JsonSchema;
@@ -91,14 +92,14 @@ enum Change {
         /// The entries, as BibTeX.
         bibtex: String,
     },
-    /// Removes an entry from the bibliography.
+    /// Removes an entry from the bibliography. Documents only.
     RemoveEntry {
         /// The key of the entry, without `@`.
         key: String,
     },
-    /// Adds a notation or an acronym, or changes the one of that name. Documents only.
+    /// Adds a notation or an acronym, or changes the one of that name.
     SetNotation(Box<Notation>),
-    /// Removes a notation or an acronym. Documents only.
+    /// Removes a notation or an acronym.
     RemoveNotation {
         /// The name formulas use, or the key of the acronym.
         name: String,
@@ -270,10 +271,8 @@ fn of_presentation(open: &OpenPresentation, what: What) -> Result<Vec<String>, S
     match what {
         What::Entries => Ok(entries(open.companions())),
         What::Notations => {
-            let set = open.companions().notations.clone().unwrap_or_default();
-            let mut lines: Vec<String> = set.notations.iter().map(|one| format!("#{}", one.name)).collect();
-            lines.extend(set.acronyms.iter().map(|one| format!("@{}", one.name)));
-            Ok(lines)
+            let found = decker_session::notations_of_slides(presentation, open.companions().notations.as_ref(), None);
+            Ok(found.rows.iter().map(|row| notation_line(&row.entry)).collect())
         }
         What::Layouts | What::Layout => {
             let layouts = presentation.layouts().iter().map(|layout| layout.name.as_str());
@@ -367,8 +366,8 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
             };
             Ok(Outcome::text(imported(report.as_ref())?))
         }
-        _ if opened.kind == OpenedKind::Presentation => {
-            Err(refuse("For a presentation this is done in the app; here only `add_entries` works."))
+        Change::RemoveEntry { .. } if opened.kind == OpenedKind::Presentation => {
+            Err(refuse("Entries of a presentation are removed in the app, not here."))
         }
         Change::RemoveEntry { key } => {
             let step = step("remove an entry");
@@ -382,25 +381,40 @@ fn edit(desk: &Desk, caller: &Caller, asked: Editing) -> Answer {
         }
         Change::SetNotation(notation) => {
             let name = notation.name.clone();
-            change_notations(desk, &opened, step("change a notation"), move |open| put(open, *notation))?;
+            change_notations(desk, &opened, step("change a notation"), move |known, language| {
+                put(known, language, *notation)
+            })?;
             Ok(Outcome::text(format!("The entry `{name}` is set.")))
         }
         Change::RemoveNotation { name } => {
-            change_notations(desk, &opened, step("remove a notation"), move |_| NotationChange::Remove { name })?;
+            change_notations(desk, &opened, step("remove a notation"), move |_, _| NotationChange::Remove { name })?;
             Ok(Outcome::text("Removed. `check` says whether it is still used."))
         }
     }
 }
 
-/// Makes a change of the notations of a document, as one step.
+/// Makes a change of the notations of a document or a presentation, as one step. The change is made from
+/// the notations it has and its language.
 fn change_notations(
     desk: &Desk,
     opened: &OpenedPlace,
     step: String,
-    change: impl FnOnce(&OpenDocument) -> NotationChange + Send + 'static,
+    change: impl FnOnce(Notations, &str) -> NotationChange + Send + 'static,
 ) -> Result<(), Stop> {
+    if opened.kind == OpenedKind::Presentation {
+        return desk.change_presentation(opened.session, move |open| {
+            let presentation = open.presentation();
+            let set = open.companions().notations.as_ref();
+            let known = decker_session::notations_of_slides(presentation, set, None);
+            let change = decker_host::completed_notations(change(known, &presentation.meta.language))?;
+            open.change_notations(change).map_err(|error| error.to_string())?;
+            open.name_last_step(&step);
+            Ok(((), true))
+        });
+    }
     desk.change_document(opened.session, move |open| {
-        let change = decker_host::completed_notations(change(open))?;
+        let known = decker_session::notations(open.document(), open.companions().notations.as_ref(), None);
+        let change = decker_host::completed_notations(change(known, &open.document().meta.language))?;
         let done = open.change_notations(change).map_err(|error| error.to_string())?;
         open.name_last_step(&step);
         Ok(((), Some(done.done)))
@@ -409,10 +423,9 @@ fn change_notations(
 
 /// The change that sets a notation, over the entry of that name if there is one: what is
 /// not given stays.
-fn put(open: &OpenDocument, given: Notation) -> NotationChange {
-    let known = decker_session::notations(open.document(), open.companions().notations.as_ref(), None);
+fn put(known: Notations, language: &str, given: Notation) -> NotationChange {
     let old = known.rows.into_iter().map(|row| row.entry).find(|entry| entry.name == given.name);
-    let language = known.languages.first().cloned().unwrap_or_else(|| open.document().meta.language.clone());
+    let language = known.languages.first().cloned().unwrap_or_else(|| language.to_string());
     // What is written in the other languages stays.
     let words = |new: &str, mut old: Vec<Words>| {
         match old.iter_mut().find(|one| one.language == language) {
@@ -533,5 +546,37 @@ fn add_picture(desk: &Desk, caller: &Caller, asked: Adding) -> Answer {
     match desk.call(call)? {
         Reply::Path(path) => Ok(Outcome::data(&json!({ "path": path }))),
         _ => Err(refuse("The picture could not be added.")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_notation_of_a_presentation_is_set_listed_and_removed() {
+        let place = tempfile::tempdir().expect("a folder");
+        let talk = "format = 1\ntitle = \"Tides\"\n\n[[slides]]\n\n[[slides.elements]]\ntype = \"formula\"\n\
+                    rect = [60.0, 60.0, 300.0, 60.0]\nsource = \"celerity = 3\"\n";
+        std::fs::write(place.path().join("presentation.toml"), talk).expect("written");
+        let host = decker_host::Host::new(|_| {});
+        host.set_macro_settings(decker_session::Settings::at(Some(place.path().join("settings"))));
+        let desk = Desk::alone(host.with_area(decker_host::Area::at(&place.path().join("open"))));
+        let root = decker_session::existing_path(place.path()).expect("a folder");
+        let caller = Caller { name: "Helper".into(), roots: vec![root], ..Caller::default() };
+        let run = |name: &str, more: serde_json::Value| {
+            let mut asked = json!({ "document": "presentation.toml" });
+            asked.as_object_mut().expect("fields").extend(more.as_object().expect("fields").clone());
+            let tool = super::super::all().into_iter().find(|tool| tool.name == name).expect("a tool");
+            tool.run(&desk, &caller, asked).map(|outcome| format!("{outcome:?}"))
+        };
+        let set = json!({ "op": "set_notation", "name": "celerity", "symbol": "c", "description": "Wave speed" });
+        run("edit_references", json!({ "change": set })).expect("set");
+        let listed = run("list_references", json!({ "what": "notations" })).expect("listed");
+        assert!(listed.contains("celerity") && listed.contains("Wave speed"), "{listed}");
+        run("undo", json!({})).expect("undone");
+        assert!(!run("list_references", json!({ "what": "notations" })).expect("listed").contains("celerity"));
     }
 }

@@ -125,7 +125,7 @@ is closed the host also pushes `Event::Closed`, so a window that only follows it
 itself: closing the document, or the main window, closes its managers.
 
 **Where a panel is.** `ui/src/panels/panels.ts` holds `DETACHABLE`, the panels that can
-have a window (name, title, first size); `registry.ts` maps each to its component, the same
+have a window (name, title, first size); `registry.ts` gives the component of each for a file, the same
 one docked and in its window (`ManagerFrame.svelte` puts the list on the left and the form on
 the right from 640 px of width, and stacks them at side-panel width: a container query, one
 component). `Panels` (`panels.svelte.ts`, one for each document window) answers the commands:
@@ -134,19 +134,21 @@ window (the default), and shows or hides the docked panel where they docked it. 
 and each window's size and place are kept per person in the storage of the web view
 (`decker.panels`, `decker.panelFrames`), which all windows of an app share.
 **To make another panel detachable** (Outline, Review, a macros output): add its line to
-`DETACHABLE`, its component to `PANEL_COMPONENTS` (it takes `PanelProps`), and let the
+`DETACHABLE`, its component to `componentOf` (it takes `PanelProps`), and let the
 Editor's command call `panels.show(id)`; no call, message, window or permission changes.
 
 **In the app.** `kit/crates/decker/src/apps/panels.rs` makes, finds and closes the windows
 (`open_panel`, `close_panel`, `close_panels_of`, `close_self`, `raise_self`), named
-`panel-<panel>-<session>`; the permissions of `write.json` cover the main window and `panel-*`; when
-the main window is destroyed so are they. `write/src/panelWindows.ts` is the front end's
+`panel-<panel>-<session>`; the permissions of `write.json` cover `panel-*`, those of decker Stage too; when
+the main window is destroyed so are they. `ui/src/panels/tauri.ts` is the front end's
 side, and keeps the size and place of the window it runs in (Tauri's move and resize
 events). Nothing needs a shell at build time.
 **In a browser** the window is a second page (`window.open` with the size as features,
 `BrowserPanelWindows`); the tests drive it (`write/e2e/managers.test.mjs`, the other
-Write tests start with the managers docked, `harness.mjs`). decker Stage has no
-manager of its own: **Insert, Bibliography** and **Notations** open the libraries in [decker Library](managers.md).
+Write tests start with the managers docked, `harness.mjs`). decker Stage has the
+manager of the notations: a presentation answers the same calls as a document, and what the panel needs of
+either is in `SharedFile` (`ui/src/session/shared.svelte.ts`). It has none for the bibliography:
+**Insert, Bibliography** opens the library in [decker Library](managers.md).
 
 ## The bibliography manager
 

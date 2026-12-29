@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as desktop from "../../ui/smoke/desktop.mjs";
 import { INVOKE, KEYS, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
-import { assistantSees, copiesDiagnostics, menu, runsOnlyItsOwn } from "../../ui/smoke/steps.mjs";
+import { assistantSees, copiesDiagnostics, managerWindow, menu, runsOnlyItsOwn } from "../../ui/smoke/steps.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const sample = join(here, "../../../crates/decker-typeset/tests/samples/talk");
@@ -125,6 +125,8 @@ if (!onAScreen()) {
     console.log("ok: a build plays");
     await reuses(app);
     console.log("ok: a slide and the layouts of another presentation are taken");
+    await managerWindow(app, async () => shots && (await app.shot(join(shots, "stage-notations.png"))));
+    console.log("ok: the notations open in a window of their own");
     await assistantSees(app, folder);
     await copiesDiagnostics(app, () => menu(app, "Help", "copyDiagnostics"));
     console.log("ok: the diagnostics are copied");

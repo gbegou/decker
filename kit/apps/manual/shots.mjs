@@ -540,6 +540,16 @@ const pictures = {
     await settle(page);
     return page;
   },
+  "stage-notations": async (rig) => {
+    await rig.smallLibrary();
+    const page = await rig.open("stage", await rig.copy("pendulum-talk"));
+    await slide(page, 2);
+    const manager = await popup(page, () => menu(page, "View", "toggleNotations"));
+    await button(manager, "Dock").click();
+    await page.getByRole("region", { name: "Notations" }).waitFor();
+    await settle(page);
+    return page;
+  },
   "stage-slides-from": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
     answer(page, await rig.copy("pendulum-talk"));

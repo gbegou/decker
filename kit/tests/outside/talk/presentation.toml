@@ -1,4 +1,4 @@
-format = 5
+format = 6
 title = "Why the sea *rises*"
 date = "2026-12-09"
 bibliography = ["references.bib"]
@@ -327,4 +327,10 @@ alt = "The tank, small, beside the list of credits"
 
 [[slides.elements]]
 type = "credits"
+rect = [60.0, 60.0, 500.0, 300.0]
+
+[[slides]]
+
+[[slides.elements]]
+type = "symbols"
 rect = [60.0, 60.0, 500.0, 300.0]

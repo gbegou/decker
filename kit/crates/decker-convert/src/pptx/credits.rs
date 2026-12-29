@@ -3,11 +3,13 @@
 //! PowerPoint has no caption of a picture. Before the slides are written, a picture with words under it becomes
 //! a group: the picture, then a text for each. The group has the place, the rotation and the builds of the
 //! element, so that all of it comes together. The credits printed in the corner or at the foot of a slide are a
-//! text over the rest, and the list of the credits a text too. None of it follows the pictures any more.
+//! text over the rest, and the list of the credits a text too; that of the notations is a table. None of it
+//! follows the pictures or the formulas any more.
 
 use std::borrow::Cow;
 
 use decker_doc::{Align, CreditPlace, Credited, Picture};
+use decker_science::notations::NotationSet;
 use decker_slides::{
     picture_credits, Container, Credits, Element, ElementAttrs, ElementKind, Group, Operation, Output, Paragraph,
     PictureBox, Presentation, Rect, SlideId, TextBody, TextBox, VerticalAlign,
@@ -32,7 +34,7 @@ const AROUND: f64 = 7.2;
 const LIST_SIZE: f64 = 18.0;
 
 /// The presentation with the captions and the credits its slides show as texts; itself when there are none.
-pub(super) fn spelled_out(presentation: &Presentation) -> Cow<'_, Presentation> {
+pub(super) fn spelled_out<'p>(presentation: &'p Presentation, set: Option<&NotationSet>) -> Cow<'p, Presentation> {
     let mut spelled = Cow::Borrowed(presentation);
     for slide in presentation.slides() {
         let look = presentation.look_of(slide);
@@ -41,7 +43,7 @@ pub(super) fn spelled_out(presentation: &Presentation) -> Cow<'_, Presentation> 
         for (index, element) in slide.elements.iter().enumerate() {
             let mut kind = element.kind.clone();
             // The ids of what is made come from the copy, which is made when there is something to make.
-            let mut made = Maker { spelled: &mut spelled, size };
+            let mut made = Maker { spelled: &mut spelled, set, size };
             if !made.change(&mut kind, element.attrs.rect) {
                 continue;
             }
@@ -59,14 +61,16 @@ pub(super) fn spelled_out(presentation: &Presentation) -> Cow<'_, Presentation> 
 }
 
 /// What makes the texts of a slide.
-struct Maker<'m, 'p> {
+struct Maker<'m, 'p, 's> {
     /// The copy they go in, for their ids.
     spelled: &'m mut Cow<'p, Presentation>,
+    /// The notations of the presentation.
+    set: Option<&'s NotationSet>,
     /// The size of the texts of the slide.
     size: f64,
 }
 
-impl Maker<'_, '_> {
+impl Maker<'_, '_, '_> {
     /// Changes an element, or those inside it, that show a caption or a credit; whether something changed. `rect` is
     /// its rectangle in points.
     fn change(&mut self, kind: &mut ElementKind, rect: Rect) -> bool {
@@ -80,6 +84,11 @@ impl Maker<'_, '_> {
             },
             ElementKind::Credits(credits) => {
                 *kind = list(&picture_credits(self.spelled, Some(Output::Talk)), credits);
+                true
+            }
+            ElementKind::Symbols(symbols) => {
+                let nothing = || ElementKind::Text(TextBox::default());
+                *kind = super::notations::table(self.spelled, self.set, symbols, rect).unwrap_or_else(nothing);
                 true
             }
             ElementKind::Group(group) => {
@@ -203,7 +212,7 @@ mod tests {
         let picture = Picture { source: "tank.png".into(), credit: CreditPlace::Under, caption, ..Picture::default() };
         let attrs = ElementAttrs { rect: Rect::new(100.0, 100.0, 200.0, 200.0), rotation: 30.0, ..Default::default() };
         presentation.push_element(&slide, attrs, ElementKind::Picture(PictureBox { picture, ..Default::default() }));
-        let spelled = spelled_out(&presentation);
+        let spelled = spelled_out(&presentation, None);
         let turned = &spelled.slides()[0].elements[0];
         let ElementKind::Group(group) = &turned.kind else { panic!("{turned:?}") };
         // The group is turned as a whole, and what is in it stands upright in it, one under the other.

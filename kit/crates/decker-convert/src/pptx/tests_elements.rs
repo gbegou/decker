@@ -2,10 +2,11 @@
 //! slide and the slide's XML is checked.
 
 use decker_doc::{Align, Diagnostic, Merge, Picture, Table};
+use decker_science::NotationSet;
 use decker_slides::{
     Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
-    Paragraph, PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox,
-    TextBody, TextBox, Transition, Trigger, TypstBox, Video, Visibility,
+    Paragraph, PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, SymbolList,
+    TableBox, TextBody, TextBox, Transition, Trigger, TypstBox, Video, Visibility,
 };
 use decker_text::{CharStyle, Inline, Text};
 
@@ -424,4 +425,35 @@ fn a_text_that_shrinks_says_how_much() {
     };
     assert_eq!(fit(2).as_deref(), Some(""));
     assert_eq!(fit(26).as_deref(), Some(" fontScale=\"77500\" lnSpcReduction=\"20000\""));
+}
+
+/// Two groups; one notation is used by no slide, and one has arguments and a formula in its meaning.
+const NOTATIONS: &str = "languages = ['en']\n[groups.flow]\ntitle = 'Flow'\n[notations.depth]\nsymbol = 'h'\n\
+    description = 'Depth'\nunits = 'm/s'\n[notations.average]\ngroup = 'flow'\narguments = 1\n\
+    symbol = 'overline(#1)'\ndescription = 'Mean over $depth$'\n[notations.unused]\ngroup = 'flow'\nsymbol = 'z'\n\
+    description = 'Never'\n";
+
+#[test]
+fn the_list_of_symbols_is_a_table_of_those_the_slides_use() {
+    let set = NotationSet::from_toml(NOTATIONS).expect("notations");
+    let mut presentation = Presentation::new();
+    let shown = presentation.push_slide(SlideAttrs::default());
+    let formula = Formula { source: "average(depth)".into(), ..Formula::default() };
+    presentation.push_element(&Container::Slide(shown), at(0.0, 0.0, 300.0, 60.0), ElementKind::Formula(formula));
+    let listing = presentation.push_slide(SlideAttrs::default());
+    let list = ElementKind::Symbols(SymbolList::default());
+    presentation.push_element(&Container::Slide(listing), at(50.0, 100.0, 800.0, 400.0), list.clone());
+    let place = std::path::Path::new(".");
+    let written = write(&presentation, Some(&set), place).expect("written");
+    let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
+    assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+    for said in ["<a:t>Depth</a:t>", "<a:t>Mean over </a:t>", "<a:t>Flow</a:t>", "gridSpan=\"3\""] {
+        assert!(slide.contains(said), "{said}: {slide}");
+    }
+    assert!(!slide.contains("Never"), "{slide}");
+    assert_eq!(slide.matches("<a:tr ").count(), 4, "two notations, a title, and the rest of the box: {slide}");
+    // Without notations it is a box with nothing in it.
+    let written = write(&presentation, None, place).expect("written");
+    let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
+    assert!(!slide.contains("<a:tbl>"), "{slide}");
 }

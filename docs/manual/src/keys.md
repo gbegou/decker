@@ -243,6 +243,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Entries from .bib file… |  | Add everything in a .bib file to the bibliography, to cite with @. You can also drop the file on the window. |
 | Bibliography library |  | Open your bibliography in decker Library, to cite from it in this presentation. |
 | Notation library |  | Open your notations in decker Library, to use them in this presentation. |
+| New notation… |  | Add a notation or an acronym to the presentation. |
 | Rectangle |  | Insert a rectangle. |
 | Ellipse |  | Insert an ellipse. |
 | Line |  | Insert a straight line. |
@@ -263,6 +264,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Outline |  | Insert the list of sections, with the current one highlighted. |
 | Bibliography |  | Insert a list with every entry cited in the presentation. |
 | Picture credits |  | Insert a list with the picture credits and the slides they belong to. |
+| List of symbols |  | Insert a list with the notations used in the presentation. |
 | Slide number |  | Add the slide number to the current slide's layout, for every slide that uses it. |
 | Date |  | Add the presentation date to the current slide's layout. |
 | Footer |  | Add a footer with the presentation title to the current slide's layout. |
@@ -302,6 +304,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | New section |  | Add a slide after the current one that starts a section. Its title names the section. |
 | New bibliography slide |  | Add a slide after the current one, with every cited entry. |
 | New credits slide |  | Add a slide after the current one, with every picture credit, even those not shown on their slides. |
+| New symbols slide |  | Add a slide after the current one, with the notations used in the presentation. |
 | Reuse slides… |  | Insert slides from another presentation or a PowerPoint file, with their pictures, notations and citations. |
 | Duplicate slide |  | Add a copy of the current slide after it. |
 | Delete slide |  | Delete the current slide, or the slides selected in the slide list. |
@@ -379,6 +382,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Go to properties | `F4` | Show the selection's properties and move the keyboard there, or go back to the text. |
 | Source | `Ctrl+Alt+S` | Show or hide the presentation source (presentation.toml). |
 | Changes and comments |  | Show or hide the tracked changes and comments. |
+| Notations |  | Open the notation manager, to add, edit, import and insert notations and acronyms. It opens in its own window, or next to the slide when docked. |
 | Versions |  | Show or hide the presentation's versions. You can save, compare and restore them. |
 | Problems |  | Show or hide the errors and warnings in the presentation. |
 | Snap to guides |  | Snap elements you drag to edges and centers, on the slide and on other elements. Hold Alt to move freely. |

@@ -1,4 +1,5 @@
-//! Changing the notations of the open document: the entries of `notations.toml`.
+//! Changing the notations of the open document: the entries of `notations.toml`. Those of a
+//! presentation are changed the same way (`slides/notations.rs`).
 //!
 //! Like a change to a `.bib` file, a change to the notations is a step of undo. The file
 //! is written at once, and the step remembers what it held before and after. A rename
@@ -18,7 +19,8 @@ use decker_text::{AcronymForm, Inline, InlineKind, Text};
 use super::{Done, Input, OpenDocument};
 use crate::folder::FolderError;
 use crate::history::FileEdit;
-use crate::notations::{EntryEdit, ImportItem, NotationChange};
+use crate::notation_library::NotationLibrary;
+use crate::notations::{known, missing_from, uses_in, EntryEdit, ImportItem, NotationChange, NotationUse};
 
 /// What a change of the notations did.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
@@ -49,6 +51,9 @@ pub enum NotationsError {
     /// The text could not be changed along with the file.
     #[error(transparent)]
     Edit(#[from] EditError),
+    /// The slides could not be changed along with the file.
+    #[error(transparent)]
+    Slides(#[from] decker_slides::edit::EditError),
 }
 
 /// What a change leaves to do besides writing the file.
@@ -323,10 +328,15 @@ fn import(source: &mut NotationSource, items: Vec<ImportItem>) -> Result<Vec<Str
     Ok(names)
 }
 
-impl OpenDocument {
-    /// What a change of the notations may need besides the file: the library file, as last
-    /// read, and what the document uses.
-    fn notations_context(&mut self, change: &NotationChange) -> Context<'_> {
+impl<'a> Context<'a> {
+    /// What a change may need: the library file, read when the change is about it, and what the text
+    /// uses, which `uses` finds once it is given the names to look for.
+    pub(crate) fn of(
+        change: &NotationChange,
+        mine: Option<&NotationSet>,
+        library: &'a mut NotationLibrary,
+        uses: impl FnOnce(&HashSet<String>) -> Vec<NotationUse>,
+    ) -> Context<'a> {
         let wants_library = matches!(
             change,
             NotationChange::Put { .. }
@@ -335,18 +345,17 @@ impl OpenDocument {
                 | NotationChange::AddMissing
         );
         if wants_library {
-            self.notation_library.load(false);
+            library.load(false);
         }
-        let mine = self.companions.notations.clone().unwrap_or_default();
-        let theirs = self.notation_library.set();
-        let mut known: HashSet<String> = mine.notations.iter().map(|notation| notation.name.clone()).collect();
-        known.extend(theirs.iter().flat_map(|set| set.notations.iter().map(|notation| notation.name.clone())));
-        let uses = self.document.notation_uses(&|word| known.contains(word));
-        let missing = theirs.map(|library| crate::notations::missing_from(&mine, library, &uses)).unwrap_or_default();
+        let uses = uses(&known(mine, Some(library)));
+        let empty = NotationSet::default();
+        let missing = library.set().map(|theirs| missing_from(mine.unwrap_or(&empty), theirs, &uses));
         let used = uses.into_iter().map(|used| used.name).collect();
-        Context { library: self.notation_library.source(), used, missing }
+        Context { library: library.source(), used, missing: missing.unwrap_or_default() }
     }
+}
 
+impl OpenDocument {
     /// Changes the notations: the file is written, the uses of a renamed entry follow, and
     /// all of it is one step of undo.
     ///
@@ -357,7 +366,9 @@ impl OpenDocument {
     pub fn change_notations(&mut self, change: NotationChange) -> Result<NotationsChanged, NotationsError> {
         let before = self.folder.read_beside(NOTATIONS_FILE)?;
         let mut source = NotationSource::parse(before.as_deref().unwrap_or(""));
-        let context = self.notations_context(&change);
+        let mine = self.companions.notations.as_ref();
+        let uses = |known: &HashSet<String>| uses_in(&self.document, known);
+        let context = Context::of(&change, mine, &mut self.notation_library, uses);
         let applied = apply(&mut source, change, &context)?;
         let after = source.text().to_string();
         let kept = before.as_deref().unwrap_or("") == after;
@@ -417,7 +428,7 @@ impl Applied {
 }
 
 /// What is put in the text for an entry: a formula that uses it, or the acronym.
-fn insertion_of(name: &str, set: Option<&NotationSet>) -> Text {
+pub(crate) fn insertion_of(name: &str, set: Option<&NotationSet>) -> Text {
     let acronym = set.is_some_and(|set| set.acronyms.iter().any(|one| one.name == name));
     let inline = if acronym {
         InlineKind::Acronym(decker_text::Acronym { key: name.to_string(), form: AcronymForm::Auto })

@@ -36,4 +36,4 @@ source: string, } } | { "type": "Typst", "value": {
 /**
  * The markup.
  */
-source: string, } } | { "type": "Outline" } | { "type": "References" } | { "type": "Credits" } | { "type": "Kind", "value": ElementKind };
+source: string, } } | { "type": "Outline" } | { "type": "References" } | { "type": "Credits" } | { "type": "Symbols" } | { "type": "Kind", "value": ElementKind };

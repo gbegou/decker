@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 
 use decker_doc::{Document, OperationError, Transaction};
 
+use crate::folder::Folder;
 use crate::open::Selection;
 use follow::Follower;
 
@@ -34,6 +35,17 @@ impl FileEdit {
     /// The change of a text.
     pub(crate) fn of_text(name: &str, before: Option<String>, after: String) -> FileEdit {
         FileEdit { name: name.to_string(), before: before.map(String::into_bytes), after: Some(after.into_bytes()) }
+    }
+
+    /// The name of the file and what it holds before the step is undone (or done again), if nobody
+    /// else wrote it since.
+    pub(crate) fn held(&self, undoing: bool) -> (&str, Option<&[u8]>) {
+        (self.name.as_str(), if undoing { self.after.as_deref() } else { self.before.as_deref() })
+    }
+
+    /// The name of the file and what it holds once the step is undone, or done again.
+    pub(crate) fn written(&self, undoing: bool) -> (String, Option<Vec<u8>>) {
+        (self.name.clone(), if undoing { self.before.clone() } else { self.after.clone() })
     }
 }
 
@@ -148,9 +160,7 @@ impl History {
     /// since; `None` is "no file".
     pub(crate) fn files_to_step(&self, undoing: bool) -> impl Iterator<Item = (&str, Option<&[u8]>)> {
         let step = if undoing { self.undo.last() } else { self.redo.last() };
-        step.into_iter()
-            .flat_map(|step| &step.files)
-            .map(move |edit| (edit.name.as_str(), if undoing { edit.after.as_deref() } else { edit.before.as_deref() }))
+        step.into_iter().flat_map(|step| &step.files).map(move |edit| edit.held(undoing))
     }
 
     /// Undoes the last command. `selection` is what is selected now: redoing selects it
@@ -209,18 +219,31 @@ fn step(
     // A transaction gives back its inverse under its own name: "Typing" is undone and
     // redone as "Typing".
     // Each file goes back to what it held before, or forward to what it held after.
-    let write = files.iter().map(|edit| {
-        let text = if undoing { edit.before.clone() } else { edit.after.clone() };
-        (edit.name.clone(), text)
-    });
-    let write = write.collect();
+    let write = files.iter().map(|edit| edit.written(undoing)).collect();
     to.push(Step { transaction: Transaction { name: name.clone(), ..inverse }, selection, files });
     Ok(Some(Stepped { name, selection: back, files: write }))
 }
 
+/// Whether the files a step writes are as it left them. A sentence when someone else wrote one since:
+/// these are written at once, not at the next save, and the step only knows the whole of what they held.
+pub(crate) fn may_step<'a>(
+    folder: &Folder,
+    mut files: impl Iterator<Item = (&'a str, Option<&'a [u8]>)>,
+    undoing: bool,
+) -> Result<(), String> {
+    files.try_for_each(|(name, held)| {
+        let there = folder.bytes_beside(name).map_err(|error| error.to_string())?;
+        if there.as_deref() == held {
+            return Ok(());
+        }
+        let what = if undoing { "undo" } else { "redo" };
+        Err(format!("Could not {what}: another program has changed {name} since."))
+    })
+}
+
 /// The changes of files made one after the other, as one change of each file: from what it held
 /// before the first to what it held after the last.
-fn joined(edits: impl Iterator<Item = FileEdit>) -> Vec<FileEdit> {
+pub(crate) fn joined(edits: impl Iterator<Item = FileEdit>) -> Vec<FileEdit> {
     let mut files: Vec<FileEdit> = Vec::new();
     for edit in edits {
         match files.iter_mut().find(|earlier| earlier.name == edit.name) {

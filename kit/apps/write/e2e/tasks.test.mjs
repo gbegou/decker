@@ -124,15 +124,17 @@ test("F6 goes from panel to panel, a panel opened by a command has the keyboard,
   await atEndOfMethod(page);
   await command(page, "Document and layout");
   const pane = () => page.evaluate(() => document.activeElement?.closest("[data-pane]")?.dataset.pane ?? "");
-  await until(async () => (await pane()) === "whole", "the keyboard in the panel");
+  // A key waits for what the keys before it did: the panel has the keyboard a moment later.
+  const comesTo = (name) => until(async () => (await pane()) === name, `the keyboard in ${name}`);
+  await comesTo("whole");
   await page.keyboard.press("Escape");
   await until(() => inText(page), "the keyboard back in the text");
   await page.keyboard.press("F6");
-  assert.equal(await pane(), "whole");
+  await comesTo("whole");
   await page.keyboard.press("F6");
-  assert.equal(await pane(), "outline");
+  await comesTo("outline");
   await page.keyboard.press("Shift+F6");
-  assert.equal(await pane(), "whole");
+  await comesTo("whole");
   await page.close();
 });
 

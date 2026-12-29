@@ -20,12 +20,15 @@
   import { createWithLayouts } from "$ui/slides/reuse.svelte";
   import type { Diagnostic } from "$ui/wire/Diagnostic";
   import { say } from "$ui/words/words";
+  import type { PanelWindows } from "$ui/panels/windows";
   import Editor from "./Editor.svelte";
 
   interface Props {
     backend: Backend;
+    /** How the panel of the notations gets a window of its own. */
+    windows: PanelWindows;
   }
-  let { backend }: Props = $props();
+  let { backend, windows }: Props = $props();
 
   /** The open presentation, if any. */
   let presentation: OpenPresentation | null = $state(null);
@@ -221,7 +224,7 @@
 {#if presentation}
   <!-- The key makes a fresh editor for another presentation. -->
   {#key presentation.session}
-    <Editor {backend} {presentation} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void close()} {onmoved} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
+    <Editor {backend} {presentation} {windows} {fresh} onopen={choose} oncreate={create} onopenat={(path) => void open(path)} onclose={() => void close()} {onmoved} onimport={importFile} onsettings={() => (settings = true)} onlayouts={() => createFrom()} />
   {/key}
   {#if imported}
     <ImportNotice {imported} now={presentation.diagnostics}

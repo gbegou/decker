@@ -8,6 +8,8 @@
 use decker_slides::edit::Selection;
 use decker_slides::{OperationError, Presentation, Transaction};
 
+use crate::history::{joined, FileEdit};
+
 /// One thing that can be undone or redone.
 #[derive(Debug, Clone, PartialEq)]
 struct Step {
@@ -17,6 +19,8 @@ struct Step {
     /// What is selected once it is applied: what was selected before the command when
     /// undoing, what the command had left selected when redoing.
     selection: Selection,
+    /// The files beside the presentation that changed with it.
+    files: Vec<FileEdit>,
 }
 
 /// What undoing or redoing did.
@@ -26,6 +30,8 @@ pub struct SlideStepped {
     pub name: String,
     /// What to select.
     pub selection: Selection,
+    /// The files to write because of the step, as for a document's (see `Stepped::files`).
+    pub files: Vec<(String, Option<Vec<u8>>)>,
 }
 
 /// The undo and redo stacks of an open presentation.
@@ -53,8 +59,23 @@ impl SlideHistory {
                 last.transaction.operations = undo.operations;
                 last.transaction.operations.extend(earlier);
             }
-            _ => self.undo.push(Step { transaction: undo, selection: before }),
+            _ => self.undo.push(Step { transaction: undo, selection: before, files: Vec::new() }),
         }
+    }
+
+    /// Records a change of a file beside the presentation that was just made, as a step of its own:
+    /// see [`crate::History::did_file`].
+    pub fn did_file(&mut self, name: &str, selection: Selection, file: FileEdit) {
+        self.redo.clear();
+        let transaction = Transaction { name: name.to_string(), operations: Vec::new() };
+        self.undo.push(Step { transaction, selection, files: vec![file] });
+    }
+
+    /// The files the next undo (or redo) writes, each with what it holds if nobody else wrote it
+    /// since; `None` is "no file".
+    pub(crate) fn files_to_step(&self, undoing: bool) -> impl Iterator<Item = (&str, Option<&[u8]>)> {
+        let step = if undoing { self.undo.last() } else { self.redo.last() };
+        step.into_iter().flat_map(|step| &step.files).map(move |edit| edit.held(undoing))
     }
 
     /// How many steps can be undone: a mark to give to [`SlideHistory::join_since`].
@@ -72,9 +93,10 @@ impl SlideHistory {
         // `split_off` takes the steps from `depth` on out of the list.
         let later = self.undo.split_off(depth);
         let selection = later.first().map(|step| step.selection.clone()).unwrap_or_default();
+        let files = joined(later.iter().flat_map(|step| step.files.clone()));
         // To undo them all, the last one is undone first.
         let operations = later.into_iter().rev().flat_map(|step| step.transaction.operations).collect();
-        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, selection });
+        self.undo.push(Step { transaction: Transaction { name: name.to_string(), operations }, selection, files });
     }
 
     /// Forgets what could be redone: after a script took back a step that failed, the
@@ -105,7 +127,7 @@ impl SlideHistory {
         presentation: &mut Presentation,
         selection: Selection,
     ) -> Result<Option<SlideStepped>, OperationError> {
-        step(&mut self.undo, &mut self.redo, presentation, selection)
+        step(&mut self.undo, &mut self.redo, presentation, selection, true)
     }
 
     /// Does again the last command undone.
@@ -118,7 +140,7 @@ impl SlideHistory {
         presentation: &mut Presentation,
         selection: Selection,
     ) -> Result<Option<SlideStepped>, OperationError> {
-        step(&mut self.redo, &mut self.undo, presentation, selection)
+        step(&mut self.redo, &mut self.undo, presentation, selection, false)
     }
 }
 
@@ -128,13 +150,15 @@ fn step(
     to: &mut Vec<Step>,
     presentation: &mut Presentation,
     selection: Selection,
+    undoing: bool,
 ) -> Result<Option<SlideStepped>, OperationError> {
-    let Some(Step { transaction, selection: back }) = from.pop() else { return Ok(None) };
+    let Some(Step { transaction, selection: back, files }) = from.pop() else { return Ok(None) };
     let name = transaction.name.clone();
     let inverse = presentation.apply_all(transaction)?;
-    to.push(Step { transaction: Transaction { name: name.clone(), ..inverse }, selection });
+    let write = files.iter().map(|edit| edit.written(undoing)).collect();
+    to.push(Step { transaction: Transaction { name: name.clone(), ..inverse }, selection, files });
     // What was selected may be gone (a slide the undo took away).
-    Ok(Some(SlideStepped { name, selection: back.kept(presentation) }))
+    Ok(Some(SlideStepped { name, selection: back.kept(presentation), files: write }))
 }
 
 #[cfg(test)]

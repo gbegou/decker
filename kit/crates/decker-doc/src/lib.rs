@@ -70,7 +70,7 @@ pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Pictur
 pub use label::{folded, label_fault, slug, usable_label, words_of_label};
 pub use layout_proposal::{LayoutProposal, ProposedLayout};
 pub use meta::{Author, Metadata};
-pub use notation_uses::{NotationUse, UseKind};
+pub use notation_uses::{short_formula, NotationUse, UseKind};
 pub use numbers::{cite, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target, NO_NUMBER};
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};

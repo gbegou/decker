@@ -47,8 +47,11 @@ pub(super) fn room(
 
 /// Whether an element is the content of its slide, and so takes the place kept for it.
 fn fills(kind: &ElementKind) -> bool {
-    use ElementKind::{Credits, Formula, Outline, Picture, References, Table, Typst, Video};
-    matches!(kind, Picture(_) | Video(_) | Table(_) | Formula(_) | Typst(_) | Outline(_) | References(_) | Credits(_))
+    use ElementKind::{Credits, Formula, Outline, Picture, References, Symbols, Table, Typst, Video};
+    matches!(
+        kind,
+        Picture(_) | Video(_) | Table(_) | Formula(_) | Typst(_) | Outline(_) | References(_) | Credits(_) | Symbols(_)
+    )
 }
 
 /// The first text placeholder of the layout, other than a title, that is still empty.

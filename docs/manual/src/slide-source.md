@@ -236,8 +236,9 @@ fills = [{ row = 2, column = 1, color = "#fff3b0" }]
 | `"outline"` | Your sections. `highlight` colors the current one, and `subsections = false` leaves out the subsections. |
 | `"references"` | The entries you cite. |
 | `"credits"` | The credits for your pictures. |
+| `"symbols"` | The [notations](stage/notations.md#a-list-of-symbols) your formulas use, with their meanings and units. |
 
-You can set the `size` on all three, and the `color` on an outline.
+You can set the `size` on all four, and the `color` on an outline.
 
 ### Groups
 

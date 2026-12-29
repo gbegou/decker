@@ -78,6 +78,22 @@ export async function assistantSees(app, root) {
 }
 
 /**
+ * Opens the notation manager from the View menu and checks that it comes in a window of its own; `seen` is
+ * called while it is the window driven.
+ */
+export async function managerWindow(app, seen = async () => {}) {
+  const [main] = await app.windows();
+  await menu(app, "View", "toggleNotations");
+  await until(async () => (await app.windows()).length === 2, "the window of the notation manager");
+  await app.switchTo((await app.windows()).find((handle) => handle !== main));
+  await app.until("return document.title.startsWith('Notations')", "the title of the manager");
+  // It works on the session of the main window, and its search box has the keyboard.
+  await app.until("return document.activeElement?.getAttribute('aria-label') === 'Search…'", "the search box");
+  await seen();
+  await app.switchTo(main);
+}
+
+/**
  * The window has its content security policy (docs/dev/architecture/apps.md, "What a window may load"): a script put in
  * the page does not run, and nothing is asked of the network. What is refused here is kept out of the log, where a
  * refusal is a fault (`sayRefusals` in driver.mjs).

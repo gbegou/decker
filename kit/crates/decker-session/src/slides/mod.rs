@@ -36,6 +36,7 @@ mod edit;
 mod fields;
 mod found;
 mod history;
+mod notations;
 mod outputs;
 mod presenting;
 mod reuse;
@@ -64,6 +65,7 @@ use decker_typeset::{Files, Patience};
 use crate::companions::Companions;
 use crate::folder::{Folder, FolderError, Written};
 use crate::library::Library;
+use crate::notation_library::NotationLibrary;
 use crate::open::Outside;
 use crate::saving::Saving;
 use crate::settings::Settings;
@@ -143,6 +145,8 @@ pub struct OpenPresentation {
     step: Option<(usize, String)>,
     /// The person's library of entries, read when an entry is first looked for.
     library: Library,
+    /// The person's library of notations, likewise.
+    notation_library: NotationLibrary,
     /// The spell checking: what was found in each text, and what the window was told.
     spelling: SlideSpelling,
     /// How long its own Typst code is waited for, when somebody can be asked.
@@ -202,6 +206,7 @@ impl OpenPresentation {
             caret_style: None,
             step: None,
             library: Library::new(Settings::standard()),
+            notation_library: NotationLibrary::new(Settings::standard()),
             spelling: SlideSpelling::new(folder_path.as_path()),
             patience: None,
         };

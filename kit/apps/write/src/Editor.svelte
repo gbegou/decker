@@ -55,7 +55,7 @@
   import { RAW, selectedWords } from "$ui/document/insert";
   import { DETACHABLE } from "$ui/panels/panels";
   import { Panels } from "$ui/panels/panels.svelte";
-  import { PANEL_COMPONENTS } from "$ui/panels/registry";
+  import { componentOf } from "$ui/panels/registry";
   import type { CommandId } from "$ui/commands/registry";
   import type { DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
@@ -617,7 +617,7 @@
         {/if}
         <!-- The panels that can have a window of their own, when the person keeps them here. -->
         {#each DETACHABLE as panel (panel.id)}
-          {@const Panel = PANEL_COMPONENTS[panel.id]}
+          {@const Panel = componentOf(panel.id, document)}
           {#if panels.isDocked(panel.id) && Panel}
             <SidePanel name={panel.id} onclose={() => shut(() => panels.show(panel.id))}>
               <Panel {document} newRequest={panels.creating[panel.id] ?? 0} onwent={() => pages?.focus()} onplace={() => panels.detach(panel.id)} />

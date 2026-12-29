@@ -70,6 +70,7 @@ mod formula_colors;
 mod geometry;
 mod kinds;
 mod look;
+mod notations;
 mod operation;
 mod presentation;
 mod reuse;
@@ -94,9 +95,11 @@ pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
 pub use kinds::{
-    CellFill, Credits, Formula, Group, Mask, Outline, PictureBox, Play, References, TableBox, TextBox, TypstBox, Video,
+    CellFill, Credits, Formula, Group, Mask, Outline, PictureBox, Play, References, SymbolList, TableBox, TextBox,
+    TypstBox, Video,
 };
 pub use look::Look;
+pub use notations::{shown_notations, SlideNotationUse};
 pub use operation::{Operation, OperationError, Transaction};
 pub use presentation::{Container, Presentation, Section, Settings};
 pub use reuse::{Brought, BroughtFormatting, Needs};

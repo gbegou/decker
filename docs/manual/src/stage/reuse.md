@@ -11,7 +11,8 @@ Under **Formatting**, choose how they should look:
   name, the slide keeps its own, and decker tells you.
 - **Keep source formatting** leaves them as they are and brings their layouts along.
 
-Their pictures, notations and cited entries come with them.
+Their pictures, cited entries and [notations](notations.md) come with them. If both talks have a notation with the same name but
+another symbol, this talk's version stays, and decker tells you which ones.
 
 ## From PowerPoint
 

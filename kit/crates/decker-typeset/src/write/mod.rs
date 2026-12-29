@@ -121,6 +121,24 @@ pub struct WrongFormula {
     pub message: String,
 }
 
+/// What a person can do when Typst says that it does not know a name: `None` when it says something else.
+///
+/// A notation written before it is added, or renamed or deleted by a co-author, leaves one.
+///
+/// ```
+/// let hint = decker_typeset::hint_for_name("unknown variable: rate").unwrap();
+/// assert!(hint.starts_with("No notation is named rate."));
+/// assert_eq!(decker_typeset::hint_for_name("unexpected argument"), None);
+/// ```
+pub fn hint_for_name(said: &str) -> Option<String> {
+    let (_, after) = said.split_once("unknown variable: ")?;
+    let name = after.split(|letter: char| letter.is_whitespace() || letter == ';').next().unwrap_or_default();
+    Some(format!(
+        "No notation is named {name}. Open Notations to add it or to take it from your library. If it was renamed, \
+         use its new name."
+    ))
+}
+
 impl WrongFormula {
     /// A displayed formula that Typst cannot read; `None` for one it can, and for an empty one: it is there to be
     /// typed in.

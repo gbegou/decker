@@ -54,7 +54,7 @@ Your file only changes when you call `save()`. To write to another file or folde
 `doc.save_copy("draft-2.dkw")`.
 
 `doc.import_notations(open("macros.tex").read())` adds the `\newcommand` and `\newacronym` lines from a LaTeX preamble to your
-notations. It returns the ones it left out, and why.
+notations. It returns the ones it left out, and why. Presentations have it too.
 
 ## Numbers from your results
 

@@ -233,6 +233,14 @@ pub struct Credits {
     pub size: Option<f64>,
 }
 
+/// The notations the slides use, with what each stands for and its units, group by group: the
+/// "Symbols" slide of a talk. What it lists is in the `notations.toml` of the presentation.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct SymbolList {
+    /// The size of its text, in points; `None` for a size that suits a slide (18).
+    pub size: Option<f64>,
+}
+
 /// Elements moved, resized and built together.
 ///
 /// The rectangles of its elements are fractions of the group's rectangle, so that moving

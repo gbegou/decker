@@ -200,6 +200,14 @@ export const CREDITS: Group[] = [
   },
 ];
 
+/** The list of the notations the slides use: fields of `Symbols`. */
+export const SYMBOLS: Group[] = [
+  {
+    title: "inspect.symbols",
+    fields: [{ kind: "decimal", path: "size", words: "inspect.textSize", min: 1, max: 400, nullable: true }],
+  },
+];
+
 /** The space around the paragraphs and between their lines, of a paragraph or of a placeholder (`style.`). */
 function spacing(of: string): Field[] {
   return [

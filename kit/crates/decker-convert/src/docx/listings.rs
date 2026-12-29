@@ -217,16 +217,8 @@ impl Writer<'_> {
     /// A text of the notations as runs: its formulas as Word formulas, and the entries it names
     /// (`@{depth}`) as they print, a symbol or a short form.
     fn set_text(&mut self, set: &NotationSet, language: &str, text: &str) -> String {
-        // A name between formulas is a formula too: the symbol it stands for.
-        let mut typst = text.to_string();
-        for name in references(text) {
-            let acronym = set.acronyms.iter().find(|acronym| acronym.name == name);
-            let short = acronym.map(|acronym| symbol_in(set, &acronym.short, language).typst);
-            let shown = short.unwrap_or_else(|| format!("${}$", flat_name(&name)));
-            typst = typst.replace(&format!("@{{{name}}}"), &shown);
-        }
         let mut runs = String::new();
-        for piece in text_pieces(&typst) {
+        for piece in pieces_in(set, language, text) {
             runs.push_str(&match piece {
                 TextPiece::Words(words) => plain_run("", &words),
                 TextPiece::Formula(formula) => self.inline_formula(&formula),
@@ -234,6 +226,19 @@ impl Writer<'_> {
         }
         runs
     }
+}
+
+/// The words and the formulas of a text of the notations, the entries it names (`@{depth}`) as they
+/// print: a symbol, which is a formula, or a short form.
+pub(crate) fn pieces_in(set: &NotationSet, language: &str, text: &str) -> Vec<TextPiece> {
+    let mut typst = text.to_string();
+    for name in references(text) {
+        let acronym = set.acronyms.iter().find(|acronym| acronym.name == name);
+        let short = acronym.map(|acronym| symbol_in(set, &acronym.short, language).typst);
+        let shown = short.unwrap_or_else(|| format!("${}$", flat_name(&name)));
+        typst = typst.replace(&format!("@{{{name}}}"), &shown);
+    }
+    text_pieces(&typst)
 }
 
 /// A cell of a list of notations, spanning `span` columns.
