@@ -8860,9 +8860,17 @@
     },
     "Equation": {
       "properties": {
+        "aligned": {
+          "default": false,
+          "type": "boolean"
+        },
         "alt": {
           "default": "",
           "type": "string"
+        },
+        "lettered": {
+          "default": false,
+          "type": "boolean"
         },
         "numbered": {
           "type": "boolean"

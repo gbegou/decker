@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "caaff8c5f108e4ed"
+SCHEMA_FINGERPRINT = "92fa3b5c38ec3ca8"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2914,7 +2914,9 @@ class EntrySummary(t.TypedDict):
 
 
 class _Equation_Optional(t.TypedDict, total=False):
+    aligned: bool
     alt: str
+    lettered: bool
 
 
 class Equation(_Equation_Optional):
