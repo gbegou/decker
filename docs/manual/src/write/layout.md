@@ -36,7 +36,7 @@ that decker picks what fits.
   1, a, A, i or I that stands alone, and prints the rest as it is. So `Exercise 1` gives "Exercise 1", "Exercise 2", and
   `Annexe A` gives "Annexe A", "Annexe B". References follow: "Exercise 2" instead of "Section 2". Lists and
   footnotes have a format too.
-- **Line spacing**: raise it for a double-spaced manuscript. **Line numbers** help reviewers.
+- **Line spacing**: the space between lines, compared with the text size. The A4 article has 0.65; about 1.3 looks double-spaced. **Line numbers** help reviewers.
 - **Indent after headings**: whether the first paragraph after a heading starts with a **First-line indent**, like the
   others. **By language** does it in French and Spanish, where books do.
 - **Math font**: leave it empty and decker uses the font that goes with your text, when there's one: Garamond-Math

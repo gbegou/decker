@@ -16,6 +16,8 @@ have:
   can take them.
 - **From LaTeX.** Click **Import from LaTeX…** and paste your preamble.
 
+To make a new one for this talk, choose **Insert, New notation…**.
+
 If your formulas already use names that only your library has, click **Add missing from library** at the top to add them all
 at once.
 
