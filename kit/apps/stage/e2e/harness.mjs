@@ -74,12 +74,13 @@ export async function start() {
       await page.waitForSelector(".sheet img");
       return { page, file: join(folder, "presentation.toml"), folder };
     },
-    /** A new page on the start screen, with nothing open. */
-    async startScreen(scale = 1) {
+    /** A new page on the start screen, with nothing open. `prepare` is called with the page before it loads. */
+    async startScreen(scale = 1, prepare = async () => {}) {
       const page = await browser.newPage({ viewport: { width: 1300, height: 860 }, deviceScaleFactor: scale });
       page.on("pageerror", (error) => {
         throw error;
       });
+      await prepare(page);
       await page.goto(`${address}?serve=${servePort}&addresses=keep`);
       return page;
     },
