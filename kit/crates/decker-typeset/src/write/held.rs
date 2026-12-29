@@ -96,8 +96,10 @@ impl Writer<'_> {
         if self.is_uncounted(block) {
             return Some(false.into());
         }
-        let printed = self.options.held.as_ref()?.number(block.id)?;
-        Some(Value::string(printed.text))
+        if let Some(printed) = self.options.held.as_ref().and_then(|held| held.number(block.id)) {
+            return Some(Value::string(printed.text));
+        }
+        self.apart.get(&block.id).map(|number| Value::string(number))
     }
 
     /// Whether a block is shown as removed: the others are numbered without it.
@@ -134,6 +136,24 @@ impl Writer<'_> {
         let layout = self.layout.in_language(&self.language);
         Some(reference_words(target, &format!("{}{letter}", number.text), form, &layout))
     }
+}
+
+/// The numbers of what is in the solutions, which are written: Typst would count it with the rest. `alone` has those
+/// of the whole document, for a chapter typeset alone.
+pub(super) fn numbers_apart(document: &Document, alone: Option<&Numbers>) -> BTreeMap<BlockId, String> {
+    if !document.blocks().iter().any(|block| block.kind.is_solution()) {
+        return BTreeMap::new();
+    }
+    let own;
+    let numbers = match alone {
+        Some(numbers) => numbers,
+        None => {
+            own = numbers_of(document);
+            &own
+        }
+    };
+    let apart = numbers.blocks.iter().filter(|(_, number)| number.apart);
+    apart.map(|(id, number)| (*id, number.text.clone())).collect()
 }
 
 /// The words of the references to what a tracked change removes, with the numbers it had before:

@@ -15,9 +15,11 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, OpenDocument};
+use decker_doc::Solutions;
+use decker_session::{is_presentation, solutions_left_out, OpenDocument};
 use decker_typeset::Engine;
 
+use crate::pdf_options::ShownOrNot;
 use crate::place::Named;
 use crate::report::counted;
 use crate::typeset::Of;
@@ -80,6 +82,10 @@ pub struct Arguments {
     /// drawings are programs, so only use this for documents you trust
     #[arg(long)]
     pub typeset_drawings: bool,
+    /// Write the solutions of a document (`::: {.solution}`) or leave them out: `show` or `hide` [default: the
+    /// document's]
+    #[arg(long, value_enum)]
+    pub solutions: Option<ShownOrNot>,
 }
 
 /// Runs the command: opens the document as an app does, writes it, and prints what
@@ -90,8 +96,11 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         return export_slides::run(arguments, &named);
     }
     let (open, chapter) = named.open()?;
-    let (document, companions) = (open.document(), open.companions());
+    let solutions = arguments.solutions.map(Solutions::from);
+    let (document, companions) = (open.document().with_solutions(solutions), open.companions());
+    let document = document.as_ref();
     let folder = open.folder().path();
+    report::print(document, &solutions_left_out(document));
     let output = match &arguments.output {
         Some(output) => output.clone(),
         None => match &chapter {
@@ -133,10 +142,10 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             // A chapter is written as it is when it's open alone.
             let alone = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?.0;
             let (files, options) = (alone.files(), alone.export_options());
-            let (engine, document) = (Engine::new(), alone.document());
-            let exported = decker_convert::typst_project::export(&engine, document, &files, &options, &output);
+            let (engine, document) = (Engine::new(), alone.document().with_solutions(solutions));
+            let exported = decker_convert::typst_project::export(&engine, &document, &files, &options, &output);
             let (files, problems) = exported.map_err(|error| error.to_string())?;
-            report::print(document, &problems);
+            report::print(&document, &problems);
             files
         }
         Format::Powerpoint | Format::Svg | Format::Png => {

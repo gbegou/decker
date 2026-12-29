@@ -7,7 +7,7 @@
 //! | a figure, a panel | `fig:tank` | `fig:tank` |
 //! | a table | `tab:runs` | `tbl:runs` |
 //! | a formula, a listing, a heading | `eq:energy`, `lst:speed`, `sec:method` | the same |
-//! | a theorem, an appendix, a heading without a number | `thm:stokes` | nothing |
+//! | a theorem, an appendix, a heading without a number, what is in a solution | `thm:stokes` | nothing |
 //!
 //! A label that starts otherwise is written in its way. What it has nothing for is written here: a theorem gets
 //! its heading, "Theorem 1 (Stokes).", and a reference to it is a link that shows its word and its number.
@@ -36,14 +36,14 @@ impl Labels {
         let layout = resolve(&document.layout, &document.meta.language);
         let numbers = numbers(document, &layout);
         // In the order of the names, so that the file is the same at each export.
-        let ordered: BTreeMap<&String, Counted> =
-            numbers.labels.iter().map(|(label, target)| (label, target.number.kind)).collect();
+        let ordered: BTreeMap<&String, &Number> =
+            numbers.labels.iter().map(|(label, target)| (label, &target.number)).collect();
         let mut taken = BTreeSet::new();
         let mut names = BTreeMap::new();
         // Those that keep their name take it first.
         for keeps in [true, false] {
-            for (label, kind) in &ordered {
-                let wanted = named_for(*kind, label);
+            for (label, number) in &ordered {
+                let wanted = named_for(number, label);
                 if (wanted == **label) != keeps {
                     continue;
                 }
@@ -95,8 +95,8 @@ impl Labels {
         });
         let number = &target.number;
         let kind = match (number.kind, reference.form) {
-            (Counted::Theorem | Counted::Appendix, _) | (Counted::Section | Counted::Chapter, _)
-                if number.text.is_empty() || matches!(number.kind, Counted::Theorem | Counted::Appendix) =>
+            (kind, _)
+                if number.apart || number.text.is_empty() || matches!(kind, Counted::Theorem | Counted::Appendix) =>
             {
                 let words = match reference.form {
                     _ if number.text.is_empty() => self.titles.get(&reference.label).cloned().unwrap_or_default(),
@@ -104,7 +104,9 @@ impl Labels {
                     ReferenceForm::Parens => format!("({})", number.text),
                     ReferenceForm::Number | ReferenceForm::Page => number.text.clone(),
                 };
-                let style = CharStyle { link: Some(format!("#{label}")), ..CharStyle::default() };
+                // A formula of a solution has its number in it, and no label to go to.
+                let has_place = !(number.apart && kind == Counted::Equation);
+                let style = CharStyle { link: has_place.then(|| format!("#{label}")), ..CharStyle::default() };
                 InlineKind::Run(Run { text: words, style })
             }
             (_, ReferenceForm::Full) => InlineKind::Reference(Reference { label, form: ReferenceForm::Full }),
@@ -115,6 +117,11 @@ impl Labels {
             }),
         };
         (kind, warning)
+    }
+
+    /// The number of a block that is counted with those of the solutions; `None` for any other.
+    pub(super) fn apart(&self, block: &Block) -> Option<&Number> {
+        self.numbers.blocks.get(&block.id).filter(|number| number.apart)
     }
 
     /// The heading of a theorem, "Theorem 1 (Stokes). ", in bold; that of a proof in italics.
@@ -134,8 +141,12 @@ impl Labels {
 }
 
 /// How a label is named for pandoc-crossref to know what it is of.
-fn named_for(kind: Counted, label: &str) -> String {
-    let start = match kind {
+fn named_for(number: &Number, label: &str) -> String {
+    if number.apart {
+        // One in a solution has its number written: pandoc-crossref is not to count it.
+        return format!("solution-{}", label.replace(':', "-"));
+    }
+    let start = match number.kind {
         Counted::Figure | Counted::Panel => "fig:",
         Counted::Table => "tbl:",
         Counted::Code => "lst:",

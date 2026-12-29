@@ -119,13 +119,15 @@ fn attrs((base, ours, theirs): (&BlockAttrs, &BlockAttrs, &BlockAttrs), tally: &
     };
     let attrs = BlockAttrs {
         label: fields::one(&base.label, &ours.label, &theirs.label, &mut clash),
-        continues: fields::one(&base.continues, &ours.continues, &theirs.continues, &mut clash),
+        continues: ours.continues,
+        deeper: ours.deeper,
         landscape: fields::one(&base.landscape, &ours.landscape, &theirs.landscape, &mut clash),
         wide: fields::one(&base.wide, &ours.wide, &theirs.wide, &mut clash),
         language: fields::one(&base.language, &ours.language, &theirs.language, &mut clash),
         unread: fields::one(&base.unread, &ours.unread, &theirs.unread, &mut clash),
         revision,
     };
+    let depth = fields::one(&base.depth(), &ours.depth(), &theirs.depth(), &mut clash);
     tally.choices += usize::from(clash);
-    attrs
+    attrs.at_depth(depth)
 }

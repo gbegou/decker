@@ -115,6 +115,9 @@ Two bodies never share a place.
 :::
 ```
 
+A `.solution` holds the answer to an exercise. Your exports leave it out unless you
+[ask for it](write/exams.md#give-the-paper-without-the-solutions).
+
 If decker doesn't know the name after the dot, as in `::: {.toc}`, it prints the text inside as usual and tells you
 in **View, Problems**.
 

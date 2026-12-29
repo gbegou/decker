@@ -139,6 +139,8 @@ pub fn export(
     };
     log::info!("writing Markdown for pandoc: {}", to.display());
     let mut cleaner = Cleaner::new(&document.meta);
+    let printed = document.as_printed();
+    let document = printed.as_ref();
     // pandoc knows no drawing of decker: each is written as a PDF beside its folder.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pandoc, "pandoc.drawing");
     let document = pictured.document.as_ref();

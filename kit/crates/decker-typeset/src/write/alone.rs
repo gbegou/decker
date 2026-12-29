@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{Block, BlockKind, Document};
+use decker_doc::{Block, BlockKind, Document, InSolution};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -99,15 +99,40 @@ impl Counted {
     /// What there is once these blocks come after it.
     #[must_use]
     pub(crate) fn and(mut self, blocks: &[Block], layout: &ResolvedLayout) -> Counted {
+        let mut solutions = InSolution::default();
         for block in blocks {
-            self.count(block, layout);
+            // What is in a solution is counted apart, but for its notes.
+            if solutions.next(block) {
+                self.notes += notes_of(block);
+            } else {
+                self.count(block, layout);
+            }
         }
         self
     }
 
+    /// The Typst that takes the numbered things among these blocks off the counters. Typst counts what is in a
+    /// solution though its numbers are written.
+    pub(super) fn taken_back(inside: &[Block], layout: &ResolvedLayout) -> String {
+        let mut own = Counted::default();
+        inside
+            .iter()
+            .filter(|block| !matches!(block.kind, BlockKind::Heading(_)))
+            .for_each(|one| own.count(one, layout));
+        let back = |counter: &str, count: usize| format!("#counter({counter}).update(n => n - {count})");
+        let mut out = String::new();
+        if own.equations > 0 {
+            out.push_str(&back("math.equation", own.equations));
+        }
+        for (kind, count) in &own.figures {
+            out.push_str(&back(&format!("figure.where(kind: {})", typst_kind(kind)), *count));
+        }
+        out
+    }
+
     /// Counts a block. One that a tracked change removes has notes, and no number.
     fn count(&mut self, block: &Block, layout: &ResolvedLayout) {
-        self.notes += block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(notes_in).sum::<usize>();
+        self.notes += notes_of(block);
         if block.is_struck() {
             return;
         }
@@ -156,15 +181,23 @@ impl Counted {
             out.push_str(&format!("#counter(math.equation).update({})\n", self.equations));
         }
         for (kind, count) in &self.figures {
-            // The kinds that are Typst's own are functions, not strings.
-            let kind = match kind.as_str() {
-                "image" | "table" | "raw" => kind.clone(),
-                own => format!("{own:?}"),
-            };
-            out.push_str(&format!("#counter(figure.where(kind: {kind})).update({count})\n"));
+            out.push_str(&format!("#counter(figure.where(kind: {})).update({count})\n", typst_kind(kind)));
         }
         out
     }
+}
+
+/// A kind of figure as Typst reads it: those that are Typst's own are functions, not strings.
+fn typst_kind(kind: &str) -> String {
+    match kind {
+        "image" | "table" | "raw" => kind.to_string(),
+        own => format!("{own:?}"),
+    }
+}
+
+/// How many notes a block has.
+fn notes_of(block: &Block) -> usize {
+    block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(notes_in).sum()
 }
 
 /// How many notes a text has, those inside notes included.

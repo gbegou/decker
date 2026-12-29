@@ -86,7 +86,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 
 | Command | Keys | What it does |
 |---|---|---|
-| Paragraph style… |  | Make the current paragraph a heading, a list item, a quotation, a theorem or a proof. |
+| Paragraph style… |  | Make the current paragraph a heading, a list item, a quotation, a theorem, a proof or a solution. |
 | Paragraph | `Ctrl+Alt+0` | Make the current heading or list item an ordinary paragraph. |
 | Heading 1 | `Ctrl+Alt+1` | Make the current paragraph a section heading. |
 | Heading 2 | `Ctrl+Alt+2` | Make the current paragraph a subsection heading. |

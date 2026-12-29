@@ -85,8 +85,7 @@ the same calls from the command line, Python and assistants. Left: the trial aga
 
 Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
 
-- **Solutions, shown or hidden**: a block for the solution of a question, printed or not as asked when the PDF is made or the
-  document exported (`--solutions hide|show`, a box in the window). The paper and its key are then one document.
+- **Solutions, shown or hidden**: done ([Exercises and exams](../manual/src/write/exams.md)).
 - **Named values**: a file `values.toml` in the document, whose values are used in the text and in formulas, and written out in every
   export. Numbers and units are formatted: significant figures, a decimal comma where the language has one. A variant of a
   paper is the same document with other values.

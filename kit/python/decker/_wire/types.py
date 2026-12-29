@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "67647893d495308b"
+SCHEMA_FINGERPRINT = "2e5fa69893911b87"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -358,6 +358,7 @@ class Block(t.TypedDict):
 
 
 class _BlockAttrs_Optional(t.TypedDict, total=False):
+    deeper: int
     label: t.Optional[str]
     language: t.Optional[str]
     revision: t.Optional["Revision"]
@@ -993,6 +994,7 @@ class Call_Choose(t.TypedDict):
 class _Call_Export_Value_Optional(t.TypedDict, total=False):
     chapter_only: t.Optional[bool]
     drawings: t.Optional["DrawingsAsked"]
+    solutions: t.Optional["Solutions"]
 
 
 class Call_Export_Value(_Call_Export_Value_Optional):
@@ -2163,6 +2165,7 @@ class Command_Indent(t.TypedDict):
 
 class _Command_InsertBlock_Value_Optional(t.TypedDict, total=False):
     after: t.Optional["BlockId"]
+    deeper: t.Optional[int]
 
 
 class Command_InsertBlock_Value(_Command_InsertBlock_Value_Optional):
@@ -4504,6 +4507,7 @@ class _Metadata_Optional(t.TypedDict, total=False):
     hide_authors: bool
     numbers_on_demand: bool
     pictures: t.List["PictureInfo"]
+    solutions: "Solutions"
     unread: t.Dict[str, str]
 
 
@@ -5134,6 +5138,7 @@ class _PdfChoices_Optional(t.TypedDict, total=False):
     hide_authors: t.Optional[bool]
     metadata: t.Optional["FileMetadata"]
     pages: str
+    solutions: t.Optional["Solutions"]
     standard: t.Optional[str]
     tagged: bool
 
@@ -5790,6 +5795,7 @@ class Reply_FormulaSaid(t.TypedDict):
 
 class Reply_PdfCheck_Value(t.TypedDict):
     problems: t.List["Diagnostic"]
+    solutions: int
     written: "WrittenMetadata"
 
 
@@ -7238,6 +7244,9 @@ SlidesPdf = t.Union[t.Literal["Talk"], t.Literal["Handout"], "SlidesPdf2", t.Lit
 class SlidesReview(t.TypedDict):
     comments: t.List["SlideComment"]
     proposals: t.List["Proposal"]
+
+
+Solutions = t.Literal["hide", "show"]
 
 
 class SourceFile(t.TypedDict):

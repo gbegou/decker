@@ -118,6 +118,7 @@ export const write = {
   "shape.remark": option("Remark"),
   "shape.example": option("Example"),
   "shape.proof": option("Proof"),
+  "shape.solution": option("Solution"),
   // The start screen.
   "start.title": name("decker Write"),
   "start.lead": hint("Scientific documents, typeset as you write."),

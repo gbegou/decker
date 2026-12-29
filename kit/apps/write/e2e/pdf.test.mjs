@@ -173,3 +173,28 @@ test("a document with tracked changes says that the PDF shows them marked", asyn
   await box.getByText("The document has 1 tracked change.").waitFor();
   await page.close();
 });
+
+test("the solutions are left out, unless one asks, for that file only", async () => {
+  // More than a page of solution: the file with it is longer.
+  const { page } = await rig.open(`Question.\n\n::: {.solution}\n${"So.\n\n".repeat(70)}:::\n`);
+  const pagesOf = (pdf) => pdf.match(/\/Type\s*\/Page\b/g)?.length;
+  let box = await boxOf(page);
+  await box.getByText("leaves out 1 solution").waitFor();
+  assert.equal(pagesOf(await exported(page, box)), 1);
+  box = await boxOf(page);
+  await box.getByLabel("Solutions").check();
+  await box.getByText("prints 1 solution").waitFor();
+  assert.ok(pagesOf(await exported(page, box)) > 1);
+  // The next file may be for students.
+  box = await boxOf(page);
+  assert.equal(await box.getByLabel("Solutions").isChecked(), false);
+  await page.keyboard.press("Escape");
+  await page.close();
+});
+
+test("a document without solutions is not asked about them", async () => {
+  const { page } = await rig.open(TEXT);
+  const box = await boxOf(page);
+  assert.equal(await box.getByLabel("Solutions").count(), 0);
+  await page.close();
+});

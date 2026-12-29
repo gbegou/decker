@@ -108,6 +108,8 @@ struct Writer<'a> {
     packages: BTreeSet<&'static str>,
     /// The kinds of theorems the body uses: each is declared in the preamble.
     theorems: BTreeSet<String>,
+    /// Whether the blocks being written are in a solution.
+    in_solution: bool,
     /// Whether the blocks being written come before the first numbered section, on pages numbered i, ii, iii.
     front: bool,
     /// Whether an appendix was started: `\appendix` is written once.
@@ -157,6 +159,7 @@ impl<'a> Writer<'a> {
             packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
             listings: false,
             theorems: BTreeSet::new(),
+            in_solution: false,
             front,
             appendix: false,
             opener: String::new(),

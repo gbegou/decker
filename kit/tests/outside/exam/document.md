@@ -37,6 +37,18 @@ A gate of width $b = 2 thin "m"$ holds water.^[Fresh water.]
 
     $$ F = 1/2 rho g b h^2 $$ {#eq:force}
 
+    ::: {.solution name="by hand"}
+    From the pressure at the foot, @eq:foot:
+
+    $$ p = rho g h $$ {#eq:foot}
+
+    1. The mean is half of it, as @thm:mean says.
+
+    ::: {.lemma #thm:mean}
+    The mean of a line is that of its ends.
+    :::
+    :::
+
 2. Find the moment.
     1. At the hinge.
     2. At the foot.

@@ -11,7 +11,7 @@ use crate::macros::MacroScope;
 use crate::manager::ManagerCall;
 use crate::spelling::SpellPlace;
 use decker_doc::edit::{Command, Query};
-use decker_doc::{Block, BlockId, Position};
+use decker_doc::{Block, BlockId, Position, Solutions};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
     BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
@@ -499,6 +499,10 @@ pub enum Call {
         #[serde(default)]
         #[ts(optional)]
         chapter_only: Option<bool>,
+        /// Whether a document is written with its solutions; as it says itself when it is left out.
+        #[serde(default)]
+        #[ts(optional)]
+        solutions: Option<Solutions>,
     },
     /// Ask for the words a PDF gives to a formula nobody described, for people who listen to it.
     /// Answered by [`Reply::FormulaSaid`].

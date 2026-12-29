@@ -56,6 +56,8 @@ pub fn export(
     to: &Path,
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     log::info!("writing a Typst project in {}", to.display());
+    let printed = document.as_printed();
+    let document = printed.as_ref();
     let exported = typeset_for_export(engine, document, files, options)?;
     write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, Cleaner::new(&document.meta)))
 }

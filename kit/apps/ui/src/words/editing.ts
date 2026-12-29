@@ -110,7 +110,7 @@ export const editing = {
   "insertRaw": command("Raw Typst"),
   "insertRaw.help": explain("Insert your own Typst code, with LaTeX code to use instead in the LaTeX export."),
   "chooseShape": command("Paragraph style…"),
-  "chooseShape.help": help("Make the current paragraph a heading, a list item, a quotation, a theorem or a proof."),
+  "chooseShape.help": help("Make the current paragraph a heading, a list item, a quotation, a theorem, a proof or a solution."),
   "heading1": command("Heading 1"),
   "heading1.help": help("Make the current paragraph a section heading."),
   "heading2": command("Heading 2"),

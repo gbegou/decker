@@ -421,8 +421,10 @@ fn section_of(document: &Document, id: u64) -> Result<Vec<&Block>, String> {
 /// A block as an assistant reads it: its id, what is special about it, its Markdown.
 pub(super) fn block_text(block: &Block) -> String {
     let mut about = block.id.0.to_string();
-    if block.attrs.continues {
-        about.push_str(", inside the block before");
+    match block.attrs.depth() {
+        0 => {}
+        1 => about.push_str(", inside the block before"),
+        depth => about.push_str(&format!(", inside {depth} blocks")),
     }
     if let Some(revision) = &block.attrs.revision {
         let what = match revision.change {

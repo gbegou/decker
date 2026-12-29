@@ -50,7 +50,7 @@ impl OpenDocument {
         let empty = next.filter(|next| matches!(&next.kind, BlockKind::Paragraph(found) if found.text.is_empty()));
         match empty.map(|next| next.id) {
             Some(next) => self.selection = Selection::caret(Position::body(next, 0)),
-            None => drop(self.command(super::paragraph_after(block))?),
+            None => drop(self.paragraph_after(block)?),
         }
         Ok(())
     }
@@ -227,14 +227,19 @@ impl OpenDocument {
         let empty_paragraph = here
             .and_then(|id| self.document.block(id))
             .is_some_and(|block| matches!(&block.kind, BlockKind::Paragraph(paragraph) if paragraph.text.is_empty()));
-        let here = if self.at_start_of_words() { here.and_then(|id| self.before(id)) } else { here };
+        // It goes inside the theorem or the solution the caret is in.
+        let beside = here.and_then(|id| self.document.block(id));
+        let at_start = self.at_start_of_words();
+        let depth = beside.map_or(0, |one| if at_start { one.attrs.depth() } else { decker_doc::depth_next_to(one) });
+        let depth = if self.selection == Selection::Nothing { 0 } else { depth };
+        let here = if at_start { here.and_then(|id| self.before(id)) } else { here };
         let block = match here {
             Some(block) if empty_paragraph => {
                 self.command(Command::ChangeBlock { block, kind: Box::new(kind) })?;
                 block
             }
             _ => {
-                self.command(Command::InsertBlock { after: here, kind: Box::new(kind), continues: false })?;
+                self.command(super::insertion(here, kind, depth))?;
                 // The new block is the one after `here`, or the first of the document.
                 let rank = here.and_then(|id| self.document.index_of(id)).map_or(0, |rank| rank + 1);
                 let Some(new) = self.document.blocks().get(rank) else { return Ok(true) };

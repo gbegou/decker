@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use decker_doc::{Block, BlockKind, Document, Part};
+use decker_doc::{Block, BlockKind, Document, InSolution, Part};
 use decker_layout::ResolvedLayout;
 use decker_text::{InlineKind, Text};
 
@@ -63,6 +63,13 @@ pub(super) fn changed(before: &Document, now: &Document) -> Option<Changed> {
 /// Whether blocks can be typeset by themselves and put on the page where they were: they are
 /// printed where they stand, and nothing they hold decides of other pages.
 pub(super) fn can_stand_alone(blocks: &[Block], layout: &ResolvedLayout) -> bool {
+    // What a solution numbers, S1, S2…, is numbered on the whole document.
+    let mut solutions = InSolution::default();
+    let is_numbered =
+        |block: &Block| !matches!(block.kind, BlockKind::Paragraph(_) | BlockKind::ListItem(_) | BlockKind::Theorem(_));
+    if blocks.iter().any(|block| solutions.next(block) && is_numbered(block)) {
+        return false;
+    }
     blocks.iter().enumerate().all(|(rank, block)| {
         let kind = match &block.kind {
             BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => false,

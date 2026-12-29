@@ -78,3 +78,22 @@ def test_a_presentation_has_the_same_options(tmp_path: Path, program: str):
         assert b"Quokka" in path.read_bytes() and b"Waves" in path.read_bytes()
         with pytest.raises(TypeError):
             slide.elements[0].alt
+
+
+def test_the_solutions_are_left_out_unless_one_asks(doc: decker.Document, tmp_path: Path):
+    doc.append_markdown("::: {.solution}\n" + "Because.\n\n" * 90 + ":::")
+    paper, key = tmp_path / "paper.pdf", tmp_path / "key.pdf"
+    doc.export_pdf(paper)
+    doc.export_pdf(key, solutions="show")
+    assert key.stat().st_size > paper.stat().st_size + 1000
+    said = doc.export(tmp_path / "latex", "latex")
+    assert [one.message for one in said if one.code == "solutions.hidden"] == ["One solution was left out."]
+    assert "Because" not in (tmp_path / "latex" / "main.tex").read_text(encoding="utf-8")
+    doc.export(tmp_path / "key", "latex", solutions="show")
+    assert "Because" in (tmp_path / "key" / "main.tex").read_text(encoding="utf-8")
+    # What the document says holds for the next exports.
+    doc.set_metadata(solutions="show")
+    doc.export_pdf(paper)
+    assert paper.stat().st_size > key.stat().st_size - 1000
+    with pytest.raises(ValueError):
+        doc.export_pdf(paper, solutions="maybe")

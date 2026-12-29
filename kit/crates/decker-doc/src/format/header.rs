@@ -45,6 +45,7 @@ use crate::layout_proposal::LayoutProposal;
 use crate::meta::{Author, Metadata};
 use crate::picture_info::PictureEntry;
 use crate::properties::FileMetadataEntry;
+use crate::solutions::Solutions;
 
 /// The line before and after the header.
 pub(super) const FENCE: &str = "+++";
@@ -89,6 +90,9 @@ pub(super) struct Header {
     /// Whether the pages leave the authors out.
     #[serde(skip_serializing_if = "is_default")]
     hide_authors: bool,
+    /// Whether the files have the solutions.
+    #[serde(skip_serializing_if = "is_default")]
+    solutions: Solutions,
     /// The institutions.
     #[serde(skip_serializing_if = "is_default")]
     affiliations: Vec<String>,
@@ -272,6 +276,7 @@ pub(super) fn title_block(meta: &Metadata) -> Header {
         track_changes: meta.track_changes,
         numbers_on_demand: meta.numbers_on_demand,
         hide_authors: meta.hide_authors,
+        solutions: meta.solutions,
         affiliations: meta.affiliations.clone(),
         summary: markdown::write(&meta.summary),
         authors: meta.authors.iter().map(author_entry).collect(),
@@ -361,6 +366,7 @@ pub(super) fn metadata(header: Header, names: &Names) -> Metadata {
         track_changes: header.track_changes,
         numbers_on_demand: header.numbers_on_demand,
         hide_authors: header.hide_authors,
+        solutions: header.solutions,
         file: header.file.into(),
         pictures: header.pictures.into_iter().map(|entry| entry.read(names)).collect(),
         unread: unread::kept(&header.unread),

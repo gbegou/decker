@@ -285,7 +285,7 @@ mod tests {
         let before = prints(&open);
         let see = open.document.blocks()[2].id;
         let added = BlockKind::Equation(decker_doc::Equation { source: "c = d".into(), ..Default::default() });
-        let command = Command::InsertBlock { after: Some(see), kind: Box::new(added), continues: false };
+        let command = Command::InsertBlock { after: Some(see), kind: Box::new(added), continues: false, deeper: None };
         open.run(command, None).expect("done");
 
         let come = std::sync::Mutex::new(Vec::new());

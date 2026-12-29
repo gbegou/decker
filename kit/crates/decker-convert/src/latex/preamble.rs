@@ -38,6 +38,22 @@ const PACKAGES: [(&str, &str); 14] = [
     ("acro", ""),
 ];
 
+/// The environment `solution`. The counters are kept when it starts and put back when it ends; `\@ifundefined`
+/// passes over those the document has no package for.
+const SOLUTIONS: &str = r"\makeatletter
+\newcommand{\solutioncounters}[1]{\@for\solutioncounter:=COUNTERS\do{\@ifundefined{c@\solutioncounter}{}{%
+  \expandafter#1\expandafter{\solutioncounter}}}}
+\newcommand{\entersolutioncounter}[1]{%
+  \@ifundefined{c@solution#1}{\newcounter{solution#1}\newcounter{text#1}}{}%
+  \setcounter{text#1}{\value{#1}}\setcounter{#1}{\value{solution#1}}%
+  \@namedef{the#1}{S\arabic{#1}}\@namedef{theH#1}{S\arabic{#1}}}
+\newcommand{\leavesolutioncounter}[1]{\setcounter{solution#1}{\value{#1}}\setcounter{#1}{\value{text#1}}}
+\newenvironment{solution}[1][]{\par\addvspace{\medskipamount}\solutioncounters\entersolutioncounter
+  \noindent\textbf{WORD\if\relax\detokenize{#1}\relax\else\ (#1)\fi.}\ \ignorespaces}%
+  {\par\solutioncounters\leavesolutioncounter\addvspace{\medskipamount}}
+\makeatother
+";
+
 impl Writer<'_> {
     /// The preamble: everything before `\begin{document}`. It is written after the
     /// body, which tells what it has to declare.
@@ -246,6 +262,19 @@ impl Writer<'_> {
         out
     }
 
+    /// The environment of the solutions: upright, with counters of its own for the formulas, the figures and the
+    /// theorems it holds, S1, S2…. Those of the text find their numbers again after it.
+    fn solutions(&self) -> String {
+        let defined = &self.layout.latex_class.journal().latex.defines;
+        let mut counters = vec![String::from("equation"), String::from("figure"), String::from("table")];
+        counters.push(String::from("lstlisting"));
+        let is_numbered = |kind: &&String| Theorem { kind: (*kind).clone(), ..Theorem::default() }.is_numbered();
+        counters.extend(self.theorems.iter().filter(is_numbered).map(|kind| environment_name(kind, defined)));
+        SOLUTIONS
+            .replace("COUNTERS", &counters.join(","))
+            .replace("WORD", &escape(&self.layout.words.theorem(Theorem::SOLUTION)))
+    }
+
     /// What the body needs declared: the kinds of theorems, the index, the notations.
     fn declarations(&mut self) -> String {
         let mut out = String::new();
@@ -256,14 +285,24 @@ impl Writer<'_> {
         let fonts =
             if journal.latex.classes.iter().any(|class| class == "aa") { "{\\bfseries}{\\itshape}" } else { "" };
         for kind in &self.theorems {
-            // `proof` is an environment `amsthm` already has.
             let environment = environment_name(kind, defined);
+            if kind == Theorem::SOLUTION {
+                continue;
+            }
+            // `proof` is an environment `amsthm` already has.
             if kind != "proof" && !defined.contains(&environment) {
                 let title = escape(&self.layout.words.theorem(kind));
                 // With the star, no number: remarks and examples have none on the pages.
                 let star = if (Theorem { kind: kind.clone(), ..Theorem::default() }).is_numbered() { "" } else { "*" };
                 let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}{fonts}", environment);
+                // What `\autoref` writes before the number: hyperref knows the word of a theorem only.
+                if star.is_empty() {
+                    let _ = writeln!(out, "\\providecommand{{\\{environment}autorefname}}{{{title}}}");
+                }
             }
+        }
+        if self.theorems.contains(Theorem::SOLUTION) {
+            out.push_str(&self.solutions());
         }
         if self.notations.is_some() {
             let _ = writeln!(out, "\\makenomenclature\n\\input{{{}}}", super::NOTATIONS_FILE.trim_end_matches(".tex"));

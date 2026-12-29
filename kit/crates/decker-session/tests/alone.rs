@@ -323,7 +323,8 @@ fn a_formula_added_in_a_chapter_alone_has_the_next_number_of_the_document() {
     let mut open = tank(place.path());
     let after = open.document().blocks()[2].id;
     let added = BlockKind::Equation(Equation { source: "e = f".into(), ..Default::default() });
-    open.run(Command::InsertBlock { after: Some(after), kind: Box::new(added), continues: false }, None).expect("put");
+    open.run(Command::InsertBlock { after: Some(after), kind: Box::new(added), continues: false, deeper: None }, None)
+        .expect("put");
     let offered = open.names().after_at("eq", 10);
     let details: Vec<&str> = offered.iter().map(|offer| offer.candidate.detail.as_str()).collect();
     assert_eq!(details, ["Equation 1: a = b", "Equation 2: c = d", "Equation 3: e = f"]);

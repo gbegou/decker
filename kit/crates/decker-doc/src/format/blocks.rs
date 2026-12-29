@@ -13,6 +13,8 @@ use decker_text::Text;
 
 use crate::block::{Block, BlockAttrs, BlockId, BlockKind, ListItem, Paragraph};
 
+use crate::nesting::group_end;
+
 use super::syntax::{is_plain, write_common, COMMON_CLASSES};
 use super::{code, containers, equation, figure, heading, lists, scan, table};
 
@@ -58,16 +60,14 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Writes blocks as lines, with an empty line between them. With `grouped`, a block that
-/// can be continued takes the blocks that continue it inside itself; inside such a block
-/// (`grouped` false) all blocks are written one after the other, since there is one level
-/// of nesting.
-pub(super) fn write_blocks(blocks: &[Block], grouped: bool) -> Vec<String> {
-    write_blocks_placed(blocks, grouped).0
+/// Writes blocks as lines, with an empty line between them. A block that can be continued takes the
+/// blocks that continue it inside itself.
+pub(super) fn write_blocks(blocks: &[Block]) -> Vec<String> {
+    write_blocks_placed(blocks).0
 }
 
 /// As [`write_blocks`], with the lines of each block. Those inside another are among its lines.
-pub(super) fn write_blocks_placed(blocks: &[Block], grouped: bool) -> (Vec<String>, Vec<Placed>) {
+pub(super) fn write_blocks_placed(blocks: &[Block]) -> (Vec<String>, Vec<Placed>) {
     let (mut lines, mut places) = (Vec::new(), Vec::new());
     let mut numbers = lists::Numbers::default();
     // Whether the block before was a list item on its own: two such items follow each
@@ -76,14 +76,13 @@ pub(super) fn write_blocks_placed(blocks: &[Block], grouped: bool) -> (Vec<Strin
     let mut at = 0;
     while at < blocks.len() {
         let head = &blocks[at];
-        let continuing = blocks[at + 1..].iter().take_while(|block| block.attrs.continues).count();
-        let inner = if grouped && head.kind.holds_blocks() { &blocks[at + 1..at + 1 + continuing] } else { &[] };
+        let inner = if head.kind.holds_blocks() { &blocks[at + 1..group_end(blocks, at)] } else { &[] };
         let lone_item = matches!(head.kind, BlockKind::ListItem(_)) && inner.is_empty() && is_plain(&head.attrs);
         if !lines.is_empty() && !(lone_item && after_item) {
             lines.push(String::new());
         }
         let start = lines.len();
-        let (inside, inner_places) = write_blocks_placed(inner, false);
+        let (inside, inner_places) = write_blocks_placed(inner);
         let count = inside.len();
         lines.extend(write_block(head, inside, numbers.next(&head.kind)));
         places.push((head.id, start..lines.len()));
@@ -151,7 +150,7 @@ pub(super) fn text_lines(text: &Text) -> Vec<String> {
     markdown::write(text).lines().map(str::to_string).collect()
 }
 
-/// Reads lines as blocks. `continues` marks every block read as continuing the block
+/// Reads lines as blocks. `continues` puts every block read inside the block
 /// before: it is set when the lines are the inside of a theorem, a quotation, a list item.
 pub(super) fn read_blocks(reader: &Reader, lines: &[&str], continues: bool) -> Vec<Draft> {
     read_blocks_numbered(reader, lines, continues, &mut lists::Numbers::default())
@@ -179,7 +178,7 @@ pub(super) fn read_blocks_numbered(
             numbers.clear();
         }
         if continues {
-            drafts[first_new..].iter_mut().for_each(|(attrs, _)| attrs.continues = true);
+            drafts[first_new..].iter_mut().for_each(|(attrs, _)| *attrs = std::mem::take(attrs).within());
         }
     }
     drafts

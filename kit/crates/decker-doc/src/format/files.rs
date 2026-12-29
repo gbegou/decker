@@ -143,7 +143,7 @@ pub(super) fn body_placed(document: &Document, chapters: Chapters<'_>) -> (Vec<S
     };
     let mut at = 0;
     for chapter in document.chapter_files() {
-        let (before, placed) = write_blocks_placed(&blocks[at..chapter.blocks.start], true);
+        let (before, placed) = write_blocks_placed(&blocks[at..chapter.blocks.start]);
         add(before, placed);
         let left_out = match chapters {
             Chapters::Inside => false,
@@ -156,14 +156,14 @@ pub(super) fn body_placed(document: &Document, chapters: Chapters<'_>) -> (Vec<S
             let whole = 0..division.len();
             add(division, inside.iter().map(|block| (block.id, whole.clone())).collect());
         } else {
-            let (written, placed) = write_blocks_placed(inside, true);
+            let (written, placed) = write_blocks_placed(inside);
             // The line that opens the division comes before them.
             let placed = placed.into_iter().map(|(block, at)| (block, at.start + 1..at.end + 1)).collect();
             add(write_chapter(chapter.file, written), placed);
         }
         at = chapter.blocks.end;
     }
-    let (rest, placed) = write_blocks_placed(&blocks[at..], true);
+    let (rest, placed) = write_blocks_placed(&blocks[at..]);
     add(rest, placed);
     (lines, places)
 }
@@ -336,9 +336,9 @@ fn chapter_text_placed(
     // One folder up for each folder the file is in.
     let main = format!("{}{name}", "../".repeat(file.matches('/').count()));
     let (lines, places) = if ids.is_empty() {
-        write_blocks_placed(blocks, true)
+        write_blocks_placed(blocks)
     } else {
-        write_blocks_placed(&renumbered(blocks, &|id| ids.get(&id).copied().unwrap_or(id)), true)
+        write_blocks_placed(&renumbered(blocks, &|id| ids.get(&id).copied().unwrap_or(id)))
     };
     Ok(assembled_placed(header::write_chapter(main, &comments)?, lines, places))
 }
@@ -483,7 +483,7 @@ impl Joiner {
         let mut old = ids_of(&chapter, 0..chapter.blocks().len());
         old.extend(comments.iter().map(|comment| comment.id.0));
         let ids = self.taken_in(comments, old);
-        write_blocks(&renumbered(chapter.blocks(), &|id| ids.get(&id).copied().unwrap_or(id)), true)
+        write_blocks(&renumbered(chapter.blocks(), &|id| ids.get(&id).copied().unwrap_or(id)))
     }
 
     /// Takes the comments of a chapter among those of the document, and gives the new id of each of

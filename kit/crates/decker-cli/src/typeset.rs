@@ -3,10 +3,12 @@
 //! A document with errors has a PDF all the same, where what is wrong shows as it is typed. The command then fails
 //! once it is written, so that a script does not hand out such a file.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+use decker_doc::{Diagnostic, Severity};
 use decker_session::{
-    check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, PdfChoices, Sheets, SlidesPdf,
+    check_pdf, check_slides_pdf, is_presentation, pdf_notes, solutions_left_out, PdfChoices, Sheets, SlidesPdf,
 };
 use decker_typeset::{write, Engine};
 
@@ -103,7 +105,8 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let (mut open, named_chapter) = named.open()?;
     if arguments.typst {
         let options = open.companions().options_for(open.document());
-        println!("{}", write(open.document(), &options).source);
+        let document = open.document().with_solutions(arguments.pdf.solutions());
+        println!("{}", write(&document.as_printed(), &options).source);
         return Ok(());
     }
     let engine = Engine::new();
@@ -114,9 +117,14 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let chapter = chapter.or(named_chapter.filter(|_| arguments.pdf.is_whole()));
     let choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
     errors |= report::print(open.document(), &check_pdf(open.document(), &choices));
+    // What Problems says of a document that hides them, for one whose solutions are hidden for this file only.
+    let asked = open.document().with_solutions(choices.solutions);
+    let left_out = solutions_left_out(&asked);
+    let is_new = |one: &Diagnostic| matches!(asked, Cow::Owned(_)) || one.severity == Severity::Note;
+    errors |= report::print(open.document(), &left_out.into_iter().filter(is_new).collect::<Vec<_>>());
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
-    let pdf = open.pdf(&engine, &choices).ok_or("Could not typeset the document.")??;
+    let (pdf, count) = open.pdf_and_pages(&engine, &choices).ok_or("Could not typeset the document.")??;
     let output = arguments.output.clone().unwrap_or_else(|| match &choices.chapter {
         // Beside its text, or beside the `.dkw` file under its own name.
         Some(file) => match named.file() {
@@ -125,12 +133,6 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         },
         None => named.pdf(open.folder().file().with_extension("pdf")),
     });
-    if let Some(file) = &choices.chapter {
-        save(&output, &pdf, open.pages_of_chapter(file)?)?;
-        return outcome(errors, WITH_ERRORS);
-    }
-    let all = delta.page_count;
-    let count = if choices.pages.is_empty() { all } else { pages_of(&choices.pages, all)?.len() };
     save(&output, &pdf, count)?;
     outcome(errors, WITH_ERRORS)
 }

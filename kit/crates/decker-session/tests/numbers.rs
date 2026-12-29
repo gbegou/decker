@@ -46,7 +46,7 @@ impl Desk {
     fn begin_with(&self, title: &str) {
         let heading = Heading { level: 1, text: Text::plain(title), ..Heading::default() };
         let kind = Box::new(BlockKind::Heading(heading));
-        self.run(Command::InsertBlock { after: None, kind, continues: false });
+        self.run(Command::InsertBlock { after: None, kind, continues: false, deeper: None });
     }
 
     /// The words of the pages, and whether they say that their numbers are old.

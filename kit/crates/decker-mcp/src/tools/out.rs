@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_doc::FileMetadata;
+use decker_doc::{FileMetadata, Solutions};
 use decker_host::{Call, ExportFormat, MacroEntry, OpenedKind, OpenedPlace, Reply, SessionId};
 use decker_session::{GivenMetadata, MacroOutcome, PdfChoices, Sheets, SlidesPdf};
 use schemars::JsonSchema;
@@ -69,6 +69,9 @@ struct Exporting {
     /// PDF: for this file only; what is left out is as the document says.
     #[serde(default)]
     pdf: Option<PdfAsked>,
+    /// Document: whether this file has the solutions, `show` or `hide`; as the document says if left out.
+    #[serde(default)]
+    solutions: Option<Solutions>,
 }
 
 /// What is asked of one PDF.
@@ -125,6 +128,7 @@ impl PdfAsked {
             chapter: self.chapter,
             metadata: Some(self.metadata.over(kept, self.anonymous)),
             hide_authors: self.hide_authors,
+            solutions: None,
         })
     }
 }
@@ -217,7 +221,12 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     let handout = handout(&asked)?;
     let to = access::resolve(caller, &asked.to)?;
     check_target(&to, format)?;
-    let PdfPlan { choices, problems } = asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
+    if asked.solutions.is_some() && slides {
+        return Err(refuse("`solutions` is for documents."));
+    }
+    let PdfPlan { mut choices, problems } =
+        asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
+    choices.solutions = asked.solutions;
     let shown_to = shown(caller, &to);
     let known = if to.exists() { ", replacing what is there" } else { "" };
     if caller.allowed.contains(&Permission::Export) {
@@ -270,7 +279,8 @@ fn call_of(
     choices: Box<PdfChoices>,
 ) -> Call {
     // An assistant cannot have LaTeX run on what a document holds: what was not typeset is told.
-    let written = |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None };
+    let solutions = choices.solutions;
+    let written = |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None, solutions };
     match format {
         Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
         Format::PdfHandout => Call::SlidesExportPdf { session, path, of: handout, choices },

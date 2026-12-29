@@ -390,7 +390,7 @@ fn pictures(
 /// What keeps a presentation from being the PDF chosen, and the metadata it would have.
 fn pdf_check(presentation: &Presentation, choices: &PdfChoices) -> Reply {
     let problems = check_slides_pdf(presentation, choices);
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&presentation.meta)) }
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&presentation.meta)), solutions: 0 }
 }
 
 /// Writes a PDF at a path.

@@ -13,6 +13,7 @@ use ts_rs::TS;
 
 use crate::picture_info::PictureInfo;
 use crate::properties::FileMetadata;
+use crate::solutions::Solutions;
 
 /// The title block of a document, and what applies to the whole of it.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -49,6 +50,10 @@ pub struct Metadata {
     /// in the document. Text that names them is not looked for.
     #[serde(default)]
     pub hide_authors: bool,
+    /// Whether the solutions (`::: {.solution}`) are in the files made of the document. The window
+    /// always shows them.
+    #[serde(default)]
+    pub solutions: Solutions,
     /// The metadata of the files made of the document.
     #[serde(default)]
     pub file: FileMetadata,

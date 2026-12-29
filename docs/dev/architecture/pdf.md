@@ -62,8 +62,8 @@ the title block and the running heads. They stay in the document.
 What is chosen is kept **in the document**, not in the settings of the app: the next export is
 the same, on another computer too, and from the command line. Changing it is an edit that can be
 undone. A file that was saved is saved again with it (`OpenFile.quietly`): it said "Not saved" after an export, of work
-nobody did. A file with unsaved work stays unsaved. Stage keeps the slides chosen too (`pdf_slides`), which is only a proposal for the next time. Two choices are for one export only: the list of pages, since a forgotten `1-3` would send
-three pages of a thesis, and the tags, which are on unless somebody wants a small file.
+nobody did. A file with unsaved work stays unsaved. Stage keeps the slides chosen too (`pdf_slides`), which is only a proposal for the next time. Three choices are for one export only: the list of pages, since a forgotten `1-3` would send
+three pages of a thesis, the solutions, since the next copy may be for students, and the tags, which are on unless somebody wants a small file.
 
 In the file, nothing is written for what is left alone:
 
@@ -191,8 +191,8 @@ list of symbols, and that line gives the page where the symbol is first used.
 
 | | |
 |---|---|
-| Command line | `decker typeset paper.dkw --standard a-2b --pages 1-3,7 --anonymous --hide-authors --no-tags`, and `--title`, `--author` (again for each), `--subject`, `--keyword`, `--date 2026-12-24` |
-| Python | `doc.export_pdf(path, standard=None, pages=None, tagged=True, anonymous=None, hide_authors=None, metadata=None)`, the same for a presentation; `check_pdf(…)` for what is missing; `doc.set_metadata(file={…})` to change what is kept |
+| Command line | `decker typeset paper.dkw --standard a-2b --pages 1-3,7 --anonymous --hide-authors --solutions show --no-tags`, and `--title`, `--author` (again for each), `--subject`, `--keyword`, `--date 2026-12-24` |
+| Python | `doc.export_pdf(path, standard=None, pages=None, tagged=True, anonymous=None, hide_authors=None, solutions=None, metadata=None)`, the same for a presentation; `check_pdf(…)` for what is missing; `doc.set_metadata(file={…})` to change what is kept |
 | Assistants (MCP) | the same names under `pdf` in the `export` tool, which answers with what is missing; `file` and `hide_authors` in the title block tools, to change what is kept |
 
 What is given there is for this export only, and what is not given is as the document says

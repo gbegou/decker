@@ -159,6 +159,7 @@ import decker
 with decker.open("pendulum") as doc:
     doc.export_pdf("review.pdf", anonymous=True, hide_authors=True)
     doc.export_pdf("first-page.pdf", pages="1", metadata={"title": "The period"})
+    doc.export_pdf("key.pdf", solutions="show")
     for problem in doc.check_pdf(standard="ua-1"):
         print(problem)
 ```

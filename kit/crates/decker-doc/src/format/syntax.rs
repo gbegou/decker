@@ -119,7 +119,7 @@ pub(super) const COMMON_CLASSES: [&str; 4] = ["landscape", "wide", "insertion", 
 /// before is not one of them: it is written by where the block stands).
 pub(super) fn is_plain(block: &BlockAttrs) -> bool {
     // Compared whole, so that a field added to `BlockAttrs` is not forgotten here.
-    *block == BlockAttrs { continues: block.continues, ..BlockAttrs::default() }
+    *block == BlockAttrs { continues: block.continues, deeper: block.deeper, ..BlockAttrs::default() }
 }
 
 /// Puts spaces before each line that is not empty.

@@ -1,6 +1,6 @@
 //! What a person chooses for one PDF, over what the document says already.
 
-use decker_doc::{FileDate, FileMetadata, Metadata, WrittenMetadata};
+use decker_doc::{FileDate, FileMetadata, Metadata, Solutions, WrittenMetadata};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -24,6 +24,8 @@ pub struct PdfChoices {
     /// Whether the title block and the running heads leave the authors out. A presentation has
     /// neither: it only keeps their names out of the metadata.
     pub hide_authors: Option<bool>,
+    /// Whether the solutions are printed. A presentation has none.
+    pub solutions: Option<Solutions>,
 }
 
 impl Default for PdfChoices {
@@ -36,6 +38,7 @@ impl Default for PdfChoices {
             chapter: None,
             metadata: None,
             hide_authors: None,
+            solutions: None,
         }
     }
 }
@@ -46,6 +49,7 @@ impl PdfChoices {
         let changed = Metadata {
             file: self.metadata.clone().unwrap_or_else(|| meta.file.clone()),
             hide_authors: self.hide_authors.unwrap_or(meta.hide_authors),
+            solutions: self.solutions.unwrap_or(meta.solutions),
             ..meta.clone()
         };
         (changed != *meta).then_some(changed)

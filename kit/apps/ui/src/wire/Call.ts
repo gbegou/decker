@@ -33,6 +33,7 @@ import type { SlideId } from "./SlideId";
 import type { SlideInput } from "./SlideInput";
 import type { SlideSelection } from "./SlideSelection";
 import type { SlidesPdf } from "./SlidesPdf";
+import type { Solutions } from "./Solutions";
 import type { SourceForm } from "./SourceForm";
 import type { SpellPlace } from "./SpellPlace";
 import type { Spelled } from "./Spelled";
@@ -492,7 +493,11 @@ drawings?: DrawingsAsked,
  * In the window of a chapter, whether only this chapter is written, with the numbers it has in the
  * document; otherwise all of it is.
  */
-chapter_only?: boolean, } } | { "type": "SayFormula", "value": { 
+chapter_only?: boolean, 
+/**
+ * Whether a document is written with its solutions; as it says itself when it is left out.
+ */
+solutions?: Solutions, } } | { "type": "SayFormula", "value": { 
 /**
  * The session, whose notations and language it has.
  */

@@ -9,8 +9,8 @@
 use std::collections::BTreeSet;
 
 use decker_doc::{
-    Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading, Listing, Metadata,
-    Paragraph, Place, Raw,
+    Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading, InSolution, Listing,
+    Metadata, Paragraph, Place, Raw,
 };
 use decker_science::notations::NotationSet;
 use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, ReferenceForm, Run, Text};
@@ -67,14 +67,16 @@ impl<'a> Preparer<'a> {
     /// to it (the paragraphs of a removed theorem).
     pub fn document(&mut self, document: &Document) -> Document {
         let mut copy = Document::new();
-        // Whether the blocks that continue the one before are left out with it.
-        let mut dropping = false;
+        // How deep the block being left out is: what it holds goes with it.
+        let mut dropping: Option<u8> = None;
+        let mut solutions = InSolution::default();
         for block in document.blocks() {
-            if block.attrs.continues && dropping {
+            let in_solution = solutions.next(block);
+            if dropping.is_some_and(|depth| block.attrs.depth() > depth) {
                 continue;
             }
             let removed = block.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted);
-            dropping = removed && !block.attrs.continues && block.kind.holds_blocks();
+            dropping = (removed && block.kind.holds_blocks()).then_some(block.attrs.depth());
             if removed {
                 continue;
             }
@@ -82,7 +84,10 @@ impl<'a> Preparer<'a> {
                 self.credit_list(document, &mut copy);
                 continue;
             }
-            let (attrs, kind) = self.block(block);
+            let (attrs, mut kind) = self.block(block);
+            if let (true, BlockKind::Heading(heading)) = (in_solution, &mut kind) {
+                heading.numbered = false;
+            }
             // `usize::MAX` puts the block at the end.
             copy.insert(usize::MAX, attrs, kind);
         }
@@ -114,19 +119,25 @@ impl<'a> Preparer<'a> {
         }
     }
 
-    /// The copy of one block. Only its label, its language and whether it continues the
-    /// block before are kept of its attributes: the others are layout, or a tracked change.
+    /// The copy of one block. Only its label, its language and the blocks it is inside of
+    /// are kept of its attributes: the others are layout, or a tracked change.
     fn block(&mut self, block: &Block) -> (BlockAttrs, BlockKind) {
         let attrs = BlockAttrs {
             label: block.attrs.label.as_ref().map(|label| self.labels.name(label)),
             continues: block.attrs.continues,
+            deeper: block.attrs.deeper,
             language: block.attrs.language.clone(),
             ..BlockAttrs::default()
         };
         let place = Place::Block(block.id);
         self.block_language = block.attrs.language.clone();
         if let BlockKind::Equation(equation) = &block.kind {
-            return self.equation(attrs, equation, &place);
+            let (mut attrs, mut kind) = self.equation(attrs, equation, &place);
+            if let (Some(number), BlockKind::Equation(equation)) = (self.labels.apart(block), &mut kind) {
+                equation.source.push_str(&format!(" \\tag{{{}}}", number.text));
+                attrs.label = None;
+            }
+            return (attrs, kind);
         }
         self.check(&block.kind, &place);
         let mut kind = block.kind.clone();
@@ -134,6 +145,20 @@ impl<'a> Preparer<'a> {
             self.credits(figure);
         }
         self.for_crossref(block, &mut kind);
+        if let Some(number) = self.labels.apart(block) {
+            let caption = match &mut kind {
+                BlockKind::Figure(figure) => Some(&mut figure.caption),
+                BlockKind::Table(table) => Some(&mut table.caption),
+                BlockKind::Code(code) => Some(&mut code.caption),
+                _ => None,
+            };
+            if let Some(caption) = caption {
+                let mut named = Text::plain(&format!("{} {}", number.word, number.text));
+                named.append(Text::plain(if caption.is_empty() { "" } else { ": " }));
+                named.append(std::mem::take(caption));
+                *caption = named;
+            }
+        }
         for part in kind.parts() {
             if let Some(text) = kind.text_mut(&part) {
                 // `std::mem::take` moves the text out and leaves an empty one in its place,

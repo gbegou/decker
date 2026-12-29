@@ -13,7 +13,7 @@ use decker_doc::format::{join, read, write, write_files, ChapterFault};
 use decker_doc::{
     Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Credit, CreditPlace, Crop, Document,
     Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation,
-    Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, Theorem,
+    Paragraph, Picture, PictureInfo, Quote, Raw, Solutions, Styled, Table, Theorem,
 };
 use decker_layout::unread::Unread;
 use decker_text::markdown::{self, Names};
@@ -67,6 +67,7 @@ fn attrs() -> impl Strategy<Value = BlockAttrs> {
         |(label, landscape, wide, revision, language)| BlockAttrs {
             label,
             continues: false,
+            deeper: 0,
             landscape,
             wide,
             unread: language.as_ref().map(|_| "level=\"3 a\"".to_string()),
@@ -195,17 +196,28 @@ fn is_head(kind: &BlockKind) -> bool {
     matches!(kind, BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) | BlockKind::ListItem(_))
 }
 
-/// A block and those that continue it, when its kind can be continued.
-fn group() -> impl Strategy<Value = Vec<(BlockAttrs, BlockKind)>> {
+/// A block with its attributes, not in a document yet.
+type Draft = (BlockAttrs, BlockKind);
+
+/// A block and those that continue it, when its kind can be continued. Some of these hold others too.
+fn group() -> impl Strategy<Value = Vec<Draft>> {
+    let inner = (attrs(), prop_oneof![5 => kind(), 1 => item().boxed()]).prop_map(|draft| vec![draft]);
+    group_of(group_of(inner, 0..3), 0..3)
+}
+
+/// A block that holds some of the groups `inner` gives, when its kind can.
+fn group_of(
+    inner: impl Strategy<Value = Vec<Draft>>,
+    count: std::ops::Range<usize>,
+) -> impl Strategy<Value = Vec<Draft>> {
     let head = (attrs(), prop_oneof![3 => kind(), 2 => item().boxed()]);
-    let inner = proptest::collection::vec((attrs(), prop_oneof![5 => kind(), 1 => item().boxed()]), 0..4);
-    (head, inner).prop_map(|(head, inner)| {
-        let in_item = matches!(head.1, BlockKind::ListItem(_));
+    (head, proptest::collection::vec(inner, count)).prop_map(|(head, inner)| {
+        let is_item = |kind: &BlockKind| matches!(kind, BlockKind::ListItem(_));
+        let in_item = is_item(&head.1);
         let mut blocks = vec![head];
         if is_head(&blocks[0].1) {
-            let fits = |(_, kind): &(BlockAttrs, BlockKind)| !(in_item && matches!(kind, BlockKind::ListItem(_)));
-            let continuing =
-                inner.into_iter().filter(fits).map(|(attrs, kind)| (BlockAttrs { continues: true, ..attrs }, kind));
+            let fits = |group: &Vec<Draft>| !(in_item && is_item(&group[0].1));
+            let continuing = inner.into_iter().filter(fits).flatten().map(|(attrs, kind)| (attrs.within(), kind));
             blocks.extend(continuing);
         }
         blocks
@@ -258,7 +270,7 @@ fn metadata() -> impl Strategy<Value = Metadata> {
         (proptest::collection::vec(words(), 0..3), proptest::collection::vec(words(), 0..3)),
         (
             (words(), words()),
-            any::<(bool, bool, bool)>(),
+            any::<(bool, bool, bool, bool)>(),
             proptest::collection::vec(words(), 0..2),
             (file_metadata(), proptest::collection::vec(picture_info(), 0..2)),
         ),
@@ -267,7 +279,12 @@ fn metadata() -> impl Strategy<Value = Metadata> {
             |(
                 (title, summary, authors),
                 (affiliations, keywords),
-                ((date, language), (track_changes, numbers_on_demand, hide_authors), bibliography, (file, pictures)),
+                (
+                    (date, language),
+                    (track_changes, numbers_on_demand, hide_authors, shown),
+                    bibliography,
+                    (file, pictures),
+                ),
             )| {
                 Metadata {
                     unread: unread(&date),
@@ -282,6 +299,7 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                     track_changes,
                     numbers_on_demand,
                     hide_authors,
+                    solutions: if shown { Solutions::Show } else { Solutions::Hide },
                     file,
                     pictures,
                 }

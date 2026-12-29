@@ -50,6 +50,13 @@ def title_block(meta: dict[str, Any], fields: Mapping[str, Any]) -> dict[str, An
     return meta
 
 
+def shown_or_not(solutions: str | None) -> str | None:
+    """Checks what a script says of the solutions: ``"show"``, ``"hide"``, or ``None`` for what the document says."""
+    if solutions not in (None, "show", "hide"):
+        raise ValueError('solutions must be "show" or "hide"')
+    return solutions
+
+
 def choices(
     kept: Mapping[str, Any],
     *,
@@ -59,6 +66,7 @@ def choices(
     tagged: bool,
     anonymous: bool | None,
     hide_authors: bool | None,
+    solutions: str | None = None,
     metadata: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     """The program's ``PdfChoices``; ``kept`` is the metadata the document asks for."""
@@ -80,4 +88,5 @@ def choices(
         "chapter": chapter,
         "metadata": file_metadata(kept, given),
         "hide_authors": hide_authors,
+        "solutions": shown_or_not(solutions),
     }

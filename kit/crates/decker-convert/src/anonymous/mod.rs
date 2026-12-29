@@ -18,7 +18,6 @@ mod pictures;
 mod svg;
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
 
 use decker_doc::{
     BlockAttrs, BlockKind, Credit, Diagnostic, Document, FileMetadata, Message, Metadata, Operation, Place,
@@ -30,11 +29,15 @@ use decker_typeset::{typeset_picture, Engine, PdfRequest};
 /// when it is told to remove personal information.
 const NOBODY: &str = "Author";
 
-/// The document as its files may show it: without its authors when they are hidden, and signed by
+/// The document as its files may show it: without its solutions unless it shows them, without its authors when they are hidden, and signed by
 /// nobody when the file is anonymous. The document itself when it asks for neither. Also with the blocks
 /// that are printed as plain text made of paragraphs, and the language of a section on each of its blocks: every export starts here.
 pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
-    let spoken = document.with_section_languages();
+    let printed = document.as_printed();
+    let spoken = match printed {
+        Cow::Borrowed(document) => document.with_section_languages(),
+        Cow::Owned(document) => Cow::Owned(document.with_section_languages().into_owned()),
+    };
     let mut shown = match spoken {
         Cow::Borrowed(document) => document.with_plain_paragraphs(),
         Cow::Owned(document) => Cow::Owned(document.with_plain_paragraphs().into_owned()),
@@ -56,7 +59,7 @@ pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
         copy.meta.authors.iter_mut().for_each(|author| author.orcid.clear());
         // One whose passage was deleted is left out of the file: the copy kept for the way back must
         // not hold what the co-author does not see.
-        let shown = commented(copy);
+        let shown = copy.commented();
         copy.comments.retain(|comment| shown.contains(&comment.id.0));
         for comment in &mut copy.comments {
             comment.replies.iter_mut().chain([&mut comment.note]).for_each(unsign);
@@ -67,15 +70,6 @@ pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
         unsign_changes(copy);
     }
     shown
-}
-
-/// The ids of the comments whose passage is still in the text.
-fn commented(document: &Document) -> BTreeSet<u64> {
-    let mut texts = vec![&document.meta.title, &document.meta.summary];
-    for block in document.blocks() {
-        texts.extend(block.kind.parts().iter().filter_map(|part| block.kind.text(part)));
-    }
-    texts.into_iter().flat_map(Text::inlines).flat_map(|inline| inline.comments.iter().copied()).collect()
 }
 
 /// Takes the name and the date off a comment.

@@ -119,7 +119,11 @@ problems: Array<Diagnostic>,
 /**
  * The metadata the file would have.
  */
-written: WrittenMetadata, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
+written: WrittenMetadata, 
+/**
+ * How many solutions the document has, which the file leaves out or shows.
+ */
+solutions: number, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).

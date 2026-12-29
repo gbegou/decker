@@ -12,6 +12,7 @@ use decker_doc::edit::Draft;
 use decker_doc::format::{read_among, write_block};
 use decker_doc::{
     Author, BlockAttrs, BlockId, BlockKind, Document, FileMetadata, FileMetadataEntry, Operation, PictureEntry,
+    Solutions,
 };
 use decker_host::OpenedKind;
 use decker_session::OpenDocument;
@@ -152,6 +153,9 @@ struct Head {
     /// Whether the pages leave the authors out.
     #[serde(default)]
     hide_authors: Option<bool>,
+    /// Whether its files have the solutions, the blocks `::: {.solution}`: `hide` (as at first) or `show`.
+    #[serde(default)]
+    solutions: Option<Solutions>,
     /// The captions and the credits of its pictures, printed or not: the whole list. A figure prints
     /// the credit with `{credit="under"}` after its picture, and a block `::: {.credits}` lists them all.
     #[serde(default)]
@@ -324,9 +328,10 @@ impl Drafting<'_> {
     /// Inserts blocks at a rank. In the middle of a theorem or a list item they belong to it,
     /// as what follows does.
     fn insert(&mut self, at: usize, blocks: Vec<(BlockAttrs, BlockKind)>) -> Result<(), String> {
-        let inside = self.draft.document().blocks().get(at).is_some_and(|next| next.attrs.continues);
+        let depth = self.draft.document().blocks().get(at).map_or(0, |next| next.attrs.depth());
         for (offset, (attrs, kind)) in blocks.into_iter().enumerate() {
-            let attrs = BlockAttrs { continues: attrs.continues || inside, ..attrs };
+            let own = attrs.depth();
+            let attrs = attrs.at_depth(own.saturating_add(depth));
             let block = self.draft.new_block(attrs, kind);
             self.apply(Operation::InsertBlock { index: at + offset, block })?;
         }
@@ -343,6 +348,7 @@ impl Drafting<'_> {
             let attrs = BlockAttrs {
                 label: attrs.label.or_else(|| old.label.clone()),
                 continues: old.continues,
+                deeper: old.deeper,
                 revision: old.revision.clone(),
                 ..attrs
             };
@@ -475,6 +481,7 @@ impl Drafting<'_> {
         meta.track_changes = head.track_changes.unwrap_or(meta.track_changes);
         meta.numbers_on_demand = head.numbers_on_demand.unwrap_or(meta.numbers_on_demand);
         meta.hide_authors = head.hide_authors.unwrap_or(meta.hide_authors);
+        meta.solutions = head.solutions.unwrap_or(meta.solutions);
         meta.file = head.file.map_or(meta.file, FileMetadata::from);
         self.apply(Operation::SetMetadata { meta: Box::new(meta) })
     }

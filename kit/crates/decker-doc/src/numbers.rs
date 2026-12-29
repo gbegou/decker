@@ -14,6 +14,8 @@
 //! - a table or a listing of code only when it has a caption or a label;
 //! - each kind of theorem apart (Theorem 1, Lemma 1), and proofs, remarks and examples
 //!   not at all;
+//! - what is in a solution apart from the rest, S1, S2…: the paper without its solutions and the key with them
+//!   number everything else alike;
 //! - what a tracked change removes is not counted: the others have the numbers they will have once it is
 //!   accepted. It has the number it had before the changes, for the references to it, which are shown struck.
 //!
@@ -28,6 +30,7 @@ use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
 use crate::figure::Picture;
 use crate::section_language::SectionLanguages;
+use crate::solutions::InSolution;
 
 /// What a number counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,12 +73,14 @@ pub struct Number {
     pub count: usize,
     /// The word printed before the number: "Figure", "Section", "Lemma".
     pub word: String,
+    /// Whether it is counted with those of the solutions, S1, S2…, and not with the others.
+    pub apart: bool,
 }
 
 impl Number {
     /// A number printed in the same way everywhere.
     fn new(kind: Counted, text: String, count: usize, word: String) -> Number {
-        Number { kind, over: text.clone(), listed: text.clone(), text, count, word }
+        Number { kind, over: text.clone(), listed: text.clone(), text, count, word, apart: false }
     }
 }
 
@@ -124,6 +129,31 @@ struct Counters {
     theorems: HashMap<String, usize>,
 }
 
+/// The counters of the text, and those of the solutions.
+#[derive(Default)]
+struct Counting {
+    /// Those of the text.
+    main: Counters,
+    /// Those of the solutions.
+    solutions: Counters,
+}
+
+impl Counting {
+    /// The number of the next block, which may be in a solution; `None` for one that has none.
+    fn number(&mut self, block: &Block, in_solution: bool, layout: &ResolvedLayout) -> Option<Number> {
+        if !in_solution {
+            return self.main.number(block, layout);
+        }
+        // A heading there starts no section of the paper: it has no number.
+        if let BlockKind::Heading(heading) = &block.kind {
+            return Some(heading_number(&mut self.solutions, layout, heading.level, false, false));
+        }
+        let number = self.solutions.number(block, layout)?;
+        let text = format!("S{}", number.count);
+        Some(Number { apart: true, ..Number::new(number.kind, text, number.count, number.word) })
+    }
+}
+
 /// Numbers the blocks of a document as its layout says.
 ///
 /// ```
@@ -142,7 +172,8 @@ pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
 pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &ResolvedLayout) -> Numbers {
     let mut numbers = Numbers::default();
     // What a tracked change removes is counted apart, among the blocks there were before the changes.
-    let (mut now, mut before) = (Counters::default(), Counters::default());
+    let (mut now, mut before) = (Counting::default(), Counting::default());
+    let mut solutions = InSolution::default();
     // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
     let mut struck: HashSet<String> = HashSet::new();
     // The words of the block: those of its language, "Table" in an English chapter of a French thesis.
@@ -156,8 +187,9 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
             }
             _ => whole,
         };
-        let was = if block.is_added() { None } else { before.number(block, layout) };
-        let found = if block.is_struck() { was } else { now.number(block, layout) };
+        let in_solution = solutions.next(block);
+        let was = if block.is_added() { None } else { before.number(block, in_solution, layout) };
+        let found = if block.is_struck() { was } else { now.number(block, in_solution, layout) };
         if let (BlockKind::Figure(figure), Some(number)) = (&block.kind, &found) {
             panels(block, &figure.pictures, number, &mut numbers, &mut struck);
         }
@@ -182,7 +214,8 @@ fn panels(block: &Block, pictures: &[Picture], figure: &Number, numbers: &mut Nu
     for (rank, picture) in pictures.iter().enumerate().filter(|_| pictures.len() > 1) {
         let Some(label) = &picture.label else { continue };
         let text = format!("{}{}", figure.text, panel_letter(rank));
-        let number = Number::new(Counted::Panel, text, figure.count, figure.word.clone());
+        let number =
+            Number { apart: figure.apart, ..Number::new(Counted::Panel, text, figure.count, figure.word.clone()) };
         stands_for(numbers, struck, label, Target { block: block.id, panel: Some(rank), number }, block.is_struck());
     }
 }
@@ -242,7 +275,7 @@ fn heading_number(
     // a reference to it. A word of its own takes the place of "Section".
     let text = pattern.reference(&counters.sections[..depth]);
     let word = pattern.word().map_or(word, String::from);
-    Number { kind, text, over, listed, count: own, word }
+    Number { kind, text, over, listed, count: own, word, apart: false }
 }
 
 impl Number {
@@ -425,6 +458,22 @@ mod tests {
         // What is removed has the number it had before the changes.
         assert_eq!(text(&numbers, "sec:gone"), "2");
         assert_eq!((text(&numbers, "eq:gone"), text(&numbers, "eq:last")), ("1".into(), "2".into()));
+    }
+
+    #[test]
+    fn what_is_in_a_solution_is_numbered_apart_so_that_the_paper_and_the_key_agree() {
+        let source = "+++\n[layout.numbering]\nequations_by_section = true\n+++\n\n# One\n\n$$ x $$ {#eq:a}\n\n\
+                      1. Question.\n\n    ::: {.solution}\n    So:\n\n    $$ y $$ {#eq:s}\n\n    \
+                      ![A](a.png){#fig:s}\n    :::\n\n$$ z $$ {#eq:b}\n\n![B](b.png){#fig:b}\n";
+        let key = numbered(source);
+        let texts = ["eq:a", "eq:s", "eq:b", "fig:s", "fig:b"].map(|label| text(&key, label));
+        assert_eq!(texts, ["1.1", "S1", "1.2", "S1", "1"]);
+        assert!(key.labels["eq:s"].number.apart);
+        let document = crate::format::read(source, &BTreeSet::new()).expect("a document");
+        let printed = document.as_printed();
+        let paper = numbers(&printed, &decker_layout::resolve(&document.layout, "en"));
+        assert_eq!((text(&paper, "eq:b"), text(&paper, "fig:b")), ("1.2".into(), "1".into()));
+        assert!(!paper.labels.contains_key("eq:s"));
     }
 
     #[test]

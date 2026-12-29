@@ -43,7 +43,7 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   insertTable: ["grid", "rows", "columns"],
   insertCode: ["program", "verbatim"],
   insertContents: ["summary"],
-  chooseShape: ["theorem", "lemma", "proposition", "corollary", "definition", "proof", "remark", "example", "quotation", "style"],
+  chooseShape: ["theorem", "lemma", "proposition", "corollary", "definition", "proof", "solution", "answer", "remark", "example", "quotation", "style"],
   bulletList: ["itemize", "unordered list"],
   numberList: ["enumerate", "ordered list"],
   heading1: ["section", "chapter"],

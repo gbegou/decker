@@ -91,7 +91,12 @@ kind: BlockKind,
 /**
  * Whether it belongs to the block before it.
  */
-continues: boolean, } } | { "type": "RemoveBlock", "value": { 
+continues: boolean, 
+/**
+ * How much deeper than right inside it is ([`crate::BlockAttrs::deeper`]); left out, it goes where
+ * `after` is.
+ */
+deeper?: number, } } | { "type": "RemoveBlock", "value": { 
 /**
  * The block taken out, with those that continue it.
  */

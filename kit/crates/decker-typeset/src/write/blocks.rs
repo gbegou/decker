@@ -7,7 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{
-    Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading, Listing, Part, Theorem,
+    from_inside, Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading, InSolution,
+    Listing, Part, Theorem,
 };
 use decker_text::language::has_decimal_comma;
 use decker_text::nesting::brackets;
@@ -29,7 +30,14 @@ pub(crate) const BLOCK_LABEL: &str = "decker-b-";
 /// not be typeset (`failed`): its label is not on the page either.
 pub(crate) fn referable_labels(document: &Document, failed: &BTreeMap<BlockId, String>) -> BTreeSet<String> {
     let mut labels = BTreeSet::new();
-    for block in document.blocks().iter().filter(|block| !failed.contains_key(&block.id)) {
+    let mut solutions = InSolution::default();
+    // A heading in a solution has no number.
+    let has_none = |block: &Block, in_solution: bool| in_solution && matches!(block.kind, BlockKind::Heading(_));
+    for block in document.blocks() {
+        let without_number = has_none(block, solutions.next(block));
+        if failed.contains_key(&block.id) || without_number {
+            continue;
+        }
         if let (Some(label), true) = (&block.attrs.label, has_number(&block.kind)) {
             labels.insert(label.clone());
         }
@@ -68,7 +76,7 @@ impl Writer<'_> {
         // A heading that starts the appendices changes how all that follows is numbered:
         // the rule is written before it, outside anything that wraps the block. Only the
         // first starts them: another one marked so is the next appendix, not A again.
-        let counts = !self.is_uncounted(block);
+        let counts = !self.in_solution && !self.is_uncounted(block);
         if counts && !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             self.appendices = true;
             rules.rule(super::setup::numbered_as_appendices("decker.appendices", &self.layout));
@@ -147,7 +155,7 @@ impl Writer<'_> {
             }
             BlockKind::Heading(heading) => {
                 let title = body(self, &heading.text);
-                let counts = heading.numbered && !self.is_uncounted(block);
+                let counts = heading.numbered && !self.in_solution && !self.is_uncounted(block);
                 out.value(self.with_held_heading(heading_call(heading, counts), block).arg(title));
             }
             // The items of a list are written together (`lists.rs`); one alone is a list.
@@ -169,13 +177,11 @@ impl Writer<'_> {
                 let call = self.code(block, code);
                 out.value(self.with_held_number(call, block));
             }
+            BlockKind::Theorem(theorem) if block.kind.is_solution() => self.solution(block, theorem, inside, &mut out),
             BlockKind::Theorem(theorem) => {
                 let text = body(self, &theorem.text);
                 let whole = self.with_inside(text, inside);
-                if theorem.is_plain() {
-                    return whole;
-                }
-                out.value(self.with_held_number(self.theorem_call(theorem), block).arg(whole));
+                return self.theorem(block, theorem, whole);
             }
             BlockKind::Quote(quote) => {
                 let text = body(self, &quote.text);
@@ -257,13 +263,34 @@ impl Writer<'_> {
     pub(super) fn with_inside(&mut self, mut first: Content, inside: &[Block]) -> Content {
         if !inside.is_empty() {
             first.paragraph_break();
-            self.write_inside(&without_continues(inside), &mut first);
+            self.write_inside(&from_inside(inside), &mut first);
             // A paragraph ended here would put the sign at the end of a proof on a line of its own.
             if first.pieces.last() == Some(&Piece::Break) {
                 first.pieces.pop();
             }
         }
         first
+    }
+
+    /// A theorem, or what is only grouped as one is and prints nothing of its own; `whole` is all it holds.
+    fn theorem(&self, block: &Block, theorem: &Theorem, whole: Content) -> Content {
+        if theorem.is_plain() {
+            return whole;
+        }
+        let mut out = Content::new();
+        out.value(self.with_held_number(self.theorem_call(theorem), block).arg(whole));
+        out
+    }
+
+    /// Writes a solution. What it numbers has its own numbers, S1, S2…: Typst is told to forget it.
+    fn solution(&mut self, block: &Block, theorem: &Theorem, inside: &[Block], out: &mut Content) {
+        let number = self.text_number(block.id, Part::Body);
+        let text = self.text_or_anchor(&theorem.text, number);
+        let was_in = std::mem::replace(&mut self.in_solution, true);
+        let mut whole = self.with_inside(text, inside);
+        self.in_solution = was_in;
+        whole.pieces.push(Piece::Markup(super::alone::Counted::taken_back(inside, &self.layout)));
+        out.value(self.theorem_call(theorem).arg(whole));
     }
 
     /// The call that prints a theorem, without its body yet.
@@ -349,16 +376,6 @@ impl Writer<'_> {
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
             .named("long", super::tables::is_much(height, &self.layout))
     }
-}
-
-/// The blocks that belong to another, as blocks of their own: none continues anything
-/// any more, so that each is written by itself.
-pub(super) fn without_continues(inside: &[Block]) -> Vec<Block> {
-    let mut blocks = inside.to_vec();
-    for block in &mut blocks {
-        block.attrs.continues = false;
-    }
-    blocks
 }
 
 /// Whether a block starts a page in a layout with chapters: a chapter, or a list, whose title

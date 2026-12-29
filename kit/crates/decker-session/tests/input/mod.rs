@@ -4,6 +4,7 @@ mod labels;
 mod pasting;
 mod review;
 mod shapes;
+mod solutions;
 
 use decker_doc::{BlockId, BlockKind, Part, Position};
 use decker_session::{Input, Key, OpenDocument, Selection, TitlePart, DOCUMENT_FILE};

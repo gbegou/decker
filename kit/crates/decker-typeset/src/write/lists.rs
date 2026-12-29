@@ -3,9 +3,8 @@
 //! The document keeps items flat, which makes Tab, Enter and moving an item simple; Typst wants them
 //! nested. This is the one place that turns one into the other.
 
-use decker_doc::{Block, BlockKind, ListItem, Part};
+use decker_doc::{from_inside, Block, BlockKind, ListItem, Part};
 
-use super::blocks::without_continues;
 use super::inline::{with_change, wrap};
 use super::{language_call, Writer};
 use crate::source::{Call, Content};
@@ -62,7 +61,7 @@ impl Writer<'_> {
         content.region(text, tag);
         if !inside.is_empty() {
             content.paragraph_break();
-            self.write_inside(&without_continues(inside), &mut content);
+            self.write_inside(&from_inside(inside), &mut content);
         }
         Some(Item { level: item.level, ordered: item.ordered, start: item.start, content })
     }

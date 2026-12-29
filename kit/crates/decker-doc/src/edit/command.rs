@@ -89,6 +89,11 @@ pub enum Command {
         kind: Box<BlockKind>,
         /// Whether it belongs to the block before it.
         continues: bool,
+        /// How much deeper than right inside it is ([`crate::BlockAttrs::deeper`]); left out, it goes where
+        /// `after` is.
+        #[serde(default)]
+        #[ts(optional)]
+        deeper: Option<u8>,
     },
     /// [`Editor::remove_block`].
     RemoveBlock {
@@ -348,7 +353,9 @@ impl Editor<'_> {
             Command::Reshape { block, shape } => self.reshape(block, &shape),
             Command::Indent { block, deeper } => self.indent(block, deeper),
             // `*kind` takes the kind out of its box.
-            Command::InsertBlock { after, kind, continues } => self.insert_block(after, *kind, continues),
+            Command::InsertBlock { after, kind, continues, deeper } => {
+                self.insert_block(after, *kind, continues, deeper)
+            }
             Command::RemoveBlock { block } => self.remove_block(block),
             Command::MoveBlock { block, direction } => self.move_block(block, direction),
             Command::DeleteBetween { from, to } => self.delete_between(&from, &to),

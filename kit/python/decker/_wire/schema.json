@@ -1205,6 +1205,12 @@
         "continues": {
           "type": "boolean"
         },
+        "deeper": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
         "label": {
           "type": [
             "string",
@@ -3042,6 +3048,17 @@
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
+                },
+                "solutions": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Solutions"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
                 }
               },
               "required": [
@@ -3101,6 +3118,7 @@
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
+                    "solutions": null,
                     "standard": null,
                     "tagged": true
                   }
@@ -3136,6 +3154,7 @@
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
+                    "solutions": null,
                     "standard": null,
                     "tagged": true
                   }
@@ -3844,6 +3863,7 @@
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
+                    "solutions": null,
                     "standard": null,
                     "tagged": true
                   }
@@ -6415,6 +6435,16 @@
                 },
                 "continues": {
                   "type": "boolean"
+                },
+                "deeper": {
+                  "default": null,
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 },
                 "kind": {
                   "$ref": "#/$defs/BlockKind"
@@ -14156,6 +14186,10 @@
           },
           "type": "array"
         },
+        "solutions": {
+          "$ref": "#/$defs/Solutions",
+          "default": "hide"
+        },
         "summary": {
           "$ref": "#/$defs/Text"
         },
@@ -16211,6 +16245,17 @@
         "pages": {
           "default": "",
           "type": "string"
+        },
+        "solutions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Solutions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "standard": {
           "default": null,
@@ -18397,13 +18442,19 @@
                   },
                   "type": "array"
                 },
+                "solutions": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "written": {
                   "$ref": "#/$defs/WrittenMetadata"
                 }
               },
               "required": [
                 "problems",
-                "written"
+                "written",
+                "solutions"
               ],
               "type": "object"
             }
@@ -23260,6 +23311,18 @@
         "proposals"
       ],
       "type": "object"
+    },
+    "Solutions": {
+      "oneOf": [
+        {
+          "const": "hide",
+          "type": "string"
+        },
+        {
+          "const": "show",
+          "type": "string"
+        }
+      ]
     },
     "SourceFile": {
       "properties": {

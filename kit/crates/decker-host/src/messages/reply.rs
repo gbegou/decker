@@ -144,6 +144,8 @@ pub enum Reply {
         problems: Vec<Diagnostic>,
         /// The metadata the file would have.
         written: Box<WrittenMetadata>,
+        /// How many solutions the document has, which the file leaves out or shows.
+        solutions: usize,
     },
     /// A file of another format was read as a new document: what was not understood,
     /// and what was done instead. Empty when all of it was.

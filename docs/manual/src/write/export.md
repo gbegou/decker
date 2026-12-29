@@ -43,6 +43,7 @@ page.
 |---|---|---|
 | **Pages** | Exports only some pages: `1-3, 7`. Leave it empty for all of them. | You want to send one chapter or one page. |
 | **PDF standard** | *PDF/A-2b* is for archiving. It needs a date, and none of your pictures can be PDFs. *PDF/UA* is for people who use a screen reader. It needs a title, alt text for every picture, and headings that don't skip a level; decker [describes the formulas for you](formulas.md#formulas-for-a-screen-reader). | An archive, a university or a funder asks for it. |
+| **Solutions** | Prints the solutions to your exercises. You only see this option if the document [has some](exams.md). | You want the key, not the paper your students get. |
 | **Accessibility tags** | Let screen readers follow the text, and keep words in order when someone copies from the PDF. | Leave them on, unless you need a very small file. |
 | **Anonymous file** | Leaves the title, author, subject, keywords and date out of the file's properties, and removes the camera data from pictures. | The paper goes to a blind review. |
 | **Hide authors** | Leaves the authors, their institutions and their addresses out of the title block and the headers. | The paper goes to a blind review. |
@@ -55,7 +56,7 @@ anyway, but decker may refuse, or the file may not meet the standard.
 
 ![What PDF/UA finds missing](../images/write-pdf-standard.png)
 
-You don't need to set these again next time. decker keeps them in the document, except the pages and the tags, so they also
+You don't need to set these again next time. decker keeps them in the document, except the pages, the tags and the solutions, so they also
 work on another computer. If your document was already saved, decker saves it again to include them. You can undo them.
 
 ### For a blind review

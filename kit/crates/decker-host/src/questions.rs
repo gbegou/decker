@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use decker_session::Request;
 
-use crate::exchange::{about_picture, export, export_pdf, outline, pdf_check, source_view};
+use crate::exchange::{about_picture, export, export_pdf, outline, pdf_check, source_view, Exported};
 use crate::host::{Host, Question};
 use crate::messages::{Call, DrawingsAsked, ExportFormat, Now, Reply, SessionId};
 use crate::versions;
@@ -95,13 +95,14 @@ impl Host {
                 self.recall_places(session);
                 (session, Box::new(|open| versions::listed(open.folder())))
             }
-            Call::Export { session, format, path, drawings, chapter_only } => {
+            Call::Export { session, format, path, drawings, chapter_only, solutions } => {
                 let drawings = self.drawings_agreed(session, drawings.unwrap_or_default());
                 // The file has the right numbers: so have the pages, or they would not agree.
                 self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
                 let chapter = self.chapter_of(session).filter(|_| chapter_only.unwrap_or_default());
-                let written = move |open: &_| export(open, &engine, format, &path, chapter.as_deref(), drawings);
+                let asked = Exported { format, path, chapter, drawings, solutions };
+                let written = move |open: &_| export(open, &engine, &asked);
                 // Typst writes a chapter alone as its window shows it; the others cut it out of the whole.
                 let as_shown = format == ExportFormat::TypstProject && chapter_only.unwrap_or_default();
                 let question = if as_shown { Box::new(written) } else { self.about_whole(session, false, written) };

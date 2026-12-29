@@ -95,7 +95,10 @@ fn a_session_shows_the_document_then_what_each_edit_changed() {
 fn keys_pressed_while_the_session_is_busy_are_typeset_together() {
     let (_place, session, received) = session("\n");
     let kind = Box::new(decker_doc::BlockKind::Paragraph(decker_doc::Paragraph::default()));
-    session.send(Request::Run { command: Command::InsertBlock { after: None, kind, continues: false }, before: None });
+    session.send(Request::Run {
+        command: Command::InsertBlock { after: None, kind, continues: false, deeper: None },
+        before: None,
+    });
     let block = session.ask(|open| open.document().blocks()[0].id).expect("the session answers");
     // Sent while the session is busy: they wait for it together.
     let release = hold(&session);

@@ -2,6 +2,7 @@
 import type { Author } from "./Author";
 import type { FileMetadata } from "./FileMetadata";
 import type { PictureInfo } from "./PictureInfo";
+import type { Solutions } from "./Solutions";
 import type { Text } from "./Text";
 
 /**
@@ -60,6 +61,11 @@ numbers_on_demand: boolean,
  * in the document. Text that names them is not looked for.
  */
 hide_authors: boolean, 
+/**
+ * Whether the solutions (`::: {.solution}`) are in the files made of the document. The window
+ * always shows them.
+ */
+solutions: Solutions, 
 /**
  * The metadata of the files made of the document.
  */

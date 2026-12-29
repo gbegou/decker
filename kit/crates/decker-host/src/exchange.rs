@@ -2,7 +2,7 @@
 //! or another format written, a file of another format read as a new document.
 
 use crate::messages::{Call, DrawingsAsked, ExportFormat, OutlineEntry, Reply};
-use decker_doc::{BlockKind, Part};
+use decker_doc::{BlockKind, Part, Solutions};
 use decker_session::{Folder, PdfChoices, SourceForm};
 use decker_typeset::Engine;
 use std::collections::BTreeMap;
@@ -80,20 +80,30 @@ pub(crate) fn export_pdf(
 pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoices) -> Reply {
     let document = open.document();
     let problems = decker_session::check_pdf(document, choices);
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)) }
+    let solutions = open.solution_count();
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)), solutions }
 }
 
-/// Writes a document in another format. `chapter` is the file of the only chapter to write, if one
-/// is; `drawings` whether those in LaTeX's own words may be typeset.
-pub(crate) fn export(
-    open: &decker_session::OpenDocument,
-    engine: &Engine,
-    format: ExportFormat,
-    path: &str,
-    chapter: Option<&str>,
-    drawings: DrawingsAsked,
-) -> Reply {
-    let (document, companions) = (open.document(), open.companions());
+/// What is asked of an export.
+pub(crate) struct Exported {
+    /// The format.
+    pub format: ExportFormat,
+    /// The file or the folder to write.
+    pub path: String,
+    /// The file of the only chapter to write, if one is.
+    pub chapter: Option<String>,
+    /// Whether the drawings in LaTeX's own words may be typeset.
+    pub drawings: DrawingsAsked,
+    /// Whether the solutions are written; `None` for what the document says.
+    pub solutions: Option<Solutions>,
+}
+
+/// Writes a document in another format.
+pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked: &Exported) -> Reply {
+    let Exported { format, path, drawings, .. } = asked;
+    let (format, drawings, chapter) = (*format, *drawings, asked.chapter.as_deref());
+    let (document, companions) = (open.document().with_solutions(asked.solutions), open.companions());
+    let document = document.as_ref();
     if format == ExportFormat::Latex && drawings == DrawingsAsked::Ask {
         let waiting = decker_convert::latex::drawings_to_typeset(document, open.folder().path());
         if !waiting.is_empty() {
@@ -128,7 +138,10 @@ pub(crate) fn export(
         }
     };
     match done {
-        Ok(problems) => Reply::Exported(problems),
+        Ok(mut problems) => {
+            problems.extend(decker_session::solutions_left_out(document));
+            Reply::Exported(problems)
+        }
         Err(error) => Reply::Failed(error.to_string()),
     }
 }

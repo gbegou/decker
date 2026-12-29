@@ -1,6 +1,6 @@
 //! An open document as a PDF: the file that is exported, and what can be asked of it before.
 
-use decker_doc::Document;
+use decker_doc::{Document, Solutions};
 use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest, SymbolLinks};
 
 use super::OpenDocument;
@@ -30,11 +30,25 @@ impl OpenDocument {
     /// Pages typeset a chapter at a time give the same file. Only when a link in them leads
     /// nowhere is the document typeset again as one, which takes some seconds when it is long.
     ///
-    /// Nor are the pages those shown when the authors are hidden for this file only.
+    /// Nor are the pages those shown when the authors are hidden for this file only, or when the solutions are
+    /// left out.
     pub fn pdf(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<Vec<u8>, String>> {
+        Some(self.pdf_and_pages(engine, choices)?.map(|(pdf, _)| pdf))
+    }
+
+    /// How many solutions the document has, its other chapters included.
+    pub fn solution_count(&self) -> usize {
+        self.others().with(&self.document).filter(|block| block.kind.is_solution()).count()
+    }
+
+    /// [`OpenDocument::pdf`], and how many pages it has.
+    pub fn pdf_and_pages(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<(Vec<u8>, usize), String>> {
         let (compiled, shown) = (self.view.compiled()?, self.view.document()?);
         let changed = choices.applied_to(&self.document.meta);
-        let same_pages = changed.as_ref().is_none_or(|meta| meta.hide_authors == self.document.meta.hide_authors);
+        let meta = changed.as_ref().unwrap_or(&self.document.meta);
+        // The window shows the solutions: without them the pages are others.
+        let solutions = meta.solutions == Solutions::Hide && !self.document.in_solutions().is_empty();
+        let same_pages = !solutions && meta.hide_authors == self.document.meta.hide_authors;
         let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
         let symbols = SymbolLinks::of(shown, &self.companions.options_for(&self.document));
@@ -43,10 +57,11 @@ impl OpenDocument {
                 (Some(file), Some(geometry)) => Some(pages_of_chapter(&self.document, geometry, file)?),
                 _ => choices.ranks(compiled.page_count())?,
             };
+            let count = pages.as_ref().map_or(compiled.page_count(), Vec::len);
             let (pages, metadata, now) = (pages.as_deref(), Some(&metadata), Moment::now());
             let symbols = symbols.as_ref();
             let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now, symbols };
-            Ok(compiled.pdf_as(&asked))
+            Ok(compiled.pdf_as(&asked).map(|pdf| (pdf, count)))
         };
         // Numbers that wait are not exported.
         if same_pages && !self.view.has_waiting_numbers() {
@@ -61,6 +76,7 @@ impl OpenDocument {
         options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
         options.alone = self.alone_for_pages();
         document.meta = changed.unwrap_or(document.meta);
+        let document = document.as_printed();
         let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
         let geometry = Geometry::read(&whole.compiled, &whole.written);
         Some(write(&whole.compiled, Some(&geometry)).and_then(|pdf| pdf.map_err(|error| error.to_string())))

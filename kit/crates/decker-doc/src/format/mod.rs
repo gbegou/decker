@@ -186,8 +186,8 @@ fn assembled_placed(header: String, lines: Vec<String>, places: Vec<Placed>) -> 
 /// ```
 pub fn write_block(block: &Block) -> String {
     let mut alone = block.clone();
-    alone.attrs.continues = false;
-    write_blocks(&[alone], true).join("\n").trim_end().to_string()
+    alone.attrs = alone.attrs.at_depth(0);
+    write_blocks(&[alone]).join("\n").trim_end().to_string()
 }
 
 /// Reads a document from the text of its file.

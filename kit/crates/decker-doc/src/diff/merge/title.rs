@@ -45,7 +45,7 @@ pub(super) fn merged(
     }
     let mut meta = whole!(
         date "date", language "language", numbers_on_demand "numbers_on_demand", hide_authors "hide_authors",
-        file "file"
+        solutions "solutions", file "file"
     );
     // Authors point at their institutions by rank: the two lists go together.
     let people = |meta: &Metadata| (meta.authors.clone(), meta.affiliations.clone());

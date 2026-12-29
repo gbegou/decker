@@ -238,7 +238,11 @@
 // A displayed formula. `alt` says it in words, for a screen reader; `number` is its number
 // when it is not counted.
 #let equation(numbered: true, alt: none, number: none, body) = {
-  set math.equation(numbering: held("(" + number + ")")) if type(number) == str
+  // Made again with its number, and not under a rule: a label after it is then on the formula, and can be referred to.
+  if type(number) == str {
+    let said = if alt != none { (alt: alt) }
+    return math.equation(block: true, numbering: held("(" + number + ")"), ..said, body.body)
+  }
   set math.equation(alt: alt) if alt != none
   set math.equation(numbering: none) if not numbered or number == false
   body
@@ -531,6 +535,16 @@
       // Few fonts of text have this sign: the one of formulas is named, or the sign would be of
       // whatever font each machine finds first.
       text(font: "New Computer Modern Math", sym.qed)
+    })
+  }
+  // For the teacher: upright, since a solution is long and full of formulas.
+  if kind == "solution" {
+    // The bar on its left says where it ends.
+    let bar = (left: 1.5pt + luma(190))
+    return block(width: 100%, breakable: true, stroke: bar, inset: (left: 0.8em, y: 0.2em), {
+      strong(title + if name != none { " (" + name + ")" } + ".")
+      [ ]
+      body
     })
   }
   let numbered = kind not in ("remark", "example")

@@ -19,6 +19,7 @@ use crate::diagnostic::Diagnostic;
 use crate::difference::Difference;
 use crate::layout_proposal::LayoutProposal;
 use crate::meta::Metadata;
+use crate::nesting::group_end;
 
 /// A place in the text of a document: where a caret can stand.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -146,7 +147,9 @@ impl Document {
                 // One that stood in an item of a list goes on doing so, with all it held.
                 inside = !block.attrs.continues;
             } else if block.attrs.continues {
-                block.attrs.continues = !inside;
+                if inside {
+                    block.attrs = std::mem::take(&mut block.attrs).out();
+                }
             } else {
                 inside = false;
             }
@@ -203,6 +206,11 @@ impl Document {
         self.blocks.insert(index, block);
     }
 
+    /// Leaves out the blocks that are not to be kept. For a copy: it cannot be undone.
+    pub(crate) fn keep_blocks(&mut self, keep: impl FnMut(&Block) -> bool) {
+        self.blocks.retain(keep);
+    }
+
     /// Takes a block out of the document and gives it, with the rank it had.
     pub(crate) fn take_block(&mut self, id: BlockId) -> Option<(usize, Block)> {
         let index = self.index_of(id)?;
@@ -210,17 +218,13 @@ impl Document {
     }
 
     /// The ranks of a block and of the blocks that continue it: what moves or goes away
-    /// together. A block that itself continues another is alone in its range.
+    /// together.
     ///
     /// `Range<usize>` is the type of `3..6`: a first rank and the rank after the last.
     pub fn group(&self, id: BlockId) -> Option<Range<usize>> {
         let index = self.index_of(id)?;
-        let head = &self.blocks[index];
-        if head.attrs.continues || !head.kind.holds_blocks() {
-            return Some(index..index + 1);
-        }
-        let followers = self.blocks[index + 1..].iter().take_while(|block| block.attrs.continues).count();
-        Some(index..index + 1 + followers)
+        let end = if self.blocks[index].kind.holds_blocks() { group_end(&self.blocks, index) } else { index + 1 };
+        Some(index..end)
     }
 
     /// The text at a block and a part, when there is one.

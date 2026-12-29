@@ -498,15 +498,10 @@ pub use clipboard::Copied;
 pub use mouse::TitlePart;
 pub use shown::{CaptionPlace, Shown};
 
-/// A paragraph to add after a block.
-fn paragraph_after(block: BlockId) -> Command {
-    paragraph_at(Some(block))
-}
-
-/// The command that puts an empty paragraph after a block, or first (`None`).
-fn paragraph_at(after: Option<BlockId>) -> Command {
-    let kind = Box::new(BlockKind::Paragraph(Paragraph::default()));
-    Command::InsertBlock { after, kind, continues: false }
+/// The command that puts a block after another, or first (`None`), inside `depth` blocks.
+fn insertion(after: Option<BlockId>, kind: BlockKind, depth: u8) -> Command {
+    let deeper = Some(depth.saturating_sub(1));
+    Command::InsertBlock { after, kind: Box::new(kind), continues: depth > 0, deeper }
 }
 
 /// The word around a position, as a selection.

@@ -76,7 +76,7 @@ fn letters_typed_in_a_row_are_one_step_of_undo_and_a_caret_move_starts_another()
     let mut open = open(place.path());
     // An empty file has no block: the first command adds a paragraph.
     let kind = Box::new(decker_doc::BlockKind::Paragraph(decker_doc::Paragraph::default()));
-    open.run(Command::InsertBlock { after: None, kind, continues: false }, None).expect("a paragraph");
+    open.run(Command::InsertBlock { after: None, kind, continues: false, deeper: None }, None).expect("a paragraph");
     for (at, letter) in ["w", "a", "v", "e"].iter().enumerate() {
         type_in(&mut open, at, letter);
     }

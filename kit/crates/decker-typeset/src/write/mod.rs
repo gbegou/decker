@@ -39,7 +39,7 @@ pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
-use decker_doc::{Block, BlockId, BlockKind, Document, Part, Target};
+use decker_doc::{group_end, Block, BlockId, BlockKind, Document, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_text::{InlineKind, Text};
@@ -175,6 +175,10 @@ struct Writer<'a> {
     labels: BTreeSet<String>,
     /// Those of what a tracked change removes alone, with the words of a reference to them.
     uncounted: BTreeMap<String, Target>,
+    /// The numbers of what is in the solutions, S1, S2….
+    apart: BTreeMap<BlockId, String>,
+    /// Whether what is written is in a solution.
+    in_solution: bool,
     /// The comments that are dealt with.
     resolved: BTreeSet<u64>,
     /// The labels already put on a block: a label used twice stays on the first.
@@ -382,6 +386,7 @@ impl<'a> Writer<'a> {
             language: document.meta.language.clone(),
             labels,
             uncounted: held::uncounted_references(document, options.changes),
+            apart: held::numbers_apart(document, options.alone.as_ref().map(|alone| &alone.numbers)),
             resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
             labelled,
             texts,
@@ -403,6 +408,7 @@ impl<'a> Writer<'a> {
             symbols_listed: false,
             unused: if symbol_links { options.symbols.as_ref().clone() } else { BTreeSet::new() },
             in_flow: false,
+            in_solution: false,
         }
     }
 }
@@ -429,8 +435,9 @@ impl Writer<'_> {
                 }
                 self.write_list(&blocks[index..end], out);
             } else {
-                while end < blocks.len() && blocks[end].attrs.continues {
-                    end += 1;
+                // What follows a block that holds none is beside it.
+                if block.kind.holds_blocks() {
+                    end = group_end(blocks, index);
                 }
                 self.write_block(block, &blocks[index + 1..end], out);
             }

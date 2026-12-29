@@ -2,7 +2,9 @@
 //! and the lists a document prints (contents, entries cited…). Figures, tables and code
 //! are in `floats`.
 
-use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Equation, Heading, ListItem, Listing, Place, Theorem};
+use decker_doc::{
+    from_inside, Block, BlockAttrs, BlockKind, Diagnostic, Equation, Heading, ListItem, Listing, Place, Theorem,
+};
 use decker_text::{Change, InlineKind, Text};
 
 use super::formula::formula;
@@ -65,7 +67,8 @@ impl Writer<'_> {
             let list = matches!(block.kind, BlockKind::ListItem(_));
             // A list is its items, whatever their level, and what continues them.
             while end < blocks.len()
-                && (blocks[end].attrs.continues || (list && matches!(blocks[end].kind, BlockKind::ListItem(_))))
+                && (blocks[end].attrs.continues && block.kind.holds_blocks()
+                    || (list && matches!(blocks[end].kind, BlockKind::ListItem(_))))
             {
                 end += 1;
             }
@@ -134,7 +137,7 @@ impl Writer<'_> {
         if !inside.is_empty() {
             out.push('\n');
             let mut rest = String::new();
-            self.blocks(&without_continues(inside), &mut rest);
+            self.blocks(&from_inside(inside), &mut rest);
             out.push_str(rest.trim_end());
             out.push('\n');
         }
@@ -165,7 +168,7 @@ impl Writer<'_> {
         if self.opener.is_empty() {
             self.opener.clone_from(&out);
         }
-        let star = if heading.numbered || bare > 0 { "" } else { "*" };
+        let star = if heading.numbered && !self.in_solution || bare > 0 { "" } else { "*" };
         let mut title = self.text(&heading.text, block.id);
         if heading.text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Math(_))) {
             // The bookmarks of the PDF are plain letters: some commands of a formula (`\bm`) stop LaTeX there.
@@ -207,7 +210,10 @@ impl Writer<'_> {
         self.theorems.insert(theorem.kind.clone());
         let name = if theorem.name.is_empty() { String::new() } else { format!("[{}]", escape(&theorem.name)) };
         let text = self.text(&theorem.text, block.id);
+        let was_in = self.in_solution;
+        self.in_solution |= block.kind.is_solution();
         let body = self.with_inside(text, inside);
+        self.in_solution = was_in;
         format!("\\begin{{{environment}}}{name}{}\n{body}\\end{{{environment}}}", label(&block.attrs))
     }
 
@@ -357,16 +363,6 @@ fn removed(attrs: &BlockAttrs) -> bool {
 /// The `\label` of a block; empty when it has none.
 pub(super) fn label(attrs: &BlockAttrs) -> String {
     attrs.label.as_ref().map(|label| format!("\\label{{{label}}}")).unwrap_or_default()
-}
-
-/// The blocks that belong to another, as blocks of their own: none continues anything
-/// any more, so that each is written by itself.
-fn without_continues(inside: &[Block]) -> Vec<Block> {
-    let mut blocks = inside.to_vec();
-    for block in &mut blocks {
-        block.attrs.continues = false;
-    }
-    blocks
 }
 
 /// The name of the environment of a kind of theorem: its letters only, since LaTeX

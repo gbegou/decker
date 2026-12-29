@@ -26,6 +26,7 @@ const TITLE: Record<string, Name> = {
   language: "whole.language",
   numbers_on_demand: "numbersOnDemand",
   hide_authors: "pdf.hideAuthors",
+  solutions: "pdf.solutions",
   file: "pdf.metadata",
   anonymous: "pdf.anonymous",
   subject: "pdf.subject",

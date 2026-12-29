@@ -3,7 +3,7 @@
 //! What is not given is as the document says. What is given changes the file that is written, never
 //! the document.
 
-use decker_doc::{FileDate, Metadata};
+use decker_doc::{FileDate, Metadata, Solutions};
 use decker_session::{GivenMetadata, PdfChoices};
 
 /// The options of a PDF. What is not given is as the document says; what is given changes this
@@ -30,6 +30,9 @@ pub struct PdfOptions {
     /// Leave the authors, their institutions and their addresses out of the title block and the headers
     #[arg(long)]
     hide_authors: bool,
+    /// Print the solutions (`::: {.solution}`) or leave them out: `show` or `hide` [default: the document's]
+    #[arg(long, value_enum)]
+    solutions: Option<ShownOrNot>,
     /// Title in the metadata, or "" for none [default: the document's]
     #[arg(long)]
     title: Option<String>,
@@ -48,12 +51,35 @@ pub struct PdfOptions {
     date: Option<FileDate>,
 }
 
+/// What is said of the solutions of a document.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum ShownOrNot {
+    /// Leave them out.
+    Hide,
+    /// Print them.
+    Show,
+}
+
+impl From<ShownOrNot> for Solutions {
+    fn from(word: ShownOrNot) -> Solutions {
+        match word {
+            ShownOrNot::Hide => Solutions::Hide,
+            ShownOrNot::Show => Solutions::Show,
+        }
+    }
+}
+
 /// Reads a date, for `clap`.
 fn date(word: &str) -> Result<FileDate, String> {
     FileDate::try_from(word.to_owned())
 }
 
 impl PdfOptions {
+    /// What is asked of the solutions, for the output that is no PDF.
+    pub fn solutions(&self) -> Option<Solutions> {
+        self.solutions.map(Solutions::from)
+    }
+
     /// Whether they leave no page out.
     pub fn is_whole(&self) -> bool {
         self.pages.is_none()
@@ -82,6 +108,7 @@ impl PdfOptions {
             metadata: Some(metadata),
             // Without the option, as the document says.
             hide_authors: self.hide_authors.then_some(true),
+            solutions: self.solutions.map(Solutions::from),
         }
     }
 }

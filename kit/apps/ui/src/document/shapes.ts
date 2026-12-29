@@ -26,6 +26,7 @@ export const THEOREMS = [
   "remark",
   "example",
   "proof",
+  "solution",
 ] as const;
 
 /** The shapes offered, in the order of the list. */

@@ -60,6 +60,12 @@ decker typeset paper.dkw --anonymous --hide-authors
 decker doesn't change names in your text, so check the acknowledgments and phrases such as "our earlier work". An anonymous
 PDF/A is dated 1 January 2000, because the standard requires a date. PDF/UA requires a title, so it can't be anonymous.
 
+An [exam](write/exams.md) leaves its solutions out. To print them, for the key, add `--solutions show`:
+
+```text
+decker typeset exam.dkw --solutions show -o key.pdf
+```
+
 ## Copy slides
 
 ```text
@@ -153,6 +159,7 @@ decker export paper.dkw --to latex            a folder paper-latex
 decker export paper.dkw --to word             paper.docx
 decker export paper.dkw --to pandoc
 decker export paper.dkw --to typst
+decker export exam.dkw --to word --solutions show     with the solutions
 decker export talk.dks --to powerpoint        talk.pptx
 decker export talk.dks --to png               one picture per slide
 decker import thesis.tex                      thesis.dkw

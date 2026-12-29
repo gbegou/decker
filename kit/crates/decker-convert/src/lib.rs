@@ -269,6 +269,8 @@ pub fn import_presentation(
 
 #[cfg(test)]
 mod tests_notation_languages;
+#[cfg(test)]
+mod tests_solutions;
 
 #[cfg(test)]
 mod tests {

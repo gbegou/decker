@@ -55,6 +55,8 @@
   let alone = $state(Boolean(subject.chapter));
   let file = $state<FileMetadata>({ ...Pdf.FOLLOWING });
   let hidden = $state(false);
+  /** Whether this file has the solutions. The document does not keep it: the next copy may be for students. */
+  let solved = $state(false);
   /** What the title block gives when no field has words of its own. */
   let followed = $state.raw<PdfChecked | null>(null);
   let checked = $state.raw<PdfChecked | null>(null);
@@ -66,6 +68,7 @@
     if (said.meta) {
       file = structuredClone(said.meta.file);
       hidden = said.meta.hide_authors;
+      solved = said.meta.solutions === "show";
     }
     if (said.slides && typeof said.slides === "object") ({ per_page: perPage, lines } = said.slides.Sheets);
     else if (said.slides) of = said.slides;
@@ -87,6 +90,7 @@
     // A Typst project says its metadata itself, unless the file is to have none.
     metadata: kept?.meta || file.anonymous ? $state.snapshot(file) : null,
     hide_authors: hidden,
+    solutions: followed?.solutions ? (solved ? "show" : "hide") : null,
   });
 
   // The answers can come out of order: only that to the last question counts.
@@ -183,6 +187,13 @@
               </select>
             </label>
             {@render hint("pdf-part", say(alone ? "pdf.chapterHint" : "pdf.wholeHint"))}
+          {/if}
+          {#if followed?.solutions}
+            <label class="check">
+              <input type="checkbox" bind:checked={solved} aria-describedby="pdf-solutions" />
+              <span>{say("pdf.solutions")}</span>
+            </label>
+            {@render hint("pdf-solutions", say(solved ? "pdf.solutionsShown" : "pdf.solutionsHidden", { count: followed.solutions }))}
           {/if}
           {#if !alone}
             <label class="row">

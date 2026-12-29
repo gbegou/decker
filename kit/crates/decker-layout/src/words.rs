@@ -211,7 +211,7 @@ mod tests {
     fn the_file_of_every_language_is_complete() {
         for (code, file) in FILES {
             let words: Words = toml::from_str(file).unwrap_or_else(|error| panic!("words/{code}.toml: {error}"));
-            assert_eq!(words.theorems.len(), 8, "{code}");
+            assert_eq!(words.theorems.len(), 9, "{code}");
             assert_eq!(words.months.len(), 12, "{code}");
             assert!(!words.and.is_empty() && words.date.contains("{month}"), "{code}");
             assert!(words.date_by_region.values().all(|pattern| pattern.contains("{day}")), "{code}");
