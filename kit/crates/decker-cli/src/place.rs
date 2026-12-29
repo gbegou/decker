@@ -9,7 +9,10 @@
 use std::path::{Path, PathBuf};
 
 use decker_container::{Area, ContainerError, Home, Working};
+use decker_doc::Diagnostic;
 use decker_session::OpenDocument;
+
+use crate::report;
 
 /// A document or presentation named by the person, ready to be read.
 pub struct Named {
@@ -66,6 +69,15 @@ impl Named {
     /// The file, when the document is one.
     pub fn file(&self) -> Option<&Path> {
         self.file.as_deref()
+    }
+
+    /// Prints the problems of the document that was opened, and says whether one of them is an error. In a folder,
+    /// each comes with its file and its line; nobody sees the files inside a `.dkw`, where it is placed by its block.
+    pub fn print(&self, open: &OpenDocument, found: &[Diagnostic]) -> bool {
+        match self.file {
+            None => report::print_open(open, found),
+            Some(_) => report::print(open.document(), found),
+        }
     }
 
     /// Where the PDF of a document or presentation goes when the person gave no place:

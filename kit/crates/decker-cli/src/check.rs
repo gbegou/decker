@@ -28,11 +28,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (mut open, _) = named.open()?;
     let delta = open.refresh(&Engine::new());
-    // Nobody sees the files inside a `.dkw`: there, a problem is placed by its block.
-    let errors = match named.file() {
-        None => report::print_open(&open, &delta.diagnostics),
-        Some(_) => report::print(open.document(), &delta.diagnostics),
-    };
+    let errors = named.print(&open, &delta.diagnostics);
     let words = delta.counts.words;
     println!(
         "{}, {}, {}",

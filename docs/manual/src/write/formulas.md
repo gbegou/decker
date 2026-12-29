@@ -68,8 +68,8 @@ wider than the text itself, you'll see it in **View, Problems**. Type `\` where 
 
 ## Several equations in a row
 
-Write each equation on its own line with **Ctrl+Shift+M**. Select the second one, and in its panel turn on **Line up with the
-equation above**: the two move closer together, their equal signs one under the other. Do the same for a third, and so
+Write each equation on its own line with **Ctrl+Shift+M**. Select the second one, and in its panel turn on **Align with
+previous**: the two move closer together, their equal signs one under the other. Do the same for a third, and so
 on. Each keeps its number and its label. decker lines them up at the first `=`, or `<`, or `≈`. To choose another
 place, type `&` there, as in `a + b &= c`.
 

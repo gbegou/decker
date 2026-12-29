@@ -143,6 +143,7 @@ fn picture() -> impl Strategy<Value = PictureBox> {
                 alt: "A wave".into(),
                 crop,
                 credit: decker_doc::CreditPlace::Hidden,
+                width: None,
             },
             mask,
             flip_horizontal: flip,

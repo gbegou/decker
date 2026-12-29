@@ -273,7 +273,7 @@ export class OpenDocument extends DocumentCalls {
     const formula = await this.readLatex(latex);
     if (!formula) return;
     const { source, numbered } = formula;
-    if (formula.display) this.input({ type: "PutBlock", value: { type: "Equation", value: { source, numbered, alt: "" } } });
+    if (formula.display) this.input({ type: "PutBlock", value: { type: "Equation", value: { source, numbered, alt: "", aligned: false, lettered: false } } });
     else this.input({ type: "Put", value: [{ kind: { type: "Math", value: { source } }, revision: null, comments: [] }] });
   }
 
