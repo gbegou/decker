@@ -110,11 +110,23 @@
 // What pushes in the first paragraph after a heading: Typst does it for those that follow another.
 #let indent() = context h(setup.get().layout.text.indent)
 
+// A mark in what floats, for `printed-at`. It prints nothing.
+#let float-mark = [#metadata(none)<decker-float>]
+
+// Where a thing is printed. Typst says of a figure that floats where it is written, which can be a page
+// or two before: the mark inside went with it.
+#let printed-at(it) = {
+  if it.func() != figure or it.placement == none { return it.location() }
+  let marks = query(selector(<decker-float>).after(it.location()))
+  if marks.len() == 0 { it.location() } else { marks.first().location() }
+}
+
 // The page a label is on.
 #let page-of(target) = context {
   let found = query(target)
   if found.len() == 0 { missing(str(target)) } else {
-    link(found.first().location(), numbering("1", ..counter(page).at(found.first().location())))
+    let place = printed-at(found.first())
+    link(place, numbering("1", ..counter(page).at(place)))
   }
 }
 
@@ -473,11 +485,12 @@
 ) = {
   let several = pictures.len() > 1
   let body = block(width: width, if several { panel-grid(pictures, panels, widths) } else { pictures.first() })
+  let floats = float-place(place, wide and not one-column)
   figure(
-    body,
+    if floats == none { body } else { float-mark + body },
     caption: caption,
     kind: image,
-    placement: float-place(place, wide and not one-column),
+    placement: floats,
     scope: if wide and not one-column { "parent" } else { "column" },
     ..held-number(number),
   )
@@ -589,12 +602,13 @@
   // The line of a cell is not filled up to its end: in so little room, that would leave holes.
   let made = whole-unless(long, { set par(justify: false); made })
   if not captioned { return made }
+  // What floats is never cut.
+  let floats = if long { none } else { float-place(place, wide and not one-column) }
   figure(
-    made,
+    if floats == none { made } else { float-mark + made },
     caption: caption,
     kind: table,
-    // What floats is never cut.
-    placement: if long { none } else { float-place(place, wide and not one-column) },
+    placement: floats,
     scope: if wide and not one-column and not long { "parent" } else { "column" },
     ..held-number(number),
   )
@@ -669,6 +683,15 @@
 // A page turned sideways for a wide table or figure.
 #let landscape(body) = page(flipped: true, body)
 
+// An entry of a list of figures or tables, with the page the figure is printed on (`printed-at`).
+#let entry-shown(it) = {
+  let place = printed-at(it.element)
+  if place == it.element.location() { return it }
+  let pattern = place.page-numbering()
+  let page = numbering(if pattern == none { "1" } else { pattern }, ..counter(page).at(place))
+  link(place, it.indented(it.prefix(), [#it.body() #box(width: 1fr, it.fill) #sym.wj#page]))
+}
+
 // The lists a document builds from itself.
 #let listing(kind) = context {
   let words = setup.get().layout.words
@@ -677,7 +700,7 @@
   // The chapters stand out in the contents. The entry itself is only styled: put in anything more
   // (`strong(it)`), it is no entry any more for PDF/UA, which then refuses the document.
   let chapters = kind == "contents" and setup.get().layout.headings.chapters
-  show outline.entry: it => [#block(..if chapters and it.level == 1 { (above: 1.1em) }, it)<decker-copy>]
+  show outline.entry: it => [#block(..if chapters and it.level == 1 { (above: 1.1em) }, entry-shown(it))<decker-copy>]
   if kind == "contents" {
     show outline.entry.where(level: 1): set text(weight: "bold") if chapters
     outline(title: words.contents)
