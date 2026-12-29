@@ -153,7 +153,15 @@ block: BlockId,
 /**
  * Its language tag now; `None` is the document's.
  */
-language: string | null, } } | { "type": "InsertRow", "value": { 
+language: string | null, } } | { "type": "SetOnly", "value": { 
+/**
+ * The blocks.
+ */
+blocks: Array<BlockId>, 
+/**
+ * The tags of the editions that show them; empty for all editions.
+ */
+only: Array<string>, } } | { "type": "InsertRow", "value": { 
 /**
  * The table.
  */

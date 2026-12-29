@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use decker_doc::edit::Command;
-use decker_doc::{Document, Solutions, Transaction};
+use decker_doc::{Document, Transaction};
 use decker_science::values::{valid_name, with_value, For, Value, Values, VALUES_FILE};
 use decker_text::language::has_decimal_comma;
 use serde::{Deserialize, Serialize};
@@ -134,14 +134,17 @@ impl OpenDocument {
         }
     }
 
-    /// The document as one file is written: its solutions and its values may be chosen for that file only.
+    /// The document as one file is written: its edition may be chosen for that file only, and the file of its values,
+    /// which is that of the edition when it is not given.
     ///
     /// # Errors
     ///
-    /// As [`OpenDocument::values_from`].
-    pub fn for_file(&self, solutions: Option<Solutions>, values: Option<&str>) -> Result<ForFile<'_>, String> {
-        let document = self.document.with_solutions(solutions);
-        let values = self.values_from(values, &document)?;
+    /// A sentence, when there is no such edition, and as [`OpenDocument::values_from`].
+    pub fn for_file(&self, edition: Option<&str>, values: Option<&str>) -> Result<ForFile<'_>, String> {
+        let document = self.document.in_edition(edition, self.others().with(&self.document))?;
+        let own = document.meta.editions.first().map(|edition| edition.values.clone());
+        let file = values.map(String::from).or(own).filter(|file| !file.is_empty());
+        let values = self.values_from(file.as_deref(), &document)?;
         Ok(ForFile { document, values })
     }
 }

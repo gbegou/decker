@@ -39,7 +39,7 @@ pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
-use decker_doc::{cited_before_solutions, group_end, Block, BlockId, BlockKind, Document, Part, Target};
+use decker_doc::{cited_before_apart, group_end, Block, BlockId, BlockKind, Document, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_text::{InlineKind, Text};
@@ -175,14 +175,16 @@ struct Writer<'a> {
     labels: BTreeSet<String>,
     /// Those of what a tracked change removes alone, with the words of a reference to them.
     uncounted: BTreeMap<String, Target>,
-    /// The numbers of what is in the solutions, S1, S2….
+    /// The numbers of what is counted apart, S1, S2… (see `decker_doc::ApartParts`).
     apart: BTreeMap<BlockId, String>,
-    /// How many notes of solutions are written, which are numbered S1, S2….
-    notes_apart: usize,
-    /// The entries to cite unseen before the first solution that cites (`decker_doc::cited_before_solutions`).
+    /// How many notes counted apart are written, by the letter before their numbers.
+    notes_apart: BTreeMap<String, usize>,
+    /// The entries to cite unseen before the first part counted apart that cites (`decker_doc::cited_before_apart`).
     cited_first: Vec<String>,
-    /// Whether what is written is in a solution.
-    in_solution: bool,
+    /// The letters of the blocks counted apart.
+    letters: BTreeMap<BlockId, String>,
+    /// The letter of the part counted apart that is being written; `None` outside one.
+    letter: Option<String>,
     /// The comments that are dealt with.
     resolved: BTreeSet<u64>,
     /// The labels already put on a block: a label used twice stays on the first.
@@ -391,9 +393,10 @@ impl<'a> Writer<'a> {
             labels,
             uncounted: held::uncounted_references(document, options.changes),
             apart: held::numbers_apart(document, options.alone.as_ref().map(|alone| &alone.numbers)),
-            notes_apart: 0,
+            notes_apart: BTreeMap::new(),
+            letters: held::letters(document),
             // A chapter alone is told the order of the whole.
-            cited_first: if options.alone.is_some() { Vec::new() } else { cited_before_solutions(document) },
+            cited_first: if options.alone.is_some() { Vec::new() } else { cited_before_apart(document) },
             resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
             labelled,
             texts,
@@ -415,7 +418,7 @@ impl<'a> Writer<'a> {
             symbols_listed: false,
             unused: if symbol_links { options.symbols.as_ref().clone() } else { BTreeSet::new() },
             in_flow: false,
-            in_solution: false,
+            letter: None,
         }
     }
 }

@@ -237,7 +237,7 @@ impl Ground {
         let counted = counted.unwrap_or_else(|| {
             Arc::new({
                 let start = options.alone.as_ref().map(|alone| alone.counted().clone()).unwrap_or_default();
-                start.and(&shown.blocks()[..changed.old.start], &layout)
+                start.and(&shown.blocks()[..changed.old.start], &shown.meta, &layout)
             })
         });
         let asked =

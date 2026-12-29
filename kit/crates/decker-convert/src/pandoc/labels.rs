@@ -7,7 +7,7 @@
 //! | a figure, a panel | `fig:tank` | `fig:tank` |
 //! | a table | `tab:runs` | `tbl:runs` |
 //! | a formula, a listing, a heading | `eq:energy`, `lst:speed`, `sec:method` | the same |
-//! | a theorem, an appendix, a heading without a number, what is in a solution | `thm:stokes` | nothing |
+//! | a theorem, an appendix, a heading without a number, what is counted apart | `thm:stokes` | nothing |
 //!
 //! A label that starts otherwise is written in its way. What it has nothing for is written here: a theorem gets
 //! its heading, "Theorem 1 (Stokes).", and a reference to it is a link that shows its word and its number.
@@ -104,7 +104,7 @@ impl Labels {
                     ReferenceForm::Parens => format!("({})", number.text),
                     ReferenceForm::Number | ReferenceForm::Page => number.text.clone(),
                 };
-                // A formula of a solution has its number in it, and no label to go to.
+                // A formula counted apart has its number in it, and no label to go to.
                 let has_place = !(number.apart && kind == Counted::Equation);
                 let style = CharStyle { link: has_place.then(|| format!("#{label}")), ..CharStyle::default() };
                 InlineKind::Run(Run { text: words, style })
@@ -119,7 +119,7 @@ impl Labels {
         (kind, warning)
     }
 
-    /// The number of a block that is counted with those of the solutions; `None` for any other.
+    /// The number of a block that is counted apart; `None` for any other.
     pub(super) fn apart(&self, block: &Block) -> Option<&Number> {
         self.numbers.blocks.get(&block.id).filter(|number| number.apart)
     }
@@ -143,8 +143,8 @@ impl Labels {
 /// How a label is named for pandoc-crossref to know what it is of.
 fn named_for(number: &Number, label: &str) -> String {
     if number.apart {
-        // One in a solution has its number written: pandoc-crossref is not to count it.
-        return format!("solution-{}", label.replace(':', "-"));
+        // One counted apart has its number written: pandoc-crossref is not to count it.
+        return format!("apart-{}", label.replace(':', "-"));
     }
     let start = match number.kind {
         Counted::Figure | Counted::Panel => "fig:",

@@ -108,6 +108,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Remove link |  | Remove the link at the cursor and keep its text. |
 | Character style… |  | Give the selected text one of the document's character styles (Keyword, Species). |
 | Remove character style |  | Remove the character style from the selected text. |
+| Only in… |  | Choose which editions the selected blocks are in. |
 | Clear formatting | `Ctrl+\` | Remove bold, italic, color and other formatting from the selected text. |
 
 ### Table
@@ -156,6 +157,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Versions |  | Show or hide the document's versions. You can save, compare and restore them. |
 | Problems |  | Show or hide the errors and warnings in the document. |
 | Show labels |  | Show labels and index entries in the margin. They are never printed. |
+| Edition… |  | Choose an edition to dim what it leaves out. |
 | Next panel | `F6` | Move the keyboard to the next panel. Escape goes back to the text. |
 | Previous panel | `Shift+F6` | Move the keyboard to the previous panel. Escape goes back to the text. |
 | Zoom in | `Ctrl++` | Show the page or the slide larger. |

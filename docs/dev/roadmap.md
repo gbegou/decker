@@ -85,7 +85,9 @@ the same calls from the command line, Python and assistants. Left: the trial aga
 
 Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
 
-- **Solutions, shown or hidden**: done ([Exercises and exams](../manual/src/write/exams.md)).
+- **Editions**: done for documents ([Editions](../manual/src/write/editions.md), [Exercises and exams](../manual/src/write/exams.md)). A
+  block has tags, an edition shows some of them, and solutions are the tag `solution`. Left, after the answer spaces and the template: the
+  same in Stage and Talk, where "Talk", "Handout" and "Draft" become tags. Not planned until somebody asks: tags on words inside a paragraph.
 - **Named values**: done ([Named values](../manual/src/write/values.md)). A variant of a paper is the same document with another file of
   values. Left: a list of them in Stage, where slides already print them.
 - **Four outputs from one source**, with the same question numbers, points and variant letter in all of them:

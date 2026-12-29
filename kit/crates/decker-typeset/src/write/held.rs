@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use decker_doc::{numbers, Block, BlockId, Counted, Document, Numbers, Target};
+use decker_doc::{numbers, ApartParts, Block, BlockId, Counted, Document, Numbers, Target};
 use decker_layout::ResolvedLayout;
 use decker_text::ReferenceForm;
 
@@ -138,10 +138,17 @@ impl Writer<'_> {
     }
 }
 
-/// The numbers of what is in the solutions, which are written: Typst would count it with the rest. `alone` has those
+/// The letter of each block that is counted apart.
+pub(super) fn letters(document: &Document) -> BTreeMap<BlockId, String> {
+    let mut parts = ApartParts::of(&document.meta);
+    let blocks = document.blocks().iter();
+    blocks.filter_map(|block| Some((block.id, parts.next(block)?.to_string()))).collect()
+}
+
+/// The numbers of what is counted apart, which are written: Typst would count it with the rest. `alone` has those
 /// of the whole document, for a chapter typeset alone.
 pub(super) fn numbers_apart(document: &Document, alone: Option<&Numbers>) -> BTreeMap<BlockId, String> {
-    if !document.blocks().iter().any(|block| block.kind.is_solution()) {
+    if document.blocks().iter().all(|block| block.tags().next().is_none()) {
         return BTreeMap::new();
     }
     let own;

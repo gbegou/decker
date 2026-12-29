@@ -7,6 +7,7 @@
   the panel asks the session for the block as it is now.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { keptFields, provideUnsent } from "../document/kept.svelte";
   import type { OpenDocument } from "../document/open.svelte";
   import { THEOREMS } from "../document/shapes";
@@ -27,6 +28,7 @@
   import Formula from "./inspect/Formula.svelte";
   import HeadingPanel from "./inspect/HeadingPanel.svelte";
   import ItemPanel from "./inspect/ItemPanel.svelte";
+  import OnlyIn from "./inspect/OnlyIn.svelte";
   import LabelField from "./inspect/LabelField.svelte";
   import TablePanel from "./inspect/TablePanel.svelte";
   import RawPanel from "./inspect/RawPanel.svelte";
@@ -139,6 +141,14 @@
     });
     if (hasField()) take();
     return there;
+  }
+
+  /** Gives the keyboard to the field of the editions, once it is drawn. */
+  export async function focusOnly(): Promise<void> {
+    await tick();
+    const field = section?.querySelector<HTMLInputElement>("[data-field=only]");
+    field?.focus();
+    field?.select();
   }
 
   /** The panel's element, to give the keyboard to its first field. */
@@ -443,6 +453,9 @@
   {:else}
     <h2>{say("inspector.title")}</h2>
     <p class="empty">{say("inspector.empty")}</p>
+  {/if}
+  {#if document.shown && document.shown.selection.type !== "Nothing"}
+    <OnlyIn {document} />
   {/if}
 </section>
 

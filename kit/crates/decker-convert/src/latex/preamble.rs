@@ -39,20 +39,31 @@ const PACKAGES: [(&str, &str); 14] = [
     ("acro", ""),
 ];
 
-/// The environment `solution`. The counters are kept when it starts and put back when it ends; `\@ifundefined`
-/// passes over those the document has no package for.
-const SOLUTIONS: &str = r"\makeatletter
-\newcommand{\solutioncounters}[1]{\@for\solutioncounter:=COUNTERS\do{\@ifundefined{c@\solutioncounter}{}{%
-  \expandafter#1\expandafter{\solutioncounter}}}}
-\newcommand{\entersolutioncounter}[1]{%
-  \@ifundefined{c@solution#1}{\newcounter{solution#1}\newcounter{text#1}}{}%
-  \setcounter{text#1}{\value{#1}}\setcounter{#1}{\value{solution#1}}%
-  \@namedef{the#1}{S\arabic{#1}}\@namedef{theH#1}{S\arabic{#1}}}
-\newcommand{\leavesolutioncounter}[1]{\setcounter{solution#1}{\value{#1}}\setcounter{#1}{\value{text#1}}}
-\newenvironment{solution}[1][]{\par\addvspace{\medskipamount}\solutioncounters\entersolutioncounter
-  MARK\noindent\textbf{WORD\if\relax\detokenize{#1}\relax\else\ (#1)\fi.}\ \ignorespaces}%
-  {\par\solutioncounters\leavesolutioncounter\addvspace{\medskipamount}}
+/// What counts apart. The counters are kept where a part starts and put back where it ends, so it stands in a group;
+/// `\@ifundefined` passes over those the document has no package for. A part in another is counted with it.
+const APART: &str = r"\makeatletter
+\newcommand{\apartcounters}[1]{\@for\apartcounter:=COUNTERS\do{\@ifundefined{c@\apartcounter}{}{%
+  \expandafter#1\expandafter{\apartcounter}}}}
+\newcommand{\enterapart}[1]{%
+  \@ifundefined{c@apart\apartletter#1}{\newcounter{apart\apartletter#1}}{}%
+  \@ifundefined{c@text#1}{\newcounter{text#1}}{}%
+  \setcounter{text#1}{\value{#1}}\setcounter{#1}{\value{apart\apartletter#1}}%
+  \@namedef{the#1}{\apartletter\arabic{#1}}\@namedef{theH#1}{\apartletter\arabic{#1}}}
+\newcommand{\leaveapart}[1]{\setcounter{apart\apartletter#1}{\value{#1}}\setcounter{#1}{\value{text#1}}}
+\newcommand{\startapart}[1]{\ifdefined\apartletter\let\stopapart\relax\else
+  \def\apartletter{#1}\def\stopapart{\apartcounters\leaveapart}\apartcounters\enterapart
+  MARK\fi}
 \makeatother
+";
+
+/// The environment of what is only in some editions, with the letter before its numbers.
+const APART_BLOCK: &str = r"\newenvironment{apart}[1]{\startapart{#1}\ignorespaces}{\par\stopapart}
+";
+
+/// The environment of a solution: upright.
+const SOLUTION: &str = r"\newenvironment{solution}[1][]{\par\addvspace{\medskipamount}\startapart{S}%
+  \noindent\textbf{WORD\if\relax\detokenize{#1}\relax\else\ (#1)\fi.}\ \ignorespaces}%
+  {\par\stopapart\addvspace{\medskipamount}}
 ";
 
 impl Writer<'_> {
@@ -263,9 +274,9 @@ impl Writer<'_> {
         out
     }
 
-    /// The environment of the solutions: upright, with counters of its own for the formulas, the figures, the notes
-    /// and the theorems it holds, S1, S2…. Those of the text find their numbers again after it.
-    fn solutions(&self) -> String {
+    /// What the parts counted apart need: counters of their own for the formulas, the figures, the notes and the
+    /// theorems they hold, S1, S2…. Those of the text find their numbers again after them.
+    fn apart(&self) -> String {
         let defined = &self.layout.latex_class.journal().latex.defines;
         let mut counters: Vec<String> =
             ["equation", "figure", "table", "lstlisting", "footnote"].map(String::from).into();
@@ -273,12 +284,16 @@ impl Writer<'_> {
         counters.extend(self.theorems.iter().filter(is_numbered).map(|kind| environment_name(kind, defined)));
         let mark = match self.layout.notes.numeral {
             Numeral::Arabic => String::new(),
-            other => format!("\\renewcommand{{\\thefootnote}}{{S{}}}%\n  ", count(other, "footnote")),
+            other => format!("\\renewcommand{{\\thefootnote}}{{\\apartletter {}}}%\n  ", count(other, "footnote")),
         };
-        SOLUTIONS
-            .replace("COUNTERS", &counters.join(","))
-            .replace("MARK", &mark)
-            .replace("WORD", &escape(&self.layout.words.theorem(Theorem::SOLUTION)))
+        let mut out = APART.replace("COUNTERS", &counters.join(",")).replace("MARK", &mark);
+        if self.has_apart {
+            out.push_str(APART_BLOCK);
+        }
+        if self.theorems.contains(Theorem::SOLUTION) {
+            out.push_str(&SOLUTION.replace("WORD", &escape(&self.layout.words.theorem(Theorem::SOLUTION))));
+        }
+        out
     }
 
     /// What the body needs declared: the kinds of theorems, the index, the notations.
@@ -307,8 +322,8 @@ impl Writer<'_> {
                 }
             }
         }
-        if self.theorems.contains(Theorem::SOLUTION) {
-            out.push_str(&self.solutions());
+        if self.has_apart || self.theorems.contains(Theorem::SOLUTION) {
+            out.push_str(&self.apart());
         }
         if self.notations.is_some() {
             let _ = writeln!(out, "\\makenomenclature\n\\input{{{}}}", super::NOTATIONS_FILE.trim_end_matches(".tex"));

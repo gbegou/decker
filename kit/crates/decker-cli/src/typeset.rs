@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use decker_doc::{Diagnostic, Severity};
 use decker_session::{
-    check_pdf, check_slides_pdf, is_presentation, pdf_notes, solutions_left_out, PdfChoices, Sheets, SlidesPdf,
+    check_pdf, check_slides_pdf, is_presentation, parts_left_out, pdf_notes, PdfChoices, Sheets, SlidesPdf,
 };
 use decker_typeset::{write, Engine, Options};
 
@@ -104,7 +104,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (mut open, named_chapter) = named.open()?;
     if arguments.typst {
-        let file = open.for_file(arguments.pdf.solutions(), arguments.pdf.values.as_deref())?;
+        let file = open.for_file(arguments.pdf.edition.as_deref(), arguments.pdf.values.as_deref())?;
         let options = Options { values: file.values.clone(), ..open.companions().options_for(open.document()) };
         println!("{}", write(&file.document.as_printed(), &options).source);
         return Ok(());
@@ -117,9 +117,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let chapter = chapter.or(named_chapter.filter(|_| arguments.pdf.is_whole()));
     let choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
     errors |= report::print(open.document(), &check_pdf(open.document(), &choices));
-    // What Problems says of a document that hides them, for one whose solutions are hidden for this file only.
-    let asked = open.document().with_solutions(choices.solutions);
-    let left_out = solutions_left_out(&asked);
+    // Problems speaks of the editions of the document; this one may be made for this file only.
+    let asked = open.for_file(choices.edition.as_deref(), choices.values.as_deref())?.document;
+    let left_out = parts_left_out(&asked);
     let is_new = |one: &Diagnostic| matches!(asked, Cow::Owned(_)) || one.severity == Severity::Note;
     errors |= report::print(open.document(), &left_out.into_iter().filter(is_new).collect::<Vec<_>>());
     // No pages at all: Typst refused the document, and the diagnostics just printed

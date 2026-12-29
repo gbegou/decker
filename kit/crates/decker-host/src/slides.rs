@@ -394,7 +394,7 @@ fn pdf_check(presentation: &Presentation, choices: &PdfChoices) -> Reply {
     Reply::PdfCheck {
         problems,
         written: Box::new(choices.written(&presentation.meta)),
-        solutions: 0,
+        editions: vec![],
         value_files: vec![],
     }
 }

@@ -80,23 +80,25 @@ def test_a_presentation_has_the_same_options(tmp_path: Path, program: str):
             slide.elements[0].alt
 
 
-def test_the_solutions_are_left_out_unless_one_asks(doc: decker.Document, tmp_path: Path):
-    doc.append_markdown("::: {.solution}\n" + "Because.\n\n" * 90 + ":::")
+def test_an_edition_leaves_out_what_it_does_not_show(doc: decker.Document, tmp_path: Path):
+    doc.append_markdown("::: {.solution}\n" + "Because.\n\n" * 90 + ":::\n\n::: {only=\"internal\"}\nThe cost.\n:::")
     paper, key = tmp_path / "paper.pdf", tmp_path / "key.pdf"
     doc.export_pdf(paper)
-    doc.export_pdf(key, solutions="show")
+    doc.export_pdf(key, edition="all")
     assert key.stat().st_size > paper.stat().st_size + 1000
     said = doc.export(tmp_path / "latex", "latex")
-    assert [one.message for one in said if one.code == "solutions.hidden"] == ["One solution was left out."]
-    assert "Because" not in (tmp_path / "latex" / "main.tex").read_text(encoding="utf-8")
-    doc.export(tmp_path / "key", "latex", solutions="show")
-    assert "Because" in (tmp_path / "key" / "main.tex").read_text(encoding="utf-8")
-    # What the document says holds for the next exports.
-    doc.set_metadata(solutions="show")
+    assert [one.message for one in said if one.code == "edition.left-out"] == ["2 parts were left out."]
+    written = (tmp_path / "latex" / "main.tex").read_text(encoding="utf-8")
+    assert "Because" not in written and "The cost" not in written
+    # Editions of the document's own; the first holds for the next exports.
+    doc.set_metadata(editions=[{"id": "key", "name": "Key", "shows": ["solution"]}, {"id": "client"}])
     doc.export_pdf(paper)
     assert paper.stat().st_size > key.stat().st_size - 1000
-    with pytest.raises(ValueError):
-        doc.export_pdf(paper, solutions="maybe")
+    doc.export(tmp_path / "key", "latex", edition="key")
+    written = (tmp_path / "key" / "main.tex").read_text(encoding="utf-8")
+    assert "Because" in written and "The cost" not in written
+    with pytest.raises(decker.DeckerError, match="key, client, all"):
+        doc.export_pdf(paper, edition="maybe")
 
 
 def test_a_script_computes_the_values_that_the_formulas_print(tmp_path: Path, program: str):

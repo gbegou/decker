@@ -322,9 +322,9 @@ impl Companions {
         self.kept((self.reads, document.meta.language.clone(), names))
     }
 
-    /// The same for a file made of a document, which has no notation that only solutions left out use.
+    /// The same for a file made of a document, which has no notation that only the parts left out use.
     pub fn options_in_file(&self, document: &Document) -> Options {
-        if !document.hides_solutions() {
+        if !document.leaves_out() {
             return self.options_for(document);
         }
         let set = self.mended.as_ref().or(self.notations.as_ref());

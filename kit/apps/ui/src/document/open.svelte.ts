@@ -20,6 +20,7 @@ import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
 import type { ChaptersKept } from "../wire/ChaptersKept";
 import type { Command } from "../wire/Command";
+import type { Edition } from "../wire/Edition";
 import type { Counts } from "../wire/Counts";
 import type { Delta } from "../wire/Delta";
 import type { Diagnostic } from "../wire/Diagnostic";
@@ -39,6 +40,7 @@ import { planPaste, type PasteMode } from "./clipboard";
 import { readLatex } from "./latex";
 import { openSession } from "../session/openFile.svelte";
 import { DocumentCalls } from "./calls";
+import { EditionView } from "./editions.svelte";
 import { LabelMarks } from "./labelMarks.svelte";
 import { mergePages, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
@@ -99,6 +101,8 @@ export class OpenDocument extends DocumentCalls {
   readonly found: FoundMarks;
   /** The labels in the margin of the pages, while they show. */
   readonly labels: LabelMarks;
+  /** The edition the pages are seen in. */
+  readonly edition: EditionView;
 
   private constructor(
     backend: Backend,
@@ -114,6 +118,7 @@ export class OpenDocument extends DocumentCalls {
     this.spell = new DocumentSpell(backend, session);
     this.found = new FoundMarks(backend, session);
     this.labels = new LabelMarks(backend, session);
+    this.edition = new EditionView(backend, session);
   }
 
   /**
@@ -214,7 +219,16 @@ export class OpenDocument extends DocumentCalls {
 
   /** Passes on what the person did: a key, typed text, a click. */
   input(input: Input): void {
-    this.order.send(() => this.ask({ type: "Input", value: { session: this.session, input } }));
+    const send = () => this.ask({ type: "Input", value: { session: this.session, input } });
+    // What a field of a panel says is never dropped, wherever a command still waited for takes the keyboard.
+    if (input.type === "SetAtom" || input.type === "SetOnly") this.order.change(send);
+    else this.order.send(send);
+  }
+
+  override async editions(): Promise<Edition[]> {
+    if (this.sourceOnly) return [];
+    const reply = await this.backend.call({ type: "Editions", value: { session: this.session } });
+    return reply.type === "Editions" ? reply.value : [];
   }
 
   /** Says which pages are on the screen, first and last: only their pictures are sent. */

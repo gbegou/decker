@@ -1237,6 +1237,12 @@
             "null"
           ]
         },
+        "only": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "revision": {
           "anyOf": [
             {
@@ -2085,6 +2091,46 @@
               },
               "required": [
                 "session",
+                "first",
+                "last"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LeftOut",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "edition": {
+                  "type": "string"
+                },
+                "first": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "last": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "edition",
                 "first",
                 "last"
               ],
@@ -3091,6 +3137,13 @@
                     }
                   ]
                 },
+                "edition": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "format": {
                   "$ref": "#/$defs/ExportFormat"
                 },
@@ -3099,17 +3152,6 @@
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
-                },
-                "solutions": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/$defs/Solutions"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "default": null
                 },
                 "values": {
                   "default": null,
@@ -3123,6 +3165,30 @@
                 "session",
                 "format",
                 "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Editions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
               ],
               "type": "object"
             }
@@ -3173,10 +3239,10 @@
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
                     "chapter": null,
+                    "edition": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
-                    "solutions": null,
                     "standard": null,
                     "tagged": true,
                     "values": null
@@ -3210,10 +3276,10 @@
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
                     "chapter": null,
+                    "edition": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
-                    "solutions": null,
                     "standard": null,
                     "tagged": true,
                     "values": null
@@ -3920,10 +3986,10 @@
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
                     "chapter": null,
+                    "edition": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
-                    "solutions": null,
                     "standard": null,
                     "tagged": true,
                     "values": null
@@ -6783,6 +6849,40 @@
         {
           "properties": {
             "type": {
+              "const": "SetOnly",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "blocks": {
+                  "items": {
+                    "$ref": "#/$defs/BlockId"
+                  },
+                  "type": "array"
+                },
+                "only": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "blocks",
+                "only"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "InsertRow",
               "type": "string"
             },
@@ -8522,6 +8622,38 @@
         "index",
         "pieces",
         "strips"
+      ],
+      "type": "object"
+    },
+    "Edition": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "shows": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "values": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },
@@ -10910,6 +11042,25 @@
             },
             "value": {
               "$ref": "#/$defs/Shape"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetOnly",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -14292,6 +14443,13 @@
         "date": {
           "type": "string"
         },
+        "editions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Edition"
+          },
+          "type": "array"
+        },
         "file": {
           "$ref": "#/$defs/FileMetadata",
           "default": {
@@ -14327,12 +14485,15 @@
           },
           "type": "array"
         },
-        "solutions": {
-          "$ref": "#/$defs/Solutions",
-          "default": "hide"
-        },
         "summary": {
           "$ref": "#/$defs/Text"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TagSettings"
+          },
+          "type": "array"
         },
         "title": {
           "$ref": "#/$defs/Text"
@@ -16365,6 +16526,13 @@
             "null"
           ]
         },
+        "edition": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "hide_authors": {
           "default": null,
           "type": [
@@ -16386,17 +16554,6 @@
         "pages": {
           "default": "",
           "type": "string"
-        },
-        "solutions": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Solutions"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "standard": {
           "default": null,
@@ -18125,6 +18282,25 @@
         {
           "properties": {
             "type": {
+              "const": "LeftOut",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/Spot"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Whole",
               "type": "string"
             },
@@ -18625,16 +18801,17 @@
             },
             "value": {
               "properties": {
+                "editions": {
+                  "items": {
+                    "$ref": "#/$defs/Edition"
+                  },
+                  "type": "array"
+                },
                 "problems": {
                   "items": {
                     "$ref": "#/$defs/Diagnostic"
                   },
                   "type": "array"
-                },
-                "solutions": {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
                 },
                 "value_files": {
                   "items": {
@@ -18649,10 +18826,29 @@
               "required": [
                 "problems",
                 "written",
-                "solutions",
+                "editions",
                 "value_files"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Editions",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/Edition"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -20524,6 +20720,15 @@
         "language": {
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "only": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -23527,18 +23732,6 @@
       ],
       "type": "object"
     },
-    "Solutions": {
-      "oneOf": [
-        {
-          "const": "hide",
-          "type": "string"
-        },
-        {
-          "const": "show",
-          "type": "string"
-        }
-      ]
-    },
     "SourceFile": {
       "properties": {
         "end": {
@@ -24381,6 +24574,31 @@
           "type": "boolean"
         }
       },
+      "type": "object"
+    },
+    "TagSettings": {
+      "properties": {
+        "letter": {
+          "default": "",
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "with_the_rest": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "tag"
+      ],
       "type": "object"
     },
     "Taking": {

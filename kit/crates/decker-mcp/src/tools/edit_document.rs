@@ -11,8 +11,7 @@ use std::collections::BTreeSet;
 use decker_doc::edit::Draft;
 use decker_doc::format::{read_among, write_block};
 use decker_doc::{
-    Author, BlockAttrs, BlockId, BlockKind, Document, FileMetadata, FileMetadataEntry, Operation, PictureEntry,
-    Solutions,
+    Author, BlockAttrs, BlockId, BlockKind, Document, Edition, FileMetadata, FileMetadataEntry, Operation, PictureEntry,
 };
 use decker_host::OpenedKind;
 use decker_session::OpenDocument;
@@ -117,6 +116,14 @@ enum Edit {
         #[serde(default)]
         options: Map<String, Value>,
     },
+    /// Says which editions blocks are in: a block with tags is only in the editions that show one of them.
+    SetOnly {
+        /// The ids of the blocks.
+        blocks: Vec<u64>,
+        /// The tags, such as `teacher`; none for a block that is in every edition.
+        #[serde(default)]
+        only: Vec<String>,
+    },
 }
 
 /// The title block.
@@ -153,9 +160,10 @@ struct Head {
     /// Whether the pages leave the authors out.
     #[serde(default)]
     hide_authors: Option<bool>,
-    /// Whether its files have the solutions, the blocks `::: {.solution}`: `hide` (as at first) or `show`.
+    /// Its editions, the whole list, the one used by itself first: each has an id, and the tags it shows. A block
+    /// with `only="teacher"` is in the editions that show `teacher`; a solution has the tag `solution`.
     #[serde(default)]
-    solutions: Option<Solutions>,
+    editions: Option<Vec<Edition>>,
     /// The captions and the credits of its pictures, printed or not: the whole list. A figure prints
     /// the credit with `{credit="under"}` after its picture, and a block `::: {.credits}` lists them all.
     #[serde(default)]
@@ -279,6 +287,11 @@ impl Drafting<'_> {
             Edit::ReplaceText { find, with, block, all } => self.replace_text(&find, &with, block, all),
             Edit::Remove { blocks } => self.remove(&blocks),
             Edit::Move { blocks, after } => self.shift(&blocks, after),
+            Edit::SetOnly { blocks, only } => blocks.iter().try_for_each(|id| {
+                let mut attrs = self.draft.document().blocks()[self.rank(*id)?].attrs.clone();
+                attrs.only = decker_doc::tags_in(&only);
+                self.apply(Operation::SetAttrs { block: BlockId(*id), attrs })
+            }),
             Edit::KeepChapters { in_files, blocks } => {
                 let headings: Vec<BlockId> = blocks.into_iter().map(BlockId).collect();
                 let made = self.open.keep_chapters(self.draft.document(), &headings, in_files);
@@ -350,6 +363,8 @@ impl Drafting<'_> {
                 continues: old.continues,
                 deeper: old.deeper,
                 revision: old.revision.clone(),
+                // Its tags are not lost by an answer that does not say them: it would be in every edition.
+                only: if attrs.only.is_empty() { old.only.clone() } else { attrs.only },
                 ..attrs
             };
             self.apply(Operation::SetKind { block: BlockId(id), kind })?;
@@ -481,7 +496,7 @@ impl Drafting<'_> {
         meta.track_changes = head.track_changes.unwrap_or(meta.track_changes);
         meta.numbers_on_demand = head.numbers_on_demand.unwrap_or(meta.numbers_on_demand);
         meta.hide_authors = head.hide_authors.unwrap_or(meta.hide_authors);
-        meta.solutions = head.solutions.unwrap_or(meta.solutions);
+        meta.editions = head.editions.unwrap_or(meta.editions);
         meta.file = head.file.map_or(meta.file, FileMetadata::from);
         self.apply(Operation::SetMetadata { meta: Box::new(meta) })
     }

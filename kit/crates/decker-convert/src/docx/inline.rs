@@ -197,10 +197,11 @@ impl Writer<'_> {
 
     /// A note: its content goes to the part of the notes, its mark stands here.
     fn note(&mut self, content: &Text) -> String {
-        // A note of a solution is numbered apart: its mark is written, and Word does not count it.
-        let mark = self.in_solution.then(|| {
-            self.notes_apart += 1;
-            format!("S{}", self.layout.notes.numeral.write(self.notes_apart))
+        // The mark of a note counted apart is written, and Word does not count it.
+        let mark = self.letter.clone().map(|letter| {
+            let count = self.notes_apart.entry(letter.clone()).or_default();
+            *count += 1;
+            format!("{letter}{}", self.layout.notes.numeral.write(*count))
         });
         // The content is written as a text of its own: no comment is marked in it, and a
         // note added as a tracked change has all its content added too.

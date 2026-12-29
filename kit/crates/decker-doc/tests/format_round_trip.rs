@@ -12,8 +12,8 @@ use decker_doc::edit::{Editor, Stamp};
 use decker_doc::format::{join, read, write, write_files, ChapterFault};
 use decker_doc::{
     Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Credit, CreditPlace, Crop, Document,
-    Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation,
-    Paragraph, Picture, PictureInfo, Quote, Raw, Solutions, Styled, Table, Theorem,
+    Edition, Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation,
+    Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, TagSettings, Theorem,
 };
 use decker_layout::unread::Unread;
 use decker_text::markdown::{self, Names};
@@ -63,8 +63,11 @@ fn attrs() -> impl Strategy<Value = BlockAttrs> {
         ),
     );
     let language = proptest::option::weighted(0.2, one_of(&["fr", "en-GB", "zxx"]));
-    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), revision, language).prop_map(
-        |(label, landscape, wide, revision, language)| BlockAttrs {
+    let only = prop_oneof![4 => Just(""), 2 => Just("teacher"), 1 => Just("client \"q\"é")]
+        .prop_map(|tags| tags.split_whitespace().map(String::from).collect::<Vec<_>>());
+    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), revision, language, only).prop_map(
+        |(label, landscape, wide, revision, language, only)| BlockAttrs {
+            only,
             label,
             continues: false,
             deeper: 0,
@@ -272,7 +275,7 @@ fn metadata() -> impl Strategy<Value = Metadata> {
             (words(), words()),
             any::<(bool, bool, bool, bool)>(),
             proptest::collection::vec(words(), 0..2),
-            (file_metadata(), proptest::collection::vec(picture_info(), 0..2)),
+            (file_metadata(), proptest::collection::vec(picture_info(), 0..2), editions()),
         ),
     )
         .prop_map(
@@ -283,7 +286,7 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                     (date, language),
                     (track_changes, numbers_on_demand, hide_authors, shown),
                     bibliography,
-                    (file, pictures),
+                    (file, pictures, (editions, tags)),
                 ),
             )| {
                 Metadata {
@@ -299,12 +302,24 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                     track_changes,
                     numbers_on_demand,
                     hide_authors,
-                    solutions: if shown { Solutions::Show } else { Solutions::Hide },
+                    editions: if shown { editions } else { Vec::new() },
+                    tags,
                     file,
                     pictures,
                 }
             },
         )
+}
+
+/// Editions, in any order, and how two tags are numbered.
+fn editions() -> impl Strategy<Value = (Vec<Edition>, Vec<TagSettings>)> {
+    (words(), any::<bool>(), one_of(&["", "values-B.toml"])).prop_map(|(name, with_the_rest, values)| {
+        let edition = |id: &str| Edition { id: id.into(), unread: unread(&name), ..Edition::default() };
+        let key = Edition { name: name.clone(), shows: vec!["solution".into()], values, ..edition("the key") };
+        let tag = |tag: &str| TagSettings { tag: tag.into(), unread: unread(&name), ..TagSettings::default() };
+        let teacher = TagSettings { with_the_rest, letter: "N".into(), ..tag("teacher") };
+        (vec![key, edition("client")], vec![teacher, tag("client")])
+    })
 }
 
 /// Comments, each with its own id.

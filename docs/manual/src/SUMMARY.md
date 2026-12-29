@@ -21,6 +21,7 @@
 - [Comments and tracked changes](write/review.md)
 - [Versions and working with others](write/versions.md)
 - [A thesis in chapter files](write/chapters.md)
+- [Editions](write/editions.md)
 - [Exercises and exams](write/exams.md)
 - [Page layout and journals](write/layout.md)
 - [Exporting](write/export.md)

@@ -156,10 +156,11 @@ impl Writer<'_> {
         if let Some(notes) = &mut self.notes {
             notes.next += 1;
         }
-        // In a solution, its number is written.
-        let apart = self.in_solution.then(|| {
-            self.notes_apart += 1;
-            format!("S{}", self.layout.notes.numeral.write(self.notes_apart))
+        // Counted apart, its number is written.
+        let apart = self.letter.clone().map(|letter| {
+            let count = self.notes_apart.entry(letter.clone()).or_default();
+            *count += 1;
+            format!("{letter}{}", self.layout.notes.numeral.write(*count))
         });
         let content = self.text(&note.content, number);
         // Alone, a note prints its mark: its text is at the foot of the page already.

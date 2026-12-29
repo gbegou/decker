@@ -45,7 +45,6 @@ use crate::layout_proposal::LayoutProposal;
 use crate::meta::{Author, Metadata};
 use crate::picture_info::PictureEntry;
 use crate::properties::FileMetadataEntry;
-use crate::solutions::Solutions;
 
 /// The line before and after the header.
 pub(super) const FENCE: &str = "+++";
@@ -90,9 +89,6 @@ pub(super) struct Header {
     /// Whether the pages leave the authors out.
     #[serde(skip_serializing_if = "is_default")]
     hide_authors: bool,
-    /// Whether the files have the solutions.
-    #[serde(skip_serializing_if = "is_default")]
-    solutions: Solutions,
     /// The institutions.
     #[serde(skip_serializing_if = "is_default")]
     affiliations: Vec<String>,
@@ -105,6 +101,12 @@ pub(super) struct Header {
     /// The metadata of the files made of the document.
     #[serde(skip_serializing_if = "is_default")]
     file: FileMetadataEntry,
+    /// One `[editions.key]` table for each edition, the one used by itself first.
+    #[serde(skip_serializing_if = "is_default")]
+    editions: toml::Table,
+    /// One `[tags.teacher]` table for each tag that says how it is numbered.
+    #[serde(skip_serializing_if = "is_default")]
+    tags: toml::Table,
     /// What is known of the pictures.
     #[serde(skip_serializing_if = "is_default")]
     pub pictures: Vec<PictureEntry>,
@@ -276,11 +278,12 @@ pub(super) fn title_block(meta: &Metadata) -> Header {
         track_changes: meta.track_changes,
         numbers_on_demand: meta.numbers_on_demand,
         hide_authors: meta.hide_authors,
-        solutions: meta.solutions,
         affiliations: meta.affiliations.clone(),
         summary: markdown::write(&meta.summary),
         authors: meta.authors.iter().map(author_entry).collect(),
         file: (&meta.file).into(),
+        editions: super::editions::written(&meta.editions),
+        tags: super::editions::written_tags(&meta.tags),
         pictures: meta.pictures.iter().map(PictureEntry::from).collect(),
         unread: unread::table(&meta.unread),
         ..Header::default()
@@ -340,11 +343,11 @@ pub(super) fn read(source: &str, names: &Names) -> Result<Read, FormatError> {
     let (layout, refused) = Layout::from_table_checked(&header.layout)?;
     let comments = std::mem::take(&mut header.comments).into_iter().map(comment).collect();
     let (proposals, differences) = (std::mem::take(&mut header.proposals), std::mem::take(&mut header.differences));
-    Ok(Read { meta: metadata(header, names), layout, refused, comments, proposals, differences })
+    Ok(Read { meta: metadata(header, names)?, layout, refused, comments, proposals, differences })
 }
 
 /// The title block a header says.
-pub(super) fn metadata(header: Header, names: &Names) -> Metadata {
+pub(super) fn metadata(header: Header, names: &Names) -> Result<Metadata, FormatError> {
     let author = |entry: AuthorEntry| Author {
         name: entry.name,
         // Counted from 1 in the file, from 0 in the model.
@@ -354,7 +357,7 @@ pub(super) fn metadata(header: Header, names: &Names) -> Metadata {
         corresponding: entry.corresponding,
         unread: unread::kept(&entry.unread),
     };
-    Metadata {
+    Ok(Metadata {
         title: markdown::read(header.title.trim(), names),
         authors: header.authors.into_iter().map(author).collect(),
         affiliations: header.affiliations,
@@ -366,11 +369,12 @@ pub(super) fn metadata(header: Header, names: &Names) -> Metadata {
         track_changes: header.track_changes,
         numbers_on_demand: header.numbers_on_demand,
         hide_authors: header.hide_authors,
-        solutions: header.solutions,
+        editions: super::editions::read(header.editions)?,
+        tags: super::editions::read_tags(header.tags)?,
         file: header.file.into(),
         pictures: header.pictures.into_iter().map(|entry| entry.read(names)).collect(),
         unread: unread::kept(&header.unread),
-    }
+    })
 }
 
 /// A comment from what is written.

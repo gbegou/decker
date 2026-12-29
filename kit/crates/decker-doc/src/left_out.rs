@@ -1,5 +1,5 @@
-//! What a paper must not carry of the solutions it leaves out: the entries of the bibliography that only they cite,
-//! and the notations and acronyms that only they use. Any of these in a file beside the paper would tell the answer.
+//! What an edition must not carry of the parts it leaves out: the entries of the bibliography that only they cite, and
+//! the notations and acronyms that only they use. Any of these in a file beside the pages would tell of them.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -73,7 +73,7 @@ impl Named {
 }
 
 impl Document {
-    /// The keys of the entries that only solutions left out cite. An entry that nothing cites is not one of them.
+    /// The keys of the entries that only what is left out cite. An entry that nothing cites is not one of them.
     ///
     /// ```
     /// use decker_doc::format::read;
@@ -83,17 +83,17 @@ impl Document {
     /// # Ok::<(), decker_doc::format::FormatError>(())
     /// ```
     pub fn entries_left_out(&self) -> BTreeSet<String> {
-        if !self.hides_solutions() {
+        if !self.leaves_out() {
             return BTreeSet::new();
         }
         let printed = Named::in_document(&self.as_printed()).cited;
         Named::in_document(self).cited.into_iter().filter(|key| !printed.contains(key)).collect()
     }
 
-    /// The notations without those that only solutions left out use; the set itself when there are none. One that
+    /// The notations without those that only what is left out use; the set itself when there are none. One that
     /// nothing uses stays, and so does one that another symbol is made with.
     pub fn notations_as_printed<'s>(&self, set: &'s NotationSet) -> Cow<'s, NotationSet> {
-        if !self.hides_solutions() {
+        if !self.leaves_out() {
             return Cow::Borrowed(set);
         }
         let printed = Named::in_document(&self.as_printed()).words;
@@ -117,7 +117,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::Solutions;
+    use crate::Edition;
 
     #[test]
     fn a_notation_of_a_hidden_solution_is_left_out_unless_something_else_needs_it() {
@@ -134,7 +134,7 @@ mod tests {
         let printed = document.notations_as_printed(&set).into_owned();
         assert_eq!(names(&printed), ["speed", "part", "whole", "spare", "code"]);
         assert!(printed.acronyms.is_empty());
-        document.meta.solutions = Solutions::Show;
+        document.meta.editions = vec![Edition { shows: vec!["solution".into()], ..Edition::default() }];
         assert_eq!(names(&document.notations_as_printed(&set)).len(), 6);
     }
 }

@@ -50,6 +50,9 @@ pub(super) fn write_common(block: &BlockAttrs, attrs: &mut Attrs) {
     if let Some(tag) = &block.language {
         attrs.pair("lang", tag);
     }
+    if !block.only.is_empty() {
+        attrs.pair(ONLY, &block.only.join(" "));
+    }
     if let Some(revision) = &block.revision {
         attrs.class(match revision.change {
             Change::Inserted => "insertion",
@@ -82,6 +85,7 @@ pub(super) fn read_common(attrs: &Attrs, own: &[&str], block: &mut BlockAttrs) {
     if let Some(tag) = attrs.get("lang") {
         block.language = Some(tag.to_string());
     }
+    only_in(&only_of(attrs), block);
     let change = if attrs.has("insertion") {
         Some(Change::Inserted)
     } else if attrs.has("deletion") {
@@ -109,7 +113,30 @@ pub(super) fn read_unread(attrs: &Attrs, own: &[&str], block: &mut BlockAttrs) {
 }
 
 /// The names [`write_common`] writes.
-const COMMON_NAMES: [&str; 3] = ["lang", "author", "date"];
+const COMMON_NAMES: [&str; 4] = ["lang", ONLY, "author", "date"];
+
+/// The attribute with the tags of the editions a block is in.
+pub(super) const ONLY: &str = "only";
+
+/// The tags that attributes give, each once.
+pub(super) fn only_of(attrs: &Attrs) -> Vec<String> {
+    crate::tags_in([attrs.get(ONLY).unwrap_or_default()])
+}
+
+/// Gives a block the tags of what it is in. One with tags of its own is where both are: when no edition can have both,
+/// it takes a tag that none shows, since it must not be printed where the outer ones forbid it.
+pub(super) fn only_in(outer: &[String], block: &mut BlockAttrs) {
+    if outer.is_empty() {
+        return;
+    }
+    if block.only.is_empty() {
+        block.only = outer.to_vec();
+    } else if !block.only.iter().any(|tag| outer.contains(tag)) {
+        block.only = vec![format!("{}+{}", outer.join("+"), block.only.join("+"))];
+    } else {
+        block.only.retain(|tag| outer.contains(tag));
+    }
+}
 
 /// The classes [`write_common`] writes: a `:::` block with only these is a wrapper that
 /// gives attributes to the block inside it.

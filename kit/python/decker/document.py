@@ -19,7 +19,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Mapping, Sequence
 
-from ._pdf import choices, shown_or_not, title_block
+from ._pdf import choices, title_block
 from ._step import Step
 from ._text import places, plain, runs
 from ._transport import Link, shared
@@ -301,8 +301,9 @@ class Document(Shared):
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields in the title block. Give ``title`` and ``summary`` as plain text, and ``keywords`` as a
         list. ``authors`` is a list of names, or of dicts with ``name`` and any of ``institutions`` (names),
-        ``email``, ``orcid`` and ``corresponding``. You can also set ``date``, ``language``, ``hide_authors``, ``solutions``
-        (``"show"`` or ``"hide"``: whether exports have them) and ``numbers_on_demand`` (see :meth:`update_numbers`).
+        ``email``, ``orcid`` and ``corresponding``. You can also set ``date``, ``language``, ``hide_authors``,
+        ``numbers_on_demand`` (see :meth:`update_numbers`) and ``editions``: a list of dicts with ``id`` and any of
+        ``name``, ``shows`` (tags) and ``values`` (a file). Exports use the first one unless you choose another.
 
         If exported PDFs should say something different from the title block, put it in ``file``: a dict with
         any of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords`` and ``date`` (see
@@ -580,7 +581,7 @@ class Document(Shared):
         tagged: bool = True,
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
-        solutions: str | None = None,
+        edition: str | None = None,
         values: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
@@ -597,9 +598,9 @@ class Document(Shared):
         - ``anonymous=True`` leaves the title, author, subject, keywords and date out of the metadata, and
           removes camera data from pictures. ``hide_authors=True`` leaves the authors off the pages. Use both
           for a blind review.
-        - ``solutions``: ``"show"`` prints the solutions (``::: {.solution}``), ``"hide"`` leaves them out.
+        - ``edition``: the edition to print, by its id, such as ``"key"``. ``"all"`` leaves nothing out.
         - ``values``: another file of values in the document folder, such as ``"values-B.toml"``, for a variant of
-          the document.
+          the document. Without it, you get the edition's own values.
         - ``metadata``: any of ``title``, ``authors`` and ``keywords`` (lists), ``subject``, and ``date``
           (``"2026-12-24"``, a ``datetime.date``, ``"none"`` or ``"automatic"``). Pass ``""`` or ``[]`` to leave
           a field empty, or ``None`` to use the title block's.
@@ -607,7 +608,7 @@ class Document(Shared):
         if pages and chapter:
             raise ValueError("Give pages or a chapter, not both.")
         self.settle()
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, chapter=chapter, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, solutions=solutions, values=values, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, chapter=chapter, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, values=values, metadata=metadata)
         self._call("ExportPdf", path=str(Path(path).resolve()), choices=asked)
 
     def check_pdf(
@@ -618,24 +619,24 @@ class Document(Shared):
         tagged: bool = True,
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
-        solutions: str | None = None,
+        edition: str | None = None,
         values: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> list[Diagnostic]:
         """Lists what stops the document from being the PDF you ask for with these options (the same as in
         :meth:`export_pdf`), such as a picture without alt text or a missing title. An empty list means decker
         found nothing, but Typst may still refuse when it writes the file."""
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, solutions=solutions, values=values, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, values=values, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
-    def export(self, path: str | os.PathLike[str], format: str, *, solutions: str | None = None, values: str | None = None) -> list[Diagnostic]:
+    def export(self, path: str | os.PathLike[str], format: str, *, edition: str | None = None, values: str | None = None) -> list[Diagnostic]:
         """Exports to another format: ``"latex"``, ``"pandoc"`` or ``"typst"`` (a folder), or ``"word"`` (a file).
-        ``solutions`` is ``"show"`` or ``"hide"``, and ``values`` another file of values, such as
+        ``edition`` is the id of an edition (``"all"`` leaves nothing out), and ``values`` another file of values, such as
         ``"values-B.toml"``: both are for this export only. Returns what decker couldn't carry over exactly."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._look()
-        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()), solutions=shown_or_not(solutions), values=values)
+        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()), edition=edition, values=values)
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def page_png(self, page: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:

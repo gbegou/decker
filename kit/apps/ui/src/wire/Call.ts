@@ -33,7 +33,6 @@ import type { SlideId } from "./SlideId";
 import type { SlideInput } from "./SlideInput";
 import type { SlideSelection } from "./SlideSelection";
 import type { SlidesPdf } from "./SlidesPdf";
-import type { Solutions } from "./Solutions";
 import type { SourceForm } from "./SourceForm";
 import type { SpellPlace } from "./SpellPlace";
 import type { Spelled } from "./Spelled";
@@ -190,6 +189,22 @@ block: BlockId, } } | { "type": "LabelMarks", "value": {
  * The session of the document.
  */
 session: SessionId, 
+/**
+ * The first page, from 0.
+ */
+first: number, 
+/**
+ * The last page.
+ */
+last: number, } } | { "type": "LeftOut", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The edition.
+ */
+edition: string, 
 /**
  * The first page, from 0.
  */
@@ -504,14 +519,18 @@ drawings?: DrawingsAsked,
  */
 chapter_only?: boolean, 
 /**
- * Whether a document is written with its solutions; as it says itself when it is left out.
+ * The edition of a document, by its id; the one it uses by itself when it is left out.
  */
-solutions?: Solutions, 
+edition?: string, 
 /**
- * The file of the folder whose named values are written, `values-B.toml`; `values.toml` when it is left
- * out.
+ * The file of the folder whose named values are written, `values-B.toml`; that of the edition when
+ * it is left out.
  */
-values?: string, } } | { "type": "SayFormula", "value": { 
+values?: string, } } | { "type": "Editions", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SayFormula", "value": { 
 /**
  * The session, whose notations and language it has.
  */

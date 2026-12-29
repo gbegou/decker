@@ -90,7 +90,7 @@ mod written;
 
 pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
 pub use chapter_at::ChapterAt;
-pub use check::{check, solutions_left_out, Checked};
+pub use check::{check, parts_left_out, Checked};
 pub use clock::now;
 pub use companions::{Bibliography, Companions};
 pub use complete::{Citable, EntrySummary, Names, Offer, Offered};

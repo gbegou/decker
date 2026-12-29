@@ -11,7 +11,7 @@ use crate::macros::MacroScope;
 use crate::manager::ManagerCall;
 use crate::spelling::SpellPlace;
 use decker_doc::edit::{Command, Query};
-use decker_doc::{Block, BlockId, Position, Solutions};
+use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
     BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
@@ -200,6 +200,17 @@ pub enum Call {
     LabelMarks {
         /// The session of the document.
         session: SessionId,
+        /// The first page, from 0.
+        first: usize,
+        /// The last page.
+        last: usize,
+    },
+    /// Where on some pages is what an edition leaves out, to dim it. Answered by [`Reply::LeftOut`].
+    LeftOut {
+        /// The session of the document.
+        session: SessionId,
+        /// The edition.
+        edition: String,
         /// The first page, from 0.
         first: usize,
         /// The last page.
@@ -511,15 +522,20 @@ pub enum Call {
         #[serde(default)]
         #[ts(optional)]
         chapter_only: Option<bool>,
-        /// Whether a document is written with its solutions; as it says itself when it is left out.
+        /// The edition of a document, by its id; the one it uses by itself when it is left out.
         #[serde(default)]
         #[ts(optional)]
-        solutions: Option<Solutions>,
-        /// The file of the folder whose named values are written, `values-B.toml`; `values.toml` when it is left
-        /// out.
+        edition: Option<String>,
+        /// The file of the folder whose named values are written, `values-B.toml`; that of the edition when
+        /// it is left out.
         #[serde(default)]
         #[ts(optional)]
         values: Option<String>,
+    },
+    /// Ask for the editions a document can be exported in. Answered by [`Reply::Editions`].
+    Editions {
+        /// The session.
+        session: SessionId,
     },
     /// Ask for the words a PDF gives to a formula nobody described, for people who listen to it.
     /// Answered by [`Reply::FormulaSaid`].

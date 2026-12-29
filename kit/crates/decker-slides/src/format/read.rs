@@ -3,7 +3,7 @@
 //! Every element and slide gets a new id here, from the presentation being built: ids
 //! are not saved.
 
-use decker_doc::{Author, Column, CreditPlace, Crop, Diagnostic, Merge, Metadata, Picture, Place, Solutions, Table};
+use decker_doc::{Author, Column, CreditPlace, Crop, Diagnostic, Merge, Metadata, Picture, Place, Table};
 use decker_layout::unread::kept;
 use decker_text::markdown::{self, Names};
 use decker_text::{Color, Paint, Text};
@@ -225,7 +225,9 @@ impl<'a> Reader<'a> {
             // Nothing of a slide is numbered but its notes.
             numbers_on_demand: false,
             hide_authors: record.hide_authors,
-            solutions: Solutions::default(),
+            // The slides have their own (see `Visibility`).
+            editions: Vec::new(),
+            tags: Vec::new(),
             file: record.file.into(),
             pictures: record.pictures.into_iter().map(|entry| entry.read(self.names)).collect(),
             unread: kept(&record.unread),

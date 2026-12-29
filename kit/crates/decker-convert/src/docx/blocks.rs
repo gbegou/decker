@@ -13,7 +13,7 @@
 //! starts on a page on the right, and Word leaves a blank page before it when it must. And the notes kept for the end are
 //! printed at the end of the section before the list of entries, as on decker's own pages.
 
-use decker_doc::{Block, BlockKind, Heading, InSolution, ListItem, Listing, Theorem};
+use decker_doc::{ApartParts, Block, BlockKind, Heading, ListItem, Listing, Theorem};
 use decker_text::{InlineKind, Revision, Text};
 
 use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
@@ -118,10 +118,10 @@ impl Writer<'_> {
         if !out.is_empty() && self.layout.page.title_page && !asked {
             out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
         }
-        let mut solutions = InSolution::default();
+        let mut parts = ApartParts::of(&document.meta);
         for block in document.blocks() {
             self.block = block.id;
-            self.in_solution = solutions.next(block);
+            self.letter = parts.next(block).map(String::from);
             let before = self.before_block(block, &mut flow, out.is_empty());
             out.push_str(&before);
             let written = self.write_block(block, &mut flow);
@@ -134,7 +134,7 @@ impl Writer<'_> {
             out.push_str(&written);
         }
         self.block = decker_doc::BlockId(0);
-        self.in_solution = false;
+        self.letter = None;
         if self.bibliography.any() && !self.listed {
             out.push_str(&self.before_entries(&mut flow, normal));
             out.push_str(&self.bibliography());
@@ -460,7 +460,7 @@ impl Writer<'_> {
             let numbered = match self.numbers.blocks.get(&block.id).cloned() {
                 Some(number) => {
                     let shown = plain_run("<w:b/>", &number.text);
-                    // Those of a solution are counted apart, which Word cannot do.
+                    // Word cannot count those apart.
                     let field = if number.apart {
                         shown
                     } else {

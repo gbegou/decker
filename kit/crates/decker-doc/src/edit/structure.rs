@@ -124,7 +124,8 @@ impl Editor<'_> {
         // What is inside a theorem or a quotation stays inside.
         let depth = depth_next_to(block);
         let kind = kind_after(&block.kind, tail);
-        let new = self.document.new_block(BlockAttrs::default().at_depth(depth), kind);
+        let attrs = BlockAttrs { only: self.document.only_beside(index + 1, depth), ..BlockAttrs::default() };
+        let new = self.document.new_block(attrs.at_depth(depth), kind);
         let caret = Position::body(new.id, 0);
         self.commit("New paragraph", vec![cut, Operation::InsertBlock { index: index + 1, block: new }], Some(caret))
     }
@@ -265,6 +266,8 @@ impl Editor<'_> {
     /// [`BlockAttrs::deeper`]). The caret goes to the first text of the new
     /// block, when it has one.
     ///
+    /// It is in the editions of the block before it: what is added in a part for some readers is for them too.
+    ///
     /// When changes are tracked, the block is marked as inserted.
     ///
     /// # Errors
@@ -291,7 +294,9 @@ impl Editor<'_> {
         let beside = after.and_then(|id| self.document.block(id));
         let inferred = || beside.map_or(1, |block| block.attrs.depth() + u8::from(block.kind.holds_blocks())).max(1);
         let depth = deeper.map_or_else(inferred, |deeper| deeper.saturating_add(1));
-        let attrs = BlockAttrs { revision, ..BlockAttrs::default() }.at_depth(if continues { depth } else { 0 });
+        let depth = if continues { depth } else { 0 };
+        let only = self.document.only_beside(index, depth);
+        let attrs = BlockAttrs { revision, only, ..BlockAttrs::default() }.at_depth(depth);
         let block = self.document.new_block(attrs, kind);
         let caret = block.kind.parts().into_iter().next().map(|part| Position { block: block.id, part, offset: 0 });
         self.commit("Insert", vec![Operation::InsertBlock { index, block }], caret)

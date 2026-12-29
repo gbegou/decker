@@ -7,7 +7,7 @@
 //! Checks only read. They are quick (one pass over the texts), so they are run again
 //! after every change rather than kept up to date piece by piece.
 
-mod solutions;
+mod editions;
 mod unread;
 mod values;
 
@@ -20,7 +20,7 @@ use crate::companions::Companions;
 use crate::folder::Folder;
 use crate::others::Others;
 
-pub use solutions::solutions_left_out;
+pub use editions::parts_left_out;
 
 /// What a check may look at.
 pub struct Checked<'a> {
@@ -42,7 +42,7 @@ const CHECKS: [Check; 14] = [
     differences,
     unknown_citations,
     unknown_references,
-    solutions::references,
+    editions::editions,
     labels_used_twice,
     unusable_labels,
     missing_pictures,

@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_doc::{FileMetadata, Solutions};
+use decker_doc::FileMetadata;
 use decker_host::{Call, ExportFormat, MacroEntry, OpenedKind, OpenedPlace, Reply, SessionId};
 use decker_session::{GivenMetadata, MacroOutcome, PdfChoices, Sheets, SlidesPdf};
 use schemars::JsonSchema;
@@ -69,10 +69,11 @@ struct Exporting {
     /// PDF: for this file only; what is left out is as the document says.
     #[serde(default)]
     pdf: Option<PdfAsked>,
-    /// Document: whether this file has the solutions, `show` or `hide`; as the document says if left out.
+    /// Document: the edition this file is, by its id; `all` leaves nothing out, and the first is used if left out.
     #[serde(default)]
-    solutions: Option<Solutions>,
-    /// Document: the file of named values this file is written with, `values-B.toml`; `values.toml` if left out.
+    edition: Option<String>,
+    /// Document: the file of named values this file is written with, `values-B.toml`; that of the edition if
+    /// left out.
     #[serde(default)]
     values: Option<String>,
 }
@@ -131,7 +132,7 @@ impl PdfAsked {
             chapter: self.chapter,
             metadata: Some(self.metadata.over(kept, self.anonymous)),
             hide_authors: self.hide_authors,
-            solutions: None,
+            edition: None,
             values: None,
         })
     }
@@ -225,12 +226,12 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     let handout = handout(&asked)?;
     let to = access::resolve(caller, &asked.to)?;
     check_target(&to, format)?;
-    if (asked.solutions.is_some() || asked.values.is_some()) && slides {
-        return Err(refuse("`solutions` and `values` are for documents."));
+    if (asked.edition.is_some() || asked.values.is_some()) && slides {
+        return Err(refuse("`edition` and `values` are for documents."));
     }
     let PdfPlan { mut choices, problems } =
         asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
-    (choices.solutions, choices.values) = (asked.solutions, asked.values);
+    (choices.edition, choices.values) = (asked.edition, asked.values);
     let shown_to = shown(caller, &to);
     let known = if to.exists() { ", replacing what is there" } else { "" };
     if caller.allowed.contains(&Permission::Export) {
@@ -283,9 +284,9 @@ fn call_of(
     choices: Box<PdfChoices>,
 ) -> Call {
     // An assistant cannot have LaTeX run on what a document holds: what was not typeset is told.
-    let (solutions, values) = (choices.solutions, choices.values.clone());
+    let (edition, values) = (choices.edition.clone(), choices.values.clone());
     let written =
-        |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None, solutions, values };
+        |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None, edition, values };
     match format {
         Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
         Format::PdfHandout => Call::SlidesExportPdf { session, path, of: handout, choices },

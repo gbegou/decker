@@ -78,7 +78,9 @@ impl Writer<'_> {
                 String::new()
             } else {
                 self.placed(block, |writer| {
-                    writer.in_block_language(block, |writer| writer.block(block, &blocks[index + 1..end]))
+                    writer.in_block_language(block, |writer| {
+                        writer.counted(block, |writer| writer.block(block, &blocks[index + 1..end]))
+                    })
                 })
             };
             if !written.is_empty() {
@@ -93,6 +95,26 @@ impl Writer<'_> {
             }
             index = end;
         }
+    }
+
+    /// What `write` gives for a block that may start a part counted apart: then in the environment that counts so, when
+    /// something in it has a number. The entries of the text are cited before, for the numbers they have without it.
+    fn counted(&mut self, block: &Block, write: impl FnOnce(&mut Self) -> String) -> String {
+        let letter = self.letters.get(&block.id).filter(|_| !self.in_apart).cloned();
+        let Some(letter) = letter else { return write(self) };
+        self.in_apart = true;
+        let written = write(self);
+        self.in_apart = false;
+        let cites = written.contains("\\cite");
+        let first = if cites { std::mem::take(&mut self.cited_first).join(",") } else { String::new() };
+        let first = if first.is_empty() { first } else { format!("\\nocite{{{first}}}\n") };
+        let has_numbers = ["\\begin{", "\\footnote", "\\caption"].iter().any(|sign| written.contains(sign));
+        // A solution has an environment of its own, which counts apart too.
+        if block.kind.is_solution() || !has_numbers {
+            return first + &written;
+        }
+        self.has_apart = true;
+        format!("{first}\\begin{{apart}}{{{}}}\n{}\n\\end{{apart}}", escape(&letter), written.trim_end())
     }
 
     /// One block, with the blocks that belong to it.
@@ -168,7 +190,7 @@ impl Writer<'_> {
         if self.opener.is_empty() {
             self.opener.clone_from(&out);
         }
-        let star = if heading.numbered && !self.in_solution || bare > 0 { "" } else { "*" };
+        let star = if heading.numbered && !self.in_apart || bare > 0 { "" } else { "*" };
         let mut title = self.text(&heading.text, block.id);
         if heading.text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Math(_))) {
             // The bookmarks of the PDF are plain letters: some commands of a formula (`\bm`) stop LaTeX there.
@@ -210,15 +232,8 @@ impl Writer<'_> {
         self.theorems.insert(theorem.kind.clone());
         let name = if theorem.name.is_empty() { String::new() } else { format!("[{}]", escape(&theorem.name)) };
         let text = self.text(&theorem.text, block.id);
-        let was_in = self.in_solution;
-        self.in_solution |= block.kind.is_solution();
         let body = self.with_inside(text, inside);
-        self.in_solution = was_in;
-        // The entries of the text come first, for the numbers they have without the solutions.
-        let cites = block.kind.is_solution() && body.contains("\\cite");
-        let first = if cites { std::mem::take(&mut self.cited_first).join(",") } else { String::new() };
-        let first = if first.is_empty() { first } else { format!("\\nocite{{{first}}}\n") };
-        format!("{first}\\begin{{{environment}}}{name}{}\n{body}\\end{{{environment}}}", label(&block.attrs))
+        format!("\\begin{{{environment}}}{name}{}\n{body}\\end{{{environment}}}", label(&block.attrs))
     }
 
     /// One of the lists a document prints.
@@ -286,10 +301,13 @@ impl Writer<'_> {
             }
             if let (BlockKind::ListItem(item), false) = (&block.kind, removed(&block.attrs)) {
                 let written = self.placed(block, |writer| {
-                    let text = writer.in_item_language(block, |writer| {
-                        format!("{}{}", writer.text(&item.text, block.id), label(&block.attrs))
+                    let content = writer.counted(block, |writer| {
+                        let text = writer.in_item_language(block, |writer| {
+                            format!("{}{}", writer.text(&item.text, block.id), label(&block.attrs))
+                        });
+                        writer.with_inside(text, &blocks[index + 1..end])
                     });
-                    format!("\\item {}", writer.with_inside(text, &blocks[index + 1..end]))
+                    format!("\\item {}\n", content.trim_end_matches('\n'))
                 });
                 items.push(Item { item: item.clone(), written });
             }

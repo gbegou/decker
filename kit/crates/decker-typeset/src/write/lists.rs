@@ -6,7 +6,7 @@
 use decker_doc::{from_inside, Block, BlockKind, ListItem, Part};
 
 use super::inline::{with_change, wrap};
-use super::{language_call, Writer};
+use super::{language_call, Piece, Writer};
 use crate::source::{Call, Content};
 
 /// An item ready to be put in a list.
@@ -34,7 +34,15 @@ impl Writer<'_> {
                 end += 1;
             }
             if let BlockKind::ListItem(item) = &block.kind {
-                items.extend(self.item(block, item, &blocks[index + 1..end]));
+                let inside = &blocks[index + 1..end];
+                self.cite_before_apart(block, inside, out);
+                let notes = self.enter_apart(block);
+                let mut written = self.item(block, item, inside);
+                let back = self.leave_apart(notes, block, inside);
+                if let (Some(back), Some(item)) = (back, &mut written) {
+                    item.content.pieces.push(Piece::Markup(back));
+                }
+                items.extend(written);
             }
             index = end;
         }

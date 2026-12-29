@@ -180,7 +180,7 @@ impl Writer<'_> {
             Counted::Code => ("Listing", false),
             _ => ("Figure", self.layout.numbering.figures_by_section),
         };
-        // Word has no counter for those of the solutions either.
+        // Word has no counter for those counted apart either.
         let counted = if number.apart || by_section {
             shown
         } else {

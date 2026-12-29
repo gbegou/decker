@@ -6,6 +6,7 @@ import type { Backend } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { nameOf } from "../settings/settings";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
+import type { Edition } from "../wire/Edition";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { OpenFile } from "./openFile.svelte";
 
@@ -29,6 +30,9 @@ export class FileWork {
 
   /** The export that waits to know what it writes, asked from the window of a chapter (`parts/ChapterBox.svelte`). */
   part = $state<{ answer: (answer: "chapter" | "whole" | null) => void } | null>(null);
+
+  /** The export that waits to know which edition it writes (`parts/EditionBox.svelte`); `undefined` gives up. */
+  edition = $state<{ editions: Edition[]; answer: (id: string | null | undefined) => void } | null>(null);
 
   constructor(
     private readonly backend: Backend,
@@ -127,8 +131,24 @@ export class FileWork {
     if (part) await this.exportAs(format, name(names[part]), part === "chapter");
   }
 
+  /** Asks which edition is meant when there are several; null for the only one, undefined when the person gave up. */
+  private async whichEdition(): Promise<string | null | undefined> {
+    this.file.flush();
+    const editions = await this.file.editions();
+    if (editions.length === 0) return null;
+    return new Promise((resolve) => {
+      const answer = (given: string | null | undefined) => {
+        this.edition = null;
+        resolve(given);
+      };
+      this.edition = { editions, answer };
+    });
+  }
+
   /** Asks where to write, under a proposed name, and exports in another format there. */
-  exportAs(format: ExportFormat, name: string, chapterOnly = false): Promise<void> {
+  async exportAs(format: ExportFormat, name: string, chapterOnly = false): Promise<void> {
+    const edition = await this.whichEdition();
+    if (edition === undefined) return;
     const ask = (files: string[]) =>
       new Promise<DrawingsAsked | null>((resolve) => {
         const answer = (given: DrawingsAsked | null) => {
@@ -138,7 +158,7 @@ export class FileWork {
         this.drawings = { files, answer };
       });
     return this.exportWith(name, async (path) => {
-      const problems = await this.file.exportAs(format, path, ask, chapterOnly);
+      const problems = await this.file.exportAs(format, path, ask, chapterOnly, edition);
       return problems && problems.map((problem) => problem.message);
     });
   }

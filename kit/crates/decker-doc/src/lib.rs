@@ -32,6 +32,7 @@ mod diff;
 mod difference;
 mod document;
 pub mod edit;
+mod editions;
 mod figure;
 pub mod format;
 mod label;
@@ -49,7 +50,7 @@ mod proposed_field;
 pub mod readable;
 mod review;
 mod section_language;
-mod solutions;
+
 mod spots;
 mod table;
 mod table_edit;
@@ -70,6 +71,7 @@ pub use diff::{
 };
 pub use difference::{Difference, DifferenceOf, ShownDifference};
 pub use document::{Document, Position};
+pub use editions::{left_out, tags_in, tags_of, ApartParts, Edition, TagSettings, EVERYTHING};
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};
 pub use label::{folded, label_fault, slug, usable_label, words_of_label};
 pub use layout_proposal::{LayoutProposal, ProposedLayout};
@@ -77,8 +79,7 @@ pub use meta::{Author, Metadata};
 pub use nesting::{depth_next_to, from_inside, group_end};
 pub use notation_uses::{short_formula, NotationUse, UseKind};
 pub use numbers::{
-    citations, citations_of, cited_before_solutions, numbers, numbers_of, panel_letter, Counted, Number, Numbers,
-    Target,
+    citations, citations_of, cited_before_apart, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target,
 };
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};
@@ -87,6 +88,6 @@ pub use proposed_field::{ChangedSince, ProposedField};
 pub use readable::{Readable, ReadableLine, ReadableSymbol};
 pub use review::{review, PlacedComment, Review, TrackedChange};
 pub use section_language::SectionLanguages;
-pub use solutions::{InSolution, Solutions};
+
 pub use table::{Align, Column, Merge, Table};
 pub use walk::{word_around, word_boundary, Stop};

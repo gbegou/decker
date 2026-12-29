@@ -145,6 +145,13 @@ pub enum Command {
         /// Its language tag now; `None` is the document's.
         language: Option<String>,
     },
+    /// [`Editor::set_only`]: the editions some blocks are in.
+    SetOnly {
+        /// The blocks.
+        blocks: Vec<BlockId>,
+        /// The tags of the editions that show them; empty for all editions.
+        only: Vec<String>,
+    },
     /// [`Editor::insert_row`].
     InsertRow {
         /// The table.
@@ -368,6 +375,7 @@ impl Editor<'_> {
             Command::DeleteBetween { from, to } => self.delete_between(&from, &to),
             Command::ChangeBlock { block, kind } => self.change_block(block, *kind),
             Command::ChangeAttrs { block, attrs } => self.change_attrs(block, attrs),
+            Command::SetOnly { blocks, only } => self.set_only(&blocks, &only),
             Command::SetBlockLanguage { block, language } => self.set_block_language(block, language),
             Command::SetLabel { block, picture, label } => self.set_label(block, picture, label.as_deref()),
             Command::SetPictureInfo(info) => self.set_picture_info(*info),

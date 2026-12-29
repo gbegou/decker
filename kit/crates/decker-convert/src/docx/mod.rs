@@ -98,7 +98,7 @@ mod styles;
 mod tables;
 mod title;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use decker_doc::{BlockId, Diagnostic, Document, Numbers, Place};
@@ -152,10 +152,10 @@ struct Writer<'a> {
     own: styles::OwnStyles,
     /// The notes written so far: the mark of one that is not counted by Word, and the content of its paragraph.
     notes: Vec<(Option<String>, String)>,
-    /// How many of them are in solutions, numbered S1, S2….
-    notes_apart: usize,
-    /// Whether the block being written is in a solution.
-    in_solution: bool,
+    /// How many of them are counted apart, S1, S2…, by the letter before their numbers.
+    notes_apart: BTreeMap<String, usize>,
+    /// The letter of the part counted apart that the block being written is in; `None` outside one.
+    letter: Option<String>,
     /// The section being ended prints the notes kept for the end; the others hold them back.
     notes_due: bool,
     /// The title over these notes is written.
@@ -321,8 +321,8 @@ impl<'a> Writer<'a> {
             bibliography,
             listed: false,
             notes: Vec::new(),
-            notes_apart: 0,
-            in_solution: false,
+            notes_apart: BTreeMap::new(),
+            letter: None,
             notes_due: false,
             notes_titled: false,
             media: Vec::new(),

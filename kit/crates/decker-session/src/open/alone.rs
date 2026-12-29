@@ -136,12 +136,12 @@ impl OpenDocument {
         Some(Arc::new(ChapterAlone::new(&alone.before, &self.document, &alone.after, places)))
     }
 
-    /// The same for a file made of `document`, the open one with its solutions left out or not. What the other
-    /// chapters say in theirs is left out too.
+    /// The same for a file made of `document`, the open one in some edition. What that edition leaves out of
+    /// the other chapters is not told either.
     pub(super) fn alone_in_file(&self, document: &Document) -> Option<Arc<ChapterAlone>> {
         let alone = self.alone.as_ref()?;
         let whole = self.whole_in_file(document);
-        if !whole.hides_solutions() {
+        if !whole.leaves_out() {
             return self.alone_for_pages();
         }
         let printed = |blocks: &[Block]| document.excerpt(blocks).as_printed().blocks().to_vec();

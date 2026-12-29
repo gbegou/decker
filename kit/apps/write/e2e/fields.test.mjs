@@ -222,6 +222,8 @@ test("F4 keeps the keyboard in the panel when the field it went to is drawn anew
   const { page } = await open("Words.", []);
   const held = () => page.evaluate(() => document.activeElement?.closest("[data-pane]")?.dataset.pane ?? "nowhere");
   assert.equal(await held(), "inspector");
+  // The panel has it until its first field is there.
+  await until(() => page.evaluate(() => document.activeElement?.matches("input, select")), "the keyboard in a field");
   // As the panel does when the answer of the session comes a moment after the key.
   await page.evaluate(() => document.activeElement.replaceWith(document.activeElement.cloneNode(true)));
   await until(async () => (await held()) === "inspector", "the keyboard in the new field");

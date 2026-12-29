@@ -3,7 +3,8 @@
 //! What is written in words shows their changes as tracked changes. What has no words is merged field by field, and
 //! nothing shows it: the level of a heading, the width of a figure. Between the two are the things that cannot be
 //! struck in part: the formula of an equation, a picture, code. There the block is there twice: ours struck, then
-//! the one of both inserted.
+//! the one of both inserted. So it is when each put the block in other editions: a guess would print it for somebody
+//! who is not to read it.
 
 use decker_text::{Change, Revision, Text};
 
@@ -16,6 +17,11 @@ pub(super) type Three<'a> = (&'a Block, &'a Block, &'a Block);
 
 /// The block, or the two blocks, that stand for one both copies have.
 pub(super) fn merged(by: &By, (base, ours, theirs): Three, tally: &mut Tally) -> Vec<Draft> {
+    let (was, is, asked) = (&base.attrs.only, &ours.attrs.only, &theirs.attrs.only);
+    if is != was && asked != was && is != asked {
+        tally.choices += 1;
+        return side_by_side(by, ours, (theirs.attrs.clone(), theirs.kind.clone()));
+    }
     let attrs = attrs((&base.attrs, &ours.attrs, &theirs.attrs), tally);
     if let (BlockKind::Table(b), BlockKind::Table(o), BlockKind::Table(t)) = (&base.kind, &ours.kind, &theirs.kind) {
         return match table::merged(by, (b, o, t), tally) {
@@ -124,6 +130,7 @@ fn attrs((base, ours, theirs): (&BlockAttrs, &BlockAttrs, &BlockAttrs), tally: &
         landscape: fields::one(&base.landscape, &ours.landscape, &theirs.landscape, &mut clash),
         wide: fields::one(&base.wide, &ours.wide, &theirs.wide, &mut clash),
         language: fields::one(&base.language, &ours.language, &theirs.language, &mut clash),
+        only: fields::one(&base.only, &ours.only, &theirs.only, &mut clash),
         unread: fields::one(&base.unread, &ours.unread, &theirs.unread, &mut clash),
         revision,
     };

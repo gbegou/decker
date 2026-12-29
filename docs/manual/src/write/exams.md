@@ -31,24 +31,28 @@ Every file you export leaves the solutions out, whatever its format, and nothing
 that only a solution cites isn't in the exported `.bib` file, and a symbol that only a solution uses isn't in the list of symbols. When you
 export, decker tells you how many it left out.
 
-To make your own copy, export a PDF and check **Solutions** in the [PDF options](export.md#pdf-options). This only counts
-for that one file: the next time you export, the solutions are out again.
+To make your own copy, choose *Everything* in the **Edition** list when you export. This only counts for that one file: the next
+time you export, the solutions are out again.
 
 From the command line, both copies are one line each:
 
 ```text
 decker typeset exam.dkw -o paper.pdf
-decker typeset exam.dkw -o key.pdf --solutions show
+decker typeset exam.dkw -o key.pdf --edition all
 ```
 
-`--solutions show` works with `decker export` too, for a key in Word or LaTeX.
+## Add notes for whoever marks
 
-If you want a document that always shows its solutions, such as a textbook, add this line at the top of its file,
-between the `+++` lines:
+Solutions work like any other [edition](editions.md): they have the tag `solution` without you typing it. So you can add blocks of
+your own, such as marking advice with the tag `marking`, and say who gets what:
 
-```toml
-solutions = "show"
-```
+| Name | Shows tags |
+|---|---|
+| Paper | |
+| Solutions for students | solution |
+| Key | solution marking |
+
+For a textbook that always has its solutions, add one edition that shows `solution`.
 
 ## Give each group other numbers
 
@@ -57,7 +61,7 @@ questions stay the same, and each paper prints its own numbers:
 
 ```text
 decker typeset exam -o paper-B.pdf --values values-B.toml
-decker typeset exam -o key-B.pdf --values values-B.toml --solutions show
+decker typeset exam -o key-B.pdf --values values-B.toml --edition all
 ```
 
 ## Numbers are the same in both copies

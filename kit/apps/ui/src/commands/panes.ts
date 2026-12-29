@@ -15,6 +15,9 @@ export const FOCUSABLE = [
   "[tabindex='0']",
 ].join(",");
 
+/** The same without what every selection has at the end of its panel (`data-aside`): nobody opens the panel for it. */
+const FIRST = `:is(${FOCUSABLE}):not([data-aside])`;
+
 /** The name of the pane of the text itself, which Escape goes back to. */
 export const TEXT_PANE = "text";
 
@@ -56,23 +59,29 @@ const PATIENCE = 3000;
  * comes, if the person has gone nowhere else.
  */
 function enter(pane: HTMLElement): void {
-  const first = pane.querySelector<HTMLElement>(FOCUSABLE);
+  const first = pane.querySelector<HTMLElement>(FIRST);
   if (first) take(first);
   else {
     pane.tabIndex = -1;
     pane.focus();
   }
   awaited = pane;
+  let last: Element | null = first;
+  const heard = (event: FocusEvent): void => void (last = event.target as Element);
+  pane.addEventListener("focusin", heard);
   const stop = (): void => {
     watch.disconnect();
+    pane.removeEventListener("focusin", heard);
     if (awaited === pane) awaited = null;
   };
   const watch = new MutationObserver(() => {
     const now = document.activeElement;
-    // A field that goes away leaves the keyboard to nobody.
+    // A field that goes away leaves the keyboard to nobody. So does Tab for a moment, between a field, which changes
+    // the panel as it is left, and the next one: that one gets it.
+    if (nobodyHasKeyboard() && last?.isConnected) return;
     const waits = now === pane || nobodyHasKeyboard();
     if (!waits && !pane.contains(now)) return stop();
-    const come = pane.querySelector<HTMLElement>(FOCUSABLE);
+    const come = pane.querySelector<HTMLElement>(FIRST);
     if (waits && come) take(come);
   });
   watch.observe(pane, { childList: true, subtree: true, attributes: true });
@@ -178,5 +187,5 @@ export function typedNowhere(event: KeyboardEvent): boolean {
   const at = document.activeElement;
   const pane = at?.closest<HTMLElement>("[data-pane]");
   if (!letter || !at || !pane || pane.dataset.pane === TEXT_PANE || pane === awaited || at.matches(FOCUSABLE)) return false;
-  return pane.querySelector(FOCUSABLE) === null;
+  return pane.querySelector(FIRST) === null;
 }

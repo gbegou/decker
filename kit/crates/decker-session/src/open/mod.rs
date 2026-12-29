@@ -48,6 +48,7 @@ mod bibliography;
 mod changes;
 mod chapters;
 mod comparison;
+mod editions;
 mod follow;
 mod found;
 mod input;

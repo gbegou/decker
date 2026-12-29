@@ -31,8 +31,8 @@ use decker_typeset::{typeset_picture, Engine, PdfRequest};
 /// when it is told to remove personal information.
 const NOBODY: &str = "Author";
 
-/// The document as its files may show it: without its solutions unless it shows them, without its authors when they are hidden, and signed by
-/// nobody when the file is anonymous. The document itself when it asks for neither. Also with the blocks
+/// The document as its files may show it: without what its edition leaves out, without its authors when they are
+/// hidden, and signed by nobody when the file is anonymous. The document itself when it asks for neither. Also with the blocks
 /// that are printed as plain text made of paragraphs, and the language of a section on each of its blocks: every export starts here.
 pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
     let printed = document.as_printed();
@@ -133,7 +133,7 @@ fn unsigned(text: &Text) -> Text {
 pub struct Cleaner {
     /// Whether the export is anonymous.
     anonymous: bool,
-    /// The entries of the bibliography that are not to be in it: only solutions left out cite them.
+    /// The entries of the bibliography that are not to be in it: only what is left out cites them.
     pub(crate) left_out: BTreeSet<String>,
     /// What writes the PDF drawings anew, made for the first of them.
     engine: Option<Engine>,
@@ -148,7 +148,7 @@ impl Cleaner {
         Cleaner { anonymous: meta.file.anonymous, ..Cleaner::default() }
     }
 
-    /// A cleaner for a document, which also takes out of its bibliography what only solutions left out cite. The
+    /// A cleaner for a document, which also takes out of its bibliography what only the parts left out cite. The
     /// document is the whole one, not what is left of it.
     #[must_use]
     pub fn of(document: &Document) -> Cleaner {
@@ -193,7 +193,7 @@ impl Cleaner {
         text
     }
 
-    /// A bibliography without the entries that only solutions left out cite; any other file as it is. An entry that
+    /// A bibliography without the entries that only the parts left out cite; any other file as it is. An entry that
     /// another one of the file takes fields from stays.
     fn without_answers(&self, name: &str, content: Vec<u8>) -> Vec<u8> {
         let name = name.to_lowercase();

@@ -54,6 +54,7 @@ export function documentMenus(macros: Macros): Menu[] {
         "highlight", "textColor", "|",
         "link", "openLink", "removeLink", "|",
         "charStyle", "clearCharStyle", "|",
+        "onlyIn", "|",
         "clearStyle",
       ],
     },
@@ -68,7 +69,7 @@ export function documentMenus(macros: Macros): Menu[] {
       items: [
         "toggleOutline", "toggleSource", "toggleInspector", "properties", "toggleDocument", "toggleReview", "toggleBibliography", "toggleNotations", "toggleVersions", "toggleProblems",
         "|",
-        "showLabels", "|",
+        "showLabels", "viewEdition", "|",
         "nextPane", "previousPane", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],

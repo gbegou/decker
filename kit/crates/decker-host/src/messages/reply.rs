@@ -17,7 +17,7 @@ use crate::talk::PdfTalk;
 use crate::versions::VersionList;
 use crate::word::MergedWord;
 use decker_doc::edit::Span;
-use decker_doc::{Block, BlockId, Diagnostic, Metadata, PictureInfo, Review, WrittenMetadata};
+use decker_doc::{Block, BlockId, Diagnostic, Edition, Metadata, PictureInfo, Review, WrittenMetadata};
 use decker_layout::Layout;
 use decker_session::{
     BibEntries, BibEntriesChanged, Carried, Citable, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
@@ -76,6 +76,8 @@ pub enum Reply {
     LabelHints(LabelHints),
     /// The labels and the index entries on the pages asked for, from the top.
     LabelMarks(Vec<LabelMark>),
+    /// Where on the pages asked for is what the edition leaves out.
+    LeftOut(Vec<Spot>),
     /// The title block and the layout.
     Whole {
         /// The title block.
@@ -153,11 +155,13 @@ pub enum Reply {
         problems: Vec<Diagnostic>,
         /// The metadata the file would have.
         written: Box<WrittenMetadata>,
-        /// How many solutions the document has, which the file leaves out or shows.
-        solutions: usize,
+        /// The editions the file can be, the one used by itself first; empty when there is nothing to choose.
+        editions: Vec<Edition>,
         /// The files of values in the folder of the document, its own first: one is chosen when there are several.
         value_files: Vec<String>,
     },
+    /// The editions of a document, the one used by itself first; empty when there is nothing to choose.
+    Editions(Vec<Edition>),
     /// A file of another format was read as a new document: what was not understood,
     /// and what was done instead. Empty when all of it was.
     Imported(Vec<Diagnostic>),

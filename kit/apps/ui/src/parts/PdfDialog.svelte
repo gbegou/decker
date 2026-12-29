@@ -18,6 +18,7 @@
   import type { SlidesPdf } from "../wire/SlidesPdf";
   import { say } from "../words/words";
   import { dialog } from "./dialog";
+  import EditionField from "./EditionField.svelte";
 
   interface Props {
     subject: PdfSubject;
@@ -55,10 +56,10 @@
   let alone = $state(Boolean(subject.chapter));
   let file = $state<FileMetadata>({ ...Pdf.FOLLOWING });
   let hidden = $state(false);
-  /** Whether this file has the solutions. The document does not keep it: the next copy may be for students. */
-  let solved = $state(false);
-  /** The file of values it prints; not kept either: the next copy may be the other variant. */
-  let values = $state("");
+  /** The edition of this file, `null` for the first. The document does not keep it: the next copy may be another. */
+  let edition: string | null = $state(null);
+  /** The file of values it prints, `null` for that of the edition; not kept either. */
+  let values: string | null = $state(null);
   /** What the title block gives when no field has words of its own. */
   let followed = $state.raw<PdfChecked | null>(null);
   let checked = $state.raw<PdfChecked | null>(null);
@@ -70,7 +71,6 @@
     if (said.meta) {
       file = structuredClone(said.meta.file);
       hidden = said.meta.hide_authors;
-      solved = said.meta.solutions === "show";
     }
     if (said.slides && typeof said.slides === "object") ({ per_page: perPage, lines } = said.slides.Sheets);
     else if (said.slides) of = said.slides;
@@ -92,8 +92,14 @@
     // A Typst project says its metadata itself, unless the file is to have none.
     metadata: kept?.meta || file.anonymous ? $state.snapshot(file) : null,
     hide_authors: hidden,
-    solutions: followed?.solutions ? (solved ? "show" : "hide") : null,
-    values: values || null,
+    edition,
+    values,
+  });
+
+  /** The file of the values of the edition chosen. */
+  const usualValues = $derived.by(() => {
+    const chosen = followed?.editions.find((one) => one.id === edition) ?? followed?.editions[0];
+    return chosen?.values || (followed?.value_files[0] ?? "");
   });
 
   // The answers can come out of order: only that to the last question counts.
@@ -191,18 +197,15 @@
             </label>
             {@render hint("pdf-part", say(alone ? "pdf.chapterHint" : "pdf.wholeHint"))}
           {/if}
-          {#if followed?.solutions}
-            <label class="check">
-              <input type="checkbox" bind:checked={solved} aria-describedby="pdf-solutions" />
-              <span>{say("pdf.solutions")}</span>
-            </label>
-            {@render hint("pdf-solutions", say(solved ? "pdf.solutionsShown" : "pdf.solutionsHidden", { count: followed.solutions }))}
+          {#if followed}
+            <!-- Another edition has its own values again. -->
+            <EditionField editions={followed.editions} bind:chosen={() => edition, (id) => ([edition, values] = [id, null])} />
           {/if}
           {#if followed && followed.value_files.length > 1}
             <label class="row">
               <span>{say("pdf.values")}</span>
-              <select bind:value={values} data-field="values" aria-describedby="pdf-values">
-                {#each followed.value_files as name, rank}<option value={rank === 0 ? "" : name}>{name}</option>{/each}
+              <select value={values ?? usualValues} onchange={(event) => (values = event.currentTarget.value)} data-field="values" aria-describedby="pdf-values">
+                {#each followed.value_files as name}<option value={name}>{name}</option>{/each}
               </select>
             </label>
             {@render hint("pdf-values", say("pdf.valuesHint"))}

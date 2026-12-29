@@ -56,6 +56,8 @@ pub struct Shown {
     /// The language of the block the caret is in, its own or that of its section; `None` when it is that
     /// of the document.
     pub language: Option<String>,
+    /// The tags of the selected blocks, which say the editions they are in; `None` when they have not the same.
+    pub only: Option<Vec<String>>,
 }
 
 /// Where a caption can be typed.
@@ -81,6 +83,7 @@ impl OpenDocument {
                 heading: self.section_heading(),
                 chapter_file: self.chapter_file_here(),
                 language: self.language_here(),
+                only: self.only_here(),
                 ..Shown::default()
             };
         };
@@ -125,6 +128,7 @@ impl OpenDocument {
             heading,
             chapter_file,
             language: self.language_here(),
+            only: self.only_here(),
         }
     }
 

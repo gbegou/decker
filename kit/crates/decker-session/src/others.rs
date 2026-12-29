@@ -31,7 +31,7 @@ impl<'a> Others<'a> {
 
     /// The numbers of the whole document, of which `open` is a part.
     pub(crate) fn numbers(self, open: &'a Document, layout: &ResolvedLayout) -> Numbers {
-        numbers_of(self.with(open), layout)
+        numbers_of(self.with(open), &open.meta, layout)
     }
 
     /// The labels of the others.

@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{Block, BlockKind, Document, InSolution};
+use decker_doc::{ApartParts, Block, BlockKind, Document, Metadata};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -91,8 +91,8 @@ pub(crate) struct Counted {
     figures: BTreeMap<String, usize>,
     /// The notes, numbered through the whole document.
     pub(super) notes: usize,
-    /// Those of the solutions, numbered apart.
-    pub(super) notes_apart: usize,
+    /// Those counted apart, by the letter before their numbers.
+    pub(super) notes_apart: BTreeMap<String, usize>,
     /// Whether the appendices have started.
     pub(super) appendices: bool,
 }
@@ -100,12 +100,12 @@ pub(crate) struct Counted {
 impl Counted {
     /// What there is once these blocks come after it.
     #[must_use]
-    pub(crate) fn and(mut self, blocks: &[Block], layout: &ResolvedLayout) -> Counted {
-        let mut solutions = InSolution::default();
+    pub(crate) fn and(mut self, blocks: &[Block], meta: &Metadata, layout: &ResolvedLayout) -> Counted {
+        let mut parts = ApartParts::of(meta);
         for block in blocks {
-            // What is in a solution is counted apart, and only its notes are counted by whoever writes.
-            if solutions.next(block) {
-                self.notes_apart += notes_of(block);
+            // Of what is counted apart, only the notes are counted by whoever writes.
+            if let Some(letter) = parts.next(block) {
+                *self.notes_apart.entry(letter.to_string()).or_default() += notes_of(block);
             } else {
                 self.count(block, layout);
             }
@@ -113,14 +113,15 @@ impl Counted {
         self
     }
 
-    /// The Typst that takes the numbered things among these blocks off the counters. Typst counts what is in a
-    /// solution though its numbers are written. `notes` is how many notes were written there.
-    pub(super) fn taken_back(inside: &[Block], notes: usize, layout: &ResolvedLayout) -> String {
+    /// The Typst that takes the numbered things among these blocks off the counters. Typst counts what is counted
+    /// apart too, though its numbers are written. `notes` is how many notes were written there.
+    pub(super) fn taken_back<'b>(
+        inside: impl Iterator<Item = &'b Block>,
+        notes: usize,
+        layout: &ResolvedLayout,
+    ) -> String {
         let mut own = Counted::default();
-        inside
-            .iter()
-            .filter(|block| !matches!(block.kind, BlockKind::Heading(_)))
-            .for_each(|one| own.count(one, layout));
+        inside.filter(|block| !matches!(block.kind, BlockKind::Heading(_))).for_each(|one| own.count(one, layout));
         let back = |counter: &str, count: usize| format!("#counter({counter}).update(n => n - {count})");
         let mut out = String::new();
         if notes > 0 && !layout.notes.endnotes {
@@ -279,7 +280,7 @@ pub(crate) fn write_alone(
     writer.labels.clone_from(labels);
     writer.alone = Some(Alone { printed, notes: counted.notes, boxes: HashMap::new() });
     writer.appendices = counted.appendices;
-    writer.notes_apart = counted.notes_apart;
+    writer.notes_apart.clone_from(&counted.notes_apart);
     let page = &mut writer.layout.page;
     page.height = TALL;
     page.width = page.left + page.column_width + page.right;

@@ -2,7 +2,8 @@
 //!
 //! Each kind of block has a file of its own in this folder with two functions side by
 //! side, `write` and `read`. This file holds what joins them: the order of blocks, the
-//! empty lines between them, and how a block that continues another is nested.
+//! empty lines between them, how a block that continues another is nested, and the `:::` block around those that
+//! have the same tags.
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -15,7 +16,7 @@ use crate::block::{Block, BlockAttrs, BlockId, BlockKind, ListItem, Paragraph};
 
 use crate::nesting::group_end;
 
-use super::syntax::{is_plain, write_common, COMMON_CLASSES};
+use super::syntax::{is_plain, write_common, COMMON_CLASSES, ONLY};
 use super::{code, containers, equation, figure, heading, lists, scan, table};
 
 /// A block as it is read, before the document gives it an id.
@@ -68,14 +69,37 @@ pub(super) fn write_blocks(blocks: &[Block]) -> Vec<String> {
 
 /// As [`write_blocks`], with the lines of each block. Those inside another are among its lines.
 pub(super) fn write_blocks_placed(blocks: &[Block]) -> (Vec<String>, Vec<Placed>) {
+    write_numbered(blocks, &mut lists::Numbers::default())
+}
+
+/// As [`write_blocks_placed`], going on with the numbers of a list that started before them.
+fn write_numbered(blocks: &[Block], numbers: &mut lists::Numbers) -> (Vec<String>, Vec<Placed>) {
     let (mut lines, mut places) = (Vec::new(), Vec::new());
-    let mut numbers = lists::Numbers::default();
     // Whether the block before was a list item on its own: two such items follow each
     // other without an empty line, as lists are usually written.
     let mut after_item = false;
     let mut at = 0;
     while at < blocks.len() {
         let head = &blocks[at];
+        let same = same_tags(blocks, at);
+        if same > at {
+            if !lines.is_empty() {
+                lines.push(String::new());
+            }
+            let mut bare = blocks[at..same].to_vec();
+            bare.iter_mut()
+                .filter(|one| one.attrs.depth() == head.attrs.depth())
+                .for_each(|one| one.attrs.only.clear());
+            let (inside, inner_places) = write_numbered(&bare, numbers);
+            let mut attrs = Attrs::default();
+            attrs.pair(ONLY, &head.attrs.only.join(" "));
+            // The line that opens it comes first.
+            let first = lines.len() + 1;
+            lines.extend(containers::fenced(&attrs, inside));
+            places.extend(inner_places.into_iter().map(|(block, at)| (block, first + at.start..first + at.end)));
+            (after_item, at) = (false, same);
+            continue;
+        }
         let inner = if head.kind.holds_blocks() { &blocks[at + 1..group_end(blocks, at)] } else { &[] };
         let lone_item = matches!(head.kind, BlockKind::ListItem(_)) && inner.is_empty() && is_plain(&head.attrs);
         if !lines.is_empty() && !(lone_item && after_item) {
@@ -93,6 +117,22 @@ pub(super) fn write_blocks_placed(blocks: &[Block]) -> (Vec<String>, Vec<Placed>
         at += 1 + inner.len();
     }
     (lines, places)
+}
+
+/// The rank after the last of the blocks that go in one `::: {only="…"}` with the one at `at`; `at` when that block is
+/// alone with its tags, and carries them itself.
+fn same_tags(blocks: &[Block], at: usize) -> usize {
+    let only = &blocks[at].attrs.only;
+    let (mut end, mut count) = (at, 0);
+    while !only.is_empty() && end < blocks.len() && blocks[end].attrs.only == *only {
+        end = group_end(blocks, end);
+        count += 1;
+    }
+    if count > 1 {
+        end
+    } else {
+        at
+    }
 }
 
 /// Whether a block that holds others ends with a line `:::`.
@@ -173,8 +213,10 @@ pub(super) fn read_blocks_numbered(
         }
         let first_new = drafts.len();
         at = read_block(reader, lines, at, numbers, &mut drafts);
-        // Anything but an item ends the lists. (What continues an item was read with it.)
-        if !matches!(drafts.get(first_new), Some((_, BlockKind::ListItem(_)))) {
+        // Anything but an item ends the lists. (What continues an item was read with it. Of the blocks in one `:::`,
+        // the last beside the others counts.)
+        let last = drafts[first_new..].iter().rev().find(|(attrs, _)| attrs.depth() == 0);
+        if !matches!(last, Some((_, BlockKind::ListItem(_)))) {
             numbers.clear();
         }
         if continues {

@@ -132,7 +132,7 @@ latex() {
   # The paper holds Japanese, Arabic and an emoji: it is for LuaLaTeX.
   try "lualatex typesets it" latexmk_makes "$work/latex"
   # Numbers in words, running heads and notes that the class does not have.
-  try "decker writes an exam and its solutions" "$decker" export "$here/exam" --to latex --solutions show -o "$work/exam"
+  try "decker writes an exam and its solutions" "$decker" export "$here/exam" --to latex --edition key -o "$work/exam"
   try "pdflatex typesets it" latexmk_makes "$work/exam"
   # A thesis with its chapters in files, whole, then from the window of one of them.
   try "decker writes a thesis" "$decker" export "$here/thesis" --to latex -o "$work/thesis"

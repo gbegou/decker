@@ -62,10 +62,11 @@ PDF/A is dated 1 January 2000, because the standard requires a date. PDF/UA requ
 
 To print the [named values](write/values.md#make-a-variant) from another file, add `--values values-B.toml`.
 
-An [exam](write/exams.md) leaves its solutions out. To print them, for the key, add `--solutions show`:
+To print another [edition](write/editions.md), add `--edition` and its name. `all` leaves nothing out, so it prints the solutions
+in an [exam](write/exams.md) too:
 
 ```text
-decker typeset exam.dkw --solutions show -o key.pdf
+decker typeset exam.dkw --edition all -o key.pdf
 ```
 
 ## Copy slides
@@ -161,7 +162,7 @@ decker export paper.dkw --to latex            a folder paper-latex
 decker export paper.dkw --to word             paper.docx
 decker export paper.dkw --to pandoc
 decker export paper.dkw --to typst
-decker export exam.dkw --to word --solutions show     with the solutions
+decker export exam.dkw --to word --edition all       with the solutions
 decker export talk.dks --to powerpoint        talk.pptx
 decker export talk.dks --to png               one picture per slide
 decker import thesis.tex                      thesis.dkw

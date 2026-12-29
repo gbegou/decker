@@ -66,6 +66,7 @@
   import { FileWork } from "$ui/session/fileWork.svelte";
   import ChapterBox from "$ui/parts/ChapterBox.svelte";
   import type { ExportFormat } from "$ui/wire/ExportFormat";
+  import EditionBox from "$ui/parts/EditionBox.svelte";
   import DrawingsBox from "$ui/parts/DrawingsBox.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
@@ -217,6 +218,11 @@
     importFile: () => onimport(),
     settings: () => onsettings(),
     pdf: false,
+    editions: false,
+    onlyIn: () => {
+      view.inspector = true;
+      document.order.until(tick().then(() => inspector?.focusOnly()));
+    },
     exportPdf: () => (view.pdf = true),
     mergeWord: () => void mergeWord(),
     exportTypst: () => exportAs("TypstProject", (name) => `${name}-typst`),
@@ -586,6 +592,7 @@
   <FileNews file={document} {work} copies={!document.chapter} />
   <DrawingsBox {work} />
   <ChapterBox {work} />
+  <EditionBox {work} />
 
   {#if drawings.open}
     <div class="middle"><Drawing {backend} drawing={drawings.open} onkey={keyPastDrawing} onclose={() => void drawings.close()} /></div>

@@ -23,6 +23,7 @@
   import { say } from "../words/words";
   import LanguageSelect from "./LanguageSelect.svelte";
   import WrappedField from "./WrappedField.svelte";
+  import Editions from "./inspect/Editions.svelte";
   import Fields from "./inspect/Fields.svelte";
   import Icon from "../icons/Icon.svelte";
 
@@ -144,7 +145,7 @@
     void tick().then(() => {
       // One that does nothing now is not there ("Left" on one side of the sheet): what it needs is.
       const needed = group?.fields.find((field) => field.path === name)?.needs;
-      const field = [name, needed].map((one) => panel?.querySelector<HTMLElement>(`[data-title-part="${one}"], [data-field="${one}"]`)).find(Boolean);
+      const field = [name, needed].map((one) => panel?.querySelector<HTMLElement>(`[data-title-part="${one}"], [data-field="${one}"] button.add, [data-field="${one}"]`)).find(Boolean);
       field?.focus();
       field?.scrollIntoView({ block: "center" });
       done();
@@ -259,6 +260,8 @@
     </label>
     <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
     <LanguageSelect label={say("whole.language")} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
+
+    <Editions editions={meta.editions} onchange={(change) => changeMeta((copy) => change(copy.editions))} />
 
     <h2>{say("layout.title")}</h2>
     <label>

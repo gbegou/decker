@@ -10,6 +10,7 @@
   import { languageChange, type LanguageTarget } from "$ui/document/languageChoice";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentPdf } from "$ui/document/pdfSubject";
+  import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import Help from "$ui/parts/Help.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
   import type { Menu } from "$ui/parts/Menus.svelte";
@@ -73,6 +74,17 @@
     onclose={() => {
       view.language = null;
       languagePlace = null;
+      onback();
+    }}
+  />
+{/if}
+{#if view.editions}
+  <EditionMenu
+    {document}
+    x={window.innerWidth / 2 - 100}
+    y={120}
+    onclose={() => {
+      view.editions = false;
       onback();
     }}
   />

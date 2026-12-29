@@ -415,3 +415,15 @@ fn a_style_each_gave_to_a_word_is_there_twice() {
     let merged = received("The deep tank.\n", "The **deep** tank.\n", "The *deep* tank.\n");
     assert_eq!(write(&merged.document), "The ***deep*** tank.\n");
 }
+
+#[test]
+fn one_block_put_in_two_editions_is_a_choice_and_never_in_both() {
+    let of = |only: &str| format!("One.\n\n::: {{only=\"{only}\"}}\nThe cost.\n:::\n\nTwo.\n");
+    let merged = a_choice("One.\n\nThe cost.\n\nTwo.\n", &of("internal"), &of("client"), &of("client"));
+    let blocks = merged.document.blocks();
+    assert!(blocks.iter().all(|block| block.attrs.only.len() < 2), "{}", write(&merged.document));
+    // One of the two alone is taken without a question, and stays with the words the other changed.
+    let theirs = "One.\n\nThe cost is high.\n\nTwo.\n";
+    let both = of("internal").replace("cost", "cost is high");
+    both_apply("One.\n\nThe cost.\n\nTwo.\n", &of("internal"), theirs, &both);
+}

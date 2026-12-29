@@ -44,6 +44,7 @@ export const DOCUMENT_FIELDS: Readonly<Record<string, string>> = {
   "section numbers": "headings.numbered",
   "caption style": "captions.name_style",
   endnotes: "notes.endnotes",
+  editions: "editions",
   nomenclature: "symbols.title",
 };
 
@@ -51,6 +52,8 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   toggleDocument: Object.keys(DOCUMENT_FIELDS),
   toggleInspector: ["align", "alignment", "width", "size", "crop", "caption", "label", "color", "position", "section language"],
   showLabels: ["showkeys", "keys", "index entries"],
+  viewEdition: ["dim", "hide solutions", "preview", "variant"],
+  onlyIn: ["edition", "tag", "conditional", "hide"],
   toggleSource: ["markdown", "typst", "code"],
   toggleSlideSource: ["toml", "typst", "code"],
   chaptersInFiles: ["split", "include", "subfile", "thesis", "parts"],

@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use decker_doc::{
-    Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading, InSolution, Listing,
+    ApartParts, Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading, Listing,
     Metadata, Paragraph, Place, Raw,
 };
 use decker_science::notations::NotationSet;
@@ -69,9 +69,9 @@ impl<'a> Preparer<'a> {
         let mut copy = Document::new();
         // How deep the block being left out is: what it holds goes with it.
         let mut dropping: Option<u8> = None;
-        let mut solutions = InSolution::default();
+        let mut parts = ApartParts::of(&document.meta);
         for block in document.blocks() {
-            let in_solution = solutions.next(block);
+            let is_apart = parts.next(block).is_some();
             if dropping.is_some_and(|depth| block.attrs.depth() > depth) {
                 continue;
             }
@@ -85,7 +85,7 @@ impl<'a> Preparer<'a> {
                 continue;
             }
             let (attrs, mut kind) = self.block(block);
-            if let (true, BlockKind::Heading(heading)) = (in_solution, &mut kind) {
+            if let (true, BlockKind::Heading(heading)) = (is_apart, &mut kind) {
                 heading.numbered = false;
             }
             // `usize::MAX` puts the block at the end.

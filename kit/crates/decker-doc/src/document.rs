@@ -206,6 +206,11 @@ impl Document {
         self.blocks.insert(index, block);
     }
 
+    /// Changes the attributes of each block. For a copy: it cannot be undone.
+    pub(crate) fn each_attrs(&mut self, change: impl FnMut(&mut BlockAttrs)) {
+        self.blocks.iter_mut().map(|block| &mut block.attrs).for_each(change);
+    }
+
     /// Leaves out the blocks that are not to be kept. For a copy: it cannot be undone.
     pub(crate) fn keep_blocks(&mut self, keep: impl FnMut(&Block) -> bool) {
         self.blocks.retain(keep);

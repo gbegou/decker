@@ -2,7 +2,7 @@
 //! or another format written, a file of another format read as a new document.
 
 use crate::messages::{Call, DrawingsAsked, ExportFormat, OutlineEntry, Reply};
-use decker_doc::{BlockKind, Part, Solutions};
+use decker_doc::{BlockKind, Part};
 use decker_session::{Folder, PdfChoices, SourceForm};
 use decker_typeset::{computer_math_font, families_for_formulas, families_for_text, Engine, Files};
 use std::collections::BTreeMap;
@@ -95,8 +95,8 @@ pub(crate) fn export_pdf(
 pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoices) -> Reply {
     let document = open.document();
     let problems = decker_session::check_pdf(document, choices);
-    let (solutions, value_files) = (open.solution_count(), open.value_files());
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)), solutions, value_files }
+    let (editions, value_files) = (open.editions(), open.value_files());
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)), editions, value_files }
 }
 
 /// What is asked of an export.
@@ -109,9 +109,9 @@ pub(crate) struct Exported {
     pub chapter: Option<String>,
     /// Whether the drawings in LaTeX's own words may be typeset.
     pub drawings: DrawingsAsked,
-    /// Whether the solutions are written; `None` for what the document says.
-    pub solutions: Option<Solutions>,
-    /// The file whose named values are written; `None` for the document's own.
+    /// The edition written, by its id; `None` for the one used by itself.
+    pub edition: Option<String>,
+    /// The file whose named values are written; `None` for that of the edition.
     pub values: Option<String>,
 }
 
@@ -120,7 +120,7 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked
     let Exported { format, path, drawings, .. } = asked;
     let (format, drawings, chapter) = (*format, *drawings, asked.chapter.as_deref());
     let companions = open.companions();
-    let file = match open.for_file(asked.solutions, asked.values.as_deref()) {
+    let file = match open.for_file(asked.edition.as_deref(), asked.values.as_deref()) {
         Ok(file) => file,
         Err(why) => return Reply::Failed(why),
     };
@@ -161,7 +161,7 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked
     };
     match done {
         Ok(mut problems) => {
-            problems.extend(decker_session::solutions_left_out(document));
+            problems.extend(decker_session::parts_left_out(document));
             Reply::Exported(problems)
         }
         Err(error) => Reply::Failed(error.to_string()),

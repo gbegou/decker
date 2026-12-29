@@ -95,6 +95,10 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   find: boolean;
   /** Whether the command palette is open. */
   palette: boolean;
+  /** Whether the list of the editions to see the pages in is open. */
+  editions: boolean;
+  /** Gives the keyboard to the field that says which editions the selected blocks are in. */
+  onlyIn: () => void;
   /** Whether the box of the PDF export is open. */
   pdf: boolean;
   /** Whether the page of keyboard shortcuts is open. */
@@ -379,6 +383,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       run: () => ((window.source = true), window.sought++),
       enabled: () => document.shown !== null && document.shown.selection.type !== "Nothing",
     },
+    { id: "viewEdition", run: () => (window.editions = true), active: () => document.edition.chosen !== null },
+    { id: "onlyIn", run: window.onlyIn, enabled: () => (document.shown?.selection.type ?? "Nothing") !== "Nothing", opens: true },
     { id: "showLabels", run: () => document.labels.toggle(), active: () => document.labels.on },
     { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true, opens: true },
     ...diagnosisCommands(),

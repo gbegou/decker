@@ -23,6 +23,7 @@ import type { Diagnostic } from "../wire/Diagnostic";
 import type { EntrySummary } from "../wire/EntrySummary";
 import type { Event } from "../wire/Event";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
+import type { Edition } from "../wire/Edition";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
@@ -444,22 +445,29 @@ export abstract class OpenFile {
     throw new CallFailed(this.refused);
   }
 
+  /** The editions it can be exported in, the one used by itself first; empty when there is nothing to choose. */
+  editions(): Promise<Edition[]> {
+    return Promise.resolve([]);
+  }
+
   /**
    * Writes it in another format: at a folder for a format made of several files (a Typst
    * project), at a file otherwise. Gives what could not be written as it is here (nothing,
    * most often). Throws `CallFailed` with the reason. `ask` is called when the document has drawings in
    * LaTeX code that nobody agreed to typeset yet, and gives the answer; null exports nothing, and gives null.
-   * `chapterOnly`, in the window of a chapter, writes this chapter and not the whole document.
+   * `chapterOnly`, in the window of a chapter, writes this chapter and not the whole document. `edition` is the one
+   * written, null for the first.
    */
   async exportAs(
     format: ExportFormat,
     path: string,
     ask: (files: string[]) => Promise<DrawingsAsked | null>,
     chapterOnly = false,
+    edition: string | null = null,
   ): Promise<Diagnostic[] | null> {
     this.flush();
     const written = (drawings: DrawingsAsked) =>
-      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings, chapter_only: chapterOnly } });
+      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings, chapter_only: chapterOnly, ...(edition === null ? {} : { edition }) } });
     let reply = await written("Ask");
     if (reply.type === "DrawingsNeedConsent") {
       const answer = await ask(reply.value);

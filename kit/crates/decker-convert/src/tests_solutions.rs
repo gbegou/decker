@@ -1,11 +1,11 @@
-//! The solutions in the files made for other programs: none of their words when they are hidden, and numbers of
-//! their own when they are shown.
+//! What an edition leaves out, in the files made for other programs: none of its words, and numbers of its own in the
+//! editions that show it. All is tried on solutions, and on blocks with a tag of the author's own.
 
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read as _};
 use std::path::Path;
 
-use decker_doc::{Document, Solutions};
+use decker_doc::Document;
 
 use crate::docx::tests::PICTURE;
 
@@ -50,10 +50,42 @@ $$ q = 1 $$ {#eq:q}
 See @eq:q and @fig:q.
 ";
 
-/// The paper, its solutions hidden or shown, in a folder with its pictures.
-fn paper(solutions: Solutions) -> (Document, tempfile::TempDir) {
-    let mut document = decker_doc::format::read(PAPER, &BTreeSet::new()).expect("a document");
-    document.meta.solutions = solutions;
+/// Which copy is made of a text, and what is only in one of them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Copy {
+    /// Whether it is the one that shows all.
+    is_key: bool,
+    /// Whether blocks with a tag stand for the solutions.
+    is_tagged: bool,
+}
+
+/// Each of them.
+const COPIES: [Copy; 4] = [
+    Copy { is_key: false, is_tagged: false },
+    Copy { is_key: true, is_tagged: false },
+    Copy { is_key: false, is_tagged: true },
+    Copy { is_key: true, is_tagged: true },
+];
+
+impl Copy {
+    /// The document of a text with solutions.
+    fn of(self, text: &str, acronyms: &BTreeSet<String>) -> Document {
+        let editions = "+++\n[editions.yankee]\nname = \"For students\"\n\n[editions.zulu]\n\
+                        shows = [\"solution\", \"tutoring\"]\n\n[tags.tutoring]\nletter = \"T\"\n+++\n";
+        let mut text = text.replace("+++\n\n", &editions.replacen("+++\n", "\n", 1).replacen("+++\n", "+++\n\n", 1));
+        if self.is_tagged {
+            text = text.replace(".solution name=\"Bernoulli\"", "only=\"tutoring\"");
+            text = text.replace(".solution", "only=\"tutoring\"");
+        }
+        let document = decker_doc::format::read(&text, acronyms).expect("a document");
+        let edition = document.in_edition(self.is_key.then_some("zulu"), document.blocks());
+        edition.expect("an edition").into_owned()
+    }
+}
+
+/// The paper, for the students or the key, in a folder with its pictures.
+fn paper(copy: Copy) -> (Document, tempfile::TempDir) {
+    let document = copy.of(PAPER, &BTreeSet::new());
     let folder = tempfile::tempdir().expect("a folder");
     for name in ["answer.png", "pump.png"] {
         std::fs::write(folder.path().join(name), PICTURE).expect("written");
@@ -99,17 +131,19 @@ fn says(files: &[(String, Vec<u8>)], word: &str) -> bool {
     files.iter().any(|(name, bytes)| name.contains(word) || holds(bytes))
 }
 
-/// Exports the paper with its solutions hidden, then shown, and looks for their words in all that is written.
+/// Exports the paper in each edition, and looks for their words in all that is written.
 fn hides_and_shows(export: impl Fn(&Document, &Path, &Path)) {
-    for solutions in [Solutions::Hide, Solutions::Show] {
-        let (document, from) = paper(solutions);
+    for copy in COPIES {
+        let (document, from) = paper(copy);
         let to = tempfile::tempdir().expect("a folder");
         export(&document, from.path(), to.path());
         let written = everything_in(to.path());
         assert!(says(&written, "Find the flow"), "the questions");
-        assert_eq!(says(&written, SECRETS[0]), solutions == Solutions::Show, "{solutions:?}");
-        if solutions == Solutions::Hide {
+        assert_eq!(says(&written, SECRETS[0]), copy.is_key, "{copy:?}");
+        if !copy.is_key {
             assert!(!says(&written, SECRETS[1]), "the picture of a solution");
+            // Nor that there is another edition.
+            assert!(["tutoring", "zulu", "yankee"].iter().all(|word| !says(&written, word)), "{copy:?}");
         }
     }
 }
@@ -146,7 +180,7 @@ fn a_typst_project_has_no_hidden_solution() {
 
 #[test]
 fn what_a_solution_numbers_leaves_the_other_numbers_as_they_are() {
-    let (document, folder) = paper(Solutions::Show);
+    let (document, folder) = paper(COPIES[1]);
     let latex = crate::latex::write(&document, None).tex;
     assert!(latex.contains("\\newenvironment{solution}"), "{latex}");
     assert!(latex.contains("\\begin{solution}[Bernoulli]\nBernoulli.\n\\end{solution}"), "{latex}");
@@ -194,9 +228,8 @@ const ENTRIES: &str = "@book{ada, title = {Answers}, author = {Ada, A.}, year = 
 ";
 
 /// That document, its notations, and the folder with its bibliography.
-fn citing(solutions: Solutions) -> (Document, decker_science::NotationSet, tempfile::TempDir) {
-    let mut document = decker_doc::format::read(CITING, &BTreeSet::from(["npsh".to_string()])).expect("a document");
-    document.meta.solutions = solutions;
+fn citing(copy: Copy) -> (Document, decker_science::NotationSet, tempfile::TempDir) {
+    let document = copy.of(CITING, &BTreeSet::from(["npsh".to_string()]));
     let set = decker_science::NotationSet::from_toml(
         "[notations.speed]\nsymbol = 'U'\ndescription = 'mean speed'\n\
          [notations.losses]\nsymbol = 'K'\ndescription = 'loss factor'\n\
@@ -209,8 +242,8 @@ fn citing(solutions: Solutions) -> (Document, decker_science::NotationSet, tempf
 
 #[test]
 fn what_only_hidden_solutions_cite_or_use_is_in_no_file() {
-    for solutions in [Solutions::Hide, Solutions::Show] {
-        let (document, set, from) = citing(solutions);
+    for copy in COPIES {
+        let (document, set, from) = citing(copy);
         let (from, to) = (from.path(), tempfile::tempdir().expect("a folder"));
         let place = |name: &str| to.path().join(name);
         crate::docx::export(&document, None, Some(&set), from, &place("word/paper.docx")).expect("exported");
@@ -227,9 +260,9 @@ fn what_only_hidden_solutions_cite_or_use_is_in_no_file() {
             for secret in ["Answers", "loss factor", "losses", "net positive"] {
                 // Word prints no name of a notation, and pandoc no description.
                 let is_there = says(&written, secret);
-                assert!(!is_there || solutions == Solutions::Show, "{format} has {secret}");
+                assert!(!is_there || copy.is_key, "{format} has {secret}");
             }
-            assert_eq!(says(&written, "Answers"), solutions == Solutions::Show, "{format}");
+            assert_eq!(says(&written, "Answers"), copy.is_key, "{format}");
             assert!(["Zones", "Bends", "{Set}", "Spare"].iter().all(|title| says(&written, title)), "{format}");
         }
     }
@@ -237,12 +270,12 @@ fn what_only_hidden_solutions_cite_or_use_is_in_no_file() {
 
 #[test]
 fn a_note_and_an_entry_of_a_solution_move_no_other_number() {
-    let (document, set, from) = citing(Solutions::Show);
+    let (document, set, from) = citing(COPIES[1]);
     let latex = crate::latex::write(&document, Some(&set)).tex;
     assert!(latex.contains("\\nocite{zoe,bob}\n\\begin{solution}"), "{latex}");
     assert!(latex.contains("lstlisting,footnote"), "{latex}");
     let written = crate::pandoc::write(&document, Some(&set));
-    assert_eq!(written.diagnostics.iter().filter(|one| one.code == "pandoc.solution-numbers").count(), 1);
+    assert_eq!(written.diagnostics.iter().filter(|one| one.code == "pandoc.edition-numbers").count(), 1);
     let word = crate::docx::write(&document, Some(&set), from.path()).expect("written").bytes;
     let mut parts = Vec::new();
     unpacked("paper.docx".into(), word, &mut parts);

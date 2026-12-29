@@ -1,8 +1,9 @@
 //! An open document as a PDF: the file that is exported, and what can be asked of it before.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
-use decker_doc::{Document, Solutions};
+use decker_doc::Document;
 use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest, SymbolLinks};
 
 use super::{ForFile, OpenDocument};
@@ -32,15 +33,10 @@ impl OpenDocument {
     /// Pages typeset a chapter at a time give the same file. Only when a link in them leads
     /// nowhere is the document typeset again as one, which takes some seconds when it is long.
     ///
-    /// Nor are the pages those shown when the authors are hidden for this file only, when the solutions are left
-    /// out, or when the values are those of another file.
+    /// Nor are the pages those shown when the authors are hidden for this file only, when the edition leaves
+    /// something out, or when the values are those of another file.
     pub fn pdf(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<Vec<u8>, String>> {
         Some(self.pdf_and_pages(engine, choices)?.map(|(pdf, _)| pdf))
-    }
-
-    /// How many solutions the document has, its other chapters included.
-    pub fn solution_count(&self) -> usize {
-        self.others().with(&self.document).filter(|block| block.kind.is_solution()).count()
     }
 
     /// [`OpenDocument::pdf`], and how many pages it has.
@@ -48,14 +44,16 @@ impl OpenDocument {
         let (compiled, shown) = (self.view.compiled()?, self.view.document()?);
         let changed = choices.applied_to(&self.document.meta);
         let meta = changed.as_ref().unwrap_or(&self.document.meta);
-        // The window shows the solutions: without them the pages are others.
-        let solutions = meta.solutions == Solutions::Hide && !self.document.in_solutions().is_empty();
-        let values = match self.for_file(choices.solutions, choices.values.as_deref()) {
-            Ok(file) => file.values,
+        let file = match self.for_file(choices.edition.as_deref(), choices.values.as_deref()) {
+            Ok(file) => file,
             Err(why) => return Some(Err(why)),
         };
+        // The window shows all: the pages of an edition are others when it leaves something out, or when the numbers of
+        // a block have the letter of another of its tags.
+        let has_choice = self.document.blocks().iter().any(|block| block.attrs.only.len() > 1);
+        let (is_other, values) = (has_choice || file.document.leaves_out(), file.values);
         let same_values = *values == *self.companions.values;
-        let same_pages = !solutions && same_values && meta.hide_authors == self.document.meta.hide_authors;
+        let same_pages = !is_other && same_values && meta.hide_authors == self.document.meta.hide_authors;
         let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
         let symbols = SymbolLinks::of(shown, &self.companions.options_for(&self.document));
@@ -76,9 +74,10 @@ impl OpenDocument {
                 done => return Some(done.and_then(|pdf| pdf.map_err(|error| error.to_string()))),
             }
         }
-        let mut document = shown.clone();
+        let edition = shown.in_edition(choices.edition.as_deref(), self.others().with(shown));
+        let mut document = edition.unwrap_or(Cow::Borrowed(shown)).into_owned();
         let files = self.files();
-        document.meta = changed.unwrap_or(document.meta);
+        document.meta = choices.applied_to(&document.meta).unwrap_or(document.meta);
         let mut options = self.companions.options_in_file(&self.whole_in_file(&document));
         options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
         options.alone = self.alone_in_file(&document);

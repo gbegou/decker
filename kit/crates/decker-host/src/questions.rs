@@ -28,6 +28,9 @@ impl Host {
             Call::LabelMarks { session, first, last } => {
                 (session, Box::new(move |open| Reply::LabelMarks(open.label_marks(first, last))))
             }
+            Call::LeftOut { session, edition, first, last } => {
+                (session, Box::new(move |open| Reply::LeftOut(open.left_out_spots(&edition, first, last))))
+            }
             Call::Whole { session } => (
                 session,
                 Box::new(|open| Reply::Whole {
@@ -94,17 +97,18 @@ impl Host {
                 let reply = |page: Option<_>| Reply::LayoutPage(page.map(Box::new));
                 (session, Box::new(move |open| page(open).map_or_else(Reply::Failed, reply)))
             }
+            Call::Editions { session } => (session, Box::new(|open| Reply::Editions(open.editions()))),
             Call::Versions { session } => {
                 self.recall_places(session);
                 (session, Box::new(|open| versions::listed(open.folder())))
             }
-            Call::Export { session, format, path, drawings, chapter_only, solutions, values } => {
+            Call::Export { session, format, path, drawings, chapter_only, edition, values } => {
                 let drawings = self.drawings_agreed(session, drawings.unwrap_or_default());
                 // The file has the right numbers: so have the pages, or they would not agree.
                 self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
                 let chapter = self.chapter_of(session).filter(|_| chapter_only.unwrap_or_default());
-                let asked = Exported { format, path, chapter, drawings, solutions, values };
+                let asked = Exported { format, path, chapter, drawings, edition, values };
                 let written = move |open: &_| export(open, &engine, &asked);
                 // Typst writes a chapter alone as its window shows it; the others cut it out of the whole.
                 let as_shown = format == ExportFormat::TypstProject && chapter_only.unwrap_or_default();

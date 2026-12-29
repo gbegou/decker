@@ -43,18 +43,13 @@ def title_block(meta: dict[str, Any], fields: Mapping[str, Any]) -> dict[str, An
             raise TypeError(f"The title block has no field {name!r}.")
         if name == "authors":
             meta = with_authors(meta, value)
+        elif name == "editions":
+            meta[name] = [{"id": one["id"], "name": one.get("name", ""), "shows": list(one.get("shows", ())), "values": one.get("values", "")} for one in value]
         elif name == "file":
             meta[name] = file_metadata(meta[name], value)
         else:
             meta[name] = runs(value) if name in ("title", "summary") else value
     return meta
-
-
-def shown_or_not(solutions: str | None) -> str | None:
-    """Checks what a script says of the solutions: ``"show"``, ``"hide"``, or ``None`` for what the document says."""
-    if solutions not in (None, "show", "hide"):
-        raise ValueError('solutions must be "show" or "hide"')
-    return solutions
 
 
 def choices(
@@ -66,7 +61,7 @@ def choices(
     tagged: bool,
     anonymous: bool | None,
     hide_authors: bool | None,
-    solutions: str | None = None,
+    edition: str | None = None,
     values: str | None = None,
     metadata: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
@@ -89,6 +84,6 @@ def choices(
         "chapter": chapter,
         "metadata": file_metadata(kept, given),
         "hide_authors": hide_authors,
-        "solutions": shown_or_not(solutions),
+        "edition": edition,
         "values": values,
     }

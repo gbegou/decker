@@ -29,9 +29,10 @@ use decker_text::{Citation, InlineKind, Text};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
+use crate::editions::ApartParts;
 use crate::figure::Picture;
+use crate::meta::Metadata;
 use crate::section_language::SectionLanguages;
-use crate::solutions::InSolution;
 
 /// What a number counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,27 +131,26 @@ struct Counters {
     theorems: HashMap<String, usize>,
 }
 
-/// The counters of the text, and those of the solutions.
+/// The counters of the text, and those of what is counted apart.
 #[derive(Default)]
 struct Counting {
     /// Those of the text.
     main: Counters,
-    /// Those of the solutions.
-    solutions: Counters,
+    /// Those of what is counted apart, by the letter before its numbers.
+    apart: HashMap<String, Counters>,
 }
 
 impl Counting {
-    /// The number of the next block, which may be in a solution; `None` for one that has none.
-    fn number(&mut self, block: &Block, in_solution: bool, layout: &ResolvedLayout) -> Option<Number> {
-        if !in_solution {
-            return self.main.number(block, layout);
-        }
-        // A heading there starts no section of the paper: it has no number.
+    /// The number of the next block, with the letter of what is counted apart; `None` for one that has none.
+    fn number(&mut self, block: &Block, letter: Option<&str>, layout: &ResolvedLayout) -> Option<Number> {
+        let Some(letter) = letter else { return self.main.number(block, layout) };
+        let counters = self.apart.entry(letter.to_string()).or_default();
+        // A heading there starts no section of what every edition has: it has no number.
         if let BlockKind::Heading(heading) = &block.kind {
-            return Some(heading_number(&mut self.solutions, layout, heading.level, false, false));
+            return Some(heading_number(counters, layout, heading.level, false, false));
         }
-        let number = self.solutions.number(block, layout)?;
-        let text = format!("S{}", number.count);
+        let number = counters.number(block, layout)?;
+        let text = format!("{letter}{}", number.count);
         Some(Number { apart: true, ..Number::new(number.kind, text, number.count, number.word) })
     }
 }
@@ -166,22 +166,23 @@ impl Counting {
 /// assert_eq!(numbers(&document, &layout).blocks[&block].text, "1");
 /// ```
 pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
-    numbers_of(document.blocks().iter(), layout)
+    numbers_of(document.blocks().iter(), &document.meta, layout)
 }
 
-/// As [`numbers`], for blocks that are not in one document: a chapter open alone and the others.
-pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &ResolvedLayout) -> Numbers {
+/// As [`numbers`], for blocks that are not in one document: a chapter open alone and the others. `meta` is the title
+/// block of the whole.
+pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, meta: &Metadata, layout: &ResolvedLayout) -> Numbers {
     let mut numbers = Numbers::default();
     // What a tracked change removes is counted apart, among the blocks there were before the changes.
     let (mut now, mut before) = (Counting::default(), Counting::default());
-    let mut solutions = InSolution::default();
+    let mut parts = ApartParts::of(meta);
     // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
     let mut struck: HashSet<String> = HashSet::new();
     // The words of the block: those of its language, "Table" in an English chapter of a French thesis.
     let mut sections = SectionLanguages::default();
     let mut others: HashMap<String, ResolvedLayout> = HashMap::new();
     let whole = layout;
-    let mut cited_in_solutions = Vec::new();
+    let mut cited_apart = Vec::new();
     for block in blocks {
         let layout = match sections.next(block) {
             Some(language) if whole.has_other_words(language) => {
@@ -189,9 +190,9 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
             }
             _ => whole,
         };
-        let in_solution = solutions.next(block);
-        let was = if block.is_added() { None } else { before.number(block, in_solution, layout) };
-        let found = if block.is_struck() { was } else { now.number(block, in_solution, layout) };
+        let letter = parts.next(block);
+        let was = if block.is_added() { None } else { before.number(block, letter, layout) };
+        let found = if block.is_struck() { was } else { now.number(block, letter, layout) };
         if let (BlockKind::Figure(figure), Some(number)) = (&block.kind, &found) {
             panels(block, &figure.pictures, number, &mut numbers, &mut struck);
         }
@@ -204,11 +205,11 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
         }
         for part in block.kind.parts() {
             if let Some(text) = block.kind.text(&part) {
-                cite(text, if in_solution { &mut cited_in_solutions } else { &mut numbers.cited });
+                cite(text, if letter.is_some() { &mut cited_apart } else { &mut numbers.cited });
             }
         }
     }
-    for key in cited_in_solutions {
+    for key in cited_apart {
         if !numbers.cited.contains(&key) {
             numbers.cited.push(key);
         }
@@ -407,13 +408,13 @@ pub fn citations(text: &Text) -> Vec<&Citation> {
 
 /// The citations of a document, in the order they are numbered by: those of the text, then those of the solutions.
 pub fn citations_of(document: &Document) -> Vec<&Citation> {
-    let mut reading = InSolution::default();
-    let (mut found, mut in_solutions) = (Vec::new(), Vec::new());
+    let mut parts = ApartParts::of(&document.meta);
+    let (mut found, mut apart) = (Vec::new(), Vec::new());
     for block in document.blocks() {
-        let to = if reading.next(block) { &mut in_solutions } else { &mut found };
+        let to = if parts.next(block).is_some() { &mut apart } else { &mut found };
         to.extend(block.kind.parts().iter().filter_map(|part| block.kind.text(part)).flat_map(citations));
     }
-    found.append(&mut in_solutions);
+    found.append(&mut apart);
     found
 }
 
@@ -424,17 +425,17 @@ pub fn citations_of(document: &Document) -> Vec<&Citation> {
 /// ```
 /// let text = "As [@a].\n\n::: {.solution}\nSee [@c].\n:::\n\nAnd [@b].\n";
 /// let document = decker_doc::format::read(text, &Default::default())?;
-/// assert_eq!(decker_doc::cited_before_solutions(&document), ["a", "b"]);
+/// assert_eq!(decker_doc::cited_before_apart(&document), ["a", "b"]);
 /// # Ok::<(), decker_doc::format::FormatError>(())
 /// ```
-pub fn cited_before_solutions(document: &Document) -> Vec<String> {
-    let mut reading = InSolution::default();
-    let (mut cited, mut in_solutions) = (Vec::new(), Vec::new());
+pub fn cited_before_apart(document: &Document) -> Vec<String> {
+    let mut parts = ApartParts::of(&document.meta);
+    let (mut cited, mut apart) = (Vec::new(), Vec::new());
     for block in document.blocks() {
-        let to = if reading.next(block) { &mut in_solutions } else { &mut cited };
+        let to = if parts.next(block).is_some() { &mut apart } else { &mut cited };
         block.kind.parts().iter().filter_map(|part| block.kind.text(part)).for_each(|text| cite(text, to));
     }
-    if in_solutions.is_empty() {
+    if apart.is_empty() {
         cited.clear();
     }
     cited

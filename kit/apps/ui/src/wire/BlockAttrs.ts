@@ -44,6 +44,10 @@ revision: Revision | null,
  */
 language: string | null, 
 /**
+ * The tags of the editions it is in, `only="teacher"`; empty for all of them (see [`crate::Edition`]).
+ */
+only?: Array<string>, 
+/**
  * The attributes decker does not know, as they are written: `.boxed level="3"`. They change nothing on the pages.
  * They are kept, for the program or the newer decker that wrote them.
  */

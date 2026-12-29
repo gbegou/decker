@@ -8,6 +8,13 @@ bibliography = ["references.bib"]
 name = "Ana Le Gall"
 affiliations = []
 
+[editions.paper]
+name = "Paper"
+
+[editions.key]
+name = "Key"
+shows = ["solution", "marking"]
+
 [layout.headings]
 numbering = "Problem 1"
 
@@ -53,6 +60,20 @@ A gate of width $b = 2 thin "m"$ holds water.^[Fresh water.]
 2. Find the moment.
     1. At the hinge.
     2. At the foot.
+
+::: {only="marking"}
+Take a point off for a moment about the foot, which is
+
+$$ M = F h / 3, $$ {#eq:marking}
+
+as in @eq:marking.^[Two points when no unit is given.]
+
+3. A question for the next class only.
+
+    $$ T = 2 $$
+:::
+
+The text goes on after it.
 
 \newpage
 

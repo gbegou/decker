@@ -174,27 +174,43 @@ test("a document with tracked changes says that the PDF shows them marked", asyn
   await page.close();
 });
 
-test("the solutions are left out, unless one asks, for that file only", async () => {
-  // More than a page of solution: the file with it is longer.
-  const { page } = await rig.open(`Question.\n\n::: {.solution}\n${"So.\n\n".repeat(70)}:::\n`);
+const EDITIONS = `+++
+[editions.client]
+name = "For the client"
+
+[editions.internal]
+name = "Internal"
+shows = ["internal"]
++++
+
+Question.
+
+::: {only="internal"}
+${"So.\n\n".repeat(70)}:::
+`;
+
+test("a PDF is of the first edition, unless one asks for another, for that file only", async () => {
+  // More than a page of the block: the file with it is longer.
+  const { page } = await rig.open(EDITIONS);
   const pagesOf = (pdf) => pdf.match(/\/Type\s*\/Page\b/g)?.length;
   let box = await boxOf(page);
-  await box.getByText("leaves out 1 solution").waitFor();
+  const choice = () => box.getByLabel("Edition");
+  assert.deepEqual(await choice().locator("option").allInnerTexts(), ["For the client", "Internal", "Everything"]);
   assert.equal(pagesOf(await exported(page, box)), 1);
   box = await boxOf(page);
-  await box.getByLabel("Solutions").check();
-  await box.getByText("prints 1 solution").waitFor();
+  await choice().selectOption("Internal");
+  await box.getByText("Shows the blocks tagged internal").waitFor();
   assert.ok(pagesOf(await exported(page, box)) > 1);
-  // The next file may be for students.
+  // The next file may be for the client.
   box = await boxOf(page);
-  assert.equal(await box.getByLabel("Solutions").isChecked(), false);
+  assert.equal(await choice().inputValue(), "client");
   await page.keyboard.press("Escape");
   await page.close();
 });
 
-test("a document without solutions is not asked about them", async () => {
+test("a document with nothing to leave out is not asked about editions", async () => {
   const { page } = await rig.open(TEXT);
   const box = await boxOf(page);
-  assert.equal(await box.getByLabel("Solutions").count(), 0);
+  assert.equal(await box.getByLabel("Edition").count(), 0);
   await page.close();
 });

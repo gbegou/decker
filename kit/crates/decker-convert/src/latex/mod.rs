@@ -43,7 +43,7 @@ mod references;
 mod styles;
 mod title;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::Path;
 
@@ -108,9 +108,13 @@ struct Writer<'a> {
     packages: BTreeSet<&'static str>,
     /// The kinds of theorems the body uses: each is declared in the preamble.
     theorems: BTreeSet<String>,
-    /// Whether the blocks being written are in a solution.
-    in_solution: bool,
-    /// The entries to cite unseen before the first solution that cites (`decker_doc::cited_before_solutions`).
+    /// The letters of the blocks counted apart (see `decker_doc::ApartParts`).
+    letters: BTreeMap<BlockId, String>,
+    /// Whether the blocks being written are in a part counted apart.
+    in_apart: bool,
+    /// Whether the environment `apart` is used.
+    has_apart: bool,
+    /// The entries to cite unseen before the first part counted apart that cites (`decker_doc::cited_before_apart`).
     cited_first: Vec<String>,
     /// Whether the blocks being written come before the first numbered section, on pages numbered i, ii, iii.
     front: bool,
@@ -150,6 +154,9 @@ impl<'a> Writer<'a> {
         // The class of a journal numbers the pages its own way.
         let front = layout.latex_class.name.is_empty() && document.main_matter().is_some();
         let names = references::Names::of(document, &layout);
+        let mut parts = decker_doc::ApartParts::of(&document.meta);
+        let letter = |block: &decker_doc::Block| Some((block.id, parts.next(block)?.to_string()));
+        let letters = document.blocks().iter().filter_map(letter).collect();
         Writer {
             document,
             layout,
@@ -161,8 +168,10 @@ impl<'a> Writer<'a> {
             packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
             listings: false,
             theorems: BTreeSet::new(),
-            in_solution: false,
-            cited_first: decker_doc::cited_before_solutions(document),
+            letters,
+            in_apart: false,
+            has_apart: false,
+            cited_first: decker_doc::cited_before_apart(document),
             front,
             appendix: false,
             opener: String::new(),

@@ -81,6 +81,10 @@ pub struct BlockAttrs {
     /// do not check". `None` is the language of the document. A language on a run of
     /// words wins over this one.
     pub language: Option<String>,
+    /// The tags of the editions it is in, `only="teacher"`; empty for all of them (see [`crate::Edition`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub only: Vec<String>,
     /// The attributes decker does not know, as they are written: `.boxed level="3"`. They change nothing on the pages.
     /// They are kept, for the program or the newer decker that wrote them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -241,7 +245,7 @@ pub struct Theorem {
 
 impl Theorem {
     /// The kind of a solution, which the files leave out unless the document shows them (see
-    /// [`crate::Solutions`]).
+    /// [`crate::Edition`]).
     pub const SOLUTION: &'static str = "solution";
 
     /// The kinds people know, which the file names with a class: `::: {.lemma}`.

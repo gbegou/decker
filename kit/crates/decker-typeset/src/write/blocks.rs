@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{
-    from_inside, Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading, InSolution,
+    from_inside, ApartParts, Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading,
     Listing, Part, Theorem,
 };
 use decker_text::language::has_decimal_comma;
@@ -30,11 +30,10 @@ pub(crate) const BLOCK_LABEL: &str = "decker-b-";
 /// not be typeset (`failed`): its label is not on the page either.
 pub(crate) fn referable_labels(document: &Document, failed: &BTreeMap<BlockId, String>) -> BTreeSet<String> {
     let mut labels = BTreeSet::new();
-    let mut solutions = InSolution::default();
-    // A heading in a solution has no number.
-    let has_none = |block: &Block, in_solution: bool| in_solution && matches!(block.kind, BlockKind::Heading(_));
+    let mut parts = ApartParts::of(&document.meta);
     for block in document.blocks() {
-        let without_number = has_none(block, solutions.next(block));
+        // A heading that is counted apart has no number.
+        let without_number = parts.next(block).is_some() && matches!(block.kind, BlockKind::Heading(_));
         if failed.contains_key(&block.id) || without_number {
             continue;
         }
@@ -69,8 +68,46 @@ fn has_number(kind: &BlockKind) -> bool {
 }
 
 impl Writer<'_> {
-    /// Writes a block and the blocks that belong to it (`inside`).
+    /// Writes a block and the blocks that belong to it (`inside`). What a part counted apart numbers has its own
+    /// numbers, S1, S2…, which are written: Typst is told to forget it after.
     pub(super) fn write_block(&mut self, block: &Block, inside: &[Block], out: &mut Content) {
+        self.cite_before_apart(block, inside, out);
+        let notes = self.enter_apart(block);
+        self.write_one(block, inside, out);
+        if let Some(back) = self.leave_apart(notes, block, inside) {
+            out.pieces.push(Piece::Markup(back));
+        }
+    }
+
+    /// Before the first part counted apart that cites, cites the entries of the text unseen, for the numbers they have.
+    pub(super) fn cite_before_apart(&mut self, block: &Block, inside: &[Block], out: &mut Content) {
+        let is_first = !self.cited_first.is_empty() && self.alone.is_none() && self.letters.contains_key(&block.id);
+        if is_first && (cites(block) || inside.iter().any(cites)) {
+            let first = std::mem::take(&mut self.cited_first);
+            self.cite_unseen(&first, out);
+        }
+    }
+
+    /// Notes that a block is written which starts a part counted apart, and gives how many notes there are before; `None`
+    /// for any other block.
+    pub(super) fn enter_apart(&mut self, block: &Block) -> Option<usize> {
+        let letter = self.letters.get(&block.id).filter(|_| self.letter.is_none())?.clone();
+        let notes = self.notes_apart.get(&letter).copied().unwrap_or_default();
+        self.letter = Some(letter);
+        Some(notes)
+    }
+
+    /// Notes the end of a part counted apart, given what [`Writer::enter_apart`] gave at its start. The answer is the
+    /// Typst that takes what it numbers off the counters.
+    pub(super) fn leave_apart(&mut self, notes: Option<usize>, block: &Block, inside: &[Block]) -> Option<String> {
+        let (notes, letter) = (notes?, self.letter.take()?);
+        let written = self.notes_apart.get(&letter).copied().unwrap_or_default() - notes;
+        let whole = std::iter::once(block).chain(inside);
+        Some(super::alone::Counted::taken_back(whole, written, &self.layout)).filter(|back| !back.is_empty())
+    }
+
+    /// Writes a block, counted apart or not.
+    fn write_one(&mut self, block: &Block, inside: &[Block], out: &mut Content) {
         let tag = self.tag(block.id);
         if let Some(message) = self.options.failed.get(&block.id) {
             let mut broken = Content::new();
@@ -82,7 +119,7 @@ impl Writer<'_> {
         // A heading that starts the appendices changes how all that follows is numbered:
         // the rule is written before it, outside anything that wraps the block. Only the
         // first starts them: another one marked so is the next appendix, not A again.
-        let counts = !self.in_solution && !self.is_uncounted(block);
+        let counts = self.letter.is_none() && !self.is_uncounted(block);
         if counts && !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             self.appendices = true;
             rules.rule(super::setup::numbered_as_appendices("decker.appendices", &self.layout));
@@ -161,7 +198,7 @@ impl Writer<'_> {
             }
             BlockKind::Heading(heading) => {
                 let title = body(self, &heading.text);
-                let counts = heading.numbered && !self.in_solution && !self.is_uncounted(block);
+                let counts = heading.numbered && self.letter.is_none() && !self.is_uncounted(block);
                 out.value(self.with_held_heading(heading_call(heading, counts), block).arg(title));
             }
             // The items of a list are written together (`lists.rs`); one alone is a list.
@@ -183,7 +220,6 @@ impl Writer<'_> {
                 let call = self.code(block, code);
                 out.value(self.with_held_number(call, block));
             }
-            BlockKind::Theorem(theorem) if block.kind.is_solution() => self.solution(block, theorem, inside, &mut out),
             BlockKind::Theorem(theorem) => {
                 let text = body(self, &theorem.text);
                 let whole = self.with_inside(text, inside);
@@ -286,27 +322,6 @@ impl Writer<'_> {
         let mut out = Content::new();
         out.value(self.with_held_number(self.theorem_call(theorem), block).arg(whole));
         out
-    }
-
-    /// Writes a solution. What it numbers has its own numbers, S1, S2…: Typst is told to forget it.
-    /// Before the first solution that cites, the entries of the text are cited unseen, for the numbers they have.
-    fn solution(&mut self, block: &Block, theorem: &Theorem, inside: &[Block], out: &mut Content) {
-        if self.alone.is_none() && (cites(block) || inside.iter().any(cites)) {
-            let first = std::mem::take(&mut self.cited_first);
-            self.cite_unseen(&first, out);
-        }
-        let was_in = std::mem::replace(&mut self.in_solution, true);
-        let notes = self.notes_apart;
-        let number = self.text_number(block.id, Part::Body);
-        let text = self.text_or_anchor(&theorem.text, number);
-        let mut whole = self.with_inside(text, inside);
-        self.in_solution = was_in;
-        whole.pieces.push(Piece::Markup(super::alone::Counted::taken_back(
-            inside,
-            self.notes_apart - notes,
-            &self.layout,
-        )));
-        out.value(self.theorem_call(theorem).arg(whole));
     }
 
     /// The call that prints a theorem, without its body yet.

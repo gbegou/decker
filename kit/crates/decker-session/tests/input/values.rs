@@ -10,7 +10,7 @@ const VALUES: &str =
     "# The pipe\n[values.D1]\nvalue = 0.25\nunit = \"m\"\ndigits = 3\n\n[values.A]\nvalue = 0.0491\nunit = \"m^2\"\n";
 
 /// A document with files beside it.
-fn with_files(text: &str, files: &[(&str, &str)]) -> (tempfile::TempDir, OpenDocument) {
+pub(super) fn with_files(text: &str, files: &[(&str, &str)]) -> (tempfile::TempDir, OpenDocument) {
     let place = tempfile::tempdir().expect("a folder");
     let folder = place.path().join("paper");
     std::fs::create_dir_all(&folder).expect("a folder");
@@ -125,8 +125,8 @@ fn a_file_has_no_symbol_that_only_a_hidden_solution_uses() {
     let text = "$speed$\n\n::: {.solution}\n$answer$\n:::\n";
     let set = "[notations.speed]\nsymbol = 'U'\n[notations.answer]\nsymbol = 'K'\n";
     let (_place, open) = with_files(text, &[("notations.toml", set)]);
-    for (solutions, is_there) in [(None, false), (Some(decker_doc::Solutions::Show), true)] {
-        let options = open.export_options(&open.for_file(solutions, None).expect("written"));
+    for (edition, is_there) in [(None, false), (Some("all"), true)] {
+        let options = open.export_options(&open.for_file(edition, None).expect("written"));
         assert!(options.symbols.contains("speed"));
         assert_eq!(options.symbols.contains("answer"), is_there);
         assert_eq!(options.notations.expect("a module").contains("answer"), is_there);

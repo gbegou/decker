@@ -1,7 +1,6 @@
 //! Solutions, which hold several blocks: what is typed, pasted and inserted there stays there, or a paper would
 //! print it.
 
-use decker_doc::Solutions;
 use decker_session::PdfChoices;
 
 use super::*;
@@ -46,16 +45,79 @@ fn a_pdf_has_the_solutions_only_when_asked() {
     let solution = "So.\n\n".repeat(60);
     let (_place, mut open) = open(&format!("Question.\n\n::: {{.solution}}\n{solution}:::\n"));
     let engine = Engine::new();
-    let pages = |open: &OpenDocument, solutions| {
-        let choices = PdfChoices { solutions, ..PdfChoices::default() };
+    let pages = |open: &OpenDocument, edition: Option<&str>| {
+        let choices = PdfChoices { edition: edition.map(String::from), ..PdfChoices::default() };
         open.pdf_and_pages(&engine, &choices).expect("there are pages").expect("a PDF").1
     };
     // The window has them; the file does not, unless it is asked.
     assert_eq!(open.view().page_count(), 2);
-    assert_eq!((pages(&open, None), pages(&open, Some(Solutions::Show))), (1, 2));
+    assert_eq!((pages(&open, None), pages(&open, Some("all"))), (1, 2));
     let mut meta = open.document().meta.clone();
-    meta.solutions = Solutions::Show;
+    let edition = |id: &str| decker_doc::Edition { id: id.into(), ..Default::default() };
+    meta.editions = vec![decker_doc::Edition { shows: vec!["solution".into()], ..edition("key") }, edition("paper")];
     open.run(decker_doc::edit::Command::SetMetadata(Box::new(meta)), None).expect("changed");
     open.refresh(&engine);
-    assert_eq!((pages(&open, None), pages(&open, Some(Solutions::Hide))), (2, 1));
+    assert_eq!((pages(&open, None), pages(&open, Some("paper"))), (2, 1));
+}
+
+/// The tags of each block.
+fn tags(open: &OpenDocument) -> Vec<String> {
+    open.document().blocks().iter().map(|block| block.attrs.only.join(" ")).collect()
+}
+
+#[test]
+fn what_is_added_after_a_block_with_a_tag_has_it_too() {
+    let (_place, mut open) = open("All.\n\n::: {only=\"internal\"}\nThe cost.\n:::\n\nEnd.\n");
+    caret_at(&mut open, 1, "The cost.".len());
+    press(&mut open, Key::Enter);
+    type_in(&mut open, "More of it.");
+    let text = "$$ x $$\n".to_string();
+    assert!(open.input(Input::Paste { text, source: true }).expect("pasted"));
+    let tags = tags(&open);
+    assert_eq!((tags[0].as_str(), tags[1].as_str(), tags.last().map(String::as_str)), ("", "internal", Some("")));
+    assert!(tags[1..tags.len() - 1].iter().all(|tag| tag == "internal"), "{tags:?}");
+    // The caret after a block without one adds what is for everybody.
+    caret_at(&mut open, 0, "All.".len());
+    press(&mut open, Key::Enter);
+    assert_eq!(self::tags(&open)[1], "");
+}
+
+#[test]
+fn an_edition_prints_its_own_values() {
+    let text = "+++\n[editions.a]\n\n[editions.b]\nvalues = \"values-B.toml\"\n+++\n\n$val.D$\n";
+    let (_place, open) = super::values::with_files(
+        text,
+        &[("values.toml", "[values.D]\nvalue = 1\n"), ("values-B.toml", "[values.D]\nvalue = 2\n")],
+    );
+    let value = |edition, file| {
+        let made = open.for_file(edition, file).expect("a file");
+        made.values.get("D").map(|value| format!("{value:?}")).unwrap_or_default()
+    };
+    assert_ne!(value(Some("a"), None), value(Some("b"), None));
+    // A file given for one export comes before that of the edition.
+    assert_eq!(value(Some("a"), None), value(Some("b"), Some("values.toml")));
+    assert!(open.for_file(Some("c"), None).expect_err("no such edition").contains("It has: a, b, all."));
+}
+
+#[test]
+fn what_an_edition_leaves_out_is_dimmed_on_the_pages_asked_for() {
+    let (_place, mut open) = open("All.\n\n::: {only=\"internal\"}\n$$ x = 1 $$\n:::\n\n::: {.solution}\nSo.\n:::\n");
+    open.refresh(&Engine::new());
+    let dimmed = |edition, page| open.left_out_spots(edition, page, page).len();
+    assert_eq!((dimmed("", 0), dimmed("", 1), dimmed("all", 0), dimmed("other", 0)), (2, 0, 0, 0));
+}
+
+#[test]
+fn what_is_pasted_keeps_its_tags_and_gives_them_to_nothing_else() {
+    let (_place, mut open) = open("All.\n\nEnd.\n");
+    caret_at(&mut open, 0, "All.".len());
+    let text =
+        "::: {only=\"internal\"}\nThe cost.\n:::\n\nFor all.\n\n::: {only=\"internal\"}\n$$ x $$\n:::\n".to_string();
+    assert!(open.input(Input::Paste { text, source: true }).expect("pasted"));
+    assert_eq!(tags(&open), ["", "internal", "", "internal", ""]);
+    // One paragraph with tags is not put in the words of another.
+    caret_at(&mut open, 0, "All.".len());
+    let text = "::: {only=\"internal\"}\nThe cost.\n:::\n".to_string();
+    assert!(open.input(Input::Paste { text, source: true }).expect("pasted"));
+    assert_eq!((tags(&open)[..2].join(","), bodies(&open)[0].as_str()), (",internal".to_string(), "All."));
 }

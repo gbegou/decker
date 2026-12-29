@@ -195,9 +195,11 @@ mod tests {
         };
         let read = |name: &str| std::fs::read_to_string(folder.path().join(name)).unwrap_or_default();
         Repository::init(folder.path()).expect("a repository");
-        write("document.md", "One.\n\n![Tank.](<pictures/the tank.svg>)\n\n![Pump.](pump.drawing)\n");
+        write("document.md", "+++\n[editions.b]\nvalues = \"values-B.toml\"\n+++\n\nOne.\n\n![Tank.](<pictures/the tank.svg>)\n\n![Pump.](pump.drawing)\n");
         write("pictures/the tank.svg", "<svg/>");
         write("pump.drawing/presentation.toml", "");
+        write("values-B.toml", "");
+        write("values-old.toml", "");
         write("notes.md", "Ben is slow.\n");
         write("code/run.py", "print(1)\n");
         let versions = Versions::start(folder.path()).expect("opened");
@@ -205,7 +207,7 @@ mod tests {
         let tree = versions.commit(&first.id).expect("there").tree().expect("a tree");
         assert_eq!(
             names_in(&tree).expect("read"),
-            ["document.md", "pictures/the tank.svg", "pump.drawing/presentation.toml"]
+            ["document.md", "pictures/the tank.svg", "pump.drawing/presentation.toml", "values-B.toml"]
         );
         assert!(!versions.changed().expect("compared"), "the notes are no change of the document");
 
@@ -217,13 +219,13 @@ mod tests {
         std::fs::remove_file(folder.path().join("pictures/the tank.svg")).expect("deleted");
         let second = versions.save("Second", &ana()).expect("saved").expect("a version");
         let tree = versions.commit(&second.id).expect("there").tree().expect("a tree");
-        assert_eq!(names_in(&tree).expect("read"), ["document.md", "pump.drawing/presentation.toml"]);
+        assert_eq!(names_in(&tree).expect("read"), ["document.md", "pump.drawing/presentation.toml", "values-B.toml"]);
         let staged = Repository::open(folder.path()).expect("opened").index().expect("the list");
         assert!(staged.get_path(Path::new("code/run.py"), 0).is_some());
 
         write("code/run.py", "print(2)\n");
         versions.restore(&first.id).expect("restored");
-        assert!(read("document.md").starts_with("One."));
+        assert!(read("document.md").contains("One."));
         assert_eq!((read("pictures/the tank.svg"), read("code/run.py")), ("<svg/>".into(), "print(2)\n".into()));
         let staged = Repository::open(folder.path()).expect("opened").index().expect("the list");
         assert!(staged.get_path(Path::new("code/run.py"), 0).is_some());

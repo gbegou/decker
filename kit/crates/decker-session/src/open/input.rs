@@ -183,6 +183,8 @@ pub enum Input {
     /// Chose what kind of text the selected blocks are: a button or a list of
     /// paragraph styles.
     Shape(Shape),
+    /// Chose the editions the selected blocks are in, by their tags; none for all.
+    SetOnly(Vec<String>),
     /// Asked to undo.
     Undo,
     /// Asked to redo.
@@ -245,6 +247,7 @@ impl OpenDocument {
             Input::SelectAll => self.select_all(),
             Input::Style(change) => self.restyle(&change)?,
             Input::Shape(shape) => self.reshape(&shape)?,
+            Input::SetOnly(only) => self.set_only_here(only)?,
             Input::Select(selection) => {
                 self.selection = selection;
                 false
@@ -290,7 +293,7 @@ impl OpenDocument {
     }
 
     /// Two positions in the order of the document.
-    fn ordered(&self, a: &Position, b: &Position) -> (Position, Position) {
+    pub(super) fn ordered(&self, a: &Position, b: &Position) -> (Position, Position) {
         let rank = |position: &Position| {
             let block = self.document.index_of(position.block).unwrap_or(usize::MAX);
             // Inside a block, its texts in reading order.
@@ -343,7 +346,7 @@ impl OpenDocument {
 
     /// Runs a command with the caret where the selection is, and puts the caret where
     /// the command says.
-    fn command(&mut self, command: Command) -> Result<bool, EditError> {
+    pub(super) fn command(&mut self, command: Command) -> Result<bool, EditError> {
         let before = self.selection.focus().cloned();
         let done = self.run(command, before)?;
         if let Some(caret) = done.caret {

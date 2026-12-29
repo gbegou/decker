@@ -1,0 +1,65 @@
+// The editions of a document: what their choice is called, and the view of one, where the pages dim what it
+// leaves out (View, Edition). The session says where that is, for the pages on screen, as for the labels
+// (labelMarks.svelte.ts). Nothing of it is printed.
+
+import type { Backend } from "../backend/backend";
+import type { Edition } from "../wire/Edition";
+import type { SessionId } from "../wire/SessionId";
+import type { Spot } from "../wire/Spot";
+import { say } from "../words/words";
+
+/** The id of the edition that leaves nothing out, which every document has. */
+export const EVERYTHING = "all";
+
+/** What an edition is called. The one without an id is what a document without editions prints. */
+export function editionName(edition: Edition): string {
+  if (edition.name) return edition.name;
+  if (edition.id === EVERYTHING) return say("edition.everything");
+  return edition.id || say("edition.untagged");
+}
+
+/** What an edition prints, in a sentence. */
+export function editionHint(edition: Edition): string {
+  if (edition.id === EVERYTHING) return say("edition.everythingHint");
+  if (edition.shows.length === 0) return say("edition.untaggedHint");
+  return say("edition.showsOnly", { tags: edition.shows.join(", ") });
+}
+
+/** Words of a field as tags, each once. A tag has no space; a comma between two is taken for one. */
+export const tagsOf = (typed: string): string[] => [...new Set(typed.split(/[\s,;]+/).filter((tag) => tag !== ""))];
+
+/** An id for an edition with this name, which none of `taken` is: it is in the file, and on the command line. */
+export function editionId(name: string, taken: readonly string[]): string {
+  const plain = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const base = plain.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "edition";
+  const isFree = (id: string): boolean => id !== EVERYTHING && !taken.includes(id);
+  if (isFree(base)) return base;
+  for (let rank = 2; ; rank += 1) if (isFree(`${base}-${rank}`)) return `${base}-${rank}`;
+}
+
+/** The edition the pages are seen in. */
+export class EditionView {
+  /** Its id; `null` while nothing is dimmed. */
+  chosen = $state<string | null>(null);
+  /** Where what it leaves out is, on the pages shown, as the session last said. */
+  spots = $state.raw<Spot[]>([]);
+  /** The number of the last question: an older answer is dropped. */
+  private asked = 0;
+
+  constructor(private readonly backend: Backend, private readonly session: SessionId) {}
+
+  /** Dims what an edition leaves out; `null` for nothing. */
+  choose(id: string | null): void {
+    this.chosen = id === EVERYTHING ? null : id;
+    this.asked += 1;
+    this.spots = [];
+  }
+
+  /** Asks where that is on the pages `first` to `last`, and keeps the answer. */
+  async refresh(first: number, last: number): Promise<void> {
+    if (this.chosen === null) return;
+    const asking = ++this.asked;
+    const reply = await this.backend.call({ type: "LeftOut", value: { session: this.session, edition: this.chosen, first, last } });
+    if (asking === this.asked && reply.type === "LeftOut") this.spots = reply.value;
+  }
+}

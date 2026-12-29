@@ -76,4 +76,4 @@ back: number,
 /**
  * The offer that was chosen.
  */
-offer: Offer, } } | { "type": "SetAtom", "value": InlineKind } | { "type": "PutBlock", "value": BlockKind } | { "type": "Shape", "value": Shape } | { "type": "Undo" } | { "type": "Redo" };
+offer: Offer, } } | { "type": "SetAtom", "value": InlineKind } | { "type": "PutBlock", "value": BlockKind } | { "type": "Shape", "value": Shape } | { "type": "SetOnly", "value": Array<string> } | { "type": "Undo" } | { "type": "Redo" };

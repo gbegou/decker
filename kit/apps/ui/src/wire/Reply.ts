@@ -9,6 +9,7 @@ import type { Clipboard } from "./Clipboard";
 import type { Compared } from "./Compared";
 import type { DiagnosisReply } from "./DiagnosisReply";
 import type { Diagnostic } from "./Diagnostic";
+import type { Edition } from "./Edition";
 import type { EntrySummary } from "./EntrySummary";
 import type { Followed } from "./Followed";
 import type { FoundAgain } from "./FoundAgain";
@@ -96,7 +97,7 @@ folder: string,
 /**
  * The chapter, when a chapter was opened alone: `folder` is then that of its document.
  */
-chapter: OpenedChapter | null, } } | { "type": "Now", "value": Now } | { "type": "LeftAt", "value": FoundAgain | null } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "PictureSays", "value": PictureInfo | null } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "Whole", "value": { 
+chapter: OpenedChapter | null, } } | { "type": "Now", "value": Now } | { "type": "LeftAt", "value": FoundAgain | null } | { "type": "Outline", "value": Array<OutlineEntry> } | { "type": "PictureSays", "value": PictureInfo | null } | { "type": "Block", "value": Block | null } | { "type": "LabelHints", "value": LabelHints } | { "type": "LabelMarks", "value": Array<LabelMark> } | { "type": "LeftOut", "value": Array<Spot> } | { "type": "Whole", "value": { 
 /**
  * The title block.
  */
@@ -134,13 +135,13 @@ problems: Array<Diagnostic>,
  */
 written: WrittenMetadata, 
 /**
- * How many solutions the document has, which the file leaves out or shows.
+ * The editions the file can be, the one used by itself first; empty when there is nothing to choose.
  */
-solutions: number, 
+editions: Array<Edition>, 
 /**
  * The files of values in the folder of the document, its own first: one is chosen when there are several.
  */
-value_files: Array<string>, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
+value_files: Array<string>, } } | { "type": "Editions", "value": Array<Edition> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).
