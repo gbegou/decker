@@ -19,7 +19,7 @@ pub struct Arguments {
     root: Vec<PathBuf>,
     /// What the assistant can do without asking, separated by commas: `export` (write PDF, Word
     /// and other files), `macros` (run your macros, which can do anything on this computer),
-    /// `files` (use files outside the folders)
+    /// `files` (use files outside the folders), `share` (send documents to your co-authors)
     #[arg(long, value_name = "WHAT", value_delimiter = ',', value_parser = permission)]
     allow: Vec<Permission>,
     /// Show every edit as a proposal to accept or reject, instead of making it
@@ -29,7 +29,7 @@ pub struct Arguments {
 
 /// Reads one word of `--allow`.
 fn permission(word: &str) -> Result<Permission, String> {
-    Permission::of(word).ok_or_else(|| "use export, macros or files".to_string())
+    Permission::of(word).ok_or_else(|| "use export, macros, files or share".to_string())
 }
 
 /// Runs the command: serves until standard input is closed.

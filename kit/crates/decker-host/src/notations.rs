@@ -129,6 +129,9 @@ impl Host {
     /// rest of the host to answer.
     pub(crate) fn notations_call(&self, call: Call) -> Result<Reply, Call> {
         let reply = match call {
+            Call::Notations { session } if self.is_presentation_session(session) => {
+                self.ask_slides(session, Box::new(|open| Reply::Notations(Box::new(open.notations()))))
+            }
             Call::Notations { session } => self.question(
                 session,
                 Box::new(|open| {
@@ -164,6 +167,18 @@ impl Host {
             Ok(change) => change,
             Err(message) => return Reply::Failed(message),
         };
+        if self.is_presentation_session(session) {
+            return self.change_slides(session, move |open| {
+                let before = open.revision();
+                match open.change_notations(change) {
+                    Ok(changed) => {
+                        let is_new = changed.done.revision != before;
+                        (Reply::NotationsChanged(Box::new(changed)), is_new)
+                    }
+                    Err(error) => (Reply::Failed(error.to_string()), false),
+                }
+            });
+        }
         let answered = self.change_for(session, move |open| match open.change_notations(change) {
             Ok(changed) => {
                 let done = changed.done.clone();
@@ -177,6 +192,12 @@ impl Host {
     /// Reads the definitions of a LaTeX preamble and says, for each, what accepting it
     /// would do to the notations of the document.
     fn read_preamble(&self, session: crate::SessionId, text: String) -> Reply {
+        if self.is_presentation_session(session) {
+            let read = move |open: &mut decker_session::OpenPresentation| {
+                Reply::PreambleRead(reviewed(&text, open.companions().notations.as_ref()))
+            };
+            return self.ask_slides(session, Box::new(read));
+        }
         let asked = self.ask_for(session, move |open| reviewed(&text, open.companions().notations.as_ref()));
         match asked {
             Some(reviews) => Reply::PreambleRead(reviews),

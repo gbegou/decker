@@ -3,7 +3,7 @@
 // `say` takes it in a window that said it is of slides (`speakOfSlides` in words.ts).
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, error, explain, heading, help, hint, option, question, status, type Table } from "./kinds";
+import { command, empty, error, explain, heading, help, hint, option, question, status, type Table } from "./kinds";
 
 export const presentation = {
   "copyDiagnostics.help@slides": explain("Copy what we need to look into a problem: versions, system, last errors. It includes no text from the presentation."),
@@ -20,6 +20,19 @@ export const presentation = {
   "toggleVersions.help@slides": help("Show or hide the presentation's versions. You can save, compare and restore them."),
   "toggleProblems.help@slides": explain("Show or hide the errors and warnings in the presentation."),
   "openBibliography.help@slides": explain("Open your bibliography in decker Library, to cite from it in this presentation."),
+  "toggleNotations.help@slides": explain("Open the notation manager, to add, edit, import and insert notations and acronyms. It opens in its own window, or next to the slide when docked."),
+  "newNotation.help@slides": explain("Add a notation or an acronym to the presentation."),
+  "notations.noFile@slides": empty("No notations yet. When you add the first one, decker creates this presentation's notations file."),
+  "notations.clash@slides": question("The presentation has different content for {names}. Which one do you want to keep?"),
+  "notations.added@slides": status("Added to the presentation: {names}"),
+  "notations.keepUsedSure@slides": question("Remove the {count} {count|notation or acronym|notations and acronyms} not used in the presentation? You can undo this."),
+  "bibliography.source.document@slides": option("Presentation"),
+  "library.inDocument@slides": status("In presentation"),
+  "library.differs@slides": status("Differs from presentation"),
+  "library.add@slides": command("Add to presentation"),
+  "library.nothingToAdd@slides": status("Already in the presentation"),
+  "library.keepMine@slides": command("Keep presentation version"),
+  "panel.closed@slides": error("The presentation was closed. Open it again to use this window."),
   "openNotations.help@slides": explain("Open your notations in decker Library, to use them in this presentation."),
   "macros.document@slides": status("This presentation"),
   "macros.newDocument@slides": option("Presentation macros folder"),

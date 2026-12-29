@@ -55,7 +55,7 @@ impl Referables {
         let chapters = layout.headings.chapters;
         let names = suggested(document, others, companions);
         let (mut labeled, mut unlabeled) = (Vec::new(), Vec::new());
-        for block in others.with(document) {
+        for block in others.with(document).filter(|block| !block.is_struck()) {
             let number = printed.blocks.get(&block.id).map_or("", |number| number.text.as_str());
             if let Some(label) = &block.attrs.label {
                 // Something that prints no number (a proof) is not offered: a reference to it

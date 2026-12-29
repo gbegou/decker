@@ -137,7 +137,7 @@
   {:else}
     <p class="soft place">{say("sharing.sharedWith", { place: list.shared })}</p>
     {#if !list.sent}
-      <p role="status">{say("sharing.notSent")}</p>
+      <p role="status">{say("sharing.notSent", { count: Math.max(1, list.versions.length) })}</p>
     {/if}
     {#if waiting}
       <KeyFields bind:key />

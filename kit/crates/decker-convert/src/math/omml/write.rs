@@ -290,12 +290,18 @@ impl Writer<'_> {
     }
 
     /// A text in quotes in a row, the node before `next`, with the spaces of the source
-    /// around it kept: Typst keeps them, and `x "if" y` would otherwise read `xify`.
+    /// around it kept: Typst keeps them, and `x "if" y` would otherwise read `xify`. Beside a space that the
+    /// formula names (`2 thin "m/s"`) there is none: Typst sets that one alone.
     fn spaced_text(&self, nodes: &[&SyntaxNode], next: usize, after_something: bool) -> String {
         let text = string(nodes[next - 1]);
-        let before = next >= 2 && is_space(nodes[next - 2]) && after_something && !text.starts_with(' ');
-        let after =
-            nodes.get(next).is_some_and(|node| is_space(node)) && nodes.get(next + 1).is_some() && !text.ends_with(' ');
+        let named = |node: &SyntaxNode| {
+            let name = node.clone().into_text();
+            node.kind() == SyntaxKind::MathIdent && !self.is_notation(&name) && space(&name).is_some()
+        };
+        let clear = |at: usize| nodes.get(at).is_some_and(|node| !named(sole(node)));
+        let before = next >= 3 && is_space(nodes[next - 2]) && after_something && clear(next - 3);
+        let after = nodes.get(next).is_some_and(|node| is_space(node)) && clear(next + 1);
+        let (before, after) = (before && !text.starts_with(' '), after && !text.ends_with(' '));
         self.text(&format!("{}{text}{}", if before { " " } else { "" }, if after { " " } else { "" }))
     }
 
@@ -417,7 +423,8 @@ impl Writer<'_> {
             return self.expand(name, &definition, vec![]);
         }
         if let Some(space) = space(name) {
-            return Ok(self.run(space));
+            // As a text (`nor`): LibreOffice leaves out a space that is alone in a run of math.
+            return Ok(format!("<m:r><m:rPr><m:nor/></m:rPr><m:t xml:space=\"preserve\">{space}</m:t></m:r>"));
         }
         match name {
             "dif" => return Ok(self.upright("d")),

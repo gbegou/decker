@@ -13,7 +13,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { preview } from "vite";
-import { buildPage, freePort } from "../ui/e2e/page.mjs";
+import { buildPage, freePort, isRefusal } from "../ui/e2e/page.mjs";
 
 /** The folder `kit/apps`. */
 const apps = fileURLToPath(new URL("..", import.meta.url));
@@ -88,6 +88,10 @@ export function startDesk(folder) {
       socket.on("close", () => window.asked.clear());
     });
     page.on("pageerror", (error) => person.unseen.push(`error in the page: ${error.message}`));
+    // What the content security policy refuses, the tester does not see: in the window of the program it would be missing.
+    page.on("console", (message) => {
+      if (isRefusal(message)) person.unseen.push(`refused by the policy of the page: ${message.text()}`);
+    });
     page.on("crash", () => person.unseen.push("the page crashed"));
     page.on("close", () => {
       windows.delete(window.name);

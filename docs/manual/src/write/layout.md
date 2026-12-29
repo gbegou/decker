@@ -45,6 +45,13 @@ I counts, and everything else is printed as it is. So `Exercise 1` gives "Exerci
 
 Useful ones:
 
+- **Indent after headings**: whether the first paragraph after a heading starts with a **First-line indent**, like the
+  others. **By language** does it in French and Spanish, where books do.
+- **Math font**: leave it empty and formulas are set in the font that goes with your text, when there's one: Garamond-Math
+  with EB Garamond, TeX Gyre Termes Math with Times. That font must be on your computer or in the `fonts` folder of the
+  document. If it isn't, or if your text font has no match, decker uses New Computer Modern Math.
+- **Caption name style** prints "Figure 2.1" in bold or in small capitals, and **Subcaption size** sets how large the
+  captions of pictures side by side are: 0.9 for a little smaller than the text.
 - **Line numbers**.
 - **Line spacing**, for a double-spaced manuscript.
 - **Watermark**: "Draft".
@@ -56,10 +63,46 @@ Useful ones:
 - **Symbol links**: click a symbol in a formula of the PDF, and you go to its line in the
   [list of symbols](notations.md#using-them). The list also gives the page where each symbol first appears. It's on in
   the thesis layout, and does nothing if your document doesn't print the list.
+- **Symbol list order**: the list of symbols follows the notations window, where you move entries up and down. You can
+  also have it in **Alphabetical** order, Latin letters first and then Greek, or by **First use** in the text. The list
+  of acronyms does the same.
+- **Symbol list title**: leave it empty for "List of Symbols", or type your own, such as "Nomenclature".
 - **Two-sided**, to print on both sides of the sheet and bind: the wider margin is on the side of the binding. With
   chapter headings, each chapter starts on a right-hand page, after a blank page when needed.
   The headers and footers are mirrored: what is on the right of a right-hand page is on the left of a left-hand one,
   so a page number is always on the outer edge. The same in the Word file.
+
+## Headers and footers
+
+Type what you want at the left, in the center and at the right of the header and the footer. In your text, these fields
+print what they name:
+
+| Field | Prints |
+|---|---|
+| `{page}`, `{pages}` | the page number, and how many pages there are |
+| `{title}`, `{authors}`, `{date}` | what you entered for the document |
+| `{chapter}`, `{section}`, `{subsection}` | the current chapter or section title |
+| `{numbered chapter}`, `{numbered section}`, `{numbered subsection}` | the same with its number: "Chapter 2. The tides" |
+
+So `{page} / {pages}` prints "12 / 80". If you misspell a field, it's printed as you typed it and **View, Problems**
+tells you.
+
+Heading 1 is a chapter if your layout has **Chapter headings**, and a section if it doesn't. A page before the first section of a
+chapter shows the chapter's title instead.
+
+When you print on two sides, you can give left-hand pages a header of their own: fill in **Left-page header left**,
+**center** and **right**. The thesis layout does, with the chapter on left pages and the section on right pages. Leave
+these fields empty to mirror the other header.
+
+**Header in italics** changes the text, and **Header line** draws a line under it.
+
+The first page of the document has no header, because the title is there; check **First-page header** if you want one. The
+first page of a chapter never has a header.
+
+The page number stays in the footer's center if you only write at its left or right. If you put `{page}` somewhere else, the
+number moves there.
+
+To set all this by hand, see [the layout in the source](../layout-options.md).
 
 ## Authors and institutions
 

@@ -45,7 +45,8 @@ fn looks_around(markup: &str) -> bool {
 /// The same question for an element and those inside it.
 fn element_stands_alone(element: &Element) -> bool {
     let own = match &element.kind {
-        ElementKind::References(_) => false,
+        // The list of symbols has those that the other slides use.
+        ElementKind::References(_) | ElementKind::Symbols(_) => false,
         // An `@` cites an entry or names something that has a label.
         ElementKind::Typst(typst) => !looks_around(&typst.source) && !typst.source.contains('@'),
         kind => kind.parts().iter().filter_map(|part| kind.text(part)).all(text_stands_alone),

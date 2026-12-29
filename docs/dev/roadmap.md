@@ -78,8 +78,8 @@ Asked by the owner. Agents that have only the manual and the installed program d
 ### Two people on one document
 
 Found by the trial of a report by two engineers. [How two copies are made one](architecture/sharing.md#receive-two-copies-made-one)
-is written, and done for a document and every file beside it. Left: smaller faults of joining and of git folders, a Word
-file that comes back, and the same calls from the command line, Python and assistants.
+is written, and done for a document and every file beside it, a Word file that comes back, folders that git manages, and
+the same calls from the command line, Python and assistants. Left: the trial again, from the manual alone.
 
 ### Exam papers
 
@@ -110,9 +110,6 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
   often keeps its caption and its credit from one document to the next. Most pictures will never be in it, so
   nothing may depend on it: a picture works the same without. To be designed once the caption and credit of
   a picture are in use.
-
-- **A content security policy for the windows**: no script that is not decker's, no connection but to the app itself
-  ([the audit](audits/2026-12-files-from-anybody.md#left)).
 
 ## When the lists above are empty: the audit cycle
 

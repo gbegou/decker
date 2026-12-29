@@ -333,3 +333,30 @@ fn a_chapter_read_again_is_named_unless_it_was_saved_in_a_window_of_its_own() {
     std::fs::write(folder.join("chapters/tank.md"), FILES[2].1.replace("Deep", "Very deep")).expect("written");
     assert_eq!(next(&received, "ChaptersRead"), json!(["chapters/tank.md"]));
 }
+
+#[test]
+fn a_chapter_is_exported_alone_in_every_format_when_it_is_asked_for() {
+    let place = Place::new();
+    let (host, _pushes) = place.host();
+    let tank = open(&host, &thesis(&place).join("chapters/tank.md"));
+    let export = |format: &str, name: &str, chapter_only: bool| {
+        let path = place.path(name);
+        let asked = json!({"type": "Export", "value":
+            {"session": tank, "format": format, "path": path, "chapter_only": chapter_only}});
+        let done = call(&host, asked);
+        assert_eq!(done["type"], "Exported", "{done}");
+        path
+    };
+    // The words of a Word file.
+    let words = |path: &Path| {
+        let mut archive = zip::ZipArchive::new(std::fs::File::open(path).expect("a file")).expect("a Word file");
+        std::io::read_to_string(archive.by_name("word/document.xml").expect("the text")).expect("letters")
+    };
+    let (alone, whole) = (words(&export("Word", "tank.docx", true)), words(&export("Word", "all.docx", false)));
+    assert!(alone.contains("Deep water.") && !alone.contains("Long waves.") && !alone.contains("Tides"), "{alone}");
+    assert!(whole.contains("Deep water.") && whole.contains("Long waves."), "{whole}");
+
+    let typst = export("TypstProject", "typst", true);
+    let main = std::fs::read_to_string(typst.join("main.typ")).expect("a text");
+    assert!(!main.contains("theory") && !typst.join("chapters/theory.typ").exists(), "{main}");
+}

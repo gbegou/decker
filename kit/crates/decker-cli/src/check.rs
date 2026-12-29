@@ -9,7 +9,7 @@ use decker_session::is_presentation;
 use decker_typeset::Engine;
 
 use crate::place::Named;
-use crate::report::counted;
+use crate::report::{counted, outcome};
 use crate::{presentation, report};
 
 /// The arguments of `decker check`.
@@ -47,13 +47,4 @@ fn run_presentation(path: &Path) -> Result<(), String> {
     let errors = report::print_presentation(open.presentation(), &delta.diagnostics);
     println!("{}, {}", counted(delta.slides.len(), "slide"), counted(delta.diagnostics.len(), "problem"));
     outcome(errors, "The presentation has errors.")
-}
-
-/// The end of the command: a failure when an error was found.
-fn outcome(errors: bool, message: &str) -> Result<(), String> {
-    if errors {
-        Err(message.to_string())
-    } else {
-        Ok(())
-    }
 }

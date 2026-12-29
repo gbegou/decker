@@ -55,7 +55,7 @@
   import { RAW, selectedWords } from "$ui/document/insert";
   import { DETACHABLE } from "$ui/panels/panels";
   import { Panels } from "$ui/panels/panels.svelte";
-  import { PANEL_COMPONENTS } from "$ui/panels/registry";
+  import { componentOf } from "$ui/panels/registry";
   import type { CommandId } from "$ui/commands/registry";
   import type { DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
@@ -63,6 +63,8 @@
   import { commandsOf, OF_THE_FILE, type Window } from "./commands";
   import { continueWhereLeft, gotoBlock, gotoChange, gotoMisspelt } from "./goto";
   import { FileWork } from "$ui/session/fileWork.svelte";
+  import ChapterBox from "$ui/parts/ChapterBox.svelte";
+  import type { ExportFormat } from "$ui/wire/ExportFormat";
   import DrawingsBox from "$ui/parts/DrawingsBox.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
@@ -122,6 +124,11 @@
   /** What this window does with other files: a copy, exports. */
   // svelte-ignore state_referenced_locally
   const work = new FileWork(backend, document, { open: (path) => onopenat(path), moved: (path) => onmoved(path), settle: closeDrawing });
+  /** Exports in another format; the window of a chapter asks first whether the whole document is meant. */
+  function exportAs(format: ExportFormat, name: (of: string) => string): void {
+    const names = { chapter: document.partName, whole: document.name };
+    void (document.chapter ? work.exportPart(format, names, name) : work.exportAs(format, name(names.whole)));
+  }
   /** Ends the drawing that is open: a copy of the document is made with what it holds. */
   function closeDrawing(): Promise<boolean> {
     return drawings.close();
@@ -174,7 +181,7 @@
     openFolder: () => void work.openFolder(),
     close: () => onclose(),
     // svelte-ignore state_referenced_locally
-    quit: backend.quit ? () => backend.quit?.() : null,
+    quit: backend.quit ? () => backend.quit && document.order.until(backend.quit()) : null,
     find: false,
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: textWith(NEW_FORMULA) }, true),
@@ -212,14 +219,14 @@
     pdf: false,
     exportPdf: () => (view.pdf = true),
     mergeWord: () => void mergeWord(),
-    exportTypst: () => void work.exportAs("TypstProject", `${document.name}-typst`),
-    exportLatex: () => void work.exportAs("Latex", `${document.name}-latex`),
-    exportWord: () => void work.exportAs("Word", `${document.name}.docx`),
+    exportTypst: () => exportAs("TypstProject", (name) => `${name}-typst`),
+    exportLatex: () => exportAs("Latex", (name) => `${name}-latex`),
+    exportWord: () => exportAs("Word", (name) => `${name}.docx`),
     exportPandoc: () => void work.exportAs("Pandoc", `${document.name}-pandoc`),
     format: null,
     openAddress: (address) => void work.openAddress(address),
     insertRaw: () => insert({ type: "PutBlock", value: RAW }, false),
-    insertIndexEntry: () => void insertIndexEntry(),
+    insertIndexEntry: () => document.order.until(insertIndexEntry()),
     entered: (pane) => void tick().then(() => enterPane(pane)),
     movePane: (forward) => movePane(forward, () => pages?.focus()),
     propertiesKey: new WayBack("inspector", () => pages?.focus()),
@@ -231,7 +238,7 @@
     },
     gotoMisspelt: (forward) => {
       const menu = { closeMenu: () => (pageMenu = null), reveal: () => pages?.reveal(), menuAtCaret: () => pages?.menuAtCaret() };
-      void gotoMisspelt(document, menu, forward);
+      document.order.until(gotoMisspelt(document, menu, forward));
     },
   });
   // The editor is made anew for another document (see App.svelte), so the document
@@ -277,11 +284,16 @@
    * what makes its panel show; a block is selected by the session itself.
    */
   function insert(input: Input, inLine: boolean): void {
+    document.order.until(put(input, inLine));
+  }
+
+  /** Puts it in; settles when the keyboard is in its panel. */
+  function put(input: Input, inLine: boolean): Promise<void> {
     const before = JSON.stringify(document.shown?.selection);
     document.input(input);
     if (inLine) document.input({ type: "Key", value: { key: "Left", extend: true, word: false } });
     view.inspector = true;
-    document.order.until(openPanel(before, inLine));
+    return openPanel(before, inLine);
   }
 
   /**
@@ -301,10 +313,13 @@
    */
   async function insertIndexEntry(): Promise<void> {
     const words = await selectedWords(document);
-    // The mark goes after the words, which stay: the selection becomes a caret at its end.
-    if (words) document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
     const mark: InlineKind = { type: "IndexMark", value: { entry: [words || say("index.new")] } };
-    insert({ type: "Put", value: textWith(mark) }, true);
+    // What is typed meanwhile waits: these are part of the command.
+    await document.order.part(() => {
+      // The mark goes after the words, which stay: the selection becomes a caret at its end.
+      if (words) document.input({ type: "Key", value: { key: "Right", extend: false, word: false } });
+      return put({ type: "Put", value: textWith(mark) }, true);
+    });
   }
 
   /** Opens the field of a label clicked in the margin, or of an entry of the index. */
@@ -392,6 +407,9 @@
 
   /** What changed since a version, shown in the place of the pages. */
   let comparison: ShownComparison | null = $state.raw(null);
+  $effect(() => {
+    macros.held = comparison !== null;
+  });
   onDestroy(() => void comparison?.pages.close());
 
   /** Goes back to the pages of the document. */
@@ -557,6 +575,7 @@
   {#if document.chapter}<ChapterBar file={document.chapter.file} onmain={() => void openMain()} />{/if}
   <FileNews file={document} {work} copies={!document.chapter} />
   <DrawingsBox {work} />
+  <ChapterBox {work} />
 
   {#if drawings.open}
     <div class="middle"><Drawing {backend} drawing={drawings.open} onkey={keyPastDrawing} onclose={() => void drawings.close()} /></div>
@@ -598,7 +617,7 @@
         {/if}
         <!-- The panels that can have a window of their own, when the person keeps them here. -->
         {#each DETACHABLE as panel (panel.id)}
-          {@const Panel = PANEL_COMPONENTS[panel.id]}
+          {@const Panel = componentOf(panel.id, document)}
           {#if panels.isDocked(panel.id) && Panel}
             <SidePanel name={panel.id} onclose={() => shut(() => panels.show(panel.id))}>
               <Panel {document} newRequest={panels.creating[panel.id] ?? 0} onwent={() => pages?.focus()} onplace={() => panels.detach(panel.id)} />

@@ -283,7 +283,7 @@ line and any git host work on it too.
   tracked changes under their name, accepted or rejected one by one or all at once. The
   result is saved as a version that records both.
 - **Conflicts**: where both changed the same sentence, the two wordings are shown as
-  competing changes to choose from. No conflict markers ever reach `document.md`. Pictures
+  competing changes to choose from. decker never writes conflict markers in `document.md`, and reads those that git left there as the two versions they are. Pictures
   and other binary files are taken whole from one side or the other, on the user's choice.
 - The interface speaks plainly: *Versions, Compare, Share, Receive changes*. Git's own
   words (commit, branch, remote, merge) appear only in an advanced panel.

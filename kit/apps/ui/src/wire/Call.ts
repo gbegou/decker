@@ -487,7 +487,12 @@ path: string,
 /**
  * Whether the drawings in LaTeX's own words are typeset, for an export to LaTeX.
  */
-drawings?: DrawingsAsked, } } | { "type": "SayFormula", "value": { 
+drawings?: DrawingsAsked, 
+/**
+ * In the window of a chapter, whether only this chapter is written, with the numbers it has in the
+ * document; otherwise all of it is.
+ */
+chapter_only?: boolean, } } | { "type": "SayFormula", "value": { 
 /**
  * The session, whose notations and language it has.
  */
@@ -914,7 +919,7 @@ protocol: number,
 /**
  * The name and version of the client, for the sentence of a refusal.
  */
-client: string, } } | { "type": "Batch", "value": { 
+client: string, } } | { "type": "Schema" } | { "type": "Batch", "value": { 
 /**
  * What to do, the first to be done first.
  */

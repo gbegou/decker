@@ -31,7 +31,9 @@ import type { SessionId } from "../wire/SessionId";
 import type { Now } from "../wire/Now";
 import type { OpenedChapter } from "../wire/OpenedChapter";
 import type { Shown } from "../wire/Shown";
-import type { WindowRequest } from "../wire/WindowRequest";
+import type { Push } from "../wire/Push";
+import type { Text } from "../wire/Text";
+import type { UsePlace } from "../wire/UsePlace";
 import { base64Of, pictureName } from "../slides/pictures";
 import { planPaste, type PasteMode } from "./clipboard";
 import { readLatex } from "./latex";
@@ -80,8 +82,6 @@ export class OpenDocument extends DocumentCalls {
   chapters: ChaptersKept = $state({ all: 0, in_files: 0 });
   /** Whether they do, and the pages print some that are no longer right. */
   oldNumbers = $state(false);
-  /** Grows when the person's library changed elsewhere: a manager that shows it asks again. */
-  libraryRevision = $state(0);
   /**
    * Whether this is a Typst project: it is edited as source only, the pages are
    * there to look at.
@@ -98,12 +98,6 @@ export class OpenDocument extends DocumentCalls {
   readonly found: FoundMarks;
   /** The labels in the margin of the pages, while they show. */
   readonly labels: LabelMarks;
-
-  /** Whether the session was closed (by the window that opened it): see `follow`. */
-  closed = $state(false);
-
-  /** Who wants to hear what another window asks of this one: see `onWindowRequest`. */
-  private requestListeners = new Set<(request: WindowRequest) => void>();
 
   private constructor(
     backend: Backend,
@@ -154,18 +148,11 @@ export class OpenDocument extends DocumentCalls {
     });
   }
 
-  /**
-   * Attaches to a session another window of the app opened, to show a part of it in a window
-   * of its own (a manager). The session is the same: what this window asks, it does, and what
-   * it does shows in every window. Throws `CallFailed` when no such session is open.
-   */
-  static async follow(backend: Backend, session: SessionId): Promise<OpenDocument> {
-    return openSession(backend, { type: "Follow", value: { session } }, (reply, early) => {
-      if (reply.type !== "Followed") throw new CallFailed(reply.type === "Failed" ? reply.value : "unexpected answer");
-      const follower = new OpenDocument(backend, session, reply.value.path, false);
-      follower.hear(early);
-      return follower;
-    });
+  /** A document another window opened, heard here too: see `follow` in `session/follow.ts`. */
+  static following(backend: Backend, session: SessionId, path: string, early: Push[]): OpenDocument {
+    const follower = new OpenDocument(backend, session, path, false);
+    follower.hear(early);
+    return follower;
   }
 
   /**
@@ -202,7 +189,13 @@ export class OpenDocument extends DocumentCalls {
     if (shown) this.shown = shown;
   }
 
-  /** The name of the document: from a chapter too, what is exported is the whole. */
+  /** The name of a chapter open alone, for what is exported of it: `tank` for `chapters/tank.md`; else that of the document. */
+  get partName(): string {
+    const file = this.chapter?.file.split("/").pop();
+    return file ? file.replace(/\.[^.]+$/, "") : this.name;
+  }
+
+  /** The name of the document, from a chapter too. */
   override get name(): string {
     return nameOf(this.chapter?.main ?? this.path);
   }
@@ -365,18 +358,12 @@ export class OpenDocument extends DocumentCalls {
     return () => this.input({ type: "Select", value: { type: "Text", value } });
   }
 
-  /**
-   * Asks the other windows of this document for something (show the selection, put a panel
-   * back). The session passes it on, after the edits sent before it.
-   */
-  tell(request: WindowRequest): void {
-    this.ask({ type: "Tell", value: { session: this.session, request } });
+  putInline(content: Text): void {
+    this.input({ type: "Put", value: content });
   }
 
-  /** Calls a function with each request another window makes of this one. Gives the way to stop. */
-  onWindowRequest(listener: (request: WindowRequest) => void): () => void {
-    this.requestListeners.add(listener);
-    return () => this.requestListeners.delete(listener);
+  goToUse(at: UsePlace): void {
+    if (at.type === "Document") this.input({ type: "Select", value: { type: "Text", value: { anchor: at.value, focus: at.value } } });
   }
 
   /**
@@ -438,15 +425,6 @@ export class OpenDocument extends DocumentCalls {
       case "Shown":
         this.shown = event.value;
         this.described();
-        break;
-      case "Window":
-        this.requestListeners.forEach((listen) => listen(event.value));
-        break;
-      case "Closed":
-        this.closed = true;
-        break;
-      case "Library":
-        this.libraryRevision += 1;
         break;
       default:
         super.receive(event);

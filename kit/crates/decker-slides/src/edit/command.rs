@@ -259,6 +259,13 @@ pub enum Command {
         /// The words that take its place.
         with: String,
     },
+    /// [`Editor::rename_notation`]: another name for a notation or an acronym, wherever it is used.
+    RenameNotation {
+        /// The name it has.
+        from: String,
+        /// The name it takes.
+        to: String,
+    },
     /// [`Editor::add_layout`].
     AddLayout {
         /// Its name.
@@ -385,6 +392,7 @@ impl Editor<'_> {
             Command::JoinForward => self.join_forward(selection),
             Command::Restyle(change) => self.restyle(selection, &change),
             Command::ReplaceFound { span, with } => self.replace_found(&span, &with),
+            Command::RenameNotation { from, to } => self.rename_notation(selection, &from, &to),
             Command::ReplaceAll { query, with } => self.replace_all(selection, &query, &with),
             Command::FormatParagraphs(change) => self.format_paragraphs(selection, &change),
             Command::Indent { deeper } => self.indent(selection, deeper),

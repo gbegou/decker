@@ -39,6 +39,7 @@ mod journal;
 mod length;
 mod limits;
 mod locale;
+mod math_fonts;
 mod model;
 mod numbering;
 mod resolve;
@@ -46,7 +47,7 @@ mod store;
 pub mod unread;
 mod words;
 
-pub use bases::{base, bases, newest_base};
+pub use bases::{base, bases, newest_base, offered};
 pub use journal::{
     default_journal, fill, journal, journal_of_package, journals, AuthorsForm, Bibliography, Journal, JournalClass,
     Reading, TitleBlock,
@@ -54,14 +55,15 @@ pub use journal::{
 pub use length::{Length, LengthError};
 pub use limits::Refused;
 pub use locale::{starting_for, Starting};
+pub use math_fonts::math_fonts_beside;
 pub use model::{
-    Captions, Citations, Headings, Heads, LatexClass, Layout, Lists, Margins, Notes, Numbering, Output, Page, Running,
-    Tables, TextOptions, DEFAULT_BASE,
+    Captions, Citations, Headings, Heads, IndentFirst, LatexClass, Layout, ListOrder, Lists, Margins, NameStyle, Notes,
+    Numbering, Output, Page, Running, Tables, TextOptions, DEFAULT_BASE,
 };
 pub use numbering::{roman, Numeral, Pattern};
 pub use resolve::{
-    resolve, HeadPiece, ResolvedCaptions, ResolvedHeadings, ResolvedHeads, ResolvedLayout, ResolvedNotes, ResolvedPage,
-    ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
+    head_fields, resolve, unknown_head_fields, HeadPiece, ResolvedCaptions, ResolvedHeadings, ResolvedHeads,
+    ResolvedLayout, ResolvedNotes, ResolvedPage, ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
 };
 pub use store::LayoutError;
 pub use words::{date, has_words, words, Words};

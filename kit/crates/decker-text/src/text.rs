@@ -201,6 +201,25 @@ impl Text {
         words
     }
 
+    /// [`Text::to_words`] as if every tracked change were accepted: what a title says in a list of titles. The words
+    /// of a title that a change takes out whole are still there.
+    ///
+    /// ```
+    /// use decker_text::markdown::{read, Names};
+    ///
+    /// let words = |source: &str| read(source, &Names::default()).to_words_kept();
+    /// assert_eq!(words("[Method]{.deletion}[Methods and means]{.insertion}"), "Methods and means");
+    /// assert_eq!(words("[Method]{.deletion}"), "Method");
+    /// ```
+    pub fn to_words_kept(&self) -> String {
+        let kept = self.clone().accepted().to_words();
+        if kept.is_empty() {
+            self.to_words()
+        } else {
+            kept
+        }
+    }
+
     /// A copy of a part of the text.
     ///
     /// # Errors

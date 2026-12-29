@@ -12,7 +12,9 @@ use ts_rs::TS;
 
 use crate::animation::{Appearance, Step};
 use crate::geometry::Rect;
-use crate::kinds::{Credits, Formula, Group, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video};
+use crate::kinds::{
+    Credits, Formula, Group, Outline, PictureBox, References, SymbolList, TableBox, TextBox, TypstBox, Video,
+};
 use crate::reveal::Reveal;
 use crate::shape::{Shape, ShapeKind};
 
@@ -104,6 +106,8 @@ pub enum ElementKind {
     References(References),
     /// The credits of its pictures.
     Credits(Credits),
+    /// The list of the notations it uses.
+    Symbols(SymbolList),
     /// Elements moved, resized and built together.
     Group(Group),
 }
@@ -211,6 +215,7 @@ impl ElementKind {
             ElementKind::Outline(_) => "Outline",
             ElementKind::References(_) => "Bibliography",
             ElementKind::Credits(_) => "Picture credits",
+            ElementKind::Symbols(_) => "Symbols",
             ElementKind::Group(_) => "Group",
         }
     }

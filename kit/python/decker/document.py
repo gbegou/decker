@@ -23,8 +23,10 @@ from ._pdf import choices, title_block
 from ._step import Step
 from ._text import places, plain, runs
 from ._transport import Link, shared
+from ._whole import newest, with_options
 from .blocks import Block, Figure, Table, make_block, mentions, new_picture, table_kind
 from .pictures import Picture
+from .sharing import Shared
 from .errors import BlockGone, DeckerError, Refused, StaleMatch
 from .records import Chapter, Citation, Diagnostic, Measures, Reference, Selection, Entry
 
@@ -84,7 +86,7 @@ class Match:
         return f"<Match {self.text!r} in block #{self.block.id}>"
 
 
-class Document:
+class Document(Shared):
     """An open document.
 
     You get one from :func:`decker.open` or :func:`decker.create`. Use it in a ``with`` block, which
@@ -288,7 +290,7 @@ class Document:
     @property
     def track_changes(self) -> bool:
         """Whether decker keeps a record of what you change, to accept or reject later. You can set it. It covers
-        words, formulas, code, pictures, and the blocks you add or remove. Options, such as a width, formatting, and
+        words, formulas, code, pictures, the title block, and the blocks you add or remove. Options, such as a width, formatting, and
         the rows and columns of a table change right away."""
         return bool(self.metadata["track_changes"])
 
@@ -298,13 +300,35 @@ class Document:
 
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields in the title block. Give ``title`` and ``summary`` as plain text, and ``keywords`` as a
-        list. You can also set ``date``, ``language``, ``hide_authors`` and ``numbers_on_demand`` (see
+        list. ``authors`` is a list of names, or of dicts with ``name`` and any of ``institutions`` (names),
+        ``email``, ``orcid`` and ``corresponding``. You can also set ``date``, ``language``, ``hide_authors`` and ``numbers_on_demand`` (see
         :meth:`update_numbers`).
 
         If exported PDFs should say something different from the title block, put it in ``file``: a dict with
         any of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords`` and ``date`` (see
-        :meth:`export_pdf`)."""
-        self._run({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
+        :meth:`export_pdf`).
+
+        While :attr:`track_changes` is on, a new title, summary, list of authors, date or list of keywords waits in
+        decker Write for you to accept, and the document keeps the old one until then."""
+        self._run({"type": "ProposeMetadata", "value": title_block(self.metadata, fields)})
+
+    @property
+    def layout(self) -> dict[str, Any]:
+        """A copy of the layout: groups of options (``page``, ``text``, ``headings``, ``running``…), under the names
+        the manual lists. Change them with :meth:`set_layout`."""
+        self._look()
+        return copy.deepcopy(self._call("Whole")["value"]["layout"])
+
+    def set_layout(self, template: str | None = None, **options: Any) -> None:
+        """Changes the layout. ``template`` is one of the names in **Template**, such as ``"JFM"``, and starts
+        from it; without it, the layout stays as it is but for the ``options``::
+
+            doc.set_layout(headings={"numbering": "Problem 1"}, page={"margins": {"left": "30mm"}})
+
+        A name that doesn't exist raises ``TypeError`` and says which ones do."""
+        self._look()
+        start = self.layout if template is None else newest(self._host.call({"type": "Bases"})["value"], template)
+        self._run({"type": "SetLayout", "value": with_options(start, options)})
 
     def picture(self, file: str) -> Picture:
         """The caption and credit stored with a picture, wherever you use it (see :class:`Picture`). ``file`` is

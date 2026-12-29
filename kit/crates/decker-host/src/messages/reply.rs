@@ -225,6 +225,8 @@ pub enum Reply {
         /// What the host can do, by name.
         capabilities: Vec<String>,
     },
+    /// The JSON schema of the messages, as text.
+    Schema(String),
     /// The answers of a batch, in the order of its calls; the last is a failure when the
     /// batch stopped.
     Batch(Vec<Reply>),

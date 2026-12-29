@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use decker_text::markdown::{self, Names};
 use decker_text::{Change, Revision, Text};
 
-use super::{read, write};
+use super::{read, write, write_block};
 use crate::block::{
     BlockAttrs, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Quote, Raw, Styled, Theorem,
 };
@@ -66,7 +66,7 @@ fn check(document: &Document, expected: &str) {
 
 #[test]
 fn headings_paragraphs_and_formulas() {
-    let unnumbered = Heading { level: 2, text: text("Thanks"), numbered: false, appendix: true, file: None };
+    let unnumbered = Heading { level: 2, text: text("Thanks"), numbered: false, appendix: true, ..Heading::default() };
     let blocks = vec![
         (labelled("sec:tides"), BlockKind::Heading(Heading { text: text("The *tides*"), ..Heading::default() })),
         (BlockAttrs::default(), paragraph("The moon pulls. The sea follows.")),
@@ -247,9 +247,13 @@ fn code_and_raw_markup() {
     let code = Code { source: "print(\"tide\")\n```\n".into(), language: "python".into(), caption: text("Printing.") };
     let blocks = vec![
         (labelled("lst:tide"), BlockKind::Code(code)),
-        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#v(1cm)".into(), latex: "\\vspace{1cm}".into() })),
-        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#pagebreak()".into(), latex: String::new() })),
-        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: String::new(), latex: "\\clearpage".into() })),
+        (
+            BlockAttrs::default(),
+            BlockKind::Raw(Raw { typst: "#v(1cm)".into(), latex: "\\vspace{1cm}".into(), from_here: false }),
+        ),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#pagebreak()".into(), ..Raw::default() })),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { typst: "#set par()".into(), from_here: true, ..Raw::default() })),
+        (BlockAttrs::default(), BlockKind::Raw(Raw { latex: "\\clearpage".into(), ..Raw::default() })),
     ];
     let expected = "\
 ````python
@@ -269,6 +273,10 @@ print(\"tide\")
 
 ```{=typst}
 #pagebreak()
+```
+
+```{=typst .from-here}
+#set par()
 ```
 
 ```{=latex}
@@ -466,7 +474,7 @@ fn an_empty_document_is_an_empty_file() {
 #[test]
 fn languages_are_written_in_pandocs_syntax_and_read_back() {
     let french = BlockAttrs { language: Some("fr".into()), ..BlockAttrs::default() };
-    let heading = Heading { level: 2, text: text("Résumé"), numbered: false, appendix: false, file: None };
+    let heading = Heading { level: 2, text: text("Résumé"), numbered: false, ..Heading::default() };
     let mut document = document(vec![
         (BlockAttrs::default(), paragraph("As Poincaré wrote, [la vie]{lang=\"fr\"}.")),
         (french.clone(), paragraph("Nous étudions les vagues.")),
@@ -565,4 +573,15 @@ fn what_decker_does_not_know_is_kept_where_it_was() {
     turned.apply(Operation::SetKind { block: title, kind }).expect("turned");
     let written = write(&turned).expect("written");
     assert!(written.contains("::: {#sec:one level=\"3\" class=\"boxed\"}\nOne\n:::"), "{written}");
+}
+
+#[test]
+fn the_language_of_a_section_is_a_name_decker_knows() {
+    let source = "# Results {#sec:results section-lang=\"en\"}\n\nWords.\n";
+    let document = read(source, &BTreeSet::new()).expect("a document");
+    let block = &document.blocks()[0];
+    assert_eq!(block.attrs.unread, None);
+    let BlockKind::Heading(heading) = &block.kind else { panic!("a heading") };
+    assert_eq!(heading.section_language.as_deref(), Some("en"));
+    assert_eq!(write_block(block).trim(), source.lines().next().unwrap_or_default());
 }

@@ -5,4 +5,4 @@ import type { Span } from "./Span";
 /**
  * Which changes a decision is about.
  */
-export type Scope = { "type": "All" } | { "type": "Block", "value": BlockId } | { "type": "Span", "value": Span } | { "type": "Layout", "value": number };
+export type Scope = { "type": "All" } | { "type": "Block", "value": BlockId } | { "type": "Span", "value": Span } | { "type": "Layout", "value": number } | { "type": "Difference", "value": number };

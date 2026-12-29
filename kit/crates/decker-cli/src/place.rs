@@ -101,6 +101,17 @@ impl Named {
         let name = full.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         Ok(full.with_file_name(format!("{name}{ending}")))
     }
+
+    /// The same for the chapter kept in `file` (`chapters/tank.md`), under its own name: beside its text,
+    /// `chapters/tank-latex`, or beside the document when it's one file.
+    ///
+    /// # Errors
+    ///
+    /// As [`Named::like_folder`].
+    pub fn beside_chapter(&self, file: &str, ending: &str) -> Result<PathBuf, String> {
+        let name = Path::new(file).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        Ok(self.like_folder()?.with_file_name(format!("{name}{ending}")))
+    }
 }
 
 /// Opens a `.dkw`, `.dks` or `.dkl` file to change it, as an app does: it is locked, so that an app
@@ -119,7 +130,7 @@ pub fn working(path: &Path) -> Result<Working, String> {
 }
 
 /// What is said of a document with unsaved work, which a command leaves to the person.
-fn unsaved(path: &Path) -> String {
+pub fn unsaved(path: &Path) -> String {
     format!("{} has unsaved changes. Open it in decker, save or discard them, then try again.", path.display())
 }
 
@@ -169,6 +180,8 @@ mod tests {
         let (open, chapter) = Named::of(&tank).unwrap().open().unwrap();
         assert_eq!((open.document().chapters().len(), chapter.as_deref()), (2, Some("chapters/tank.md")));
         assert_eq!(Named::of(place.path()).unwrap().open().unwrap().1, None);
+        let beside = Named::of(&tank).unwrap().beside_chapter("chapters/tank.md", "-word").unwrap();
+        assert!(beside.ends_with("chapters/tank-word"), "{}", beside.display());
     }
 
     #[test]

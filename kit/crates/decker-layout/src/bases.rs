@@ -13,11 +13,12 @@ use std::sync::OnceLock;
 use crate::model::Layout;
 
 /// The files of the bases, in the order they are offered.
-const FILES: [&str; 21] = [
+const FILES: [&str; 22] = [
     include_str!("../layouts/us-letter-article.toml"),
     include_str!("../layouts/two-column-article.toml"),
     include_str!("../layouts/technical-report.toml"),
     include_str!("../layouts/thesis.toml"),
+    include_str!("../layouts/thesis-2.toml"),
     include_str!("../layouts/book.toml"),
     include_str!("../layouts/jfm.toml"),
     include_str!("../layouts/elsevier-article.toml"),
@@ -63,6 +64,12 @@ pub fn newest_base(name: &str) -> Option<&'static Layout> {
     bases().iter().filter(|base| base.base == name).max_by_key(|base| base.base_version)
 }
 
+/// The bases to choose from: each name once, in its newest version.
+pub fn offered() -> impl Iterator<Item = &'static Layout> {
+    let is_newest = |base: &&Layout| newest_base(&base.base).is_some_and(|newest| std::ptr::eq(newest, *base));
+    bases().iter().filter(is_newest)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,7 +81,7 @@ mod tests {
             let layout: Layout = toml::from_str(file).unwrap_or_else(|error| panic!("{error}\nin:\n{file}"));
             assert_ne!(layout.base, DEFAULT_BASE, "a file names its base:\n{file}");
         }
-        let names: Vec<&str> = bases().iter().map(|base| base.base.as_str()).collect();
+        let names: Vec<&str> = offered().map(|base| base.base.as_str()).collect();
         assert_eq!(
             names,
             [
@@ -103,6 +110,13 @@ mod tests {
             ]
         );
         assert_eq!(bases()[0], Layout::default());
+    }
+
+    #[test]
+    fn a_base_keeps_its_old_version_for_the_documents_that_have_it() {
+        assert!(base("Thesis", 1).is_some());
+        let thesis: Vec<u32> = offered().filter(|base| base.base == "Thesis").map(|base| base.base_version).collect();
+        assert_eq!(thesis, [2]);
     }
 
     #[test]

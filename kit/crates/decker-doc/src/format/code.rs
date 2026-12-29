@@ -20,6 +20,8 @@
 //!
 //! The two raw blocks above are one block of the document, given for both outputs,
 //! because the second follows the first with no empty line between them.
+//!
+//! `{=typst .from-here}` is Typst whose rules also hold for what follows the block.
 
 use decker_text::markdown::Attrs;
 
@@ -31,6 +33,8 @@ use super::syntax::{caption_line, read_caption, read_common, write_common};
 
 /// What follows the backticks of raw markup for Typst.
 const TYPST: &str = "{=typst}";
+/// The same, for rules that hold from there on.
+const TYPST_FROM_HERE: &str = "{=typst .from-here}";
 /// What follows the backticks of raw markup for LaTeX.
 const LATEX: &str = "{=latex}";
 
@@ -59,8 +63,8 @@ pub(super) fn write(code: &Code, block: &BlockAttrs) -> Vec<String> {
 /// Writes raw markup: what is for Typst, then what is for LaTeX when there is some.
 pub(super) fn write_raw(raw: &Raw) -> Vec<String> {
     let mut lines = Vec::new();
-    if !raw.typst.is_empty() || raw.latex.is_empty() {
-        lines.extend(fence(TYPST, &raw.typst));
+    if !raw.typst.is_empty() || raw.latex.is_empty() || raw.from_here {
+        lines.extend(fence(if raw.from_here { TYPST_FROM_HERE } else { TYPST }, &raw.typst));
     }
     if !raw.latex.is_empty() {
         lines.extend(fence(LATEX, &raw.latex));
@@ -88,8 +92,8 @@ pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<
     let (info, source, mut next) = read_fence(lines, at);
     let mut block = BlockAttrs::default();
     let kind = match info {
-        TYPST => {
-            let mut raw = Raw { typst: source, latex: String::new() };
+        TYPST | TYPST_FROM_HERE => {
+            let mut raw = Raw { typst: source, latex: String::new(), from_here: info == TYPST_FROM_HERE };
             // What is for LaTeX follows on the very next line.
             if lines.get(next).is_some_and(|line| backticks(line) > 0) {
                 let (info, latex, after) = read_fence(lines, next);
@@ -100,7 +104,7 @@ pub(super) fn read(reader: &Reader, lines: &[&str], at: usize, drafts: &mut Vec<
             }
             BlockKind::Raw(raw)
         }
-        LATEX => BlockKind::Raw(Raw { typst: String::new(), latex: source }),
+        LATEX => BlockKind::Raw(Raw { latex: source, ..Raw::default() }),
         language => {
             let mut code = Code { source, language: language.to_string(), ..Code::default() };
             if let Some((caption, attrs, after)) = read_caption(lines, next) {

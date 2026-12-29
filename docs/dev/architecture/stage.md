@@ -48,7 +48,9 @@ what the element holds and where it goes is decided once, in
 `ElementKind`: text box, picture, video (or animated GIF), shape, table, displayed
 formula, Typst element, outline, **references** (the list of the entries cited, printed
 where the element is: the first one of the presentation takes Typst's one
-`bibliography`, title left out; `slides.references` in the template), and group.
+`bibliography`, title left out; `slides.references` in the template), **symbols** (the notations that the
+formulas of the slides use, by group: `shown_notations` in `decker-slides/src/notations.rs`, drawn by
+`notation-nomenclature` with their names; a table in PowerPoint, `pptx/notations.rs`), and group.
 Ready-made outlines (triangle, diamond, pentagon, hexagon, star, callout, block arrow)
 are `NewElement::Polygon`: a closed `ShapeKind::Path` from `Polygon::path`, edited as any
 path. The Typst element starts from a short working example (`ui/src/slides/starters.ts`:

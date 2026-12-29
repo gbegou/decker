@@ -82,4 +82,9 @@ heading: BlockId | null,
  * The file of the chapter the caret is in, when it has one of its own: a window can then
  * open that chapter alone.
  */
-chapter_file: string | null, };
+chapter_file: string | null, 
+/**
+ * The language of the block the caret is in, its own or that of its section; `None` when it is that
+ * of the document.
+ */
+language: string | null, };

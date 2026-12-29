@@ -3017,6 +3017,13 @@
             },
             "value": {
               "properties": {
+                "chapter_only": {
+                  "default": null,
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
                 "drawings": {
                   "anyOf": [
                     {
@@ -4579,6 +4586,18 @@
         {
           "properties": {
             "type": {
+              "const": "Schema",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Batch",
               "type": "string"
             },
@@ -5581,6 +5600,15 @@
         "figure_name": {
           "default": "",
           "type": "string"
+        },
+        "name_style": {
+          "$ref": "#/$defs/NameStyle",
+          "default": "plain"
+        },
+        "panel_size": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
         },
         "table_above": {
           "default": true,
@@ -7012,6 +7040,22 @@
         {
           "properties": {
             "type": {
+              "const": "ProposeMetadata",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Metadata"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetPictureInfo",
               "type": "string"
             },
@@ -8048,7 +8092,6 @@
       "type": "object"
     },
     "Difference": {
-      "additionalProperties": false,
       "properties": {
         "author": {
           "default": "",
@@ -8073,6 +8116,9 @@
         "of": {
           "$ref": "#/$defs/DifferenceOf",
           "default": "file"
+        },
+        "proposed": {
+          "type": "boolean"
         },
         "theirs": {
           "type": [
@@ -8590,6 +8636,22 @@
             },
             "value": {
               "$ref": "#/$defs/Credits"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Symbols",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SymbolList"
             }
           },
           "required": [
@@ -9800,6 +9862,13 @@
         "numbered": {
           "type": "boolean"
         },
+        "section_language": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "text": {
           "$ref": "#/$defs/Text"
         }
@@ -9933,6 +10002,22 @@
         "duplicates"
       ],
       "type": "object"
+    },
+    "IndentFirst": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "always",
+          "type": "string"
+        },
+        {
+          "const": "never",
+          "type": "string"
+        }
+      ]
     },
     "IndexMark": {
       "properties": {
@@ -11007,6 +11092,8 @@
           "$ref": "#/$defs/Captions",
           "default": {
             "figure_name": "",
+            "name_style": "plain",
+            "panel_size": 1.0,
             "table_above": true,
             "table_name": ""
           }
@@ -11097,6 +11184,7 @@
         "running": {
           "$ref": "#/$defs/Running",
           "default": {
+            "first_page_header": false,
             "footer": {
               "center": "",
               "left": "",
@@ -11107,13 +11195,22 @@
               "left": "",
               "right": ""
             },
+            "header_italic": false,
+            "header_rule": false,
+            "left_header": {
+              "center": "",
+              "left": "",
+              "right": ""
+            },
             "page_numbers": true
           }
         },
         "symbols": {
           "$ref": "#/$defs/Symbols",
           "default": {
-            "links": false
+            "links": false,
+            "order": "listed",
+            "title": ""
           }
         },
         "tables": {
@@ -11129,9 +11226,11 @@
             "font": "",
             "hyphenate": true,
             "indent": "0pt",
+            "indent_first": "auto",
             "justify": true,
             "leading": 0.65,
             "line_numbers": false,
+            "math_font": "",
             "paragraph_spacing": "auto",
             "size": "11pt"
           }
@@ -11167,7 +11266,6 @@
       "type": "object"
     },
     "LayoutProposal": {
-      "additionalProperties": false,
       "properties": {
         "author": {
           "default": "",
@@ -11660,6 +11758,22 @@
         "text"
       ],
       "type": "object"
+    },
+    "ListOrder": {
+      "oneOf": [
+        {
+          "const": "listed",
+          "type": "string"
+        },
+        {
+          "const": "alphabetical",
+          "type": "string"
+        },
+        {
+          "const": "first-use",
+          "type": "string"
+        }
+      ]
     },
     "Listing": {
       "oneOf": [
@@ -14155,6 +14269,22 @@
       ],
       "type": "object"
     },
+    "NameStyle": {
+      "oneOf": [
+        {
+          "const": "plain",
+          "type": "string"
+        },
+        {
+          "const": "bold",
+          "type": "string"
+        },
+        {
+          "const": "small-caps",
+          "type": "string"
+        }
+      ]
+    },
     "NewElement": {
       "oneOf": [
         {
@@ -14378,6 +14508,18 @@
         {
           "properties": {
             "type": {
+              "const": "Symbols",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Kind",
               "type": "string"
             },
@@ -14439,6 +14581,18 @@
           "properties": {
             "type": {
               "const": "Credits",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Symbols",
               "type": "string"
             }
           },
@@ -14942,7 +15096,7 @@
     "NotationUse": {
       "properties": {
         "at": {
-          "$ref": "#/$defs/Position"
+          "$ref": "#/$defs/UsePlace"
         },
         "context": {
           "type": "string"
@@ -17257,7 +17411,6 @@
       ]
     },
     "ProposedField": {
-      "additionalProperties": false,
       "properties": {
         "before": {},
         "path": {
@@ -17333,6 +17486,10 @@
     },
     "Raw": {
       "properties": {
+        "from_here": {
+          "default": false,
+          "type": "boolean"
+        },
         "latex": {
           "type": "string"
         },
@@ -17529,6 +17686,10 @@
         },
         {
           "const": "Number",
+          "type": "string"
+        },
+        {
+          "const": "Parens",
           "type": "string"
         },
         {
@@ -18830,6 +18991,22 @@
         {
           "properties": {
             "type": {
+              "const": "Schema",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Batch",
               "type": "string"
             },
@@ -19495,6 +19672,10 @@
     "Running": {
       "additionalProperties": false,
       "properties": {
+        "first_page_header": {
+          "default": false,
+          "type": "boolean"
+        },
         "footer": {
           "$ref": "#/$defs/Heads",
           "default": {
@@ -19504,6 +19685,22 @@
           }
         },
         "header": {
+          "$ref": "#/$defs/Heads",
+          "default": {
+            "center": "",
+            "left": "",
+            "right": ""
+          }
+        },
+        "header_italic": {
+          "default": false,
+          "type": "boolean"
+        },
+        "header_rule": {
+          "default": false,
+          "type": "boolean"
+        },
+        "left_header": {
           "$ref": "#/$defs/Heads",
           "default": {
             "center": "",
@@ -19594,6 +19791,24 @@
           "properties": {
             "type": {
               "const": "Layout",
+              "type": "string"
+            },
+            "value": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Difference",
               "type": "string"
             },
             "value": {
@@ -20038,6 +20253,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
           ]
         },
         "section": {
@@ -21611,6 +21832,34 @@
               "required": [
                 "query",
                 "with"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RenameNotation",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
               ],
               "type": "object"
             }
@@ -23696,12 +23945,32 @@
       ],
       "type": "object"
     },
+    "SymbolList": {
+      "properties": {
+        "size": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Symbols": {
       "additionalProperties": false,
       "properties": {
         "links": {
           "default": false,
           "type": "boolean"
+        },
+        "order": {
+          "$ref": "#/$defs/ListOrder",
+          "default": "listed"
+        },
+        "title": {
+          "default": "",
+          "type": "string"
         }
       },
       "type": "object"
@@ -23937,6 +24206,10 @@
           "$ref": "#/$defs/Length",
           "default": "0pt"
         },
+        "indent_first": {
+          "$ref": "#/$defs/IndentFirst",
+          "default": "auto"
+        },
         "justify": {
           "default": true,
           "type": "boolean"
@@ -23949,6 +24222,10 @@
         "line_numbers": {
           "default": false,
           "type": "boolean"
+        },
+        "math_font": {
+          "default": "",
+          "type": "string"
         },
         "paragraph_spacing": {
           "anyOf": [
@@ -24213,6 +24490,42 @@
         {
           "const": "Acronym",
           "type": "string"
+        }
+      ]
+    },
+    "UsePlace": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Document",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Slides",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/SlideSelection"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },

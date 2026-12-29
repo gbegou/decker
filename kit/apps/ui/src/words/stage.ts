@@ -136,6 +136,8 @@ export const stage = {
   "newReferencesSlide.help": explain("Add a slide after the current one, with every cited entry."),
   "newCreditsSlide": command("New credits slide"),
   "newCreditsSlide.help": explain("Add a slide after the current one, with every picture credit, even those not shown on their slides."),
+  "newSymbolsSlide": command("New symbols slide"),
+  "newSymbolsSlide.help": explain("Add a slide after the current one, with the notations used in the presentation."),
   "insertSlideNumber": command("Slide number"),
   "insertSlideNumber.help": explain("Add the slide number to the current slide's layout, for every slide that uses it."),
   "insertDateField": command("Date"),

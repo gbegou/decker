@@ -23,7 +23,7 @@ use super::apply::{apply, Applied, Context, RENAME_KEYS};
 use super::{Done, Input, OpenDocument};
 use crate::bib_entries::BibEntryEdit;
 use crate::folder::FolderError;
-use crate::history::{FileEdit, Stepped};
+use crate::history::{may_step, FileEdit, Stepped};
 
 /// The file a first entry goes to when the document names no bibliography.
 const NEW_FILE: &str = "references.bib";
@@ -411,17 +411,9 @@ impl OpenDocument {
     }
 
     /// Refuses an undo or a redo that would write over what someone else wrote in the bibliography
-    /// or the notations since: these are written at once, not at the next save, and the step only
-    /// knows the whole of what they held.
+    /// or the notations since (see [`may_step`]).
     pub(super) fn may_step(&self, undoing: bool) -> Result<(), EditError> {
-        for (name, held) in self.history.files_to_step(undoing) {
-            let there = self.folder.bytes_beside(name).map_err(|error| EditError::File(error.to_string()))?;
-            if there.as_deref() != held {
-                let what = if undoing { "undo" } else { "redo" };
-                return Err(EditError::File(format!("Could not {what}: another program has changed {name} since.")));
-            }
-        }
-        Ok(())
+        may_step(&self.folder, self.history.files_to_step(undoing), undoing).map_err(EditError::File)
     }
 
     /// Reads again what is made of these files, which were just written here.

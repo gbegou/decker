@@ -48,9 +48,9 @@
         key: "symbols.latin",
         title: [Latin letters],
         entries: (
-          (name: "pressure", symbol: pressure, description: [Static pressure], units: [Pa]),
+          (name: "velocity", symbol: velocity, description: [Velocity], units: $"m/s"$),
+          (name: "pressure", symbol: pressure, description: [Static pressure], units: $"Pa"$),
           (name: "redelta", symbol: redelta, description: [Reynolds number based on #blthickness], units: none),
-          (name: "velocity", symbol: velocity, description: [Velocity], units: [m/s]),
         ),
         subsections: (
         ),
@@ -59,9 +59,9 @@
         key: "symbols.greek",
         title: [Greek letters],
         entries: (
-          (name: "blthickness", symbol: blthickness, description: [Boundary-layer thickness], units: [m]),
-          (name: "viscosity", symbol: viscosity, description: [Dynamic viscosity], units: [Pa s]),
           (name: "density", symbol: density, description: [Density], units: [kg/m#super[3]]),
+          (name: "viscosity", symbol: viscosity, description: [Dynamic viscosity], units: $"Pa" thin "s"$),
+          (name: "blthickness", symbol: blthickness, description: [Boundary-layer thickness], units: $"m"$),
         ),
         subsections: (
         ),
@@ -141,11 +141,21 @@
   )
 }
 
-/// The nomenclature: symbol, description and units of each notation, by group. With `marked`, each line has
+/// The sections with the entries of these names alone, those left without any taken out.
+#let notation-only(sections, names) = {
+  let kept(section) = (..section, entries: section.entries.filter(entry => entry.name in names))
+  sections.map(section => {
+    let subsections = section.subsections.map(kept).filter(sub => sub.entries.len() > 0)
+    (..kept(section), subsections: subsections)
+  }).filter(section => section.entries.len() + section.subsections.len() > 0)
+}
+
+/// The nomenclature: symbol, description and units of each notation, by group. `only` gives the names of
+/// those to list, when it is not all of them. With `marked`, each line has
 /// the label that the symbols of the text lead to in a PDF. `page` gives the page where a
 /// notation is first used, by its name: one more column.
-#let notation-nomenclature(title: [Nomenclature], marked: false, page: none, ..options) = notation-list(
-  notation-groups,
+#let notation-nomenclature(title: [Nomenclature], marked: false, page: none, only: none, ..options) = notation-list(
+  if only == none { notation-groups } else { notation-only(notation-groups, only) },
   entry => {
     let mark = if marked [#std.metadata(entry.name)#std.label("decker-symbol-" + entry.name)]
     (mark + entry.symbol, entry.description, entry.units, ..if page == none { () } else { (page(entry.name),) })

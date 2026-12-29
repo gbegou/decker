@@ -17,7 +17,7 @@
 //! The modules are read in this order: `inline` (a text: words, styles, formulas,
 //! citations), `blocks` (paragraphs, headings, lists, formulas), `floats` (figures,
 //! tables, code), `preamble` (the class, the packages), `title` (the title block, as
-//! the journal's record says), and this file, which puts them together. Beside them, `letters`
+//! the journal's record says), `styles` (what the layout says of numbers and running heads), and this file, which puts them together. Beside them, `letters`
 //! says which characters pdfLaTeX prints, `entries` makes the bibliography ready for BibTeX, and
 //! `guide` writes how to make the PDF, and `places` finds where each block is in the source.
 //!
@@ -38,6 +38,7 @@ mod languages;
 mod letters;
 mod places;
 mod preamble;
+mod styles;
 mod title;
 
 use std::collections::BTreeSet;
@@ -97,6 +98,8 @@ struct Writer<'a> {
     engine: Engine,
     /// The characters of the listings pdfLaTeX has no font for.
     beyond: BTreeSet<char>,
+    /// Whether the body has code, which `listings` prints and numbers.
+    listings: bool,
     /// The packages the body turned out to need, besides those always loaded.
     packages: BTreeSet<&'static str>,
     /// The kinds of theorems the body uses: each is declared in the preamble.
@@ -146,6 +149,7 @@ impl<'a> Writer<'a> {
             engine,
             beyond: BTreeSet::new(),
             packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
+            listings: false,
             theorems: BTreeSet::new(),
             front,
             appendix: false,
@@ -290,6 +294,10 @@ pub fn export_for(
     let Prepared { mut written, beside, commands } = prepared(document, notations.as_ref(), from, &cleaner);
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
+    if asked.chapter.is_some() && !written.has_chapters {
+        let message = "The PDF has the whole document: a LaTeX class without chapters can't leave some out.";
+        written.diagnostics.push(Diagnostic::note("latex.chapter", Place::Document, message));
+    }
     log::info!("writing a LaTeX project in {}", to.display());
     let mut files = Vec::new();
     for (name, text) in written.in_files(asked.chapter.and_then(|file| files::rank_of(document, file))) {
@@ -379,6 +387,7 @@ fn commands(document: &Document, set: &NotationSet, languages: &BTreeSet<&'stati
     // A symbol that differs per language switches between the languages loaded.
     let loaded =
         |language: &str| crate::languages::babel(language).filter(|name| languages.contains(name)).map(String::from);
+    let set = document.in_list_order(set);
     let is_list = |block: &Block| matches!(block.kind, BlockKind::Listing(Listing::Symbols));
     let made = if document.layout.symbols.links && document.blocks().iter().any(is_list) {
         set.to_linked_latex(&document.meta.language, &loaded)
@@ -521,3 +530,5 @@ mod tests;
 mod tests_languages;
 #[cfg(test)]
 mod tests_places;
+#[cfg(test)]
+mod tests_styles;

@@ -270,7 +270,7 @@ fn call_of(
     choices: Box<PdfChoices>,
 ) -> Call {
     // An assistant cannot have LaTeX run on what a document holds: what was not typeset is told.
-    let written = |format, path| Call::Export { session, format, path, drawings: None };
+    let written = |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None };
     match format {
         Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
         Format::PdfHandout => Call::SlidesExportPdf { session, path, of: handout, choices },

@@ -72,6 +72,19 @@ def test_another_picture_keeps_the_place_and_the_builds(pres: decker.Presentatio
     assert [step["at"] for step in picture.steps] == [0, 2]
 
 
+def test_a_latex_preamble_becomes_the_notations_of_a_talk(pres: decker.Presentation):
+    assert pres.notations() == []
+    left = pres.import_notations(r"\newcommand{\speed}{\mathbf{u}} \newcommand{\pick}[2][x]{#1_#2}")
+    assert list(left) == ["pick"]
+    assert [one["name"] for one in pres.notations()] == ["speed"]
+    assert list(pres.import_notations(r"\newcommand{\speed}{c}")) == ["speed"]
+    assert pres.import_notations(r"\newcommand{\speed}{c}", replace=True) == {}
+    pres.slides[0].add_text("It moves at $speed$.", markdown=True)
+    assert not [one for one in pres.diagnostics() if one.level == "error"]
+    pres.save()
+    assert "speed" in (pres.path / "notations.toml").read_text(encoding="utf-8")
+
+
 def test_words_are_found_and_replaced(pres: decker.Presentation):
     slide = pres.slides[0]
     box = slide.add_text("A tank, two tanks.")

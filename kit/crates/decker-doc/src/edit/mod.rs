@@ -48,6 +48,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod awaited;
 mod chapters;
 mod citations;
 mod command;
@@ -225,12 +226,15 @@ pub struct Editor<'a> {
     /// The files that are in the folder and are no chapter of the document: see
     /// [`Editor::beside`].
     beside: BTreeSet<String>,
+    /// The names of the acronyms, which tell an acronym from a citation in a line that is read: see
+    /// [`Editor::knowing`].
+    acronyms: BTreeSet<String>,
 }
 
 impl<'a> Editor<'a> {
     /// An editor of a document, for a person at a time.
     pub fn new(document: &'a mut Document, stamp: Stamp) -> Editor<'a> {
-        Editor { document, stamp, beside: BTreeSet::new() }
+        Editor { document, stamp, beside: BTreeSet::new(), acronyms: BTreeSet::new() }
     }
 
     /// The same editor, told which files are in the folder and are no chapter of the document.
@@ -239,6 +243,13 @@ impl<'a> Editor<'a> {
     #[must_use]
     pub fn beside<'n>(mut self, files: impl IntoIterator<Item = &'n str>) -> Editor<'a> {
         self.beside = files.into_iter().map(crate::same_file_key).collect();
+        self
+    }
+
+    /// The same editor, told the names of the acronyms of the document.
+    #[must_use]
+    pub fn knowing(mut self, acronyms: BTreeSet<String>) -> Editor<'a> {
+        self.acronyms = acronyms;
         self
     }
 
@@ -261,7 +272,15 @@ impl<'a> Editor<'a> {
 
     /// Applies the operations of a command together and gives what the command did.
     fn commit(&mut self, name: &str, operations: Vec<Operation>, caret: Option<Position>) -> Result<Change, EditError> {
-        let undo = self.document.apply_all(Transaction { name: name.to_string(), operations })?;
+        let labels = awaited::labels_given(&operations);
+        let mut undo = self.document.apply_all(Transaction { name: name.to_string(), operations })?;
+        let settled = awaited::references_to(self.document, &labels);
+        if !settled.is_empty() {
+            let mut first = self.document.apply_all(Transaction { name: name.to_string(), operations: settled })?;
+            // What was done last is undone first.
+            first.operations.append(&mut undo.operations);
+            undo = first;
+        }
         Ok(Change { undo, caret })
     }
 

@@ -25,18 +25,29 @@ pub(super) fn fields(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let of_file = file.unread.keys().map(|name| format!("file.{name}"));
     let notes = document.comments.iter().flat_map(|one| one.replies.iter().chain([&one.note]));
     let of_comments = notes.flat_map(|one| &one.unread).map(|(name, _)| format!("comments.{name}"));
-    let names: BTreeSet<String> = of_authors.chain(of_pictures).chain(of_file).chain(of_comments).collect();
+    let of_proposals = document.proposals.iter().flat_map(|one| {
+        let of_changes = one.changes.iter().flat_map(|change| change.unread.keys());
+        one.unread
+            .keys()
+            .map(|name| format!("proposals.{name}"))
+            .chain(of_changes.map(|name| format!("proposals.changes.{name}")))
+    });
+    let of_differences =
+        document.differences.iter().flat_map(|one| one.unread.keys()).map(|name| format!("differences.{name}"));
+    let of_people = of_authors.chain(of_pictures).chain(of_file).chain(of_comments);
+    let names: BTreeSet<String> = of_people.chain(of_proposals).chain(of_differences).collect();
     for name in unread.keys().chain(&names) {
         say("field", name, UNREAD_HINT.to_string());
     }
     for name in document.layout.unread.keys() {
         say("option", &format!("layout.{name}"), UNREAD_HINT.to_string());
     }
-    for name in document.layout.running.unknown_fields() {
-        let known = decker_layout::Running::FIELDS.join(", ");
+    for name in decker_layout::unknown_head_fields(&document.layout) {
+        let known: Vec<String> = decker_layout::head_fields().iter().map(|field| format!("`{{{field}}}`")).collect();
+        let known = known.join(", ");
         say(
             "field",
-            &name,
+            &format!("{{{name}}}"),
             format!("It's printed as it is written in the header or the footer. The fields are {known}."),
         );
     }
@@ -108,7 +119,9 @@ mod tests {
     fn each_name_decker_does_not_know_is_said_once_and_kept() {
         let text = "+++\nroom = 12\n\n[[authors]]\nname = \"Ana\"\nphone = \"12\"\n\n[layout]\nbase = \"A4 article\"\n\
                     base_version = 1\n\n[layout.page]\nbleed = \"1cm\"\n\n[layout.running.header]\n\
-                    left = \"{date} {title}\"\n+++\n\n# One {.boxed}\n\n[2 points]{.pts} and [3]{.pts}, [$x$]{.pts}.\n\n\
+                    left = \"{dat} {title}\"\n\n\
+                    [[proposals]]\nid = 1\nseen = 2026-12-01\n\n[[proposals.changes]]\npath = [\"text\"]\nwhy = \"B5\"\n\n\
+                    [[differences]]\nid = 1\nrank = 2\n+++\n\n# One {.boxed}\n\n[2 points]{.pts} and [3]{.pts}, [$x$]{.pts}.\n\n\
                     ![A tank.](tank.png){width=\"8cm\"}\n";
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let companions = Companions::default();
@@ -122,15 +135,28 @@ mod tests {
             [
                 "field `room`.",
                 "field `authors.phone`.",
+                "field `differences.rank`.",
+                "field `proposals.changes.why`.",
+                "field `proposals.seen`.",
                 "option `layout.page.bleed`.",
-                "field `{date}`.",
+                "field `{dat}`.",
                 "attribute `.boxed`.",
                 "attribute `.pts`, used 3 times.",
                 "attribute `width=\"8cm\"`."
             ]
         );
         let written = decker_doc::format::write(&document).expect("written");
-        for kept in ["room = 12", "phone = \"12\"", "bleed = \"1cm\"", "{.boxed}", "[2 points]{.pts}", "[$x$]{.pts}"] {
+        for kept in [
+            "room = 12",
+            "seen = 2026-12-01",
+            "why = \"B5\"",
+            "rank = 2",
+            "phone = \"12\"",
+            "bleed = \"1cm\"",
+            "{.boxed}",
+            "[2 points]{.pts}",
+            "[$x$]{.pts}",
+        ] {
             assert!(written.contains(kept), "{kept} in {written}");
         }
         assert!(written.contains("{width=\"8cm\"}"), "{written}");

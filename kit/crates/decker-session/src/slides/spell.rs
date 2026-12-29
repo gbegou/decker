@@ -228,6 +228,8 @@ impl OpenPresentation {
     /// stops reading the computer's own dictionaries. For tests.
     pub fn use_settings_folder(&mut self, folder: Option<std::path::PathBuf>) {
         self.library = crate::library::Library::new(crate::settings::Settings::at(folder.clone()));
+        let settings = crate::settings::Settings::at(folder.clone());
+        self.notation_library = crate::notation_library::NotationLibrary::new(settings);
         self.spelling.use_settings_folder(folder);
     }
 

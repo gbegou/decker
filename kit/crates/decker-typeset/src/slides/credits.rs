@@ -1,4 +1,5 @@
-//! The credits printed on a slide away from their pictures: small in its corner, or at its foot.
+//! The credits printed on a slide away from their pictures: small in its corner, or at its foot. Also
+//! the lists a slide can have of what the others show: the credits, the notations.
 //!
 //! They are gathered from the pictures the slide shows, those of its layout too, each credit once however
 //! many pictures it is of. The foot is where the layout says `{{credits}}`; a layout that does not gets
@@ -6,7 +7,9 @@
 //! start: the line is of the slide, not of the element.
 
 use decker_doc::{Credit, CreditPlace};
-use decker_slides::{picture_credits, Credits, Element, ElementKind, Layout, Presentation, Slide};
+use decker_slides::{
+    picture_credits, shown_notations, Credits, Element, ElementKind, Layout, Presentation, Slide, SymbolList,
+};
 
 use super::page::{background, Scene};
 use super::{color, Writer};
@@ -100,6 +103,32 @@ impl Writer<'_> {
         let mut call = Call::new("slides.picture-credits")
             .arg(Value::Array(entries.iter().map(listed).collect()))
             .named("size", Value::Pt(credits.size.unwrap_or(LIST_SIZE)));
+        if let Some(chosen) = scene.layout.style.color {
+            call = call.named("color", color(chosen));
+        }
+        out.value(call);
+        out
+    }
+
+    /// Writes the list of the notations that the slides use.
+    pub(super) fn symbols_list(&self, scene: &Scene, symbols: &SymbolList) -> Content {
+        let texts = &self.options.texts;
+        let known = |name: &str| texts.notations.is_some() && texts.symbols.contains(name);
+        let used = shown_notations(self.presentation, self.options.output, &known);
+        let list = if used.is_empty() {
+            Value::None
+        } else {
+            let names = used.iter().map(|name| Value::string(name)).collect();
+            let list =
+                Call::new("notation-nomenclature").named("title", Value::None).named("only", Value::Array(names));
+            Value::Call(list)
+        };
+        let mut out = Content::new();
+        // On the page of the editor, an empty list says what comes there.
+        let mut call = Call::new("slides.symbols")
+            .arg(list)
+            .named("size", Value::Pt(symbols.size.unwrap_or(LIST_SIZE)))
+            .named("explained", self.options.output.is_none());
         if let Some(chosen) = scene.layout.style.color {
             call = call.named("color", color(chosen));
         }

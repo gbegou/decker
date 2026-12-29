@@ -5,6 +5,8 @@
 
 use crate::inline::{Acronym, AcronymForm, Citation, CitationForm, IndexMark, Reference, ReferenceForm};
 
+use crate::label_kinds::kind_of_label;
+
 use super::attrs::Attrs;
 use super::keys;
 
@@ -129,7 +131,27 @@ fn citation_words(words: &str) -> String {
 ///
 /// Markdown can say "in the sentence" for one entry without words before it only: any
 /// other citation is written in brackets.
+///
+/// A key that starts as a label does (`eq:0`) and stands alone would be read back as a cross-reference: what is
+/// written then goes in a span that says it is a citation, `[[@eq:0]]{.cite}`, `[@eq:0]{.cite}` in the sentence.
 pub(super) fn citation(citation: &Citation) -> Written {
+    let written = plain_citation(citation);
+    let [item] = citation.items.as_slice() else { return written };
+    if !item.prefix.is_empty() || kind_of_label(&item.key).is_none() {
+        return written;
+    }
+    let name = keys::write_name(&item.key);
+    match written {
+        Written::Bare { .. } => Written::Markup(format!("[{name}]{{.cite}}")),
+        Written::BareWithLocator { locator, .. } => Written::Markup(format!("[{name} [{locator}]]{{.cite}}")),
+        // With a locator, brackets are a citation whatever the key is.
+        Written::Markup(markup) if item.locator.is_empty() => Written::Markup(format!("[{markup}]{{.cite}}")),
+        other => other,
+    }
+}
+
+/// A citation as it is written when nothing else can be meant.
+fn plain_citation(citation: &Citation) -> Written {
     if let (CitationForm::Narrative, [item]) = (citation.form, citation.items.as_slice()) {
         if item.prefix.is_empty() && item.locator.is_empty() {
             return Written::Bare { minus: false, name: item.key.clone() };
@@ -155,12 +177,13 @@ pub(super) fn citation(citation: &Citation) -> Written {
 }
 
 /// Writes a cross-reference: `@label` for "Figure 3", `-@label` for the number alone,
-/// `[@label]{.page}` for the page.
+/// `[@label]{.parens}` for the number between parentheses, `[@label]{.page}` for the page.
 pub(super) fn reference(reference: &Reference) -> Written {
     let name = reference.label.clone();
     match reference.form {
         ReferenceForm::Full => Written::Bare { minus: false, name },
         ReferenceForm::Number => Written::Bare { minus: true, name },
+        ReferenceForm::Parens => Written::Markup(format!("[{}]{{.parens}}", keys::write_name(&name))),
         ReferenceForm::Page => Written::Markup(format!("[{}]{{.page}}", keys::write_name(&name))),
     }
 }

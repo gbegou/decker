@@ -379,6 +379,38 @@ export const writeScenes = {
       await page.getByRole("alertdialog").waitFor();
     });
   },
+  /** What the layout of a thesis asks, and what the window of one of its chapters asks before an export. */
+  async thesis({ open, step }) {
+    const folder = await paperFolder();
+    await mkdir(join(folder, "chapters"), { recursive: true });
+    await writeFile(
+      join(folder, "document.md"),
+      '+++\ntitle = "Tides"\n+++\n\n# Theory\n\nWe use @eq:energy here.\n\n$$ E = m c^2 $$ {#eq:energy}\n\n::: {.chapter file="chapters/tank.md"}\n:::\n',
+    );
+    await writeFile(join(folder, "chapters/tank.md"), '+++\nmain = "../document.md"\n+++\n\n# The tank\n\nDeep.\n');
+    const page = await open(folder, DOCKED);
+    await page.waitForSelector(".sheet img");
+    await choose(page, "View", "toggleDocument");
+    const panel = page.getByRole("region", { name: "Document" });
+    await panel.getByRole("combobox", { name: /Template/ }).selectOption("Thesis");
+    const first = panel.locator('[data-field="running.left_header.left"]');
+    await step("text-settings", () => panel.locator('[data-field="text.math_font"]').evaluate((field) => field.scrollIntoView({ block: "start" })));
+    await step("headers", () => first.evaluate((field) => field.scrollIntoView({ block: "center" })));
+    await step("lists", () => panel.locator('[data-field="symbols.title"]').scrollIntoViewIfNeeded());
+    await choose(page, "View", "toggleDocument");
+    await step("equation-reference", async () => {
+      await goTo(page, "Theory");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Home");
+      for (let i = 0; i < 7; i += 1) await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Shift+ArrowRight");
+      await page.keyboard.press("F4");
+    });
+    await step("section-language", () => goTo(page, "The tank"));
+    const chapter = await open(join(folder, "chapters/tank.md"), DOCKED);
+    await chapter.waitForSelector(".sheet img");
+    await step("chapter-or-whole", () => choose(chapter, "File", "exportWord"));
+  },
   /** A document that came with an address to share it at. */
   async shared({ open, step, view }) {
     const folder = await paperFolder();

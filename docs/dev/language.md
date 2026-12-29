@@ -218,7 +218,7 @@ for two languages).
 | Date printed in the document | the document | free text; "Today" writes it in the document language |
 | Dates in the interface (versions, recovery) | the system | `toLocaleString`, as `Versions.svelte` does today |
 | Sorting of bibliography | the document | the CSL style, through Typst |
-| Sorting of the index, acronyms, symbols | the document | letters compared without case or accents; no full collation library (ICU collation data is large, to verify) |
+| Sorting of the index, and of acronyms and symbols when the layout asks for the alphabet | the document | letters compared without case or accents; no full collation library (ICU collation data is large, to verify) |
 | Paper of a new document | the system, once | Letter base in the US and Canada, else `A4 article`; then stored in the layout |
 | Quotes, hyphenation, French spaces | the passage | Typst, section 1 |
 

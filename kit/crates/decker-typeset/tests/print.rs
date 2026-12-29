@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use decker_layout::{bases, Layout};
+use decker_layout::{offered, Layout};
 use decker_typeset::{Engine, Files, Options};
 
 /// A paper where everything has a number, and is named before it is printed or after. Each
@@ -192,7 +192,7 @@ fn digest(name: &str, text: &str, own_numbers: bool) -> String {
 
 /// The layouts decker comes with, and one that numbers all it can the other way.
 fn layouts() -> Vec<(String, Layout)> {
-    let mut layouts: Vec<(String, Layout)> = bases().iter().map(|base| (base.base.clone(), base.clone())).collect();
+    let mut layouts: Vec<(String, Layout)> = offered().map(|base| (base.base.clone(), base.clone())).collect();
     let mut other = Layout::default();
     other.numbering.equations_by_section = true;
     other.numbering.figures_by_section = true;

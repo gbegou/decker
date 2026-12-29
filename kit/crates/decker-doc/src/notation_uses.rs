@@ -22,7 +22,7 @@ pub enum UseKind {
 }
 
 /// One use of a notation or an acronym.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotationUse {
     /// The name used.
     pub name: String,
@@ -37,8 +37,8 @@ pub struct NotationUse {
 /// About how many characters of a formula are kept as the context of a use.
 const LONGEST: usize = 60;
 
-/// A formula shortened for a list.
-fn short(source: &str) -> String {
+/// A formula on one line, shortened, for a list.
+pub fn short_formula(source: &str) -> String {
     let flat: String = source.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.chars().count() > LONGEST {
         format!("{}…", flat.chars().take(LONGEST).collect::<String>())
@@ -78,7 +78,7 @@ impl Document {
                         name: word.text,
                         kind: UseKind::Formula,
                         at,
-                        context: short(&equation.source),
+                        context: short_formula(&equation.source),
                     });
                 }
             }
@@ -87,7 +87,7 @@ impl Document {
                 match &spot.inline.kind {
                     InlineKind::Math(math) => {
                         for word in formula_words(&math.source).into_iter().filter(|word| known(&word.text)) {
-                            let context = short(&math.source);
+                            let context = short_formula(&math.source);
                             uses.push(NotationUse { name: word.text, kind: UseKind::Formula, at: at.clone(), context });
                         }
                     }

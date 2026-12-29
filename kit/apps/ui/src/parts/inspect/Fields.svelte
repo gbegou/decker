@@ -61,7 +61,7 @@
 {#each groups as group}
   <fieldset>
     <legend>{say(group.title)}</legend>
-    {#each group.fields as field}
+    {#each group.fields.filter((field) => !field.needs || valueAt(of, field.needs) === true) as field (`${field.path} ${field.words}`)}
       {@const value = valueAt(of, field.path)}
       {#if field.kind === "check"}
         <label class="check">
@@ -214,7 +214,7 @@
           <span>{say(field.words)}</span>
           <input
             data-field={field.path}
-            list={field.kind === "font" ? `${unique}-fonts` : undefined}
+            list={field.kind === "font" ? `${unique}-fonts` : field.kind === "text" && field.offers ? `${unique}-${field.path}` : undefined}
             placeholder={unset(field.path) || (field.hint ? say(field.hint) : "")}
             spellcheck="false"
             {@attach kept(() => String(valueAt(of, field.path) ?? ""), (text) => {
@@ -224,6 +224,11 @@
             })}
           />
         </label>
+        {#if field.kind === "text" && field.offers}
+          <datalist id="{unique}-{field.path}">
+            {#each field.offers as offered}<option value={say(offered)}></option>{/each}
+          </datalist>
+        {/if}
       {/if}
     {/each}
   </fieldset>

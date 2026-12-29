@@ -49,6 +49,10 @@
   import { FileWork } from "$ui/session/fileWork.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
+  import { DETACHABLE } from "$ui/panels/panels";
+  import { Panels } from "$ui/panels/panels.svelte";
+  import { componentOf } from "$ui/panels/registry";
+  import type { PanelWindows } from "$ui/panels/windows";
   import { menusOf } from "./menus";
   import { canvasMenu } from "./canvasMenu";
   import { TABLE_MENU } from "./tableCommands";
@@ -72,6 +76,8 @@
   interface Props {
     backend: Backend;
     presentation: OpenPresentation;
+    /** Opens, finds and closes the window of the panel of the notations. */
+    windows: PanelWindows;
     /** Whether it was just made: its title is then selected, to be typed over. */
     fresh?: boolean;
     /** Asks which presentation and opens it instead of this one. */
@@ -91,7 +97,7 @@
     /** Asks for a file of layouts and where, and makes a new presentation from it. */
     onlayouts: () => void;
   }
-  let { backend, presentation, fresh = false, onopen, oncreate, onopenat, onclose, onmoved, onimport, onsettings, onlayouts }: Props = $props();
+  let { backend, presentation, windows, fresh = false, onopen, oncreate, onopenat, onclose, onmoved, onimport, onsettings, onlayouts }: Props = $props();
 
   // The color fields of the window offer the colors of the theme first.
   provideColors(() => presentation.colors);
@@ -115,9 +121,26 @@
   const reuse = new Reuse(backend, presentation);
   /** The version whose slides are compared with later ones, in a box, with all the versions. */
   let compared = $state.raw<{ version: Version; versions: Version[] } | null>(null);
+  /** Where the panel of the notations is: beside the slide or in a window of its own, whose requests come through the session. */
+  // svelte-ignore state_referenced_locally
+  const panels = new Panels(presentation, windows, localStorage);
+  // svelte-ignore state_referenced_locally
+  const hearWindows = presentation.onWindowRequest((request) => {
+    // The panel put a notation on the slide or went to one: this window comes forward.
+    if (request.type !== "Reveal") return;
+    canvas?.focus();
+    windows.raiseSelf();
+  });
+  onDestroy(() => {
+    hearWindows();
+    panels.dispose();
+  });
+  /** The panels that can have a window of their own and show beside the slide. */
+  const docked = $derived(DETACHABLE.filter((panel) => panels.isDocked(panel.id)));
   const view: Window = $state({
     macros,
     reuse,
+    panels,
     zoom: 1,
     sorter: true,
     notes: true,
@@ -141,7 +164,7 @@
     openFolder: () => void work.openFolder(),
     close: () => onclose(),
     // svelte-ignore state_referenced_locally
-    quit: backend.quit ? () => backend.quit?.() : null,
+    quit: backend.quit ? () => backend.quit && presentation.order.until(backend.quit()) : null,
     saveAs: () => void work.saveAs(),
     saveAsFolder: () => void work.saveAs(true),
     create: () => oncreate(),
@@ -168,7 +191,7 @@
     addBibEntries: () => bibFileField?.click(),
     createWithLayouts: () => onlayouts(),
     saveLayouts: () => void saveLayouts(),
-    presentWithTalk: (fromHere) => void present(fromHere),
+    presentWithTalk: (fromHere) => presentation.order.until(present(fromHere)),
   });
   // The editor is made anew for another presentation (see App.svelte), so the
   // presentation of the first drawing is the presentation for good.
@@ -262,11 +285,12 @@
    * Presents with decker Talk (talk.ts), from the first slide or the one shown. When Talk
    * cannot be started, says why and presents in this window's simple present mode instead.
    */
-  async function present(fromHere: boolean): Promise<void> {
+  async function present(fromHere: boolean): Promise<boolean> {
     const why = await presentWithTalk(presentation, fromHere ? presentation.slide : null);
-    if (why === null) return;
+    // The keys pressed next are for Talk, which hears them once it shows: none goes in the slide.
+    if (why === null) return false;
     work.refuse(why);
-    view.presenting = true;
+    return (view.presenting = true);
   }
   // When a talk given by Talk ends, the slide it stopped at is shown here.
   // svelte-ignore state_referenced_locally
@@ -486,7 +510,7 @@
           /></div>
       {/if}
     </main>
-    {#if view.inspector || view.review || view.versions || view.problems || macros.panel}
+    {#if view.inspector || view.review || view.versions || view.problems || macros.panel || docked.length > 0}
       <aside class="right side-panels">
         {#if view.inspector}
           <SidePanel name="inspector" onclose={() => shut(() => (view.inspector = false))}>{#key presentation.readings}<SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} />{/key}</SidePanel>
@@ -497,6 +521,14 @@
         {#if view.versions}
           <SidePanel name="versions" onclose={() => shut(() => (view.versions = false))}><Versions of={presentation} oncompare={(version, versions) => (compared = { version, versions })} onsign={onsettings} /></SidePanel>
         {/if}
+        {#each docked as panel (panel.id)}
+          {@const Panel = componentOf(panel.id, presentation)}
+          {#if Panel}
+            <SidePanel name={panel.id} onclose={() => shut(() => panels.show(panel.id))}>
+              <Panel document={presentation} newRequest={panels.creating[panel.id] ?? 0} onwent={() => canvas?.focus()} onplace={() => panels.detach(panel.id)} />
+            </SidePanel>
+          {/if}
+        {/each}
         {#if macros.panel}
           <SidePanel name="macros" onclose={() => shut(() => (macros.panel = false))}><MacroPanel {macros} /></SidePanel>
         {/if}

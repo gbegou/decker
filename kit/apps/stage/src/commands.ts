@@ -7,8 +7,9 @@
 import { diagnosisCommands } from "$ui/diagnosis/commands";
 import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
+import type { Panels } from "$ui/panels/panels.svelte";
 import type { WayBack } from "$ui/commands/panes";
-import { Registry, type Command, type CommandId } from "$ui/commands/registry";
+import { opensOf, Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, isCaret, nothingIn } from "$ui/slides/selection";
@@ -30,6 +31,8 @@ import { reuseCommands, type ReuseWindow } from "./reuseCommands";
 export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWindow, FormatWindow {
   /** The macros of this presentation: the list, the run, the panel. */
   macros: Macros;
+  /** The panel of the notations, beside the slide or in a window of its own. */
+  panels: Panels;
   zoom: number;
   /** Whether the strip of slides shows. */
   sorter: boolean;
@@ -191,14 +194,14 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "newPresentation", shortcut: "Mod+N", run: window.create, everywhere: true },
     { id: "openPresentation", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importPowerPoint", run: window.importFile, everywhere: true },
-    { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true },
+    { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true, opens: true },
     { id: "quit", shortcut: "Mod+Q", run: () => window.quit?.(), enabled: () => window.quit !== null, everywhere: true },
-    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true },
+    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true, opens: true },
     { id: "exportPowerPoint", run: window.exportPowerPoint },
     { id: "exportPng", run: window.exportPng },
     { id: "exportSvg", run: window.exportSvg },
     { id: "exportTypst", run: window.exportTypst },
-    { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true },
+    { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true, opens: true },
     { id: "presentTalk", shortcut: "F5", run: () => window.presentWithTalk(false), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "presentTalkHere", shortcut: "Shift+F5", run: () => window.presentWithTalk(true), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "undo", about: () => presentation.undoName, shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null || presentation.holding },
@@ -208,7 +211,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "paste", shortcut: "Mod+V", run: () => void presentation.paste(), enabled: onCanvas },
     { id: "duplicate", shortcut: "Mod+D", run: () => presentation.run({ type: "Duplicate" }), enabled: anything },
     { id: "deleteSelection", run: () => presentation.run({ type: "Delete" }), enabled: anything },
-    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), enabled: () => presentation.model !== null, everywhere: true },
+    { id: "find", shortcut: "Mod+F", run: () => (window.find = true), everywhere: true, atOnce: true, opens: true },
     {
       id: "selectAllElements",
       shortcut: "Mod+A",
@@ -262,10 +265,12 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "toggleSorter", run: () => (window.sorter = !window.sorter), active: () => window.sorter },
     { id: "toggleNotes", run: () => (window.notes = !window.notes), active: () => window.notes },
     { id: "toggleInspector", run: () => (window.inspector = !window.inspector), active: () => window.inspector },
-    { id: "properties", shortcut: "F4", before: window.propertiesKey.asked, run: () => window.toggleProperties(), everywhere: true },
-    { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true },
-    { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true },
+    { id: "properties", shortcut: "F4", before: window.propertiesKey.asked, run: () => window.toggleProperties(), everywhere: true, opens: "perhaps" },
+    { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true, opens: "perhaps" },
+    { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true, opens: "perhaps" },
     { id: "toggleReview", run: () => (window.review = !window.review), active: () => window.review },
+    { id: "toggleNotations", run: () => window.panels.show("notations"), active: () => window.panels.isDocked("notations") },
+    { id: "newNotation", run: () => window.panels.create("notations") },
     { id: "toggleVersions", run: () => (window.versions = !window.versions), active: () => window.versions },
     { id: "toggleProblems", run: () => (window.problems = !window.problems), active: () => window.problems },
     {
@@ -276,8 +281,8 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
       everywhere: true,
     },
     { id: "showInSource", run: () => ((window.source = true), window.sought++), enabled: () => presentation.slide !== null },
-    { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true },
-    { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true },
+    { id: "palette", shortcut: "Mod+Shift+P", run: () => (window.palette = true), everywhere: true, atOnce: true, opens: true },
+    { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true, opens: true },
     ...diagnosisCommands(),
     ...insertCommands(presentation, window),
     ...arrangeCommands(presentation, window),
@@ -297,11 +302,11 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
  * then repeat, makes a row of copies.
  */
 function repeatable(registry: Registry): void {
-  let last: (() => void) | null = null;
+  let last: Command | null = null;
   const ids = registry.all().map((command) => command.id).filter((id) => REPEATABLE.includes(id) || (id.startsWith("insert") && !HELD.includes(id)));
   for (const id of ids) {
     const command = registry.get(id);
-    registry.add({ ...command, run: () => ((last = command.run), command.run()) });
+    registry.add({ ...command, run: () => ((last = command), command.run()) });
   }
-  registry.add({ id: "repeatLast", shortcut: "Mod+Y", enabled: () => last !== null, run: () => last?.() });
+  registry.add({ id: "repeatLast", shortcut: "Mod+Y", enabled: () => last !== null, opens: () => opensOf(last), run: () => last?.run() });
 }

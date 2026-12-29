@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use decker_doc::{Diagnostic, Place};
-use decker_science::bib::{plain, BibEntry};
+use decker_science::bib::{edition_words, plain, BibEntry};
 use decker_science::BibFile;
 use decker_text::{Citation, CitationForm, CitationItem};
 
@@ -261,7 +261,10 @@ fn reference(entry: &BibEntry) -> Vec<(String, bool)> {
         // A book's title is the work, in italics; an article's is in its journal.
         out.push((format!("{title}. "), container.is_none()));
     }
+    // What the PDF says too, in the same words: which thesis it is, and which edition of a book.
     let mut details = Vec::new();
+    details.extend(entry.thesis().map(|thesis| clean(&thesis)));
+    details.extend(get("edition").map(|edition| edition_words(&edition, "ed.")));
     if let Some(volume) = get("volume") {
         details.push(match get("number") {
             Some(number) => format!("{volume}({number})"),
@@ -357,6 +360,22 @@ mod tests {
         assert_eq!(given_first("Le Gall, Ana"), "Ana Le Gall");
         assert_eq!(given_first("Dvo\\v{r}\\'ak, Anton\\'in"), "Antonín Dvořák");
         assert_eq!(clean("{T}he \\'{e}t\\'e -- 50\\% ---"), "The été – 50% —");
+    }
+
+    #[test]
+    fn a_thesis_has_its_kind_and_a_book_its_edition() {
+        let file = BibFile::parse(
+            "@phdthesis{a, author={Lind, T.}, title={Beds}, school={Nowhere}, year={2018}}\n\
+             @book{b, author={Sorrel, R.}, title={Heat}, publisher={Press}, edition={2}, year={2005}}",
+        );
+        let said = |key: &str| {
+            let pieces = reference(file.entry(key).expect("read"));
+            pieces.into_iter().map(|(text, _)| text).collect::<String>()
+        };
+        assert_eq!(said("a"), "T. Lind. Beds. Doctoral dissertation, Nowhere, 2018.");
+        assert_eq!(said("b"), "R. Sorrel. Heat. 2nd ed., Press, 2005.");
+        let editions = ["1", "3", "11", "22", "Second", "4th edition"].map(|one| edition_words(one, "ed."));
+        assert_eq!(editions, ["1st ed.", "3rd ed.", "11th ed.", "22nd ed.", "Second ed.", "4th edition"]);
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! numbers things itself: a co-author can go on with the file. Words that a tracked change removed
 //! are left out.
 
-use decker_doc::{BlockId, BlockKind, Diagnostic, Place};
+use decker_doc::{Block, BlockId, BlockKind, Diagnostic, Place};
 use decker_science::notations::flat_name;
 use decker_text::language::is_french;
 use decker_text::{
@@ -217,6 +217,14 @@ impl Writer<'_> {
 impl Writer<'_> {
     /// A cross-reference. A class that numbers no heading has only the title of one to say.
     fn reference(&self, reference: &Reference) -> String {
+        // `\eqref` is for equations: it writes the parentheses upright in a slanted text, too.
+        let is_equation = |found: &Block| {
+            found.attrs.label.as_ref() == Some(&reference.label) && matches!(found.kind, BlockKind::Equation(_))
+        };
+        if reference.form == ReferenceForm::Parens && !self.document.blocks().iter().any(is_equation) {
+            let number = Reference { form: ReferenceForm::Number, ..reference.clone() };
+            return format!("({})", reference_command(&number));
+        }
         if reference.form == ReferenceForm::Page || self.layout.latex_class.journal().latex.bare_headings == 0 {
             return reference_command(reference);
         }
@@ -248,6 +256,7 @@ fn reference_command(reference: &Reference) -> String {
     let command = match reference.form {
         ReferenceForm::Full => "autoref",
         ReferenceForm::Number => "ref",
+        ReferenceForm::Parens => "eqref",
         ReferenceForm::Page => "pageref",
     };
     format!("\\{command}{{{}}}", reference.label)

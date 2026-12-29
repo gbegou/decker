@@ -35,6 +35,8 @@ export async function knownAuthor(backend: Backend, storage: Storage): Promise<s
   const own = author(storage);
   try {
     const shared = (await libraryOptions(backend)).signer;
+    // A name given while the answer was on its way is the newest one, and is shared already.
+    if (author(storage) !== own) return author(storage);
     if (shared === null && own !== "") await shareAuthor(backend, own);
     if (shared === null) return own;
     setAuthor(storage, shared);

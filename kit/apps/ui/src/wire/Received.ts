@@ -10,7 +10,7 @@ export type Received = {
  */
 from: string | null, 
 /**
- * How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+ * How many tracked changes and proposals for the layout the document has now from others. None when all
  * that came is in the text already: they had been accepted before.
  */
 to_review: number, 

@@ -12,4 +12,9 @@ typst: string,
  * What the LaTeX export writes in its place; when empty the block is left out of that
  * export, with a warning.
  */
-latex: string, };
+latex: string, 
+/**
+ * Whether the rules and the names of the Typst markup (`#set`, `#show`, `#let`, `#import`) also hold for
+ * all that follows. Without it they end with the block.
+ */
+from_here: boolean, };

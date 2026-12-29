@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -26,8 +27,8 @@ const seen = (page) =>
     return Boolean(mark) && mark.top >= box.top && mark.bottom <= box.bottom;
   });
 
-async function opened(rig) {
-  const { page } = await rig.open(LONG);
+async function opened(rig, prepare) {
+  const { page } = await rig.open(LONG, {}, { prepare });
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page.keyboard.press("Control+Alt+s");
@@ -170,6 +171,20 @@ test("a paragraph inside a theorem is marked on its own, and leads to its place 
     await pane(page).locator(".cm-line", { hasText: "Last." }).click();
     await isMarked(page, "Last.");
   }
+  await page.close();
+});
+
+test("a find gone to right after a click in the source stays, though what was clicked is known later", async () => {
+  // The pages ask what the block clicked is before they go to it: this answer comes half a second late.
+  const page = await opened(rig, (page) => lateMessages(page, '"type":"Block"'));
+  await isMarked(page, "# End");
+  await pane(page).locator(".cm-content").click();
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("Paragraph 12");
+  await page.keyboard.press("Enter");
+  await isMarked(page, "Paragraph 12 of *many*.");
+  await page.waitForTimeout(1000);
+  assert.equal(await marked(page), "Paragraph 12 of *many*.");
   await page.close();
 });
 

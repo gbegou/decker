@@ -48,13 +48,14 @@ from .errors import (
 )
 from .pictures import Picture
 from .presentation import Presentation, Selection as PresentationSelection
+from .sharing import Choice, Received, Version, join
 from .slides import Element, ElementGone, Rect, Slide, SlideMatch
 
 __all__ = [
-    "open", "create", "create_presentation", "import_file", "current",
+    "open", "create", "create_presentation", "import_file", "join", "current",
     "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "SlideMatch", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
-    "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic",
+    "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic", "Version", "Received", "Choice",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",
     "BlockGone", "errors", "plot", "__version__",
 ]

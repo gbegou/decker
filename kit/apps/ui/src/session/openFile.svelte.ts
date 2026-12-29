@@ -9,6 +9,7 @@
 // again when it changes. That is why this file is called `.svelte.ts`.
 
 import { CallFailed, type Backend } from "../backend/backend";
+import { browserKeyboard } from "../commands/keyboard";
 import { messageOf } from "../diagnosis/lines";
 import { InOrder } from "../document/order";
 import type { PdfChecked } from "../document/pdf";
@@ -133,7 +134,7 @@ export abstract class OpenFile {
   /** Its versions. */
   readonly versions: VersionCalls;
   /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
-  readonly order = new InOrder(() => this.catchUp());
+  readonly order = new InOrder(() => this.catchUp(), browserKeyboard(() => this.backend.pasted()));
 
   /** Stops listening to the pushes. */
   protected stop: () => void = () => {};
@@ -431,15 +432,17 @@ export abstract class OpenFile {
    * project), at a file otherwise. Gives what could not be written as it is here (nothing,
    * most often). Throws `CallFailed` with the reason. `ask` is called when the document has drawings in
    * LaTeX code that nobody agreed to typeset yet, and gives the answer; null exports nothing, and gives null.
+   * `chapterOnly`, in the window of a chapter, writes this chapter and not the whole document.
    */
   async exportAs(
     format: ExportFormat,
     path: string,
     ask: (files: string[]) => Promise<DrawingsAsked | null>,
+    chapterOnly = false,
   ): Promise<Diagnostic[] | null> {
     this.flush();
     const written = (drawings: DrawingsAsked) =>
-      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings } });
+      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings, chapter_only: chapterOnly } });
     let reply = await written("Ask");
     if (reply.type === "DrawingsNeedConsent") {
       const answer = await ask(reply.value);

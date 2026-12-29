@@ -1,6 +1,7 @@
 <!--
   What we and a co-author both changed outside the text, one card for each, in the list of
-  the Review panel. Ours is used until the person chooses. Each side is shown as it is read: a
+  the Review panel; and the lines of the title block that a script or an assistant changed while
+  changes are tracked. Ours is used until the person chooses. Each side is shown as it is read: a
   reference as it prints, a symbol drawn, the fields that differ in the words of the panels;
   "Source" shows what the files have. The choice may change a file beside the document: it is
   made on the Rust side (decker-session, open/receive.rs).
@@ -9,6 +10,7 @@
   import { dayText } from "../document/dates";
   import { isGroup, lineName, lineValue, titleOf } from "../document/differences";
   import type { OpenDocument } from "../document/open.svelte";
+  import type { Decision } from "../wire/Decision";
   import type { Difference } from "../wire/Difference";
   import type { Keep } from "../wire/Keep";
   import type { Readable } from "../wire/Readable";
@@ -35,6 +37,11 @@
   /** Whether a side has something to show besides its source: what cannot be read is shown as it is written. */
   function canRead(read: Readable | null): read is Readable {
     return read !== null && (read.reference !== "" || read.symbol !== null || read.lines.length > 0);
+  }
+
+  /** Accepts or rejects a line of the title block that waits because changes are tracked. */
+  function decide(one: Difference, decision: Decision): void {
+    document.run({ type: "Decide", value: { scope: { type: "Difference", value: one.id }, decision } });
   }
 
   async function choose(one: Difference, keep: Keep): Promise<void> {
@@ -101,16 +108,24 @@
       {#if ours_read && same && !inSource[one.id]}
         {@render reference(ours_read.reference)}
       {/if}
-      {@render side(one, say("review.mine"), ours, ours_read, alone, same)}
-      {@render side(one, say("review.theirs", { name: one.author }), one.theirs, theirs_read, alone, same)}
+      {@render side(one, say(one.proposed ? "review.now" : "review.mine"), ours, ours_read, alone, same)}
+      {@render side(one, one.proposed ? say("review.proposedValue") : say("review.theirs", { name: one.author }), one.theirs, theirs_read, alone, same)}
     {/if}
-    <p class="by">{say("review.bothChanged", { name: one.author })} {dayText(one.date)}</p>
+    <p class="by">
+      {one.proposed ? one.author || say("review.noAuthor") : say("review.bothChanged", { name: one.author })}
+      {dayText(one.date)}
+    </p>
     {#if refused?.id === one.id}
       <p class="refused" role="alert">{refused.why}</p>
     {/if}
     <div class="row">
-      <button type="button" data-decide="Mine" onclick={() => choose(one, "Mine")}>{say("review.keepMine")}</button>
-      <button type="button" data-decide="Theirs" onclick={() => choose(one, "Theirs")}>{say("review.takeTheirs")}</button>
+      {#if one.proposed}
+        <button type="button" data-decide="Accept" onclick={() => decide(one, "Accept")}>{say("review.accept")}</button>
+        <button type="button" data-decide="Reject" onclick={() => decide(one, "Reject")}>{say("review.reject")}</button>
+      {:else}
+        <button type="button" data-decide="Mine" onclick={() => choose(one, "Mine")}>{say("review.keepMine")}</button>
+        <button type="button" data-decide="Theirs" onclick={() => choose(one, "Theirs")}>{say("review.takeTheirs")}</button>
+      {/if}
       {#if canKeepBoth(one)}
         <button type="button" data-decide="Both" data-tip={say("review.keepBoth.help")} onclick={() => choose(one, "Both")}>{say("review.keepBoth")}</button>
       {/if}

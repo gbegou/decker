@@ -19,7 +19,7 @@ use super::read::{Reader, Scope};
 const MARK: Color = Color { red: 0xff, green: 0xff, blue: 0x00 };
 
 /// The classes that say what a name in a span prints.
-const ATOM_CLASSES: [&str; 4] = ["page", "short", "long", "plural"];
+const ATOM_CLASSES: [&str; 6] = ["page", "parens", "short", "long", "plural", "cite"];
 /// The classes and the names a span may have.
 const KNOWN: [&str; 17] = [
     "underline",
@@ -122,6 +122,9 @@ impl Reader<'_> {
     /// The atom a span stands for when its inside is exactly `@name` and its class says
     /// what to print of it: `[@fig:tank]{.page}`, `[@dns]{.long}`.
     fn named_span(&self, start: usize, close: usize, attrs: &Attrs) -> Option<InlineKind> {
+        if attrs.has("cite") {
+            return self.said_to_cite(start, close).map(InlineKind::Citation);
+        }
         if self.chars.get(start) != Some(&'@') {
             return None;
         }
@@ -129,12 +132,36 @@ impl Reader<'_> {
         if after != close {
             return None;
         }
-        if attrs.has("page") {
-            return Some(InlineKind::Reference(Reference { label: name, form: ReferenceForm::Page }));
+        let forms = [("page", ReferenceForm::Page), ("parens", ReferenceForm::Parens)];
+        if let Some((_, form)) = forms.into_iter().find(|(class, _)| attrs.has(class)) {
+            return Some(InlineKind::Reference(Reference { label: name, form }));
         }
         let forms = [("short", AcronymForm::Short), ("long", AcronymForm::Long), ("plural", AcronymForm::Plural)];
         let (_, form) = forms.into_iter().find(|(class, _)| attrs.has(class))?;
         Some(InlineKind::Acronym(Acronym { key: name, form }))
+    }
+
+    /// The citation inside a span that says it is one, `{.cite}`, whatever its key looks like: `[@eq:0]`, or
+    /// `@eq:0` and `@eq:0 [p. 3]` in the sentence.
+    fn said_to_cite(&self, start: usize, close: usize) -> Option<Citation> {
+        if self.chars.get(start) == Some(&'[') {
+            return self
+                .entries(start + 1, close - 1)
+                .filter(|_| self.matching(start, close, '[', ']') == Some(close - 1));
+        }
+        let (key, after) = keys::read_name(&self.chars, start + 1, close).filter(|_| self.cites_at(start, close))?;
+        let locator = if after == close {
+            String::new()
+        } else {
+            let opens = self.starts_with(after, close, " [");
+            let end = if opens { self.matching(after + 1, close, '[', ']') } else { None };
+            end.filter(|end| end + 1 == close)?;
+            self.unescaped(after + 2, close - 1).trim().to_string()
+        };
+        Some(Citation {
+            items: vec![CitationItem { key, prefix: String::new(), locator }],
+            form: CitationForm::Narrative,
+        })
     }
 
     /// The citation written between `start` and `close`, the inside of a bracket:
@@ -143,6 +170,20 @@ impl Reader<'_> {
     ///
     /// A single name that is a label or an acronym of the document is that, not an entry.
     fn citation(&self, start: usize, close: usize) -> Option<InlineKind> {
+        let citation = self.entries(start, close)?;
+        if let [item] = citation.items.as_slice() {
+            if item.prefix.is_empty() && item.locator.is_empty() {
+                if let Some(kind) = self.named(&item.key, citation.form == CitationForm::YearOnly) {
+                    return Some(kind);
+                }
+            }
+        }
+        Some(InlineKind::Citation(citation))
+    }
+
+    /// The entries cited between `start` and `close`, as [`Reader::citation`] takes them, whatever their keys look
+    /// like.
+    fn entries(&self, start: usize, close: usize) -> Option<Citation> {
         let mut items = Vec::new();
         let mut without_author = false;
         let mut part_start = start;
@@ -163,15 +204,8 @@ impl Reader<'_> {
             items.push(CitationItem { key, prefix, locator });
             part_start = at + 1;
         }
-        if let [item] = items.as_slice() {
-            if item.prefix.is_empty() && item.locator.is_empty() {
-                if let Some(kind) = self.named(&item.key, without_author) {
-                    return Some(kind);
-                }
-            }
-        }
         let form = if without_author { CitationForm::YearOnly } else { CitationForm::Parenthetical };
-        Some(InlineKind::Citation(Citation { items, form }))
+        Some(Citation { items, form })
     }
 
     /// Whether a name is cited at `at`: an `@` that is not after a backslash, a letter or

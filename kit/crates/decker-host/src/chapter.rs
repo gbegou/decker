@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use decker_container::{full_path, Home, Kind, Working};
-use decker_history::{HistoryError, Signer, VersionId, Versions};
+use decker_history::{HistoryError, Signer, VersionId};
 use decker_session::{ChapterAt, Event, Folder, OpenDocument};
 use serde::Serialize;
 use ts_rs::TS;
@@ -225,7 +225,7 @@ impl Host {
 pub(crate) fn restore(open: &OpenDocument, file: &str, version: &VersionId, signer: &Signer) -> Reply {
     let folder = open.folder();
     let restored = || -> Result<bool, HistoryError> {
-        let versions = Versions::start(folder.path())?;
+        let versions = versions::started(folder)?;
         let wanted = versions::wanted(&versions, version)?;
         if versions.file_at(version, file)?.is_none() {
             return Ok(false);

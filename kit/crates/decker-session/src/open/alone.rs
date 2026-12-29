@@ -176,7 +176,7 @@ impl OpenDocument {
             return Ok(());
         }
         let what = match command {
-            Command::SetMetadata(_) => "the title block",
+            Command::SetMetadata(_) | Command::ProposeMetadata(_) => "the title block",
             Command::ReplaceInTitleBlock { .. } => "the title block",
             Command::SetPictureInfo(_) => PICTURES,
             // Its words would go to the picture, which the file of the document keeps.

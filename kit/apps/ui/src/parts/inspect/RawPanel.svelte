@@ -42,6 +42,14 @@
     {@attach kept(() => raw.typst, (typst) => onchange({ ...raw, typst }))}
   ></textarea>
 </label>
+<label class="check" data-tip={say("raw.fromHere.help")}>
+  <input
+    type="checkbox"
+    checked={raw.from_here}
+    onchange={(event) => onchange({ ...raw, from_here: event.currentTarget.checked })}
+  />
+  <span>{say("raw.fromHere")}</span>
+</label>
 {#each problems as problem}
   <p class="problem" role="status" data-raw-problem>{problem.message} {problem.hint ?? ""}</p>
 {/each}

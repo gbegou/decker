@@ -47,7 +47,7 @@
           <span class="badge">{macro.scope === "Person" ? say("macros.person") : say("macros.document")}</span>
           {#if macro.description}<div class="soft">{macro.description}</div>{/if}
         </div>
-        <button type="button" disabled={macros.busy} onclick={() => void macros.run(macro.path)}>{say("macros.run")}</button>
+        <button type="button" disabled={macros.busy || macros.held} onclick={() => void macros.run(macro.path)}>{say("macros.run")}</button>
       </li>
     {/each}
   </ul>

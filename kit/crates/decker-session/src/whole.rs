@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use decker_doc::{BlockKind, Diagnostic, Document, Place};
-use decker_typeset::{too_wide, typeset_showing, Engine, Files, Ground, Options, Typeset, WrongFormula};
+use decker_typeset::{hint_for_name, too_wide, typeset_showing, Engine, Files, Ground, Options, Typeset, WrongFormula};
 
 use crate::letters::{letters_said, place_in};
 use crate::view::{file_problem, looked, missing_font_diagnostics, Told};
@@ -189,8 +189,13 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
         .failed
         .iter()
         .map(|(block, message)| {
+            let hint = hint_for_name(message);
             let message = format!("Could not typeset this block: {message}.");
-            Diagnostic::error("typeset.block", Place::Block(*block), message)
+            let said = Diagnostic::error("typeset.block", Place::Block(*block), message);
+            match hint {
+                Some(hint) => said.with_hint(hint),
+                None => said,
+            }
         })
         .collect();
     diagnostics.extend(wrong_formulas(done));
@@ -223,12 +228,8 @@ fn wrong_formulas(done: &Typeset) -> impl Iterator<Item = Diagnostic> + '_ {
         let place = if in_title { Place::Document } else { Place::Block(text.block) };
         text.wrong.iter().map(move |one| {
             let said = Diagnostic::error("typeset.formula", place.clone(), one.sentence());
-            // The word of Typst for a name nothing defines: a notation renamed or deleted by a co-author leaves one.
-            match one.message.strip_prefix("unknown variable: ") {
-                Some(name) => said.with_hint(format!(
-                    "No notation is named {}. If it was renamed or deleted, use its new name or add it again.",
-                    name.split_whitespace().next().unwrap_or_default()
-                )),
+            match hint_for_name(&one.message) {
+                Some(hint) => said.with_hint(hint),
                 None => said,
             }
         })

@@ -203,3 +203,15 @@ fn a_reference_to_a_chapter_says_so_in_the_readable_export_too() {
     let pages = pages(&made(&document));
     assert!(pages.iter().any(|page| page.contains("See Chapter 2")), "{pages:#?}");
 }
+
+#[test]
+fn the_first_page_has_a_header_when_asked_and_the_number_stays_beside_words_at_the_foot() {
+    let first = |asked: &str| {
+        let layout = format!("[layout.running]\nheader.left = \"Midterm\"\nfooter.left = \"Set A\"\n{asked}");
+        pages(&made(&read(&layout, "Words.\n"))).remove(0)
+    };
+    let usual = first("");
+    assert!(!usual.contains("Midterm") && usual.contains("Set A") && usual.trim_end().ends_with('1'), "{usual}");
+    assert!(first("first_page_header = true\n").contains("Midterm"));
+    assert!(!first("page_numbers = false\n").contains('1'));
+}

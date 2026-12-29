@@ -27,6 +27,9 @@ decker typeset talk.dks --of notes            each slide with your notes
 decker typeset talk.dks --per-page 4 --lines  4 slides on each A4 page, with lines for notes
 ```
 
+If something in the document is wrong, such as a formula decker can't read, you still get the PDF, with the message in
+the terminal. The command then ends with exit code 1, so your script can stop there.
+
 decker uses the PDF options saved in the document. To change some for this file only, add:
 
 ```text
@@ -104,6 +107,43 @@ decker info talk.dks
 are errors, it ends with exit code 1, so your script can stop there.
 
 `info` prints a document's outline, or a presentation's slides.
+
+## Versions and co-authors
+
+```text
+decker versions report.dkw                    list the versions
+decker versions report.dkw --save "Sent to the group"
+decker versions report.dkw --restore 3fa91c20
+decker compare report.dkw                     what changed since the latest version
+decker compare report.dkw --since 3fa91c20 -o changes.pdf
+```
+
+`compare` lists the changes. With `-o`, it also saves a PDF with the changes marked.
+
+To [work with others](write/versions.md#working-with-others):
+
+```text
+decker share report.dkw /shared/report        a folder, or an address that starts with https://
+decker send report.dkw
+decker receive report.dkw
+decker join /shared/report my-copy.dkw
+decker merge report.dkw report-ben.docx       a Word file somebody sent back
+```
+
+`receive` and `merge` say how many changes wait, and where you both changed the same words. `review` lists them and lets you
+decide:
+
+```text
+decker review report.dkw                      changes, choices and open comments
+decker review report.dkw --accept             or --reject: all the tracked changes
+decker review report.dkw --keep theirs --choice 2
+```
+
+A *choice* is something you both changed outside the text, such as a bibliography entry. Keep `mine`, `theirs` or `both`; without
+`--choice`, your answer goes for all of them. To decide on changes one by one, open the document in decker Write.
+
+If the repository asks you to sign in, add `--user` with your user name, and put your access token in the environment variable
+`DECKER_TOKEN`. What you do is signed with `--author`, with `DECKER_AUTHOR` if you don't give it, or else with your login name.
 
 ## Other formats
 

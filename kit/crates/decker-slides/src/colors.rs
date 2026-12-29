@@ -218,7 +218,11 @@ impl Element {
                 maybe(&mut outline.highlight, see);
             }
             ElementKind::Group(group) => group.elements.iter_mut().for_each(|element| element.each_paint(see)),
-            ElementKind::Video(_) | ElementKind::Typst(_) | ElementKind::References(_) | ElementKind::Credits(_) => {}
+            ElementKind::Video(_)
+            | ElementKind::Typst(_)
+            | ElementKind::References(_)
+            | ElementKind::Credits(_)
+            | ElementKind::Symbols(_) => {}
         }
     }
 }

@@ -11,7 +11,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { latePages } from "../../ui/e2e/page.mjs";
+import { lateMessages, latePages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 /** The text of a file inside a `.dks` presentation file (a zip), read with the system `unzip`. */
@@ -466,11 +466,8 @@ test("the start screen makes a new presentation and opens it", async () => {
   // No ending was typed: `.dks` is added and the presentation is one file.
   const file = `${folder}.dks`;
   await until(async () => (await stat(file).catch(() => ({ size: 0 }))).size > 0, "the file to be made");
-  // It has no title yet: what is typed now is the title. Left alone, the box for it says so, and takes one click.
+  // It has no title yet: the box for it says so, and takes one click.
   assert.doesNotMatch(inside(file, "presentation.toml"), /^title = /m);
-  await page.locator("textarea.field").waitFor({ state: "attached" });
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
   await page.getByText("Click to add a title").waitFor();
   const title = await page.locator("[data-empty-placeholder]").first().boundingBox();
   await page.mouse.click(title.x + title.width / 2, title.y + title.height / 2);
@@ -479,6 +476,24 @@ test("the start screen makes a new presentation and opens it", async () => {
   await until(() => /^title = "Tides and moons"/m.test(inside(file, "presentation.toml")), "the talk to be called so");
   assert.match(inside(file, "presentation.toml"), /^text = "Tides and moons"/m);
   await page.close();
+});
+
+test("the empty title of a new presentation says what to do with the caret in it, until something is typed", async () => {
+  // On a slow machine, and on one that is not: the caret comes later, or at once.
+  for (const by of [0, 250]) {
+    const page = await rig.startScreen(1, (page) => (by ? lateMessages(page, "", by) : null));
+    const folder = join(await mkdtemp(join(tmpdir(), "decker-stage-new-")), "tides");
+    page.once("dialog", (dialog) => dialog.accept(folder));
+    await page.locator("[aria-keyshortcuts='Ctrl+N']").waitFor();
+    await page.keyboard.press("Control+n");
+    await page.locator("[data-caret]").waitFor({ state: "attached" });
+    await page.waitForTimeout(by * 4);
+    const says = page.getByText("Click to add a title");
+    assert.equal(await says.isVisible(), true, `answers ${by} ms late`);
+    await page.keyboard.type("Tides");
+    await says.waitFor({ state: "detached" });
+    await page.close();
+  }
 });
 
 test("a presentation kept as a file is saved as a folder and back", async () => {

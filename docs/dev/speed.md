@@ -18,6 +18,7 @@ In `kit/`, always in a release build (without optimisation, the typesetter is so
 |---|---|
 | `cargo run --release -p decker-session --example speed` | Every kind of document at 10 and 100 pages, then the talk: opening, a letter at the start, in the middle and at the end, in a heading, a formula, a citation, a paragraph more; the memory. No window |
 | `… --example speed -- thesis 300` | One document |
+| `… --example speed -- thesis 300 symbols` | The same with notations in its formulas and their list; `links` in place of `symbols`: with links to the list |
 | `… --example speed -- places chapters 270` | A letter, a new section, a numbered formula, a citation, each at the start, in the middle and at the end of a thesis: until it is shown, until its chapter is right, until all is |
 | `… --example speed -- places chapters 270 on-demand` | The same where the numbers wait, and what the update takes after seven edits |
 | `… --example speed -- places book-files 300 alone` | The same in one chapter, open alone |
@@ -162,18 +163,39 @@ A document of 900 short equations, typeset whole by the program (a development b
 27 December 2026): 1.7 to 2.1 s when each is measured, 1.5 s when their signs are counted, 1.3 to 1.4 s with no
 care of the number at all.
 
-While typing (medians of four turns of `formulas 100` and three of `thesis 300`, a load of 17 to 23, *shown / settled* in
-milliseconds). Tables with whole column headings are in the second version too:
+While typing, the program before these changes and after them, one after the other, five turns each, in a release build
+(28 December 2026, a load of 15 to 20). Milliseconds, the median and in brackets the least and the most; *cpu* is the
+time the processor worked. *Notations*: the formulas use notations and the document prints their list. The last column adds up the edits
+of a turn, those at the start, at the end and in a citation too.
 
-| Document (pages) | | Letter, middle | In a heading | Formula | Paragraph more |
-|---|---|---|---|---|---|
-| formulas (122) | each measured | 32 / 761 | 17 / 1249 | 35 / 2964 | 37 / 2874 |
-| | signs counted | 36 / 765 | 16 / 1167 | 32 / 2730 | 31 / 2921 |
-| thesis (226) | each measured | 52 / 888 | 22 / 3130 | 31 / 3125 | 43 / 3469 |
-| | signs counted | 56 / 980 | 34 / 3710 | 41 / 3380 | 54 / 3463 |
+| Document | Version | | Letter, middle | In a heading | Formula | Paragraph more | All edits together |
+|---|---|---|---|---|---|---|---|
+| `thesis 300` | before | settled | 886 (852–1108) | 3634 (2888–4061) | 3503 (2956–3714) | 4054 (3284–5150) | 17469 (14886–19394) |
+|  |  | cpu | 690 (670–770) | 2550 (2390–2730) | 2490 (2410–2560) | 2660 (2580–2950) | 12370 (11910–12830) |
+|  | after | settled | 889 (845–1292) | 3230 (3060–3983) | 3482 (3271–4184) | 3560 (3165–4057) | 17536 (15861–19426) |
+|  |  | cpu | 690 (640–720) | 2500 (2480–2600) | 2440 (2320–2580) | 2600 (2470–2720) | 12030 (11940–12460) |
+|  | notations, before | settled | 1071 (954–1229) | 3458 (3377–4024) | 3553 (2857–3972) | 3470 (3356–4216) | 17369 (15288–20170) |
+|  |  | cpu | 730 (700–810) | 2600 (2490–2630) | 2460 (2400–2670) | 2650 (2470–2710) | 12100 (12070–13220) |
+|  | notations, links off | settled | 1045 (860–1242) | 3420 (3260–4000) | 3573 (3206–3864) | 3699 (2870–4175) | 16968 (16206–19078) |
+|  |  | cpu | 700 (640–720) | 2510 (2350–2640) | 2460 (2320–2580) | 2730 (2610–2740) | 12220 (11890–12610) |
+|  | notations, links on | settled | 1022 (753–1163) | 3142 (2802–3960) | 3629 (2894–4003) | 3691 (3222–4166) | 17230 (13957–19224) |
+|  |  | cpu | 720 (660–750) | 2480 (2450–2610) | 2470 (2390–2580) | 2640 (2480–2720) | 12010 (11860–12530) |
+| `formulas 100` | before | settled | 670 (555–827) | 977 (949–1211) | 2466 (2107–2652) | 2464 (2126–2787) | 7956 (6789–8900) |
+|  |  | cpu | 460 (430–510) | 720 (700–790) | 1720 (1610–1800) | 1750 (1730–1880) | 5560 (5320–5840) |
+|  | after | settled | 704 (547–810) | 985 (812–1024) | 2422 (2053–2575) | 2486 (2186–2578) | 7744 (6786–8060) |
+|  |  | cpu | 450 (450–490) | 680 (660–760) | 1640 (1580–1810) | 1760 (1640–1780) | 5370 (5130–5650) |
+|  | notations, before | settled | 647 (518–884) | 996 (811–1085) | 2452 (2029–2704) | 2426 (2216–2746) | 7666 (6542–8545) |
+|  |  | cpu | 440 (430–500) | 660 (640–750) | 1700 (1600–1760) | 1780 (1720–1840) | 5330 (5170–5730) |
+|  | notations, links off | settled | 697 (555–760) | 1148 (810–1226) | 2520 (1881–2974) | 2525 (1970–3094) | 8049 (6197–9497) |
+|  |  | cpu | 450 (420–490) | 730 (660–750) | 1690 (1530–1770) | 1750 (1650–1810) | 5510 (5080–5610) |
+|  | notations, links on | settled | 660 (468–698) | 942 (816–1113) | 2400 (1831–2748) | 2183 (1847–3080) | 7034 (6462–8789) |
+|  |  | cpu | 460 (420–500) | 700 (670–750) | 1680 (1600–1810) | 1720 (1630–1860) | 5320 (5240–5700) |
 
-The turns of one version differ by more than the two versions do: nothing is gained nor surely lost there. The
-processor time of all of `thesis 100` was 33 s (32 to 41) before and 36 s (33 to 42) after, that of `figures 100` the same.
+**No version is surely slower than the other.** All edits together take 17.5 s before and after in `thesis 300`, and 8.0 and
+7.7 s in `formulas 100`. The largest gap is in `formulas 100` with notations and links off: 5 % settled, 3 % of the
+processor's time, less than between two turns of one version; the same document with links on is faster. A single edit
+moves by up to 24 % either way from one version to the other. With other programs running, a difference of that size over a few turns
+means nothing: compare the *cpu* column, which moves three times less, or the sum of the edits. The links cost nothing that can be told, on or off.
 
 **The links from symbols** cost typing nothing but a mark at the first use of each symbol, since they are put in the PDF only. A thesis of
 63 pages and 135 symbols, with 1250 links to them, is made into a PDF in 4.5 s with them and 4.1 s without (six turns of a

@@ -113,12 +113,19 @@ function told(error: unknown): string {
   return error instanceof Error && error.stack ? `${error.name}: ${error.message}\n${error.stack}` : messageOf(error);
 }
 
+/** How a refusal by the page's content security policy begins: the smoke tests look for it in the log. */
+const REFUSED = "refused by the policy of the page";
+
 /** Reports what goes wrong in a page without being caught: errors thrown, promises rejected, what is said on the console. */
 export function watchPage(page: Window): void {
   page.addEventListener("error", (event) => {
     report("page", `error at ${event.filename}:${event.lineno}:${event.colno}: ${told(event.error ?? event.message)}`);
   });
   page.addEventListener("unhandledrejection", (event) => report("page", `nobody handled: ${told(event.reason)}`));
+  // What the page may load and run is in tauri.conf.json (`security.csp`): a refusal is a fault of ours, or a document's trick.
+  page.document.addEventListener("securitypolicyviolation", ({ effectiveDirective, blockedURI }) => {
+    report("page", `${REFUSED}: ${effectiveDirective} ${blockedURI.slice(0, 200)}`);
+  });
   page.addEventListener("pagehide", () => void flush());
   // The libraries (Svelte among them) say their errors on the console.
   console.error = (...said: unknown[]) => {

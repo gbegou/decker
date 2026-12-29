@@ -97,6 +97,18 @@ a reference as it prints, a symbol drawn, the fields that differ. What the files
 
 A notation renamed on one side is renamed in the formulas the other side writes meanwhile.
 
+**git's own marks.** A person who merges with git may leave `<<<<<<<`, `=======` and `>>>>>>>` in `document.md` or a
+chapter. `decker_doc::format::read` takes each side as a whole document (`format/two_versions.rs`), and merges them by the rules
+above, the base being git's `|||||||` part when it is there. The marks go at the next save; until then `decker check` has the
+error `git.two_versions`. In the bibliography, the notations and `definitions.typ`, the error names the line.
+
+**A Word file.** The export keeps the document in the file. When it comes back, `decker_convert::from_docx::back` has
+three documents: the one that was sent, the same written to Word and read again (*seen*), and theirs. What theirs has as
+it was seen is put back as it was sent (`diff/merge/translated.rs`), so a notation is one again in a sentence they
+changed too; the merge then starts from the document that was sent. LibreOffice changes more by itself, and that is taken out
+first (`diff/merge/resaved.rs`). Who tracked a change in Word signs it (`diff/signed_words.rs`); the others are signed by who
+saved the file.
+
 Three more rules:
 
 - **What you had is saved as a version before each Receive**, as before going back to a version, and the answer says so.
@@ -107,7 +119,18 @@ Three more rules:
   joins (`sharing.rs`, `waiting`).
 - **Track changes is a setting of each person.** It does not travel.
 
-Presentations cannot be shared yet.
+Presentations cannot be shared yet. Their notations are in the same file as a document's, so they will merge by name
+as they are.
+
+The command line (`decker-cli/src/together/`), Python (`decker/sharing.py`) and the assistants (`decker-mcp/src/tools/share.rs`)
+make the calls of the panel, so the rules are the same everywhere. An assistant cannot say where a document is shared: one that
+a document misled could send it to anybody. It asks before each Send (`Permission::Share`).
+
+## A folder that is a git repository already
+
+A folder whose `.gitignore` does not start with decker's own line is somebody's repository. A version there has the document's own
+files only (`decker-history/src/own.rs`): those with a known name or in a known folder, and those the texts name. What the
+person had staged stays staged. An `origin` that leads elsewhere is theirs: the shared place is the remote `decker`.
 
 Each kind of thing merged has its file:
 
@@ -124,6 +147,7 @@ Each kind of thing merged has its file:
 | `layout.rs` | the layout, option by option |
 | `renamed.rs` | labels that changed name |
 | `moved.rs` | what moved, in a sentence |
+| `translated.rs`, `resaved.rs` | a copy that went through Word or LibreOffice, put back in our terms |
 
 What is not text is merged where its format is known, and `decker-session/src/receiving/` brings it together: `mod.rs`
 plans what each file becomes, `names.rs` finds the names both used.
@@ -143,7 +167,7 @@ in the place of Send and Receive.
 | Address | Taken | Agreed to |
 |---|---|---|
 | `https://…` | yes | for good, on this computer: `shared_places` in the settings (not when it holds a password) |
-| a folder | yes | until decker is closed: a document could name later a folder that holds something else |
+| a folder | yes | for this document, on this computer: `shared_folders` in the settings has "document \| folder" |
 | `http://localhost`, `http://127.0.0.1` | yes, for who runs a server of their own | until decker is closed |
 | `ssh://`, `user@host:path` | no: the libgit2 of decker is built without SSH, and never starts `ssh` | |
 | `http://`, `file://`, `git://`, `ext::…`, others | no | |

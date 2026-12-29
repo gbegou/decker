@@ -79,6 +79,11 @@ impl Package {
         Ok(package)
     }
 
+    /// Whether LibreOffice saved the file, not Word.
+    pub(super) fn is_from_libreoffice(&self) -> bool {
+        self.text("docProps/app.xml").is_some_and(|program| program.contains("<Application>LibreOffice"))
+    }
+
     /// The parts of any zip archive of Office (a Word or a PowerPoint file), whatever
     /// they are.
     ///

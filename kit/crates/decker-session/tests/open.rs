@@ -336,6 +336,19 @@ fn what_a_co_author_changed_is_received_as_tracked_changes_under_their_name() {
 }
 
 #[test]
+fn the_changes_we_proposed_are_not_among_those_that_wait_for_us() {
+    let ours =
+        "The first paragraph of all.\n\n::: {.insertion author=\"Ana\" date=\"2026-12-01T10:00:00Z\"}\nOurs.\n:::\n";
+    let place = folder(ours);
+    let mut open = open(place.path());
+    open.set_author("Ana");
+    let theirs = ours.replace("of all.", "of all, theirs.");
+    let copy = TheirCopy { base: ours.into(), theirs, author: "Ben".into(), ..TheirCopy::default() };
+    let (told, _) = open.receive(&copy).expect("read");
+    assert_eq!((told.to_review, decker_doc::review(open.document()).changes.len()), (1, 2));
+}
+
+#[test]
 fn a_pdf_is_as_the_document_says_and_as_is_chosen_for_it_alone() {
     let place = folder(
         "+++\ntitle = \"Tides\"\n[[authors]]\nname = \"Ana Kervella\"\n[file]\nsubject = \"Quokka\"\n+++\n\n\

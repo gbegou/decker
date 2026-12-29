@@ -136,6 +136,8 @@ use package::{Package, Relationship};
 
 /// The code of what is said of tracked changes without author or date.
 const UNSIGNED: &str = "docx.unsigned";
+/// The code of what is said of a file that LibreOffice saved.
+const LIBREOFFICE: &str = "docx.libreoffice";
 /// The name of the file of the text in a document's folder.
 const DOCUMENT_FILE: &str = "document.md";
 
@@ -487,12 +489,11 @@ impl<'p> Importer<'p> {
 
     /// Says what LibreOffice does to the formulas of a file that decker wrote: nobody would look for it.
     fn saved_by_libreoffice(&mut self) {
-        let program = self.package.text("docProps/app.xml").unwrap_or_default();
         let has_formulas = self.package.text("word/document.xml").is_some_and(|text| text.contains("<m:oMath"));
-        if self.kept.original.is_some() && has_formulas && program.contains("<Application>LibreOffice") {
+        if self.kept.original.is_some() && has_formulas && self.package.is_from_libreoffice() {
             let message = "LibreOffice saved this file. It may have changed the formulas: bold and script letters, \
                            binomials and lines aligned at a sign. Compare them with your document.";
-            self.warn("docx.libreoffice", message.to_string());
+            self.warn(LIBREOFFICE, message.to_string());
         }
     }
 

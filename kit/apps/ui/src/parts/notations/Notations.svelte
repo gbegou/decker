@@ -1,6 +1,6 @@
 <!--
-  The notation manager: the notations and acronyms of the document's `notations.toml`, as a
-  list beside the pages, with a form to add and edit them and a review to import the macros
+  The notation manager: the notations and acronyms of a document's or a presentation's
+  `notations.toml`, as a list beside the pages, with a form to add and edit them and a review to import the macros
   of a LaTeX preamble.
 
   The list is asked again from the session whenever the document changes (its `revision`
@@ -24,7 +24,7 @@
   that is open elsewhere (`onuse`).
 -->
 <script lang="ts">
-  import { OpenDocument } from "../../document/open.svelte";
+  import { SharedFile } from "../../session/shared.svelte";
   import type { OpenLibrary } from "../../library/open.svelte";
   import type { EntryEdit } from "../../wire/EntryEdit";
   import type { ImportItem } from "../../wire/ImportItem";
@@ -46,7 +46,7 @@
   import { allTags, emptyEntry, filterLibrary, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
 
   interface Props {
-    document: OpenDocument | OpenLibrary;
+    document: SharedFile | OpenLibrary;
     /** Grows when the person asks for a new notation (a command): the form opens. */
     newRequest?: number;
     /** Called after a click that goes to the pages, so that the app gives them the keyboard. */
@@ -66,8 +66,8 @@
   }
   let { document, newRequest = 0, onwent, windowed = false, onplace, onuse, mayUse = false, used = null, onexport }: Props = $props();
 
-  /** The document whose notations these are; `null` for a library by itself. */
-  const inDocument = $derived(document instanceof OpenDocument ? document : null);
+  /** The document or presentation whose notations these are; `null` for a library by itself. */
+  const inDocument = $derived(document instanceof SharedFile ? document : null);
 
   let found = $state<Notations | null>(null);
   let query = $state("");
@@ -259,7 +259,7 @@
 
   function insert(row: NotationRow): void {
     if (!inDocument) return onuse?.([row.entry.name], true);
-    inDocument.input({ type: "Put", value: [insertionOf(row.entry)] });
+    inDocument.putInline([insertionOf(row.entry)]);
     onwent?.();
   }
 
@@ -273,7 +273,7 @@
   }
 
   function go(use: NotationUse): void {
-    inDocument?.input({ type: "Select", value: { type: "Text", value: { anchor: use.at, focus: use.at } } });
+    inDocument?.goToUse(use.at);
     onwent?.();
   }
 </script>

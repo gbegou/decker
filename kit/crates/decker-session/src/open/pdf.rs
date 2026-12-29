@@ -37,7 +37,7 @@ impl OpenDocument {
         let same_pages = changed.as_ref().is_none_or(|meta| meta.hide_authors == self.document.meta.hide_authors);
         let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
-        let symbols = SymbolLinks::of(shown, &self.companions.options(&self.document.meta.language));
+        let symbols = SymbolLinks::of(shown, &self.companions.options_for(&self.document));
         let write = |compiled: &Compiled, geometry: Option<&Geometry>| {
             let pages = match (&choices.chapter, geometry) {
                 (Some(file), Some(geometry)) => Some(pages_of_chapter(&self.document, geometry, file)?),
@@ -57,13 +57,21 @@ impl OpenDocument {
         }
         let mut document = shown.clone();
         let files = self.files();
-        let mut options = self.companions.options(&self.document.meta.language);
+        let mut options = self.companions.options_for(&self.document);
         options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
         options.alone = self.alone_for_pages();
         document.meta = changed.unwrap_or(document.meta);
         let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
         let geometry = Geometry::read(&whole.compiled, &whole.written);
         Some(write(&whole.compiled, Some(&geometry)).and_then(|pdf| pdf.map_err(|error| error.to_string())))
+    }
+
+    /// What a Typst project of the document is written with. A chapter that is open alone keeps the numbers it has in
+    /// the whole, and says those of the others.
+    pub fn export_options(&self) -> decker_typeset::Options {
+        let mut options = self.companions.options_for(&self.document);
+        options.alone = self.alone_for_pages();
+        options
     }
 
     /// On how many pages the chapter kept in `file` is, as last typeset.

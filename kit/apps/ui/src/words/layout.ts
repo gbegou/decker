@@ -1,7 +1,7 @@
 // The words of the panel Document and layout.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, example, heading, hint, label, option, status, type Table } from "./kinds";
+import { command, example, heading, hint, label, name, option, status, type Table } from "./kinds";
 
 export const layout = {
   "whole.title": heading("Document"),
@@ -42,6 +42,10 @@ export const layout = {
   "layout.watermarkHint": example("DRAFT"),
   "layout.text": heading("Text"),
   "layout.font": label("Font"),
+  "layout.mathFont": label("Math font"),
+  "layout.firaMath": name("Fira Math"),
+  "layout.computerModern": name("New Computer Modern Math"),
+  "layout.automatic": example("Automatic"),
   "layout.size": label("Text size"),
   "layout.sizeHint": example("11pt"),
   "layout.justify": label("Justify"),
@@ -65,10 +69,20 @@ export const layout = {
   "layout.gutter": label("Column spacing"),
   "layout.leading": label("Line spacing (× size)"),
   "layout.indent": label("First-line indent"),
+  "layout.indentFirst": label("Indent after headings"),
+  "layout.indentFirstAuto": option("By language"),
+  "layout.indentFirstAlways": option("Always"),
+  "layout.indentFirstNever": option("Never"),
   "layout.running": heading("Headers and footers"),
   "layout.headerLeft": label("Header left"),
   "layout.headerCenter": label("Header center"),
   "layout.headerRight": label("Header right"),
+  "layout.leftHeaderLeft": label("Left-page header left"),
+  "layout.leftHeaderCenter": label("Left-page header center"),
+  "layout.leftHeaderRight": label("Left-page header right"),
+  "layout.headerItalic": label("Header in italics"),
+  "layout.headerRule": label("Header line"),
+  "layout.firstPageHeader": label("First-page header"),
   "layout.footerLeft": label("Footer left"),
   "layout.footerCenter": label("Footer center"),
   "layout.footerRight": label("Footer right"),
@@ -88,11 +102,21 @@ export const layout = {
   "layout.noteNumbering": label("Footnote number format"),
   "layout.figureName": label("Figure name"),
   "layout.tableName": label("Table name"),
+  "layout.nameStyle": label("Caption name style"),
+  "layout.nameStylePlain": option("Normal"),
+  "layout.nameStyleBold": option("Bold"),
+  "layout.nameStyleSmallCaps": option("Small capitals"),
+  "layout.panelSize": label("Subcaption size (× text)"),
   "layout.tableGrid": label("Table grid"),
   "layout.figuresTop": label("Floating figures"),
   "layout.tableAbove": label("Captions above tables"),
   "layout.endnotes": label("Endnotes"),
   "layout.symbolLinks": label("Symbol links"),
+  "layout.listOrder": label("Symbol list order"),
+  "layout.listOrderListed": option("Notations window"),
+  "layout.listOrderAlphabetical": option("Alphabetical"),
+  "layout.listOrderFirstUse": option("First use"),
+  "layout.symbolsTitle": label("Symbol list title"),
   "layout.citations": label("Citation style"),
   "layout.citationsHint": example("ieee, apa or a .csl file"),
 } satisfies Table;

@@ -59,6 +59,14 @@ impl OpenPresentation {
         done
     }
 
+    /// Gives the last step of undo another name, as [`crate::OpenDocument::name_last_step`] does.
+    pub fn name_last_step(&mut self, name: &str) {
+        let depth = self.history.depth();
+        if depth > 0 {
+            self.history.join_since(depth - 1, name);
+        }
+    }
+
     /// Brings slides of another presentation, by rank from 0, after the slide `after` or at the
     /// end, as one step of undo called `name`. What the person selected stays so.
     ///

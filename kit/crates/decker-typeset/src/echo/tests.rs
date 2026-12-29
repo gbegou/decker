@@ -339,3 +339,30 @@ fn what_an_echo_cannot_show_has_none() {
     // Words beside the note are echoed, and the note stays where it was.
     desk.exact(&read("One.\n\nTwo^[A note.] more words.\n\n\\newpage\n\nThree.\n"));
 }
+
+#[test]
+fn an_echo_in_a_section_of_another_language_has_the_words_of_that_language() {
+    let desk = Desk::plain(
+        "+++\nlanguage = \"fr\"\n+++\n\n# Un\n\nMots.\n\n# Two {section-lang=\"en\"}\n\n| A |\n|---|\n| 1 |\n: Waves. {#tbl:one}\n\n\
+         See [@tbl:one] for the waves.\n",
+    );
+    let blocks = desk.ground.document().blocks().to_vec();
+    let table = blocks.iter().position(|block| matches!(block.kind, BlockKind::Table(_))).expect("a table");
+    for (at, part) in [(table, Part::Caption), (table + 1, Part::Body)] {
+        let now = desk.with(|blocks| {
+            blocks[at].kind.text_mut(&part).expect("a text").replace(2..2, Text::plain("s")).expect("a place");
+        });
+        desk.exact(&now);
+    }
+}
+
+#[test]
+fn an_echo_after_a_heading_is_pushed_in_as_the_paragraph_is() {
+    let desk = Desk::plain(
+        "+++\nlanguage = \"fr\"\n[layout.text]\nindent = \"20pt\"\n+++\n\n# Un\n\nMots.\n\nAutres mots.\n\nEncore.\n",
+    );
+    for at in [1, 2] {
+        let now = desk.with(|blocks| put(&mut blocks[at], 2, "s"));
+        desk.exact(&now);
+    }
+}

@@ -11,6 +11,8 @@ use ts_rs::TS;
 
 use crate::block::{Block, BlockId, BlockKind, Part};
 use crate::comment::{Comment, CommentId, Message};
+use crate::difference::Difference;
+use crate::document::Document;
 use crate::operation::Operation;
 use crate::table::Table;
 
@@ -38,6 +40,8 @@ pub enum Scope {
     Span(Span),
     /// A change proposed for the layout, by its id.
     Layout(u64),
+    /// A change proposed for a line of the title block, by the id of its [`Difference`].
+    Difference(u64),
 }
 
 impl Decision {
@@ -99,6 +103,12 @@ impl Editor<'_> {
             Scope::All => {
                 self.document.blocks().iter().for_each(|block| decide_block(block, decision, &mut operations));
                 self.decide_layout(None, decision, &mut operations)?;
+                self.decide_title(None, decision, &mut operations)?;
+            }
+            Scope::Difference(id) => {
+                let known = self.document.differences.iter().any(|one| one.id == *id && one.proposed);
+                known.then_some(()).ok_or(EditError::NoProposal(*id))?;
+                self.decide_title(Some(*id), decision, &mut operations)?;
             }
             Scope::Layout(id) => {
                 let known = self.document.proposals.iter().any(|one| one.id == *id);
@@ -147,6 +157,31 @@ impl Editor<'_> {
             operations.push(Operation::SetLayout { layout: Box::new(layout) });
         }
         operations.push(Operation::SetProposals { proposals: left });
+        Ok(())
+    }
+
+    /// The operations that decide what is proposed for the title block: one line, or all.
+    fn decide_title(
+        &self,
+        id: Option<u64>,
+        decision: Decision,
+        operations: &mut Vec<Operation>,
+    ) -> Result<(), EditError> {
+        // What two people changed differently is a choice between two, not a change to accept.
+        let is_decided = |one: &Difference| one.proposed && id.is_none_or(|id| one.id == id);
+        let (decided, left): (Vec<_>, Vec<_>) = self.document.differences.iter().cloned().partition(is_decided);
+        if decided.is_empty() {
+            return Ok(());
+        }
+        if decision == Decision::Accept {
+            let mut with = Document::new();
+            with.meta = self.document.meta.clone();
+            for one in &decided {
+                with.meta = with.meta_with_theirs(one, &self.acronyms).ok_or(EditError::Stale)?;
+            }
+            operations.push(Operation::SetMetadata { meta: Box::new(with.meta) });
+        }
+        operations.push(Operation::SetDifferences { differences: left });
         Ok(())
     }
 

@@ -2,17 +2,18 @@
   The window of a panel (a manager) that has a window of its own.
 
   It is a second window on a session the main window opened: it attaches to it
-  (`OpenDocument.follow`), shows the panel, and asks through the session for what only the main
+  (`follow` in `session/follow.ts`), shows the panel, and asks through the session for what only the main
   window can do ("show me the place I chose", "put this panel back beside the pages"). It never
   opens or closes the document: when the session is closed it closes itself.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Backend } from "../backend/backend";
-  import { OpenDocument } from "../document/open.svelte";
   import { detachable, setPlacement, windowTitle, type PanelRequest } from "../panels/panels";
-  import { PANEL_COMPONENTS } from "../panels/registry";
+  import { componentOf } from "../panels/registry";
   import type { PanelWindows } from "../panels/windows";
+  import { follow } from "../session/follow";
+  import type { SharedFile } from "../session/shared.svelte";
   import { nameOf } from "../settings/settings";
   import { diagnosis } from "../diagnosis/diagnosis.svelte";
   import { say } from "../words/words";
@@ -26,8 +27,8 @@
   }
   let { backend, request, windows }: Props = $props();
 
-  /** The document, once this window has attached to its session. */
-  let document: OpenDocument | null = $state(null);
+  /** The document or presentation, once this window has attached to its session. */
+  let document: SharedFile | null = $state(null);
   /** Why it could not attach (the session is not open any more). */
   let failure: string | null = $state(null);
   /** Grows when a new entry is asked for, by the address or by the main window. */
@@ -38,12 +39,11 @@
   // `request` does not change for the life of the window.
   // svelte-ignore state_referenced_locally
   const declared = detachable(request.panel);
-  // svelte-ignore state_referenced_locally
-  const Panel = PANEL_COMPONENTS[request.panel];
+  const Panel = $derived.by(() => (document ? componentOf(request.panel, document) : undefined));
 
   onMount(() => {
     let stop = () => {};
-    OpenDocument.follow(backend, request.session)
+    follow(backend, request.session)
       .then((followed) => {
         document = followed;
         stop = followed.onWindowRequest((asked) => {

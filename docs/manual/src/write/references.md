@@ -21,6 +21,9 @@ numbers when things move.
 You can also open the list with **Insert, Citation or cross-reference**. Changed your mind? Press **Escape**: the list
 closes and nothing stays in your text.
 
+You can refer to something you haven't written yet: type `[@fig:tank]`, and the reference gets its number as soon as a
+figure has the label `fig:tank`. Until then it's red on the page, and the problems say that no figure has this label.
+
 ## Labels
 
 Everything you refer to has a label: a name that never prints. You don't need to write one first. Things without a
@@ -61,7 +64,8 @@ You'll find the same labels in the source (**View, Source**) and in LaTeX, Typst
 Double-click a cross-reference or a citation to select it. In the panel you can then:
 
 - for a **citation**, cite other entries with it, or point to a place in the paper ("p. 12");
-- for a **cross-reference**, change its format, for example to the number alone.
+- for a **cross-reference**, change its format, for example to the number alone. For an equation, choose **(3)** to write
+  "from (2.3) we get" instead of "from Equation (2.3) we get".
 
 Some numbered styles (APS, Nature, Elsevier) have no way to show a page. There, decker prints it after the
 number: "[1] (p. 3)". Words you add before a citation go where the style wants them: "(see Smith, 2022)" in most

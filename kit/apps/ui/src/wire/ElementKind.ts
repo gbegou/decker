@@ -6,6 +6,7 @@ import type { Outline } from "./Outline";
 import type { PictureBox } from "./PictureBox";
 import type { References } from "./References";
 import type { SlideShape } from "./SlideShape";
+import type { SymbolList } from "./SymbolList";
 import type { TableBox } from "./TableBox";
 import type { TextBox } from "./TextBox";
 import type { TypstBox } from "./TypstBox";
@@ -17,4 +18,4 @@ import type { Video } from "./Video";
  * Each kind is a structure of its own, so that a field added to one kind touches that
  * structure, its reading and writing in the file, and what draws it; nothing else.
  */
-export type ElementKind = { "type": "Text", "value": TextBox } | { "type": "Picture", "value": PictureBox } | { "type": "Video", "value": Video } | { "type": "Shape", "value": SlideShape } | { "type": "Table", "value": TableBox } | { "type": "Formula", "value": Formula } | { "type": "Typst", "value": TypstBox } | { "type": "Outline", "value": Outline } | { "type": "References", "value": References } | { "type": "Credits", "value": Credits } | { "type": "Group", "value": Group };
+export type ElementKind = { "type": "Text", "value": TextBox } | { "type": "Picture", "value": PictureBox } | { "type": "Video", "value": Video } | { "type": "Shape", "value": SlideShape } | { "type": "Table", "value": TableBox } | { "type": "Formula", "value": Formula } | { "type": "Typst", "value": TypstBox } | { "type": "Outline", "value": Outline } | { "type": "References", "value": References } | { "type": "Credits", "value": Credits } | { "type": "Symbols", "value": SymbolList } | { "type": "Group", "value": Group };

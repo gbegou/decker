@@ -241,6 +241,7 @@ test("the notations a library lacks are sent at once, and a document is refused 
   await panel.getByRole("article", { name: "speed" }).waitFor();
   await panel.getByRole("button", { name: "Document", exact: true }).click();
   await panel.getByRole("article", { name: "flux" }).getByRole("button", { name: "Send to library" }).waitFor();
+  await panel.getByRole("article", { name: "flux" }).locator(".badge", { hasText: "Not in library" }).waitFor();
   assert.equal(await panel.getByRole("article", { name: "speed" }).getByRole("button", { name: "Send to library" }).count(), 0, "it is there");
   await panel.getByRole("button", { name: "Send missing to library (2)" }).click();
   await until(async () => /flux[\s\S]*field/.test(await read(folder, "library.toml")), "both sent");

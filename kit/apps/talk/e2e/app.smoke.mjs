@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INVOKE, KEYS, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
-import { copiesDiagnostics } from "../../ui/smoke/steps.mjs";
+import { copiesDiagnostics, runsOnlyItsOwn } from "../../ui/smoke/steps.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const sample = join(here, "../../../crates/decker-typeset/tests/samples/talk");
@@ -138,6 +138,7 @@ if (screen) {
     // The dialog to open a presentation is allowed; Escape closes it.
     const open = () => app.runAsync(INVOKE, "plugin:dialog|open", { options: { multiple: false } });
     assert.deepEqual(await app.cancelDialog(open), { ok: true, value: null }, "the dialog answers nothing chosen");
+    await runsOnlyItsOwn(app);
     assert.deepEqual(await app.errors(), [], "no error in the presenter's page");
 
     console.log("ok: decker Talk presents in two windows, follows, and plays a video");

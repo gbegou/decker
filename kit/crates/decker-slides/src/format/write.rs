@@ -71,15 +71,18 @@ const THEMED: u32 = 3;
 /// own look, and of rows with a height.
 const LISTED: u32 = 4;
 
+/// The format of dashed lines, of the space around paragraphs, of the distance between lines, and of a handout with
+/// numbers of its own.
+const SPACED: u32 = 5;
+
 /// The lowest number of the format that has all a presentation has, on its slides and on those proposed; `None` for
-/// the first, so that every decker reads the file. The highest number ([`super::FORMAT`]) is that of dashed
-/// lines, of the space around paragraphs, of the distance between lines, and of a handout with numbers of its own.
+/// the first, so that every decker reads the file. The highest number is [`super::FORMAT`].
 fn format_needed(presentation: &Presentation) -> Option<u32> {
     let slides = presentation.slides().iter().map(of_slide);
     let themes = presentation.themes().iter().map(of_theme);
     let layouts = presentation.layouts().iter().map(of_layout);
     let proposals = presentation.review.proposals.iter().map(of_proposal);
-    let numbers = (presentation.settings.slide_numbers != SlideNumbers::default()).then_some(super::FORMAT);
+    let numbers = (presentation.settings.slide_numbers != SlideNumbers::default()).then_some(SPACED);
     slides.chain(themes).chain(layouts).chain(proposals).chain([numbers]).max().flatten()
 }
 
@@ -101,7 +104,7 @@ fn of_layout(layout: &Layout) -> Option<u32> {
 fn of_placeholder(own: &Placeholder) -> Option<u32> {
     let style = &own.style;
     if style.space_before.or(style.space_after).or(style.line_spacing).is_some() {
-        return Some(super::FORMAT);
+        return Some(SPACED);
     }
     let listed = own.style.mark.is_some() || !own.style.levels.is_empty();
     listed.then_some(LISTED).or(own.style.color.and_then(of_paint))
@@ -146,7 +149,7 @@ fn is_spaced(kind: &ElementKind) -> bool {
 /// The format an element needs, with all it holds.
 fn of_element(element: &Element) -> Option<u32> {
     if is_spaced(&element.kind) {
-        return Some(super::FORMAT);
+        return Some(SPACED);
     }
     let numbered = |body: &TextBody| {
         let numbered = body
@@ -162,6 +165,7 @@ fn of_element(element: &Element) -> Option<u32> {
         ElementKind::Text(text_box) => numbered(&text_box.body),
         ElementKind::Shape(shape) => numbered(&shape.body),
         ElementKind::Table(table) => (table.rtl || !table.heights.is_empty()).then_some(LISTED),
+        ElementKind::Symbols(_) => Some(super::FORMAT),
         ElementKind::Group(group) => group.elements.iter().map(of_element).max().flatten(),
         _ => None,
     };
@@ -352,6 +356,7 @@ pub(super) fn element(placed: &Element) -> ElementRecord {
         ElementKind::References(references) => {
             ElementRecord { kind: "references".into(), size: references.size, ..common }
         }
+        ElementKind::Symbols(symbols) => ElementRecord { kind: "symbols".into(), size: symbols.size, ..common },
         ElementKind::Credits(credits) => ElementRecord { kind: "credits".into(), size: credits.size, ..common },
         ElementKind::Group(group) => {
             ElementRecord { kind: "group".into(), elements: group.elements.iter().map(element).collect(), ..common }

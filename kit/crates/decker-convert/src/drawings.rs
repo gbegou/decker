@@ -296,7 +296,7 @@ mod tests {
     fn word_gets_each_drawing_as_a_png() {
         let (place, from, document) = folder();
         let to = place.path().join("paper.docx");
-        let said = crate::docx::export(&document, None, &from, &to).expect("exported");
+        let said = crate::docx::export(&document, None, None, &from, &to).expect("exported");
         let bytes = std::fs::read(&to).expect("the file is there");
         let holds = |name: &[u8]| bytes.windows(name.len()).any(|window| window == name);
         assert!(holds(b"word/media/image1.png"), "the drawing is a picture of the file");

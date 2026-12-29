@@ -43,7 +43,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import * as desktop from "../../ui/smoke/desktop.mjs";
 import { INVOKE, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
-import { assistantSees, copiesDiagnostics, menu } from "../../ui/smoke/steps.mjs";
+import { assistantSees, copiesDiagnostics, managerWindow, menu, runsOnlyItsOwn } from "../../ui/smoke/steps.mjs";
 
 const shots = process.env.DECKER_SHOTS;
 
@@ -113,19 +113,6 @@ async function shot(app, name) {
   if (shots) await app.shot(join(shots, `write-${name}.png`)).catch(() => {});
 }
 
-/** Opens the notation manager from the View menu and checks that it comes in a window of its own. */
-async function managerWindow(app) {
-  const [main] = await app.windows();
-  await menu(app, "View", "toggleNotations");
-  await until(async () => (await app.windows()).length === 2, "the window of the notation manager");
-  await app.switchTo((await app.windows()).find((handle) => handle !== main));
-  await app.until("return document.title.startsWith('Notations')", "the title of the manager");
-  // It works on the session of the document, and its search box has the keyboard.
-  await app.until("return document.activeElement?.getAttribute('aria-label') === 'Search…'", "the search box");
-  await shot(app, "notations");
-  await app.switchTo(main);
-}
-
 /** Run 1: a folder given on the command line, driven through WebDriver. */
 async function folderRun() {
   const folder = await mkdtemp(join(tmpdir(), "decker-write-app-"));
@@ -152,7 +139,7 @@ async function folderRun() {
     await until(() => readFile(file, "utf8").then((text) => text.includes("# New Title")), "the file to be saved");
     await shot(app, "edited");
 
-    await managerWindow(app);
+    await managerWindow(app, () => shot(app, "notations"));
     await assistantSees(app, folder);
     await copiesDiagnostics(app, () => menu(app, "Help", "copyDiagnostics"));
 
@@ -166,6 +153,7 @@ async function folderRun() {
     const open = () => app.runAsync(INVOKE, "plugin:dialog|open", { options: { multiple: false } });
     assert.deepEqual(await app.cancelDialog(open), { ok: true, value: null }, "the dialog answers nothing chosen");
 
+    await runsOnlyItsOwn(app);
     assert.deepEqual(await app.errors(), [], "no error in the page");
   } finally {
     await app.stop();

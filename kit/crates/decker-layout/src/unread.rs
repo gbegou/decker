@@ -61,6 +61,32 @@ pub fn table(unread: &Unread) -> Table {
     all
 }
 
+/// How a structure of a file keeps the fields it does not know, among its own: with
+/// `#[serde(flatten, with = "decker_layout::unread::among")]` on a field of the type [`Unread`].
+pub mod among {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::{kept, table, Unread};
+
+    /// Writes the fields.
+    ///
+    /// # Errors
+    ///
+    /// Those of the format.
+    pub fn serialize<S: Serializer>(unread: &Unread, serializer: S) -> Result<S::Ok, S::Error> {
+        table(unread).serialize(serializer)
+    }
+
+    /// Reads the fields that are left.
+    ///
+    /// # Errors
+    ///
+    /// When a value is not one TOML has.
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Unread, D::Error> {
+        toml::Table::deserialize(deserializer).map(|fields| kept(&fields))
+    }
+}
+
 /// Reads a structure from a table, with what the structure has no field for, in it or in its groups.
 ///
 /// # Errors

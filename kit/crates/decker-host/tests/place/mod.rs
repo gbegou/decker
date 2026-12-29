@@ -44,6 +44,7 @@ impl Place {
         let host = Host::new(move |push: Push| {
             let _ = pushes.send(serde_json::to_value(push).expect("a push is JSON"));
         });
+        host.set_macro_settings(settings_away());
         (host.with_area(self.area()), received)
     }
 }
@@ -57,6 +58,11 @@ thread_local! {
 /// left among the person's.
 pub fn away() -> Area {
     AWAY.with(|home| Area::at(&home.path().join("open")))
+}
+
+/// The settings of a person who is nobody, beside them.
+pub fn settings_away() -> decker_session::Settings {
+    AWAY.with(|home| decker_session::Settings::at(Some(home.path().join("settings"))))
 }
 
 /// Makes a call given as JSON and gives the reply as JSON.

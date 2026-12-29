@@ -90,7 +90,7 @@ impl Host {
     }
 
     /// Whether a session is that of a presentation, and not of a document.
-    fn is_presentation_session(&self, session: crate::SessionId) -> bool {
+    pub(crate) fn is_presentation_session(&self, session: crate::SessionId) -> bool {
         self.presentations().contains_key(&session)
     }
 }

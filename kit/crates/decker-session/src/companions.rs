@@ -12,8 +12,9 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use decker_doc::{Diagnostic, Place};
-use decker_science::bib::{bib_keys, BibSource};
+use decker_doc::{Diagnostic, Document, Place};
+use decker_layout::ListOrder;
+use decker_science::bib::{bib_keys, style_needs_words, BibSource};
 use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
 use decker_science::{BibFile, NotationSet};
 use decker_typeset::{readable_bib, Earlier, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
@@ -32,6 +33,9 @@ pub struct Bibliography {
     /// The text Typst is given. It is the text of the file, unless Typst would refuse
     /// it: then a mended copy (see [`decker_typeset::readable_bib`]).
     text: String,
+    /// The text for the citation styles that leave out the school of a thesis and the edition of a book (see
+    /// [`BibSource::in_words`]), when it is another one.
+    in_words: Option<String>,
     /// Whether `text` is a mended copy.
     mended: bool,
 }
@@ -47,6 +51,10 @@ impl Bibliography {
 fn is_hayagriva(name: &str) -> bool {
     name.ends_with(".yml") || name.ends_with(".yaml")
 }
+
+/// What the options were worked out for: the reads of the files, the language, and the names of the notations as the
+/// lists print them (empty when it is as the file has them).
+type For = (u64, String, Vec<String>);
 
 /// The notations and the bibliography of an open document.
 #[derive(Debug, Default)]
@@ -70,12 +78,27 @@ pub struct Companions {
     earlier: Option<Arc<Earlier>>,
     /// How many times files were read: see [`Companions::reads`].
     reads: u64,
-    /// What [`Companions::options`] gave last, with the reads and the language it is for.
-    options: Mutex<Option<(u64, String, Options)>>,
+    /// What [`Companions::options_for`] gave last, with what it is for.
+    options: Mutex<Option<(For, Options)>>,
 }
 
 /// What to do about something decker does not know in a file.
 pub(crate) const UNREAD_HINT: &str = "It's kept in the file and changes nothing on the pages. Check how it is spelled.";
+
+/// Says that git left two versions of some lines in a file, if it did.
+fn two_versions(name: &str, text: &str) -> Option<Diagnostic> {
+    let lines = decker_doc::format::two_versions(text);
+    let first = *lines.first()?;
+    let place = Place::File { name: name.to_string(), line: Some(first) };
+    let places = lines.len();
+    let message = format!(
+        "{name}: git left two versions of the same lines in {places} place{}.",
+        if places == 1 { "" } else { "s" }
+    );
+    let hint = "Open the file in a text editor. In each place keep one version, and delete the lines with \
+                <<<<<<<, ======= and >>>>>>>.";
+    Some(Diagnostic::error("git.two_versions", place, message).with_hint(hint))
+}
 
 impl Companions {
     /// Reads the notations of a folder. This comes first when a document is opened: the
@@ -93,7 +116,10 @@ impl Companions {
         self.notations_said.clear();
         self.definitions = None;
         match std::fs::read_to_string(folder.path().join(DEFINITIONS_FILE)) {
-            Ok(text) => self.definitions = Some(text),
+            Ok(text) => {
+                self.notations_said.extend(two_versions(DEFINITIONS_FILE, &text));
+                self.definitions = Some(text);
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
                 let place = Place::File { name: DEFINITIONS_FILE.to_string(), line: None };
@@ -103,6 +129,8 @@ impl Companions {
             }
         }
         self.mended = None;
+        let notations = folder.read_beside(NOTATIONS_FILE).ok().flatten().unwrap_or_default();
+        self.notations_said.extend(two_versions(NOTATIONS_FILE, &notations));
         self.notations = match NotationSet::load_sound(folder.path()) {
             Ok(found) => found.map(|(set, wrong)| {
                 self.say_broken(folder, &set, wrong);
@@ -184,6 +212,7 @@ impl Companions {
                     continue;
                 }
             };
+            self.bibliography_said.extend(two_versions(name, &text));
             // Typst refuses a key given twice, in one file or in two, and prints the commands of titles.
             let mut given = text.clone();
             if !is_hayagriva(name) {
@@ -212,10 +241,12 @@ impl Companions {
                         .with_hint("The file is not changed."),
                 );
             }
+            let in_words = if is_hayagriva(name) { None } else { BibSource::parse(&mended.text).in_words() };
             self.bibliography.push(Bibliography {
                 name: name.clone(),
                 file: BibFile::parse(&text),
                 keys: bib_keys(&text).into_iter().collect(),
+                in_words: in_words.map(|source| source.text()),
                 mended: mended.text != text,
                 text: mended.text,
             });
@@ -237,14 +268,30 @@ impl Companions {
     /// language. Worked out once and kept until a file is read again: it is asked for at every
     /// key, and a long bibliography takes a while to read.
     pub fn options(&self, language: &str) -> Options {
-        let mut kept = self.options.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((reads, of, options)) = kept.as_ref() {
-            if *reads == self.reads && of == language {
-                return options.clone();
+        self.kept((self.reads, language.to_string(), Vec::new()))
+    }
+
+    /// The same for a document, whose layout may ask for another order in the list of symbols.
+    pub fn options_for(&self, document: &Document) -> Options {
+        let names = match (&self.notations, document.layout.symbols.order) {
+            (None, _) | (_, ListOrder::Listed) => Vec::new(),
+            (Some(set), _) => {
+                let set = document.in_list_order(set);
+                let notations = set.notations.iter().map(|one| one.name.clone());
+                notations.chain(set.acronyms.iter().map(|one| one.name.clone())).collect()
             }
+        };
+        self.kept((self.reads, document.meta.language.clone(), names))
+    }
+
+    /// The options kept, when they are for the same thing; else new ones.
+    fn kept(&self, wanted: For) -> Options {
+        let mut kept = self.options.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, options)) = kept.as_ref().filter(|(of, _)| *of == wanted) {
+            return options.clone();
         }
-        let options = self.worked_out(language);
-        *kept = Some((self.reads, language.to_string(), options.clone()));
+        let options = self.worked_out(&wanted.1, &wanted.2);
+        *kept = Some((wanted, options.clone()));
         options
     }
 
@@ -255,11 +302,11 @@ impl Companions {
     }
 
     /// See [`Companions::options`].
-    fn worked_out(&self, language: &str) -> Options {
+    fn worked_out(&self, language: &str, names: &[String]) -> Options {
         let mut options =
             Options { definitions: self.definitions.clone(), earlier: self.earlier.clone(), ..Options::default() };
         if let Some(notations) = self.mended.as_ref().or(self.notations.as_ref()) {
-            options = options.with_notations(notations, language);
+            options = options.with_notations(&notations.ordered_as(names), language);
         }
         for bibliography in &self.bibliography {
             options = options.with_bibliography(&bibliography.text);
@@ -291,6 +338,19 @@ impl Companions {
         let mut files = Files::folder(folder.path());
         for bibliography in self.bibliography.iter().filter(|bibliography| bibliography.mended) {
             files = files.with(&bibliography.name, bibliography.text.clone().into_bytes());
+        }
+        files
+    }
+
+    /// The same for a document in a citation style, which may need more of its entries in words.
+    pub fn files_for(&self, folder: &Folder, style: &str) -> Files {
+        let mut files = self.files(folder);
+        if style_needs_words(style) {
+            for bibliography in &self.bibliography {
+                if let Some(text) = &bibliography.in_words {
+                    files = files.with(&bibliography.name, text.clone().into_bytes());
+                }
+            }
         }
         files
     }
@@ -356,6 +416,20 @@ mod tests {
         assert!(companions.notations.is_none());
         let said: Vec<&Diagnostic> = companions.diagnostics().collect();
         assert_eq!((said.len(), said[0].code, said[0].severity), (1, "notations.unreadable", Severity::Error));
+    }
+
+    #[test]
+    fn a_file_in_which_git_left_two_versions_is_named_with_the_line() {
+        let two =
+            "@book{a, title = {A}}\n<<<<<<< HEAD\n@book{b, title = {B}}\n=======\n@book{b, title = {C}}\n>>>>>>> ben\n";
+        let (_place, folder) = folder(&[("refs.bib", two)]);
+        let mut companions = Companions::of(&folder);
+        companions.read_bibliography(&folder, &["refs.bib".to_string()]);
+        let said = companions.diagnostics().find(|one| one.code == "git.two_versions").expect("said");
+        assert_eq!(
+            (said.severity, &said.place),
+            (Severity::Error, &Place::File { name: "refs.bib".into(), line: Some(2) })
+        );
     }
 
     #[test]

@@ -186,7 +186,7 @@ fn each_label_of_a_formula_of_several_lines_reaches_it() {
         "\\begin{align}\na &= b \\label{eq:a} \\\\\nc &= d \\label{eq:c}\n\\end{align}\nSee \\eqref{eq:a} and \\eqref{eq:c}.",
     );
     assert!(written.contains("{#eq:a}"), "{written}");
-    assert!(written.contains("See -@eq:a and -@eq:a."), "{written}");
+    assert!(written.contains("See [@eq:a]{.parens} and [@eq:a]{.parens}."), "{written}");
     assert_eq!(codes, ["latex.label-of-a-line"], "the person is told");
 }
 
@@ -197,7 +197,7 @@ fn the_label_of_a_theorem_is_not_given_to_the_heading_before_it() {
     );
     assert!(written.contains("# Bounds\n"), "{written}");
     assert!(written.contains("{#thm:a .theorem}"), "{written}");
-    assert!(written.contains("By -@thm:a and -@eq_x."), "{written}");
+    assert!(written.contains("By -@thm:a and [@eq_x]{.parens}."), "{written}");
 }
 
 #[test]

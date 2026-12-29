@@ -120,6 +120,13 @@ impl Importer<'_> {
                 self.keep(expr.to_untyped());
             }
             ast::Expr::ModuleImport(import) if is_own_import(import) => {}
+            // A block of raw Typst that decker exported, its rules kept inside.
+            ast::Expr::ContentBlock(block) if is_raw_of_decker(block) => {
+                // It is a block of its own, not joined to those before and after.
+                self.after_raw = false;
+                self.keep(expr.to_untyped());
+                self.after_raw = false;
+            }
             ast::Expr::ContentBlock(block) => self.scoped(block.body()),
             _ => self.keep(expr.to_untyped()),
         }
@@ -317,6 +324,12 @@ fn ends_text(expr: &ast::Expr) -> bool {
 /// Whether an element is a list written as a call.
 fn is_list_call(expr: ast::Expr) -> bool {
     matches!(expr, ast::Expr::FuncCall(call) if matches!(callee(call).as_str(), "list" | "enum"))
+}
+
+/// Whether a content block, `#[…]`, is one that keeps in the rules of a block of raw Typst.
+fn is_raw_of_decker(block: ast::ContentBlock) -> bool {
+    let source = format!("#{}", source_of(block.to_untyped()));
+    decker_typeset::raw_as_typed(&source).is_some()
 }
 
 /// Whether an import is one decker writes in what it exports for what it brings by itself:

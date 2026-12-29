@@ -297,7 +297,7 @@ mod tests {
         assert_eq!(ratio.units.0[0].1.latex, r"$\text{m}^{-1}$");
         let own = notation(&done.set, "own");
         assert_eq!(own.description.0[0].1.latex, r"Uses $\hat{x}$");
-        assert_eq!(own.units.0[0].1.latex, "Pa");
+        assert_eq!(own.units.0[0].1.latex, r"$\text{Pa}$");
         assert_eq!(done.problems, [""; 0]);
     }
 

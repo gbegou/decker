@@ -58,7 +58,7 @@ export function formatCommands(text: StyledText, window: FormatWindow): Command[
       active: () => (style()?.highlight ?? null) !== null,
       run: () => change(highlightChange(style())),
     },
-    { id: "textColor", enabled: selected, run: () => (window.format = "color") },
+    { id: "textColor", enabled: selected, run: () => (window.format = "color"), opens: true },
     {
       id: "link",
       shortcut: "Mod+K",
@@ -66,6 +66,7 @@ export function formatCommands(text: StyledText, window: FormatWindow): Command[
       enabled: () => selected() || (style()?.link ?? null) !== null,
       active: () => (style()?.link ?? null) !== null,
       run: () => (window.format = "link"),
+      opens: true,
     },
     {
       id: "openLink",

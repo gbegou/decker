@@ -22,11 +22,16 @@ mod moved;
 mod order;
 mod pairs;
 mod renamed;
+mod resaved;
 mod spots;
 mod table;
 mod title;
 mod tokens;
+mod translated;
 mod words;
+
+pub use resaved::resaved;
+pub use translated::translated;
 
 use std::collections::BTreeSet;
 

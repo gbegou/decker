@@ -6,15 +6,32 @@ import type { Heads } from "./Heads";
  */
 export type Running = { 
 /**
- * The head of every page but the first.
+ * The head of every page but the first, and those where a chapter starts.
  */
 header: Heads, 
 /**
- * The foot of every page. When it is not empty it takes the place of the page
- * number of `page_numbers`: write `{page}` in it.
+ * The head of the pages on the left, printed on both sides of the sheet. Empty: the same as
+ * the others, left and right changed over.
+ */
+left_header: Heads, 
+/**
+ * The head is printed in italics.
+ */
+header_italic: boolean, 
+/**
+ * A thin line is printed under the head.
+ */
+header_rule: boolean, 
+/**
+ * The header is printed on the first page too.
+ */
+first_page_header: boolean, 
+/**
+ * The foot of every page. A text in the center takes the place of the page number of `page_numbers`: write
+ * `{page}` in it, or anywhere else in the footer to have the number there.
  */
 footer: Heads, 
 /**
- * Pages are numbered at the foot.
+ * Pages are numbered, in the center of the foot unless the footer says otherwise.
  */
 page_numbers: boolean, };

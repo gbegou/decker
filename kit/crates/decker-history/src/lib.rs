@@ -53,6 +53,7 @@
 //! as a document and shown as tracked changes (`decker_doc::merge`), so that no
 //! conflict marker ever reaches `document.md`.
 
+mod own;
 mod received;
 mod share;
 mod since;

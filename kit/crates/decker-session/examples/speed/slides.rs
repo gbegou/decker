@@ -11,7 +11,7 @@ use decker_slides::edit::{Command, Position, Selection};
 use decker_slides::{Container, Point};
 use decker_typeset::Engine;
 
-use crate::{print, since, Timed, Took, PATIENCE, TIMES};
+use crate::{cpu, print, since, Timed, Took, PATIENCE, TIMES};
 
 /// A presentation on its thread, and what it says.
 struct Watched {
@@ -25,7 +25,7 @@ impl Watched {
     /// Sends something, and times the event that shows it: a slide drawn, or the selection.
     fn time(&self, request: SlideRequest, drawn: bool) -> Result<Took, Box<dyn Error>> {
         while self.events.try_recv().is_ok() {}
-        let start = Instant::now();
+        let (start, worked) = (Instant::now(), cpu());
         self.session.send(request);
         let visible = loop {
             let (at, event) = self.events.recv_timeout(PATIENCE)?;
@@ -39,7 +39,7 @@ impl Watched {
             }
         };
         self.session.settle();
-        Ok(Took { visible, settled: since(start) })
+        Ok(Took { visible, settled: since(start), cpu: cpu() - worked })
     }
 }
 
@@ -100,13 +100,13 @@ fn editing(watched: &Watched, slides: usize) -> Result<Vec<Timed>, Box<dyn Error
 /// Does what the windows of a talk ask when it starts, and at the next slides.
 fn presenting(watched: &Watched, engine: &Arc<Engine>) -> Result<Vec<Timed>, Box<dyn Error>> {
     let ask = |rank: usize| -> Result<Took, Box<dyn Error>> {
-        let (engine, start) = (Arc::clone(engine), Instant::now());
+        let (engine, start, worked) = (Arc::clone(engine), Instant::now(), cpu());
         watched.session.ask(move |open| {
             let slide = open.presentation().slides()[rank].id;
             open.layers(&engine, slide).map(|_| ())
         });
         let took = since(start);
-        Ok(Took { visible: took, settled: took })
+        Ok(Took { visible: took, settled: took, cpu: cpu() - worked })
     };
     let first = vec![ask(0)?];
     Ok(vec![("start talk", first), ("next slide", (1..=TIMES).map(ask).collect::<Result<_, _>>()?)])

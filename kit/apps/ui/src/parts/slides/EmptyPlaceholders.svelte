@@ -2,6 +2,9 @@
   What to do in the placeholders of a slide that have no text yet: "Click to add a title". And in
   a box of the outline, while the presentation has no section to list, or of the picture credits, while there is none.
 
+  A placeholder says it with the caret in it too, until something is typed: a new presentation opens that way, and
+  an empty box would tell nothing.
+
   Drawn over the slide on the canvas only: neither the slides presented nor the PDF have it.
 -->
 <script lang="ts">
@@ -9,17 +12,14 @@
   import { kindOf } from "../../slides/placeholders";
   import { chosenElements } from "../../slides/selection";
   import { emptyPlaceholder } from "../../slides/typing";
-  import type { ElementId } from "../../wire/ElementId";
   import { say } from "../../words/words";
 
   interface Props {
     source: SlideSource;
-    /** The element whose text is typed: it says nothing, the caret is there. */
-    editing: ElementId | null;
     /** The pixels of a point of the slide. */
     scale: number;
   }
-  let { source, editing, scale }: Props = $props();
+  let { source, scale }: Props = $props();
 
   const chosen = $derived(chosenElements(source.selection));
 
@@ -31,7 +31,7 @@
       if (element === null && chosen.includes(frame.element)) return [{ frame, says: say("canvas.drawing"), waits: true }];
       if (element?.kind.type === "Outline" && source.hasSections === false) return [{ frame, says: say("placeholder.noSections"), waits: false }];
       if (element?.kind.type === "Credits" && source.hasCredits === false) return [{ frame, says: say("placeholder.noCredits"), waits: false }];
-      const placeholder = frame.element === editing ? null : emptyPlaceholder(element);
+      const placeholder = emptyPlaceholder(element);
       if (placeholder === null) return [];
       const kind = kindOf(placeholder);
       const words = kind === "title" ? "placeholder.addTitle" : kind === "subtitle" ? "placeholder.addSubtitle" : "placeholder.addText";

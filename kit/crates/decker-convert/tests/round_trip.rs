@@ -27,7 +27,7 @@ const PIECES: &[Piece] = &[
     Piece { name: "headings", text: "# One {#sec:one}\n\n## Two\n\n### Three\n\n# Four {.unnumbered}\n" },
     Piece { name: "appendix", text: "# One\n\nText.\n\n# Data {#sec:data .appendix}\n\nMore, see @sec:data.\n" },
     Piece { name: "lists", text: "- One\n- Two\n    - Inside\n- Three\n\nAnd:\n\n1. First\n2. Second\n" },
-    Piece { name: "formulas", text: "The speed $c = sqrt(g h)$ and:\n\n$$ integral_0^1 x^2 dif x = 1/3 $$ {#eq:one}\n\nSee @eq:one.\n" },
+    Piece { name: "formulas", text: "The speed $c = sqrt(g h)$ and:\n\n$$ integral_0^1 x^2 dif x = 1/3 $$ {#eq:one}\n\nSee @eq:one. From [@eq:one]{.parens}, all follows.\n" },
     Piece { name: "unnumbered formula", text: "$$ a = b $$ {.unnumbered}\n" },
     Piece { name: "figure", text: "![A *tank*.](tank.png){#fig:tank width=\"60%\"}\n\nSee @fig:tank.\n" },
     Piece { name: "table", text: "| Run | Depth |\n| --- | ---: |\n| A | 1.2 |\n| B | 3.4 |\n\n: The runs. {#tab:runs}\n\nSee @tab:runs.\n" },
@@ -37,6 +37,7 @@ const PIECES: &[Piece] = &[
     Piece { name: "note", text: "Words^[A note, with $x$.] go on.\n" },
     Piece { name: "link", text: "See [the site](https://example.org/a_b?c=1%202).\n" },
     Piece { name: "citations", text: "Known [@knuth1984], [@knuth1984; @lamport1994], as @knuth1984 says, [see @knuth1984, p. 3].\n" },
+    Piece { name: "keys like labels", text: "Known [[@eq:0]]{.cite}, as [@eq:0]{.cite} says.\n" },
     Piece { name: "page break", text: "One.\n\n\\newpage\n\nTwo.\n" },
     Piece { name: "language", text: "He said [bonjour]{lang=\"fr\"}.\n" },
     Piece { name: "contents", text: "::: {.contents}\n:::\n\n# One\n\nText.\n" },
@@ -101,21 +102,30 @@ fn check(
 }
 
 /// What comes back otherwise from LaTeX: the place of the bibliography, which LaTeX has to say.
-const KNOWN_LATEX: &[(&str, &str)] = &[(
-    "citations",
-    "Known [@knuth1984], [@knuth1984; @lamport1994], as @knuth1984 says, [see @knuth1984, p. 3].
+const KNOWN_LATEX: &[(&str, &str)] = &[
+    ("keys like labels", "Known [[@eq:0]]{.cite}, as [@eq:0]{.cite} says.\n\n::: {#refs}\n:::\n"),
+    (
+        "citations",
+        "Known [@knuth1984], [@knuth1984; @lamport1994], as @knuth1984 says, [see @knuth1984, p. 3].
 
 ::: {#refs}
 :::
 ",
-)];
+    ),
+];
 
 /// What comes back otherwise from pandoc's Markdown: the label of a table, which pandoc-crossref wants to start
-/// with `tbl:`.
-const KNOWN_PANDOC: &[(&str, &str)] = &[(
-    "table",
-    "| Run | Depth |\n| --- | ---: |\n| A | 1.2 |\n| B | 3.4 |\n\n: The runs. {#tbl:runs}\n\nSee @tbl:runs.\n",
-)];
+/// with `tbl:`, and the parentheses around the number of an equation, which are words there.
+const KNOWN_PANDOC: &[(&str, &str)] = &[
+    (
+        "table",
+        "| Run | Depth |\n| --- | ---: |\n| A | 1.2 |\n| B | 3.4 |\n\n: The runs. {#tbl:runs}\n\nSee @tbl:runs.\n",
+    ),
+    (
+        "formulas",
+        "The speed $c = sqrt(g h)$ and:\n\n$$ integral_0^1 x^2 dif x = 1/3 $$ {#eq:one}\n\nSee @eq:one. From (-@eq:one), all follows.\n",
+    ),
+];
 
 #[test]
 fn a_document_comes_back_from_latex() {

@@ -46,6 +46,22 @@ test("a macro changes the document and one undo takes it back", async () => {
   assert.doesNotMatch(await readFile(file, "utf8"), /Added by the macro\./);
 });
 
+test("no macro runs while a comparison hides the document", async () => {
+  await put(join(rig.settingsFolder, "macros"), "wait_here.py", '"""Wait here"""\nprint("ran")\n');
+  const { page } = await rig.open(TEXT);
+  await menu(page, "View", "toggleVersions");
+  const versions = page.getByRole("region", { name: "Versions" });
+  await versions.getByRole("button", { name: "Save version" }).click();
+  await until(async () => (await versions.getByRole("article").count()) === 1, "the version");
+  await page.locator(".sheet img").first().click();
+  await page.keyboard.type("More. ");
+  await versions.getByRole("button", { name: "Compare" }).click();
+  await page.getByRole("region", { name: "Comparison" }).waitFor();
+  await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+  assert.equal(await page.locator('[data-menu-entry="Wait here"]').isDisabled(), true);
+  await page.keyboard.press("Escape");
+});
+
 test("a failing macro leaves the document as it was and shows the error", async () => {
   await put(
     join(rig.settingsFolder, "macros"),

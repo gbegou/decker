@@ -77,7 +77,8 @@ test("the Insert menu puts a star, a plot and the references on the slide, each 
   // Nothing was refused by Typst: no problem of an error (the panel of problems opens by itself on one).
   // What Typst refuses comes with the picture of the slide.
   await until(async () => (await shownSlide(page)) !== pictured, "the slide with the references", SLOW);
-  assert.equal(await page.locator("aside.right button.error").count(), 0);
+  // On a slow machine the code of the plot may still be tried, which is a line there until it is done.
+  await until(async () => (await page.locator("aside.right button.error").count()) === 0, "no problem of an error", SLOW);
 });
 
 test("an outline slide, a section and the slide number on the layout", async () => {

@@ -47,7 +47,7 @@
     {#if !alone && isUnused(row)}<span class="badge" data-tip={say("notations.unusedHelp")}>{say("notations.unused")}</span>{/if}
     {#if usedIn}<span class="badge">{say("manager.usedIn", { name: usedIn })}</span>{/if}
     {#if row.differs}<span class="badge" data-tip={say("library.differsFromLibrary")}>{say("library.differsFromLibrary")}</span>{/if}
-    {#if row.in_library === false}<span class="note">{say("library.notInLibrary")}</span>{/if}
+    {#if row.in_library === false}<span class="badge">{say("library.notInLibrary")}</span>{/if}
   </div>
   <p class="symbol">
     {#if row.entry.kind === "Notation"}<Symbol entry={row.entry} {language} {draw} />{:else}{symbolLine(row.entry, language)}{/if}
@@ -80,7 +80,6 @@
 
 <style>
   .kind,
-  .note,
   .line {
     color: var(--ink-soft);
     font-size: var(--text-small);

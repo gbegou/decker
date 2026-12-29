@@ -7,15 +7,19 @@ DOI, files, an assistant.
 
 ## One path for both
 
+A presentation answers the calls about notations as a document does (`slides/notations.rs` beside `open/notations.rs`; what
+changes the file is the same code). A new name goes in the formulas, the texts, the tables, the notes and the layouts. Entries
+of a presentation are only added, by a file, a paste or from decker Library.
+
 `OpenLibrary` (`decker-session/src/manager/`) is a `.bib` or a notation file with undo, without a document. It uses the
 same pieces as a document's manager:
 
-| | A document | A library |
+| | A document or a presentation | A library |
 |---|---|---|
 | The file, kept as written | `BibSource`, `NotationSource` | the same |
 | A change | `BibChange`, `NotationChange`, made by `open/apply.rs` | the same |
 | What the window asks | `Call::BibEntries`, `ChangeBibEntries`, `Notations`, `ChangeNotations` | the same calls, with the number of the library |
-| Undo | the document's history | texts of the file, in `OpenLibrary` |
+| Undo | the history of the document or the presentation: a step holds what the file was and what follows it in the text | texts of the file, in `OpenLibrary` |
 
 A library has a number like a document (`SessionId`): the host looks for it among its libraries first
 (`decker-host/src/manager/mod.rs`, `manager_call`), so the lists and the forms (`ui/src/parts/bibliography`,

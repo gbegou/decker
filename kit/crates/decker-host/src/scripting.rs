@@ -99,6 +99,7 @@ impl Host {
         };
         let reply = match call {
             Call::Hello { protocol, client } => hello(protocol, &client),
+            Call::Schema => Reply::Schema(SCHEMA.to_string()),
             Call::Batch { calls } => self.batch(calls),
             Call::BeginStep { session, name } => self.step_call(session, move |open| match open.begin_step(&name) {
                 Ok(()) => (Reply::Done, None),

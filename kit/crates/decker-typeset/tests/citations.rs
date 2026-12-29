@@ -114,3 +114,57 @@ fn words_go_inside_the_brackets_a_style_puts_around_the_whole() {
         assert!(page.contains(&format!("Says {expected}.")), "{style} {cited}: {page}");
     }
 }
+
+/// The list of a thesis, a book and a report in a style, as the PDF prints it.
+fn list(style: &str) -> String {
+    let entries = "@phdthesis{a, author = {van Lind, Tora}, title = {Beds}, school = {Nowhere}, year = {2018}}\n\
+        @book{b, author = {Sorrel, Ruth}, title = {Heat}, publisher = {Imaginary}, edition = {2}, year = {2005}}\n\
+        @techreport{c, author = {Pett, O.}, title = {Losses}, institution = {Somewhere}, year = {2001}}\n";
+    let mut source = decker_science::bib::BibSource::parse(entries);
+    source.for_typst(&mut BTreeSet::new());
+    // What decker does for the styles that need it.
+    if decker_science::bib::style_needs_words(style) {
+        source = source.in_words().unwrap_or(source);
+    }
+    let text = format!(
+        "+++\nbibliography = [\"r.bib\"]\n[layout.citations]\nstyle = \"{style}\"\n+++\n\nSee @a, @b and @c.\n"
+    );
+    let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("a document");
+    let files = Files::none().with("r.bib", source.text().into_bytes());
+    let done = decker_typeset::typeset(
+        &Engine::new(),
+        &document,
+        &files,
+        &Options::default().with_bibliography(&source.text()),
+    );
+    let page = done.expect("typeset").compiled.page_text(0).unwrap_or_default();
+    page.replace(['\u{a0}', '\n'], " ").replace("  ", " ")
+}
+
+/// Every style that a layout of decker names, and the others people choose most.
+#[test]
+fn a_thesis_has_its_school_and_a_book_its_edition_in_every_style() {
+    let styles = [
+        "ieee",
+        "apa",
+        "chicago-author-date",
+        "vancouver",
+        "harvard-cite-them-right",
+        "elsevier-with-titles",
+        "springer-lecture-notes-in-computer-science",
+        "springer-mathphys",
+        "annual-reviews-author-date",
+        "association-for-computing-machinery",
+        "american-physics-society",
+    ];
+    let mut missing = Vec::new();
+    for style in styles {
+        let page = list(style);
+        for word in ["Nowhere", "issertation", "2nd ed", "Somewhere", "van Lind"] {
+            if !page.contains(word) {
+                missing.push(format!("{style}: {word}: {page}"));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}

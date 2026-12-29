@@ -10,8 +10,8 @@
 
 use std::fmt::Write as _;
 
-use decker_doc::{FileMetadata, Theorem};
-use decker_layout::Journal;
+use decker_doc::{Block, BlockKind, FileMetadata, Theorem};
+use decker_layout::{Journal, NameStyle};
 
 use super::blocks::environment_name;
 use super::floats::number;
@@ -48,6 +48,8 @@ impl Writer<'_> {
         let journal = class.journal();
         // What the class loads itself, or clashes with, is not loaded again.
         let wanted = |package: &str| !journal.latex.not_loaded.iter().any(|name| name == package);
+        self.listings = self.packages.contains("listings");
+        let styles = if own { self.styles() } else { String::new() };
         self.indexed = self.packages.contains("makeidx");
         // Editors read this line, and run the program it names.
         let mut out = String::from(if self.engine == Engine::Lua { "% !TEX program = lualatex\n" } else { "" });
@@ -85,6 +87,10 @@ impl Writer<'_> {
                 out.push_str(&usepackage(package, ""));
             }
         }
+        if own {
+            out.push_str(&self.looks_of_captions());
+            out.push_str(self.first_paragraphs());
+        }
         if self.cited {
             out.push_str(&if own { self.natbib() } else { journal_natbib(journal) });
         }
@@ -94,6 +100,7 @@ impl Writer<'_> {
         if !journal.latex.preamble.is_empty() {
             let _ = writeln!(out, "{}", journal.latex.preamble);
         }
+        out.push_str(&styles);
         out.push_str(&self.declarations());
         out.push_str(&self.properties());
         if !class.preamble.is_empty() {
@@ -120,6 +127,15 @@ impl Writer<'_> {
                 options.push(String::from("openright"));
             }
         }
+        // `report` puts the title on a page of its own unless it is told, `article` only when it is.
+        match (page.title_page, self.layout.headings.chapters) {
+            (true, false) => options.push(String::from("titlepage")),
+            (false, true) => options.push(String::from("notitlepage")),
+            _ => {}
+        }
+        if self.layout.numbering.equations_left {
+            options.push(String::from("leqno"));
+        }
         let class = if self.layout.headings.chapters { "report" } else { "article" };
         let mut out = class_line(class, &options);
         // `bp` is the point of PDF, which is the point the layout counts in.
@@ -131,9 +147,44 @@ impl Writer<'_> {
             ("left", page.left),
             ("right", page.right),
         ];
-        let sides: Vec<String> = sides.iter().map(|(name, value)| format!("{name}={}bp", number(*value))).collect();
+        let mut sides: Vec<String> = sides.iter().map(|(name, value)| format!("{name}={}bp", number(*value))).collect();
+        if !self.layout.header.is_empty() {
+            // The line of the running head is higher than what LaTeX leaves for it.
+            sides.push(String::from("headheight=15bp, headsep=12bp"));
+        }
         let _ = writeln!(out, "\\usepackage[{}]{{geometry}}", sides.join(", "));
         out
+    }
+
+    /// The captions of the layout, where LaTeX prints others. A journal's class has its own.
+    fn looks_of_captions(&self) -> String {
+        let captions = &self.layout.captions;
+        let mut lines = Vec::new();
+        match captions.name_style {
+            NameStyle::Plain => {}
+            NameStyle::Bold => lines.push("\\captionsetup{labelfont=bf}\n"),
+            NameStyle::SmallCaps => lines.push("\\captionsetup{labelfont=sc}\n"),
+        }
+        // LaTeX knows sizes by name: a caption clearly smaller than the text is `small`.
+        if captions.panel_size < 0.95 && self.document.blocks().iter().any(has_panels) {
+            lines.push("\\captionsetup[subfigure]{font=small}\n");
+        }
+        if lines.is_empty() {
+            return String::new();
+        }
+        format!("\\usepackage{{caption}}\n{}", lines.concat())
+    }
+
+    /// Whether the first paragraph after a heading is pushed in, where the layout and LaTeX do not agree:
+    /// LaTeX does it in French and in Spanish only, as decker unless it is told otherwise.
+    fn first_paragraphs(&self) -> &'static str {
+        let text = &self.layout.text;
+        let french = crate::languages::same("fr", &self.language);
+        match (text.indent > 0.0, text.indent_first, self.layout.words.indents_first) {
+            (true, true, false) => "\\usepackage{indentfirst}\n",
+            (true, false, true) if french => "\\frenchsetup{IndentFirst=false}\n",
+            _ => "",
+        }
     }
 
     /// The lines that load `natbib` and choose how the entries are listed, for a
@@ -203,12 +254,18 @@ impl Writer<'_> {
         }
         if self.notations.is_some() {
             let _ = writeln!(out, "\\makenomenclature\n\\input{{{}}}", super::NOTATIONS_FILE.trim_end_matches(".tex"));
+            let _ = writeln!(out, "\\renewcommand{{\\nomname}}{{{}}}", escape(&self.layout.symbols_title));
         }
         if self.indexed {
             out.push_str("\\makeindex\n");
         }
         out
     }
+}
+
+/// Whether a block is a figure of several pictures, with a caption each.
+fn has_panels(block: &Block) -> bool {
+    matches!(&block.kind, BlockKind::Figure(figure) if figure.pictures.len() > 1)
 }
 
 /// Whether a citation style cites by number, by its name.

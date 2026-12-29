@@ -343,18 +343,16 @@ fn nomencl_and_acro() {
     let (delta, re) = (tex.find(r"\newcommand{\blthickness}").unwrap(), tex.find(r"\newcommand{\redelta}").unwrap());
     assert!(delta < re, "a command after the one it uses");
     assert!(tex.contains(r"\newcommand{\redelta}{\ensuremath{\mathit{Re}_{{\blthickness}}}}"));
-    // The nomenclature: A without group, then a letter per group, titles as nomencl groups.
-    assert!(tex.contains(r"  \nomenclature[Anorm]{$\norm{\cdot}$}{}%"));
-    assert!(
-        tex.contains(r"  \nomenclature[Are delta]{$\redelta$}{Reynolds number based on {\blthickness}, in \ac{cfd}}%")
-    );
-    assert!(tex.contains(r"  \nomenclature[Bvelocity]{$\velocity$}{Vitesse\nomunit{\si{\metre\per\second}}}%"));
+    // The nomenclature: A without group, then a letter per group, each in the order of the file; titles as nomencl groups.
+    assert!(tex.contains(r"  \nomenclature[A002]{$\norm{\cdot}$}{}%"));
+    assert!(tex.contains(r"  \nomenclature[A001]{$\redelta$}{Reynolds number based on {\blthickness}, in \ac{cfd}}%"));
+    assert!(tex.contains(r"  \nomenclature[B001]{$\velocity$}{Vitesse\nomunit{\si{\metre\per\second}}}%"));
     assert!(tex.contains(r"\@namedef{notation@group@B}{\item[\large\bfseries Symboles]}"));
     assert!(tex.contains(r"\@namedef{notation@group@C}{\item[\bfseries Lettres grecques]}"));
     assert!(tex.contains(
-        r"\DeclareAcronym{cfd}{short = {MFN}, long = {mécanique des fluides numérique}, tag = {notation-acronyms}}"
+        r"\DeclareAcronym{cfd}{short = {MFN}, long = {mécanique des fluides numérique}, tag = {notation-acronyms}, sort = {001}}"
     ));
-    assert!(tex.contains(r"\DeclareAcronym{wrt}{short = {w.r.t\acdot}, long = {with respect to}, tag = {notation-none}, first-style = short}"));
+    assert!(tex.contains(r"\DeclareAcronym{wrt}{short = {w.r.t\acdot}, long = {with respect to}, tag = {notation-none}, sort = {002}, first-style = short}"));
     assert!(tex.contains("  \\printacronyms[include=notation-none, heading=none, display=all]%\n  \\notationheading{\\notationtoplevel}{Acronyms}%\n  \\printacronyms[include=notation-acronyms, heading=none, display=all]%"));
 }
 
@@ -364,11 +362,11 @@ fn glossaries_extra() {
     let gls = s.to_latex("", LatexTarget::Glossaries, "providecommand", &|_| None).unwrap();
     assert!(gls.contains(r"\providecommand{\velocity}{\ensuremath{\vect{u}}}"));
     assert!(gls.contains(r"\newglossary*{notation-symbols.greek}{Greek letters}"));
-    assert!(gls.contains(r"\newglossaryentry{velocity}{type=notation-symbols, name={$\velocity$}, description={Velocity}, sort={velocity}, symbol={\si{\metre\per\second}}}"));
+    assert!(gls.contains(r"\newglossaryentry{velocity}{type=notation-symbols, name={$\velocity$}, description={Velocity}, sort={001}, symbol={\si{\metre\per\second}}}"));
     assert!(gls.contains(r"in \gls{cfd}}"));
-    assert!(gls.contains(r"\newacronym[type=notation-acronyms, sort={cfd}]{cfd}{CFD}{computational fluid dynamics}"));
+    assert!(gls.contains(r"\newacronym[type=notation-acronyms, sort={001}]{cfd}{CFD}{computational fluid dynamics}"));
     assert!(gls.contains(
-        r"\newabbreviation[type=notation-none, sort={wrt}, category=abbreviation]{wrt}{w.r.t.}{with respect to}"
+        r"\newabbreviation[type=notation-none, sort={003}, category=abbreviation]{wrt}{w.r.t.}{with respect to}"
     ));
     assert!(gls.contains("style=long4col") && gls.contains("style=long,"));
 }

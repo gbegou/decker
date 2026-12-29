@@ -16,6 +16,8 @@
 
 use std::collections::BTreeMap;
 
+use decker_text::markdown::surely_cited;
+
 use super::Importer;
 
 /// The deepest notes are read inside one another.
@@ -189,15 +191,19 @@ impl Importer<'_> {
             .filter(|key| !key.is_empty())
             .collect();
         let cited = |keys: &[String]| keys.iter().map(|key| format!("@{key}")).collect::<Vec<_>>();
+        // A key such as `eq:0` would be read as a label.
+        let entries = |keys: &[String]| keys.iter().map(|key| surely_cited(format!("@{key}"), key)).collect::<Vec<_>>();
         match name.as_str() {
             "begin" if self.environment(scan, keys.first().map_or("", String::as_str)) => {}
+            "eqref" if keys.len() == 1 => scan.copy(&format!("[@{}]{{.parens}}", keys[0]), next),
             "ref" | "eqref" | "autoref" | "cref" | "Cref" if !keys.is_empty() => {
                 scan.copy(&cited(&keys).join(", "), next);
             }
             "cite" | "citep" | "parencite" | "autocite" if !keys.is_empty() => {
-                scan.copy(&format!("[{}]", cited(&keys).join("; ")), next);
+                let written = format!("[{}]", cited(&keys).join("; "));
+                scan.copy(&if keys.len() == 1 { surely_cited(written, &keys[0]) } else { written }, next);
             }
-            "citet" | "textcite" if !keys.is_empty() => scan.copy(&cited(&keys).join(", "), next),
+            "citet" | "textcite" if !keys.is_empty() => scan.copy(&entries(&keys).join(", "), next),
             _ => {
                 let message = format!("The TeX command \\{name} is kept as text.");
                 self.report_once(&format!("command {name}"), "pandoc.tex-command", scan.line(), message);

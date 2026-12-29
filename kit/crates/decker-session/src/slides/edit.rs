@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use decker_doc::Diagnostic;
 use decker_slides::edit::{Clipboard, Command, EditError, Editor, NewElement, Selection, Stamp};
-use decker_slides::{format, Container, OperationError, SlideId};
+use decker_slides::{format, Container, SlideId};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
@@ -25,8 +25,9 @@ use super::unread::unread;
 use super::unseen::unseen;
 use super::view::{Asked, SlideView};
 use super::whole::{SlideJob, SlideWhole};
-use super::{parse, OpenPresentation, Typing};
+use super::{parse, OpenPresentation, SlideStepped, Typing};
 use crate::folder::FolderError;
+use crate::history::may_step;
 use crate::open::TYPING_PAUSE;
 use crate::view::PageView;
 use crate::whole::State;
@@ -116,26 +117,38 @@ impl OpenPresentation {
     ///
     /// # Errors
     ///
-    /// See [`super::SlideHistory::undo`].
-    pub fn undo(&mut self) -> Result<bool, OperationError> {
+    /// See [`super::SlideHistory::undo`]; [`EditError::File`] when the step is about a file that another
+    /// program wrote since, or that cannot be written.
+    pub fn undo(&mut self) -> Result<bool, EditError> {
+        may_step(&self.folder, self.history.files_to_step(true), true).map_err(EditError::File)?;
         let stepped = self.history.undo(&mut self.presentation, self.selection.clone())?;
-        Ok(stepped.map(|stepped| self.stepped(stepped.selection)).is_some())
+        self.stepped(stepped)
     }
 
     /// Does again the last command undone.
     ///
     /// # Errors
     ///
-    /// See [`super::SlideHistory::redo`].
-    pub fn redo(&mut self) -> Result<bool, OperationError> {
+    /// As [`OpenPresentation::undo`].
+    pub fn redo(&mut self) -> Result<bool, EditError> {
+        may_step(&self.folder, self.history.files_to_step(false), false).map_err(EditError::File)?;
         let stepped = self.history.redo(&mut self.presentation, self.selection.clone())?;
-        Ok(stepped.map(|stepped| self.stepped(stepped.selection)).is_some())
+        self.stepped(stepped)
     }
 
-    /// Notes an undo or a redo that was done.
-    fn stepped(&mut self, selection: Selection) {
-        self.selection = selection;
+    /// Notes an undo or a redo that was done, and writes the files of the step. Says whether there
+    /// was one.
+    fn stepped(&mut self, stepped: Option<SlideStepped>) -> Result<bool, EditError> {
+        let Some(stepped) = stepped else { return Ok(false) };
+        for (name, content) in &stepped.files {
+            self.folder.put_beside(name, content.as_deref()).map_err(|error| EditError::File(error.to_string()))?;
+        }
+        if !stepped.files.is_empty() {
+            self.read_notations_again();
+        }
+        self.selection = stepped.selection;
         self.changed();
+        Ok(true)
     }
 
     /// Notes that the presentation changed.

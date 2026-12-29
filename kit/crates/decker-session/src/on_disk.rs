@@ -16,8 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use decker_doc::format::{
-    blocks_of_chapter, comments_of_chapter, join, read_again, write_chapter_alone, write_files_beside, ChapterFault,
-    FormatError, Joined, Texts,
+    blocks_of_chapter, comments_of_chapter, join, read_again, two_versions, write_chapter_alone, write_files_beside,
+    ChapterFault, FormatError, Joined, Texts,
 };
 use decker_doc::{is_chapter_file_name, same_file_key, BlockKind, Comment, Diagnostic, Document, Place};
 
@@ -238,7 +238,10 @@ impl OnDisk {
                 blocks_of_chapter(&kept.raw) != held
                     || !say_the_same(&comments_of_chapter(&kept.raw), &comments_of_chapter(&text))
             };
-            if self.only.is_none() && kept.raw != text && spills() {
+            if !two_versions(&kept.raw).is_empty() {
+                // What is here is both, joined: the next save writes it in the place of the marks of git.
+                kept.written = None;
+            } else if self.only.is_none() && kept.raw != text && spills() {
                 // The last blocks of the file, or its comments without a passage, go to the text of
                 // the document; what the text of the document has after the chapter goes to the
                 // file; a reply in one file goes to each file that has the comment. Were one of them
@@ -250,7 +253,8 @@ impl OnDisk {
             }
         }
         let in_place = self.faults.iter().any(|(_, fault)| *fault == ChapterFault::InPlace);
-        if spilled {
+        let marked = document.put_right.iter().any(|one| one.code == "git.two_versions");
+        if spilled || marked {
             self.main.written = None;
         } else if main && !in_place {
             self.main.written = Some(texts.main);

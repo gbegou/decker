@@ -29,6 +29,10 @@ use crate::{HistoryError, Signer, Version, VersionId, Versions};
 /// The name git gives the shared place.
 const SHARED: &str = "origin";
 
+/// The name of the shared place in a folder that is a copy of something else already: a person who works with git has
+/// their own `origin`, which stays as it is.
+const BESIDE: &str = "decker";
+
 /// What opens a shared place that asks who is there: a user name and an access token
 /// (git hosts give those in their settings) or a password. Both empty for a place
 /// that asks nothing; the keys git itself keeps on this computer are then tried.
@@ -52,8 +56,21 @@ pub struct Incoming {
 impl Versions {
     /// The place this document is shared with; `None` when it is not shared.
     pub fn shared_with(&self) -> Option<String> {
-        let remote = self.repository.find_remote(SHARED).ok()?;
-        remote.url().map(str::to_string)
+        self.address_of(self.remote())
+    }
+
+    /// The address git knows under a name.
+    fn address_of(&self, name: &str) -> Option<String> {
+        self.repository.find_remote(name).ok()?.url().map(str::to_string)
+    }
+
+    /// The name git has here for the shared place.
+    fn remote(&self) -> &'static str {
+        if self.repository.find_remote(BESIDE).is_ok() {
+            BESIDE
+        } else {
+            SHARED
+        }
     }
 
     /// Whether the person knows the place the document is shared with: they typed it, or agreed to it
@@ -64,7 +81,8 @@ impl Versions {
 
     /// Says where the document is shared, as the person typed it: an address on a git host, or the path of a
     /// folder. A folder that is not a shared place yet is made one (an empty "bare"
-    /// repository: one that only holds history, without the files beside it).
+    /// repository: one that only holds history, without the files beside it). A folder that has another `origin`
+    /// keeps it: the place is then noted beside it.
     ///
     /// # Errors
     ///
@@ -76,16 +94,21 @@ impl Versions {
         if is_folder(place) && Repository::open(place).is_err() {
             crate::versions::new_repository(Path::new(place), true)?;
         }
-        if self.shared_with().is_some_and(|before| before != place) {
+        let name = if self.address_of(SHARED).is_none_or(|origin| origin == place) { SHARED } else { BESIDE };
+        if self.address_of(name).is_some_and(|before| before != place) {
             // What the earlier place had says nothing about this one.
-            for reference in self.repository.references_glob(&format!("refs/remotes/{SHARED}/*"))? {
+            for reference in self.repository.references_glob(&format!("refs/remotes/{name}/*"))? {
                 reference?.delete()?;
             }
         }
         // In the file of the folder: the settings the repository is read with are a copy.
         let mut settings = git2::Config::open(&self.repository.commondir().join("config"))?;
-        settings.set_str(&format!("remote.{SHARED}.url"), place)?;
-        settings.set_str(&format!("remote.{SHARED}.fetch"), &format!("+refs/heads/*:refs/remotes/{SHARED}/*"))?;
+        settings.set_str(&format!("remote.{name}.url"), place)?;
+        settings.set_str(&format!("remote.{name}.fetch"), &format!("+refs/heads/*:refs/remotes/{name}/*"))?;
+        if name == SHARED && self.address_of(BESIDE).is_some() {
+            settings.remove(&format!("remote.{BESIDE}.url"))?;
+            settings.remove(&format!("remote.{BESIDE}.fetch"))?;
+        }
         self.settings = crate::trusted::clean(&self.repository)?;
         crate::trusted::agree(place);
         Ok(())
@@ -103,7 +126,7 @@ impl Versions {
         if !crate::trusted::is_agreed(&place) {
             return Err(HistoryError::NotAgreed(place));
         }
-        self.repository.find_remote(SHARED).map_err(|_| HistoryError::NotShared)
+        self.repository.find_remote(self.remote()).map_err(|_| HistoryError::NotShared)
     }
 
     /// Brings the versions of the shared place into the history of this folder. No
@@ -156,14 +179,19 @@ impl Versions {
     ///
     /// [`HistoryError::Git`] when the version cannot be written.
     pub fn conclude(&self, theirs: &VersionId, note: &str, signer: &Signer) -> Result<Version, HistoryError> {
-        let mut index = self.repository.index()?;
-        index.add_all(["*"], git2::IndexAddOption::DEFAULT, None)?;
-        index.update_all(["*"], None)?;
-        index.write()?;
-        let tree = self.repository.find_tree(index.write_tree()?)?;
-        let signature = signature_of(signer)?;
         let ours = self.repository.find_commit(self.latest()?)?;
         let theirs = self.commit(theirs)?;
+        let mut files = self.changed_files()?;
+        // What came from them goes in, whatever it is: a version that follows theirs without it would undo it.
+        let common = self.repository.merge_base(ours.id(), theirs.id())?;
+        let before = self.repository.find_commit(common)?.tree()?;
+        for change in self.repository.diff_tree_to_tree(Some(&before), Some(&theirs.tree()?), None)?.deltas() {
+            let path =
+                change.new_file().path().or(change.old_file().path()).filter(|path| self.place_of(path).is_some());
+            files.extend(path.map(|path| path.to_string_lossy().replace('\\', "/")));
+        }
+        let tree = self.tree_with(&files)?;
+        let signature = signature_of(signer)?;
         // A commit with two parents is what git calls a merge.
         let id = self.repository.commit(Some("HEAD"), &signature, &signature, note.trim(), &tree, &[&ours, &theirs])?;
         Ok(version_of(&self.repository.find_commit(id)?))
@@ -196,7 +224,7 @@ impl Versions {
         remote.push(&[lines.as_str()], Some(&mut options)).map_err(|error| refused(Doing::Sending, error))?;
         // git notes what the shared place now has, so that the next comparison knows
         // without asking it again.
-        self.repository.reference(&format!("refs/remotes/{SHARED}/{branch}"), ours, true, "sent")?;
+        self.repository.reference(&format!("refs/remotes/{}/{branch}", self.remote()), ours, true, "sent")?;
         Ok(())
     }
 
@@ -233,7 +261,7 @@ impl Versions {
         let settings = crate::trusted::clean(&repository)?;
         repository.checkout_head(Some(git2::build::CheckoutBuilder::new().force()))?;
         crate::trusted::agree(place);
-        Ok(Versions { repository, folder: folder.to_path_buf(), settings })
+        Ok(Versions { repository, folder: folder.to_path_buf(), main: crate::versions::MAIN.to_string(), settings })
     }
 
     /// A text file of the document shared at `place`, read without keeping a copy: what the document is called is
@@ -279,7 +307,7 @@ impl Versions {
     /// The id of the latest version of the shared place, as last fetched; `None` when
     /// it has none.
     pub(crate) fn their_latest(&self) -> Result<Option<Oid>, HistoryError> {
-        let name = format!("refs/remotes/{SHARED}/{}", self.branch()?);
+        let name = format!("refs/remotes/{}/{}", self.remote(), self.branch()?);
         Ok(self.repository.find_reference(&name).ok().and_then(|reference| reference.target()))
     }
 
@@ -424,6 +452,29 @@ mod tests {
         ana.share_with(&shared).expect("shared here again");
         ana.fetch(&key).expect("fetched");
         assert!(ana.is_sent());
+    }
+
+    #[test]
+    fn a_folder_that_has_an_origin_keeps_it_when_the_document_is_shared_elsewhere() {
+        let place = tempfile::tempdir().expect("a folder");
+        let of = |name: &str| place.path().join(name).display().to_string();
+        let folder = place.path().join("ana");
+        std::fs::create_dir(&folder).expect("made");
+        write(&folder, "One.\n");
+        let mut ana = Versions::start(&folder).expect("started");
+        ana.save("First", &signer("Ana")).expect("saved");
+        ana.share_with(&of("origin")).expect("shared");
+        ana.share_with(&of("other")).expect("shared elsewhere");
+        ana.send(&Access::default()).expect("sent");
+        // git itself reads the same: the origin is untouched, and nothing went there.
+        let own = git2::Repository::open(&folder).expect("a repository");
+        assert_eq!(own.find_remote("origin").expect("there").url(), Some(of("origin").as_str()));
+        assert!(git2::Repository::open(of("origin")).expect("there").is_empty().expect("read"));
+        let again = Versions::open(&folder).expect("read").expect("there");
+        assert_eq!((again.shared_with(), again.is_sent()), (Some(of("other")), true));
+
+        ana.share_with(&of("origin")).expect("shared with the origin again");
+        assert_eq!((ana.shared_with(), ana.is_sent()), (Some(of("origin")), false));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! The notations of a document, as a window lists and edits them: what each one is, and
+//! The notations of a document or a presentation, as a window lists and edits them: what each one is, and
 //! where it is used.
 //!
 //! The file is `notations.toml` (see `decker_science::notations`). A window sees every
@@ -7,10 +7,12 @@
 //! the file first. A text the same in every language is a list of one: what a window
 //! sends back is what the file says, so nothing is lost by editing.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use decker_doc::{Document, NotationUse, UseKind};
+use decker_doc::{Document, Position, UseKind};
 use decker_science::notations::{Acronym, Entry, Notation, NotationSet, Rendered, Translated};
+use decker_slides::edit::Selection as SlideSelection;
+use decker_slides::Presentation;
 
 mod review;
 
@@ -89,6 +91,29 @@ pub struct EntryEdit {
     pub long: Vec<Words>,
 }
 
+/// Where a notation is used: what to select to show it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(tag = "type", content = "value")]
+pub enum UsePlace {
+    /// A place of a document that a caret can be put at.
+    Document(Position),
+    /// A place of a presentation: the caret in a text, a formula, or the slide whose notes use it.
+    Slides(SlideSelection),
+}
+
+/// One use of a notation or an acronym.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct NotationUse {
+    /// The name used.
+    pub name: String,
+    /// How it is used.
+    pub kind: UseKind,
+    /// Where it stands.
+    pub at: UsePlace,
+    /// The formula it is in, or the words around the acronym.
+    pub context: String,
+}
+
 /// One entry of the file, with where it is used.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct NotationRow {
@@ -112,7 +137,7 @@ pub struct GroupRow {
     pub title: Vec<Words>,
 }
 
-/// The notations of a document, for its window.
+/// The notations of a document or a presentation, for its window.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Notations {
     /// Every entry, in the order of the file: notations first, then acronyms.
@@ -446,14 +471,62 @@ impl EntryEdit {
 /// has no readable notation file. `library` is the notation library as last read: with
 /// it, rows say whether it has their twin, and what the document uses and lacks is listed.
 pub fn notations(document: &Document, set: Option<&NotationSet>, library: Option<&NotationLibrary>) -> Notations {
+    let known = known(set, library);
+    listed(uses_in(document, &known), &document.meta.language, set, library)
+}
+
+/// The same of a presentation.
+pub fn notations_of_slides(
+    presentation: &Presentation,
+    set: Option<&NotationSet>,
+    library: Option<&NotationLibrary>,
+) -> Notations {
+    let known = known(set, library);
+    listed(uses_in_slides(presentation, &known), &presentation.meta.language, set, library)
+}
+
+/// The names of the notations of a set and of the library: the words of a formula that are uses.
+pub(crate) fn known(set: Option<&NotationSet>, library: Option<&NotationLibrary>) -> HashSet<String> {
+    let sets = set.into_iter().chain(library.and_then(NotationLibrary::set));
+    sets.flat_map(|set| set.notations.iter().map(|notation| notation.name.clone())).collect()
+}
+
+/// The uses in a document, in reading order.
+pub(crate) fn uses_in(document: &Document, known: &HashSet<String>) -> Vec<NotationUse> {
+    let uses = document.notation_uses(&|word| known.contains(word)).into_iter();
+    let put = |used: decker_doc::NotationUse| NotationUse {
+        name: used.name,
+        kind: used.kind,
+        at: UsePlace::Document(used.at),
+        context: used.context,
+    };
+    uses.map(put).collect()
+}
+
+/// The uses in a presentation, slide by slide.
+pub(crate) fn uses_in_slides(presentation: &Presentation, known: &HashSet<String>) -> Vec<NotationUse> {
+    let uses = presentation.notation_uses(&|word| known.contains(word)).into_iter();
+    let put = |used: decker_slides::SlideNotationUse| NotationUse {
+        name: used.name,
+        kind: used.kind,
+        at: UsePlace::Slides(used.at),
+        context: used.context,
+    };
+    uses.map(put).collect()
+}
+
+/// The entries of a set with the uses found in a text of a language.
+fn listed(
+    uses: Vec<NotationUse>,
+    language: &str,
+    set: Option<&NotationSet>,
+    library: Option<&NotationLibrary>,
+) -> Notations {
     let empty = NotationSet::default();
     let theirs = library.and_then(NotationLibrary::set);
-    // Without a readable file the document still has no entries, and can take some.
+    // Without a readable file there are no entries yet, and some can be added.
     let mine = set.unwrap_or(&empty);
-    let mut known: BTreeSet<&str> = mine.notations.iter().map(|notation| notation.name.as_str()).collect();
-    known.extend(theirs.iter().flat_map(|set| set.notations.iter().map(|notation| notation.name.as_str())));
-    let uses = document.notation_uses(&|word| known.contains(word));
-    let language = mine.language_at(None, &document.meta.language);
+    let language = mine.language_at(None, language);
     let mut found = Notations {
         readable: set.is_some(),
         languages: mine.languages.clone(),

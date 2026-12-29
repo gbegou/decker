@@ -27,6 +27,7 @@ from ._transport import Link, shared
 from .pictures import Picture
 from .records import Diagnostic, Measures
 from .errors import DeckerError, Refused
+from .sharing import Versioned
 from .slides import Element, ElementGone, Slide, SlideMatch
 
 _FORMATTING = {"ours": "Ours", "theirs": "Theirs"}
@@ -46,7 +47,7 @@ class Selection:
     """The elements selected on the slide."""
 
 
-class Presentation:
+class Presentation(Versioned):
     """An open presentation.
 
     You get one from :func:`decker.open` or :func:`decker.create_presentation`. Use it in a ``with`` block,
@@ -239,6 +240,30 @@ class Presentation:
         reply = self._call("ChangeBibEntries", file=None, change={"type": "Import", "value": {"text": text}})
         self._invalidate()
         return list((reply["value"]["import"] or {}).get("added", []))
+
+    def notations(self) -> list[dict[str, Any]]:
+        """The presentation's notations and acronyms, each as a dict (read only)."""
+        self._look()
+        return [dict(row["entry"]) for row in self._call("Notations")["value"]["rows"]]
+
+    def import_notations(self, latex: str, replace: bool = False) -> dict[str, str]:
+        """Adds the ``\\newcommand`` and ``\\newacronym`` lines in a LaTeX preamble to the presentation's notations, as
+        one step of undo. ``latex`` is the preamble's text.
+
+        Returns the names it left out, each with the reason: decker can't turn it into a notation, or the
+        presentation already uses that name for something else. Pass ``replace=True`` to replace those."""
+        self._flush()
+        items, left = [], {}
+        for review in self._call("ReadPreamble", text=latex)["value"]:
+            conflict = review["status"] == "Conflict"
+            if review["entry"] is not None and (review["status"] == "New" or (conflict and replace)):
+                items.append({"entry": review["entry"], "replace": conflict})
+            elif review["status"] != "Same":
+                left[review["name"]] = review["reason"]
+        if items:
+            self._call("ChangeNotations", change={"type": "Import", "value": {"items": items}})
+            self._invalidate()
+        return left
 
     def measures(self) -> Measures:
         """The slide size, and the width, the fonts and the text size of the layouts' main text box, in points.

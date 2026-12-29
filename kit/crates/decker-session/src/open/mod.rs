@@ -54,7 +54,7 @@ mod label_marks;
 mod labels;
 mod left_at;
 mod library;
-mod notations;
+pub(crate) mod notations;
 mod numbers;
 mod outside;
 mod pages;
@@ -194,7 +194,7 @@ impl OpenDocument {
 
     /// The files Typst may read for this document.
     pub fn files(&self) -> Files {
-        let files = self.companions.files(&self.folder);
+        let files = self.companions.files_for(&self.folder, self.document.layout.citations.style.trim());
         match &self.patience {
             Some(patience) => files.waited_for_by(Arc::clone(patience)),
             None => files,
@@ -347,7 +347,9 @@ impl OpenDocument {
             typing && self.typing.as_ref().is_some_and(|last| last.caret == before && last.at.elapsed() < TYPING_PAUSE);
         let stamp = Stamp { author: self.author.clone(), date: crate::clock::now() };
         let taken = self.names_taken(&command);
-        let mut editor = Editor::new(&mut self.document, stamp).beside(taken.iter().map(String::as_str));
+        let mut editor = Editor::new(&mut self.document, stamp)
+            .beside(taken.iter().map(String::as_str))
+            .knowing(self.companions.acronyms());
         let change = editor.run(command)?;
         let before = self.selected_at(before);
         self.selection = followed(&self.selection, &change.undo);

@@ -132,6 +132,9 @@ fn an_empty_cell_leaves_the_others_in_their_rows() {
 fn spaces_that_part_things_are_kept() {
     assert_eq!(typst(&r("a\u{a0}\u{a0}\u{a0}\u{a0}b")), "a quad b");
     assert_eq!(typst(&r("a\u{2003}\u{2003}b")), "a quad quad b");
+    // As decker writes it, in a text of its own.
+    let wide = "<m:r><m:rPr><m:nor/></m:rPr><m:t>\u{2003}</m:t></m:r>";
+    assert_eq!(typst(&format!("{}{wide}{}", r("a"), r("b"))), "a quad b");
     assert_eq!(typst(&r("a b")), "a b");
     assert_eq!(typst(&r("a\u{2009}b")), "a thin b");
     let bar = |inside: &str| format!("<m:acc><m:accPr><m:chr m:val=\"\u{305}\"/></m:accPr><m:e>{inside}</m:e></m:acc>");

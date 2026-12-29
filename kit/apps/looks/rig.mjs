@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { launch } from "../ui/e2e/page.mjs";
 import { build, preview } from "vite";
 import { client } from "../talk/e2e/harness.mjs";
 
@@ -69,7 +69,7 @@ export async function start(names) {
     await build({ root, logLevel: "warn", build: { outDir, emptyOutDir: true } });
     sites[name] = await preview({ root, logLevel: "warn", build: { outDir }, preview: { port: await freePort(), strictPort: true } });
   }
-  const browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined });
+  const browser = await launch();
   const host = await client(port);
   return {
     call: host.call,

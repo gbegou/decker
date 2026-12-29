@@ -14,7 +14,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { launch } from "../ui/e2e/page.mjs";
 import { build, preview } from "vite";
 
 /** The folder `kit/apps`. */
@@ -74,7 +74,7 @@ export async function start(config = {}) {
   let browser;
   try {
     for (const name of ["write", "stage", "talk", "library"]) sites[name] = await serveApp(name, work);
-    browser = await chromium.launch({ executablePath: process.env.DECKER_CHROMIUM || undefined }).catch((error) => {
+    browser = await launch().catch((error) => {
       const why = error.message.split("\n")[0];
       throw new Error(`cannot start Chromium: ${why}\nInstall it with npx playwright install chromium, or give the path of one in DECKER_CHROMIUM.`);
     });

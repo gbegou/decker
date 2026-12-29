@@ -8,6 +8,7 @@
   menu of the word are told to the canvas.
 -->
 <script lang="ts">
+  import { pressOf } from "../../commands/keyboard";
   import { onMac } from "../../commands/shortcut";
   import { Naming } from "../../document/naming.svelte";
   import type { Line } from "../../document/place";
@@ -96,6 +97,12 @@
   /** A key in the text being typed: sent to the session, or Escape, which leaves. */
   function keyInText(event: KeyboardEvent): void {
     if (composing) return;
+    if (source.order && naming.answering && naming.waits(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      source.order.after(naming.answering, pressOf(event));
+      return;
+    }
     if (naming.key(event.key)) {
       event.preventDefault();
       event.stopPropagation();

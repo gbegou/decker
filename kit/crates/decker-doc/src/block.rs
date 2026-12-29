@@ -41,6 +41,11 @@ pub struct Block {
 }
 
 impl Block {
+    /// Whether a tracked change adds the whole block.
+    pub fn is_added(&self) -> bool {
+        self.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Inserted)
+    }
+
     /// Whether a tracked change removes the whole block: it is shown struck until somebody decides.
     pub fn is_struck(&self) -> bool {
         self.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted)
@@ -140,6 +145,11 @@ pub struct Heading {
     /// heading of level 1 alone (see [`crate::Document::chapter_files`]).
     #[serde(default)]
     pub file: Option<String>,
+    /// The language of the section, as a tag (`en`): that of its title and of all that follows up
+    /// to the next heading of its level or above, but for the blocks that name another. `None`:
+    /// the language there was before.
+    #[serde(default)]
+    pub section_language: Option<String>,
 }
 
 impl Default for Heading {
@@ -148,7 +158,7 @@ impl Default for Heading {
     /// `Default` is written by hand here because the derived one would give level 0 and
     /// no number, which is not what a new heading is.
     fn default() -> Heading {
-        Heading { level: 1, text: Text::new(), numbered: true, appendix: false, file: None }
+        Heading { level: 1, text: Text::new(), numbered: true, appendix: false, file: None, section_language: None }
     }
 }
 
@@ -322,6 +332,10 @@ pub struct Raw {
     /// What the LaTeX export writes in its place; when empty the block is left out of that
     /// export, with a warning.
     pub latex: String,
+    /// Whether the rules and the names of the Typst markup (`#set`, `#show`, `#let`, `#import`) also hold for
+    /// all that follows. Without it they end with the block.
+    #[serde(default)]
+    pub from_here: bool,
 }
 
 /// Which text of a block: a block can hold several (a figure has a caption and one per

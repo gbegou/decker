@@ -535,7 +535,7 @@
         grid={snapping.grid}
         {places}
       />
-      <EmptyPlaceholders {source} {editing} {scale} />
+      <EmptyPlaceholders {source} {scale} />
       <TypingField
         bind:this={field}
         bind:focused

@@ -17,7 +17,7 @@ use decker_host::pipes::Relay;
 use decker_host::{Call, Host, Push, Reply};
 use tauri::{Emitter, Manager, State, WebviewWindow};
 
-use crate::apps::present;
+use crate::apps::{panels, present};
 use crate::handed;
 use crate::quitting;
 use crate::shell;
@@ -85,7 +85,11 @@ pub fn run(asked: Start) {
             shell::open_windows(app)?;
             Ok(())
         })
-        .on_window_event(shell::window_event)
+        // The window of the notations goes with that of the presentation.
+        .on_window_event(|window, event| {
+            shell::window_event(window, event);
+            panels::window_event(window, event);
+        })
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,
@@ -94,7 +98,12 @@ pub fn run(asked: Start) {
             quitting::quit,
             quitting::holds_unsaved,
             quitting::stay,
-            present::present_with_talk
+            present::present_with_talk,
+            panels::open_panel,
+            panels::close_panel,
+            panels::close_panels_of,
+            panels::close_self,
+            panels::raise_self
         ]);
     shell::run(App::Stage, app);
 }

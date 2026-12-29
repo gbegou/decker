@@ -1,6 +1,6 @@
 // Where the detachable panels of the main window are: beside the pages, or in a window of their own.
 //
-// One `Panels` belongs to one open document in the main window. It answers the commands
+// One `Panels` belongs to one open document or presentation in the main window. It answers the commands
 // ("View > Notations", "Insert > New entry") and the buttons of the panels ("Open in its own
 // window"), and hears what the panels' windows ask of the main window ("Dock"). It knows
 // nothing of any one panel: they are declared in `panels.ts`.
@@ -8,7 +8,7 @@
 // The fields marked `$state` are Svelte "runes": a component that reads one is drawn again
 // when it changes (that is why this file is called `.svelte.ts`).
 
-import type { OpenDocument } from "../document/open.svelte";
+import type { SharedFile } from "../session/shared.svelte";
 import type { Storage } from "../settings/settings";
 import type { WindowRequest } from "../wire/WindowRequest";
 import { say } from "../words/words";
@@ -25,7 +25,7 @@ export class Panels {
   private stop: () => void;
 
   constructor(
-    private readonly document: OpenDocument,
+    private readonly document: SharedFile,
     private readonly windows: PanelWindows,
     private readonly storage: Storage,
   ) {

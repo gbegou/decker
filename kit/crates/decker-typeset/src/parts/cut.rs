@@ -11,7 +11,7 @@
 use std::collections::HashSet;
 use std::ops::Range;
 
-use decker_doc::{BlockKind, Document};
+use decker_doc::{BlockKind, Document, Raw};
 
 use super::apart::{names, starts_again, Apart};
 use crate::engine::Diagnostic;
@@ -27,7 +27,10 @@ const IN_FORCE: [(&str, &str); 2] =
 const TITLE_BLOCK: (&str, &str) = ("own-template: false", "own-template: true");
 
 /// What raw Typst may hold that acts on what comes after it, in other chapters too.
-const REACHES_FURTHER: [&str; 8] = ["#set", "#show", "#let", "#import", "#include", "counter(page)", "pagebreak", ASKS];
+const REACHES_FURTHER: [&str; 5] = ["#set page", "#include", "counter(page)", "pagebreak", ASKS];
+
+/// What does so only in a block whose rules hold from there on.
+const FROM_HERE: [&str; 4] = ["#set", "#show", "#let", "#import"];
 
 /// The call that asks for whole elements: a part is told of those of the others without their
 /// words.
@@ -37,7 +40,7 @@ const ASKS: &str = "query(";
 const LISTS: &str = "decker.listing(";
 
 /// What it says of one that prints the title of the chapter in a running head.
-const RUNNING_TITLE: &str = "(field: \"section\")";
+const RUNNING_TITLE: &str = "(field: \"heading\"";
 
 /// The titles and captions of other parts that a part prints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,8 +98,9 @@ impl Cut {
 /// Whether the parts of a document are independent but for their numbers: not when a template or
 /// a piece of Typst of the document's own may say otherwise.
 pub(crate) fn can_be_cut(document: &Document, options: &Options) -> bool {
-    let reaches = |typst: &str| REACHES_FURTHER.iter().any(|word| typst.contains(word));
-    let raw = document.blocks().iter().any(|block| matches!(&block.kind, BlockKind::Raw(raw) if reaches(&raw.typst)));
+    let has = |raw: &Raw, words: &[&str]| words.iter().any(|word| raw.typst.contains(word));
+    let reaches = |raw: &Raw| has(raw, &REACHES_FURTHER) || raw.from_here && has(raw, &FROM_HERE);
+    let raw = document.blocks().iter().any(|block| matches!(&block.kind, BlockKind::Raw(raw) if reaches(raw)));
     // What a function of a module does to the pages is done where it is called.
     let modules = [&options.definitions, &options.notations];
     let notation_files = options.notation_files.iter().map(|(_, text)| text);

@@ -28,6 +28,7 @@
 //! | `clipboard.rs` | copy, cut and paste of slides, elements and text |
 //! | `typing.rs` | typing and deleting in a text, paragraphs split and joined, character styles |
 //! | `find.rs` | words found in the slides and the notes, and replaced |
+//! | `notations.rs` | a notation renamed wherever it is used |
 //! | `paragraphs.rs` | the alignment, bullet, size and font of paragraphs |
 //! | `tables.rs` | rows, columns, merged cells, colors of cells |
 //! | `builds.rs` | the build steps of an element |
@@ -78,6 +79,7 @@ mod find;
 mod follow;
 mod group;
 mod insert;
+mod notations;
 mod painter;
 mod paragraphs;
 mod patch;

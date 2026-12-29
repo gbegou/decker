@@ -10,7 +10,7 @@
   all of them at once.
 -->
 <script lang="ts">
-  import type { OpenDocument } from "../../document/open.svelte";
+  import type { SharedFile } from "../../session/shared.svelte";
   import type { LibraryNotation } from "../../wire/LibraryNotation";
   import type { NotationLibraryView } from "../../wire/NotationLibraryView";
   import { say } from "../../words/words";
@@ -23,7 +23,7 @@
   const PAGE = 100;
 
   interface Props {
-    document: OpenDocument;
+    document: SharedFile;
     library: NotationLibraryView | null;
     /** The language of the document, for the titles of the groups. */
     language: string;

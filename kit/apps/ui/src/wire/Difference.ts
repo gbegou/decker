@@ -33,4 +33,9 @@ date: string,
  * Theirs: the text of the entry, of the notation or of the line as a file has it; for a whole file, the name of
  * the copy kept beside ours. `None` when they deleted it.
  */
-theirs: string | null, };
+theirs: string | null, 
+/**
+ * Whether nobody changed ours meanwhile: a line of the title block was changed while changes are tracked, and
+ * waits to be accepted or rejected.
+ */
+proposed: boolean, };

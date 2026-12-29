@@ -93,6 +93,7 @@ pub(crate) mod lists;
 pub(crate) mod looks;
 pub(crate) mod markup;
 mod master;
+mod notations;
 mod package;
 mod pictures;
 mod shrunk;
@@ -283,7 +284,7 @@ pub fn write(
     notations: Option<&NotationSet>,
     folder: &Path,
 ) -> Result<Written, ConvertError> {
-    let presentation = &credits::spelled_out(presentation);
+    let presentation = &credits::spelled_out(presentation, notations);
     let (bibliography, diagnostics) = cited::bibliography(presentation, folder);
     let mut writer = Writer {
         presentation,

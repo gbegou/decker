@@ -95,3 +95,12 @@ pub fn print(document: &Document, diagnostics: &[Diagnostic]) -> bool {
 pub fn counted(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
+
+/// The end of a command: a failure when an error was found.
+pub fn outcome(errors: bool, message: &str) -> Result<(), String> {
+    if errors {
+        Err(message.to_string())
+    } else {
+        Ok(())
+    }
+}

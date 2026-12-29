@@ -105,8 +105,10 @@ element and its content are told apart. A box moved by the theme and rewritten b
 - **The bibliography and Track changes** of a talk are not proposed: they are not looks, and `edit_references` has its own rules.
 - **An acronym in a proposed title** (`@cfd`) is read as a reference when the title is accepted, since the list of acronyms is in the
   notations, beside the file. Titles seldom have one.
-- **The title block of a document** is changed at once. The title and the abstract are texts, where a proposal ought to be tracked
-  changes in the words, not one value for another; and the header has no place for these yet.
+- **The title block of a document** has a card for each line a reader sees (title, abstract, authors, date, keywords), when an
+  assistant or a script changes it with Track changes on. It waits as a `[[differences]]` of the header with `proposed = true`: the
+  old line and the new one, not marks in the words, because every export would have to know marks in a title. What the person types
+  in the panel is made at once.
 - **What the person changes in the layout** with Track changes on is made at once, as before: they see it as they do it.
 - **Layouts of another presentation** (`bring`) are still refused with `--propose`: they replace too much for a card to say.
 

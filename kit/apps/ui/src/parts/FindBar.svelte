@@ -74,7 +74,7 @@
   });
 
   /** The query `found` answers; another one while the answer to the last is awaited. */
-  let answered: Query | null = null;
+  let answered: Query | null = $state.raw(null);
   /** The step asked for while the finds of the words just typed were not known yet. */
   let waiting: 1 | -1 | null = null;
 
@@ -156,7 +156,8 @@
   <div class="part">
     <input bind:this={field} bind:value={words} aria-label={say("find.words")} placeholder={say("find.words")} spellcheck="false" />
     <span class="count" data-find="count">
-      {#if words !== ""}
+      <!-- Nothing is said of words that are still looked for. -->
+      {#if words !== "" && answered === query}
         {#if found.length === 0}{say("find.none")}
         {:else if at < 0}{say("find.some", { count: found.length })}
         {:else}{say("find.count", { at: at + 1, of: found.length })}{/if}

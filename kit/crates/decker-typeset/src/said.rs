@@ -19,6 +19,11 @@ const QUOTED: usize = 40;
 /// `unexpected argument “z”`, or `expected comma after “4pt”, line 3`.
 pub(crate) fn said_in(error: &Diagnostic, source: &str, typed: &str) -> String {
     let Some(at) = &error.source else { return error.message.clone() };
+    // A mistake of the whole code, with what decker writes around it (`write/raw.rs`), has no place to say.
+    let (whole, at_fault) = (typed.trim(), source.get(at.clone()).unwrap_or_default());
+    if !whole.is_empty() && at_fault.len() > whole.len() && at_fault.contains(whole) {
+        return error.message.clone();
+    }
     match start_in(source, typed, at.start) {
         Some(start) => said_at(&error.message, typed, at.start.saturating_sub(start)..at.end.saturating_sub(start)),
         None => said_at(&error.message, source.get(at.clone()).unwrap_or_default(), 0..at.len()),

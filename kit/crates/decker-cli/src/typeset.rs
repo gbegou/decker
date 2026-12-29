@@ -1,4 +1,7 @@
 //! `decker typeset`: a document or a presentation to PDF.
+//!
+//! A document with errors has a PDF all the same, where what is wrong shows as it is typed. The command then fails
+//! once it is written, so that a script does not hand out such a file.
 
 use std::path::{Path, PathBuf};
 
@@ -9,7 +12,7 @@ use decker_typeset::{write, Engine};
 
 use crate::pdf_options::PdfOptions;
 use crate::place::Named;
-use crate::report::counted;
+use crate::report::{counted, outcome};
 use crate::{presentation, report};
 
 /// The arguments of `decker typeset`.
@@ -45,6 +48,9 @@ pub struct Arguments {
     #[command(flatten)]
     pdf: PdfOptions,
 }
+
+/// What is said of a PDF made of a document or a presentation that has errors.
+const WITH_ERRORS: &str = "The PDF was written, but it has the errors above.";
 
 /// Which PDF of a presentation `decker typeset --of` makes.
 // `clap::ValueEnum` makes the names of the variants, in small letters, the words the
@@ -96,18 +102,18 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (mut open, named_chapter) = named.open()?;
     if arguments.typst {
-        let options = open.companions().options(&open.document().meta.language);
+        let options = open.companions().options_for(open.document());
         println!("{}", write(open.document(), &options).source);
         return Ok(());
     }
     let engine = Engine::new();
     let delta = open.refresh(&engine);
-    report::print(open.document(), &delta.diagnostics);
+    let mut errors = report::print(open.document(), &delta.diagnostics);
     let chapter = arguments.chapter.as_deref().map(|name| open.chapter_file(name)).transpose()?;
     // The pages of `chapters/tank.md` are those of the chapter.
     let chapter = chapter.or(named_chapter.filter(|_| arguments.pdf.is_whole()));
     let choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
-    report::print(open.document(), &check_pdf(open.document(), &choices));
+    errors |= report::print(open.document(), &check_pdf(open.document(), &choices));
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
     let pdf = open.pdf(&engine, &choices).ok_or("Could not typeset the document.")??;
@@ -120,11 +126,13 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         None => named.pdf(open.folder().file().with_extension("pdf")),
     });
     if let Some(file) = &choices.chapter {
-        return save(&output, &pdf, open.pages_of_chapter(file)?);
+        save(&output, &pdf, open.pages_of_chapter(file)?)?;
+        return outcome(errors, WITH_ERRORS);
     }
     let all = delta.page_count;
     let count = if choices.pages.is_empty() { all } else { pages_of(&choices.pages, all)?.len() };
-    save(&output, &pdf, count)
+    save(&output, &pdf, count)?;
+    outcome(errors, WITH_ERRORS)
 }
 
 /// The name of the PDF of the chapter in `file`: `tank.pdf` for `chapters/tank.md`.
@@ -142,9 +150,9 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     }
     let engine = Engine::new();
     let delta = open.refresh(&engine);
-    report::print_presentation(open.presentation(), &delta.diagnostics);
+    let mut errors = report::print_presentation(open.presentation(), &delta.diagnostics);
     let choices = arguments.pdf.choices(&open.presentation().meta);
-    report::print_presentation(open.presentation(), &check_slides_pdf(open.presentation(), &choices));
+    errors |= report::print_presentation(open.presentation(), &check_slides_pdf(open.presentation(), &choices));
     let made = open.pdf(&engine, pages, &choices)?;
     let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().path().join("presentation.pdf")));
     save(&output, &made.pdf, made.pages)?;
@@ -153,7 +161,7 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
         std::fs::write(&file, made.notes).map_err(|error| decker_disk::not_saved(&file, &error))?;
         println!("{}", file.display());
     }
-    Ok(())
+    outcome(errors, WITH_ERRORS)
 }
 
 /// Writes a PDF and says where, with its number of pages. A folder that is not there is made, as
@@ -164,4 +172,34 @@ fn save(output: &Path, pdf: &[u8], pages: usize) -> Result<(), String> {
     written.map_err(|error| decker_disk::not_saved(output, &error))?;
     println!("{} ({})", output.display(), counted(pages, "page"));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser as _;
+
+    use super::*;
+
+    /// The arguments alone, as the person types them.
+    #[derive(clap::Parser)]
+    struct Typed {
+        /// Those of the command.
+        #[command(flatten)]
+        arguments: Arguments,
+    }
+
+    #[test]
+    fn a_document_with_an_error_has_its_pdf_and_the_command_fails() {
+        let place = tempfile::tempdir().unwrap();
+        let output = place.path().join("out.pdf");
+        let typeset = |body: &str| {
+            std::fs::write(place.path().join("document.md"), body).unwrap();
+            let words = ["typeset", place.path().to_str().unwrap(), "-o", output.to_str().unwrap()];
+            let done = run(&Typed::parse_from(words).arguments);
+            assert!(output.is_file());
+            done
+        };
+        assert_eq!(typeset("Fine: $x$.\n"), Ok(()));
+        assert_eq!(typeset("Not fine: $unknownname$.\n"), Err(WITH_ERRORS.to_string()));
+    }
 }

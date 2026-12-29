@@ -241,15 +241,18 @@ impl Host {
         }
     }
 
-    /// Puts entries in an open presentation. What it has already stays as it is; one whose key it
-    /// has with another content gets another key.
+    /// Puts entries in an open presentation. A work it has already stays as it is; one whose key it
+    /// has with another content gets another key. A notation it has otherwise is the person's to decide.
     fn give_presentation(&self, session: SessionId, gift: Gift) -> Done {
         if gift.kind == LibraryKind::Notations {
-            return Done::Failed(
-                "Could not add notations to a presentation: decker Stage does not support it yet. Export the \
-                 notations, then add the file to the presentation folder."
-                    .to_string(),
-            );
+            let Gift { text, names, clash, insert, .. } = gift;
+            let replace = clash == OnClash::Replace;
+            let change = Box::new(NotationChange::Take { text, names, replace, insert });
+            return match self.call(Call::ChangeNotations { session, change }) {
+                Reply::NotationsChanged(done) => Done::Given { clashes: done.clashes, renamed: Vec::new() },
+                Reply::Failed(why) => Done::Failed(why),
+                _ => Done::NotHere,
+            };
         }
         let change = Box::new(BibChange::Import { text: gift.text });
         let added = match self.call(Call::ChangeBibEntries { session, file: None, change }) {
@@ -289,17 +292,12 @@ fn names_in(open: &decker_session::OpenDocument, kind: LibraryKind) -> Vec<Strin
 
 /// The entries of the files of a presentation that its text names.
 fn names_in_slides(open: &decker_session::OpenPresentation, kind: LibraryKind) -> Vec<String> {
-    let companions = open.companions();
-    let known: Vec<String> = match kind {
-        LibraryKind::Bibliography => {
-            let files = companions.bibliography.iter();
-            files.flat_map(|file| file.file.entries().map(|entry| entry.key.clone())).collect()
-        }
-        LibraryKind::Notations => {
-            let set = companions.notations.iter();
-            set.flat_map(|set| set.notations.iter().map(|one| one.name.clone())).collect()
-        }
-    };
+    if kind == LibraryKind::Notations {
+        let rows = open.notations().rows.into_iter().filter(|row| !row.uses.is_empty());
+        return each_once(rows.map(|row| row.entry.name).collect());
+    }
+    let files = open.companions().bibliography.iter();
+    let known: Vec<String> = files.flat_map(|file| file.file.entries().map(|entry| entry.key.clone())).collect();
     let text = open.source().unwrap_or_default();
     let part = |c: char| c.is_alphanumeric() || "_-:./+".contains(c);
     let words: std::collections::HashSet<&str> =

@@ -10,13 +10,19 @@ use decker_session::{Delta, Event, Input, Key, Request, Selection, Session, Show
 use decker_text::Text;
 use decker_typeset::Engine;
 
+use crate::news::News;
+
 /// A session on a document with this text, and the events it sends. The folder is
 /// removed when the first value is dropped.
 fn session(text: &str) -> (tempfile::TempDir, Session, Receiver<Event>) {
     let place = tempfile::tempdir().expect("a folder to write in");
     std::fs::write(place.path().join(DOCUMENT_FILE), text).expect("the document is written");
     let (events, received) = channel();
+    let news = News::default();
     let listener = move |event| {
+        if !news.is_told_by(&event) {
+            return;
+        }
         // The test may have stopped listening: nothing to do then.
         let _ = events.send(event);
     };

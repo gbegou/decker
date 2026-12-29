@@ -73,6 +73,7 @@ mod render;
 mod ris;
 mod rules;
 mod source;
+mod spelled;
 mod strings;
 #[cfg(test)]
 mod tests;
@@ -92,6 +93,7 @@ pub use patterns::{is_key_pattern, key_by, KeyClash, KeyRule, KEY_PARTS, KEY_PAT
 pub use personal::{is_private, PRIVATE_FIELDS};
 pub use plain::plain;
 pub use source::BibSource;
+pub use spelled::{edition_words, style_needs_words};
 pub use strings::Abbreviations;
 pub use verbatim::{same_content, same_entry};
 
@@ -194,6 +196,22 @@ impl BibEntry {
             .find_map(|field| self.get(field).filter(|value| !value.trim().is_empty()))
             .unwrap_or("");
         plain(name)
+    }
+
+    /// Which thesis the entry is, in the words the lists print: "Doctoral dissertation", "Master's thesis", or those
+    /// of its `type`. `None` when it is no thesis.
+    pub fn thesis(&self) -> Option<String> {
+        let own = self.get("type").map(str::trim).filter(|kind| !kind.is_empty());
+        let is_master = match (self.kind.as_str(), own) {
+            ("phdthesis" | "mastersthesis" | "thesis", Some(own)) if !["phdthesis", "mathesis"].contains(&own) => {
+                return Some(own.to_string());
+            }
+            ("phdthesis", None) | ("thesis", None | Some("phdthesis")) => false,
+            ("mastersthesis", _) | ("thesis", _) => true,
+            ("phdthesis", Some(own)) => own == "mathesis",
+            _ => return None,
+        };
+        Some(String::from(if is_master { "Master's thesis" } else { "Doctoral dissertation" }))
     }
 
     /// The year of the entry: the digits of its `year`, else the first four of its

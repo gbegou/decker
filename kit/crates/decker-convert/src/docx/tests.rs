@@ -203,7 +203,7 @@ fn libreoffice_opens_the_file_and_makes_a_pdf_of_it() {
     let place = folder();
     let out = place.path().join("out");
     let file = out.join("paper.docx");
-    let diagnostics = export(&read(PAPER), None, place.path(), &file).expect("exported");
+    let diagnostics = export(&read(PAPER), None, None, place.path(), &file).expect("exported");
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     // A profile of its own, so that a LibreOffice already open does not take the work.
     let profile = format!("-env:UserInstallation=file://{}", place.path().join("profile").display());

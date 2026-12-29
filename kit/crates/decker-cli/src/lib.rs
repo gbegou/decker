@@ -63,6 +63,7 @@ mod presentation;
 mod recover;
 mod report;
 mod serve;
+mod together;
 mod typeset;
 
 use clap::{Parser, Subcommand};
@@ -110,6 +111,22 @@ enum Command {
     Pack(pack::PackArguments),
     /// Turn a `.dkw` or `.dks` file into a folder
     Unpack(pack::UnpackArguments),
+    /// List a document's versions, save one or go back to one
+    Versions(together::VersionsArguments),
+    /// Show what changed in a document since a version
+    Compare(together::CompareArguments),
+    /// Choose the folder or repository through which you share a document
+    Share(together::ShareArguments),
+    /// Send your changes to the others
+    Send(together::ExchangeArguments),
+    /// Receive the others' changes, as tracked changes
+    Receive(together::ExchangeArguments),
+    /// Make your own copy of a shared document
+    Join(together::JoinArguments),
+    /// Merge a Word file a co-author sent back, as tracked changes
+    Merge(together::MergeArguments),
+    /// List the changes and comments that wait in a document, and accept or reject the changes
+    Review(together::ReviewArguments),
     /// Save what can still be read from a damaged `.dkw` or `.dks` file in a new file
     Recover(recover::Arguments),
     /// Show a document's title, authors and outline, or a presentation's slides
@@ -153,7 +170,19 @@ pub fn run(has_apps: bool) -> bool {
     let arguments = Arguments::parse();
     let how = diagnosis::Start { debug: arguments.debug, ..diagnosis::Start::default() };
     diagnosis::start(arguments.command.program(), how);
-    let result = match arguments.command {
+    match done(arguments.command, has_apps) {
+        Ok(()) => true,
+        Err(message) => {
+            log::error!("{}", diagnosis::sentence(&message));
+            eprintln!("decker: {message}");
+            false
+        }
+    }
+}
+
+/// Does what a command says. The error is a sentence for the terminal.
+fn done(command: Command, has_apps: bool) -> Result<(), String> {
+    match command {
         Command::Typeset(arguments) => typeset::run(&arguments),
         Command::Export(arguments) => export::run(&arguments),
         Command::Import(arguments) => import::run(&arguments),
@@ -162,6 +191,14 @@ pub fn run(has_apps: bool) -> bool {
         Command::Pack(arguments) => pack::pack(&arguments),
         Command::Unpack(arguments) => pack::unpack(&arguments),
         Command::Recover(arguments) => recover::run(&arguments),
+        Command::Versions(arguments) => together::versions(&arguments),
+        Command::Compare(arguments) => together::compare(&arguments),
+        Command::Share(arguments) => together::share(&arguments),
+        Command::Send(arguments) => together::send(&arguments),
+        Command::Receive(arguments) => together::receive(&arguments),
+        Command::Join(arguments) => together::join(&arguments),
+        Command::Merge(arguments) => together::merge(&arguments),
+        Command::Review(arguments) => together::review(&arguments),
         Command::Info(arguments) => info::run(&arguments),
         Command::Serve(arguments) => serve::run(&arguments),
         Command::Host(arguments) => host::run(&arguments),
@@ -172,14 +209,6 @@ pub fn run(has_apps: bool) -> bool {
         Command::Notations(arguments) => notations::run(&arguments, has_apps),
         Command::Diagnose(arguments) => diagnose::run(&arguments),
         Command::Doctor => doctor::run(),
-    };
-    match result {
-        Ok(()) => true,
-        Err(message) => {
-            log::error!("{}", diagnosis::sentence(&message));
-            eprintln!("decker: {message}");
-            false
-        }
     }
 }
 

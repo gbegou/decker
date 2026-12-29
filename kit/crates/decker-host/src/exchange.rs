@@ -48,7 +48,7 @@ pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
         document.chapter_files().iter().map(|chapter| (chapter.blocks.start, chapter.file)).collect();
     let headings = document.blocks().iter().enumerate().filter_map(|(rank, block)| match &block.kind {
         BlockKind::Heading(heading) => {
-            let title = block.kind.text(&Part::Body).map(decker_text::Text::to_plain).unwrap_or_default();
+            let title = block.kind.text(&Part::Body).map(decker_text::Text::to_words_kept).unwrap_or_default();
             let length = chapters.get(&rank).copied().unwrap_or_default();
             let file = files.get(&rank).map(ToString::to_string);
             Some(OutlineEntry { block: block.id, level: heading.level, title, chapter: length > 0, length, file })
@@ -83,8 +83,8 @@ pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoice
     Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)) }
 }
 
-/// Writes a document in another format. `chapter` is the file of the chapter whose window asks, if one
-/// does; `drawings` whether those in LaTeX's own words may be typeset.
+/// Writes a document in another format. `chapter` is the file of the only chapter to write, if one
+/// is; `drawings` whether those in LaTeX's own words may be typeset.
 pub(crate) fn export(
     open: &decker_session::OpenDocument,
     engine: &Engine,
@@ -103,7 +103,7 @@ pub(crate) fn export(
     let done = match format {
         ExportFormat::TypstProject => {
             let files = open.files();
-            let options = companions.options(&document.meta.language);
+            let options = open.export_options();
             decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
                 .map(|(_, problems)| problems)
         }
@@ -115,7 +115,7 @@ pub(crate) fn export(
         }
         ExportFormat::Word => {
             let notations = companions.notations.as_ref();
-            decker_convert::docx::export(document, notations, open.folder().path(), Path::new(path))
+            decker_convert::docx::export(document, chapter, notations, open.folder().path(), Path::new(path))
         }
         ExportFormat::Pandoc => {
             let (notations, to) =

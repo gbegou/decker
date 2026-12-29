@@ -1,0 +1,58 @@
++++
+title = "Midterm & second session"
+language = "en"
+date = "2026-12-28"
+
+[[authors]]
+name = "Ana Le Gall"
+affiliations = []
+
+[layout.headings]
+numbering = "Problem 1"
+
+[layout.lists]
+numbering = "(a)(i)"
+
+[layout.notes]
+numbering = "*"
+
+[layout.captions]
+figure_name = "Fig."
+
+[layout.numbering]
+equations_by_section = true
+equations_left = true
+
+[layout.running]
+header = { left = "{title}, {authors}", right = "{section}" }
+footer = { left = "Set A 100 %", center = "{page} / {pages}" }
+first_page_header = true
++++
+
+# Gate {#sec:gate}
+
+A gate of width $b = 2 thin "m"$ holds water.^[Fresh water.]
+
+1. Find the force.
+
+    $$ F = 1/2 rho g b h^2 $$ {#eq:force}
+
+2. Find the moment.
+    1. At the hinge.
+    2. At the foot.
+
+\newpage
+
+# Notes on @eq:force {.unnumbered}
+
+See @sec:gate and @sec:twice.
+
+## Twice {#sec:twice}
+
+Again.
+
+# Tables {#sec:tables .appendix}
+
+## Water {.appendix}
+
+The end.

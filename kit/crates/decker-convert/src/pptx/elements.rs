@@ -129,8 +129,8 @@ impl Writer<'_> {
             ElementKind::Typst(typst) => self.typst(part, placed, typst),
             ElementKind::Outline(outline) => self.outline(part, placed, outline),
             ElementKind::References(references) => self.references(part, placed, references),
-            // Written as a text before: see `credits.rs`.
-            ElementKind::Credits(_) => String::new(),
+            // Written as a text and a table before: see `credits.rs`.
+            ElementKind::Credits(_) | ElementKind::Symbols(_) => String::new(),
             ElementKind::Group(group) => self.group(part, placed, group),
         }
     }

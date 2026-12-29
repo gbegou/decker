@@ -30,7 +30,7 @@ pub struct Received {
     /// The name of who saved the latest version received; `None` when the others had
     /// nothing new.
     pub from: Option<String>,
-    /// How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+    /// How many tracked changes and proposals for the layout the document has now from others. None when all
     /// that came is in the text already: they had been accepted before.
     pub to_review: usize,
     /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
@@ -62,7 +62,9 @@ struct Found {
 impl Host {
     /// Says where the document of a session is shared.
     pub(crate) fn share_with(&self, session: SessionId, place: String) -> Reply {
-        self.agreed(&place);
+        if let Some(document) = self.consent_key(session) {
+            self.agreed(&place, &document);
+        }
         let shared = move |open: &OpenDocument| {
             let done = Versions::start(open.folder().path()).and_then(|mut versions| versions.share_with(&place));
             versions::reply(done.and_then(|()| versions::list(open.folder())))
@@ -72,14 +74,15 @@ impl Host {
 
     /// Sends the versions of a session's document to its shared place.
     pub(crate) fn send_versions(&self, session: SessionId, key: Access, signer: Signer) -> Reply {
+        self.recall_places(session);
         let Some(folder) = self.up_to_date(session, signer, "Before sending") else { return unknown(session) };
-        // A place that cannot be read is told by the sending.
-        match self.ask_for(session, waiting) {
-            Some(Ok(0) | Err(_)) => {}
+        let sent = match self.ask_for(session, waiting) {
+            Some(Ok(0)) => folder.and_then(|folder| Versions::start(&folder)?.send(&key)),
             Some(Ok(count)) => return Reply::Failed(still_waits(count)),
+            // Whether something waits is not known: nothing is sent. Why there is no version says more.
+            Some(Err(error)) => folder.and(Err(error)),
             None => return unknown(session),
-        }
-        let sent = folder.and_then(|folder| Versions::start(&folder)?.send(&key));
+        };
         match sent {
             Ok(()) => self.question(session, Box::new(|open| versions::listed(open.folder()))),
             Err(error) => refusal(&error),
@@ -88,6 +91,7 @@ impl Host {
 
     /// Receives what the co-authors sent.
     pub(crate) fn receive(&self, session: SessionId, key: &Access, signer: Signer) -> Reply {
+        self.recall_places(session);
         // What we have is made a version first: their work is compared with it.
         let Some(folder) = self.up_to_date(session, signer.clone(), "Before receiving changes") else {
             return unknown(session);
@@ -115,7 +119,7 @@ impl Host {
             if open.is_modified() {
                 return Err("Could not save the document after receiving the changes. Save it again.".to_string());
             }
-            let versions = Versions::start(open.folder().path()).map_err(|error| error.to_string())?;
+            let versions = versions::started(open.folder()).map_err(|error| error.to_string())?;
             versions.conclude(&version.id, &note, &signer).map_err(|error| error.to_string())?;
             Ok(version.author)
         });
@@ -153,23 +157,35 @@ impl Host {
     pub(crate) fn join(&self, place: &str, path: &str, key: &Access) -> Reply {
         match Versions::join(place, Path::new(path), key) {
             Ok(_) => {
-                self.agreed(place);
+                self.agreed(place, Path::new(path));
                 Reply::Done
             }
             Err(error) => refusal(&error),
         }
     }
 
-    /// Remembers an address of the web that the person typed or agreed to, for the next times too. A folder of
-    /// this computer is asked about again.
-    pub(crate) fn agreed(&self, place: &str) {
+    /// Remembers a place that the person typed or agreed to, for the next times too: an address of the web for every
+    /// document, a folder of this computer for this one, which is a file or a folder.
+    pub(crate) fn agreed(&self, place: &str, document: &Path) {
         // An address with a password in it is not copied to one more file.
-        if !is_web(place) || place.contains('@') {
+        if place.contains("://") && place.contains('@') {
             return;
         }
-        if let Err(error) = self.macros.settings().agree_to_share(place.trim()) {
+        let settings = self.macros.settings();
+        let noted = if is_web(place) {
+            settings.agree_to_share(place.trim())
+        } else {
+            settings.agree_to_share_through(document, place.trim())
+        };
+        if let Err(error) = noted {
             log::warn!("the shared place is not remembered: {error}");
         }
+    }
+
+    /// Finds again the folders the person agreed to share the document of a session through, in an earlier run.
+    pub(crate) fn recall_places(&self, session: SessionId) {
+        let Some(document) = self.consent_key(session) else { return };
+        self.macros.settings().shared_folders(&document).iter().for_each(|place| decker_history::agree(place));
     }
 
     /// Saves the document of a session and keeps it as a version if it changed since
@@ -183,9 +199,8 @@ impl Host {
     ) -> Option<Result<PathBuf, HistoryError>> {
         self.send(session, Request::Save);
         self.ask_for(session, move |open| {
-            let folder = open.folder().path().to_path_buf();
-            Versions::start(&folder)?.save(note, &signer)?;
-            Ok(folder)
+            versions::started(open.folder())?.save(note, &signer)?;
+            Ok(open.folder().path().to_path_buf())
         })
     }
 }
@@ -219,7 +234,14 @@ fn found(open: &OpenDocument) -> Result<Option<Found>, String> {
     });
     let author = incoming.version.author.clone();
     let notations = versions.file_at(&incoming.common, NOTATIONS_FILE).map_err(said)?;
-    let copy = TheirCopy { base: base.text, theirs: theirs.text, author, files: files.collect(), notations };
+    let copy = TheirCopy {
+        base: base.text,
+        theirs: theirs.text,
+        author,
+        files: files.collect(),
+        notations,
+        signed: Vec::new(),
+    };
     Ok(Some(Found { version: incoming.version, copy }))
 }
 
@@ -250,6 +272,16 @@ fn signatures(document: &Document) -> BTreeSet<(String, String)> {
 /// a co-author would come back to them as a proposal. What somebody else proposed and sent as such may go on: it was
 /// not receiving that marked it.
 fn waiting(open: &OpenDocument) -> Result<usize, HistoryError> {
+    let differences = open.document().differences.iter().filter(|one| !one.proposed).count();
+    match waiting_words(open) {
+        // The choices are in the document itself: they wait even where its versions cannot be read.
+        Err(_) if differences > 0 => Ok(differences),
+        words => Ok(words? + differences),
+    }
+}
+
+/// The part of [`waiting`] that is in the text and the layout: what receiving marked, by the versions it made.
+fn waiting_words(open: &OpenDocument) -> Result<usize, HistoryError> {
     let document = open.document();
     let versions = Versions::start(open.folder().path())?;
     let file = versions::name_of(open.folder());
@@ -267,7 +299,7 @@ fn waiting(open: &OpenDocument) -> Result<usize, HistoryError> {
     let is_made = |author: &String, date: &String| made.contains(&(author.clone(), date.clone()));
     let words = review.changes.iter().filter(|one| is_made(&one.revision.author, &one.revision.date)).count();
     let layouts = review.layouts.iter().filter(|one| is_made(&one.proposal.author, &one.proposal.date)).count();
-    Ok(words + layouts + document.differences.len())
+    Ok(words + layouts)
 }
 
 /// Why something about sharing could not be done, as a reply: a place that asks for a

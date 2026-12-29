@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as desktop from "../../ui/smoke/desktop.mjs";
 import { decker, INVOKE, onAScreen, programOf, startApp, until } from "../../ui/smoke/driver.mjs";
-import { menu } from "../../ui/smoke/steps.mjs";
+import { menu, runsOnlyItsOwn } from "../../ui/smoke/steps.mjs";
 import { LIBRARY, NOTATIONS } from "./samples.mjs";
 
 const shots = process.env.DECKER_SHOTS;
@@ -151,6 +151,7 @@ async function main() {
     await onceOnly(app, file, notations);
     await withWrite(app, folder, file);
     await toWindow(app, "library.bib");
+    await runsOnlyItsOwn(app);
     assert.deepEqual(await app.errors(), [], "no error in the page");
   } finally {
     await app.stop();

@@ -51,7 +51,7 @@ pub fn save(folder: &Folder, modified: bool, note: &str, signer: &Signer) -> Rep
         let what = if is_presentation(folder.file()) { "presentation" } else { "document" };
         return Reply::Failed(format!("Could not save the {what}, so no version was saved."));
     }
-    let saved = Versions::start(folder.path()).and_then(|versions| versions.save(note, signer));
+    let saved = started(folder).and_then(|versions| versions.save(note, signer));
     match saved {
         Ok(Some(_)) => listed(folder),
         Ok(None) => Reply::Failed("No changes since the last version.".to_string()),
@@ -107,10 +107,16 @@ pub(crate) fn name_of(folder: &Folder) -> String {
     folder.file().file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+/// The versions of a document or a presentation, started if they were not.
+pub(crate) fn started(folder: &Folder) -> Result<Versions, HistoryError> {
+    Ok(Versions::start(folder.path())?.with_text(&name_of(folder)))
+}
+
 /// The list of versions of the open document.
 pub(crate) fn list(folder: &Folder) -> Result<VersionList, HistoryError> {
     match Versions::open(folder.path())? {
         Some(versions) => {
+            let versions = versions.with_text(&name_of(folder));
             let (list, changed) = (versions.list()?, versions.changed()?);
             Ok(VersionList {
                 versions: list,
@@ -132,7 +138,7 @@ pub(crate) fn list(folder: &Folder) -> Result<VersionList, HistoryError> {
 
 /// Does the work of [`restore`].
 fn restored(folder: &Folder, version: &VersionId, signer: &Signer) -> Result<(), HistoryError> {
-    let versions = Versions::start(folder.path())?;
+    let versions = started(folder)?;
     let wanted = wanted(&versions, version)?;
     let day = day_of(&wanted);
     versions.save(&format!("Before restoring the version of {day}"), signer)?;

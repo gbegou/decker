@@ -12,7 +12,9 @@ use super::{read, write, FormatError};
 use crate::animation::{Changes, Easing, Step, Trigger};
 use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::{Point, Rect, Size};
-use crate::kinds::{CellFill, Formula, Group, Mask, Outline, PictureBox, Play, TableBox, TextBox, TypstBox, Video};
+use crate::kinds::{
+    CellFill, Formula, Group, Mask, Outline, PictureBox, Play, SymbolList, TableBox, TextBox, TypstBox, Video,
+};
 use crate::operation::Operation;
 use crate::presentation::{Container, Presentation, Settings};
 use crate::reveal::{Reveal, RevealBy};
@@ -452,6 +454,10 @@ fn a_presentation_painted_with_its_theme_says_its_format_first() {
     let mut counted = presentation.clone();
     counted.settings.slide_numbers = SlideNumbers::Each;
     assert_eq!(first(&counted), "format = 5");
+    let mut listed = presentation.clone();
+    listed.push_element(&slide, ElementAttrs::default(), ElementKind::Symbols(SymbolList::default()));
+    assert_eq!(first(&listed), "format = 6");
+    assert_eq!(read(&write(&listed).expect("written"), &BTreeSet::new()).expect("read"), listed);
     let mut plated = presentation.clone();
     let picture = PictureBox { plate: Some(false), ..PictureBox::default() };
     plated.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
@@ -464,9 +470,9 @@ fn a_presentation_painted_with_its_theme_says_its_format_first() {
 #[test]
 fn a_file_of_a_newer_decker_is_refused_with_what_to_do() {
     for more in ["", "sparkle = true\n"] {
-        let source = format!("# A talk\nformat = 6\n{more}width = 960.0\nheight = 540.0\n");
+        let source = format!("# A talk\nformat = 7\n{more}width = 960.0\nheight = 540.0\n");
         let said = read(&source, &BTreeSet::new()).expect_err("too new").to_string();
-        assert!(said.contains("newer version of decker (format 6). Update decker"), "{said}");
+        assert!(said.contains("newer version of decker (format 7). Update decker"), "{said}");
     }
     let said = read("format = 3\nwidth = \"wide\"\n", &BTreeSet::new()).expect_err("a wrong value").to_string();
     assert!(said.contains("line 2"), "{said}");

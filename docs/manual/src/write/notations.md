@@ -14,8 +14,9 @@ You'll find both in the manager, under **View, Notations**.
 Click **New notation** and fill in:
 
 - **Type**: notation, acronym or abbreviation.
-- **Name**: what you'll type in your formulas. Use at least two letters, with no digits or spaces. You can
-  put one prefix before a dot, as in `flow.speed`.
+- **Name**: what you'll type in your formulas. Use at least two letters from a to z, capitals or not, with no accents, digits or
+  spaces: the name also becomes a LaTeX command, which can't have any. You can put one prefix before a dot, as in
+  `flow.speed`; it follows the same rule.
 - **Typst symbol**: what prints, written like [a formula](formulas.md). decker uses the **LaTeX symbol** when you
   export to LaTeX.
 - **Arguments**: how many things the notation takes in parentheses. In the symbol, `#1` stands for the first one. For
@@ -32,12 +33,14 @@ If decker can't read one of your notations, it leaves that one out, or prints it
 In a formula, type the name. For an acronym, type **@** and its name in the text, or click **Insert** in the
 manager.
 
-To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**. In an
-English document, the list of symbols has the title "Nomenclature".
+To print them all with their meanings, choose **Insert, List of symbols** or **Insert, List of acronyms**. Entries
+without a group come first, then each group. Inside a group, they come as you see them in the notations window:
+move one with **Move up** and **Move down**.
 
-<!-- COORDINATOR: the next paragraph says how the lists are ordered today. Check it against the rule the thesis agent settles. -->
-Entries without a group come first, then each group. Inside a group, they're in alphabetical order by name, not by
-symbol. To move one, give it a `sort` text in the [notations file](../source.md#the-notations-file).
+You can also have them in alphabetical order, or in the order you first use them: change **Symbol list order** in the
+[layout](layout.md#changing-the-layout). The alphabetical order goes by name, not by symbol. To place one elsewhere, give
+it a `sort` text in the [notations file](../source.md#the-notations-file). The title is **Symbol list title**, in the
+layout too.
 
 With **Symbol links** checked in the [layout](layout.md#changing-the-layout), each symbol in your formulas links to its
 line in the list, in the PDF and in LaTeX.

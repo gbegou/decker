@@ -68,6 +68,25 @@ would take room from the page; the status bar shows a small button naming the th
 panel with the keyboard in its first field, or takes the keyboard to it, and gives the
 keyboard back to the page when pressed in it; once open the panel follows the caret.
 
+**What is typed after a shortcut goes where the shortcut leads.** A command waits until the window knows what the
+keys before it did, which takes a moment on a slow machine. Every key pressed meanwhile is held: letters, Enter, Tab,
+Escape, the arrows, other shortcuts. Once the command is done, the keys are pressed again one after the other, on what has the keyboard by
+then: the box or the field that opened, or the text after a command such as Bold. When a box cannot open (a link with
+nothing selected), its keys are dropped; none goes in the text behind. One place does this for both apps, `InOrder`
+in `document/order.ts`, with the browser's part in `commands/keyboard.ts`. A command has nothing to do for it, except
+one that opens a box or a field, which says `opens: true` so that the keys wait until it shows. A test fails when a
+command with a shortcut acts on its window and neither says it nor is in the list of those looked at (`commands/opens.test.ts`), and
+`e2e/late_boxes.test.mjs` of both apps presses the keys at once on a slow machine, after every shortcut there is.
+
+- A key that goes to a panel, or stays in the text (F4, F6), says `opens: "perhaps"`: its keys are never dropped.
+- A command that knows only later whether it opens something gives a promise of it to `order.until`: whether Ctrl+W asks about
+  unsaved changes (`Leaving`, for every way of leaving a file), whether F7 finds a word. When it gives `false`, the file closes and
+  the keys are dropped; with `"perhaps"` they go where the keyboard is.
+- A command that asks the session something before it puts anything in gives its promise to `order.until`, and sends the rest through
+  `order.part` (`insertIndexEntry` in Write), or what it sends would wait for itself.
+- Letters made by an input method or a dead key are not held; they wait their turn like the rest, in the text or in the field that opened.
+- When the person clicks in a field meanwhile, the keys pressed before the click go where they were pressed.
+
 **The fields of the panels lose nothing typed in them.** What is typed is sent when the person leaves the
 field, as one step to undo. Until then the field keeps it: an answer of the session that arrives meanwhile does
 not write over it, and saving, undoing and the other actions that read the document send it first (`Unsent`,
@@ -109,7 +128,7 @@ is closed the host also pushes `Event::Closed`, so a window that only follows it
 itself: closing the document, or the main window, closes its managers.
 
 **Where a panel is.** `ui/src/panels/panels.ts` holds `DETACHABLE`, the panels that can
-have a window (name, title, first size); `registry.ts` maps each to its component, the same
+have a window (name, title, first size); `registry.ts` gives the component of each for a file, the same
 one docked and in its window (`ManagerFrame.svelte` puts the list on the left and the form on
 the right from 640 px of width, and stacks them at side-panel width: a container query, one
 component). `Panels` (`panels.svelte.ts`, one for each document window) answers the commands:
@@ -118,19 +137,21 @@ window (the default), and shows or hides the docked panel where they docked it. 
 and each window's size and place are kept per person in the storage of the web view
 (`decker.panels`, `decker.panelFrames`), which all windows of an app share.
 **To make another panel detachable** (Outline, Review, a macros output): add its line to
-`DETACHABLE`, its component to `PANEL_COMPONENTS` (it takes `PanelProps`), and let the
+`DETACHABLE`, its component to `componentOf` (it takes `PanelProps`), and let the
 Editor's command call `panels.show(id)`; no call, message, window or permission changes.
 
 **In the app.** `kit/crates/decker/src/apps/panels.rs` makes, finds and closes the windows
 (`open_panel`, `close_panel`, `close_panels_of`, `close_self`, `raise_self`), named
-`panel-<panel>-<session>`; the permissions of `write.json` cover the main window and `panel-*`; when
-the main window is destroyed so are they. `write/src/panelWindows.ts` is the front end's
+`panel-<panel>-<session>`; the permissions of `write.json` cover `panel-*`, those of decker Stage too; when
+the main window is destroyed so are they. `ui/src/panels/tauri.ts` is the front end's
 side, and keeps the size and place of the window it runs in (Tauri's move and resize
 events). Nothing needs a shell at build time.
 **In a browser** the window is a second page (`window.open` with the size as features,
 `BrowserPanelWindows`); the tests drive it (`write/e2e/managers.test.mjs`, the other
-Write tests start with the managers docked, `harness.mjs`). decker Stage has no
-manager of its own: **Insert, Bibliography** and **Notations** open the libraries in [decker Library](managers.md).
+Write tests start with the managers docked, `harness.mjs`). decker Stage has the
+manager of the notations: a presentation answers the same calls as a document, and what the panel needs of
+either is in `SharedFile` (`ui/src/session/shared.svelte.ts`). It has none for the bibliography:
+**Insert, Bibliography** opens the library in [decker Library](managers.md).
 
 ## The bibliography manager
 
@@ -265,3 +286,22 @@ The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The
 by default, see "Windows on one session"); its logic is in
 `notations.ts` with tests. A presentation has no manager
 (its notations come from the files of its folder).
+
+## What a window may load
+
+A window runs the scripts that come with decker and no other, shows pictures that are in the page already (`data:`, `blob:`), and talks to the
+program behind it, never to the network. The web view holds it to this: `security.csp` in `crates/decker/tauri.conf.json`, to which Talk adds the
+files of the presentation, for its videos (`identity.rs`). Styles may be written on an element, since Svelte places things that way; that is
+why Tauri is told to leave `style-src` as it is.
+
+When you add something the policy does not allow, a font from elsewhere or a worker, it is missing from the window and nothing else is said on the
+screen. You find out in four ways:
+
+- the browser tests serve the pages with the same policy (`apps/policy.mjs` reads it from `tauri.conf.json`), and a file of tests fails when one of its
+  pages was refused something;
+- the smoke tests fail when the log of the real window says so;
+- [a trial](../trials.md) has it in its record;
+- the log has the line `refused by the policy of the page`, with what was refused.
+
+`npm run dev` has no policy, because Vite puts scripts of its own in the page: run the browser tests before you believe what you see there.
+Each app also has `e2e/policy.test.mjs`, which tries what a hostile document would.

@@ -6,7 +6,8 @@
 //! found in the language. [`resolve`] does all of that, so that the Typst, LaTeX and Word
 //! outputs only print what they are given and always agree.
 
-use crate::model::{Heads, LatexClass, Layout, Numbering};
+use crate::math_fonts::math_fonts_beside;
+use crate::model::{Heads, IndentFirst, LatexClass, Layout, NameStyle, Numbering};
 use crate::numbering::{Numeral, Pattern};
 use crate::words::{words, Words};
 
@@ -37,8 +38,18 @@ pub struct ResolvedLayout {
     pub figures_top: bool,
     /// Whether symbols link to their line in the list of symbols.
     pub symbol_links: bool,
-    /// The head of every page but the first.
+    /// The title of the list of symbols.
+    pub symbols_title: String,
+    /// The head of every page but the first; of those on the right only, printed on both sides.
     pub header: ResolvedHeads,
+    /// The head of the pages on the left, printed on both sides.
+    pub left_header: ResolvedHeads,
+    /// Whether the heads are in italics.
+    pub header_italic: bool,
+    /// Whether a thin line is under them.
+    pub header_rule: bool,
+    /// Whether the first page has the running head too.
+    pub header_on_first: bool,
     /// The foot of every page.
     pub footer: ResolvedHeads,
     /// Where notes are printed, and their numbers.
@@ -91,6 +102,8 @@ pub struct ResolvedPage {
 pub struct ResolvedText {
     /// The fonts to try, in order; empty for the font decker comes with.
     pub fonts: Vec<String>,
+    /// The fonts to try for formulas, in order, before the one decker comes with.
+    pub math_fonts: Vec<String>,
     /// The size, in points.
     pub size: f64,
     /// The space between two lines, as a multiple of the size.
@@ -101,6 +114,8 @@ pub struct ResolvedText {
     pub hyphenate: bool,
     /// How far the first line of a paragraph is pushed in, in points.
     pub indent: f64,
+    /// So is that of the first paragraph after a heading.
+    pub indent_first: bool,
     /// The space between two paragraphs, as a multiple of the size.
     pub paragraph_spacing: f64,
     /// Lines are numbered in the margin.
@@ -122,6 +137,8 @@ pub struct ResolvedHeadings {
     pub below: f64,
     /// How headings are numbered; `None` when they are not.
     pub numbering: Option<Pattern>,
+    /// How those of the appendices are: `A.1`, with a dot at the end when the others have one.
+    pub appendices: Pattern,
     /// Each heading prints the number of its own level only (see [`Pattern::own`]); not in the
     /// appendices, where `1` alone would say nothing.
     pub own_number_only: bool,
@@ -130,7 +147,7 @@ pub struct ResolvedHeadings {
 }
 
 /// Captions and the names in them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCaptions {
     /// The caption of a table is above it.
     pub table_above: bool,
@@ -138,6 +155,10 @@ pub struct ResolvedCaptions {
     pub figure: String,
     /// What a table is called.
     pub table: String,
+    /// How the name and the number are printed.
+    pub name_style: NameStyle,
+    /// The size of the captions of pictures side by side, as a share of that of the text.
+    pub panel_size: f64,
 }
 
 /// A piece of a running head.
@@ -149,8 +170,15 @@ pub enum HeadPiece {
     Title,
     /// The names of its authors; nothing when they are hidden for a blind review.
     Authors,
-    /// The title of the current section of level 1.
-    Section,
+    /// The date of the document, as it is written there.
+    Date,
+    /// The title of the heading of a level that the page is in.
+    Heading {
+        /// The level, from 1.
+        level: u8,
+        /// Whether its number is printed before it.
+        numbered: bool,
+    },
     /// The number of the page.
     Page,
     /// The number of pages.
@@ -174,6 +202,12 @@ impl ResolvedHeads {
     pub fn is_empty(&self) -> bool {
         self.left.is_empty() && self.center.is_empty() && self.right.is_empty()
     }
+
+    /// The same for a page on the left of the open book: what is at the outer edge stays there.
+    #[must_use]
+    pub fn mirrored(&self) -> ResolvedHeads {
+        ResolvedHeads { left: self.right.clone(), center: self.center.clone(), right: self.left.clone() }
+    }
 }
 
 /// Where notes are printed, and how they are numbered.
@@ -185,41 +219,95 @@ pub struct ResolvedNotes {
     pub numeral: Numeral,
 }
 
-/// The fields a running head may hold, as they are written ([`crate::Running::FIELDS`]) and what they stand for.
+/// The fields a running head may hold but those for headings, as they are written and what they
+/// stand for.
 const FIELDS: [(&str, HeadPiece); 5] = [
-    ("{title}", HeadPiece::Title),
-    ("{authors}", HeadPiece::Authors),
-    ("{section}", HeadPiece::Section),
-    ("{page}", HeadPiece::Page),
-    ("{pages}", HeadPiece::Pages),
+    ("title", HeadPiece::Title),
+    ("authors", HeadPiece::Authors),
+    ("date", HeadPiece::Date),
+    ("page", HeadPiece::Page),
+    ("pages", HeadPiece::Pages),
 ];
 
-/// Takes the text of a running head apart: its fields, and the words between them.
-fn pieces(text: &str) -> Vec<HeadPiece> {
+/// The fields that print the title of a heading, by level.
+const HEADING_FIELDS: [&str; 3] = ["chapter", "section", "subsection"];
+
+/// The names of all the fields of running heads, to tell a person which there are.
+pub fn head_fields() -> Vec<String> {
+    let others = FIELDS.iter().map(|(name, _)| String::from(*name));
+    others.chain(HEADING_FIELDS.iter().flat_map(|name| [name.to_string(), format!("numbered {name}")])).collect()
+}
+
+/// What a field stands for, by the name between its braces; `None` for a name nothing has.
+fn field(name: &str, chapters: bool) -> Option<HeadPiece> {
+    if let Some((_, piece)) = FIELDS.iter().find(|(known, _)| *known == name) {
+        return Some(piece.clone());
+    }
+    let title = name.strip_prefix("numbered ");
+    let rank = HEADING_FIELDS.iter().position(|known| *known == title.unwrap_or(name))?;
+    // Without chapters, the sections are the headings of level 1, and `{chapter}` prints them too.
+    let level = if chapters { rank + 1 } else { rank.max(1) };
+    Some(HeadPiece::Heading { level: u8::try_from(level).unwrap_or(1), numbered: title.is_some() })
+}
+
+/// Takes the text of a running head apart: its fields, and the words between them. What is
+/// between braces and is no field is words, and goes in `unknown` too.
+fn pieces(text: &str, chapters: bool, unknown: &mut Vec<String>) -> Vec<HeadPiece> {
     let mut pieces = Vec::new();
-    let mut rest = text;
-    while !rest.is_empty() {
-        // The field that comes first in what is left, if any.
-        let next = FIELDS
-            .iter()
-            .filter_map(|(written, piece)| Some((rest.find(written)?, *written, piece)))
-            .min_by_key(|found| found.0);
-        let Some((at, written, piece)) = next else {
-            pieces.push(HeadPiece::Words(rest.to_string()));
-            break;
+    let (mut words, mut rest) = (String::new(), text);
+    while let Some((before, after)) = rest.split_once('{') {
+        words.push_str(before);
+        let Some((name, next)) = after.split_once('}') else {
+            words.push('{');
+            rest = after;
+            continue;
         };
-        if at > 0 {
-            pieces.push(HeadPiece::Words(rest[..at].to_string()));
+        if let Some(piece) = field(name, chapters) {
+            if !words.is_empty() {
+                pieces.push(HeadPiece::Words(std::mem::take(&mut words)));
+            }
+            pieces.push(piece);
+            rest = next;
+        } else {
+            // Another field may start before the brace that closes this one.
+            words.push('{');
+            rest = after;
+            if !name.contains('{') {
+                unknown.push(name.to_string());
+            }
         }
-        pieces.push(piece.clone());
-        rest = &rest[at + written.len()..];
+    }
+    words.push_str(rest);
+    if !words.is_empty() {
+        pieces.push(HeadPiece::Words(words));
     }
     pieces
 }
 
 /// Takes the three places of a head apart.
-fn heads(heads: &Heads) -> ResolvedHeads {
-    ResolvedHeads { left: pieces(&heads.left), center: pieces(&heads.center), right: pieces(&heads.right) }
+fn heads(heads: &Heads, chapters: bool) -> ResolvedHeads {
+    let place = |text: &str| pieces(text, chapters, &mut Vec::new());
+    ResolvedHeads { left: place(&heads.left), center: place(&heads.center), right: place(&heads.right) }
+}
+
+/// What the heads and feet of a layout have between braces that is no field: `{autor}`.
+///
+/// ```
+/// use decker_layout::{unknown_head_fields, Layout};
+///
+/// let mut layout = Layout::default();
+/// layout.running.header.left = "{title}, {autor}".into();
+/// assert_eq!(unknown_head_fields(&layout), ["autor"]);
+/// ```
+pub fn unknown_head_fields(layout: &Layout) -> Vec<String> {
+    let running = &layout.running;
+    let mut unknown = Vec::new();
+    for heads in [&running.header, &running.left_header, &running.footer] {
+        for text in [&heads.left, &heads.center, &heads.right] {
+            pieces(text, false, &mut unknown);
+        }
+    }
+    unknown
 }
 
 /// A font and the fonts tried after it; empty when no font is named.
@@ -249,14 +337,21 @@ fn name(own: &str, of_language: &str) -> String {
 /// ```
 pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
     let words = words(language);
-    let mut footer = heads(&layout.running.footer);
-    // The page number alone at the foot is a footer like another.
-    if footer.is_empty() && layout.running.page_numbers {
+    let running = &layout.running;
+    let chapters = layout.headings.chapters;
+    let mut footer = heads(&running.footer, chapters);
+    // The page number is in the center of the foot, unless the footer says it itself or has other words there.
+    let says_page =
+        [&footer.left, &footer.center, &footer.right].into_iter().any(|text| text.contains(&HeadPiece::Page));
+    if running.page_numbers && !says_page && footer.center.is_empty() {
         footer.center = vec![HeadPiece::Page];
     }
+    let header = heads(&running.header, chapters);
+    let left_header =
+        if running.left_header.is_empty() { header.mirrored() } else { heads(&running.left_header, chapters) };
     ResolvedLayout {
         page: page(layout),
-        text: text(layout),
+        text: text(layout, words),
         headings: headings(layout),
         numbering: layout.numbering.clone(),
         list_numbering: Pattern::parse(&layout.lists.numbering),
@@ -264,11 +359,18 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
             table_above: layout.captions.table_above,
             figure: name(&layout.captions.figure_name, &words.figure),
             table: name(&layout.captions.table_name, &words.table),
+            name_style: layout.captions.name_style,
+            panel_size: layout.captions.panel_size,
         },
         table_grid: layout.tables.grid,
         figures_top: layout.figures.top,
         symbol_links: layout.symbols.links,
-        header: heads(&layout.running.header),
+        symbols_title: name(&layout.symbols.title, &words.symbols),
+        header,
+        left_header,
+        header_italic: running.header_italic,
+        header_rule: running.header_rule,
+        header_on_first: running.first_page_header,
         footer,
         notes: ResolvedNotes {
             endnotes: layout.notes.endnotes,
@@ -279,6 +381,26 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
         latex_class: layout.output.latex_class.clone(),
         typst_template: layout.output.typst_template.clone(),
         words,
+    }
+}
+
+impl ResolvedLayout {
+    /// Whether a passage in this language has other words than the document: "Table" for "Tableau".
+    pub fn has_other_words(&self, language: &str) -> bool {
+        !std::ptr::eq(self.words, words(language))
+    }
+
+    /// The layout for a passage in another language: the same with the words of that language, the
+    /// names that the layout gives to figures and tables too.
+    #[must_use]
+    pub fn in_language(&self, language: &str) -> ResolvedLayout {
+        let mut layout = self.clone();
+        if self.has_other_words(language) {
+            layout.words = words(language);
+            layout.captions.figure.clone_from(&layout.words.figure);
+            layout.captions.table.clone_from(&layout.words.table);
+        }
+        layout
     }
 }
 
@@ -308,18 +430,28 @@ fn page(layout: &Layout) -> ResolvedPage {
 }
 
 /// The running text.
-fn text(layout: &Layout) -> ResolvedText {
+fn text(layout: &Layout, words: &Words) -> ResolvedText {
     let text = &layout.text;
     // Paragraphs that are indented follow each other like lines; the others are set
     // apart.
     let usual = if text.indent.points() > 0.0 { text.leading } else { 1.2 };
     ResolvedText {
         fonts: fonts(&text.font, &text.fallback),
+        math_fonts: match text.math_font.trim() {
+            "" => math_fonts_beside(&text.font).iter().map(ToString::to_string).collect(),
+            chosen => vec![chosen.to_string()],
+        },
         size: text.size.points(),
         leading: text.leading,
         justify: text.justify,
         hyphenate: text.hyphenate,
         indent: text.indent.points(),
+        indent_first: text.indent.points() > 0.0
+            && match text.indent_first {
+                IndentFirst::Auto => words.indents_first,
+                IndentFirst::Always => true,
+                IndentFirst::Never => false,
+            },
         paragraph_spacing: text.paragraph_spacing.unwrap_or(usual),
         line_numbers: text.line_numbers,
     }
@@ -331,13 +463,16 @@ fn headings(layout: &Layout) -> ResolvedHeadings {
     let given = headings.sizes.map(|size| size.points());
     // Levels deeper than the sizes given have the last of them.
     let sizes = std::array::from_fn(|level| given[level.min(given.len() - 1)]);
+    let numbering = headings.numbered.then(|| Pattern::parse(&headings.numbering));
+    let main = numbering.as_ref().filter(|_| !headings.own_number_only);
     ResolvedHeadings {
+        appendices: Pattern::of_appendices(main),
         fonts: fonts(&headings.font, &layout.text.fallback),
         sizes,
         bold: headings.bold,
         above: headings.above.points(),
         below: headings.below.points(),
-        numbering: headings.numbered.then(|| Pattern::parse(&headings.numbering)),
+        numbering,
         own_number_only: headings.own_number_only,
         chapters: headings.chapters,
     }
@@ -373,16 +508,26 @@ mod tests {
 
     #[test]
     fn running_heads_are_taken_apart_into_fields_and_words() {
-        assert_eq!(pieces("{page} / {pages}"), [HeadPiece::Page, HeadPiece::Words(" / ".into()), HeadPiece::Pages]);
-        assert_eq!(pieces("Draft of {title}"), [HeadPiece::Words("Draft of ".into()), HeadPiece::Title]);
-        assert_eq!(pieces("{unknown}"), [HeadPiece::Words("{unknown}".into())]);
-        assert_eq!(pieces(""), []);
+        let read = |text: &str, chapters: bool| pieces(text, chapters, &mut Vec::new());
+        let words = |words: &str| HeadPiece::Words(words.into());
+        assert_eq!(read("{page} / {pages}", false), [HeadPiece::Page, words(" / "), HeadPiece::Pages]);
+        assert_eq!(read("Draft of {title}", false), [words("Draft of "), HeadPiece::Title]);
+        assert_eq!(read("{autor}, {date} {", false), [words("{autor}, "), HeadPiece::Date, words(" {")]);
+        let level = |level, numbered| HeadPiece::Heading { level, numbered };
+        assert_eq!(read("{section}{numbered subsection}", false), [level(1, false), level(2, true)]);
+        assert_eq!(read("{numbered chapter}{section}", true), [level(1, true), level(2, false)]);
+        assert_eq!(read("", false), []);
     }
 
     #[test]
     fn the_page_number_is_at_the_foot_unless_the_footer_says_otherwise() {
         let plain = resolve(&Layout::default(), "en");
         assert_eq!(plain.footer.center, [HeadPiece::Page]);
+        let mut layout = Layout::default();
+        layout.running.footer.left = "Midterm".into();
+        assert_eq!(resolve(&layout, "en").footer.center, [HeadPiece::Page], "words at the left leave it there");
+        layout.running.footer.right = "{page}".into();
+        assert!(resolve(&layout, "en").footer.center.is_empty(), "it is printed once");
         let jfm = resolve(newest_base("JFM").unwrap(), "en");
         assert!(jfm.footer.is_empty(), "JFM has its page number at the head");
         assert_eq!(jfm.header.right, [HeadPiece::Page]);

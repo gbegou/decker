@@ -87,7 +87,7 @@ mod floats;
 pub(crate) mod formula;
 mod inline;
 pub(crate) mod kept;
-mod listings;
+pub(crate) mod listings;
 pub(crate) mod markup;
 mod numbering;
 pub(crate) mod package;
@@ -136,6 +136,10 @@ struct Writer<'a> {
     atom_language: Option<String>,
     /// The numbers of its blocks and what its labels stand for.
     numbers: Numbers,
+    /// What the headings of each level count from, when only a chapter is written.
+    starts: Option<[usize; 6]>,
+    /// The counters of Word used so far (`Figure`): in a chapter alone, each starts from the number it has there.
+    sequences: BTreeSet<String>,
     /// The name of the bookmark of each label.
     bookmarks: HashMap<String, String>,
     /// The bibliography and how citations are printed.
@@ -178,6 +182,8 @@ struct Writer<'a> {
     in_note: bool,
     /// The acronyms already written in full.
     expanded: BTreeSet<String>,
+    /// The document prints its contents, or lists its figures, tables or code.
+    has_lists: bool,
     /// Word is to update the fields when it opens the file (a table of contents, pages).
     update_fields: bool,
     /// The block being written, for diagnostics.
@@ -204,12 +210,24 @@ struct Writer<'a> {
 /// cause. A picture or a bibliography that is not there is not an error: it is a
 /// diagnostic, and the rest is written.
 pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path) -> Result<Written, ConvertError> {
+    write_part(document, None, notations, folder)
+}
+
+/// Writes a document as [`write()`] does or, with the file of a chapter, that chapter alone: its numbers are those
+/// it has in the whole, and a reference to another chapter is plain words.
+fn write_part(
+    document: &Document,
+    chapter: Option<&str>,
+    notations: Option<&NotationSet>,
+    folder: &Path,
+) -> Result<Written, ConvertError> {
     let mut cleaner = Cleaner::new(&document.meta);
     let shown = crate::anonymous::document(document);
-    let document = shown.as_ref();
+    let only = chapter.map(|file| crate::chapter_only::cut(shown.as_ref(), file)).transpose()?;
+    let document = only.as_ref().map_or(shown.as_ref(), |only| &only.document);
     // Word takes no drawing of decker, nor a vector picture: each drawing is a PNG.
     let pictured = crate::drawings::as_pictures(document, folder, crate::drawings::Kind::Word, "word.drawing");
-    let mut writer = Writer::new(&pictured.document, notations, folder, &mut cleaner);
+    let mut writer = Writer::new(&pictured.document, only.as_ref(), notations, folder, &mut cleaner);
     for (source, bytes) in pictured.pictures {
         let name = format!("image{}.png", writer.media.len() + 1);
         writer.media.push(pictures::Media { source, name, bytes, svg: None });
@@ -223,19 +241,22 @@ pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path
 }
 
 /// Writes `document`, whose folder is `from`, as the Word file `to`, making the folders
-/// it is in. Gives the diagnostics of [`write()`].
+/// it is in. With the file of a chapter (`chapters/tank.md`), only that chapter is written, with the numbers it has
+/// in the document. Gives the diagnostics of [`write()`].
 ///
 /// # Errors
 ///
+/// [`ConvertError::NoChapter`] when no chapter is in that file,
 /// [`ConvertError::Io`] when the file cannot be written, [`ConvertError::Zip`] as for
 /// [`write()`].
 pub fn export(
     document: &Document,
+    chapter: Option<&str>,
     notations: Option<&NotationSet>,
     from: &Path,
     to: &Path,
 ) -> Result<Vec<Diagnostic>, ConvertError> {
-    let written = write(document, notations, from)?;
+    let written = write_part(document, chapter, notations, from)?;
     let io = |source| ConvertError::Io { path: to.display().to_string(), source };
     if let Some(parent) = to.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(io)?;
@@ -251,12 +272,13 @@ impl<'a> Writer<'a> {
     /// A writer for a document, with its numbers worked out and its bibliography read.
     fn new(
         document: &'a Document,
+        only: Option<&crate::chapter_only::ChapterOnly>,
         notations: Option<&'a NotationSet>,
         folder: &'a Path,
         cleaner: &'a mut Cleaner,
     ) -> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
-        let numbers = decker_doc::numbers(document, &layout);
+        let numbers = only.map_or_else(|| decker_doc::numbers(document, &layout), |only| only.numbers.clone());
         let (bibliography, mut diagnostics) = crate::cited::Bibliography::read(
             &document.meta.bibliography,
             folder,
@@ -274,6 +296,7 @@ impl<'a> Writer<'a> {
             .map(|(rank, label)| (label.to_string(), markup::bookmark_name("_Ref", label, rank + 1)))
             .collect();
         let marks = comments::Marks::new(document, &mut diagnostics);
+        diagnostics.extend(only.iter().flat_map(|only| only.diagnostics.clone()));
         Writer {
             document,
             folder,
@@ -284,6 +307,8 @@ impl<'a> Writer<'a> {
             atom_language: None,
             cite_bookmarks: bibliography::bookmarks(&numbers.cited),
             numbers,
+            starts: only.map(|only| only.starts),
+            sequences: BTreeSet::new(),
             bookmarks,
             bibliography,
             listed: false,
@@ -302,6 +327,10 @@ impl<'a> Writer<'a> {
             block_language: None,
             in_note: false,
             expanded: BTreeSet::new(),
+            has_lists: document.blocks().iter().any(|block| {
+                use decker_doc::Listing::{Codes, Contents, Figures, Tables};
+                matches!(block.kind, decker_doc::BlockKind::Listing(Contents | Figures | Tables | Codes))
+            }),
             update_fields: false,
             block: BlockId(0),
             diagnostics,

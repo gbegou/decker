@@ -19,7 +19,8 @@ use crate::edit::usual_place;
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{
-    CellFill, Credits, Formula, Group, Mask, Outline, PictureBox, References, TableBox, TextBox, TypstBox, Video,
+    CellFill, Credits, Formula, Group, Mask, Outline, PictureBox, References, SymbolList, TableBox, TextBox, TypstBox,
+    Video,
 };
 use crate::presentation::{Presentation, Settings};
 use crate::shape::{PathNode, Shape};
@@ -368,6 +369,7 @@ impl<'a> Reader<'a> {
             }),
             "references" => ElementKind::References(References { size: record.size }),
             "credits" => ElementKind::Credits(Credits { size: record.size }),
+            "symbols" => ElementKind::Symbols(SymbolList { size: record.size }),
             "group" => {
                 self.depth += 1;
                 let elements = self.elements(record.elements);

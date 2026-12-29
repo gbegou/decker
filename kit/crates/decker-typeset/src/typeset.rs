@@ -103,6 +103,16 @@ pub fn typeset_after(
     typeset_showing(engine, document, files, options, before, None)
 }
 
+/// Takes the notations away when a mistake is not in the source and comes with them: it is taken to be theirs, and
+/// the document is typeset without them, once. Gives whether it did.
+fn without_notations(errors: &CompileError, options: &mut Options) -> bool {
+    let theirs = options.notations.is_some() && errors.0.iter().all(|error| error.source.is_none());
+    if theirs {
+        options.notations = None;
+    }
+    theirs
+}
+
 /// Typesets a document as [`typeset_after()`] does. `early` is called at most once, when chapters
 /// are typeset apart ([`ByParts`]) and what was edited changes others: with pages where what was
 /// edited is right, while the numbers in the others are still those of before.
@@ -118,10 +128,11 @@ pub fn typeset_showing(
     before: Option<&Typeset>,
     early: Option<&(dyn Fn(Typeset) + Sync)>,
 ) -> Result<Typeset, CompileError> {
+    let spoken = document.with_section_languages();
+    let document = spoken.as_ref();
     // `clone` makes a copy the rounds can add to; the caller's options are not touched.
     let mut options = options.clone();
-    let mut notations_problem = None;
-    let mut file_problems = Vec::new();
+    let (mut notations_problem, mut file_problems) = (None, Vec::new());
     // The drawings are typeset first, in the fonts of the text, and given to the files.
     let fonts = decker_layout::resolve(&document.layout, &document.meta.language).text.fonts;
     let drawings = crate::drawing::prepare(engine, document, files, &fonts, &mut options.failed);
@@ -161,11 +172,8 @@ pub fn typeset_showing(
         if round < ROUNDS && set_aside_unplaced(engine, document, files, &written, before, &errors, &mut options) {
             continue;
         }
-        // A mistake that is not in the source and comes with notations is taken to be
-        // theirs: the document is typeset without them, once.
-        if options.notations.is_some() && errors.0.iter().all(|error| error.source.is_none()) {
+        if without_notations(&errors, &mut options) {
             notations_problem = errors.0.first().map(|error| error.message.clone());
-            options.notations = None;
             continue;
         }
         let known = options.failed.len() + options.refused.len();
@@ -485,7 +493,7 @@ mod tests {
             ..Figure::default()
         };
         let no_file = document.push(BlockKind::Figure(figure));
-        let raw = document.push(BlockKind::Raw(Raw { typst: "#no-such-function()".into(), latex: String::new() }));
+        let raw = document.push(BlockKind::Raw(Raw { typst: "#no-such-function()".into(), ..Raw::default() }));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [no_file, raw]);
         assert!(typeset.failed[&no_file].contains("file not found"), "{}", typeset.failed[&no_file]);
@@ -532,7 +540,7 @@ mod tests {
         let mut document = Document::new();
         let theorem = document.push(BlockKind::Theorem(Theorem { text: Text::plain("Stated."), ..Theorem::default() }));
         let attrs = decker_doc::BlockAttrs { continues: true, ..decker_doc::BlockAttrs::default() };
-        let raw = Raw { typst: "#speed".into(), latex: String::new() };
+        let raw = Raw { typst: "#speed".into(), ..Raw::default() };
         let inside = document.insert(usize::MAX, attrs, BlockKind::Raw(raw));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [inside]);
@@ -544,7 +552,7 @@ mod tests {
         let mut document = Document::new();
         document.push(paragraph("Sound."));
         // Raw markup that leaves a bracket open breaks what follows it, not itself.
-        document.push(BlockKind::Raw(Raw { typst: "#[".into(), latex: String::new() }));
+        document.push(BlockKind::Raw(Raw { typst: "#[".into(), ..Raw::default() }));
         let result = typeset(&Engine::new(), &document, &Files::none(), &Options::default());
         // Either it is set aside or it is an error; it must not panic or loop.
         if let Ok(typeset) = result {
