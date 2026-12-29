@@ -1,0 +1,37 @@
+# Written by decker: the pages of the last build, for the window of one chapter.
+# It can be deleted, and comes back.
+pages = 13
+
+[chapters]
+"chapters/details.md" = 7
+"chapters/tank.md" = 1
+"chapters/theory.md" = 3
+
+[lines]
+
+[labels]
+"ch:details" = 7
+"ch:end" = 5
+"ch:tank" = 1
+"ch:theory" = 3
+"eq:app" = 7
+"eq:depth" = 1
+"eq:speed" = 3
+"fig:app" = 7
+"fig:tank" = 1
+"lst:speed" = 3
+"sec:measured" = 1
+"sec:shallow" = 3
+"tab:runs" = 1
+"thm:speed" = 3
+
+[made_from]
+"chapters/details.md" = "21e9277a55db0f49"
+"chapters/tank.md" = "ea9b7808d004f19b"
+"chapters/theory.md" = "c54b3f673e7d4e2b"
+decker = "0.1.0"
+"document.md" = "916ab8a5f43db761"
+"figures/flux.svg" = "beaeb8a94aae7944"
+"figures/tank.png" = "564d9e11e90735f1"
+"notations.toml" = "3a1a49962a826baa"
+"references.bib" = "7ecef9d0919d43de"

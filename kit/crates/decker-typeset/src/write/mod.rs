@@ -366,11 +366,8 @@ pub(crate) fn imports(options: &Options) -> String {
 impl<'a> Writer<'a> {
     /// A writer at the start of a document, with nothing written yet.
     fn new(document: &'a Document, options: &'a Options) -> Writer<'a> {
-        let mut layout = resolve(&document.layout, &document.meta.language);
+        let layout = resolve(&document.layout, &document.meta.language);
         let spanned = tables::has_spanning(document, &layout);
-        // Typst prints what floats in a column shortened by a figure over them all past the foot of
-        // the page when it is higher than that column: there, only what spans the columns floats.
-        layout.figures_top &= !spanned;
         let labels = blocks::referable_labels(document, &options.failed);
         let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
         let symbol_links = symbols::links(document, &layout, options);

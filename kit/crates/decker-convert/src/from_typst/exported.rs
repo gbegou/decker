@@ -12,6 +12,7 @@ use decker_doc::{
     Author, BlockAttrs, BlockKind, Code, Column, Credit, CreditPlace, Crop, Equation, Figure, Listing, Merge, Picture,
     PictureInfo, Quote, Styled, Table, Theorem,
 };
+use decker_layout::FloatPlace;
 use decker_text::{Change, Revision, Text};
 
 use super::blocks::strings;
@@ -137,7 +138,7 @@ impl Importer<'_> {
             }
             // A chapter starts a page by the layout.
             "decker.chapter-page" => return true,
-            "decker.landscape" | "decker.inserted-block" | "decker.deleted-block" => {
+            "decker.landscape" | "decker.own-page" | "decker.inserted-block" | "decker.deleted-block" => {
                 return self.around_blocks(&name, last)
             }
             "list" | "enum" => return self.list_call(&name, &positional, &args, 0),
@@ -231,6 +232,9 @@ impl Importer<'_> {
     /// A figure of one picture or of several, with their captions and labels.
     fn decker_figure(&mut self, pictures: ast::Expr, args: &[(String, ast::Expr)]) -> Option<BlockKind> {
         let panels = named(args, "panels").map(items).unwrap_or_default();
+        // Row by row, `((40%, 60%), (50%,))`: one after the other here.
+        let rows = named(args, "widths").map(items).unwrap_or_default();
+        let widths: Vec<Option<f64>> = rows.into_iter().flat_map(items).map(share).collect();
         let mut found = Vec::new();
         for (rank, picture) in items(pictures).into_iter().enumerate() {
             let mut call = call_in(picture)?;
@@ -258,6 +262,7 @@ impl Importer<'_> {
                 alt,
                 label,
                 caption,
+                width: widths.get(rank).copied().flatten(),
                 crop: named(&facts, "crop").map(crop),
                 credit: if credit.is_some() { CreditPlace::Under } else { CreditPlace::Hidden },
                 unread: None,
@@ -350,7 +355,7 @@ impl Importer<'_> {
         true
     }
 
-    /// Reads the blocks in a call that is around them: a page turned sideways, a block added or
+    /// Reads the blocks in a call that is around them: a page turned sideways or a figure's own, a block added or
     /// removed. Whether there were any.
     fn around_blocks(&mut self, name: &str, body: Option<ast::Expr>) -> bool {
         let start = self.blocks.len();
@@ -364,6 +369,8 @@ impl Importer<'_> {
         for (attrs, _) in &mut self.blocks[start..] {
             if name == "decker.landscape" {
                 attrs.landscape = true;
+            } else if name == "decker.own-page" {
+                attrs.place = Some(FloatPlace::Page);
             } else {
                 attrs.revision = Some(Revision { change, author: String::new(), date: String::new() });
             }

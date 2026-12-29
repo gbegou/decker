@@ -6,7 +6,7 @@
   import { keptFields } from "../../document/kept.svelte";
   import type { Snippet } from "svelte";
   import { isDrawing } from "../../document/drawing";
-  import { cropField, cropWith, pictureOf, SIDES } from "../../document/figures";
+  import { cropField, cropWith, percentOf, pictureOf, shareOf, SIDES } from "../../document/figures";
   import type { Block } from "../../wire/Block";
   import type { Figure } from "../../wire/Figure";
   import type { LabelHints } from "../../wire/LabelHints";
@@ -115,6 +115,19 @@
       {/each}
     </div>
     {#if figure.pictures.length > 1}
+      <label>
+        <span>{say("figure.panelWidth")}</span>
+        <input
+          type="number"
+          min="5"
+          max="100"
+          step="5"
+          placeholder={say("figure.widthHint")}
+          {@attach kept(() => percentOf(picture.width), (typed) =>
+            changePicture(rank, (changed) => (changed.width = shareOf(typed))),
+          )}
+        />
+      </label>
       <LabelField
         name={say("figure.panelLabel")}
         label={picture.label}
@@ -144,15 +157,11 @@
     max="100"
     step="5"
     placeholder={say("figure.widthHint")}
-    {@attach kept(() => (figure.width === null ? "" : Math.round(figure.width * 100)), (typed) => {
-      // An empty field gives the width back to the layout.
-      const percent = Number.parseFloat(typed);
+    {@attach kept(() => percentOf(figure.width), (typed) =>
       onchange((copy) => {
-        if (copy.kind.type === "Figure") {
-          copy.kind.value.width = Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
-        }
-      });
-    })}
+        if (copy.kind.type === "Figure") copy.kind.value.width = shareOf(typed);
+      }),
+    )}
   />
 </label>
 <Placement attrs={block.attrs} onchange={(change) => onchange((copy) => change(copy.attrs))} />

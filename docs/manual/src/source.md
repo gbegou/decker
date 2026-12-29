@@ -137,6 +137,9 @@ A long equation can take several lines, between two lines with `$$` alone. The l
 The text in brackets is the caption, and `width` is a percentage of the text width. In a document with columns, add
 `.wide` in the braces to span them all: the figure then moves to the top of a page.
 
+`place="bottom"` sends the figure to the foot of a page. You can also write `top`, `nearest` (top or foot), `page` (a page
+of its own) or `here`. It works for tables too.
+
 ### Several pictures in one figure
 
 ```markdown
@@ -147,6 +150,9 @@ The text in brackets is the caption, and `width` is a percentage of the text wid
 The tank from two sides.
 :::
 ```
+
+To give a picture more room than the other, say its width: `{#fig:side width="70%"}` is 70% of the figure. A picture that
+doesn't fit beside the others starts a new line.
 
 Each picture gets a letter, (a), (b)… The last line is the caption for the whole figure. You can refer to the whole
 figure with `@fig:views` or to one picture with `@fig:side`.

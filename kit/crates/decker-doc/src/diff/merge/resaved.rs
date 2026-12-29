@@ -61,6 +61,9 @@ fn sizes(seen: &Block, theirs: &mut BlockKind) {
                 theirs.width = None;
             }
             for (one, other) in seen.pictures.iter().zip(&mut theirs.pictures) {
+                if one.width.is_none() {
+                    other.width = None;
+                }
                 if one.alt.is_empty() && is_file_name(&other.alt) {
                     other.alt.clear();
                 }

@@ -337,57 +337,91 @@
   for entry in entries { par(hanging-indent: 1.5em, first-line-indent: 0pt, entry) }
 }
 
+// What is printed under a panel: its letter and its caption. A panel that has a label is a figure of its own kind,
+// so that `@fig:tank-a` can refer to it.
+#let panel-caption(index, panel) = {
+  let mark = numbering("(a)", index + 1)
+  let label-of = panel.at("label", default: none)
+  let captioned = context {
+    let size = setup.get().layout.captions.at("panel-size", default: 1)
+    set text(size: size * 1em)
+    [#mark #panel.at("caption", default: [])]
+  }
+  if label-of == none { return captioned }
+  // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
+  let words = mark + " " + panel.at("words", default: "")
+  [#figure(
+    kind: "decker-panel",
+    supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.captions.figure) },
+    numbering: _ => panel-number(index),
+    outlined: false,
+    alt: words,
+    captioned,
+  )#label-of]
+}
+
+// Pictures side by side, their captions under them. Without `widths` they are alike, in one row. With `widths`, one
+// list of shares for each row, a row narrower than the figure is in its middle.
+#let panel-grid(pictures, panels, widths) = {
+  let captions = panels.enumerate().map(((index, panel)) => panel-caption(index, panel))
+  let gap = 1em
+  let row(columns, first, count) = grid(
+    columns: columns,
+    column-gutter: gap,
+    row-gutter: 0.5em,
+    align: center + bottom,
+    ..pictures.slice(first, first + count),
+    ..captions.slice(first, first + count),
+  )
+  if widths == () { return row(pictures.len(), 0, pictures.len()) }
+  let (first, rows) = (0, ())
+  for shares in widths {
+    // The gaps are taken from the panels, so that 40% and 60% fill the width.
+    let columns = shares.map(share => share * (100% + gap) - gap)
+    rows.push(align(center, row(columns, first, shares.len())))
+    first += shares.len()
+  }
+  stack(spacing: 1em, ..rows)
+}
+
+// The place Typst floats something to, from the name decker gives it; `none` is where it is written. Only what
+// floats can span the columns of a page: when it must and has no place, it is at the top.
+#let float-place(place, spans) = {
+  let named = (top: top, bottom: bottom, nearest: auto)
+  if place != none { named.at(place) } else if spans { top }
+}
+
+// A figure on a page of its own. It floats, and is as high as the page: the text goes on before and after it.
+#let own-page(body) = place(
+  top + center,
+  scope: "parent",
+  float: true,
+  clearance: 0pt,
+  block(width: 100%, height: 100%, align(center + horizon, body)),
+)
+
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
-// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, but
-// stays in the text on a page of `one-column`, where it would float above the title. It
-// moves to the top of a page or a column when `top`.
+// panels (a), (b)… with their own captions and labels, `widths` wide. It spans the columns when `wide`, but
+// stays in the text on a page of `one-column`, where it would float above the title. `place` is
+// where it floats, see `float-place`.
 #let figure-block(
   pictures,
   caption: none,
   width: auto,
   panels: (),
+  widths: (),
   wide: false,
   one-column: false,
-  top: false,
+  place: none,
   number: none,
 ) = {
-  let body = if pictures.len() == 1 { block(width: width, pictures.first()) } else {
-    block(width: width, grid(
-      columns: pictures.len(),
-      column-gutter: 1em,
-      row-gutter: 0.5em,
-      align: center + bottom,
-      ..pictures,
-      ..panels.enumerate().map(((index, panel)) => {
-        let mark = numbering("(a)", index + 1)
-        let label-of = panel.at("label", default: none)
-        // A panel that has a label is a figure of its own kind, so that `@fig:tank-a`
-        // can refer to it.
-        let captioned = context {
-          let size = setup.get().layout.captions.at("panel-size", default: 1)
-          set text(size: size * 1em)
-          [#mark #panel.at("caption", default: [])]
-        }
-        if label-of == none { captioned } else {
-          // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
-          let words = mark + " " + panel.at("words", default: "")
-          [#figure(
-            kind: "decker-panel",
-            supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.captions.figure) },
-            numbering: _ => panel-number(index),
-            outlined: false,
-            alt: words,
-            captioned,
-          )#label-of]
-        }
-      }),
-    ))
-  }
+  let several = pictures.len() > 1
+  let body = block(width: width, if several { panel-grid(pictures, panels, widths) } else { pictures.first() })
   figure(
     body,
     caption: caption,
     kind: image,
-    placement: if wide and not one-column or top { std.top } else { none },
+    placement: float-place(place, wide and not one-column),
     scope: if wide and not one-column { "parent" } else { "column" },
     ..held-number(number),
   )
@@ -466,7 +500,7 @@
   caption: none,
   wide: false,
   one-column: false,
-  top: false,
+  place: none,
   captioned: true,
   grid-lines: false,
   long: false,
@@ -503,8 +537,8 @@
     made,
     caption: caption,
     kind: table,
-    // Only what floats can span the columns of a page, and what floats is never cut.
-    placement: if (wide and not one-column or top) and not long { std.top } else { none },
+    // What floats is never cut.
+    placement: if long { none } else { float-place(place, wide and not one-column) },
     scope: if wide and not one-column and not long { "parent" } else { "column" },
     ..held-number(number),
   )

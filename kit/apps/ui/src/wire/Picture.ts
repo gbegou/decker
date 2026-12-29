@@ -26,6 +26,11 @@ label: string | null,
  */
 alt: string, 
 /**
+ * The width of a panel as a share of the figure's, from 0 to 1; `None` shares what the others leave.
+ * A picture alone has none: its width is the figure's.
+ */
+width: number | null, 
+/**
  * What is cut off the picture; `None` shows all of it.
  */
 crop: Crop | null, 

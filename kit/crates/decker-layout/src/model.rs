@@ -371,6 +371,52 @@ pub struct Figures {
     /// print them, and the text fills the place they left. Otherwise they stand where they are
     /// written.
     pub top: bool,
+    /// They move to the foot of a page or of a column. With `top` too, to the nearest of the two.
+    pub bottom: bool,
+}
+
+/// Where a figure or a table stands on the pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum FloatPlace {
+    /// Where it is written.
+    #[default]
+    Here,
+    /// At the top of a page or of a column. The text fills the place it left.
+    Top,
+    /// At the foot of one.
+    Bottom,
+    /// At the top or at the foot, the nearest that has the room.
+    Nearest,
+    /// On a page of its own, while the text goes on before and after.
+    Page,
+}
+
+impl FloatPlace {
+    /// All of them, in the order a person chooses from.
+    pub const ALL: [FloatPlace; 5] =
+        [FloatPlace::Here, FloatPlace::Top, FloatPlace::Bottom, FloatPlace::Nearest, FloatPlace::Page];
+
+    /// Its name in the file of a document: `place="top"`.
+    pub fn word(self) -> &'static str {
+        match self {
+            FloatPlace::Here => "here",
+            FloatPlace::Top => "top",
+            FloatPlace::Bottom => "bottom",
+            FloatPlace::Nearest => "nearest",
+            FloatPlace::Page => "page",
+        }
+    }
+
+    /// The one that has this name, if there is one.
+    pub fn of_word(word: &str) -> Option<FloatPlace> {
+        FloatPlace::ALL.into_iter().find(|place| place.word() == word)
+    }
+
+    /// Whether it may stand at the top of a page, over the text that is written before it.
+    pub fn may_be_at_top(self) -> bool {
+        matches!(self, FloatPlace::Top | FloatPlace::Nearest)
+    }
 }
 
 /// The symbols of the notations.

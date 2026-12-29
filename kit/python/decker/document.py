@@ -781,7 +781,7 @@ def _heading_of(chapter: Chapter | Block) -> int:
 
 def _attrs(label: str | None) -> dict[str, Any]:
     """The attributes of a new block."""
-    return {"label": label, "continues": False, "landscape": False, "wide": False, "revision": None, "language": None}
+    return {"label": label, "continues": False, "landscape": False, "wide": False, "place": None, "revision": None, "language": None}
 
 
 def _block(kind: str, value: dict[str, Any], label: str | None = None) -> dict[str, Any]:

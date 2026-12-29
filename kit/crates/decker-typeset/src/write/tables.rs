@@ -80,7 +80,7 @@ impl Writer<'_> {
         };
         let number = self.text_number(block.id, Part::Caption);
         let caption = self.text(&table.caption, number);
-        let call = Call::new("decker.table-block")
+        let call = super::blocks::floating(Call::new("decker.table-block"), self.place_of(block))
             .arg(cells)
             .named("columns", table.columns.len().max(1))
             .named("aligns", Value::Array(aligns.collect()))
@@ -90,7 +90,6 @@ impl Writer<'_> {
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
             .named("wide", block.attrs.wide)
             .named("one-column", block.attrs.wide && self.layout.page.columns < 2)
-            .named("top", self.layout.figures_top)
             .named("grid-lines", self.layout.table_grid)
             .named("long", is_long(table, block.attrs.wide, &self.layout));
         if words.is_empty() {

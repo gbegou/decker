@@ -435,6 +435,8 @@ impl<'a> Reader<'a> {
             caption: self.text(&record.caption),
             label: None,
             alt: record.alt,
+            // Its rectangle gives its width.
+            width: None,
             crop,
             credit: CreditPlace::of_word(&record.credit),
             unread: None,

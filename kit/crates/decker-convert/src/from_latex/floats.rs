@@ -7,6 +7,7 @@
 //! PDF made of it, so that it keeps its number, its caption and the references to it.
 
 use decker_doc::{Align, BlockKind, Code, Column, Figure, Merge, Picture, Raw, Table};
+use decker_layout::FloatPlace;
 use decker_tex::{find_all, Command, Environment, Node, NodeKind};
 use decker_text::Text;
 
@@ -28,6 +29,39 @@ pub(super) fn float(body: &[Node]) -> bool {
     };
     let kept = floats.iter().filter(|node| here(node)).count();
     kept * 2 < floats.len()
+}
+
+/// Where a figure or a table asks to stand, when it leaves LaTeX no choice: `[p]`, `[b]`, `[!t]`. Several letters are
+/// what most documents write everywhere, which the layout says once for all.
+fn place_of(environment: &Environment) -> Option<FloatPlace> {
+    let places = trimmed(environment.arguments.first()?.value.as_deref()?);
+    match places.trim_matches('!') {
+        "p" => Some(FloatPlace::Page),
+        "b" => Some(FloatPlace::Bottom),
+        "t" => Some(FloatPlace::Top),
+        _ => None,
+    }
+}
+
+/// A width LaTeX gives as a share of the line, `0.6\linewidth`, `\textwidth` (all of it), `.5\columnwidth`. The
+/// whole width is said too: a picture without a width has its own size, which may be smaller.
+fn share_of_line(width: &str) -> Option<f64> {
+    let units = ["linewidth", "textwidth", "columnwidth", "hsize"];
+    let share = width.trim().split('\\').next().unwrap_or_default().trim();
+    let share = match (units.iter().any(|unit| width.contains(unit)), share.is_empty()) {
+        (true, true) => 1.0,
+        (true, false) => share.parse::<f64>().ok()?,
+        (false, _) => return None,
+    };
+    (share > 0.0).then_some(share.min(1.0))
+}
+
+/// Whether panels are as decker sets them without being told: of the same width, and filling one line together.
+fn are_alike(pictures: &[Picture]) -> bool {
+    let widths: Vec<f64> = pictures.iter().filter_map(|picture| picture.width).collect();
+    let first = widths.first().copied().unwrap_or_default();
+    let total: f64 = widths.iter().sum();
+    widths.iter().all(|width| (width - first).abs() < 0.01) && (0.88..=1.01).contains(&total)
 }
 
 impl Importer<'_> {
@@ -58,7 +92,7 @@ impl Importer<'_> {
                 for picture in found.iter().filter_map(|found| found.as_command()) {
                     let (picture, width) = self.picture(picture);
                     figure.width = figure.width.or(width);
-                    figure.pictures.push(picture);
+                    figure.pictures.push(Picture { width, ..picture });
                 }
             }
         }
@@ -74,20 +108,29 @@ impl Importer<'_> {
         if figure.pictures.len() > 1 {
             figure.width = None;
         }
+        if figure.pictures.len() < 2 || are_alike(&figure.pictures) {
+            figure.pictures.iter_mut().for_each(|picture| picture.width = None);
+        }
         figure.caption = caption.unwrap_or_default();
         self.add(BlockKind::Figure(figure), inside);
         if let Some((attrs, _)) = self.blocks.last_mut() {
             attrs.label = label;
             attrs.wide = environment.name.ends_with('*');
+            attrs.place = place_of(environment);
         }
     }
 
     /// The pictures of one panel of a figure, the first with the caption and the label
-    /// of the panel.
+    /// of the panel. They have the width of the panel, `\begin{subfigure}{0.4\linewidth}`, or a part of it.
     fn panel(&mut self, panel: &Environment) -> Vec<Picture> {
         let found = find_all(&panel.body, &|node| node.is_command("includegraphics"));
         let mut pictures: Vec<Picture> =
             found.iter().filter_map(|node| node.as_command()).map(|command| self.picture(command).0).collect();
+        // The width is the last of what the environment is given: a place and a height may come before it.
+        let given = panel.arguments.last().and_then(|argument| argument.value.as_deref());
+        let width = given.and_then(|width| share_of_line(&width.iter().map(written).collect::<String>()));
+        let part = width.map(|width| width / pictures.len().max(1) as f64);
+        pictures.iter_mut().for_each(|picture| picture.width = part);
         let caption = panel.body.iter().find(|node| node.is_command("caption")).and_then(Node::as_command);
         let caption = caption.and_then(|command| command.mandatory(0)).unwrap_or_default();
         if let Some(first) = pictures.first_mut() {
@@ -112,7 +155,7 @@ impl Importer<'_> {
         let holds = panel.arguments.last().and_then(|argument| argument.value.as_deref()).unwrap_or_default();
         let found = find_all(holds, &|node| node.is_command("includegraphics"));
         let mut pictures: Vec<Picture> =
-            found.iter().filter_map(|node| node.as_command()).map(|command| self.picture(command).0).collect();
+            found.iter().filter_map(|node| node.as_command()).map(|command| self.sized(command)).collect();
         if let Some(first) = pictures.first_mut() {
             first.caption = self.text(caption);
             first.label = caption.iter().chain(holds).find_map(label_of);
@@ -159,6 +202,12 @@ impl Importer<'_> {
         self.report("latex.drawing", node.span, message.to_string());
     }
 
+    /// A picture that is a panel by itself, with its width.
+    fn sized(&mut self, command: &Command) -> Picture {
+        let (picture, width) = self.picture(command);
+        Picture { width, ..picture }
+    }
+
     /// One `\includegraphics[width=0.6\linewidth]{file}`: the picture, and its width
     /// as a share of the text's when the options give one.
     fn picture(&mut self, command: &Command) -> (Picture, Option<f64>) {
@@ -175,17 +224,8 @@ impl Importer<'_> {
             if key.trim() != "width" {
                 return None;
             }
-            // `0.6\linewidth`, `\textwidth` (all of it), `.5\columnwidth`.
-            let share = value.trim().split('\\').next().unwrap_or_default().trim();
-            let relative = ["linewidth", "textwidth", "columnwidth", "hsize"].iter().any(|unit| value.contains(unit));
-            match (relative, share.is_empty()) {
-                (true, true) => Some(1.0),
-                (true, false) => share.parse::<f64>().ok(),
-                (false, _) => None,
-            }
+            share_of_line(value)
         });
-        // The whole width is said too: a picture without a width has its own size, which may be smaller.
-        let width = width.filter(|share| *share > 0.0).map(|share| share.min(1.0));
         (Picture { source, ..Picture::default() }, width)
     }
 
@@ -243,6 +283,7 @@ impl Importer<'_> {
         if let Some((attrs, _)) = self.blocks.last_mut() {
             attrs.label = label;
             attrs.wide = environment.name.ends_with('*');
+            attrs.place = place_of(environment);
         }
     }
 

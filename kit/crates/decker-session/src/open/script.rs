@@ -149,6 +149,7 @@ impl OpenDocument {
                 label: block.attrs.label.clone(),
                 landscape: block.attrs.landscape,
                 wide: block.attrs.wide,
+                place: block.attrs.place,
                 language: block.attrs.language.clone(),
                 ..made.clone()
             };

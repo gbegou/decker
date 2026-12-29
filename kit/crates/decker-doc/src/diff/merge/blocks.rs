@@ -121,6 +121,7 @@ fn attrs((base, ours, theirs): (&BlockAttrs, &BlockAttrs, &BlockAttrs), tally: &
         label: fields::one(&base.label, &ours.label, &theirs.label, &mut clash),
         continues: fields::one(&base.continues, &ours.continues, &theirs.continues, &mut clash),
         landscape: fields::one(&base.landscape, &ours.landscape, &theirs.landscape, &mut clash),
+        place: fields::one(&base.place, &ours.place, &theirs.place, &mut clash),
         wide: fields::one(&base.wide, &ours.wide, &theirs.wide, &mut clash),
         language: fields::one(&base.language, &ours.language, &theirs.language, &mut clash),
         unread: fields::one(&base.unread, &ours.unread, &theirs.unread, &mut clash),

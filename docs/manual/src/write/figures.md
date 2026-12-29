@@ -15,12 +15,19 @@ Click the picture whenever you want its panel back.
   for it.
 - **Crop** trims the edges.
 - **Add panel…** puts another picture beside this one, as figure (a), (b)…
+- **Panel width** makes one panel wider than the others, as a percentage of the figure: 30 and 70 fill a line, and a
+  panel that doesn't fit starts a new line. Leave it empty and decker shares the room.
 - **Width** is a percentage of the text width.
 - **Landscape page** turns the page sideways. **Span all columns** uses the full page width in a two-column layout.
 - **Label** is the name you use to [refer to the figure](references.md).
 
-As in LaTeX, a figure may not land exactly where you put it: decker finds a good spot nearby when it lays out
-the pages.
+### Where a figure goes
+
+A figure stands where you put it, unless your [layout](layout.md) sends them to the top or the foot of the pages. Use
+**Position** to decide for one figure or one table: where it is written, at the top of a page, at the foot, or on a page
+of its own. In the last three, the text closes up around the place it left, so nothing leaves a hole.
+
+The position goes to LaTeX and Typst with your export. In Word, a figure stays where it is written.
 
 Letters in an SVG picture print in the font the picture asks for, if decker comes with it or you put its file in the
 document's `fonts` folder. Otherwise decker picks the closest one it has: a font without serifs for Arial, for example. The PDF always

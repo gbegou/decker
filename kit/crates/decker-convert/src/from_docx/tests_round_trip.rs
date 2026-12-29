@@ -225,3 +225,10 @@ fn citations_come_back_as_the_styles_print_them() {
         }
     }
 }
+
+#[test]
+fn panels_of_their_own_widths_come_back_in_their_rows() {
+    let panel = |width: &str| format!("![A tank.](figures/tank.png){{width=\"{width}\" alt=\"Tank\"}}\n");
+    let panels = panel("30%") + &panel("70%") + &panel("50%");
+    same(&format!("::: {{#fig:a .subfigures}}\n{panels}\nAll of them.\n:::\n"));
+}

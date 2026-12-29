@@ -47,9 +47,11 @@ that decker picks what fits.
 - **Watermark**: a word across each page, such as "DRAFT".
 - **Chapter headings**: each Heading 1 starts a new page, under "Chapter 1".
 - **Separate title page**: puts the title alone on the first page, which has no number.
-- **Floating figures**: moves each figure and table with a caption to the top of its page or column, as most journals do. The
-  text fills the space it leaves. Unchecked, they stay where you put them. If your document has several columns and a figure or
-  a table spans them, only the ones that span the columns move.
+- **Figures at top**: moves each figure and table with a caption to the top of a page or column, as most journals do. The
+  text fills the space it leaves. **Figures at foot** sends them down instead. Check both, as in the Thesis template, and
+  each one goes to the nearest. Leave both unchecked and they stay where you put them, or
+  [choose for one figure](figures.md#where-a-figure-goes). If your document has several columns and a figure or a table
+  spans them, only the ones that span the columns move.
 - **Two-sided**: for pages you'll print on both sides and bind. The inside margin is on the binding side, and the headers and
   footers are mirrored, so a page number at the outer edge stays there. With **Chapter headings**, each chapter starts on a
   right-hand page, after a blank page if needed. A Word export does the same.

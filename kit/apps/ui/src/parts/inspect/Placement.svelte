@@ -1,10 +1,13 @@
 <!--
-  Where a figure or a table goes: on a page of its own turned sideways, or
+  Where a figure or a table goes: at the top or the foot of a page, on a page of its own turned sideways, or
   across the columns of a page in two columns.
 -->
 <script lang="ts">
   import type { BlockAttrs } from "../../wire/BlockAttrs";
   import { say } from "../../words/words";
+
+  /** Where it may stand, in the order of the menu. */
+  const PLACES = ["here", "top", "bottom", "nearest", "page"] as const;
 
   interface Props {
     attrs: BlockAttrs;
@@ -14,6 +17,21 @@
   let { attrs, onchange }: Props = $props();
 </script>
 
+<label>
+  <span>{say("block.place")}</span>
+  <select
+    value={attrs.place ?? ""}
+    onchange={(event) => {
+      const place = PLACES.find((one) => one === event.currentTarget.value) ?? null;
+      onchange((copy) => (copy.place = place));
+    }}
+  >
+    <option value="">{say("block.place.layout")}</option>
+    {#each PLACES as place}
+      <option value={place}>{say(`block.place.${place}`)}</option>
+    {/each}
+  </select>
+</label>
 <label class="check">
   <input
     type="checkbox"

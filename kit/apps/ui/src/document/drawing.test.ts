@@ -7,7 +7,7 @@ import { figureOf } from "./figures";
 /** A block of a kind, with usual attributes. */
 const block = (kind: Block["kind"]): Block => ({
   id: 4,
-  attrs: { label: null, continues: false, landscape: false, wide: false, revision: null, language: null },
+  attrs: { label: null, continues: false, landscape: false, wide: false, place: null, revision: null, language: null },
   kind,
 });
 

@@ -426,3 +426,16 @@ fn paragraphs_and_numbers_are_those_of_the_pages() {
     assert!(pushed.contains("\\setlength{\\parindent}{12bp}") && !pushed.contains("parskip"), "{pushed}");
     assert!(pushed.contains("\\counterwithin{equation}{section}"), "{pushed}");
 }
+
+#[test]
+fn panels_have_the_widths_they_ask_for() {
+    let panel = |width: &str| format!("![Tank.](a.png){{width=\"{width}\"}}\n");
+    let text =
+        format!("::: {{.subfigures place=\"page\"}}\n{}{}{}\nAll.\n:::\n", panel("30%"), panel("70%"), panel("50%"));
+    let tex = written(&text).tex;
+    assert!(tex.contains("\\begin{figure}[p]"), "{tex}");
+    assert!(tex.contains("\\begin{subfigure}{0.285\\linewidth}"), "{tex}");
+    // The third starts a line, which ends the paragraph of the two others.
+    assert_eq!(tex.matches("\\end{subfigure}\\par\\medskip").count(), 1, "{tex}");
+    assert_eq!(tex.matches("\\end{subfigure}\\hspace{0.02\\linewidth}").count(), 1, "{tex}");
+}

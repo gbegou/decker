@@ -38,6 +38,10 @@ pub struct Picture {
     /// What the picture shows, for those who cannot see it: read out by screen readers,
     /// kept in tagged PDF, Word and HTML.
     pub alt: String,
+    /// The width of a panel as a share of the figure's, from 0 to 1; `None` shares what the others leave.
+    /// A picture alone has none: its width is the figure's.
+    #[serde(default)]
+    pub width: Option<f64>,
     /// What is cut off the picture; `None` shows all of it.
     pub crop: Option<Crop>,
     /// Where its credit is printed here. The credit itself is the picture's, wherever it is used:
@@ -50,6 +54,44 @@ pub struct Picture {
     #[ts(optional)]
     pub unread: Option<String>,
 }
+
+impl Figure {
+    /// The panels row by row, each by its width as a share of the figure's, when one of them says its width; `None`
+    /// when none does: they are then all alike, in one row where the page has the room.
+    ///
+    /// The panels are put side by side until the next one no longer fits, which starts a row. Those without a width
+    /// share what the others leave of one row, or are as wide as the others on average when they leave nothing.
+    ///
+    /// ```
+    /// use decker_doc::{Figure, Picture};
+    ///
+    /// let panel = |width| Picture { width, ..Picture::default() };
+    /// let figure = Figure { pictures: vec![panel(Some(0.7)), panel(None), panel(Some(0.5))], ..Figure::default() };
+    /// assert_eq!(figure.panel_rows(), Some(vec![vec![0.7], vec![0.6], vec![0.5]]));
+    /// ```
+    pub fn panel_rows(&self) -> Option<Vec<Vec<f64>>> {
+        let given: Vec<f64> = self.pictures.iter().filter_map(|picture| picture.width).collect();
+        if self.pictures.len() < 2 || given.is_empty() {
+            return None;
+        }
+        let (total, others) = (given.iter().sum::<f64>(), self.pictures.len() - given.len());
+        // A panel of a hundredth of the width would not be seen: what is left must be worth a panel.
+        let left = (1.0 - total) / others.max(1) as f64;
+        let shared = if left >= LEAST_PANEL { left } else { total / given.len() as f64 };
+        let mut rows: Vec<Vec<f64>> = Vec::new();
+        for width in self.pictures.iter().map(|picture| picture.width.unwrap_or(shared).clamp(LEAST_PANEL, 1.0)) {
+            match rows.last_mut() {
+                // 33.33% three times, or 0.1 + 0.2 as a computer adds them, are a full row and no more.
+                Some(row) if row.iter().sum::<f64>() + width <= 1.001 => row.push(width),
+                _ => rows.push(vec![width]),
+            }
+        }
+        Some(rows)
+    }
+}
+
+/// The least width of a panel, as a share of the figure's.
+const LEAST_PANEL: f64 = 0.05;
 
 /// The ending of the name of a drawing's folder.
 pub const DRAWING_ENDING: &str = ".drawing";

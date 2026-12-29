@@ -9,4 +9,8 @@ export type Figures = {
  * print them, and the text fills the place they left. Otherwise they stand where they are
  * written.
  */
-top: boolean, };
+top: boolean, 
+/**
+ * They move to the foot of a page or of a column. With `top` too, to the nearest of the two.
+ */
+bottom: boolean, };

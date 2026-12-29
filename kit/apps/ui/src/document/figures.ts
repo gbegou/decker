@@ -28,9 +28,20 @@ export function cropField(crop: Crop | null, side: Side): string {
   return value === 0 ? "" : String(value);
 }
 
+/** What the field of a width shows: a percentage, nothing for a width decker chooses. */
+export function percentOf(share: number | null): string {
+  return share === null ? "" : String(Math.round(share * 100));
+}
+
+/** The width a field gives, from 5 to 100 %; `null`, left to decker, when it is empty. */
+export function shareOf(typed: string): number | null {
+  const percent = Number.parseFloat(typed);
+  return Number.isFinite(percent) ? Math.min(Math.max(percent, 5), 100) / 100 : null;
+}
+
 /** A picture of a figure or a panel of one, with nothing said of it yet: a file of the document's folder. */
 export function pictureOf(source: string): Picture {
-  return { source, caption: [], label: null, alt: "", crop: null, credit: "Hidden" };
+  return { source, caption: [], label: null, alt: "", width: null, crop: null, credit: "Hidden" };
 }
 
 /** A new figure of one picture of the document's folder, with no caption yet. */

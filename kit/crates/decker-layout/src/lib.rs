@@ -57,8 +57,8 @@ pub use limits::Refused;
 pub use locale::{starting_for, Starting};
 pub use math_fonts::math_fonts_beside;
 pub use model::{
-    Captions, Citations, Headings, Heads, IndentFirst, LatexClass, Layout, ListOrder, Lists, Margins, NameStyle, Notes,
-    Numbering, Output, Page, Running, Tables, TextOptions, DEFAULT_BASE,
+    Captions, Citations, FloatPlace, Headings, Heads, IndentFirst, LatexClass, Layout, ListOrder, Lists, Margins,
+    NameStyle, Notes, Numbering, Output, Page, Running, Tables, TextOptions, DEFAULT_BASE,
 };
 pub use numbering::{roman, Numeral, Pattern};
 pub use resolve::{
