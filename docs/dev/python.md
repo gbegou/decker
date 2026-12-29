@@ -279,9 +279,11 @@ What the scripts imply:
   types (drift goes unseen until a user hits it).
 - **Versions.** The package version is the app version. `types.py` carries the hash of
   `schema.json`; the host knows the same hash (`include_str!` of the committed file).
-  `Hello` is the first call. If the hashes differ, the client raises `VersionMismatch`:
-  "this decker package (1.2.0) does not match the decker program (1.3.0): run
-  `pip install decker-kit==1.3.0`". No attempt to talk across versions. In a macro the
+  `Hello` is the first call. If the hashes differ, the client asks for the program's schema (`Schema`) and compares
+  the two, type by type (`_match.py`): a program that only knows more is used. When something the package sends or reads
+  is gone, or a call wants more than it says, `VersionMismatch` names those types, both paths and how to install the two
+  from one place, before anything is written. The version number alone tells nothing: two builds of `0.1.0` differ.
+  In a macro the
   app puts its own copy of the package first on the path, so they always match.
 
 ## 6. Finding Python and installing the package

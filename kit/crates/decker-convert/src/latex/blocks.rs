@@ -163,6 +163,11 @@ impl Writer<'_> {
             title = format!("\\texorpdfstring{{{title}}}{{{}}}", escape(&bookmark(&heading.text)));
         }
         out.push_str(&format!("\\{command}{star}{{{title}}}{}", label(&block.attrs)));
+        if !star.is_empty() && heading.level <= 3 && self.heads_say_headings() {
+            // LaTeX tells the running heads of numbered sections only.
+            let words = escape(&bookmark(&heading.text));
+            out.push_str(&format!("\n\\headingmark{{{}}}{{}}{{{words}}}", heading.level.max(1)));
+        }
         out
     }
 

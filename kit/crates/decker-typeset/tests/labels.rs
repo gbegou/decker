@@ -53,7 +53,7 @@ fn what_a_tracked_change_removes_takes_no_number_on_the_pages() {
     let page = done.compiled.page_text(0).unwrap_or_default().replace('\u{a0}', " ");
     let page = page.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(page.contains("Kept: Section 2, Table 1, Equation (1), Lemma 1."), "{page}");
-    assert!(page.contains("Gone: Section –, Table –, Equation (–), Lemma –."), "{page}");
+    assert!(page.contains("Gone: Section 2, Table 1, Equation (1), Lemma 1."), "{page}");
     assert!(page.contains("Table 1: new table."), "{page}");
 }
 

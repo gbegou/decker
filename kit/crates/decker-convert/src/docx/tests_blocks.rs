@@ -463,3 +463,12 @@ fn the_first_chapter_after_the_roman_pages_has_no_running_head_and_starts_at_one
     }
     assert!(!sections[2].contains("pgNumType"), "{document}");
 }
+
+#[test]
+fn the_first_page_has_the_running_head_when_asked() {
+    let opens = |asked: &str| {
+        let text = format!("+++\ntitle = \"T\"\n[layout.running]\nheader.left = \"Midterm\"\n{asked}+++\n\nA.\n");
+        part(&exported(&text).1, "word/document.xml").contains("<w:titlePg/>")
+    };
+    assert_eq!((opens(""), opens("first_page_header = true\n")), (true, false));
+}

@@ -81,7 +81,7 @@ print what they name:
 |---|---|
 | `{page}`, `{pages}` | the page number, and how many pages there are |
 | `{title}`, `{authors}`, `{date}` | what you entered for the document |
-| `{chapter}`, `{section}`, `{subsection}` | the title of the chapter or section the page is in |
+| `{chapter}`, `{section}`, `{subsection}` | the current chapter or section title |
 | `{numbered chapter}`, `{numbered section}`, `{numbered subsection}` | the same with its number: "Chapter 2. The tides" |
 
 So `{page} / {pages}` prints "12 / 80". If you misspell a field, it's printed as you typed it and **View, Problems**
@@ -96,7 +96,13 @@ these fields empty to mirror the other header.
 
 **Header in italics** changes the text, and **Header line** draws a line under it.
 
-The first page of the document has no header, and neither does the first page of a chapter.
+The first page of the document has no header, because the title is there; check **First-page header** if you want one. The
+first page of a chapter never has a header.
+
+The page number stays in the footer's center if you only write at its left or right. If you put `{page}` somewhere else, the
+number moves there.
+
+To set all this by hand, see [the layout in the source](../layout-options.md).
 
 ## Authors and institutions
 

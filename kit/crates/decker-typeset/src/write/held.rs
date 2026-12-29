@@ -136,8 +136,8 @@ impl Writer<'_> {
     }
 }
 
-/// The words of the references to what a tracked change removes: Typst counts none of it, and refuses a
-/// reference to what has no number.
+/// The words of the references to what a tracked change removes, with the numbers it had before:
+/// Typst counts none of it, and refuses a reference to what has no number.
 pub(super) fn uncounted_references(document: &Document, changes: Changes) -> BTreeMap<String, Target> {
     if changes != Changes::Marked || !document.blocks().iter().any(Block::is_struck) {
         return BTreeMap::new();

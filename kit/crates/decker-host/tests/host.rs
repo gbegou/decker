@@ -378,3 +378,25 @@ fn drawings_in_latex_code_wait_for_the_person_and_are_left_for_a_program() {
     std::fs::remove_file(place.path().join("drawings/a.pdf")).expect("removed");
     assert_eq!(export(json!("Ask")), json!({"type": "Exported", "value": []}));
 }
+
+#[test]
+fn nothing_is_sent_when_a_choice_waits_or_when_what_waits_cannot_be_known() {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let send = |name: &str, text: &str| {
+        let folder = place.path().join(name);
+        // A history that git cannot read.
+        std::fs::create_dir_all(folder.join(".git")).expect("made");
+        std::fs::write(folder.join("document.md"), text).expect("written");
+        let (host, _received) = host();
+        call(&host, json!({"type": "Open", "value": {"path": folder, "author": "Ana"}}));
+        let who = json!({"name": "Ana", "email": ""});
+        let sent = json!({"session": 1, "key": {"name": "", "secret": ""}, "signer": who});
+        call(&host, json!({"type": "Send", "value": sent}))
+    };
+    let choice =
+        "+++\ntitle = \"Mine\"\n\n[[differences]]\nid = 2\nof = \"title\"\nname = \"title\"\nauthor = \"Ben\"\n\
+                  theirs = \"title = \\\"His\\\"\"\n+++\n\nText.\n";
+    let told = send("choice", choice);
+    assert!(told["value"].as_str().is_some_and(|why| why.contains("1 received change waits")), "{told}");
+    assert_eq!(send("none", "Text.\n")["type"], "Failed");
+}

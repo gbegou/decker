@@ -20,6 +20,7 @@ import threading
 from pathlib import Path
 from typing import IO, Any, Callable
 
+from . import _match
 from ._version import __version__
 from ._wire.types import SCHEMA_FINGERPRINT
 from .errors import ConnectionLost, ProgramNotFound, Refused, VersionMismatch
@@ -219,9 +220,9 @@ class MacroLink(Link):
 
 
 def greet(host: Link) -> dict[str, Any]:
-    """Says hello to a program and checks that it speaks the same messages as the package.
+    """Says hello to a program and checks that it understands the messages of the package.
 
-    Raises :class:`~decker.errors.VersionMismatch` when it does not.
+    Raises :class:`~decker.errors.VersionMismatch` when it does not (see ``_match``).
     """
     mine = f"decker-kit {__version__}"
     reply = host.call_unchecked({"type": "Hello", "value": {"protocol": PROTOCOL, "client": mine}})
@@ -229,11 +230,16 @@ def greet(host: Link) -> dict[str, Any]:
         raise VersionMismatch(reply["value"])
     theirs = reply["value"]
     if theirs["schema"] != SCHEMA_FINGERPRINT:
-        raise VersionMismatch(
-            f"This decker package ({__version__}) does not match the decker program ({theirs['decker']}): "
-            f"the versions differ. Install the same version of both "
-            f"(`pip install decker-kit=={theirs['decker']}`)."
+        asked = host.call_unchecked({"type": "Schema"})
+        # A program from before that call has a schema nobody can compare.
+        names = (
+            ["the messages themselves"]
+            if asked["type"] == "Failed"
+            else _match.differences(_match.own_schema(), json.loads(asked["value"]))
         )
+        if names:
+            program = host.program if isinstance(host, Host) else host._other_end
+            raise VersionMismatch(_match.sentence(names, program, theirs["decker"], __version__))
     return dict(theirs)
 
 

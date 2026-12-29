@@ -34,8 +34,9 @@ The package looks for the `decker` program in this order: the `DECKER_BIN` envir
 `cargo build -p decker` to build it there). If it can't find it, you get `decker.ProgramNotFound`,
 with these instructions.
 
-The package and the program must have the same version. They check when you open your first
-document, and `decker.VersionMismatch` tells you which version you need.
+The package and the program should come from the same version. They compare what they know when you open your first
+document. A newer program is fine; if it no longer understands the package, you get `decker.VersionMismatch`, which says
+what differs, where each one is and how to update them.
 
 ## Open, read
 
@@ -123,6 +124,8 @@ doc.export_pdf("tank.pdf", chapter="tank")
 doc.export_pdf("part.pdf", pages="1-3, 7", metadata={"title": "Part one", "date": "none"})
 doc.check_pdf(standard="ua-1")        # what to fix for an accessible PDF
 doc.set_metadata(file={"subject": "Tides"})   # kept in the document, for every export
+doc.set_layout("Technical report", headings={"numbering": "Problem 1"})   # the names in the manual, layout-options.md
+doc.set_metadata(authors=["Jonas Weber", {"name": "Ana Lopes", "institutions": ["University of Brest"]}])
 doc.export("report-latex", "latex")   # "latex", "word", "pandoc", "typst"
 doc.page_png(0, dpi=144, path="p1.png")
 doc.page_count

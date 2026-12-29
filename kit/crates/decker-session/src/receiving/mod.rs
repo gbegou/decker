@@ -60,8 +60,8 @@ pub struct TheirCopy {
 /// What receiving a copy did, for the person who received it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Told {
-    /// How many tracked changes and proposals for the layout the document has now, ours among them. None when all
-    /// that came is in the text already: they had been accepted before.
+    /// How many tracked changes and proposals for the layout the document has now from others. None when
+    /// all that came is in the text already: they had been accepted before.
     pub to_review: usize,
     /// How many places of the text both changed in ways that cannot be joined.
     pub conflicts: usize,

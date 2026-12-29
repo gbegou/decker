@@ -80,7 +80,7 @@ impl Writer<'_> {
             counts: [0; LEVELS],
             shape: normal,
             start: Start::Page,
-            opens: true,
+            opens: !self.layout.header_on_first,
             pages: if main_matter.is_some() { PageNumbers::Front } else { PageNumbers::GoOn },
             after_table: false,
             indented: false,

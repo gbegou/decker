@@ -92,6 +92,36 @@ with decker.open("pendulum") as doc:
     doc.save()
 ```
 
+## Layout and authors
+
+`set_layout` takes the names from [the layout in the source](layout-options.md). Give a template's name first if you want to
+start from one:
+
+```python
+import decker
+
+with decker.open("pendulum") as doc:
+    doc.set_layout(
+        "Technical report",
+        headings={"numbering": "Problem 1"},
+        running={"footer": {"left": "Midterm", "center": "{page} / {pages}"}},
+    )
+    doc.set_metadata(
+        date="May 2027",
+        authors=[
+            {"name": "Ana Lopes", "institutions": ["University of Brest"], "email": "ana@example.org"},
+            "Jonas Weber",
+        ],
+    )
+    doc.save()
+```
+
+`doc.layout` gives you all the options as they are now. If you misspell one, you get an error that lists the right names.
+
+Python can't edit the bibliography, the notations or your Typst definitions through `doc`. In a document
+[folder](files.md#a-folder-instead-of-a-file), your script can write `references.bib`, `notations.toml` and `definitions.typ` itself;
+call `doc.reload()` afterwards.
+
 ## Numbering on demand
 
 If you've turned on [Number on demand](write/references.md#if-numbering-slows-you-down) for a document, `doc.update_numbers()`

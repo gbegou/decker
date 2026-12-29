@@ -27,6 +27,9 @@ decker typeset talk.dks --of notes            each slide with your notes
 decker typeset talk.dks --per-page 4 --lines  4 slides on each A4 page, with lines for notes
 ```
 
+If something in the document is wrong, such as a formula decker can't read, you still get the PDF, with the message in
+the terminal. The command then ends with exit code 1, so your script can stop there.
+
 decker uses the PDF options saved in the document. To change some for this file only, add:
 
 ```text

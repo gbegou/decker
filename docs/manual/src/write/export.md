@@ -95,6 +95,8 @@ If your document needs more than pdfLaTeX and BibTeX, for example because it has
 folder also contains a `README.txt` that explains how to make the PDF. A `latexmkrc` file gives `latexmk` and Overleaf
 the same instructions.
 
+- **The layout.** A journal's class sets the page itself. For any other layout, decker writes the paper size, margins,
+  numbering, headers and footers, but not the fonts. If you use a watermark or endnotes, it tells you they're left out.
 - **Other scripts.** pdfLaTeX stops at Japanese, Chinese, Arabic, Cyrillic or emoji. If you have any, decker writes the
   folder for LuaLaTeX instead and tells you which characters are the reason. Many journals only accept pdfLaTeX, so take
   those characters out if you can.

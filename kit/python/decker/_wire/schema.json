@@ -4586,6 +4586,18 @@
         {
           "properties": {
             "type": {
+              "const": "Schema",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Batch",
               "type": "string"
             },
@@ -11172,6 +11184,7 @@
         "running": {
           "$ref": "#/$defs/Running",
           "default": {
+            "first_page_header": false,
             "footer": {
               "center": "",
               "left": "",
@@ -18978,6 +18991,22 @@
         {
           "properties": {
             "type": {
+              "const": "Schema",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Batch",
               "type": "string"
             },
@@ -19643,6 +19672,10 @@
     "Running": {
       "additionalProperties": false,
       "properties": {
+        "first_page_header": {
+          "default": false,
+          "type": "boolean"
+        },
         "footer": {
           "$ref": "#/$defs/Heads",
           "default": {

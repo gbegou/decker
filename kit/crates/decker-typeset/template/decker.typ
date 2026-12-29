@@ -839,10 +839,10 @@
     ),
     columns: sheet.columns,
     numbering: if layout.numbering.roman-front-matter { "i" } else { "1" },
-    // The first page has no running head, nor has the one a chapter starts on: the title is there.
+    // The first page has no running head unless it is asked for, nor has the one a chapter starts on: the title is there.
     header: context {
       let opens(title) = title.location().page() == here().page()
-      if counter(page).get().first() > 1 and not (headings.chapters and query(heading.where(level: 1)).any(opens)) {
+      if (layout.header-on-first or counter(page).get().first() > 1) and not (headings.chapters and query(heading.where(level: 1)).any(opens)) {
         running-head(layout, meta, words)
       }
     },

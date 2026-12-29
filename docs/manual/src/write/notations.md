@@ -14,8 +14,9 @@ You'll find both in the manager, under **View, Notations**.
 Click **New notation** and fill in:
 
 - **Type**: notation, acronym or abbreviation.
-- **Name**: what you'll type in your formulas. Use at least two letters, with no digits or spaces. You can
-  put one prefix before a dot, as in `flow.speed`.
+- **Name**: what you'll type in your formulas. Use at least two letters from a to z, capitals or not, with no accents, digits or
+  spaces: the name also becomes a LaTeX command, which can't have any. You can put one prefix before a dot, as in
+  `flow.speed`; it follows the same rule.
 - **Typst symbol**: what prints, written like [a formula](formulas.md). decker uses the **LaTeX symbol** when you
   export to LaTeX.
 - **Arguments**: how many things the notation takes in parentheses. In the symbol, `#1` stands for the first one. For

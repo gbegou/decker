@@ -48,6 +48,8 @@ impl Writer<'_> {
         let journal = class.journal();
         // What the class loads itself, or clashes with, is not loaded again.
         let wanted = |package: &str| !journal.latex.not_loaded.iter().any(|name| name == package);
+        self.listings = self.packages.contains("listings");
+        let styles = if own { self.styles() } else { String::new() };
         self.indexed = self.packages.contains("makeidx");
         // Editors read this line, and run the program it names.
         let mut out = String::from(if self.engine == Engine::Lua { "% !TEX program = lualatex\n" } else { "" });
@@ -98,6 +100,7 @@ impl Writer<'_> {
         if !journal.latex.preamble.is_empty() {
             let _ = writeln!(out, "{}", journal.latex.preamble);
         }
+        out.push_str(&styles);
         out.push_str(&self.declarations());
         out.push_str(&self.properties());
         if !class.preamble.is_empty() {
@@ -124,6 +127,15 @@ impl Writer<'_> {
                 options.push(String::from("openright"));
             }
         }
+        // `report` puts the title on a page of its own unless it is told, `article` only when it is.
+        match (page.title_page, self.layout.headings.chapters) {
+            (true, false) => options.push(String::from("titlepage")),
+            (false, true) => options.push(String::from("notitlepage")),
+            _ => {}
+        }
+        if self.layout.numbering.equations_left {
+            options.push(String::from("leqno"));
+        }
         let class = if self.layout.headings.chapters { "report" } else { "article" };
         let mut out = class_line(class, &options);
         // `bp` is the point of PDF, which is the point the layout counts in.
@@ -135,7 +147,11 @@ impl Writer<'_> {
             ("left", page.left),
             ("right", page.right),
         ];
-        let sides: Vec<String> = sides.iter().map(|(name, value)| format!("{name}={}bp", number(*value))).collect();
+        let mut sides: Vec<String> = sides.iter().map(|(name, value)| format!("{name}={}bp", number(*value))).collect();
+        if !self.layout.header.is_empty() {
+            // The line of the running head is higher than what LaTeX leaves for it.
+            sides.push(String::from("headheight=15bp, headsep=12bp"));
+        }
         let _ = writeln!(out, "\\usepackage[{}]{{geometry}}", sides.join(", "));
         out
     }

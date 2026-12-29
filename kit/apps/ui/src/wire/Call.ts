@@ -919,7 +919,7 @@ protocol: number,
 /**
  * The name and version of the client, for the sentence of a refusal.
  */
-client: string, } } | { "type": "Batch", "value": { 
+client: string, } } | { "type": "Schema" } | { "type": "Batch", "value": { 
 /**
  * What to do, the first to be done first.
  */

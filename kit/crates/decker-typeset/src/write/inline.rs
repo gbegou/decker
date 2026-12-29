@@ -259,12 +259,12 @@ impl Writer<'_> {
             return;
         }
         if let Some(target) = self.uncounted.get(&reference.label) {
-            let number = target.number.text.as_str();
-            out.text(&if reference.form == ReferenceForm::Page {
-                number.to_string()
-            } else {
-                reference_words(target, number, reference.form, &self.layout.in_language(&self.language))
-            });
+            // Struck, as the thing is. Its page is not known once Typst counts without it.
+            let words = match reference.form {
+                ReferenceForm::Page => "–".to_string(),
+                form => reference_words(target, &target.number.text, form, &self.layout.in_language(&self.language)),
+            };
+            out.value(Call::new("decker.deleted").arg(words));
             return;
         }
         if let Some(words) = self.held_reference(&reference.label, reference.form) {

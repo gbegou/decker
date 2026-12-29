@@ -6,11 +6,12 @@ import os
 import stat
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 import decker
-from decker import _transport
+from decker import _match, _transport
 
 
 def test_a_missing_program_is_explained(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
@@ -35,12 +36,48 @@ def test_a_program_that_is_not_decker_is_refused(monkeypatch: pytest.MonkeyPatch
     assert str(fake) in str(lost.value), "it does not say which program was started"
 
 
-def test_a_program_of_another_version_is_a_version_mismatch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, program: str):
+def _with_schema(monkeypatch: pytest.MonkeyPatch, schema: dict[str, Any]) -> None:
+    """Makes this package one that was built with other messages."""
     monkeypatch.setattr(_transport, "SCHEMA_FINGERPRINT", "0000000000000000")
-    with pytest.raises(decker.VersionMismatch, match="does not match"):
+    monkeypatch.setattr(_match, "own_schema", lambda: schema)
+
+
+def test_a_program_of_another_build_is_refused_with_what_differs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, program: str
+):
+    schema = _match.own_schema()
+    schema["$defs"]["Measures"]["properties"]["ink"] = {"type": "string"}
+    _with_schema(monkeypatch, schema)
+    with pytest.raises(decker.VersionMismatch) as mismatch:
         decker.open(tmp_path)
+    said = str(mismatch.value)
+    assert "Measures" in said and "two different builds" in said and program in said
     # The host that was started for the check has been ended.
     assert _transport.shared._host is None
+
+
+def test_a_program_that_only_knows_more_than_the_package_is_used(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, program: str
+):
+    schema = _match.own_schema()
+    calls = schema["$defs"]["Call"]["oneOf"]
+    calls[:] = [call for call in calls if call["properties"]["type"]["const"] != "Fonts"]
+    del schema["$defs"]["Measures"]["properties"]["fonts"]
+    schema["$defs"]["Measures"]["required"].remove("fonts")
+    _with_schema(monkeypatch, schema)
+    with decker.create(tmp_path / "paper", title="T") as doc:
+        doc.append_paragraph("Text.")
+
+
+def test_a_call_that_is_gone_or_wants_more_is_a_difference():
+    older, newer = _match.own_schema(), _match.own_schema()
+    calls = newer["$defs"]["Call"]["oneOf"]
+    gone = next(call for call in calls if call["properties"]["type"]["const"] == "Fonts")
+    calls.remove(gone)
+    more = next(call for call in calls if call["properties"]["type"]["const"] == "Close")
+    more["properties"]["value"]["required"].append("why")
+    assert _match.differences(older, newer) == ["Call Fonts", "Call Close"]
+    assert _match.differences(older, older) == []
 
 
 def test_a_program_that_speaks_another_protocol_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, program: str):

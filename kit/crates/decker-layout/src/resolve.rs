@@ -48,6 +48,8 @@ pub struct ResolvedLayout {
     pub header_italic: bool,
     /// Whether a thin line is under them.
     pub header_rule: bool,
+    /// Whether the first page has the running head too.
+    pub header_on_first: bool,
     /// The foot of every page.
     pub footer: ResolvedHeads,
     /// Where notes are printed, and their numbers.
@@ -338,8 +340,10 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
     let running = &layout.running;
     let chapters = layout.headings.chapters;
     let mut footer = heads(&running.footer, chapters);
-    // The page number alone at the foot is a footer like another.
-    if footer.is_empty() && running.page_numbers {
+    // The page number is in the center of the foot, unless the footer says it itself or has other words there.
+    let says_page =
+        [&footer.left, &footer.center, &footer.right].into_iter().any(|text| text.contains(&HeadPiece::Page));
+    if running.page_numbers && !says_page && footer.center.is_empty() {
         footer.center = vec![HeadPiece::Page];
     }
     let header = heads(&running.header, chapters);
@@ -366,6 +370,7 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
         left_header,
         header_italic: running.header_italic,
         header_rule: running.header_rule,
+        header_on_first: running.first_page_header,
         footer,
         notes: ResolvedNotes {
             endnotes: layout.notes.endnotes,
@@ -518,6 +523,11 @@ mod tests {
     fn the_page_number_is_at_the_foot_unless_the_footer_says_otherwise() {
         let plain = resolve(&Layout::default(), "en");
         assert_eq!(plain.footer.center, [HeadPiece::Page]);
+        let mut layout = Layout::default();
+        layout.running.footer.left = "Midterm".into();
+        assert_eq!(resolve(&layout, "en").footer.center, [HeadPiece::Page], "words at the left leave it there");
+        layout.running.footer.right = "{page}".into();
+        assert!(resolve(&layout, "en").footer.center.is_empty(), "it is printed once");
         let jfm = resolve(newest_base("JFM").unwrap(), "en");
         assert!(jfm.footer.is_empty(), "JFM has its page number at the head");
         assert_eq!(jfm.header.right, [HeadPiece::Page]);

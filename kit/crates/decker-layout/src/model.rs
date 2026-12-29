@@ -429,7 +429,7 @@ impl Heads {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Running {
-    /// The head of every page but the first.
+    /// The head of every page but the first, and those where a chapter starts.
     pub header: Heads,
     /// The head of the pages on the left, printed on both sides of the sheet. Empty: the same as
     /// the others, left and right changed over.
@@ -438,10 +438,12 @@ pub struct Running {
     pub header_italic: bool,
     /// A thin line is printed under the head.
     pub header_rule: bool,
-    /// The foot of every page. When it is not empty it takes the place of the page
-    /// number of `page_numbers`: write `{page}` in it.
+    /// The header is printed on the first page too.
+    pub first_page_header: bool,
+    /// The foot of every page. A text in the center takes the place of the page number of `page_numbers`: write
+    /// `{page}` in it, or anywhere else in the footer to have the number there.
     pub footer: Heads,
-    /// Pages are numbered at the foot.
+    /// Pages are numbered, in the center of the foot unless the footer says otherwise.
     pub page_numbers: bool,
 }
 
@@ -453,6 +455,7 @@ impl Default for Running {
             left_header: Heads::default(),
             header_italic: false,
             header_rule: false,
+            first_page_header: false,
             footer: Heads::default(),
             page_numbers: true,
         }

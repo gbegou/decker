@@ -41,6 +41,11 @@ pub struct Block {
 }
 
 impl Block {
+    /// Whether a tracked change adds the whole block.
+    pub fn is_added(&self) -> bool {
+        self.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Inserted)
+    }
+
     /// Whether a tracked change removes the whole block: it is shown struck until somebody decides.
     pub fn is_struck(&self) -> bool {
         self.attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted)

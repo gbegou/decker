@@ -265,17 +265,20 @@ mod tests {
         super::super::all().into_iter().find(|tool| tool.name == name).expect("a tool").run(desk, caller, arguments)
     }
 
-    /// A document with a choice and a proposal that wait, and who works on it.
+    /// A document with a choice and a proposal that wait, and who works on it. It has a folder of its own: what the
+    /// program writes beside it (its settings, its open files) would otherwise go in its versions while it changes.
     fn waiting(folder: &std::path::Path) -> (Desk, Caller) {
         let text = "+++\ntitle = \"Mine\"\n\n[[differences]]\nid = 2\nof = \"title\"\nname = \"title\"\n\
                     author = \"Ben\"\ntheirs = \"title = \\\"His\\\"\"\n\n[[differences]]\nid = 3\nof = \"title\"\n\
                     name = \"date\"\nauthor = \"Helper\"\ntheirs = \"date = \\\"May\\\"\"\nproposed = true\n+++\n\n\
                     Text.\n";
-        std::fs::write(folder.join("document.md"), text).expect("written");
+        let paper = folder.join("paper");
+        std::fs::create_dir(&paper).expect("a folder");
+        std::fs::write(paper.join("document.md"), text).expect("written");
         let host = decker_host::Host::new(|_| {});
         host.set_macro_settings(decker_session::Settings::at(Some(folder.join("settings"))));
         let host = host.with_area(decker_host::Area::at(&folder.join("open")));
-        let root = decker_session::existing_path(folder).expect("a folder");
+        let root = decker_session::existing_path(&paper).expect("a folder");
         let caller = Caller { name: "Helper".into(), roots: vec![root], ..Caller::default() };
         (Desk::alone(host), caller)
     }
@@ -309,9 +312,8 @@ mod tests {
         let mut allowed = caller.clone();
         allowed.granted.insert(subject);
         // Ben's choice still waits: the program refuses as it does for the person.
-        assert!(
-            matches!(call(&desk, &allowed, "send_changes", send()), Err(Stop::Refused(why)) if why.contains("wait"))
-        );
+        let refused = call(&desk, &allowed, "send_changes", send());
+        assert!(matches!(&refused, Err(Stop::Refused(why)) if why.contains("wait")), "{refused:?}");
         let settle = json!({ "document": "document.md", "choice": 2, "keep": "mine" });
         call(&desk, &allowed, "settle_difference", settle).expect("settled");
         call(&desk, &allowed, "send_changes", send()).expect("sent");

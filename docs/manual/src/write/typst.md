@@ -40,6 +40,21 @@ If you use the same code often, put it in a file called `definitions.typ` in the
 definitions. You can then use them in formulas and in raw Typst. You can also apply your own functions to selected text
 with **Format, Character style…**.
 
+For example, this definition prints points in bold at the right margin:
+
+```typst
+#let pts(it) = h(1fr) + strong(it)
+```
+
+Select "6 points" in a heading, choose **Format, Character style…** and type `pts`. In the source, that's
+`# Gate [6 points]{style="pts"}`. For a whole paragraph, write the function's name in `custom-style`:
+
+```markdown
+::: {custom-style="key"}
+Boxed words.
+:::
+```
+
 If your document is a `.dkw` file, choose **File, Save as folder…** first.
 
 ## The source

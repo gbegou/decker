@@ -202,6 +202,7 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "running.left_header.right", words: "layout.leftHeaderRight", hint: "layout.runningHint", needs: "page.two_sided" },
       { kind: "check", path: "running.header_italic", words: "layout.headerItalic" },
       { kind: "check", path: "running.header_rule", words: "layout.headerRule" },
+      { kind: "check", path: "running.first_page_header", words: "layout.firstPageHeader" },
       { kind: "text", path: "running.footer.left", words: "layout.footerLeft", hint: "layout.runningHint" },
       { kind: "text", path: "running.footer.center", words: "layout.footerCenter", hint: "layout.runningHint" },
       { kind: "text", path: "running.footer.right", words: "layout.footerRight", hint: "layout.runningHint" },

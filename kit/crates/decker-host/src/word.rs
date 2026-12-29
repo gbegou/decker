@@ -34,7 +34,7 @@ struct Found {
 pub struct MergedWord {
     /// Who saved the file last: their name signs the changes.
     pub from: String,
-    /// How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+    /// How many tracked changes and proposals for the layout the document has now from others. None when all
     /// that came is in the text already: they had been accepted before.
     pub to_review: usize,
     /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a

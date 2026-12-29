@@ -24,6 +24,7 @@ You write formulas in Typst's math syntax, which is close to how you'd read them
 | `sum_(i=1)^n x_i`, `integral_0^1 f(x) dif x` | sums and integrals |
 | `vec(a, b)`, `mat(1, 2; 3, 4)` | a vector, a matrix |
 | `"if" x > 0` | ordinary words, in quotes |
+| `"Re" = 5000` | a name of several letters, upright; `Re` without quotes prints ℜ, the real part |
 | `arrow(u)`, `bold(u)`, `hat(u)` | an arrow, bold, a hat |
 
 Typst reads letters typed together as one name, so for a product write `a b`, not `ab`. The

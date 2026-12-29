@@ -30,7 +30,7 @@ pub struct Received {
     /// The name of who saved the latest version received; `None` when the others had
     /// nothing new.
     pub from: Option<String>,
-    /// How many tracked changes and proposals for the layout the document has now, ours among them. None when all
+    /// How many tracked changes and proposals for the layout the document has now from others. None when all
     /// that came is in the text already: they had been accepted before.
     pub to_review: usize,
     /// How many places both sides had changed in ways that cannot be joined: their wording shows there as a
@@ -76,13 +76,13 @@ impl Host {
     pub(crate) fn send_versions(&self, session: SessionId, key: Access, signer: Signer) -> Reply {
         self.recall_places(session);
         let Some(folder) = self.up_to_date(session, signer, "Before sending") else { return unknown(session) };
-        // A place that cannot be read is told by the sending.
-        match self.ask_for(session, waiting) {
-            Some(Ok(0) | Err(_)) => {}
+        let sent = match self.ask_for(session, waiting) {
+            Some(Ok(0)) => folder.and_then(|folder| Versions::start(&folder)?.send(&key)),
             Some(Ok(count)) => return Reply::Failed(still_waits(count)),
+            // Whether something waits is not known: nothing is sent. Why there is no version says more.
+            Some(Err(error)) => folder.and(Err(error)),
             None => return unknown(session),
-        }
-        let sent = folder.and_then(|folder| Versions::start(&folder)?.send(&key));
+        };
         match sent {
             Ok(()) => self.question(session, Box::new(|open| versions::listed(open.folder()))),
             Err(error) => refusal(&error),
@@ -272,6 +272,16 @@ fn signatures(document: &Document) -> BTreeSet<(String, String)> {
 /// a co-author would come back to them as a proposal. What somebody else proposed and sent as such may go on: it was
 /// not receiving that marked it.
 fn waiting(open: &OpenDocument) -> Result<usize, HistoryError> {
+    let differences = open.document().differences.iter().filter(|one| !one.proposed).count();
+    match waiting_words(open) {
+        // The choices are in the document itself: they wait even where its versions cannot be read.
+        Err(_) if differences > 0 => Ok(differences),
+        words => Ok(words? + differences),
+    }
+}
+
+/// The part of [`waiting`] that is in the text and the layout: what receiving marked, by the versions it made.
+fn waiting_words(open: &OpenDocument) -> Result<usize, HistoryError> {
     let document = open.document();
     let versions = Versions::start(open.folder().path())?;
     let file = versions::name_of(open.folder());
@@ -289,7 +299,7 @@ fn waiting(open: &OpenDocument) -> Result<usize, HistoryError> {
     let is_made = |author: &String, date: &String| made.contains(&(author.clone(), date.clone()));
     let words = review.changes.iter().filter(|one| is_made(&one.revision.author, &one.revision.date)).count();
     let layouts = review.layouts.iter().filter(|one| is_made(&one.proposal.author, &one.proposal.date)).count();
-    Ok(words + layouts + document.differences.iter().filter(|one| !one.proposed).count())
+    Ok(words + layouts)
 }
 
 /// Why something about sharing could not be done, as a reply: a place that asks for a

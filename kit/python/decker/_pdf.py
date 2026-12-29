@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ._text import runs
+from ._whole import with_authors
 
 #: The fields of the metadata of a file.
 _FIELDS = ("title", "authors", "subject", "keywords", "date")
@@ -40,7 +41,9 @@ def title_block(meta: dict[str, Any], fields: Mapping[str, Any]) -> dict[str, An
     for name, value in fields.items():
         if name not in meta:
             raise TypeError(f"The title block has no field {name!r}.")
-        if name == "file":
+        if name == "authors":
+            meta = with_authors(meta, value)
+        elif name == "file":
             meta[name] = file_metadata(meta[name], value)
         else:
             meta[name] = runs(value) if name in ("title", "summary") else value

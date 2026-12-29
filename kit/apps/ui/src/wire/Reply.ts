@@ -144,7 +144,7 @@ schema: string,
 /**
  * What the host can do, by name.
  */
-capabilities: Array<string>, } } | { "type": "Batch", "value": Array<Reply> } | { "type": "Blocks", "value": { 
+capabilities: Array<string>, } } | { "type": "Schema", "value": string } | { "type": "Batch", "value": Array<Reply> } | { "type": "Blocks", "value": { 
 /**
  * The revision of the document they are of.
  */

@@ -183,6 +183,38 @@ def test_the_title_and_the_metadata(doc: decker.Document):
         doc.set_metadata(nonsense=1)
 
 
+def test_the_layout_is_changed_by_the_names_of_its_options(doc: decker.Document):
+    doc.set_layout(headings={"numbering": "Problem 1"}, page={"margins": {"left": "30mm"}})
+    assert doc.layout["page"]["margins"]["left"] == "30mm" and 'numbering = "Problem 1"' in doc.source
+    assert doc.measures().text_width < 459
+    with pytest.raises(TypeError, match="has no option 'margin'.*margins"):
+        doc.set_layout(page={"margin": "30mm"})
+    with pytest.raises(TypeError, match="group of options"):
+        doc.set_layout(headings="Problem 1")
+    doc.set_layout("JFM")
+    assert doc.layout["base"] == "JFM" and doc.layout["headings"]["numbering"] != "Problem 1"
+    with pytest.raises(ValueError, match="There are: A4 article"):
+        doc.set_layout("Nature of things")
+    with pytest.raises(decker.Refused, match="30 parrots"):
+        doc.set_layout(page={"width": "30 parrots"})
+        doc.flush()
+
+
+def test_authors_are_given_by_name_with_the_names_of_their_institutions(doc: decker.Document):
+    doc.set_metadata(authors=[
+        {"name": "Ana Lopes", "institutions": ["Brest", "Ifremer"], "email": "ana@example.org"},
+        {"name": "Ben Ode", "institutions": "Ifremer"},
+        "Cy",
+    ])
+    assert doc.metadata["affiliations"] == ["Brest", "Ifremer"]
+    assert [author["affiliations"] for author in doc.metadata["authors"]] == [[0, 1], [1], []]
+    # Who stays keeps the rest, and an institution nobody has goes.
+    doc.set_metadata(authors=["Ben Ode"])
+    assert doc.metadata["affiliations"] == ["Ifremer"] and doc.metadata["authors"][0]["affiliations"] == [0]
+    with pytest.raises(TypeError, match="no field 'mail'"):
+        doc.set_metadata(authors=[{"name": "Ana", "mail": "a@b.c"}])
+
+
 def test_numbers_that_wait_are_updated_when_asked(doc: decker.Document):
     doc.set_metadata(numbers_on_demand=True)
     assert not doc.settle()["old_numbers"]

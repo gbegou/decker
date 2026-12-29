@@ -14,8 +14,8 @@
 //! - a table or a listing of code only when it has a caption or a label;
 //! - each kind of theorem apart (Theorem 1, Lemma 1), and proofs, remarks and examples
 //!   not at all;
-//! - what a tracked change removes has [`NO_NUMBER`] and is not counted: the others have the numbers
-//!   they will have once it is accepted.
+//! - what a tracked change removes is not counted: the others have the numbers they will have once it is
+//!   accepted. It has the number it had before the changes, for the references to it, which are shown struck.
 //!
 //! A cross-reference is a lookup in [`Numbers::labels`].
 
@@ -52,9 +52,6 @@ pub enum Counted {
     Theorem,
 }
 
-/// What stands for the number of a block that a tracked change removes, in a reference to it.
-pub const NO_NUMBER: &str = "–";
-
 /// The number of a block, or of a panel of a figure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Number {
@@ -79,11 +76,6 @@ impl Number {
     /// A number printed in the same way everywhere.
     fn new(kind: Counted, text: String, count: usize, word: String) -> Number {
         Number { kind, over: text.clone(), listed: text.clone(), text, count, word }
-    }
-
-    /// The same for something that is removed, which is not counted.
-    fn uncounted(self) -> Number {
-        Number::new(self.kind, NO_NUMBER.to_string(), self.count, self.word)
     }
 }
 
@@ -112,7 +104,7 @@ pub struct Numbers {
 }
 
 /// The counters while the document is walked.
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct Counters {
     /// The numbers of the headings of each level, the current section.
     sections: [usize; 6],
@@ -149,7 +141,8 @@ pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
 /// As [`numbers`], for blocks that are not in one document: a chapter open alone and the others.
 pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &ResolvedLayout) -> Numbers {
     let mut numbers = Numbers::default();
-    let mut counters = Counters::default();
+    // What a tracked change removes is counted apart, among the blocks there were before the changes.
+    let (mut now, mut before) = (Counters::default(), Counters::default());
     // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
     let mut struck: HashSet<String> = HashSet::new();
     // The words of the block: those of its language, "Table" in an English chapter of a French thesis.
@@ -163,38 +156,11 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
             }
             _ => whole,
         };
-        // Put back once a removed block has its word: it counts for nothing.
-        let earlier = block.is_struck().then(|| counters.clone());
-        let found = match &block.kind {
-            BlockKind::Heading(heading) => {
-                Some(heading_number(&mut counters, layout, heading.level, heading.numbered, heading.appendix))
-            }
-            BlockKind::Equation(equation) if equation.numbered => Some(counters.equation(layout)),
-            BlockKind::Figure(figure) => {
-                let mut number = counters.figure(layout);
-                if block.is_struck() {
-                    number = number.uncounted();
-                }
-                panels(block, &figure.pictures, &number, &mut numbers, &mut struck);
-                Some(number)
-            }
-            BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => {
-                Some(counters.table(layout))
-            }
-            // A listing is numbered when it has a caption or a label, as a figure of code.
-            BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => {
-                Some(counters.code(layout))
-            }
-            BlockKind::Theorem(theorem) if theorem.is_numbered() => Some(counters.theorem(&theorem.kind, layout)),
-            _ => None,
-        };
-        let found = match earlier {
-            Some(earlier) => {
-                counters = earlier;
-                found.map(Number::uncounted)
-            }
-            None => found,
-        };
+        let was = if block.is_added() { None } else { before.number(block, layout) };
+        let found = if block.is_struck() { was } else { now.number(block, layout) };
+        if let (BlockKind::Figure(figure), Some(number)) = (&block.kind, &found) {
+            panels(block, &figure.pictures, number, &mut numbers, &mut struck);
+        }
         if let Some(number) = found {
             if let Some(label) = &block.attrs.label {
                 let target = Target { block: block.id, panel: None, number: number.clone() };
@@ -215,9 +181,7 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
 fn panels(block: &Block, pictures: &[Picture], figure: &Number, numbers: &mut Numbers, struck: &mut HashSet<String>) {
     for (rank, picture) in pictures.iter().enumerate().filter(|_| pictures.len() > 1) {
         let Some(label) = &picture.label else { continue };
-        // One that is removed has no letter either.
-        let letter = if block.is_struck() { String::new() } else { panel_letter(rank) };
-        let text = format!("{}{letter}", figure.text);
+        let text = format!("{}{}", figure.text, panel_letter(rank));
         let number = Number::new(Counted::Panel, text, figure.count, figure.word.clone());
         stands_for(numbers, struck, label, Target { block: block.id, panel: Some(rank), number }, block.is_struck());
     }
@@ -318,6 +282,24 @@ impl Counters {
         Number::new(Counted::Theorem, count.to_string(), *count, layout.words.theorem(kind))
     }
 
+    /// The number of the next block; `None` for one that has none.
+    fn number(&mut self, block: &Block, layout: &ResolvedLayout) -> Option<Number> {
+        match &block.kind {
+            BlockKind::Heading(heading) => {
+                Some(heading_number(self, layout, heading.level, heading.numbered, heading.appendix))
+            }
+            BlockKind::Equation(equation) if equation.numbered => Some(self.equation(layout)),
+            BlockKind::Figure(_) => Some(self.figure(layout)),
+            BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => {
+                Some(self.table(layout))
+            }
+            // A listing is numbered when it has a caption or a label, as a figure of code.
+            BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => Some(self.code(layout)),
+            BlockKind::Theorem(theorem) if theorem.is_numbered() => Some(self.theorem(&theorem.kind, layout)),
+            _ => None,
+        }
+    }
+
     /// The number of the current section of level 1 as it is printed in a number within
     /// sections: `2`, or `B` in the appendices.
     fn section(&self) -> String {
@@ -405,7 +387,7 @@ mod tests {
         let removed = "::: {.deletion author=\"Ben\" date=\"2026-12-01T10:00:00Z\"}\n![Old.](a.png){#fig:a}\n:::\n";
         let numbers = numbered(&format!("{removed}\n![New.](b.png){{#fig:a}}\n"));
         assert_eq!(text(&numbers, "fig:a"), "1");
-        assert_eq!(text(&numbered(removed), "fig:a"), NO_NUMBER, "alone, it still has it");
+        assert_eq!(text(&numbered(removed), "fig:a"), "1", "alone, it still has it");
     }
 
     #[test]
@@ -414,13 +396,17 @@ mod tests {
         let source = "# One\n\n## Two\n\n".to_string()
             + &struck("# Gone {#sec:gone}")
             + &struck("$$ x $$ {#eq:gone}")
+            + "::: {.insertion author=\"Ben\"}\n$$ z $$\n:::\n\n"
+            + &struck("$$ x $$ {#eq:last}")
             + &struck("# More {.appendix}")
             + "## Three {#sec:three}\n\n$$ y $$ {#eq:y}\n";
         let numbers = numbered(&source);
         assert_eq!(text(&numbers, "sec:three"), "1.2");
         assert_eq!(numbers.labels["sec:three"].number.kind, Counted::Section);
-        assert_eq!(text(&numbers, "eq:y"), "1");
-        assert_eq!((text(&numbers, "sec:gone"), text(&numbers, "eq:gone")), (NO_NUMBER.into(), NO_NUMBER.into()));
+        assert_eq!(text(&numbers, "eq:y"), "2");
+        // What is removed has the number it had before the changes.
+        assert_eq!(text(&numbers, "sec:gone"), "2");
+        assert_eq!((text(&numbers, "eq:gone"), text(&numbers, "eq:last")), ("1".into(), "2".into()));
     }
 
     #[test]

@@ -80,7 +80,9 @@ impl OpenDocument {
     pub fn receive(&mut self, copy: &TheirCopy) -> Result<(Told, Option<Done>), SourceError> {
         let (merged, files) = self.received(copy)?;
         let review = decker_doc::review(&merged.document);
-        let to_review = review.changes.len() + review.layouts.len();
+        // Our own wait for the others.
+        let words = review.changes.iter().filter(|one| one.revision.author != self.author).count();
+        let to_review = words + review.layouts.iter().filter(|one| one.proposal.author != self.author).count();
         let done = self.change_together("Receive changes", files.edits, &merged.document)?;
         let Merged { conflicts, conflict_files, same_sentence, moved, differences, .. } = merged;
         let told_apart = files.told_apart;

@@ -130,6 +130,9 @@ latex() {
   try "decker writes a LaTeX folder" "$decker" export "$here/paper" --to latex -o "$work/latex"
   # The paper holds Japanese, Arabic and an emoji: it is for LuaLaTeX.
   try "lualatex typesets it" latexmk_makes "$work/latex"
+  # Numbers in words, running heads and notes that the class does not have.
+  try "decker writes an exam" "$decker" export "$here/exam" --to latex -o "$work/exam"
+  try "pdflatex typesets it" latexmk_makes "$work/exam"
   # A thesis with its chapters in files, whole, then from the window of one of them.
   try "decker writes a thesis" "$decker" export "$here/thesis" --to latex -o "$work/thesis"
   try "its chapters are in files" in_files "$work/thesis" '\\include{chapters/%s}' tex

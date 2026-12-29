@@ -106,21 +106,7 @@ fn layout(writer: &Writer) -> Value {
         ("paragraph-spacing", text.paragraph_spacing.into()),
         ("line-numbers", text.line_numbers.into()),
     ]);
-    // One pattern for each level that prints its own number only; none when all are printed.
-    let own = headings.numbering.as_ref().filter(|_| headings.own_number_only);
-    let own =
-        own.map_or(Vec::new(), |pattern| (0..HEADING_LEVELS).map(|level| numbers_by(&pattern.own(level))).collect());
-    let headings = Value::dict([
-        ("fonts", strings(&headings.fonts)),
-        ("sizes", Value::Array(headings.sizes.iter().map(|size| Value::Pt(*size)).collect())),
-        ("bold", headings.bold.into()),
-        ("above", Value::Pt(headings.above)),
-        ("below", Value::Pt(headings.below)),
-        ("numbering", headings.numbering.as_ref().map_or(Value::None, numbers_by)),
-        ("word", headings.numbering.as_ref().and_then(Pattern::word).map_or(Value::None, Value::string)),
-        ("own-numbers", Value::Array(own)),
-        ("chapters", headings.chapters.into()),
-    ]);
+    let headings = headings_value(headings);
     let captions = Value::dict([
         ("table-above", layout.captions.table_above.into()),
         ("figure", Value::string(&layout.captions.figure)),
@@ -146,10 +132,30 @@ fn layout(writer: &Writer) -> Value {
         ("left-header", heads(&layout.left_header, before.as_ref().map(|layout| &layout.left_header))),
         ("header-italic", layout.header_italic.into()),
         ("header-rule", layout.header_rule.into()),
+        ("header-on-first", layout.header_on_first.into()),
         ("footer", heads(&layout.footer, before.as_ref().map(|layout| &layout.footer))),
         ("notes", notes),
         ("words", words(writer.layout.words)),
         ("other-words", other_words(writer)),
+    ])
+}
+
+/// How the headings look and are numbered.
+fn headings_value(headings: &decker_layout::ResolvedHeadings) -> Value {
+    // One pattern for each level that prints its own number only; none when all are printed.
+    let own = headings.numbering.as_ref().filter(|_| headings.own_number_only);
+    let own =
+        own.map_or(Vec::new(), |pattern| (0..HEADING_LEVELS).map(|level| numbers_by(&pattern.own(level))).collect());
+    Value::dict([
+        ("fonts", strings(&headings.fonts)),
+        ("sizes", Value::Array(headings.sizes.iter().map(|size| Value::Pt(*size)).collect())),
+        ("bold", headings.bold.into()),
+        ("above", Value::Pt(headings.above)),
+        ("below", Value::Pt(headings.below)),
+        ("numbering", headings.numbering.as_ref().map_or(Value::None, numbers_by)),
+        ("word", headings.numbering.as_ref().and_then(Pattern::word).map_or(Value::None, Value::string)),
+        ("own-numbers", Value::Array(own)),
+        ("chapters", headings.chapters.into()),
     ])
 }
 

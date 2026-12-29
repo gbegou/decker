@@ -72,6 +72,13 @@ fn big_operators_take_their_operand() {
 }
 
 #[test]
+fn a_unit_after_a_thin_space_has_that_space_only() {
+    let unit = omml("2 thin \"m/s\" thin x");
+    assert!(unit.contains(">m/s<"), "{unit}");
+    assert!(omml("2 \"m/s\" x").contains("> m/s <"), "the space of the source is kept where it is alone");
+}
+
+#[test]
 fn delimiters_matrices_and_cases_grow_with_their_content() {
     assert!(
         omml("lr((a/b))").starts_with("<m:d><m:dPr><m:begChr m:val=\"(\"/><m:endChr m:val=\")\"/></m:dPr><m:e><m:f>")

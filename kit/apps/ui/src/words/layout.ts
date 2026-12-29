@@ -82,6 +82,7 @@ export const layout = {
   "layout.leftHeaderRight": label("Left-page header right"),
   "layout.headerItalic": label("Header in italics"),
   "layout.headerRule": label("Header line"),
+  "layout.firstPageHeader": label("First-page header"),
   "layout.footerLeft": label("Footer left"),
   "layout.footerCenter": label("Footer center"),
   "layout.footerRight": label("Footer right"),
