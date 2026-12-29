@@ -94,6 +94,13 @@
   cited
 }
 
+// A citation in the sentence, in a style that joins two authors by "&" everywhere: APA wants that sign between
+// brackets only, and the word in the sentence, "Roe and Doe (2001)".
+#let joined-by(word, cited) = {
+  show regex("\\s&\\s"): [ #word ]
+  cited
+}
+
 // A formula Typst cannot read, shown as it was written.
 #let broken-math(source) = text(fill: problem-color, font: mono, size: 0.9em, source)
 
@@ -145,12 +152,13 @@
 // A mark that sends this place to the index. It prints nothing.
 #let index(..entry) = [#metadata(entry.pos())<decker-index>]
 
-// An acronym. `form` is "auto" (long form at its first use, short after), "short",
-// "long" or "plural".
+// The acronyms printed so far: the first use of one spells it out.
 #let acronym-used = state("decker-acronyms", ())
-#let acronym(key, form: "auto") = context {
+
+// What an acronym prints, in pieces between which a line can end. To be asked in a `context`.
+#let acronym-pieces(key, form) = {
   let known = setup.get().at("acronyms", default: (:))
-  if key not in known { return missing(key) }
+  if key not in known { return (missing(key),) }
   // The forms of the language where the acronym is printed, when the notations have
   // other forms for it; else those of the document's language.
   let entry = known.at(key)
@@ -160,12 +168,46 @@
   let forms = others.at(tag, default: others.at(language, default: entry))
   let (short, long) = (forms.short, forms.long)
   // An abbreviation has no long form: it is never spelled out.
-  if form == "short" or long == "" { short } else if form == "long" { long } else {
-    let first = key not in acronym-used.get()
-    let plural = if form == "plural" { "s" } else { "" }
-    if first [#long#plural (#short#plural)] else [#short#plural]
+  if form == "short" or long == "" { return (short,) }
+  if form == "long" { return long.split(" ") }
+  let plural = if form == "plural" { "s" } else { "" }
+  if key in acronym-used.get() { return (short + plural,) }
+  (long + plural).split(" ") + ("(" + short + plural + ")",)
+}
+
+// Says that an acronym was printed, so that the next is short.
+#let acronym-printed(key, form) = if form == "auto" or form == "plural" {
+  acronym-used.update(used => used + (key,))
+}
+
+// An acronym. `form` is "auto" (long form at its first use, short after), "short",
+// "long" or "plural". The mark tells `acronym-box` which it is.
+#let acronym(key, form: "auto") = [#metadata((key, form))<decker-acronym>#context {
+  acronym-pieces(key, form).join(" ")
+  acronym-printed(key, form)
+}]
+
+// decker prints an acronym in a box, by whose label it finds it again on the page. A box is never cut at the end
+// of a line, and the long form can be half a line: it is given a box for each word, the last with the label, the
+// others with that label and a number. In the source that is exported, the box has no label.
+#let acronym-box(it) = {
+  if it.body == none or not it.body.has("children") { return it }
+  let mark = it.body.children.at(0, default: none)
+  if mark == none or mark.func() != metadata or mark.at("label", default: none) != <decker-acronym> { return it }
+  let (key, form) = mark.value
+  context {
+    let pieces = acronym-pieces(key, form)
+    if pieces.len() == 1 { return it }
+    let last = pieces.pop()
+    if it.has("label") {
+      for (rank, piece) in pieces.enumerate() { [#box(piece)#label(str(it.label) + "." + str(rank)) ] }
+      [#box(last)#it.label]
+    } else {
+      for piece in pieces { [#box(piece) ] }
+      box(last)
+    }
+    acronym-printed(key, form)
   }
-  if form == "auto" or form == "plural" { acronym-used.update(used => used + (key,)) }
 }
 
 // A note printed with the others at the end rather than at the foot of the page.
@@ -935,6 +977,7 @@
 #let document(layout: (:), meta: (:), acronyms: (:), own-template: false, among: (:), body) = {
   setup.update((layout: layout, meta: meta, acronyms: acronyms, among: among))
   if "acronyms" in among { acronym-used.update(among.acronyms) }
+  show box: it => if acronyms.len() == 0 { it } else { acronym-box(it) }
   let (page: sheet, text: words-of-text, headings, numbering: numbers, words) = layout
 
   set std.document(

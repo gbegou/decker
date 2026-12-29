@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 
-use decker_doc::Document;
+use decker_doc::{BlockKind, Document};
 use decker_text::{InlineKind, ReferenceForm, Text};
 
 use super::OpenDocument;
@@ -60,6 +60,18 @@ fn prints(folder: &Path) -> Option<BTreeMap<String, String>> {
     Some(found)
 }
 
+/// Whether a chapter can be laid out without the others. Not one with a list, which is made from the whole document,
+/// nor with Typst written by hand, which can ask anything of the other chapters.
+fn stands_alone(chapter: &Document) -> bool {
+    let of_the_whole = |kind: &BlockKind| match kind {
+        BlockKind::Listing(_) => true,
+        BlockKind::Raw(raw) => !raw.typst.is_empty(),
+        _ => false,
+    };
+    !chapter.blocks().iter().any(|block| of_the_whole(&block.kind))
+        && decker_layout::resolve(&chapter.layout, &chapter.meta.language).typst_template.is_empty()
+}
+
 /// Whether a chapter names pages: "see page 97", or the count of all in its running heads.
 fn names_pages(chapter: &Document) -> bool {
     fn in_text(text: &Text) -> bool {
@@ -107,6 +119,6 @@ impl OpenDocument {
         }
         let (alone, _) = OpenDocument::open(&self.folder.path().join(file), &self.author).ok()?;
         // Longer or shorter than it was, it moves the pages of the others.
-        (same || !names_pages(&alone.document)).then_some(alone)
+        (stands_alone(&alone.document) && (same || !names_pages(&alone.document))).then_some(alone)
     }
 }

@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use decker_science::NotationSet;
 use decker_typeset::slides;
-use decker_typeset::{typeset, Engine, Files, Options};
+use decker_typeset::{typeset, Engine, Files, Options, Typeset};
 
 /// Notations in English and French: the Mach number differs, the velocity does not, and
 /// the acronym of computational fluid dynamics has French forms.
@@ -25,11 +25,16 @@ fn set() -> NotationSet {
 
 /// The first page of a document, as a picture.
 fn document_page(text: &str, options: &Options) -> Vec<u8> {
+    typeset_document(text, options).compiled.png(0, 1.0).expect("a picture")
+}
+
+/// A document typeset, with nothing wrong in it.
+fn typeset_document(text: &str, options: &Options) -> Typeset {
     let acronyms: BTreeSet<String> = ["cfd".to_string()].into();
     let document = decker_doc::format::read(text, &acronyms).expect("a document");
     let typeset = typeset(&Engine::new(), &document, &Files::none(), options).expect("it is typeset");
     assert!(typeset.failed.is_empty(), "{:?}\n{}", typeset.failed, typeset.written.source);
-    typeset.compiled.png(0, 1.0).expect("a picture")
+    typeset
 }
 
 #[test]
@@ -43,10 +48,14 @@ fn a_french_passage_of_an_english_document_prints_the_french_symbol() {
     let wrong = page("Ratio $upright(\"Ma\")$ and [le rapport $upright(\"Ma\")$ du fluide]{lang=\"fr\"}.", &with);
     assert!(french != wrong, "the comparison sees the difference");
 
-    // A block in French, and an acronym in it.
-    let block = page("::: {lang=\"fr\"}\nLe rapport $mach$ en @cfd.\n:::", &with);
-    let block_by_hand = page("::: {lang=\"fr\"}\nLe rapport $upright(\"M\")$ en fluides numériques (MFN).\n:::", &with);
-    assert!(block == block_by_hand, "a French block prints the French symbol and acronym");
+    // A block in French, and an acronym in it. The acronym is compared by its words: each is in a box of its own, so
+    // its letters can be a hair away from those of a sentence written in one piece.
+    let block = page("::: {lang=\"fr\"}\nLe rapport $mach$ en eau.\n:::", &with);
+    let block_by_hand = page("::: {lang=\"fr\"}\nLe rapport $upright(\"M\")$ en eau.\n:::", &with);
+    assert!(block == block_by_hand, "a French block prints the French symbol");
+    let words = typeset_document(&format!("{header}::: {{lang=\"fr\"}}\nCalcul de @cfd.\n:::\n"), &with);
+    let words = words.compiled.page_text(0).expect("a page");
+    assert!(words.contains("Calcul de fluides numériques (MFN)."), "{words}");
 }
 
 #[test]

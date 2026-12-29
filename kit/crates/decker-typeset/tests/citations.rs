@@ -85,10 +85,17 @@ fn a_style_of_authors_and_years() {
             "Place (Smith et al., 2022, p. 3).",
             "Words (see Smith et al., 2022, p. 3; also Knuth, 1984).",
             "Pair (Knuth, 1984; Smith et al., 2022).",
-            "Said Smith et al. (2022) and Taylor & Green (1937, p. 3).",
+            "Said Smith et al. (2022) and Taylor and Green (1937, p. 3).",
             "Year (2022, p. 3).",
         ],
     );
+}
+
+#[test]
+fn two_authors_in_the_sentence_are_joined_by_the_word_of_the_language() {
+    let text = "+++\ntitle = \"T\"\nlanguage = \"fr\"\nbibliography = [\"r.bib\"]\n+++\n\nSelon @two, vu [@two].\n";
+    let page = page(text, "apa");
+    assert!(page.contains("Selon Taylor et Green (1937), vu (Taylor & Green, 1937)."), "{page}");
 }
 
 #[test]

@@ -20,6 +20,7 @@ use decker_session::{
     Spelled, Words,
 };
 use decker_slides::format;
+use decker_text::markdown::surely_cited;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
@@ -503,7 +504,7 @@ fn imported(report: Option<&ImportReport>) -> Result<String, Stop> {
     let Some(report) = report else { return Ok("Added.".to_string()) };
     let mut lines = Vec::new();
     if !report.added.is_empty() {
-        let keys: Vec<String> = report.added.iter().map(|key| format!("[@{key}]")).collect();
+        let keys: Vec<String> = report.added.iter().map(|key| surely_cited(format!("[@{key}]"), key)).collect();
         lines.push(format!("Added: cite with {}.", keys.join(", ")));
     }
     for (had, has) in &report.renamed {

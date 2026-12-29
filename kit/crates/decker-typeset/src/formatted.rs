@@ -110,6 +110,8 @@ pub(crate) struct Ways {
     pub(crate) brackets: Option<(char, char)>,
     /// Whether it prints raised numbers, those of Nature.
     pub(crate) raised: bool,
+    /// Whether it writes "Roe & Doe".
+    pub(crate) ampersand: bool,
 }
 
 /// What the citations of a bundled style can say. A style of the person's own, which only Typst reads,
@@ -121,7 +123,8 @@ pub(crate) fn ways_of(style: &str) -> Ways {
     if let Some(ways) = known.get(style) {
         return *ways;
     }
-    let ways = tried(style).unwrap_or(Ways { by_author: true, has_locators: true, brackets: None, raised: false });
+    let all = Ways { by_author: true, has_locators: true, brackets: None, raised: false, ampersand: false };
+    let ways = tried(style).unwrap_or(all);
     known.insert(style.to_string(), ways);
     ways
 }
@@ -130,7 +133,7 @@ pub(crate) fn ways_of(style: &str) -> Ways {
 fn tried(name: &str) -> Option<Ways> {
     let Style::Independent(style) = ArchivedStyle::by_name(name)?.get() else { return None };
     let notes = matches!(style.settings.class, StyleClass::Note);
-    let bib = "@book{a, title = {Tides}, author = {Roe, Anna}, year = 2001}";
+    let bib = "@book{a, title = {Tides}, author = {Roe, Anna and Doe, Ben}, year = 2001}";
     let entries = hayagriva::io::from_biblatex_str(bib).ok()?;
     let locales = hayagriva::archive::locales();
     // As Typst gives it: something the style only has to put in its place.
@@ -141,11 +144,14 @@ fn tried(name: &str) -> Option<Ways> {
     let request = BibliographyRequest { style: &style, locale: Some(LocaleCode::en_us()), locale_files: &locales };
     let printed = driver.finish(request).citations;
     let has_locators = printed.first().is_some_and(|printed| has_place(&printed.citation));
+    let mut words = String::new();
+    printed.iter().for_each(|printed| write(&printed.citation, &mut words));
     Some(Ways {
         by_author: !notes && cites_by_author(name)?,
         has_locators,
         brackets: citation_brackets(name),
         raised: style.citation.layout.vertical_align == Some(VerticalAlign::Sup),
+        ampersand: words.contains("&amp;"),
     })
 }
 

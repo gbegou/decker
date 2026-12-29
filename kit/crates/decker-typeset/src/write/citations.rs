@@ -13,6 +13,7 @@
 //!   its list, all of them with their initials, and this is what Typst prints. The short form of the other
 //!   styles and of the Word export is written instead: "Smith et al. \[1\]".
 
+use decker_science::bib::BibEntry;
 use decker_text::{Citation, CitationForm, CitationItem};
 
 use super::Writer;
@@ -149,12 +150,19 @@ impl Writer<'_> {
                 None => cite = cite.named("form", "prose"),
             }
         }
+        let joined = form == CitationForm::Narrative
+            && ways.ampersand
+            && self.options.authors.get(&item.key).is_some_and(BibEntry::has_two_authors);
+        let mut entry = |cite: Call| {
+            let and = self.layout.words.and.as_str();
+            out.value(if joined { Call::new("decker.joined-by").arg(and).arg(cite) } else { cite });
+        };
         if item.locator.is_empty() {
-            out.value(cite);
+            entry(cite);
         } else if ways.has_locators {
             let mut locator = Content::new();
             locator.text(&item.locator);
-            out.value(cite.named("supplement", locator));
+            entry(cite.named("supplement", locator));
         } else {
             out.value(cite);
             out.text(&format!(" ({})", item.locator));

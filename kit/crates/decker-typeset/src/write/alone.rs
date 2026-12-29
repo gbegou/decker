@@ -33,6 +33,8 @@ pub(crate) struct Printed {
     pub(crate) at: (String, usize),
     /// What was drawn.
     pub(crate) frame: Frame,
+    /// The words before it, each in a box of its own: those of an acronym spelled out.
+    pub(crate) words: Vec<Frame>,
     /// Whether Typst says of the letters drawn that they come from the atom: so it is for a
     /// citation, not for a reference. The place of the atom is then as tall as its letters.
     pub(crate) traced: bool,
@@ -199,12 +201,14 @@ impl Alone<'_> {
         let near = same.iter().filter(|one| one.at.0 == at.0).min_by_key(|one| one.at.1.abs_diff(at.1));
         let mut out = Content::new();
         if let Some(one) = near.or(same.first()) {
-            let (size, baseline) = (one.frame.size(), one.frame.baseline());
-            let call = Call::new("box")
-                .named("width", Value::Pt(size.x.to_pt()))
-                .named("height", Value::Pt(size.y.to_pt()))
-                .named("baseline", Value::Pt((size.y - baseline).to_pt()));
-            out.value(call);
+            for (rank, frame) in one.words.iter().enumerate() {
+                let label = format!("{label}.{rank}");
+                out.value(empty_box(frame));
+                out.label(&label);
+                out.text(" ");
+                self.boxes.insert(label, Printed { frame: frame.clone(), words: Vec::new(), ..one.clone() });
+            }
+            out.value(empty_box(&one.frame));
             self.boxes.insert(label.clone(), one.clone());
         } else {
             out.value(Call::new("box").arg("…"));
@@ -218,6 +222,15 @@ impl Alone<'_> {
         self.notes += 1;
         self.notes
     }
+}
+
+/// A box with nothing in it, as large as what was drawn.
+fn empty_box(frame: &Frame) -> Call {
+    let (size, baseline) = (frame.size(), frame.baseline());
+    Call::new("box")
+        .named("width", Value::Pt(size.x.to_pt()))
+        .named("height", Value::Pt(size.y.to_pt()))
+        .named("baseline", Value::Pt((size.y - baseline).to_pt()))
 }
 
 /// Blocks written alone.

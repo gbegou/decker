@@ -152,13 +152,15 @@ impl Ground {
         let mut printed = AllPrinted::new();
         for atom in written.placed.iter().filter(|placed| placed.atom) {
             let name = &written.texts[atom.text].name;
-            let Some(frame) = frames.remove(&format!("{ATOM_LABEL}{name}-{}", atom.offset)) else { continue };
+            let label = format!("{ATOM_LABEL}{name}-{}", atom.offset);
+            let Some(frame) = frames.remove(&label) else { continue };
+            let words = (0..).map_while(|rank| frames.remove(&format!("{label}.{rank}"))).collect();
             // The source of the atom without the label of its box, which is its own.
             let source = written.source.get(atom.source.clone()).unwrap_or_default();
             let source = source.rfind('<').map_or(source, |end| &source[..end]);
             let here = Origins { starts: &starts, inside: atom.source.clone(), blocks: &HashMap::new() };
             let traced = leaves(&frame, &here).iter().any(|leaf| leaf.from == leaves::From::Inside);
-            let one = Printed { at: (name.clone(), atom.offset), frame, traced };
+            let one = Printed { at: (name.clone(), atom.offset), frame, words, traced };
             printed.entry(source.to_string()).or_default().push(one);
         }
         let wrong = written.texts.iter().flat_map(|text| &text.wrong);

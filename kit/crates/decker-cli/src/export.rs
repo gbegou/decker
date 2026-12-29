@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
+use decker_doc::Diagnostic;
 use decker_session::{is_presentation, OpenDocument};
 use decker_typeset::Engine;
 
@@ -99,6 +100,14 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             None => named.beside(&format!("-{}", arguments.to.suffix()))?,
         },
     };
+    // Nobody sees the files inside a `.dkw`: there, a problem is placed by its block.
+    let print = |found: &[Diagnostic]| {
+        if named.file().is_none() {
+            report::print_open(&open, found)
+        } else {
+            report::print(document, found)
+        }
+    };
     let files = match arguments.to {
         Format::Latex => {
             let notations = companions.notations.as_ref();
@@ -108,7 +117,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             };
             let exported = decker_convert::latex::export_for(document, notations, folder, &output, asked);
             let (written, files) = exported.map_err(|error| error.to_string())?;
-            report::print(document, &written.diagnostics);
+            print(&written.diagnostics);
             files
         }
         Format::Word => {
@@ -118,7 +127,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             let problems =
                 decker_convert::docx::export(document, chapter.as_deref(), companions.notations.as_ref(), folder, &to)
                     .map_err(|error| error.to_string())?;
-            report::print(document, &problems);
+            print(&problems);
             println!("{}", to.display());
             return Ok(());
         }
@@ -126,7 +135,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             let to = output.join(decker_convert::pandoc::MAIN_FILE);
             let exported = decker_convert::pandoc::export(document, companions.notations.as_ref(), folder, &to);
             let (written, files) = exported.map_err(|error| error.to_string())?;
-            report::print(document, &written.diagnostics);
+            print(&written.diagnostics);
             files
         }
         Format::Typst => {

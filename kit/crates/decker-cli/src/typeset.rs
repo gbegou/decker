@@ -5,8 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
+use decker_doc::Diagnostic;
 use decker_session::{
-    check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, PdfChoices, Sheets, SlidesPdf,
+    check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, OpenDocument, PdfChoices, Sheets, SlidesPdf,
 };
 use decker_typeset::{write, Engine};
 
@@ -107,6 +108,14 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         return Ok(());
     }
     let engine = Engine::new();
+    // Nobody sees the files inside a `.dkw`: there, a problem is placed by its block.
+    let problems = |open: &OpenDocument, found: &[Diagnostic]| {
+        if named.file().is_none() {
+            report::print_open(open, found)
+        } else {
+            report::print(open.document(), found)
+        }
+    };
     let chapter = arguments.chapter.as_deref().map(|name| open.chapter_file(name)).transpose()?;
     // The pages of `chapters/tank.md` are those of the chapter.
     let chapter = chapter.or(named_chapter.filter(|_| arguments.pdf.is_whole()));
@@ -125,8 +134,8 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         choices.chapter = None;
     }
     let delta = open.refresh(&engine);
-    let mut errors = report::print(open.document(), &delta.diagnostics);
-    errors |= report::print(open.document(), &check_pdf(open.document(), &choices));
+    let mut errors = problems(&open, &delta.diagnostics);
+    errors |= problems(&open, &check_pdf(open.document(), &choices));
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
     let pdf = open.pdf(&engine, &choices).ok_or("Could not typeset the document.")??;

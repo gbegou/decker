@@ -1,24 +1,34 @@
 //! Diagnostics written for a person at a terminal: a line for each, with the place it is about in
 //! words (the block and how it starts, the slide), since a terminal has no page to show it on.
 
-use decker_doc::{Diagnostic, Document, Place, Severity};
-use decker_session::describe_block;
+use std::collections::BTreeMap;
+
+use decker_doc::{BlockId, Diagnostic, Document, Place, Severity};
+use decker_session::{describe_block, OpenDocument};
 use decker_slides::{ElementId, Presentation, SlideId};
 
-/// One diagnostic as a line: what it says, then where.
+/// The most places written after a problem that several have.
+const PLACES: usize = 5;
+
+/// The file and the line of blocks, as [`OpenDocument::lines`] gives them.
+type Lines = BTreeMap<BlockId, (String, usize)>;
+
+/// A problem with the places that have it:
 ///
 /// ```text
-/// error: The entry "lost" is not in the bibliography. (Add it…) [block 3, Paragraph: See…]
+/// error: The entry "lost" is not in the bibliography. (Add it…) [document.md, line 12, Paragraph: See…]
 /// ```
-pub fn line(document: &Document, diagnostic: &Diagnostic) -> String {
-    match place(document, &diagnostic.place) {
-        Some(place) => format!("{diagnostic} [{place}]"),
-        None => diagnostic.to_string(),
+fn said(diagnostic: &Diagnostic, places: &[String]) -> String {
+    if places.is_empty() {
+        return diagnostic.to_string();
     }
+    let more = places.len().saturating_sub(PLACES);
+    let more = if more > 0 { format!("; and {}", counted(more, "more place")) } else { String::new() };
+    format!("{diagnostic} [{}{more}]", places[..places.len().min(PLACES)].join("; "))
 }
 
 /// A place in words; `None` for the document as a whole.
-fn place(document: &Document, place: &Place) -> Option<String> {
+fn place(document: &Document, place: &Place, lines: &Lines) -> Option<String> {
     match place {
         // A slide is not a place of a document.
         Place::Document | Place::Slide { .. } | Place::Elements(_) => None,
@@ -27,6 +37,9 @@ fn place(document: &Document, place: &Place) -> Option<String> {
             let id = place.block()?;
             let rank = document.index_of(id)?;
             let block = document.block(id)?;
+            if let Some((file, line)) = lines.get(&id) {
+                return Some(format!("{file}, line {line}, {}", describe_block(block)));
+            }
             // People count from 1.
             Some(format!("block {}, {}", rank + 1, describe_block(block)))
         }
@@ -85,10 +98,36 @@ pub fn print_presentation(presentation: &Presentation, diagnostics: &[Diagnostic
 
 /// Prints diagnostics on the error output, and says whether one of them is an error.
 pub fn print(document: &Document, diagnostics: &[Diagnostic]) -> bool {
-    for diagnostic in diagnostics {
-        eprintln!("{}", line(document, diagnostic));
+    print_with(document, diagnostics, &Lines::new())
+}
+
+/// Prints the diagnostics of an open document, each with its file and its line.
+pub fn print_open(open: &OpenDocument, diagnostics: &[Diagnostic]) -> bool {
+    // Nobody waits for the files to be read when all is well.
+    let lines = if diagnostics.is_empty() { Lines::new() } else { open.lines() };
+    print_with(open.document(), diagnostics, &lines)
+}
+
+/// Prints diagnostics, and says whether one of them is an error.
+fn print_with(document: &Document, diagnostics: &[Diagnostic], lines: &Lines) -> bool {
+    for line in grouped(document, diagnostics, lines) {
+        eprintln!("{line}");
     }
     diagnostics.iter().any(|one| one.severity == Severity::Error)
+}
+
+/// The lines that say diagnostics: the same problem in several places is one line, with all of them.
+fn grouped(document: &Document, diagnostics: &[Diagnostic], lines: &Lines) -> Vec<String> {
+    let mut printed: Vec<(&Diagnostic, Vec<String>)> = Vec::new();
+    for diagnostic in diagnostics {
+        let known = printed.iter_mut().find(|(one, _)| one.to_string() == diagnostic.to_string());
+        let place = place(document, &diagnostic.place, lines);
+        match known {
+            Some((_, places)) => places.extend(place.filter(|place| !places.contains(place))),
+            None => printed.push((diagnostic, Vec::from_iter(place))),
+        }
+    }
+    printed.iter().map(|(diagnostic, places)| said(diagnostic, places)).collect()
 }
 
 /// A number with its noun: "1 page", "3 pages".
@@ -102,5 +141,22 @@ pub fn outcome(errors: bool, message: &str) -> Result<(), String> {
         Err(message.to_string())
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    #[test]
+    fn a_problem_in_several_places_is_said_once_with_each_line() {
+        let document = decker_doc::format::read("One.\n\nTwo.\n", &BTreeSet::new()).expect("a document");
+        let ids: Vec<BlockId> = document.blocks().iter().map(|block| block.id).collect();
+        let lines = Lines::from([(ids[0], ("chapters/a.md".to_string(), 7))]);
+        let at = |id: BlockId| Diagnostic::error("a.b", Place::Block(id), "Bad.");
+        let said = grouped(&document, &[at(ids[0]), at(ids[1]), at(ids[1])], &lines);
+        assert_eq!(said, ["error: Bad. [chapters/a.md, line 7, Paragraph: One.; block 2, Paragraph: Two.]"]);
     }
 }

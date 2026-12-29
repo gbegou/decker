@@ -110,6 +110,9 @@ decker info talk.dks
 `check` lists missing pictures, formulas that don't work, and citations and cross-references that point to nothing. If there
 are errors, it ends with exit code 1, so your script can stop there.
 
+For a folder, each problem comes with its file and line, such as `chapters/tank.md, line 42`. If you cite a missing
+entry in several places, you get one message with every place in it.
+
 `info` prints a document's outline, or a presentation's slides.
 
 ## Versions and co-authors
