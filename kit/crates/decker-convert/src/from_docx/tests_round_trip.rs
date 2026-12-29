@@ -186,3 +186,42 @@ fn the_bibliography_and_the_exact_labels_come_back() {
 fn a_document_with_an_abstract_keeps_its_chapter_of_that_name() {
     same("+++\nlanguage = \"en\"\nabstract = \"We look.\"\n+++\n\n# Résumé {.unnumbered}\n\nOn regarde.\n\n# One\n\nText.\n");
 }
+
+/// What citations are after a journey through Word, in a style, with the entries `a` to `e` cited in this order.
+fn cited(style: &str, citations: &str) -> String {
+    let place = tempfile::tempdir().expect("a folder");
+    let one = |key: &str| {
+        let family = key.to_uppercase();
+        format!(
+            "@article{{{key}, author={{{family}oe, J. and Moe, K.}}, title={{On {key}}}, journal={{Tanks}}, volume={{1}}, year={{2001}}}}\n"
+        )
+    };
+    std::fs::write(place.path().join("w.bib"), ["a", "b", "c", "d", "e"].map(one).concat()).expect("written");
+    let first = "[@a] [@b] [@c] [@d] [@e]";
+    let text = format!(
+        "+++\nlanguage = \"en\"\nbibliography = [\"w.bib\"]\n[layout.citations]\nstyle = \"{style}\"\n+++\n\n{first}\n\n{citations}\n"
+    );
+    let written = crate::docx::write(&document(&text), None, place.path()).expect("written");
+    assert_eq!(written.diagnostics, [], "{style}");
+    let back = decker_doc::format::write(&read(&written.bytes).expect("read").document).expect("text");
+    let paragraphs: Vec<&str> = back.split("\n\n").collect();
+    let at = paragraphs.iter().position(|one| *one == first).unwrap_or_else(|| panic!("{style}: {back}"));
+    paragraphs[at + 1].trim().to_string()
+}
+
+#[test]
+fn citations_come_back_as_the_styles_print_them() {
+    for style in ["ieee", "elsevier-with-titles", "nature", "vancouver", "apa", "american-physics-society"] {
+        for citations in [
+            "As [@a; @b; @c; @d] say.",
+            "Look (as [@b; @c] do) there.",
+            "Look at [@b, p. 3] and [@d].",
+            "Look [see @b; also @d, p. 3] there.",
+            "Look (like this [@c]).",
+            "As @b say, and @d [p. 3] too.",
+            "As they say [@a], which is good, (see [@b]) and so on, [@c; @d]; the others [@e] do not.",
+        ] {
+            assert_eq!(cited(style, citations), citations, "{style}");
+        }
+    }
+}

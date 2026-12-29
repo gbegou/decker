@@ -155,6 +155,12 @@ them, so decker writes them as text, where the citation style has them; Word and
 
 From Word all of them come back in the citation: the words are in the link to the entry.
 
+**Citations in Word and PowerPoint.** `decker_typeset::works` prints the citations of the whole text and the list of
+references with hayagriva, the library Typst uses, and puts the words and the pages where `write/citations.rs` puts them:
+change both together. `cited.rs` falls back on a plain form for an entry that is in no bibliography, and for a style that
+prints notes. In the Word file, what is between two entries is a link to the second, and the bookmarks have the order
+of the list, so the import knows that `[1]–[4]` cites four entries.
+
 What all of them share:
 
 - **An exporter is a function from a document to text or bytes** (`write`), and a

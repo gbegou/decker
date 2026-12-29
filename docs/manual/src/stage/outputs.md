@@ -20,7 +20,7 @@ First, choose which slides you want:
 | **Handout** | One page per slide, with all builds showing. Slides marked "Talk only" and drafts are left out. |
 | **Talk** | One page per click, for presenting on a computer without decker. |
 | **All slides** | Everything, to read through. |
-| **Speaker notes** | The slides in your talk, each with its notes underneath, on A4. |
+| **Speaker notes** | Every slide with its notes underneath, on A4. Slides marked "Handout only" are there too, since you may have written notes for them; drafts are left out. |
 
 To print a handout, choose 2, 4 or 6 under **Slides per page**: you get A4 pages with that many slides. Check **Lines for
 notes** to leave your audience room to write next to each slide.

@@ -63,7 +63,7 @@ pub enum Of {
     Talk,
     /// One page per slide, including drafts.
     Everything,
-    /// Each slide in the talk, with its speaker notes underneath.
+    /// Each slide with its speaker notes underneath, handout-only slides too, but not drafts.
     Notes,
 }
 

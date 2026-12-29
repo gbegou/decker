@@ -348,6 +348,7 @@ long as it is worth it (`decker-session/src/slides/view.rs`):
 | one a slide | none (all) | until the next change | the canvas, the thumbnails, the PDF "everything, drafts too" |
 | one a click | the talk | until the next change, made when first asked | the PDF of the talk |
 | one a slide | the handout | not kept: made at each export | the PDF of the handout |
+| a sheet a slide, with its notes | the talk, and the slides of the handout alone between them (12.1) | not kept | the PDF of the speaker notes |
 
 **One slide is typeset alone wherever that is enough** (`Options::only`): what is seen of a talk
 is one slide at a time, and typesetting two hundred to change one would make each key wait. The

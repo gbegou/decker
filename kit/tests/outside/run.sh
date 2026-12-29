@@ -8,6 +8,7 @@
 #   typst     the Typst projects, by Typst's own command: the pages must be decker's (needs `pdftoppm`)
 #   verapdf   the PDFs in the standards for archives and for screen readers (needs `mvn` and Java 17)
 #   latex     the LaTeX folder in the layout of each journal whose class is installed (latexmk)
+#   alike     what the PDF, the LaTeX and the Word file of a paper print, compared (latexmk, `pdftotext`)
 #   papers    the LaTeX papers of `papers/`, imported, typeset and exported again (latexmk)
 #   mcp       the MCP server, by the official Python SDK (needs `pip install mcp jsonschema`)
 #
@@ -175,6 +176,16 @@ aastex631:AAS journal
 LAYOUTS
 }
 
+# An export differs from the PDF only where the other format forces it.
+alike() {
+  if ! kpsewhich elsarticle.cls > /dev/null; then echo "skip  alike: elsarticle.cls is not installed"; return; fi
+  try "decker typesets the paper to compare" "$decker" typeset "$here/alike" -o "$work/alike.pdf"
+  try "decker writes it as LaTeX" "$decker" export "$here/alike" --to latex -o "$work/alike-latex"
+  try "pdflatex typesets it" latexmk_makes "$work/alike-latex"
+  try "decker writes it for Word" "$decker" export "$here/alike" --to word -o "$work/alike.docx"
+  try "the three print the same" "${PYTHON:-python3}" "$here/alike.py" "$work/alike.pdf" "$work/alike-latex/main.pdf" "$work/alike.docx"
+}
+
 # Small LaTeX papers, each with one shape that a real one had and that stopped decker or LaTeX: read,
 # typeset, and written again as LaTeX. `cargo test -p decker-convert --test papers` looks at their pages.
 papers() {
@@ -194,10 +205,10 @@ mcp() {
   try "the MCP Python SDK drives the server" "${PYTHON:-python3}" "$here/mcp_client.py" "$decker" "$work/assistant"
 }
 
-if [ $# -eq 0 ]; then set -- openxml pandoc typst verapdf latex papers mcp; fi
+if [ $# -eq 0 ]; then set -- openxml pandoc typst verapdf latex alike papers mcp; fi
 for check in "$@"; do
   case "$check" in
-    openxml | pandoc | typst | verapdf | latex | papers | mcp) "$check" ;;
+    openxml | pandoc | typst | verapdf | latex | alike | papers | mcp) "$check" ;;
     *) echo "no check named $check" >&2; exit 1 ;;
   esac
 done

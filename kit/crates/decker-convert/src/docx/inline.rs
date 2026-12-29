@@ -112,7 +112,7 @@ impl Writer<'_> {
 
     /// Characters with their style. A link is a `HYPERLINK` field around them, which needs
     /// no relationship and so works in notes as well as in the body.
-    fn styled(&mut self, characters: &str, style: &CharStyle) -> String {
+    pub(super) fn styled(&mut self, characters: &str, style: &CharStyle) -> String {
         let properties = self.run_properties(style);
         let mut content = String::new();
         // A tab is an element of its own in Word, not a character of `w:t`.

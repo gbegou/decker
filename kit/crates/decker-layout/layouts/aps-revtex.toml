@@ -13,6 +13,7 @@ gutter = "18pt"
 size = "10pt"
 leading = 0.526
 indent = "10pt"
+indent_first = "always"
 
 [headings]
 sizes = ["10pt", "10pt", "10pt"]

@@ -11,6 +11,10 @@ use super::{escape, Writer};
 /// The names, without their ending, no chapter can have: those of the files of the export itself.
 const OWN_NAMES: [&str; 2] = ["main", "notations"];
 
+/// The commands of the headings, from the first level.
+pub(super) const HEADINGS: [&str; 6] =
+    ["chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"];
+
 impl Writer<'_> {
     /// The body of the document: every block, then the entries cited when the document
     /// cites some and does not say where to list them.
@@ -76,7 +80,13 @@ impl Writer<'_> {
             };
             if !written.is_empty() {
                 out.push_str(&written);
-                out.push_str("\n\n");
+                // What a blank line separates from a formula is a new paragraph to LaTeX, which pushes it in. On the
+                // pages the text goes on after a formula, a list or a quotation: so it does here, without one.
+                let goes_on = matches!(
+                    block.kind,
+                    BlockKind::Equation(_) | BlockKind::ListItem(_) | BlockKind::Quote(_) | BlockKind::Theorem(_)
+                ) && blocks.get(end).is_some_and(is_text);
+                out.push_str(if goes_on { "\n" } else { "\n\n" });
             }
             index = end;
         }
@@ -133,13 +143,12 @@ impl Writer<'_> {
 
     /// A heading: `\section{…}`, with a star when it is not numbered.
     fn heading(&mut self, block: &Block, heading: &Heading) -> String {
-        const COMMANDS: [&str; 6] = ["chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph"];
         // Without chapters, the first level is the section.
         let rank = usize::from(heading.level.max(1)) - usize::from(self.layout.headings.chapters);
         // Some classes number no heading, and stop at a star, at a deeper level, at an appendix.
         let bare = self.layout.latex_class.journal().latex.bare_headings;
-        let deepest = if bare > 0 { bare } else { COMMANDS.len() - 1 };
-        let command = COMMANDS[rank.min(deepest)];
+        let deepest = if bare > 0 { bare } else { HEADINGS.len() - 1 };
+        let command = HEADINGS[rank.min(deepest)];
         let mut out = String::new();
         if self.front && block.kind.starts_main_matter() {
             self.front = false;
@@ -281,6 +290,13 @@ impl Writer<'_> {
         nest(&items, &mut 0, lowest, 0, &mut out);
         out.trim_end().to_string()
     }
+}
+
+/// Whether a block is a paragraph with something in it, in the language around.
+fn is_text(block: &Block) -> bool {
+    matches!(&block.kind, BlockKind::Paragraph(paragraph) if !paragraph.text.is_empty())
+        && !removed(&block.attrs)
+        && block.attrs.language.is_none()
 }
 
 /// An item of a list, written.

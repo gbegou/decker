@@ -63,7 +63,7 @@ fn numbers_of_their_own_level_and_appendices_print_as_on_the_pages() {
     let text = "# One\n\n## Two {#sec:two}\n\nSee @sec:two.\n\n# Data {.appendix}\n\n## More {.appendix}\n\nEnd.\n";
     let written = written(layout, text);
     let Some(pdf) = printed(&written) else { return };
-    for words in ["I. One", "A. Two", "See subsection I.A", "A Data", "A.1 More"] {
+    for words in ["I. One", "A. Two", "See Section I.A", "A Data", "A.1 More"] {
         assert!(pdf.contains(words), "no \"{words}\" in:\n{pdf}");
     }
 }

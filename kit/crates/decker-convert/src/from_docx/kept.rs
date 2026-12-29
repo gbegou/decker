@@ -34,6 +34,18 @@ pub(super) struct Kept {
 }
 
 impl Kept {
+    /// The keys of the entries of the list of references, in its order: the numbers of their bookmarks.
+    pub(super) fn in_order(&self) -> Vec<&str> {
+        let rank = |bookmark: &str| {
+            let (rank, _) = bookmark.strip_prefix(super::fields::CITED)?.split_once('_')?;
+            rank.parse::<usize>().ok()
+        };
+        let mut keys: Vec<(usize, &str)> =
+            self.names.iter().filter_map(|(bookmark, key)| Some((rank(bookmark)?, key.as_str()))).collect();
+        keys.sort_unstable();
+        keys.into_iter().map(|(_, key)| key).collect()
+    }
+
     /// Reads the part from a package. Empty when it is not there. `and` is the word between two authors.
     pub(super) fn read(package: &Package, and: &str) -> Kept {
         let mut kept = Kept::default();
@@ -65,6 +77,11 @@ impl Kept {
                     let checksum = node.attribute("crc32").and_then(|sum| u32::from_str_radix(sum, 16).ok());
                     if let Some(checksum) = checksum {
                         kept.pictures.insert(checksum, content.to_string());
+                    }
+                }
+                "authors" => {
+                    if let Some(key) = node.attribute("key") {
+                        kept.authors.insert(key.to_string(), content.to_string());
                     }
                 }
                 "name" => {

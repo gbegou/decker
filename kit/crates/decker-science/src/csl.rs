@@ -28,7 +28,7 @@ const DEFAULT_STYLE: &str = "ieee";
 
 /// Whether a style is a citation style of one's own: the name of a CSL file
 /// (`journal-of-fluid-mechanics.csl`) and not one of [`STYLES`].
-fn is_csl_file(style: &str) -> bool {
+pub fn is_csl_file(style: &str) -> bool {
     style.to_ascii_lowercase().ends_with(".csl")
 }
 

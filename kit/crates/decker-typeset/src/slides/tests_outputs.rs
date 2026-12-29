@@ -60,6 +60,19 @@ fn an_output_has_only_its_slides_and_the_editor_has_them_all() {
 }
 
 #[test]
+fn the_notes_have_the_slides_of_the_talk_and_those_of_the_handout() {
+    let presentation = four_visibilities();
+    let ids: Vec<_> = presentation.slides().iter().map(|slide| slide.id).collect();
+    let options = Options { pages: Pages::Notes, output: Some(Output::Talk), ..Options::default() };
+    let written = sound(&presentation, &options).written;
+    let slides: Vec<_> = written.pages.iter().map(|page| page.slide).collect();
+    assert_eq!(slides, [ids[0], ids[1], ids[3]], "all but the draft");
+    for number in ["Page 1 of 2", "Page 1\\.1 of 2", "Page 2 of 2"] {
+        assert!(written.source.contains(number), "{number}: {}", written.source);
+    }
+}
+
+#[test]
 fn the_notes_are_printed_under_the_slide_and_a_mistake_in_them_does_not_stop_the_rest() {
     let mut presentation = Presentation::new();
     let slide = presentation.push_slide(SlideAttrs::default());

@@ -12,6 +12,9 @@ two_columns = ["5p", "twocolumn"]
 pages = { "1p" = "Elsevier 1p", "3p" = "Elsevier 3p", "5p" = "Elsevier 5p" }
 # The class loads natbib itself.
 not_loaded = ["natbib"]
+says_appendix = true
+# Several numbers in one pair of brackets, as on the pages: [1–3].
+preamble = '\biboptions{sort&compress}'
 
 [title_block]
 form = "listed"
@@ -24,7 +27,8 @@ author = '''
 #3'''
 mark = '[#1]'
 email = '\ead{#1}'
-affiliation = '\affiliation#2{#1}'
+# The class reads a list of settings here: a name alone would lose its commas.
+affiliation = '\affiliation#2{organization={#1}}'
 keywords = '''
 \begin{keyword}
 #1

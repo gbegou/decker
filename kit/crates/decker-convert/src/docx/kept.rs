@@ -69,6 +69,10 @@ impl Writer<'_> {
                 Err(_) => out.push_str(&format!("<file name=\"{}\" missing=\"true\"/>", xml(name))),
             }
         }
+        // The names a citation style writes in a sentence, where they are not those of the entry.
+        for (key, names) in self.bibliography.named(&decker_doc::citations_of(self.document)) {
+            out.push_str(&format!("<authors key=\"{}\">{}</authors>", xml(&key), xml(&names)));
+        }
         // LibreOffice gives the pictures names of its own: they are known by what is in them.
         for media in &self.media {
             out.push_str(&format!(

@@ -125,6 +125,8 @@ impl Importer<'_> {
             for label in labels.into_iter().map(str::trim).filter(|label| !label.is_empty()) {
                 self.reference(label.to_string(), form, node, out);
             }
+        } else if let Some(label) = referred(command) {
+            self.reference(label, ReferenceForm::Full, node, out);
         } else {
             self.other_command(command, node, style, out);
         }
@@ -139,7 +141,7 @@ impl Importer<'_> {
     fn other_command(&mut self, command: &Command, node: &Node, style: &CharStyle, out: &mut Vec<Inline>) {
         let argument = command.mandatory(0).unwrap_or_default();
         match command.name.as_str() {
-            "footnote" | "thanks" => out.push(Inline::note(self.text(argument))),
+            "footnote" | "thanks" | "footnotetext" => out.push(Inline::note(self.text(argument))),
             "\\" | "newline" | "linebreak" => out.push(Inline::new(InlineKind::LineBreak)),
             "href" => {
                 let link = CharStyle { link: Some(trimmed(argument)), ..style.clone() };
@@ -167,7 +169,6 @@ impl Importer<'_> {
             "subref" => self.reference(trimmed(argument), ReferenceForm::Number, node, out),
             "ding" => out.push(Inline::run(&dingbat(&trimmed(argument)), style.clone())),
             "tnoteref" => out.extend(self.notes_marked(&trimmed(argument))),
-            "footnotetext" => out.push(Inline::note(self.text(argument))),
             "doi" => {
                 let address = format!("https://doi.org/{}", trimmed(argument));
                 out.push(Inline::run(&trimmed(argument), CharStyle { link: Some(address), ..style.clone() }));
@@ -422,6 +423,17 @@ fn citation_form(name: &str) -> Option<CitationForm> {
         "citeyear" | "citeyearpar" => Some(CitationForm::YearOnly),
         _ => None,
     }
+}
+
+/// The label a `\hyperref` leads to, when its words are a word and the number of that label.
+fn referred(command: &Command) -> Option<String> {
+    let label = trimmed(command.optional(0).filter(|_| command.name == "hyperref")?);
+    let words = command.mandatory(0)?;
+    let is_number = |node: &Node| match &node.kind {
+        NodeKind::Command(inside) => inside.name == "ref" && trimmed(inside.mandatory(0).unwrap_or_default()) == label,
+        _ => false,
+    };
+    (words.last().is_some_and(is_number) && words.len() <= 3).then_some(label)
 }
 
 /// What a reference command prints; `None` for a command that is not a reference.

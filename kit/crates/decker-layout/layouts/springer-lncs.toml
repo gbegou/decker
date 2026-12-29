@@ -8,7 +8,7 @@ margins = { top = "132.66pt", bottom = "162.14pt", left = "44mm", right = "44mm"
 [text]
 size = "10pt"
 leading = 0.526
-indent = "10pt"
+indent = "14.9pt"
 
 [headings]
 sizes = ["12pt", "10pt", "10pt"]

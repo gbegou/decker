@@ -66,8 +66,10 @@ impl Importer<'_> {
     pub(super) fn line(&mut self, node: Node<'_, '_>) -> Line {
         let mut line = Line { mark: mark_revision(child(node, "pPr")), ..Line::default() };
         self.content(node, &mut line);
-        line.inlines =
-            super::citations::gather(super::pieces::cut(std::mem::take(&mut line.inlines), &self.kept.authors));
+        line.inlines = {
+            let cut = super::pieces::cut(std::mem::take(&mut line.inlines), &self.kept.authors);
+            super::citations::gather(cut, &self.kept.in_order())
+        };
         settle_languages(&mut line.inlines);
         let words = decker_layout::words(&self.document.meta.language);
         super::fields::designators(&mut line.inlines, words);

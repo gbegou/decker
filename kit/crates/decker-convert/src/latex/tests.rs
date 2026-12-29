@@ -256,7 +256,8 @@ fn latex_typesets_the_exported_folder() {
 
     let (written, files) = export(&read(PAPER), None, &from, &to).expect("exported");
     assert_eq!(files, ["main.tex", "references.bib", "figures/tank.png"]);
-    assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+    let codes: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
+    assert_eq!(codes, ["latex.references"], "{:?}", written.diagnostics);
 
     // The machines that have no LaTeX check the rest only.
     if Command::new("pdflatex").arg("--version").output().is_err() {
@@ -390,4 +391,38 @@ fn captions_and_first_paragraphs_follow_the_layout() {
     assert!(english.contains("\\usepackage{indentfirst}\n"), "{english}");
     assert!(written(&header("fr", "never")).tex.contains("\\frenchsetup{IndentFirst=false}\n"));
     assert!(!written(&header("fr", "auto")).tex.contains("indentfirst"));
+}
+
+#[test]
+fn a_reference_has_the_words_and_the_brackets_of_the_pages() {
+    let tex = written(
+        "# A {#sec:a}\n\n## B {#sec:b}\n\n$$\nx\n$$ {#eq:x}\n\nThen @sec:a, @sec:b, @eq:x, @sec:c and @sec:d.\n\n\
+         # C {#sec:c .appendix}\n\n## D {#sec:d}\n",
+    )
+    .tex;
+    for line in [
+        "\\def\\bracketedequation~#1\\null{Equation~(#1)\\null}",
+        "\\def\\sectionautorefname{Section}",
+        "\\def\\subsectionautorefname{Section}",
+        "\\let\\equationautorefname\\bracketedequation",
+        "\\def\\appendixautorefname{Appendix}",
+        // hyperref would call it a section.
+        "\\hyperref[sec:d]{Appendix~\\ref*{sec:d}}",
+        // The text goes on after a formula: no blank line, which would push it in.
+        "\\end{equation}\nThen \\autoref{sec:a}",
+    ] {
+        assert!(tex.contains(line), "{line}: {tex}");
+    }
+}
+
+#[test]
+fn paragraphs_and_numbers_are_those_of_the_pages() {
+    let spaced = written("One.\n\nTwo.\n").tex;
+    assert!(spaced.contains(", indent=0bp]{parskip}"), "{spaced}");
+    let pushed = written(
+        "+++\n[layout.text]\nindent = \"12pt\"\n[layout.numbering]\nequations_by_section = true\n+++\n\nOne.\n",
+    )
+    .tex;
+    assert!(pushed.contains("\\setlength{\\parindent}{12bp}") && !pushed.contains("parskip"), "{pushed}");
+    assert!(pushed.contains("\\counterwithin{equation}{section}"), "{pushed}");
 }

@@ -9,7 +9,7 @@
 //! to the number alone are links to the bookmark, with the text as it is.
 
 use decker_doc::Counted;
-use decker_text::{Acronym, AcronymForm, Reference, ReferenceForm};
+use decker_text::{Acronym, AcronymForm, CharStyle, Reference, ReferenceForm};
 
 use super::markup::xml;
 use super::Writer;
@@ -78,7 +78,12 @@ impl Writer<'_> {
 
     /// A link inside the document, to a bookmark, showing `words`.
     pub(super) fn link(&mut self, bookmark: &str, words: &str) -> String {
-        let runs = self.words(words);
+        self.link_styled(bookmark, words, &CharStyle::default())
+    }
+
+    /// As [`Writer::link`], for words in a look of their own.
+    pub(super) fn link_styled(&mut self, bookmark: &str, words: &str, look: &CharStyle) -> String {
+        let runs = self.styled(words, look);
         format!("<w:hyperlink w:anchor=\"{}\" w:history=\"1\">{runs}</w:hyperlink>", xml(bookmark))
     }
 

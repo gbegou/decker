@@ -61,6 +61,7 @@ mod symbol_links;
 mod timing;
 mod too_wide;
 mod typeset;
+mod works;
 mod write;
 
 pub use borrowed::LettersApart;
@@ -95,6 +96,7 @@ pub use symbol_links::SymbolLinks;
 pub use timing::{timings, typst_version, Timings};
 pub use too_wide::too_wide;
 pub use typeset::{typeset, typeset_after, typeset_showing, Typeset};
+pub use works::{works, Citing, Printed, PrintedAs, PrintedWork, Works, WorksStyle};
 pub use write::{
     decimal_commas, formula_as_typed, formula_problem, hint_for_name, is_long, only_sets, raw_as_typed, write,
     write_readable, write_readable_placed, AcronymForms, ByParts, Changes, ChapterAlone, ChapterPlaces, Earlier, Held,

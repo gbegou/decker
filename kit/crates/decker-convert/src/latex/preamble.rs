@@ -89,7 +89,7 @@ impl Writer<'_> {
         }
         if own {
             out.push_str(&self.looks_of_captions());
-            out.push_str(self.first_paragraphs());
+            out.push_str(&self.paragraphs());
         }
         if self.cited {
             out.push_str(&if own { self.natbib() } else { journal_natbib(journal) });
@@ -97,6 +97,7 @@ impl Writer<'_> {
         if wanted("hyperref") {
             out.push_str("\\usepackage{hyperref}\n");
         }
+        out.push_str(&self.names.lines());
         if !journal.latex.preamble.is_empty() {
             let _ = writeln!(out, "{}", journal.latex.preamble);
         }
@@ -107,6 +108,18 @@ impl Writer<'_> {
             let _ = writeln!(out, "{}", class.preamble.trim_end());
         }
         out
+    }
+
+    /// How paragraphs are told apart: by a space between them, or by their first line. The classes of LaTeX push the
+    /// first line in.
+    fn paragraphs(&self) -> String {
+        let text = &self.layout.text;
+        if text.indent > 0.0 {
+            return format!("{}\\setlength{{\\parindent}}{{{}bp}}\n", self.first_paragraphs(), number(text.indent));
+        }
+        // LaTeX counts from the usual place of the next line, decker from the foot of the letters.
+        let skip = (text.paragraph_spacing - text.leading).max(0.0) * text.size;
+        format!("\\usepackage[skip={}bp, indent=0bp]{{parskip}}\n", number(skip))
     }
 
     /// The class and the page of a document that names no class: `article` or `report`,

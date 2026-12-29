@@ -136,6 +136,8 @@ pub struct JournalClass {
     /// How many levels of headings a class has that numbers none: it knows neither a starred heading nor a
     /// deeper level, and has no appendix; a cross-reference to a heading is its title. 0 for the usual classes.
     pub bare_headings: usize,
+    /// Whether the number of an appendix has the word in it, "Appendix A": a reference does not write it again.
+    pub says_appendix: bool,
     /// Lines the export writes after the packages, for what they expect of a class and this one has not;
     /// empty for none.
     pub preamble: String,

@@ -22,7 +22,7 @@
 use std::collections::{HashMap, HashSet};
 
 use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
-use decker_text::{InlineKind, Text};
+use decker_text::{Citation, InlineKind, Text};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
@@ -347,20 +347,38 @@ pub fn panel_letter(rank: usize) -> String {
     Numeral::LowerLetter.write(rank + 1)
 }
 
-/// Adds the keys a text cites, notes included, to `cited`, each once. The slides, which are not
-/// numbered here, are asked the same.
-pub fn cite(text: &Text, cited: &mut Vec<String>) {
+/// The citations of a text, notes included, in the order they are read.
+///
+/// ```
+/// let text = decker_text::markdown::read("As [@a; @b] and @c say.", &Default::default());
+/// assert_eq!(decker_doc::citations(&text).len(), 2);
+/// ```
+pub fn citations(text: &Text) -> Vec<&Citation> {
+    let mut found = Vec::new();
     for inline in text.inlines() {
         match &inline.kind {
-            InlineKind::Citation(citation) => {
-                for item in &citation.items {
-                    if !cited.contains(&item.key) {
-                        cited.push(item.key.clone());
-                    }
-                }
-            }
-            InlineKind::Note(note) => cite(&note.content, cited),
+            InlineKind::Citation(citation) => found.push(citation),
+            InlineKind::Note(note) => found.extend(citations(&note.content)),
             _ => {}
+        }
+    }
+    found
+}
+
+/// The citations of a document, in the order they are numbered by.
+pub fn citations_of(document: &Document) -> Vec<&Citation> {
+    let texts = document
+        .blocks()
+        .iter()
+        .flat_map(|block| block.kind.parts().into_iter().filter_map(|part| block.kind.text(&part)).collect::<Vec<_>>());
+    texts.flat_map(citations).collect()
+}
+
+/// Adds the keys a text cites, notes included, to `cited`, each once.
+fn cite(text: &Text, cited: &mut Vec<String>) {
+    for item in citations(text).into_iter().flat_map(|citation| &citation.items) {
+        if !cited.contains(&item.key) {
+            cited.push(item.key.clone());
         }
     }
 }

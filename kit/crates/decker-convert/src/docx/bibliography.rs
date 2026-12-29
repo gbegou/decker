@@ -1,5 +1,6 @@
 //! Citations and the list of entries cited: their text (`crate::cited`) as runs, each citation linked to
-//! its work in the list.
+//! its work in the list. The bookmarks are numbered in the order of the list, by which the import knows what a range
+//! such as `[1–4]` cites.
 
 use std::collections::HashMap;
 
@@ -25,8 +26,8 @@ impl Writer<'_> {
         for piece in self.bibliography.citation(citation) {
             let bookmark = piece.key.and_then(|key| self.cite_bookmarks.get(&key).cloned());
             out.push_str(&match bookmark {
-                Some(bookmark) => self.link(&bookmark, &piece.text),
-                None => self.words(&piece.text),
+                Some(bookmark) => self.link_styled(&bookmark, &piece.text, &piece.style),
+                None => self.styled(&piece.text, &piece.style),
             });
         }
         out
@@ -45,12 +46,14 @@ impl Writer<'_> {
         let mut out = paragraph(&properties, &plain_run("", &self.layout.words.references));
         for entry in list {
             let mut content = String::new();
-            if let Some(number) = entry.number {
-                content.push_str(&plain_run("", &format!("[{number}]")));
+            for (words, look) in &entry.mark {
+                content.push_str(&self.styled(words.trim_end(), look));
+            }
+            if !entry.mark.is_empty() {
                 content.push_str("<w:r><w:tab/></w:r>");
             }
-            for (words, italic) in entry.pieces {
-                content.push_str(&plain_run(if italic { "<w:i/>" } else { "" }, &words));
+            for (words, look) in &entry.pieces {
+                content.push_str(&self.styled(words, look));
             }
             let bookmark = self.cite_bookmarks.get(&entry.key).cloned().unwrap_or_default();
             let id = self.next_id();

@@ -178,8 +178,8 @@ impl Writer<'_> {
         out
     }
 
-    /// The words captions, headings and references say, where they are not those of the language. `babel` says its own
-    /// when the document begins: these come after.
+    /// The words captions and chapters say, where they are not those of the language. `babel` says its own when the
+    /// document begins: these come after. Those of references are in `references.rs`.
     fn names(&self) -> String {
         let (captions, words) = (&self.layout.captions, self.layout.words);
         let mut lines = String::new();
@@ -187,19 +187,12 @@ impl Writer<'_> {
             [("figure", &captions.figure, &words.figure), ("table", &captions.table, &words.table)]
         {
             if own != usual {
-                let own = escape(own);
-                let _ = write!(lines, "\\def\\{name}name{{{own}}}\\def\\{name}autorefname{{{own}}}");
+                let _ = write!(lines, "\\def\\{name}name{{{}}}", escape(own));
             }
         }
         let headings = &self.layout.headings;
-        if let Some(word) = headings.numbering.as_ref().and_then(Pattern::word) {
-            let word = escape(word);
-            if headings.chapters {
-                let _ = write!(lines, "\\def\\chaptername{{{word}}}\\let\\@chapapp\\chaptername");
-            }
-            for counter in self.heading_counters() {
-                let _ = write!(lines, "\\def\\{counter}autorefname{{{word}}}");
-            }
+        if let Some(word) = headings.numbering.as_ref().and_then(Pattern::word).filter(|_| headings.chapters) {
+            let _ = write!(lines, "\\def\\chaptername{{{}}}\\let\\@chapapp\\chaptername", escape(word));
         }
         if lines.is_empty() {
             return lines;

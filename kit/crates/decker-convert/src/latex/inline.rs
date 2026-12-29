@@ -216,17 +216,17 @@ impl Writer<'_> {
 
 impl Writer<'_> {
     /// A cross-reference. A class that numbers no heading has only the title of one to say.
-    fn reference(&self, reference: &Reference) -> String {
+    fn reference(&mut self, reference: &Reference) -> String {
         // `\eqref` is for equations: it writes the parentheses upright in a slanted text, too.
         let is_equation = |found: &Block| {
             found.attrs.label.as_ref() == Some(&reference.label) && matches!(found.kind, BlockKind::Equation(_))
         };
         if reference.form == ReferenceForm::Parens && !self.document.blocks().iter().any(is_equation) {
             let number = Reference { form: ReferenceForm::Number, ..reference.clone() };
-            return format!("({})", reference_command(&number));
+            return format!("({})", self.names.command(&number));
         }
         if reference.form == ReferenceForm::Page || self.layout.latex_class.journal().latex.bare_headings == 0 {
-            return reference_command(reference);
+            return self.names.command(reference);
         }
         let (label, document) = (&reference.label, self.document);
         let title = document.blocks().iter().find_map(|found| match &found.kind {
@@ -234,10 +234,10 @@ impl Writer<'_> {
             _ => None,
         });
         // The words of the title are enough: it may itself hold a cross-reference.
-        title.map_or_else(
-            || reference_command(reference),
-            |title| format!("\\hyperref[{label}]{{{}}}", escape(&bookmark(title))),
-        )
+        match title {
+            Some(title) => format!("\\hyperref[{label}]{{{}}}", escape(&bookmark(title))),
+            None => self.names.command(reference),
+        }
     }
 }
 
@@ -249,17 +249,6 @@ fn around(item: &CitationItem) -> String {
         (true, false) => format!("[{}]", escape(&item.locator)),
         (false, _) => format!("[{}][{}]", escape(&item.prefix), escape(&item.locator)),
     }
-}
-
-/// A cross-reference: `\autoref` writes the word and the number ("Figure 2").
-fn reference_command(reference: &Reference) -> String {
-    let command = match reference.form {
-        ReferenceForm::Full => "autoref",
-        ReferenceForm::Number => "ref",
-        ReferenceForm::Parens => "eqref",
-        ReferenceForm::Page => "pageref",
-    };
-    format!("\\{command}{{{}}}", reference.label)
 }
 
 /// An entry of the index, for `\index`: the levels are joined by `!`, and the

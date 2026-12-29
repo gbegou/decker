@@ -16,7 +16,7 @@ export const pdf = {
   "pdf.everything": option("All slides"),
   "pdf.everythingHint": hint("Every slide, drafts included, one page per slide, to proofread."),
   "pdf.notes": option("Speaker notes"),
-  "pdf.notesHint": hint("Each slide in the talk, with its speaker notes underneath, to print."),
+  "pdf.notesHint": hint("Each slide with its speaker notes underneath, to print. Slides only in the handout are there too; drafts aren't."),
   "pdf.part": label("Export"),
   "pdf.chapter": option("Chapter only"),
   "pdf.chapterHint": hint("Only this chapter, with the page numbers it has in the whole document."),

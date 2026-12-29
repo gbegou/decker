@@ -41,8 +41,8 @@ fn revtex_follows_each_author_with_their_address_and_institutions() {
 fn elsevier_numbers_the_institutions_in_its_front_matter() {
     let tex = tex_for("elsarticle", &["preprint"]);
     let block = "\\begin{frontmatter}\n\\title{Waves in a \\emph{shallow} tank}\n\\author[1,2]{Ana Le Gall}\n\
-                 \\ead{ana@example.org}\n\\author[2]{Ben O'Neil}\n\\affiliation[1]{University of Brest}\n\
-                 \\affiliation[2]{Ifremer}\n";
+                 \\ead{ana@example.org}\n\\author[2]{Ben O'Neil}\n\\affiliation[1]{organization={University of Brest}}\n\
+                 \\affiliation[2]{organization={Ifremer}}\n";
     assert!(tex.contains(block), "{tex}");
     assert!(tex.contains("\\begin{keyword}\nwaves \\sep tanks\n\\end{keyword}\n\\end{frontmatter}\n\n"), "{tex}");
     assert!(!tex.contains("\\maketitle"), "{tex}");
@@ -181,7 +181,8 @@ fn typesets(class: &str, options: &[&str]) {
     let notations = decker_science::notations::NotationSet::from_toml(NOTATIONS).expect("a valid set");
     let paper = read(&format!("{}{MORE}{THEOREMS}", paper_for(class, options)));
     let (written, _) = export(&paper, Some(&notations), &from, &to).expect("exported");
-    assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
+    let codes: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
+    assert_eq!(codes, ["latex.references"], "{:?}", written.diagnostics);
     let passed = run("pdflatex", "main.tex", &to);
     let log = std::fs::read_to_string(to.join("main.log")).unwrap_or_default();
     assert!(passed, "{class}:\n{}\n{log}", written.tex);

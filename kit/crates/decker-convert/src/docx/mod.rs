@@ -279,13 +279,16 @@ impl<'a> Writer<'a> {
     ) -> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         let numbers = only.map_or_else(|| decker_doc::numbers(document, &layout), |only| only.numbers.clone());
-        let (bibliography, mut diagnostics) = crate::cited::Bibliography::read(
-            &document.meta.bibliography,
+        let sources = crate::cited::Sources {
+            files: &document.meta.bibliography,
             folder,
-            numbers.cited.clone(),
-            (&layout.citation_style, &layout.words.and),
-            "docx.bibliography",
-        );
+            style: &layout.citation_style,
+            and: &layout.words.and,
+            language: &document.meta.language,
+            code: "docx.bibliography",
+        };
+        let (bibliography, mut diagnostics) =
+            crate::cited::Bibliography::read(&sources, &decker_doc::citations_of(document));
         // Bookmarks are named in the order of the labels, so that a document gives the
         // same file every time.
         let mut labels: Vec<&String> = numbers.labels.keys().collect();
@@ -305,7 +308,7 @@ impl<'a> Writer<'a> {
             notations,
             symbols: formula::Symbols::new(notations, &document.meta.language),
             atom_language: None,
-            cite_bookmarks: bibliography::bookmarks(&numbers.cited),
+            cite_bookmarks: bibliography::bookmarks(bibliography.keys()),
             numbers,
             starts: only.map(|only| only.starts),
             sequences: BTreeSet::new(),

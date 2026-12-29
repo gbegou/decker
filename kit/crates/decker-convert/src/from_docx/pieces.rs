@@ -9,6 +9,8 @@ use std::collections::HashMap;
 
 use decker_text::{Inline, InlineKind};
 
+use super::citations::is_citation;
+
 /// Cuts the runs beside citations. `names` are the authors of each entry as a sentence names them, by key: they
 /// tell `Knuth [` of the export from words of the person.
 pub(super) fn cut(inlines: Vec<Inline>, names: &HashMap<String, String>) -> Vec<Inline> {
@@ -20,7 +22,7 @@ pub(super) fn cut(inlines: Vec<Inline>, names: &HashMap<String, String>) -> Vec<
             out.push(inline.clone());
             continue;
         };
-        let after = at.checked_sub(1).and_then(|before| inlines.get(before)).and_then(key).is_some();
+        let after = at.checked_sub(1).and_then(|before| inlines.get(before)).is_some_and(is_citation);
         let before = inlines.get(at + 1).and_then(key);
         let mut pieces: Vec<&str> = Vec::new();
         let mut rest = run.text.as_str();
@@ -59,19 +61,11 @@ fn with_text(inline: &Inline, text: &str) -> Inline {
 fn end<'t>(text: &'t str, next: bool, in_sentence: bool, pieces: &mut Vec<&'t str>) -> &'t str {
     let place = |words: &str| words.is_empty() || words.starts_with(", ");
     if let Some(close) = text.find([']', ')']).filter(|close| place(&text[..*close])) {
-        // Between two entries with words, in brackets of their own: `], also [` is one piece.
-        let (inside, rest) = (&text[..close], &text[close..]);
-        let words_between = rest.len() > 4
-            && rest[1..].starts_with([',', ';'])
-            && rest[1..].find([']', '[', '(']) == Some(rest.len() - 2);
-        if next && words_between && !in_sentence {
-            pieces.extend([inside, rest]);
-            return "";
-        }
+        // `], also [` of the export is a link: as text, these are words of the sentence.
         if in_sentence {
             pieces.push(&text[..=close]);
         } else {
-            pieces.extend([inside, &text[close..=close]]);
+            pieces.extend([&text[..close], &text[close..=close]]);
         }
         return &text[close + 1..];
     }
@@ -81,7 +75,8 @@ fn end<'t>(text: &'t str, next: bool, in_sentence: bool, pieces: &mut Vec<&'t st
         pieces.extend([&text[..apart], &text[apart..]]);
         return "";
     }
-    if next {
+    // `; also ` before the next entry; with a bracket in it, the sentence went on.
+    if next && text.starts_with([',', ';']) && !text.contains(['[', '(']) {
         pieces.push(text);
         return "";
     }
@@ -98,9 +93,9 @@ fn start<'t>(text: &'t str, names: Option<&str>, pieces: &mut Vec<&'t str>) -> b
     };
     let head = &text[..open];
     let Some(names) = names.filter(|names| !names.is_empty()) else {
-        // An entry decker does not know: what is before the bracket may be its authors.
-        pieces.push(text);
-        return !head.is_empty();
+        // An entry decker does not know: what is before the bracket may be its authors, or the sentence.
+        pieces.extend([head, &text[open..=open], &text[open + 1..]]);
+        return false;
     };
     if let Some(sentence) = head.strip_suffix(' ').and_then(|head| head.strip_suffix(names)) {
         pieces.extend([sentence, &text[sentence.len()..]]);
@@ -126,7 +121,7 @@ mod tests {
             }
             None => Inline::run(piece, CharStyle::default()),
         });
-        decker_text::markdown::write_on_one_line(&Text::from_inlines(gather(cut(inlines.collect(), &names))))
+        decker_text::markdown::write_on_one_line(&Text::from_inlines(gather(cut(inlines.collect(), &names), &[])))
     }
 
     #[test]
@@ -137,6 +132,7 @@ mod tests {
             read(&["It is [", "→doe", ", p. 3, ", "→roe", "], [", "→doe", "]."]),
             "It is [@doe, p. 3; @roe], [@doe]."
         );
+        assert_eq!(read(&["In [", "→doe", "], and in a book [", "→roe", "]."]), "In [@doe], and in a book [@roe].");
         assert_eq!(read(&["It is (see ", "→doe", "; ", "→roe", ") (so)."]), "It is [see @doe; @roe] (so).");
         assert_eq!(read(&["By Doe [", "→doe", "]; Roe [", "→roe", "]."]), "By [@doe; @roe].");
     }

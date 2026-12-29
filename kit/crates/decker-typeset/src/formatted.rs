@@ -108,6 +108,8 @@ pub(crate) struct Ways {
     pub(crate) has_locators: bool,
     /// The brackets around a whole citation, as [`citation_brackets`] gives them.
     pub(crate) brackets: Option<(char, char)>,
+    /// Whether it prints raised numbers, those of Nature.
+    pub(crate) raised: bool,
 }
 
 /// What the citations of a bundled style can say. A style of the person's own, which only Typst reads,
@@ -119,7 +121,7 @@ pub(crate) fn ways_of(style: &str) -> Ways {
     if let Some(ways) = known.get(style) {
         return *ways;
     }
-    let ways = tried(style).unwrap_or(Ways { by_author: true, has_locators: true, brackets: None });
+    let ways = tried(style).unwrap_or(Ways { by_author: true, has_locators: true, brackets: None, raised: false });
     known.insert(style.to_string(), ways);
     ways
 }
@@ -139,7 +141,12 @@ fn tried(name: &str) -> Option<Ways> {
     let request = BibliographyRequest { style: &style, locale: Some(LocaleCode::en_us()), locale_files: &locales };
     let printed = driver.finish(request).citations;
     let has_locators = printed.first().is_some_and(|printed| has_place(&printed.citation));
-    Some(Ways { by_author: !notes && cites_by_author(name)?, has_locators, brackets: citation_brackets(name) })
+    Some(Ways {
+        by_author: !notes && cites_by_author(name)?,
+        has_locators,
+        brackets: citation_brackets(name),
+        raised: style.citation.layout.vertical_align == Some(VerticalAlign::Sup),
+    })
 }
 
 /// Whether the place in the work is somewhere in what a style made.

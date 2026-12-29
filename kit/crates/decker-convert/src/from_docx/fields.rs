@@ -227,11 +227,21 @@ impl Importer<'_> {
                     None => key.split_once('_').map_or(key, |(_, key)| key).to_string(),
                 };
                 let at = self.revision_of(&field);
-                // The words before a citation, with the bracket that opens it (`citations.rs`).
-                let prefix = Some(shown).filter(|shown| shown.ends_with(['[', '('])).unwrap_or_default();
-                let item = decker_text::CitationItem { key, prefix, locator: String::new() };
-                let citation = Citation { items: vec![item], form: CitationForm::Parenthetical };
-                self.with_revision(at, |importer| importer.emit(line, InlineKind::Citation(citation)));
+                // What is around an entry can be a link too (`citations.rs`).
+                let (around, label) = super::citations::words_and_label(&shown);
+                let words = Some(around).filter(|words| !words.is_empty()).map(super::citations::linked_words);
+                let named = (words.is_none() || !label.is_empty()).then(String::new);
+                let is_raised = field.shown.iter().all(|inline| {
+                    matches!(&inline.kind, InlineKind::Run(run) if run.style.script == decker_text::Script::Superscript)
+                });
+                let locator = if is_raised { super::citations::RAISED } else { "" };
+                self.with_revision(at, |importer| {
+                    for prefix in words.into_iter().chain(named) {
+                        let item = decker_text::CitationItem { key: key.clone(), prefix, locator: locator.to_string() };
+                        let citation = Citation { items: vec![item], form: CitationForm::Parenthetical };
+                        importer.emit(line, InlineKind::Citation(citation));
+                    }
+                });
             } else if anchor.starts_with("_Ref") {
                 let first = shown.trim().chars().next().unwrap_or_default();
                 let form = match shown_form(shown.trim()) {

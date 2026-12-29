@@ -1,6 +1,6 @@
 //! Citations on slides and the list of the entries cited, as text: PowerPoint has neither.
 
-use decker_doc::{cite, Diagnostic};
+use decker_doc::{citations, Diagnostic};
 use decker_slides::{Element, Paragraph, Presentation, References, TextBody};
 use decker_text::{CharStyle, Citation, Text};
 
@@ -8,7 +8,7 @@ use super::elements::Placed;
 use super::markup::{geometry, Orientation};
 use super::text::RunDefaults;
 use super::{Part, Writer};
-use crate::cited::Bibliography;
+use crate::cited::{Bibliography, Cited, Sources};
 
 /// The size of the list, in points, when it says none: as in the PDF.
 const LIST_SIZE: f64 = 18.0;
@@ -23,14 +23,22 @@ pub(super) fn bibliography(presentation: &Presentation, folder: &std::path::Path
     layout.citations.style.clone_from(&presentation.settings.citation_style);
     let style = decker_layout::resolve(&layout, &presentation.meta.language).citation_style;
     let and = &decker_layout::words(&presentation.meta.language).and;
-    Bibliography::read(&presentation.meta.bibliography, folder, cited, (&style, and), "pptx.bibliography")
+    let sources = Sources {
+        files: &presentation.meta.bibliography,
+        folder,
+        style: &style,
+        and,
+        language: &presentation.meta.language,
+        code: "pptx.bibliography",
+    };
+    Bibliography::read(&sources, &cited)
 }
 
-/// Adds the keys an element cites, and those inside it, in the order they are read.
-fn cite_all(element: &Element, cited: &mut Vec<String>) {
+/// Adds the citations of an element, and of those inside it, in the order they are read.
+fn cite_all<'a>(element: &'a Element, cited: &mut Vec<&'a Citation>) {
     for part in element.kind.parts() {
         if let Some(text) = element.kind.text(&part) {
-            cite(text, cited);
+            cited.extend(citations(text));
         }
     }
     element.kind.children().iter().for_each(|child| cite_all(child, cited));
@@ -43,8 +51,15 @@ impl Writer<'_> {
             let message = format!("The entry {key} is not in the bibliography: the citation key is written instead.");
             self.warn(&part.place.clone(), "pptx.citation", &message);
         }
-        let words: String = self.bibliography.citation(citation).into_iter().map(|piece| piece.text).collect();
-        self.styled(part, &words, &CharStyle::default(), defaults)
+        // The words in one look are one run.
+        let mut pieces: Vec<Cited> = Vec::new();
+        for piece in self.bibliography.citation(citation) {
+            match pieces.last_mut() {
+                Some(last) if last.style == piece.style => last.text.push_str(&piece.text),
+                _ => pieces.push(piece),
+            }
+        }
+        pieces.iter().map(|piece| self.styled(part, &piece.text, &piece.style, defaults)).collect()
     }
 
     /// The list of the entries cited, at the first element that asks for it, as in the PDF.
@@ -62,9 +77,10 @@ impl Writer<'_> {
         self.listed = true;
         let mut paragraphs = Vec::new();
         for entry in list {
-            let mut text = Text::plain(&entry.number.map(|number| format!("[{number}] ")).unwrap_or_default());
-            for (words, italic) in entry.pieces {
-                text.append(Text::styled(&words, CharStyle { italic, ..CharStyle::default() }));
+            let mut text = Text::default();
+            let space = (!entry.mark.is_empty()).then(|| (String::from(" "), CharStyle::default()));
+            for (words, look) in entry.mark.into_iter().chain(space).chain(entry.pieces) {
+                text.append(Text::styled(&words, look));
             }
             let size = Some(references.size.unwrap_or(LIST_SIZE));
             paragraphs.push(Paragraph { text, size, ..Paragraph::default() });

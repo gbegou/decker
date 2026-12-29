@@ -33,7 +33,7 @@ fn signs_and_entries_of_other_programs_are_typeset_by_pdflatex() {
     let body = "Water, H₂O, at 20 °C ≤ α. As @smith and @zak say.\n\n```python\né = 1 # ≤\n```";
     let (written, files) = exported(place.path(), body);
     assert_eq!((written.engine, files.len()), (Engine::Pdf, 2), "{files:?}");
-    assert_eq!(written.diagnostics.len(), 1, "{:?}", written.diagnostics);
+    assert_eq!(written.diagnostics.len(), 2, "{:?}", written.diagnostics);
     assert!(written.diagnostics[0].message.contains("smith"), "{:?}", written.diagnostics);
     let to = place.path().join("exported");
     if !has("pdflatex") || !has("bibtex") {

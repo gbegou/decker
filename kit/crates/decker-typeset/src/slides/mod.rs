@@ -92,7 +92,7 @@ pub enum Pages {
     /// from holds.
     Clicks,
     /// One page of paper a slide: the slide, smaller, and the speaker's notes under it. What
-    /// a speaker prints.
+    /// a speaker prints. With the output of the talk, a slide that is only in the handout has its page too.
     Notes,
     /// The handout on paper: several slides on a page, with lines to write on or not.
     Sheets(Sheets),
@@ -459,13 +459,23 @@ fn on_last_page(content: &mut Content, call: Call) {
     }
 }
 
+impl Options {
+    /// The output a slide is written for: `None` when it is left out, or for the pages of the editor. The
+    /// speaker's notes are on paper: they have the slides of the talk, and those of the handout between them.
+    fn output_of(&self, slide: &Slide) -> Option<Output> {
+        let output = self.output?;
+        let on_paper = (self.pages == Pages::Notes).then_some(Output::Handout);
+        [Some(output), on_paper].into_iter().flatten().find(|output| slide.attrs.visibility.is_in(*output))
+    }
+}
+
 impl Writer<'_> {
     /// Writes the pages of the slides asked for.
     fn write_slides(&mut self, content: &mut Content) {
-        let Options { output, only, .. } = *self.options;
+        let only = self.options.only;
         // A slide keeps its rank among all: its section and numbers are worked out from it.
-        let in_output = |slide: &&Slide| output.is_none_or(|output| slide.attrs.visibility.is_in(output));
-        let slides = self.presentation.slides().iter().enumerate().filter(|(_, slide)| in_output(slide));
+        let written = |slide: &&Slide| self.options.output.is_none() || self.options.output_of(slide).is_some();
+        let slides = self.presentation.slides().iter().enumerate().filter(|(_, slide)| written(slide));
         for (index, slide) in slides {
             match only {
                 Some(only) if only != slide.id => self.pass_slide(slide),

@@ -16,8 +16,9 @@
 //!
 //! The modules are read in this order: `inline` (a text: words, styles, formulas,
 //! citations), `blocks` (paragraphs, headings, lists, formulas), `floats` (figures,
-//! tables, code), `preamble` (the class, the packages), `title` (the title block, as
-//! the journal's record says), `styles` (what the layout says of numbers and running heads), and this file, which puts them together. Beside them, `letters`
+//! tables, code), `references` (what they print), `preamble` (the class, the packages), `title` (the title block, as
+//! the journal's record says), `styles` (what the layout says of numbers and running heads), and this file, which puts
+//! them together. Beside them, `letters`
 //! says which characters pdfLaTeX prints, `entries` makes the bibliography ready for BibTeX, and
 //! `guide` writes how to make the PDF, and `places` finds where each block is in the source.
 //!
@@ -38,6 +39,7 @@ mod languages;
 mod letters;
 mod places;
 mod preamble;
+mod references;
 mod styles;
 mod title;
 
@@ -96,6 +98,8 @@ struct Writer<'a> {
     beside: &'a Beside,
     /// The program the source is written for.
     engine: Engine,
+    /// What the cross-references print.
+    names: references::Names,
     /// The characters of the listings pdfLaTeX has no font for.
     beyond: BTreeSet<char>,
     /// Whether the body has code, which `listings` prints and numbers.
@@ -141,12 +145,14 @@ impl<'a> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         // The class of a journal numbers the pages its own way.
         let front = layout.latex_class.name.is_empty() && document.main_matter().is_some();
+        let names = references::Names::of(document, &layout);
         Writer {
             document,
             layout,
             notations: notations.map(|notations| &notations.set),
             beside,
             engine,
+            names,
             beyond: BTreeSet::new(),
             packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
             listings: false,
@@ -247,6 +253,16 @@ pub fn export(
     export_for(document, notations, from, to, Asked::default())
 }
 
+/// What to say of the list of references, which BibTeX prints in a style of its own; nothing without one.
+fn looks_of_the_references(document: &Document, tex: &str) -> Option<Diagnostic> {
+    let whose = if document.layout.output.latex_class.name.is_empty() { "LaTeX" } else { "the journal's class" };
+    let message = format!(
+        "The citations and the list of references have the style of {whose}: they may be worded or punctuated a \
+         little differently than in the PDF."
+    );
+    tex.contains("\\bibliography{").then(|| Diagnostic::note("latex.references", Place::Document, message))
+}
+
 /// What is asked of an export besides the document.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Asked<'a> {
@@ -294,6 +310,7 @@ pub fn export_for(
     let Prepared { mut written, beside, commands } = prepared(document, notations.as_ref(), from, &cleaner);
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
+    written.diagnostics.extend(looks_of_the_references(document, &written.tex));
     if asked.chapter.is_some() && !written.has_chapters {
         let message = "The PDF has the whole document: a LaTeX class without chapters can't leave some out.";
         written.diagnostics.push(Diagnostic::note("latex.chapter", Place::Document, message));

@@ -224,7 +224,7 @@ fn citations_are_numbers_linked_to_the_list_of_entries() {
     assert!(document.contains(">Airy [</w:t>"), "a citation in the sentence names the author: {document}");
     assert!(document.contains("<w:pStyle w:val=\"Bibliography\"/>"), "{document}");
     assert!(document.contains(">References</w:t>"), "{document}");
-    assert!(document.contains(">G. G. Stokes. </w:t>"), "{document}");
+    assert!(document.contains(">G. G. Stokes, “"), "{document}");
     assert!(document.contains("<w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">Trans. Camb. Phil. Soc.</w:t>"));
 }
 
