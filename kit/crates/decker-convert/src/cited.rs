@@ -562,7 +562,7 @@ mod tests {
         assert_eq!(printed("ieee", aside, two()), "[1], [2, p. 3]");
         assert_eq!(printed("apa", aside, two()), "(Airy & Lamb, 1845; Stokes, 1847, p. 3)");
         assert_eq!(printed("ieee", CitationForm::Narrative, two()), "Stokes [2, p. 3]; Airy and Lamb [1]");
-        assert_eq!(printed("apa", CitationForm::Narrative, two()), "Airy & Lamb (1845); Stokes (1847, p. 3)");
+        assert_eq!(printed("apa", CitationForm::Narrative, two()), "Airy and Lamb (1845); Stokes (1847, p. 3)");
         // A style with no place for the page has it after.
         assert_eq!(printed("nature", CitationForm::Narrative, two()), "Stokes\u{a0}2 (p. 3); Airy and Lamb\u{a0}1");
     }
