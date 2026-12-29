@@ -27,6 +27,7 @@ use decker_text::{InlineKind, Text};
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
 use crate::figure::Picture;
+use crate::section_language::SectionLanguages;
 
 /// What a number counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,7 +152,17 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
     let mut counters = Counters::default();
     // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
     let mut struck: HashSet<String> = HashSet::new();
+    // The words of the block: those of its language, "Table" in an English chapter of a French thesis.
+    let mut sections = SectionLanguages::default();
+    let mut others: HashMap<String, ResolvedLayout> = HashMap::new();
+    let whole = layout;
     for block in blocks {
+        let layout = match sections.next(block) {
+            Some(language) if whole.has_other_words(language) => {
+                &*others.entry(language.to_string()).or_insert_with(|| whole.in_language(language))
+            }
+            _ => whole,
+        };
         // Put back once a removed block has its word: it counts for nothing.
         let earlier = block.is_struck().then(|| counters.clone());
         let found = match &block.kind {
@@ -172,17 +183,9 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
             }
             // A listing is numbered when it has a caption or a label, as a figure of code.
             BlockKind::Code(code) if !code.caption.is_empty() || block.attrs.label.is_some() => {
-                counters.codes += 1;
-                let count = counters.codes;
-                Some(Number::new(Counted::Code, count.to_string(), count, layout.words.listing.clone()))
+                Some(counters.code(layout))
             }
-            BlockKind::Theorem(theorem) if theorem.is_numbered() => {
-                // `entry` gives the count of the kind, made at 0 the first time.
-                let count = counters.theorems.entry(theorem.kind.clone()).or_default();
-                *count += 1;
-                let word = layout.words.theorem(&theorem.kind);
-                Some(Number::new(Counted::Theorem, count.to_string(), *count, word))
-            }
+            BlockKind::Theorem(theorem) if theorem.is_numbered() => Some(counters.theorem(&theorem.kind, layout)),
             _ => None,
         };
         let found = match earlier {
@@ -266,7 +269,7 @@ fn heading_number(
             (counters.figures, counters.tables) = (0, 0);
         }
     }
-    let pattern = if counters.appendix { Pattern::of_appendices() } else { pattern.clone() };
+    let pattern = if counters.appendix { &layout.headings.appendices } else { pattern };
     let own = counters.sections[depth - 1];
     let listed = pattern.format(&counters.sections[..depth]);
     let alone = layout.headings.own_number_only && !counters.appendix;
@@ -278,7 +281,43 @@ fn heading_number(
     Number { kind, text, over, listed, count: own, word }
 }
 
+impl Number {
+    /// The word before the number in a sentence of another language than that of the thing: `layout` is
+    /// the one [`ResolvedLayout::in_language`] gives for it.
+    pub fn word_in<'a>(&'a self, layout: &'a ResolvedLayout) -> &'a str {
+        let words = layout.words;
+        // Numbers may bring a word of their own ("Exercise 2"), which is said in every language.
+        let own = layout.headings.numbering.as_ref().and_then(Pattern::word);
+        match self.kind {
+            Counted::Section | Counted::Chapter if own.is_some() => &self.word,
+            Counted::Section => &words.section,
+            Counted::Chapter => &words.chapter,
+            Counted::Appendix => &words.appendix,
+            Counted::Equation => &words.equation,
+            Counted::Figure | Counted::Panel => &layout.captions.figure,
+            Counted::Table => &layout.captions.table,
+            Counted::Code => &words.listing,
+            // A theorem is called what it is called where it stands.
+            Counted::Theorem => &self.word,
+        }
+    }
+}
+
 impl Counters {
+    /// The number of the next listing.
+    fn code(&mut self, layout: &ResolvedLayout) -> Number {
+        self.codes += 1;
+        Number::new(Counted::Code, self.codes.to_string(), self.codes, layout.words.listing.clone())
+    }
+
+    /// The number of the next theorem of a kind: each kind counts its own.
+    fn theorem(&mut self, kind: &str, layout: &ResolvedLayout) -> Number {
+        // `entry` gives the count of the kind, made at 0 the first time.
+        let count = self.theorems.entry(kind.to_string()).or_default();
+        *count += 1;
+        Number::new(Counted::Theorem, count.to_string(), *count, layout.words.theorem(kind))
+    }
+
     /// The number of the current section of level 1 as it is printed in a number within
     /// sections: `2`, or `B` in the appendices.
     fn section(&self) -> String {

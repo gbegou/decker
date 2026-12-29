@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "5381f05113a8bfc7"
+SCHEMA_FINGERPRINT = "03a9f5042f325211"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -991,6 +991,7 @@ class Call_Choose(t.TypedDict):
 
 
 class _Call_Export_Value_Optional(t.TypedDict, total=False):
+    chapter_only: t.Optional[bool]
     drawings: t.Optional["DrawingsAsked"]
 
 
@@ -1915,6 +1916,8 @@ class CaptionPlace(t.TypedDict):
 
 class _Captions_Optional(t.TypedDict, total=False):
     figure_name: str
+    name_style: "NameStyle"
+    panel_size: float
     table_above: bool
     table_name: str
 
@@ -3215,6 +3218,7 @@ class GroupRow(t.TypedDict):
 
 class _Heading_Optional(t.TypedDict, total=False):
     file: t.Optional[str]
+    section_language: t.Optional[str]
 
 
 class Heading(_Heading_Optional):
@@ -3259,6 +3263,9 @@ class ImportReport(t.TypedDict):
     added: t.List[str]
     duplicates: t.List["Duplicate"]
     renamed: t.List[t.Tuple[str, str]]
+
+
+IndentFirst = t.Literal["auto", "always", "never"]
 
 
 class IndexMark(t.TypedDict):
@@ -3757,6 +3764,9 @@ class ListItem(_ListItem_Optional):
     level: int
     ordered: bool
     text: "Text"
+
+
+ListOrder = t.Literal["listed", "alphabetical", "first-use"]
 
 
 Listing = t.Literal["Contents", "Figures", "Tables", "Codes", "Index", "Symbols", "Acronyms", "Bibliography", "Credits"]
@@ -4520,6 +4530,9 @@ class MisspeltBlock(t.TypedDict):
 class MisspeltSlide(t.TypedDict):
     slide: "SlideId"
     words: t.List["SlideMisspelt"]
+
+
+NameStyle = t.Literal["plain", "bold", "small-caps"]
 
 
 class NewElement_Text(t.TypedDict):
@@ -5503,7 +5516,11 @@ class Quote(t.TypedDict):
     text: "Text"
 
 
-class Raw(t.TypedDict):
+class _Raw_Optional(t.TypedDict, total=False):
+    from_here: bool
+
+
+class Raw(_Raw_Optional):
     latex: str
     typst: str
 
@@ -5553,7 +5570,7 @@ class Reference(t.TypedDict):
     label: str
 
 
-ReferenceForm = t.Literal["Full", "Number", "Page"]
+ReferenceForm = t.Literal["Full", "Number", "Parens", "Page"]
 
 
 class _References_Optional(t.TypedDict, total=False):
@@ -6125,6 +6142,9 @@ class Run(t.TypedDict):
 class _Running_Optional(t.TypedDict, total=False):
     footer: "Heads"
     header: "Heads"
+    header_italic: bool
+    header_rule: bool
+    left_header: "Heads"
     page_numbers: bool
 
 
@@ -6291,6 +6311,7 @@ class _Shown_Optional(t.TypedDict, total=False):
     caret: t.Optional["Caret"]
     chapter_file: t.Optional[str]
     heading: t.Optional["BlockId"]
+    language: t.Optional[str]
     section: t.Optional["Counts"]
     selected: t.Optional["Counts"]
     shape: t.Optional["Shape"]
@@ -7379,6 +7400,8 @@ class Suggestion(t.TypedDict):
 
 class _Symbols_Optional(t.TypedDict, total=False):
     links: bool
+    order: "ListOrder"
+    title: str
 
 
 class Symbols(_Symbols_Optional):
@@ -7450,9 +7473,11 @@ class _TextOptions_Optional(t.TypedDict, total=False):
     font: str
     hyphenate: bool
     indent: "Length"
+    indent_first: "IndentFirst"
     justify: bool
     leading: float
     line_numbers: bool
+    math_font: str
     paragraph_spacing: t.Union[float, t.Literal["auto"]]
     size: "Length"
 

@@ -43,6 +43,20 @@ impl Writer<'_> {
         let mut index = 0;
         while index < blocks.len() {
             let block = &blocks[index];
+            // A section in another language is one environment, not one for each of its paragraphs.
+            let section = self.in_one_language(&blocks[index..]);
+            if section > 1 {
+                let inside = &blocks[index..index + section];
+                let written = self.in_block_language(block, |writer| {
+                    let mut out = String::new();
+                    writer.blocks(inside, &mut out);
+                    out.trim_end().to_string()
+                });
+                out.push_str(&written);
+                out.push_str("\n\n");
+                index += section;
+                continue;
+            }
             let mut end = index + 1;
             let list = matches!(block.kind, BlockKind::ListItem(_));
             // A list is its items, whatever their level, and what continues them.

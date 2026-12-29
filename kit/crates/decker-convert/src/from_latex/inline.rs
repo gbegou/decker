@@ -428,7 +428,8 @@ fn citation_form(name: &str) -> Option<CitationForm> {
 fn reference_form(name: &str) -> Option<ReferenceForm> {
     match name {
         "autoref" | "cref" | "Cref" | "nameref" => Some(ReferenceForm::Full),
-        "ref" | "eqref" => Some(ReferenceForm::Number),
+        "ref" => Some(ReferenceForm::Number),
+        "eqref" => Some(ReferenceForm::Parens),
         "pageref" => Some(ReferenceForm::Page),
         _ => None,
     }

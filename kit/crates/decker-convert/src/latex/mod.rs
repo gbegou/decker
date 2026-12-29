@@ -290,6 +290,10 @@ pub fn export_for(
     let Prepared { mut written, beside, commands } = prepared(document, notations.as_ref(), from, &cleaner);
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
+    if asked.chapter.is_some() && !written.has_chapters {
+        let message = "The PDF has the whole document: a LaTeX class without chapters can't leave some out.";
+        written.diagnostics.push(Diagnostic::note("latex.chapter", Place::Document, message));
+    }
     log::info!("writing a LaTeX project in {}", to.display());
     let mut files = Vec::new();
     for (name, text) in written.in_files(asked.chapter.and_then(|file| files::rank_of(document, file))) {
@@ -379,6 +383,7 @@ fn commands(document: &Document, set: &NotationSet, languages: &BTreeSet<&'stati
     // A symbol that differs per language switches between the languages loaded.
     let loaded =
         |language: &str| crate::languages::babel(language).filter(|name| languages.contains(name)).map(String::from);
+    let set = document.in_list_order(set);
     let is_list = |block: &Block| matches!(block.kind, BlockKind::Listing(Listing::Symbols));
     let made = if document.layout.symbols.links && document.blocks().iter().any(is_list) {
         set.to_linked_latex(&document.meta.language, &loaded)

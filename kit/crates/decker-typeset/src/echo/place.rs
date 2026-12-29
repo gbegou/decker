@@ -254,6 +254,7 @@ fn strip(landing: &Landing, frame: &Frame) -> Option<PageStrip> {
     for (position, item, ..) in items {
         shown.push(position - Point::with_y(typst::layout::Abs::pt(above)), item);
     }
+    let shown = crate::svg_letters::frame_with_shapes(&shown).unwrap_or(shown);
     Some(PageStrip {
         left: landing.offset.0,
         top: above + landing.offset.1,

@@ -37,6 +37,15 @@
 // What a chapter typeset alone is told of the others (see `document`).
 #let among() = setup.get().at("among", default: (:))
 
+// The word that a thing has where it is printed: `own` in the language of the document, another where the text is
+// in one of the other languages of the document ("Table 4.1" in an English chapter of a thesis in French). `name` is its
+// name in the words of a language. Without such languages it is `own` itself, with nothing to look for.
+#let word-here(layout, name, own) = {
+  let others = layout.at("other-words", default: (:))
+  if others.len() == 0 { return own }
+  context others.at(text.lang, default: (:)).at(name, default: own)
+}
+
 // ---------------------------------------------------------------------------------------
 // Text
 // ---------------------------------------------------------------------------------------
@@ -94,6 +103,12 @@
   let (whole, part) = number.split(",")
   math.class("normal", whole + math.class("normal", ",") + part)
 }
+
+// The number of what has a label between parentheses, "(2.3)", as a sentence names an equation.
+#let in-parens(target) = [(#ref(target, supplement: none))]
+
+// What pushes in the first paragraph after a heading: Typst does it for those that follow another.
+#let indent() = context h(setup.get().layout.text.indent)
 
 // The page a label is on.
 #let page-of(target) = context {
@@ -348,13 +363,17 @@
         let label-of = panel.at("label", default: none)
         // A panel that has a label is a figure of its own kind, so that `@fig:tank-a`
         // can refer to it.
-        let captioned = [#mark #panel.at("caption", default: [])]
+        let captioned = context {
+          let size = setup.get().layout.captions.at("panel-size", default: 1)
+          set text(size: size * 1em)
+          [#mark #panel.at("caption", default: [])]
+        }
         if label-of == none { captioned } else {
           // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
           let words = mark + " " + panel.at("words", default: "")
           [#figure(
             kind: "decker-panel",
-            supplement: context setup.get().layout.captions.figure,
+            supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.captions.figure) },
             numbering: _ => panel-number(index),
             outlined: false,
             alt: words,
@@ -600,16 +619,17 @@
 
 // How the headings look among the appendices. A chapter typeset apart (`parts/cut.rs`) is given
 // this rule and `in-main-matter`: what the rules below count was counted already.
-#let among-appendices(body) = {
-  set heading(numbering: "A.1", supplement: context setup.get().layout.words.appendix)
+// `pattern` ends with a dot when the numbers of the sections do.
+#let among-appendices(body, pattern: "A.1") = {
+  set heading(numbering: pattern, supplement: context { let layout = setup.get().layout; word-here(layout, "appendix", layout.words.appendix) })
   body
 }
 
 // The appendices start here: sections are lettered from A.
-#let appendices(body) = {
+#let appendices(body, pattern: "A.1") = {
   counter(heading).update(0)
   in-appendix.update(true)
-  among-appendices(body)
+  among-appendices(body, pattern: pattern)
 }
 
 // How the pages of the main matter are numbered.
@@ -646,6 +666,40 @@
   names.slice(0, -1).join(", ") + " " + and-word + " " + names.last()
 }
 
+// The title of the heading of a level that a page is in: the last one before the end of the page. A page of
+// a chapter that has no section yet has the title of the chapter.
+#let head-title(level, numbered, words) = {
+  // The headings of a level up to this page, after a place.
+  let until-here(level, after: none) = {
+    let found = heading.where(level: level)
+    query(if after == none { found } else { found.after(after) }).filter(found => found.location().page() <= here().page())
+  }
+  let title = none
+  for level in range(1, level + 1) {
+    // Under this one only: the section of a chapter before is not this page's.
+    let found = until-here(level, after: if title != none { title.location() })
+    if found.len() > 0 { title = found.last() }
+  }
+  if title == none { return }
+  // A copy of the title, marked as one (see `listing`).
+  [#box({
+    if numbered and title.numbering != none {
+      if title.level == 1 and setup.get().layout.headings.chapters {
+        let others = setup.get().layout.at("other-words", default: (:))
+        // Said in the language of the chapter, which it notes on its first page.
+        let language = if others.len() == 0 { none } else { query(selector(<decker-chapter-language>).after(title.location())).at(0, default: none) }
+        let words = if language == none { words } else { others.at(language.value, default: words) }
+        [#if in-appendix.at(title.location()) { words.appendix } else { words.chapter } ]
+      }
+      let number = numbering(title.numbering, ..counter(heading).at(title.location()))
+      // One dot after it, whether its pattern has one or not.
+      if type(number) == str { number.trim(".", at: end) } else { number }
+      [. ]
+    }
+    title.body
+  })<decker-copy>]
+}
+
 // One piece of a running head: words, or a field (`(field: "page")`).
 #let head-piece(piece, meta, words) = {
   if type(piece) == str { return piece }
@@ -658,32 +712,42 @@
   else if field == "authors" { name-list(meta.authors.map(author => author.name), words.and) }
   else if field == "page" { context counter(page).display() }
   else if field == "pages" { context str(among().at("pages", default: counter(page).final().first())) }
-  else if field == "section" {
-    context {
-      // The last section title before the end of this page.
-      let before = query(heading.where(level: 1)).filter(found => found.location().page() <= here().page())
-      // A copy of the title, marked as one (see `listing`).
-      if before.len() > 0 [#box(before.last().body)<decker-copy>]
-    }
-  }
+  else if field == "date" { meta.date }
+  else if field == "heading" { context head-title(piece.level, piece.numbered, words) }
 }
 
-// A running head or foot: what is at the left, in the center and at the right. Printed on both
-// sides of the sheet (`mirrored`), left and right change over on even pages, which are on the
-// left of the open book: what is at the outer edge stays there.
-#let running(heads, meta, words, mirrored: false) = {
-  let side(pieces) = pieces.map(piece => head-piece(piece, meta, words)).join()
+// A running head or foot: what is at the left, in the center and at the right.
+#let running(heads, meta, words) = {
   if heads.left.len() + heads.center.len() + heads.right.len() == 0 { return none }
+  let side(pieces) = pieces.map(piece => head-piece(piece, meta, words)).join()
+  // With nothing in the center, a long title has the room that a page number, or nothing, leaves it.
+  let is-short(pieces) = pieces.all(piece => type(piece) == str or piece.field in ("page", "pages"))
+  let columns = if heads.center.len() > 0 or is-short(heads.left) == is-short(heads.right) { (1fr, auto, 1fr) }
+    else if is-short(heads.left) { (auto, auto, 1fr) } else { (1fr, auto, auto) }
   set text(size: 0.85em)
   grid(
-    columns: (1fr, auto, 1fr),
+    columns: columns,
+    column-gutter: 0.8em,
     align: (left, center, right),
-    ..if mirrored and calc.even(here().page()) {
-      (side(heads.right), side(heads.center), side(heads.left))
-    } else {
-      (side(heads.left), side(heads.center), side(heads.right))
-    },
+    side(heads.left), side(heads.center), side(heads.right),
   )
+}
+
+// The head of a page: that of the pages on the left is another, printed on both sides of the sheet.
+#let running-head(layout, meta, words) = {
+  let on-left = layout.page.two-sided and calc.even(here().page())
+  let head = running(if on-left { layout.left-header } else { layout.header }, meta, words)
+  if head == none { return }
+  if layout.header-italic { head = emph(head) }
+  if layout.header-rule { block(width: 100%, inset: (bottom: 0.35em), stroke: (bottom: 0.4pt), head) } else { head }
+}
+
+// The foot of a page. Printed on both sides of the sheet, left and right change over on even pages, which are on
+// the left of the open book: what is at the outer edge stays there.
+#let running-foot(layout, meta, words) = {
+  let foot = layout.footer
+  if layout.page.two-sided and calc.even(here().page()) { foot = (left: foot.right, center: foot.center, right: foot.left) }
+  running(foot, meta, words)
 }
 
 // Whether there is something to print as a title block.
@@ -779,12 +843,12 @@
     header: context {
       let opens(title) = title.location().page() == here().page()
       if counter(page).get().first() > 1 and not (headings.chapters and query(heading.where(level: 1)).any(opens)) {
-        running(layout.header, meta, words, mirrored: sheet.two-sided)
+        running-head(layout, meta, words)
       }
     },
     // The page of the title alone has no number.
     footer: context if not (sheet.title-page and not own-template and has-title-block(meta) and here().page() == 1) {
-      running(layout.footer, meta, words, mirrored: sheet.two-sided)
+      running-foot(layout, meta, words)
     },
     background: if sheet.watermark != "" {
       rotate(-45deg, text(size: 72pt, fill: luma(225), weight: "bold", sheet.watermark))
@@ -807,6 +871,9 @@
   let lines-before = among.at("lines", default: 0)
   set par.line(numbering: if lines-before == 0 { "1" } else { number => str(lines-before + number) }) if words-of-text.line-numbers
 
+  let word(name) = word-here(layout, name, words.at(name))
+  // The language of a chapter, for the word of its number at the head of its pages (`head-title`).
+  let in-language = if layout.at("other-words", default: (:)).len() == 0 { [] } else { context [#metadata(text.lang)<decker-chapter-language>] }
   // Headings. A reference to one says what it is with the words of the Word file.
   let counted = if type(headings.numbering) == dictionary { (..count) => numbers-by(headings.numbering, ..count) } else { headings.numbering }
   set heading(
@@ -816,7 +883,7 @@
     supplement: it => {
       let level = it.at("level", default: auto)
       if level == auto { level = it.at("depth", default: 0) }
-      if headings.word != none { headings.word } else if headings.chapters and level == 1 { words.chapter } else { words.section }
+      if headings.word != none { headings.word } else if headings.chapters and level == 1 { word("chapter") } else { word("section") }
     },
   )
   // The number over a heading: all its levels, or its own only (`A.` in section II).
@@ -832,7 +899,7 @@
     // The page a chapter starts on is asked for in the source, before the chapter
     // (`write/mod.rs`): Typst refuses a page that starts inside a box.
     if headings.chapters and it.level == 1 and it.numbering != none {
-      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() { words.appendix + " " } else if headings.word == none { words.chapter + " " }#heading-number(it)]))
+      block(below: 0.8em, text(size: size * 0.7, [#if in-appendix.get() [#word("appendix") ] else if headings.word == none [#word("chapter") ]#heading-number(it)#in-language]))
       block(it.body)
     } else if it.numbering != none {
       // The number stands clear of the title, whose next lines start under its first.
@@ -873,7 +940,7 @@
   set math.equation(
     numbering: if numbers.equations-by-section { by-section("1)", before: "(") } else { number => "(" + str(number) + ")" },
     number-align: if numbers.equations-left { left } else { right },
-    supplement: words.equation,
+    supplement: word("equation"),
   )
   // The number alone has no brackets: the text around it writes its own, as with `\ref` in LaTeX.
   show ref.where(supplement: none): it => {
@@ -882,7 +949,8 @@
     show regex("[()]"): none
     it
   }
-  show math.equation: set text(font: formulas)
+  // `at`: a file exported before this option has no such fonts.
+  show math.equation: set text(font: (..layout.text.at("math-fonts", default: ()), formulas))
   // A displayed formula keeps its distance from the text, as LaTeX's
   // `\abovedisplayskip` (one size of the text) does. Typst measures from the baseline
   // of the line above, LaTeX from the bottom of its letters: a fifth more above.
@@ -898,14 +966,14 @@
   // Figures, tables and listings.
   let table-pattern = if numbers.roman-tables { "I" } else { "1" }
   set figure(numbering: if numbers.figures-by-section { by-section("1") } else { "1" })
-  show figure.where(kind: image): set figure(supplement: layout.captions.figure)
+  show figure.where(kind: image): set figure(supplement: word-here(layout, "figure", layout.captions.figure))
   show figure.where(kind: table): set figure(
-    supplement: layout.captions.table,
+    supplement: word-here(layout, "table", layout.captions.table),
     numbering: if numbers.figures-by-section { by-section(table-pattern) } else { table-pattern },
   )
   show figure.where(kind: table): set figure.caption(position: top) if layout.captions.table-above
   // Listings are counted through the whole paper, as in the Word file.
-  show figure.where(kind: raw): set figure(supplement: words.listing, numbering: "1")
+  show figure.where(kind: raw): set figure(supplement: word("listing"), numbering: "1")
   show figure.where(kind: "decker-panel"): it => it.body
   // A figure or a table set in the text is apart from it, as LaTeX's `\intextsep`
   // (12 pt at 10 pt) sets it.
@@ -931,12 +999,16 @@
     theorem-shown(it)
   } else { it }
 
+  let name-style = layout.captions.at("name-style", default: none)
   // A caption of one line is centered; a longer one is a paragraph, not a pile of centered lines.
   set figure(gap: 0.8em)
   show figure.caption: it => block(sticky: it.position == top, std.layout(room => {
     // The journals that number their tables I, II, III write TABLE I over them.
     let shown = if numbers.roman-tables and it.kind == table and it.numbering != none {
       [#upper(it.supplement)~#context it.counter.display(it.numbering)#it.separator#it.body]
+    } else if name-style != none {
+      let name = [#it.supplement~#context it.counter.display(it.numbering)]
+      [#if name-style == "bold" { strong(name) } else { smallcaps(name) }#it.separator#it.body]
     } else { it }
     if measure(shown).width <= room.width { shown } else {
       block(width: 100%, align(start, { set par(justify: true, first-line-indent: 0pt); shown }))

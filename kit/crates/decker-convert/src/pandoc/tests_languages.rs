@@ -48,3 +48,13 @@ fn pandocs_own_spelling_is_read() {
     assert!(text.contains("::: {lang=\"de\"}\nEin Satz.\n:::"), "{text}");
     assert!(text.contains("# Titre {lang=\"en-GB\"}"), "{text}");
 }
+
+/// The items of a list in a chapter of another language stay one list, and its paragraphs one block.
+#[test]
+fn a_chapter_in_another_language_keeps_its_lists() {
+    let source = "# Two {section-lang=\"en\"}\n\nFirst.\n\n1. One\n2. Two\n\nLast.\n\n# Trois\n\nFin.\n";
+    let document = decker_doc::format::read(&format!("+++\nlanguage = \"fr\"\n+++\n\n{source}"), &BTreeSet::new());
+    let markdown = write(&document.expect("a document"), None).markdown;
+    let expected = "::: {lang=\"en\"}\nFirst.\n\n1. One\n2. Two\n\nLast.\n:::\n\n# Trois\n\nFin.\n";
+    assert!(markdown.ends_with(expected), "{markdown}");
+}

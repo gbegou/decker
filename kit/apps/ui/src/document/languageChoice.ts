@@ -36,8 +36,8 @@ export function languageChange(
 
 /**
  * The language at the caret, as the person should read it: that of the words, else of the
- * paragraph, else of the document (`en` when it has none).
+ * paragraph or its section, else of the document (`en` when it has none).
  */
-export function languageAt(run: string | null | undefined, paragraph: string | null, document: string): string {
+export function languageAt(run: string | null | undefined, paragraph: string | null | undefined, document: string): string {
   return run || paragraph || document || "en";
 }

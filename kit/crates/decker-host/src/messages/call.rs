@@ -494,6 +494,11 @@ pub enum Call {
         #[serde(default)]
         #[ts(optional)]
         drawings: Option<DrawingsAsked>,
+        /// In the window of a chapter, whether only this chapter is written, with the numbers it has in the
+        /// document; otherwise all of it is.
+        #[serde(default)]
+        #[ts(optional)]
+        chapter_only: Option<bool>,
     },
     /// Ask for the words a PDF gives to a formula nobody described, for people who listen to it.
     /// Answered by [`Reply::FormulaSaid`].

@@ -53,6 +53,9 @@ pub struct Shown {
     /// The file of the chapter the caret is in, when it has one of its own: a window can then
     /// open that chapter alone.
     pub chapter_file: Option<String>,
+    /// The language of the block the caret is in, its own or that of its section; `None` when it is that
+    /// of the document.
+    pub language: Option<String>,
 }
 
 /// Where a caption can be typed.
@@ -77,6 +80,7 @@ impl OpenDocument {
                 section: self.section_counts(),
                 heading: self.section_heading(),
                 chapter_file: self.chapter_file_here(),
+                language: self.language_here(),
                 ..Shown::default()
             };
         };
@@ -120,6 +124,7 @@ impl OpenDocument {
             title_part,
             heading,
             chapter_file,
+            language: self.language_here(),
         }
     }
 
@@ -141,6 +146,11 @@ impl OpenDocument {
         };
         let tables = self.document.blocks().iter().filter(shows);
         tables.flat_map(|table| geometry.cells(&self.document, table.id)).collect()
+    }
+
+    /// The language around the caret (see [`Shown::language`]).
+    fn language_here(&self) -> Option<String> {
+        self.document.language_of(self.block_here()?).map(str::to_string)
     }
 
     /// The counts of the selected text (see [`Shown::selected`]).

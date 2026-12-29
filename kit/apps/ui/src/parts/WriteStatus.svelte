@@ -48,26 +48,19 @@
     return { text, help: say("status.changes.help"), open: onreview };
   });
 
-  /** The language of the paragraph the caret is in, `null` when it has none of its own. */
-  let paragraph: string | null = $state(null);
   /** The language of the document. */
   let whole = $state("en");
 
-  // Asked again a moment after the caret or the text changed.
+  // Asked again a moment after the document changed.
   $effect(() => {
     void document.revision;
-    const selection = document.shown?.selection;
-    const block = selection?.type === "Text" ? selection.value.focus.block : selection?.type === "Block" ? selection.value : null;
     const timer = setTimeout(() => {
-      void Promise.all([block === null ? null : document.block(block), document.spell.languages()]).then(([found, used]) => {
-        paragraph = found?.attrs.language ?? null;
-        whole = used.find((language) => language.document)?.tag ?? "en";
-      });
+      void document.spell.languages().then((used) => (whole = used.find((language) => language.document)?.tag ?? "en"));
     }, 250);
     return () => clearTimeout(timer);
   });
 
-  const name = $derived(languageName(languageAt(document.shown?.style.language, paragraph, whole)));
+  const name = $derived(languageName(languageAt(document.shown?.style.language, document.shown?.language, whole)));
 </script>
 
 <StatusBar

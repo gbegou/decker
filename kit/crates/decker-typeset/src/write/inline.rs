@@ -81,6 +81,26 @@ impl Writer<'_> {
 
     /// Writes a stretch of a text that starts at a place of it.
     pub(super) fn stretch(&mut self, text: &Text, number: usize, start: usize) -> Content {
+        let units = super::units::units(text);
+        if units.is_empty() {
+            return self.elements(text, number, start);
+        }
+        let (mut out, mut done) = (Content::new(), 0);
+        for unit in units {
+            for (range, is_unit) in [(done..unit.start, false), (unit.clone(), true)] {
+                // The ranges are in the text: a slice is always given.
+                let part = text.slice(range.clone()).unwrap_or_default();
+                let written = self.elements(&part, number, start + range.start);
+                out.append(if is_unit { written.inside("box") } else { written });
+            }
+            done = unit.end;
+        }
+        out.append(self.elements(&text.slice(done..text.len()).unwrap_or_default(), number, start + done));
+        out
+    }
+
+    /// Writes the elements of a stretch, one after the other.
+    fn elements(&mut self, text: &Text, number: usize, start: usize) -> Content {
         let mut out = Content::new();
         let mut offset = start;
         // A copy, so that the writer can be changed while it is read.
@@ -227,7 +247,9 @@ impl Writer<'_> {
     /// Writes a cross-reference. A label nothing numbered has is printed as missing:
     /// Typst would refuse the whole document for it.
     fn reference(&self, reference: &Reference, out: &mut Content) {
-        let outside = self.options.alone.as_ref().and_then(|alone| alone.reference(&reference.label, reference.form));
+        let outside = self.options.alone.as_ref().and_then(|alone| {
+            alone.reference(&reference.label, reference.form, &self.layout.in_language(&self.language))
+        });
         if let Some(words) = outside {
             out.text(&words);
             return;
@@ -241,7 +263,7 @@ impl Writer<'_> {
             out.text(&if reference.form == ReferenceForm::Page {
                 number.to_string()
             } else {
-                reference_words(target, number, reference.form)
+                reference_words(target, number, reference.form, &self.layout.in_language(&self.language))
             });
             return;
         }
@@ -253,6 +275,7 @@ impl Writer<'_> {
         out.value(match reference.form {
             ReferenceForm::Full => Call::new("ref").arg(label),
             ReferenceForm::Number => Call::new("ref").arg(label).named("supplement", Value::None),
+            ReferenceForm::Parens => Call::new("decker.in-parens").arg(label),
             ReferenceForm::Page => Call::new("decker.page-of").arg(label),
         });
     }

@@ -487,7 +487,12 @@ path: string,
 /**
  * Whether the drawings in LaTeX's own words are typeset, for an export to LaTeX.
  */
-drawings?: DrawingsAsked, } } | { "type": "SayFormula", "value": { 
+drawings?: DrawingsAsked, 
+/**
+ * In the window of a chapter, whether only this chapter is written, with the numbers it has in the
+ * document; otherwise all of it is.
+ */
+chapter_only?: boolean, } } | { "type": "SayFormula", "value": { 
 /**
  * The session, whose notations and language it has.
  */

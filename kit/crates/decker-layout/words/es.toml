@@ -13,7 +13,7 @@ figures = "Índice de figuras"
 tables = "Índice de tablas"
 listings = "Índice de listados"
 index = "Índice alfabético"
-symbols = "Nomenclatura"
+symbols = "Lista de símbolos"
 acronyms = "Siglas"
 references = "Referencias"
 credits = "Créditos de las imágenes"
@@ -22,6 +22,7 @@ abstract = "Resumen"
 keywords = "Palabras clave"
 
 and = "y"
+indents_first = true
 months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 date = "{day} de {month} de {year}"
 

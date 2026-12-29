@@ -21,8 +21,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{numbers_of, Block, Document, Numbers};
-use decker_layout::resolve;
+use decker_doc::{numbers_of, Block, Document, Numbers, Target};
+use decker_layout::{resolve, ResolvedLayout};
 use decker_text::{AcronymForm, InlineKind, ReferenceForm, Text};
 
 use super::alone::Counted;
@@ -60,9 +60,8 @@ pub struct ChapterAlone {
     cited: (Vec<String>, Vec<String>),
     /// The acronyms spelled out before.
     acronyms: BTreeSet<String>,
-    /// The words of a reference to each label of another chapter: with what it is, and the number
-    /// alone.
-    outside: BTreeMap<String, (String, String)>,
+    /// What each label of another chapter stands for.
+    outside: BTreeMap<String, Target>,
     /// The numbers of the whole document.
     pub(super) numbers: Numbers,
     /// The pages.
@@ -92,10 +91,8 @@ impl ChapterAlone {
         let numbers = numbers_of(whole(), &layout);
         let own: BTreeSet<_> = chapter.blocks().iter().map(|block| block.id).collect();
         let outside = numbers.labels.iter().filter(|(_, target)| !own.contains(&target.block));
-        let outside = outside.filter(|(_, target)| !target.number.text.is_empty()).map(|(label, target)| {
-            let words = |form| reference_words(target, &target.number.text, form);
-            (label.clone(), (words(ReferenceForm::Full), words(ReferenceForm::Number)))
-        });
+        let outside = outside.filter(|(_, target)| !target.number.text.is_empty());
+        let outside = outside.map(|(label, target)| (label.clone(), target.clone())).collect();
         let earlier = numbers_of(before.iter(), &layout).cited.len();
         let mut first = numbers.cited.clone();
         // Those of the chapter are cited where they are, before being cited unseen with the others.
@@ -108,7 +105,7 @@ impl ChapterAlone {
             in_main_matter: roman && before.iter().chain(chapter.blocks().first()).any(starts),
             cited: (first, last),
             acronyms: spelled_out(before),
-            outside: outside.collect(),
+            outside,
             numbers,
             places,
         }
@@ -119,13 +116,13 @@ impl ChapterAlone {
         &self.counted
     }
 
-    /// The words of a reference to a label of another chapter; `None` for any other label.
-    pub(super) fn reference(&self, label: &str, form: ReferenceForm) -> Option<String> {
-        let (full, number) = self.outside.get(label)?;
+    /// The words of a reference to a label of another chapter; `None` for any other label. `layout`
+    /// has the words of the language of the sentence.
+    pub(super) fn reference(&self, label: &str, form: ReferenceForm, layout: &ResolvedLayout) -> Option<String> {
+        let target = self.outside.get(label)?;
         Some(match form {
-            ReferenceForm::Full => full.clone(),
-            ReferenceForm::Number => number.clone(),
             ReferenceForm::Page => self.places.labels.get(label).map_or(NEW.to_string(), ToString::to_string),
+            _ => reference_words(target, &target.number.text, form, layout),
         })
     }
 
@@ -174,7 +171,7 @@ impl Writer<'_> {
         }
         if alone.counted.appendices {
             self.appendices = true;
-            content.rule(Call::new("decker.among-appendices"));
+            content.rule(super::setup::numbered_as_appendices("decker.among-appendices", &self.layout));
         }
         let mut markup = String::new();
         if self.options.template.is_some() {

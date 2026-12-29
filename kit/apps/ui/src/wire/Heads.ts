@@ -4,9 +4,11 @@
  * What is printed at the head or at the foot of a page: three texts, at the left, the
  * center and the right.
  *
- * In a text, `{title}` prints the title of the document, `{authors}` its authors,
- * `{section}` the title of the current section of level 1, `{page}` the number of the
- * page and `{pages}` the number of pages.
+ * In a text, `{title}` prints the title of the document, `{authors}` its authors, `{date}` its
+ * date, `{page}` the number of the page and `{pages}` the number of pages. `{chapter}`,
+ * `{section}` and `{subsection}` print the title of the one the page is in, and
+ * `{numbered chapter}` (`section`, `subsection`) its number too: "Chapter 2. The tides". A
+ * heading of level 1 is a chapter where the layout has chapters, a section elsewhere.
  */
 export type Heads = { 
 /**

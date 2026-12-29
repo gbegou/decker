@@ -152,6 +152,19 @@ impl Default for Page {
     }
 }
 
+/// Whether the first paragraph after a heading has the indent of the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum IndentFirst {
+    /// As books in the language of the document do: yes in French and in Spanish, no elsewhere.
+    #[default]
+    Auto,
+    /// Yes, whatever the language.
+    Always,
+    /// No, whatever the language.
+    Never,
+}
+
 /// The font and the paragraphs of the running text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
@@ -161,6 +174,8 @@ pub struct TextOptions {
     /// The fonts tried, in order, for the characters the font lacks, or when it is not
     /// installed.
     pub fallback: Vec<String>,
+    /// The font of formulas; empty for the one that goes with the font of the text.
+    pub math_font: String,
     /// The size of the text.
     pub size: Length,
     /// The space between two lines, as a multiple of the size of the text.
@@ -172,6 +187,8 @@ pub struct TextOptions {
     /// How far the first line of a paragraph is pushed in; zero for paragraphs set apart
     /// by a space instead.
     pub indent: Length,
+    /// Whether the first paragraph after a heading is pushed in too.
+    pub indent_first: IndentFirst,
     /// The space between two paragraphs, as a multiple of the size of the text. `None`,
     /// written `"auto"`, is the usual one: 1.2 when paragraphs are not indented, the
     /// space between lines when they are.
@@ -190,11 +207,13 @@ impl Default for TextOptions {
         TextOptions {
             font: String::new(),
             fallback: Vec::new(),
+            math_font: String::new(),
             size: Length(11.0),
             leading: 0.65,
             justify: true,
             hyphenate: true,
             indent: Length(0.0),
+            indent_first: IndentFirst::Auto,
             paragraph_spacing: None,
             line_numbers: false,
         }
@@ -268,7 +287,7 @@ pub struct Numbering {
 }
 
 /// How lists look.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Lists {
     /// How numbered lists are numbered, as a pattern of the numerals of each level: `1.`
@@ -284,7 +303,7 @@ impl Default for Lists {
 }
 
 /// Captions of figures and tables.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Captions {
     /// The caption of a table is above it. (That of a figure is always below.)
@@ -294,12 +313,35 @@ pub struct Captions {
     pub figure_name: String,
     /// What they call a table; empty for the word of the language.
     pub table_name: String,
+    /// How the name and the number at the start of a caption are printed.
+    pub name_style: NameStyle,
+    /// The size of the captions of pictures side by side, `(a)`, as a share of the size of the text.
+    pub panel_size: f64,
+}
+
+/// How `Figure 2.1` is printed at the start of a caption.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum NameStyle {
+    /// As the rest of the caption.
+    #[default]
+    Plain,
+    /// In bold.
+    Bold,
+    /// In small capitals, as LaTeX prints it in French. Only some fonts have them.
+    SmallCaps,
 }
 
 impl Default for Captions {
     /// Captions above tables, the words of the language.
     fn default() -> Captions {
-        Captions { table_above: true, figure_name: String::new(), table_name: String::new() }
+        Captions {
+            table_above: true,
+            figure_name: String::new(),
+            table_name: String::new(),
+            name_style: NameStyle::Plain,
+            panel_size: 1.0,
+        }
     }
 }
 
@@ -338,14 +380,33 @@ pub struct Symbols {
     /// In a document that prints its list of symbols, each symbol of a formula is a link to its line
     /// there, and each line says the page where the symbol is first used.
     pub links: bool,
+    /// The order of the list of symbols, and of the list of acronyms.
+    pub order: ListOrder,
+    /// The title of the list of symbols; empty for "List of Symbols" in the language of the document.
+    pub title: String,
+}
+
+/// The order of the entries in a list of symbols or of acronyms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ListOrder {
+    /// As the notations window lists them, where a person moves them up and down.
+    #[default]
+    Listed,
+    /// By the letters of the symbols, Latin then Greek.
+    Alphabetical,
+    /// As the text first uses them; those it does not use come last.
+    FirstUse,
 }
 
 /// What is printed at the head or at the foot of a page: three texts, at the left, the
 /// center and the right.
 ///
-/// In a text, `{title}` prints the title of the document, `{authors}` its authors,
-/// `{section}` the title of the current section of level 1, `{page}` the number of the
-/// page and `{pages}` the number of pages.
+/// In a text, `{title}` prints the title of the document, `{authors}` its authors, `{date}` its
+/// date, `{page}` the number of the page and `{pages}` the number of pages. `{chapter}`,
+/// `{section}` and `{subsection}` print the title of the one the page is in, and
+/// `{numbered chapter}` (`section`, `subsection`) its number too: "Chapter 2. The tides". A
+/// heading of level 1 is a chapter where the layout has chapters, a section elsewhere.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Heads {
@@ -370,6 +431,13 @@ impl Heads {
 pub struct Running {
     /// The head of every page but the first.
     pub header: Heads,
+    /// The head of the pages on the left, printed on both sides of the sheet. Empty: the same as
+    /// the others, left and right changed over.
+    pub left_header: Heads,
+    /// The head is printed in italics.
+    pub header_italic: bool,
+    /// A thin line is printed under the head.
+    pub header_rule: bool,
     /// The foot of every page. When it is not empty it takes the place of the page
     /// number of `page_numbers`: write `{page}` in it.
     pub footer: Heads,
@@ -377,40 +445,17 @@ pub struct Running {
     pub page_numbers: bool,
 }
 
-impl Running {
-    /// The fields a text of the header or the footer may have.
-    pub const FIELDS: [&'static str; 5] = ["{title}", "{authors}", "{section}", "{page}", "{pages}"];
-
-    /// The words between braces in the header and the footer that are no field, such as `{date}`: they are printed as
-    /// they are written.
-    ///
-    /// ```
-    /// let mut running = decker_layout::Running::default();
-    /// running.header.left = "{date}, {title}".into();
-    /// assert_eq!(running.unknown_fields(), ["{date}"]);
-    /// ```
-    pub fn unknown_fields(&self) -> Vec<String> {
-        let mut found = Vec::new();
-        for heads in [&self.header, &self.footer] {
-            for text in [&heads.left, &heads.center, &heads.right] {
-                for part in text.split('{').skip(1) {
-                    let Some((word, _)) = part.split_once('}') else { continue };
-                    let field = format!("{{{word}}}");
-                    let is_word = !word.is_empty() && word.chars().all(|c| c.is_alphanumeric() || c == '_');
-                    if is_word && !Running::FIELDS.contains(&field.as_str()) && !found.contains(&field) {
-                        found.push(field);
-                    }
-                }
-            }
-        }
-        found
-    }
-}
-
 impl Default for Running {
     /// The page number at the foot, nothing else.
     fn default() -> Running {
-        Running { header: Heads::default(), footer: Heads::default(), page_numbers: true }
+        Running {
+            header: Heads::default(),
+            left_header: Heads::default(),
+            header_italic: false,
+            header_rule: false,
+            footer: Heads::default(),
+            page_numbers: true,
+        }
     }
 }
 

@@ -52,6 +52,7 @@ Give things a label in `{#…}`, then refer to them with `@`:
 |---|---|
 | `@fig:tank` | Figure 3 |
 | `-@fig:tank` | 3 |
+| `[@eq:energy]{.parens}` | (2.3) |
 | `[@fig:tank]{.page}` | its page number |
 
 ### Acronyms and index entries
@@ -250,7 +251,10 @@ La houle se propage sans vent.
 :::
 ```
 
-Headings, figures, tables and equations take `lang="fr"` in their own braces. Use `lang="zxx"` for text in no language,
+Headings, figures, tables and equations take `lang="fr"` in their own braces. On a heading, `lang` is for
+the title only. Write `# Results {section-lang="en"}` to change the language of everything under it as well.
+
+Use `lang="zxx"` for text in no language,
 such as a data sample, so that decker doesn't check its spelling.
 
 ## Raw Typst and LaTeX
@@ -266,6 +270,9 @@ such as a data sample, so that decker doesn't check its spelling.
 
 decker prints the Typst part on the pages. The LaTeX part takes its place when you export to LaTeX. Leave no
 empty line between the two, or decker reads them as two separate blocks. You can leave the LaTeX part out.
+
+Rules such as `#set text(size: 7pt)` end with the block. Write ```` ```{=typst .from-here} ```` to apply them to
+everything that follows.
 
 ## Names decker doesn't know
 
@@ -316,7 +323,8 @@ long = "approximately"
 - Write a value once if it's always the same, or list it by language: `{ en = "Velocity", fr = "Vitesse" }`.
 - When Typst and LaTeX need different code, give both: `{ typst = "theta", latex = "\\theta" }`.
 - `#1`, `#2`… stand for arguments. With the file above, `norm(x)` prints |*x*|.
-- `units`, `description` and `group` are for the printed lists. `sort` puts an entry elsewhere in its list: `sort = "a"`.
+- `units`, `description` and `group` are for the printed lists. The lists print the entries as
+  they come in the file. If the layout asks for alphabetical order, `sort = "a"` puts an entry where the letter a goes.
 - An acronym prints in full the first time. An abbreviation is always short.
 
 To change how several symbols look at once, define a style and use it:

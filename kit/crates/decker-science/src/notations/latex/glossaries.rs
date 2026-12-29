@@ -2,7 +2,7 @@
 //! glossary per group.
 //!
 //! The package is told to keep the order the entries are written in, which is decker's own: the
-//! lists of the LaTeX file are sorted like those of the pages, and no outside program
+//! lists of the LaTeX file are in the order of those of the pages, and no outside program
 //! (`makeglossaries`) has to be run.
 
 use super::super::lists::Listed;
@@ -11,7 +11,7 @@ use super::super::names::flat_name;
 use super::{call, group_tag, leaves, Writer};
 
 /// The settings of the package: the lists are sorted by LaTeX itself, without an outside
-/// program, in the order the entries are defined in (which is the sorted order, see
+/// program, in the order the entries are defined in (which is that of the set, see
 /// [`glossaries`]); an acronym prints "long (short)" at its first use, an abbreviation
 /// never its long form.
 const SETTINGS: [&str; 5] = [
@@ -33,8 +33,8 @@ pub(super) fn glossaries(writer: &Writer<'_>, lines: &mut Vec<String>) {
     }
     for leaf in &all {
         let glossary = group_tag(leaf.section);
-        for listed in &leaf.section.entries {
-            let sort = listed.sort_key().0;
+        for (rank, listed) in leaf.section.entries.iter().enumerate() {
+            let sort = super::sort_text(rank);
             lines.push(match listed {
                 Listed::Notation(notation) => notation_entry(writer, &glossary, &sort, notation),
                 Listed::Acronym(acronym) => acronym_entry(writer, &glossary, &sort, acronym),

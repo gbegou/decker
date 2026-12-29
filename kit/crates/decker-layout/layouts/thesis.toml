@@ -24,5 +24,5 @@ links = true
 
 [running]
 # On the outer edge, where a thumb looks for them: left and right change over on even pages.
-header = { right = "{section}" }
+header = { right = "{chapter}" }
 footer = { right = "{page}" }

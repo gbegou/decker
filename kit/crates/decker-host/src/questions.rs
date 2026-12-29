@@ -95,14 +95,17 @@ impl Host {
                 self.recall_places(session);
                 (session, Box::new(|open| versions::listed(open.folder())))
             }
-            Call::Export { session, format, path, drawings } => {
+            Call::Export { session, format, path, drawings, chapter_only } => {
                 let drawings = self.drawings_agreed(session, drawings.unwrap_or_default());
                 // The file has the right numbers: so have the pages, or they would not agree.
                 self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
-                let chapter = self.chapter_of(session);
+                let chapter = self.chapter_of(session).filter(|_| chapter_only.unwrap_or_default());
                 let written = move |open: &_| export(open, &engine, format, &path, chapter.as_deref(), drawings);
-                let reply = self.question(session, self.about_whole(session, false, written));
+                // Typst writes a chapter alone as its window shows it; the others cut it out of the whole.
+                let as_shown = format == ExportFormat::TypstProject && chapter_only.unwrap_or_default();
+                let question = if as_shown { Box::new(written) } else { self.about_whole(session, false, written) };
+                let reply = self.question(session, question);
                 if format == ExportFormat::Latex && drawings == DrawingsAsked::Agreed {
                     // The pages show the drawings made for the export.
                     self.send(session, Request::Refresh);

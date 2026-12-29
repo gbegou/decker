@@ -128,6 +128,8 @@ pub enum ReferenceForm {
     Full,
     /// The number alone: "3".
     Number,
+    /// The number between parentheses, "(3)": how a sentence names an equation.
+    Parens,
     /// The page the target is on: "12".
     Page,
 }

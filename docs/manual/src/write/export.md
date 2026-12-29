@@ -19,9 +19,13 @@ In a Word file, a table's columns are as wide as what's in them, as in your PDF.
 [set a width](figures.md#a-table) yourself, Word keeps it.
 
 If your thesis has its [chapters in files](chapters.md), the LaTeX and Typst exports have a `chapters/` folder with one
-file per chapter too. If you export to LaTeX from a single chapter's window, only that chapter is typeset; delete the
-`\includeonly` line in `main.tex` to get them all. When splitting a Typst export would change the pages, decker writes
+file per chapter too. When splitting a Typst export would change the pages, decker writes
 a single file and tells you.
+
+When a chapter is [open alone](chapters.md#open-one-chapter-alone), decker asks whether you want **Chapter only** or the
+**Whole document**. Alone, the chapter keeps its numbers, and a reference to another chapter is plain text: "Figure 2.1".
+In LaTeX you get every chapter either way, and `main.tex` has an `\includeonly` line that prints yours; delete it to
+print them all. For pandoc Markdown, open the whole document.
 
 ## PDF options
 
@@ -75,6 +79,9 @@ decker prints Japanese, Arabic, emoji and other scripts it has no font for with 
 `main.typ` names that font, and the export tells you so. Install it on any other computer where you want the same
 pages.
 
+If the project has a `fonts` folder, tell Typst about it: `typst compile --font-path fonts main.typ`. Otherwise it
+prints some letters in another font, for example in your SVG pictures.
+
 You can [import](import.md) the project back into decker. The text, labels, figures and tables come back. The layout and
 the comments don't, nor does the record of who changed what, so you'll have to choose the layout again.
 
@@ -93,6 +100,8 @@ the same instructions.
   those characters out if you can.
 - **The bibliography.** decker rewrites Zotero and JabRef entries for BibTeX (`journaltitle` becomes `journal`,
   `date` becomes `year`). Your own file doesn't change.
+- **Contents in Word**: Word fills in the page numbers when it opens the file; say **Yes** when it asks to update the
+  fields. In LibreOffice, right-click the contents and choose **Update Index**.
 - **SVG pictures** become PDFs. In Word and PowerPoint exports, each SVG comes with a PNG copy for programs that can't
   show SVG.
 - **Comments and tracked changes** aren't exported, because journals and arXiv may show your source to others. The text

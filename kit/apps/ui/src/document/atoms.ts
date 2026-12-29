@@ -32,6 +32,7 @@ export const CITATION_FORMS: Record<CitationForm, keyof Words> = {
 export const REFERENCE_FORMS: Record<ReferenceForm, keyof Words> = {
   Full: "reference.full",
   Number: "reference.number",
+  Parens: "reference.parens",
   Page: "reference.page",
 };
 

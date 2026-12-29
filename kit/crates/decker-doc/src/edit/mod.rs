@@ -48,6 +48,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod awaited;
 mod chapters;
 mod citations;
 mod command;
@@ -271,7 +272,15 @@ impl<'a> Editor<'a> {
 
     /// Applies the operations of a command together and gives what the command did.
     fn commit(&mut self, name: &str, operations: Vec<Operation>, caret: Option<Position>) -> Result<Change, EditError> {
-        let undo = self.document.apply_all(Transaction { name: name.to_string(), operations })?;
+        let labels = awaited::labels_given(&operations);
+        let mut undo = self.document.apply_all(Transaction { name: name.to_string(), operations })?;
+        let settled = awaited::references_to(self.document, &labels);
+        if !settled.is_empty() {
+            let mut first = self.document.apply_all(Transaction { name: name.to_string(), operations: settled })?;
+            // What was done last is undone first.
+            first.operations.append(&mut undo.operations);
+            undo = first;
+        }
         Ok(Change { undo, caret })
     }
 

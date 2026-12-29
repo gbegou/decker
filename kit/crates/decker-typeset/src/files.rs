@@ -178,13 +178,18 @@ impl Files {
 
     /// The files that were read so far, each with its path and its content, in the
     /// order of their paths: the pictures, bibliographies and data a document needed
-    /// when it was typeset. An export that must stand on its own copies these.
+    /// when it was typeset. An export that must stand on its own copies these. An SVG picture names decker's fonts
+    /// too, as on the pages: Typst alone would print its letters in another one.
     pub fn used(&self) -> Vec<(String, Vec<u8>)> {
         let names: Vec<String> = {
             let used = self.used.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             used.iter().cloned().collect()
         };
-        let content = |name: String| self.find(&name, Path::new(&name)).map(|bytes| (name, bytes.to_vec()));
+        let content = |name: String| {
+            let bytes = self.find(&name, Path::new(&name))?;
+            let printed = crate::svg_letters::as_printed(Path::new(&name), bytes).to_vec();
+            Some((name, printed))
+        };
         names.into_iter().filter_map(content).collect()
     }
 

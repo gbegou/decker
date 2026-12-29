@@ -10,7 +10,7 @@
 //! proofing" (`zxx`) has no `babel` form either (LaTeX does not check spelling): it is said
 //! the same way.
 
-use decker_doc::{Block, BlockId, Diagnostic, Place};
+use decker_doc::{Block, BlockId, BlockKind, Diagnostic, Place};
 
 use super::letters::{breaks_anywhere, Engine};
 use super::Writer;
@@ -57,6 +57,27 @@ impl Writer<'_> {
             Some(name) => format!("\\foreignlanguage{{{name}}}{{{words}}}"),
             None => words,
         }
+    }
+
+    /// How many of these blocks, from the first, are in a same language that is not the one in force, up to the
+    /// next chapter, which may be in a file of its own. 0 or 1 when there is nothing to put together, or no name
+    /// for that language in `babel`.
+    pub(super) fn in_one_language(&self, blocks: &[Block]) -> usize {
+        let Some(language) = blocks.first().and_then(|block| block.attrs.language.as_deref()) else { return 0 };
+        if language == NO_PROOFING || same(language, &self.language) || babel(language).is_none() {
+            return 0;
+        }
+        let is_chapter = |block: &Block| matches!(&block.kind, BlockKind::Heading(heading) if heading.level == 1);
+        let goes_on = |block: &&Block| block.attrs.language.as_deref() == Some(language) && !is_chapter(block);
+        let mut end = 1 + blocks[1..].iter().take_while(goes_on).count();
+        // Never in the middle of a list, or of a theorem and its paragraphs, which are written as one.
+        let item = |block: &Block| matches!(block.kind, BlockKind::ListItem(_));
+        while end > 0
+            && blocks.get(end).is_some_and(|next| next.attrs.continues || (item(next) && item(&blocks[end - 1])))
+        {
+            end -= 1;
+        }
+        end
     }
 
     /// Writes a block in its own language: its text is written knowing which language is

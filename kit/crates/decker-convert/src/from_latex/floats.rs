@@ -153,7 +153,7 @@ impl Importer<'_> {
     pub(super) fn drawing(&mut self, node: &Node, inside: &mut Inside) {
         let typst =
             "#block(width: 100%, inset: 8pt, stroke: 0.5pt + gray)[A drawing in LaTeX, kept for the LaTeX export.]";
-        let raw = Raw { typst: typst.to_string(), latex: node.span.slice(self.source).to_string() };
+        let raw = Raw { typst: typst.to_string(), latex: node.span.slice(self.source).to_string(), ..Raw::default() };
         self.add(BlockKind::Raw(raw), inside);
         let message = "A LaTeX drawing is kept for the LaTeX export: the page shows a note in its place.";
         self.report("latex.drawing", node.span, message.to_string());

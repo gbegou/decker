@@ -26,7 +26,10 @@ impl Reader<'_> {
             return String::new();
         }
         let properties = child(node, "rPr");
-        if properties.and_then(|properties| child(properties, "nor")).is_some() {
+        let is_text = properties.and_then(|properties| child(properties, "nor")).is_some();
+        // A text of one ordinary space parts two texts; wider ones are spaces of the formula.
+        let is_wide = |characters: &str| characters.trim().is_empty() && characters != " " && characters != "\u{a0}";
+        if is_text && !is_wide(&characters) {
             return format!("\"{}\"", quote(&characters.replace('\u{a0}', " ")));
         }
         let form = value(properties, "sty").unwrap_or("");

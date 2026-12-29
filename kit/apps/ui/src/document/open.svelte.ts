@@ -202,7 +202,13 @@ export class OpenDocument extends DocumentCalls {
     if (shown) this.shown = shown;
   }
 
-  /** The name of the document: from a chapter too, what is exported is the whole. */
+  /** The name of a chapter open alone, for what is exported of it: `tank` for `chapters/tank.md`; else that of the document. */
+  get partName(): string {
+    const file = this.chapter?.file.split("/").pop();
+    return file ? file.replace(/\.[^.]+$/, "") : this.name;
+  }
+
+  /** The name of the document, from a chapter too. */
   override get name(): string {
     return nameOf(this.chapter?.main ?? this.path);
   }

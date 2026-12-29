@@ -37,11 +37,11 @@
     key: none,
     title: none,
     entries: (
-      (name: "blq.re", symbol: blqre(std.sym.dot.c), description: none, units: none),
+      (name: "speed", symbol: speed, description: none, units: none),
       (name: "blq.thickness", symbol: blqthickness, description: [Thickness], units: none),
+      (name: "blq.re", symbol: blqre(std.sym.dot.c), description: none, units: none),
       (name: "jet.thickness", symbol: jetthickness, description: none, units: none),
       (name: "ratio", symbol: ratio, description: none, units: none),
-      (name: "speed", symbol: speed, description: none, units: none),
     ),
     subsections: (
     ),

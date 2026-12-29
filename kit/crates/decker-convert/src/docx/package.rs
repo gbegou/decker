@@ -48,7 +48,7 @@ pub(crate) type Parts = Vec<(String, Vec<u8>)>;
 impl Writer<'_> {
     /// Every part of the package, the body given.
     pub(super) fn parts(&mut self, body: String) -> Parts {
-        let header = !self.layout.header.is_empty();
+        let header = self.has_header();
         let footer = !self.layout.footer.is_empty();
         let comments = self.marks.any();
         let document = format!("{HEAD}<w:document {NAMESPACES}><w:body>{body}</w:body></w:document>");
@@ -66,17 +66,17 @@ impl Writer<'_> {
         ];
         if header {
             let heads = self.layout.header.clone();
-            parts.push((String::from("word/header1.xml"), self.running("hdr", &heads, false).into_bytes()));
+            parts.push((String::from("word/header1.xml"), self.running("hdr", &heads).into_bytes()));
             if self.layout.page.two_sided {
-                let even = self.running("hdr", &heads, true);
-                parts.push((String::from("word/header2.xml"), even.into_bytes()));
+                let heads = self.layout.left_header.clone();
+                parts.push((String::from("word/header2.xml"), self.running("hdr", &heads).into_bytes()));
             }
         }
         if footer {
             let feet = self.layout.footer.clone();
-            parts.push((String::from("word/footer1.xml"), self.running("ftr", &feet, false).into_bytes()));
+            parts.push((String::from("word/footer1.xml"), self.running("ftr", &feet).into_bytes()));
             if self.layout.page.two_sided {
-                let even = self.running("ftr", &feet, true);
+                let even = self.running("ftr", &feet.mirrored());
                 parts.push((String::from("word/footer2.xml"), even.into_bytes()));
             }
         }

@@ -22,6 +22,10 @@ Click the picture whenever you want its panel back.
 As in LaTeX, a figure may not land exactly where you put it: decker finds a good spot nearby when it lays out
 the pages.
 
+Letters in an SVG picture print in the font the picture asks for, if decker comes with it or you put its file in the
+document's `fonts` folder. Otherwise decker picks the closest one it has, for instance a font without serifs for
+Arial. The page and the PDF always match.
+
 ### Picture captions and credits
 
 You can store a caption and a credit with the picture itself. They stay with it wherever you use it, whether or not

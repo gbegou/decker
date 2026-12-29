@@ -48,9 +48,9 @@
         key: "symbols.latin",
         title: [Lettres latines],
         entries: (
-          (name: "pressure", symbol: pressure, description: [Pression statique], units: [Pa]),
+          (name: "velocity", symbol: velocity, description: [Vitesse], units: $"m/s"$),
+          (name: "pressure", symbol: pressure, description: [Pression statique], units: $"Pa"$),
           (name: "redelta", symbol: redelta, description: [Nombre de Reynolds basé sur #blthickness], units: none),
-          (name: "velocity", symbol: velocity, description: [Vitesse], units: [m/s]),
         ),
         subsections: (
         ),
@@ -59,9 +59,9 @@
         key: "symbols.greek",
         title: [Lettres grecques],
         entries: (
-          (name: "blthickness", symbol: blthickness, description: [Épaisseur de couche limite], units: [m]),
-          (name: "viscosity", symbol: viscosity, description: [Viscosité dynamique], units: [Pa s]),
           (name: "density", symbol: density, description: [Masse volumique], units: [kg/m#super[3]]),
+          (name: "viscosity", symbol: viscosity, description: [Viscosité dynamique], units: $"Pa" thin "s"$),
+          (name: "blthickness", symbol: blthickness, description: [Épaisseur de couche limite], units: $"m"$),
         ),
         subsections: (
         ),

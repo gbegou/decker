@@ -5,8 +5,10 @@
 //! meet in this file, and the compiler checks neither side. An option added to the layout takes a
 //! line in [`layout`] and its use in the template; a test of the page is what shows that both agree.
 
+use std::collections::BTreeSet;
+
 use decker_doc::{Metadata, Part};
-use decker_layout::{HeadPiece, Pattern, ResolvedHeads, HEADING_LEVELS};
+use decker_layout::{HeadPiece, NameStyle, Pattern, ResolvedHeads, ResolvedLayout, Words, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Content, Value};
@@ -74,15 +76,28 @@ fn strings(list: &[String]) -> Value {
     Value::Array(list.iter().map(|text| Value::string(text)).collect())
 }
 
+/// How equations, figures and tables are numbered.
+fn numbering(writer: &Writer) -> Value {
+    let numbers = &writer.layout.numbering;
+    Value::dict([
+        ("equations-by-section", numbers.equations_by_section.into()),
+        ("figures-by-section", numbers.figures_by_section.into()),
+        ("roman-tables", numbers.roman_tables.into()),
+        ("equations-left", numbers.equations_left.into()),
+        ("roman-front-matter", writer.front.into()),
+    ])
+}
+
 /// The resolved layout, group by group, under the names the template reads.
 fn layout(writer: &Writer) -> Value {
     let layout = &writer.layout;
     let earlier = writer.options.earlier.as_ref();
     let before = earlier.map(|one| decker_layout::resolve(&one.layout, &one.meta.language));
-    let (page, text, headings, numbers) = (&layout.page, &layout.text, &layout.headings, &layout.numbering);
+    let (page, text, headings) = (&layout.page, &layout.text, &layout.headings);
     let page = page_value(page);
     let text = Value::dict([
         ("fonts", strings(&text.fonts)),
+        ("math-fonts", strings(&text.math_fonts)),
         ("size", Value::Pt(text.size)),
         ("leading", text.leading.into()),
         ("justify", text.justify.into()),
@@ -106,17 +121,12 @@ fn layout(writer: &Writer) -> Value {
         ("own-numbers", Value::Array(own)),
         ("chapters", headings.chapters.into()),
     ]);
-    let numbering = Value::dict([
-        ("equations-by-section", numbers.equations_by_section.into()),
-        ("figures-by-section", numbers.figures_by_section.into()),
-        ("roman-tables", numbers.roman_tables.into()),
-        ("equations-left", numbers.equations_left.into()),
-        ("roman-front-matter", writer.front.into()),
-    ]);
     let captions = Value::dict([
         ("table-above", layout.captions.table_above.into()),
         ("figure", Value::string(&layout.captions.figure)),
         ("table", Value::string(&layout.captions.table)),
+        ("name-style", name_style(layout.captions.name_style)),
+        ("panel-size", layout.captions.panel_size.into()),
     ]);
     let notes = Value::dict([
         ("endnotes", layout.notes.endnotes.into()),
@@ -126,16 +136,20 @@ fn layout(writer: &Writer) -> Value {
         ("page", page),
         ("text", text),
         ("headings", headings),
-        ("numbering", numbering),
+        ("numbering", numbering(writer)),
         ("list-numbering", numbers_by(&layout.list_numbering)),
         ("captions", captions),
         ("table-grid", layout.table_grid.into()),
         ("floating", layout.figures_top.into()),
         ("spanned", writer.spanned.into()),
         ("header", heads(&layout.header, before.as_ref().map(|layout| &layout.header))),
+        ("left-header", heads(&layout.left_header, before.as_ref().map(|layout| &layout.left_header))),
+        ("header-italic", layout.header_italic.into()),
+        ("header-rule", layout.header_rule.into()),
         ("footer", heads(&layout.footer, before.as_ref().map(|layout| &layout.footer))),
         ("notes", notes),
-        ("words", words(writer)),
+        ("words", words(writer.layout.words)),
+        ("other-words", other_words(writer)),
     ])
 }
 
@@ -206,7 +220,12 @@ fn head_piece(piece: &HeadPiece) -> Value {
         HeadPiece::Words(words) => Value::string(words),
         HeadPiece::Title => field("title"),
         HeadPiece::Authors => field("authors"),
-        HeadPiece::Section => field("section"),
+        HeadPiece::Date => field("date"),
+        HeadPiece::Heading { level, numbered } => Value::dict([
+            ("field", Value::string("heading")),
+            ("level", usize::from(*level).into()),
+            ("numbered", (*numbered).into()),
+        ]),
         HeadPiece::Page => field("page"),
         HeadPiece::Pages => field("pages"),
     }
@@ -254,8 +273,7 @@ pub(crate) fn language_call(code: &str) -> Option<Call> {
 }
 
 /// The words of the language the template prints.
-fn words(writer: &Writer) -> Value {
-    let words = writer.layout.words;
+fn words(words: &Words) -> Value {
     Value::dict([
         ("equation", Value::string(&words.equation)),
         ("listing", Value::string(&words.listing)),
@@ -273,6 +291,22 @@ fn words(writer: &Writer) -> Value {
         ("keywords", Value::string(&words.keywords)),
         ("and", Value::string(&words.and)),
     ])
+}
+
+/// The words of the languages that blocks of the document have besides its own, by language: what a caption is
+/// called in an English chapter. Empty, and nothing is looked for in it, for nearly all documents.
+fn other_words(writer: &Writer) -> Value {
+    let tags = writer.document.blocks().iter().filter_map(|block| block.attrs.language.as_deref());
+    let others = tags.filter(|tag| writer.layout.has_other_words(tag)).filter_map(split_tag);
+    let others: BTreeSet<String> = others.map(|(language, _)| language).collect();
+    let entries = others.into_iter().map(|language| {
+        let of = decker_layout::words(&language);
+        let Value::Dict(mut entries) = words(of) else { return (language, Value::None) };
+        entries.push((String::from("figure"), Value::string(&of.figure)));
+        entries.push((String::from("table"), Value::string(&of.table)));
+        (language, Value::Dict(entries))
+    });
+    Value::Dict(entries.collect())
 }
 
 /// The title block.
@@ -324,6 +358,24 @@ fn meta(writer: &mut Writer) -> Value {
         lines.extend(changed_list(&words(before), &words(meta)).map(|shown| ("shown-keywords", shown)));
     }
     Value::dict(lines)
+}
+
+/// How the names at the start of captions are printed, in the words of the template.
+fn name_style(style: NameStyle) -> Value {
+    match style {
+        NameStyle::Plain => Value::None,
+        NameStyle::Bold => Value::string("bold"),
+        NameStyle::SmallCaps => Value::string("small-caps"),
+    }
+}
+
+/// The rule that starts the appendices, or goes on with them: with their numbers when these are not `A.1`.
+pub(super) fn numbered_as_appendices(rule: &str, layout: &ResolvedLayout) -> Call {
+    let (call, pattern) = (Call::new(rule), layout.headings.appendices.to_string());
+    if pattern == "A.1" {
+        return call;
+    }
+    call.named("pattern", pattern)
 }
 
 /// A numbering pattern for the template: the pattern as text where Typst reads it the same, else taken apart

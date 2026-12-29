@@ -208,6 +208,8 @@ impl Ground {
     /// # Ok::<(), decker_typeset::CompileError>(())
     /// ```
     pub fn echo(&self, engine: &Engine, now: &Document, files: &Files, options: &Options) -> Option<Echo> {
+        let (shown, spoken) = (self.document.with_section_languages(), now.with_section_languages());
+        let (shown, now) = (shown.as_ref(), spoken.as_ref());
         // Chapters typeset apart have numbers that Typst counts.
         let counted;
         let options = if options.held.is_some() && self.typeset.compiled.is_by_parts() {
@@ -221,11 +223,11 @@ impl Ground {
         if options.template.is_some() || !layout_allows(&layout) {
             return None;
         }
-        let Some(changed) = changed(&self.document, now) else {
-            let same = self.document.meta == now.meta && self.document.layout == now.layout;
+        let Some(changed) = changed(shown, now) else {
+            let same = shown.meta == now.meta && shown.layout == now.layout;
             return same.then(|| Echo { pages: Vec::new(), geometry: self.geometry.clone() });
         };
-        let (was, is) = (&self.document.blocks()[changed.old.clone()], &now.blocks()[changed.new.clone()]);
+        let (was, is) = (&shown.blocks()[changed.old.clone()], &now.blocks()[changed.new.clone()]);
         if !can_stand_alone(was, &layout) || !can_stand_alone(is, &layout) || notes(was) != notes(is) {
             return None;
         }
@@ -235,7 +237,7 @@ impl Ground {
         let counted = counted.unwrap_or_else(|| {
             Arc::new({
                 let start = options.alone.as_ref().map(|alone| alone.counted().clone()).unwrap_or_default();
-                start.and(&self.document.blocks()[..changed.old.start], &layout)
+                start.and(&shown.blocks()[..changed.old.start], &layout)
             })
         });
         let asked =
@@ -243,7 +245,7 @@ impl Ground {
         let (old, before) = match known {
             Some(last) => (last.old, last.new),
             None => {
-                let old = Arc::new(typeset_apart(&asked(&self.document), &changed.old, None)?);
+                let old = Arc::new(typeset_apart(&asked(shown), &changed.old, None)?);
                 (Arc::clone(&old), old)
             }
         };

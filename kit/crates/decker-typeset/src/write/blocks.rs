@@ -71,7 +71,7 @@ impl Writer<'_> {
         let counts = !self.is_uncounted(block);
         if counts && !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             self.appendices = true;
-            rules.rule(Call::new("decker.appendices"));
+            rules.rule(super::setup::numbered_as_appendices("decker.appendices", &self.layout));
         }
         // So does the first numbered section after front matter numbered i, ii, iii:
         // the pages count from 1 again.
@@ -138,7 +138,13 @@ impl Writer<'_> {
             writer.text_or_anchor(text, number)
         };
         match &block.kind {
-            BlockKind::Paragraph(paragraph) => out = body(self, &paragraph.text),
+            BlockKind::Paragraph(paragraph) => {
+                // Typst pushes in a paragraph that follows another only.
+                if self.after_heading && self.layout.text.indent_first {
+                    out.value(Call::new("decker.indent"));
+                }
+                out.append(body(self, &paragraph.text));
+            }
             BlockKind::Heading(heading) => {
                 let title = body(self, &heading.text);
                 let counts = heading.numbered && !self.is_uncounted(block);
@@ -180,20 +186,13 @@ impl Writer<'_> {
                 out.value(self.styled_call(&styled.style).arg(self.with_inside(text, inside)));
             }
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
-            BlockKind::Listing(listing) => {
-                // What a list prints is not made from this source: the box around it
-                // says which block it is.
-                if let Some(call) = self.listing(*listing) {
-                    out.value(Call::new("block").arg(call));
-                    out.label(&format!("{BLOCK_LABEL}{}", block.id.0));
-                }
-            }
+            BlockKind::Listing(listing) => self.boxed_listing(block, *listing, &mut out),
             // Nested without end, it would fill the stack of Typst's parser, which ends the
             // whole program: it is shown as a block that cannot be typeset.
             BlockKind::Raw(raw) if brackets(&raw.typst) > DEEPEST_RAW => {
                 out.value(Call::new("decker.broken-block").arg("its brackets are nested too deeply"));
             }
-            BlockKind::Raw(raw) => out.pieces.push(Piece::Own(raw.typst.clone())),
+            BlockKind::Raw(raw) => out.pieces.push(Piece::Own(super::raw::in_its_block(raw))),
         }
         out
     }
@@ -206,6 +205,16 @@ impl Writer<'_> {
             Some(_) => call.named("defs", Value::Name(DEFINITIONS_NAME.into())),
             None => call,
         }
+    }
+
+    /// Writes a list the document builds from itself. What it prints is not made from this source: the box around it
+    /// says which block it is.
+    fn boxed_listing(&mut self, block: &Block, listing: Listing, out: &mut Content) {
+        let Some(call) = self.listing(listing) else { return };
+        // The space above a title is lost at the top of a box: the box has it.
+        let above = Value::Pt(self.layout.headings.above);
+        out.value(Call::new("block").named("above", above).arg(call));
+        out.label(&format!("{BLOCK_LABEL}{}", block.id.0));
     }
 
     /// The call that prints a list the document builds from itself; `None` when there
@@ -221,7 +230,10 @@ impl Writer<'_> {
             Listing::Index => Some(Call::new("decker.listing").arg("index")),
             // The lists of the notations are printed by functions of their module.
             Listing::Symbols => notations.then(|| self.symbols_call()),
-            Listing::Acronyms => notations.then(|| Call::new("notation-acronyms")),
+            Listing::Acronyms => notations.then(|| {
+                let title = self.words().acronyms.as_str();
+                Call::new("notation-acronyms").named("title", title)
+            }),
             Listing::Bibliography => {
                 let wanted = !self.listed && !self.document.meta.bibliography.is_empty();
                 wanted.then(|| self.bibliography())
@@ -259,7 +271,7 @@ impl Writer<'_> {
         let name = if theorem.name.is_empty() { Value::None } else { Value::string(&theorem.name) };
         Call::new("decker.theorem-block")
             .named("kind", theorem.kind.as_str())
-            .named("title", self.layout.words.theorem(&theorem.kind))
+            .named("title", self.words().theorem(&theorem.kind))
             .named("name", name)
     }
 

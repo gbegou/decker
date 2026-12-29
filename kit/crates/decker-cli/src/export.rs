@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::is_presentation;
+use decker_session::{is_presentation, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::place::Named;
@@ -94,7 +94,10 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let folder = open.folder().path();
     let output = match &arguments.output {
         Some(output) => output.clone(),
-        None => named.beside(&format!("-{}", arguments.to.suffix()))?,
+        None => match &chapter {
+            Some(file) => named.beside_chapter(file, &format!("-{}", arguments.to.suffix()))?,
+            None => named.beside(&format!("-{}", arguments.to.suffix()))?,
+        },
     };
     let files = match arguments.to {
         Format::Latex => {
@@ -112,8 +115,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             // One file, not a folder: `report-word` becomes `report.docx` when no
             // place is given.
             let to = if arguments.output.is_some() { output.clone() } else { word_file(&output) };
-            let problems = decker_convert::docx::export(document, companions.notations.as_ref(), folder, &to)
-                .map_err(|error| error.to_string())?;
+            let problems =
+                decker_convert::docx::export(document, chapter.as_deref(), companions.notations.as_ref(), folder, &to)
+                    .map_err(|error| error.to_string())?;
             report::print(document, &problems);
             println!("{}", to.display());
             return Ok(());
@@ -126,9 +130,11 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             files
         }
         Format::Typst => {
-            let files = open.files();
-            let options = companions.options(&document.meta.language);
-            let exported = decker_convert::typst_project::export(&Engine::new(), document, &files, &options, &output);
+            // A chapter is written as it is when it's open alone.
+            let alone = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?.0;
+            let (files, options) = (alone.files(), alone.export_options());
+            let (engine, document) = (Engine::new(), alone.document());
+            let exported = decker_convert::typst_project::export(&engine, document, &files, &options, &output);
             let (files, problems) = exported.map_err(|error| error.to_string())?;
             report::print(document, &problems);
             files

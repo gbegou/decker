@@ -264,6 +264,8 @@ impl Writer<'_> {
         sheet.paragraph("Equation", "Equation", "Normal", &around(0.5 * size, 0.5 * size), "");
         sheet.paragraph("Figure", "Figure", "Caption", &format!("<w:keepNext/>{}", around(size, 0.4 * size)), "");
         sheet.paragraph("Caption", "caption", "Normal", &around(0.4 * size, size), "");
+        let panel = format!("<w:sz w:val=\"{}\"/>", half_points(self.layout.captions.panel_size * size));
+        sheet.paragraph("PanelCaption", "Panel Caption", "Caption", "", &panel);
         let small = format!("<w:sz w:val=\"{}\"/>", half_points(0.85 * size));
         let credit = format!("<w:keepNext/>{}", around(0.0, 0.4 * size));
         sheet.paragraph("PictureCredit", "Picture Credit", "Caption", &credit, &small);
@@ -318,7 +320,11 @@ impl Writer<'_> {
              <w:spacing w:after=\"0\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>",
             width / 2
         );
-        sheet.paragraph("Header", "header", "", &tabs, "");
+        let rule = "<w:pBdr><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"3\" w:color=\"auto\"/></w:pBdr>";
+        let rule = if self.layout.header_rule { rule } else { "" };
+        let italic = if self.layout.header_italic { "<w:i/>" } else { "" };
+        // The line comes before the tabs in the order of Word's schema.
+        sheet.paragraph("Header", "header", "", &format!("{rule}{tabs}"), italic);
         sheet.paragraph("Footer", "footer", "", &tabs, "");
         sheet.character("Hyperlink", "Hyperlink", "<w:color w:val=\"0563C1\"/><w:u w:val=\"single\"/>");
         sheet.character("VerbatimChar", "Verbatim Char", &format!("{}<w:noProof/>", fonts("Consolas")));

@@ -19,7 +19,7 @@ use super::read::{Reader, Scope};
 const MARK: Color = Color { red: 0xff, green: 0xff, blue: 0x00 };
 
 /// The classes that say what a name in a span prints.
-const ATOM_CLASSES: [&str; 4] = ["page", "short", "long", "plural"];
+const ATOM_CLASSES: [&str; 5] = ["page", "parens", "short", "long", "plural"];
 /// The classes and the names a span may have.
 const KNOWN: [&str; 17] = [
     "underline",
@@ -129,8 +129,9 @@ impl Reader<'_> {
         if after != close {
             return None;
         }
-        if attrs.has("page") {
-            return Some(InlineKind::Reference(Reference { label: name, form: ReferenceForm::Page }));
+        let forms = [("page", ReferenceForm::Page), ("parens", ReferenceForm::Parens)];
+        if let Some((_, form)) = forms.into_iter().find(|(class, _)| attrs.has(class)) {
+            return Some(InlineKind::Reference(Reference { label: name, form }));
         }
         let forms = [("short", AcronymForm::Short), ("long", AcronymForm::Long), ("plural", AcronymForm::Plural)];
         let (_, form) = forms.into_iter().find(|(class, _)| attrs.has(class))?;

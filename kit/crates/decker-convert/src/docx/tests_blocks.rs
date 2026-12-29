@@ -62,6 +62,17 @@ fn headings_are_numbered_by_word_and_appendices_lettered() {
 }
 
 #[test]
+fn first_lines_and_captions_follow_the_layout() {
+    let layout = "+++\nlanguage = \"en\"\n[layout.text]\nindent = \"20pt\"\n[layout.captions]\nname_style = \"small-caps\"\n+++\n\n";
+    let document =
+        body(&format!("{layout}# Tides\n\nFirst.\n\nSecond.\n\n| a |\n|---|\n| b |\n\n: Depths. {{#tbl:one}}\n"));
+    let flat = "<w:p><w:pPr><w:ind w:firstLine=\"0\"/></w:pPr>";
+    assert!(document.contains(&format!("{flat}<w:r><w:t xml:space=\"preserve\">First.")), "{document}");
+    assert!(!document.contains(&format!("{flat}<w:r><w:t xml:space=\"preserve\">Second.")), "{document}");
+    assert!(document.contains("<w:smallCaps/></w:rPr><w:t xml:space=\"preserve\">Table "), "{document}");
+}
+
+#[test]
 fn lists_are_nested_and_numbered_from_their_start() {
     let document = body("1. One\n    - inner\n2. Two\n\nText.\n\n4. Four\n5. Five\n");
     assert!(document.contains("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"3\"/></w:numPr>"), "{document}");
@@ -199,8 +210,8 @@ fn each_kind_of_theorem_has_its_own_counter_and_a_remark_none() {
 fn a_reference_to_nothing_is_reported() {
     let (written, parts) = exported("+++\n+++\n\nSee @fig:none.\n");
     let codes: Vec<&str> = written.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
-    // `@fig:none` names no label: it is read as a citation of an entry not in a bibliography.
-    assert!(codes.contains(&"docx.citation"), "{codes:?}");
+    // `fig:` says that it's a figure, and not an entry of the bibliography.
+    assert_eq!(codes, ["docx.reference"]);
     assert!(part(&parts, "word/document.xml").contains("?fig:none"));
 }
 
@@ -361,6 +372,13 @@ fn a_table_of_contents_is_a_field_word_fills() {
     let document = part(&parts, "word/document.xml");
     assert!(document.contains(" TOC \\o &quot;1-3&quot; \\h \\z \\u "), "{document}");
     assert!(document.contains("<w:pStyle w:val=\"TOC2\"/>"), "{document}");
+    // Each entry has a tab and its page, read from the bookmark of its heading.
+    let places: Vec<&str> = document.split("w:name=\"_Toc").skip(1).filter_map(|rest| rest.split('"').next()).collect();
+    assert_eq!(places.len(), 2, "{document}");
+    for place in places {
+        assert!(document.contains(&format!("<w:hyperlink w:anchor=\"_Toc{place}\"")), "{document}");
+        assert!(document.contains(&format!(" PAGEREF _Toc{place} \\h ")), "{document}");
+    }
     assert!(part(&parts, "word/settings.xml").contains("<w:updateFields w:val=\"true\"/>"));
 }
 
@@ -412,6 +430,22 @@ fn a_chapter_says_its_word_once_where_it_starts_and_where_it_is_cited() {
     let back = crate::from_docx::read(&written.bytes).expect("read back").document;
     let back = decker_doc::format::write(&back).expect("written");
     assert!(back.contains("See @sec:one.") && back.contains("And @sec:tables."), "{back}");
+}
+
+#[test]
+fn the_heads_have_the_date_the_headings_their_look_and_a_side_of_their_own() {
+    let (_, parts) = exported(
+        "+++\ntitle = \"T\"\ndate = \"May 2026\"\n[layout.page]\ntwo_sided = true\n[layout.headings]\nchapters = true\n\
+         [layout.running]\nheader_italic = true\nheader_rule = true\nheader = { left = \"{section} {date}\" }\n\
+         left_header = { right = \"{numbered chapter}\" }\n+++\n\n# One\n\nA.\n",
+    );
+    let (right, left) = (part(&parts, "word/header1.xml"), part(&parts, "word/header2.xml"));
+    assert!(right.contains(" STYLEREF \"heading 2\" ") || right.contains("STYLEREF &quot;heading 2&quot;"), "{right}");
+    assert!(right.contains("May 2026") && !right.contains("heading 1"), "{right}");
+    assert!(left.contains("\\n") && left.matches("heading 1").count() == 2, "{left}");
+    let styles = part(&parts, "word/styles.xml");
+    let header = styles.split("w:styleId=\"Header\"").nth(1).expect("the style").split("</w:style>").next();
+    assert!(header.is_some_and(|style| style.contains("<w:pBdr>") && style.contains("<w:i/>")), "{header:?}");
 }
 
 #[test]

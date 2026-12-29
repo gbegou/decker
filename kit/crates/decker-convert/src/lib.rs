@@ -32,6 +32,7 @@
 //! shows after the export or the import. `docs/dev/architecture/formats.md` tells more.
 
 mod anonymous;
+mod chapter_only;
 mod chapters;
 mod cited;
 mod credits;
@@ -117,6 +118,17 @@ pub enum ConvertError {
     /// The file is a document, read with [`import`], not a presentation.
     #[error("{0} is a document, not a presentation.")]
     NotPresentation(String),
+    /// No chapter of the document is kept in this file.
+    #[error("{0} is not a chapter of this document.")]
+    NoChapter(String),
+    /// The file to import is a chapter of a decker document, whose pictures and entries are with the others.
+    #[error("{file} is a chapter of the decker document {main}. Open it instead of importing it, or open {main} for the whole document.")]
+    Chapter {
+        /// The name of the file.
+        file: String,
+        /// The file of the document.
+        main: String,
+    },
     /// The folder to import into holds a document already: an import is a new
     /// document, it never writes over one.
     #[error("{0} already holds a document or a presentation. Choose another folder.")]
@@ -178,6 +190,10 @@ pub fn import(
     if to.join("document.md").exists() {
         return Err(ConvertError::Occupied(to.display().to_string()));
     }
+    if let Some(main) = main_of_chapter(from).filter(|_| format == SourceFormat::Pandoc) {
+        let file = from.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        return Err(ConvertError::Chapter { file, main });
+    }
     log::info!("importing {} as {format:?}", from.display());
     // The Word importer gives its files with their content, the others by name: only
     // the document and the problems are the same for all.
@@ -200,6 +216,22 @@ pub fn import(
         }
         SourceFormat::PowerPoint => return Err(ConvertError::NotDocument(from.display().to_string())),
     })
+}
+
+/// The document that a file is a chapter of, as a path to show; `None` for any other file.
+fn main_of_chapter(file: &std::path::Path) -> Option<String> {
+    let main = decker_doc::format::main_of_chapter(&std::fs::read_to_string(file).ok()?)?;
+    // `chapters/../document.md` is shown as `document.md`.
+    let mut path = file.parent()?.to_path_buf();
+    for step in std::path::Path::new(&main).components() {
+        match step {
+            std::path::Component::ParentDir if path.file_name().is_some() => {
+                path.pop();
+            }
+            step => path.push(step),
+        }
+    }
+    Some(path.display().to_string())
 }
 
 /// Reads a presentation of another format (a PowerPoint file) and writes it as a decker

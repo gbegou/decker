@@ -166,9 +166,20 @@ export const LAYOUT: Group[] = [
     title: "layout.text",
     fields: [
       { kind: "font", path: "text.font", words: "layout.font" },
+      { kind: "text", path: "text.math_font", words: "layout.mathFont", hint: "layout.mathFontHint" },
       { kind: "text", path: "text.size", words: "layout.size", hint: "layout.sizeHint", short: true },
       { kind: "decimal", path: "text.leading", words: "layout.leading", min: 0.8, max: 3 },
       { kind: "text", path: "text.indent", words: "layout.indent", hint: "layout.lengthHint", short: true },
+      {
+        kind: "choice",
+        path: "text.indent_first",
+        words: "layout.indentFirst",
+        choices: [
+          { value: "auto", words: "layout.indentFirstAuto" },
+          { value: "always", words: "layout.indentFirstAlways" },
+          { value: "never", words: "layout.indentFirstNever" },
+        ],
+      },
       { kind: "check", path: "text.justify", words: "layout.justify" },
       { kind: "check", path: "text.hyphenate", words: "layout.hyphenate" },
       { kind: "check", path: "text.line_numbers", words: "layout.lineNumbers" },
@@ -180,6 +191,11 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "running.header.left", words: "layout.headerLeft", hint: "layout.runningHint" },
       { kind: "text", path: "running.header.center", words: "layout.headerCenter", hint: "layout.runningHint" },
       { kind: "text", path: "running.header.right", words: "layout.headerRight", hint: "layout.runningHint" },
+      { kind: "text", path: "running.left_header.left", words: "layout.leftHeaderLeft", hint: "layout.runningHint" },
+      { kind: "text", path: "running.left_header.center", words: "layout.leftHeaderCenter", hint: "layout.runningHint" },
+      { kind: "text", path: "running.left_header.right", words: "layout.leftHeaderRight", hint: "layout.runningHint" },
+      { kind: "check", path: "running.header_italic", words: "layout.headerItalic" },
+      { kind: "check", path: "running.header_rule", words: "layout.headerRule" },
       { kind: "text", path: "running.footer.left", words: "layout.footerLeft", hint: "layout.runningHint" },
       { kind: "text", path: "running.footer.center", words: "layout.footerCenter", hint: "layout.runningHint" },
       { kind: "text", path: "running.footer.right", words: "layout.footerRight", hint: "layout.runningHint" },
@@ -218,6 +234,17 @@ export const LAYOUT: Group[] = [
     fields: [
       { kind: "text", path: "captions.figure_name", words: "layout.figureName", short: true },
       { kind: "text", path: "captions.table_name", words: "layout.tableName", short: true },
+      {
+        kind: "choice",
+        path: "captions.name_style",
+        words: "layout.nameStyle",
+        choices: [
+          { value: "plain", words: "layout.nameStylePlain" },
+          { value: "bold", words: "layout.nameStyleBold" },
+          { value: "small-caps", words: "layout.nameStyleSmallCaps" },
+        ],
+      },
+      { kind: "decimal", path: "captions.panel_size", words: "layout.panelSize", min: 0.5, max: 1.5 },
       { kind: "check", path: "captions.table_above", words: "layout.tableAbove" },
       { kind: "check", path: "tables.grid", words: "layout.tableGrid" },
       { kind: "check", path: "figures.top", words: "layout.figuresTop" },
@@ -228,6 +255,17 @@ export const LAYOUT: Group[] = [
     fields: [
       { kind: "check", path: "notes.endnotes", words: "layout.endnotes" },
       { kind: "check", path: "symbols.links", words: "layout.symbolLinks" },
+      {
+        kind: "choice",
+        path: "symbols.order",
+        words: "layout.listOrder",
+        choices: [
+          { value: "listed", words: "layout.listOrderListed" },
+          { value: "alphabetical", words: "layout.listOrderAlphabetical" },
+          { value: "first-use", words: "layout.listOrderFirstUse" },
+        ],
+      },
+      { kind: "text", path: "symbols.title", words: "layout.symbolsTitle", short: true },
       { kind: "text", path: "citations.style", words: "layout.citations", hint: "layout.citationsHint" },
     ],
   },

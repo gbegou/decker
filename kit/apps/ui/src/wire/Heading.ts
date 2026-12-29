@@ -28,4 +28,10 @@ appendix: boolean,
  * (`chapters/tank.md`); `None` when it is in the file of the document. It counts for a
  * heading of level 1 alone (see [`crate::Document::chapter_files`]).
  */
-file: string | null, };
+file: string | null, 
+/**
+ * The language of the section, as a tag (`en`): that of its title and of all that follows up
+ * to the next heading of its level or above, but for the blocks that name another. `None`:
+ * the language there was before.
+ */
+section_language: string | null, };

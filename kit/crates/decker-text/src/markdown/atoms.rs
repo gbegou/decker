@@ -155,12 +155,13 @@ pub(super) fn citation(citation: &Citation) -> Written {
 }
 
 /// Writes a cross-reference: `@label` for "Figure 3", `-@label` for the number alone,
-/// `[@label]{.page}` for the page.
+/// `[@label]{.parens}` for the number between parentheses, `[@label]{.page}` for the page.
 pub(super) fn reference(reference: &Reference) -> Written {
     let name = reference.label.clone();
     match reference.form {
         ReferenceForm::Full => Written::Bare { minus: false, name },
         ReferenceForm::Number => Written::Bare { minus: true, name },
+        ReferenceForm::Parens => Written::Markup(format!("[{}]{{.parens}}", keys::write_name(&name))),
         ReferenceForm::Page => Written::Markup(format!("[{}]{{.page}}", keys::write_name(&name))),
     }
 }

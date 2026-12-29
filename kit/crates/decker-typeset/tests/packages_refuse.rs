@@ -19,7 +19,7 @@ fn drawings(places: &[&str]) -> (Document, Vec<BlockId>) {
     let mut drawings = Vec::new();
     for place in places {
         document.push(BlockKind::Paragraph(Paragraph { text: Text::plain("Words.") }));
-        drawings.push(document.push(BlockKind::Raw(Raw { typst: drawing(place), latex: String::new() })));
+        drawings.push(document.push(BlockKind::Raw(Raw { typst: drawing(place), ..Raw::default() })));
     }
     (document, drawings)
 }

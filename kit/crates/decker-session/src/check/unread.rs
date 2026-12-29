@@ -42,11 +42,12 @@ pub(super) fn fields(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     for name in document.layout.unread.keys() {
         say("option", &format!("layout.{name}"), UNREAD_HINT.to_string());
     }
-    for name in document.layout.running.unknown_fields() {
-        let known = decker_layout::Running::FIELDS.join(", ");
+    for name in decker_layout::unknown_head_fields(&document.layout) {
+        let known: Vec<String> = decker_layout::head_fields().iter().map(|field| format!("`{{{field}}}`")).collect();
+        let known = known.join(", ");
         say(
             "field",
-            &name,
+            &format!("{{{name}}}"),
             format!("It's printed as it is written in the header or the footer. The fields are {known}."),
         );
     }
@@ -118,7 +119,7 @@ mod tests {
     fn each_name_decker_does_not_know_is_said_once_and_kept() {
         let text = "+++\nroom = 12\n\n[[authors]]\nname = \"Ana\"\nphone = \"12\"\n\n[layout]\nbase = \"A4 article\"\n\
                     base_version = 1\n\n[layout.page]\nbleed = \"1cm\"\n\n[layout.running.header]\n\
-                    left = \"{date} {title}\"\n\n\
+                    left = \"{dat} {title}\"\n\n\
                     [[proposals]]\nid = 1\nseen = 2026-12-01\n\n[[proposals.changes]]\npath = [\"text\"]\nwhy = \"B5\"\n\n\
                     [[differences]]\nid = 1\nrank = 2\n+++\n\n# One {.boxed}\n\n[2 points]{.pts} and [3]{.pts}, [$x$]{.pts}.\n\n\
                     ![A tank.](tank.png){width=\"8cm\"}\n";
@@ -138,7 +139,7 @@ mod tests {
                 "field `proposals.changes.why`.",
                 "field `proposals.seen`.",
                 "option `layout.page.bleed`.",
-                "field `{date}`.",
+                "field `{dat}`.",
                 "attribute `.boxed`.",
                 "attribute `.pts`, used 3 times.",
                 "attribute `width=\"8cm\"`."

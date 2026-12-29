@@ -102,11 +102,20 @@ fn what_decker_has_no_block_for_is_kept_as_raw_typst() {
     let (written, codes) =
         imported("#let vb(x) = math.bold(x)\n#show heading: set text(red)\n\nText.\n\n#rect(width: 2cm)[A box]\n");
     assert!(
-        written.starts_with("```{=typst}\n#let vb(x) = math.bold(x)\n#show heading: set text(red)\n```"),
+        written.starts_with("```{=typst .from-here}\n#let vb(x) = math.bold(x)\n#show heading: set text(red)\n```"),
         "{written}"
     );
     assert!(written.contains("Text.\n\n```{=typst}\n#rect(width: 2cm)[A box]\n```"), "{written}");
     assert_eq!(codes, ["typst.raw"]);
+}
+
+#[test]
+fn raw_typst_that_keeps_its_rules_inside_comes_back_as_it_was_typed() {
+    let (written, _) =
+        imported("#v(1cm)\n#[ // Rules for this block only\n#set text(size: 7pt)\nSmall _print_.\n]\n#v(2cm)\n");
+    let blocks: Vec<&str> = written.trim().split("\n\n").collect();
+    let small = "```{=typst}\n#set text(size: 7pt)\nSmall _print_.\n```";
+    assert_eq!(blocks, ["```{=typst}\n#v(1cm)\n```", small, "```{=typst}\n#v(2cm)\n```"]);
 }
 
 #[test]

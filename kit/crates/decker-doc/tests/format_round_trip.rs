@@ -158,7 +158,7 @@ fn kind() -> impl Strategy<Value = BlockKind> {
     prop_oneof![
         4 => text().prop_map(|text| BlockKind::Paragraph(Paragraph { text })),
         2 => (1u8..=6, text(), any::<bool>(), any::<bool>())
-            .prop_map(|(level, text, numbered, appendix)| BlockKind::Heading(Heading { level, text, numbered, appendix, file: None })),
+            .prop_map(|(level, text, numbered, appendix)| BlockKind::Heading(Heading { level, text, numbered, appendix, ..Heading::default() })),
         1 => (equation, any::<bool>()).prop_map(|(source, numbered)| BlockKind::Equation(Equation { source, numbered, ..Equation::default() })),
         1 => (proptest::collection::vec(picture(), 0..3), text(), share())
             .prop_map(|(pictures, caption, width)| BlockKind::Figure(Figure { pictures, caption, width })),
@@ -175,7 +175,7 @@ fn kind() -> impl Strategy<Value = BlockKind> {
         1 => (one_of(&["Key point", "note"]), text()).prop_map(|(style, text)| BlockKind::Styled(Styled { style, text })),
         1 => Just(BlockKind::PageBreak),
         1 => listing.prop_map(BlockKind::Listing),
-        1 => (code(), code()).prop_map(|(typst, latex)| BlockKind::Raw(Raw { typst, latex })),
+        1 => (code(), code(), any::<bool>()).prop_map(|(typst, latex, from_here)| BlockKind::Raw(Raw { typst, latex, from_here })),
     ]
     .boxed()
 }

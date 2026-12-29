@@ -30,20 +30,20 @@
   \@nameuse{notation@group@#1}}}
 \makeatother
 \newcommand{\notationnomenclature}{%
-  \nomenclature[Bpressure]{$\pressure$}{Pression statique\nomunit{\si{\pascal}}}%
-  \nomenclature[Bre delta]{$\redelta$}{Nombre de Reynolds basé sur {\blthickness}}%
-  \nomenclature[Bvelocity]{$\velocity$}{Vitesse\nomunit{\si{\metre\per\second}}}%
-  \nomenclature[Cdelta]{$\blthickness$}{Épaisseur de couche limite\nomunit{\si{\metre}}}%
-  \nomenclature[Cmu]{$\viscosity$}{Viscosité dynamique\nomunit{\si{\pascal\second}}}%
-  \nomenclature[Crho]{$\density$}{Masse volumique\nomunit{\si{\kilogram\per\cubic\metre}}}%
-  \nomenclature[Dfreestream]{$\freestream$}{Grandeur de l'écoulement libre}%
-  \nomenclature[Enorm]{$\norm{\cdot}$}{Norme euclidienne}%
+  \nomenclature[B001]{$\velocity$}{Vitesse\nomunit{\si{\metre\per\second}}}%
+  \nomenclature[B002]{$\pressure$}{Pression statique\nomunit{\si{\pascal}}}%
+  \nomenclature[B003]{$\redelta$}{Nombre de Reynolds basé sur {\blthickness}}%
+  \nomenclature[C001]{$\density$}{Masse volumique\nomunit{\si{\kilogram\per\cubic\metre}}}%
+  \nomenclature[C002]{$\viscosity$}{Viscosité dynamique\nomunit{\si{\pascal\second}}}%
+  \nomenclature[C003]{$\blthickness$}{Épaisseur de couche limite\nomunit{\si{\metre}}}%
+  \nomenclature[D001]{$\freestream$}{Grandeur de l'écoulement libre}%
+  \nomenclature[E001]{$\norm{\cdot}$}{Norme euclidienne}%
 }
 
 % Acronyms and abbreviations (acro)
-\DeclareAcronym{cfd}{short = {MFN}, long = {mécanique des fluides numérique}, tag = {notation-acronyms}}
-\DeclareAcronym{les}{short = {SGE}, long = {simulation des grandes échelles}, tag = {notation-acronyms}}
-\DeclareAcronym{wrt}{short = {p.r.à}, long = {par rapport à}, tag = {notation-abbreviations}, first-style = short}
+\DeclareAcronym{cfd}{short = {MFN}, long = {mécanique des fluides numérique}, tag = {notation-acronyms}, sort = {001}}
+\DeclareAcronym{les}{short = {SGE}, long = {simulation des grandes échelles}, tag = {notation-acronyms}, sort = {002}}
+\DeclareAcronym{wrt}{short = {p.r.à}, long = {par rapport à}, tag = {notation-abbreviations}, sort = {003}, first-style = short}
 \newcommand{\notationacronyms}{%
   \notationheading{\notationtoplevel}{Acronymes}%
   \printacronyms[include=notation-acronyms, heading=none, display=all]%

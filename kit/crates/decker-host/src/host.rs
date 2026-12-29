@@ -275,7 +275,7 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }
             }
-            Call::Bases => Reply::Bases(decker_layout::bases().to_vec()),
+            Call::Bases => Reply::Bases(decker_layout::offered().cloned().collect()),
             Call::Fonts { session } => match self.folder_of(session) {
                 Ok(folder) => Reply::Fonts(families_for_text(&self.engine, &Files::folder(&folder))),
                 Err(refused) => refused,

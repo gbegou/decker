@@ -18,7 +18,7 @@
 //! | a citation | `[@knuth1984]`, `[see @knuth1984, p. 3; @lamport1994]` |
 //! | a citation in the sentence | `@knuth1984`, `@knuth1984 [p. 3]` |
 //! | a citation without its author | `[-@knuth1984]` |
-//! | a cross-reference | `@fig:tank`; the number alone `-@fig:tank`; the page `[@fig:tank]{.page}` |
+//! | a cross-reference | `@fig:tank`; the number alone `-@fig:tank`; between parentheses `[@eq:a]{.parens}`; the page `[@fig:tank]{.page}` |
 //! | an acronym | `@dns`; a given form `[@dns]{.short}`, `{.long}`, `{.plural}` |
 //! | an index mark | `[]{.index entry="tide!spring"}` |
 //! | a tracked change | `[text]{.insertion author="Ana" date="…"}`, `{.deletion …}` |

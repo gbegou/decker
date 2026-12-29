@@ -127,12 +127,61 @@ fn is_number(value: &str) -> bool {
     value.chars().all(|c| c.is_ascii_digit()) || value.chars().all(|c| "IVXLCDM".contains(c.to_ascii_uppercase()))
 }
 
-/// The entry with its values rewritten; `None` when none has a command.
+/// Gives a thesis or a report its university or institute as its publisher. The citation styles print the
+/// publisher, and Typst reads neither `school` nor `institution` as one: a thesis would be listed as
+/// "Doctoral dissertation, 2018" and no more.
+fn publisher_of_a_thesis(entry: &mut BibEntry) {
+    // `type = {phdthesis}` is a word of BibLaTeX, printed as it is.
+    if entry.get("type").is_some_and(|kind| ["phdthesis", "mathesis"].contains(&kind.trim())) {
+        if let Some(thesis) = entry.thesis() {
+            entry.set("type", &thesis);
+        }
+    }
+    let has_one = ["phdthesis", "mastersthesis", "thesis", "techreport", "report"].contains(&entry.kind.as_str());
+    if !has_one || entry.get("publisher").is_some() {
+        return;
+    }
+    let of = |name: &str| entry.fields.iter().find(|field| field.name == name && !field.value.trim().is_empty());
+    if let Some(mut publisher) = of("school").or_else(|| of("institution")).cloned() {
+        publisher.name = String::from("publisher");
+        entry.fields.push(publisher);
+    }
+}
+
+/// A list of people whose particles stay with their names: "van Ingen, J." is `{van Ingen}, J.` Typst takes
+/// a particle for a word to drop, and cites "Ingen (1956)".
+fn with_particles(people: &str) -> String {
+    let person = |person: &str| {
+        let starts_low = |word: &str| word.chars().next().is_some_and(char::is_lowercase);
+        if person.contains(['{', '\\']) || person.trim() == "others" {
+            return person.to_string();
+        }
+        match person.split_once(',') {
+            Some((family, given)) if starts_low(family.trim()) => format!("{{{}}},{given}", family.trim()),
+            Some(_) => person.to_string(),
+            // "Jan van der Berg": the family name starts at the particle.
+            None => {
+                let words: Vec<&str> = person.split_whitespace().collect();
+                match words.iter().position(|word| starts_low(word)).filter(|at| *at > 0 && at + 1 < words.len()) {
+                    Some(at) => format!("{{{}}}, {}", words[at..].join(" "), words[..at].join(" ")),
+                    None => person.to_string(),
+                }
+            }
+        }
+    };
+    people.split(" and ").map(person).collect::<Vec<_>>().join(" and ")
+}
+
+/// The entry with its values rewritten; `None` when nothing in it changes.
 fn without_commands(entry: &BibEntry) -> Option<BibEntry> {
     let mut out = entry.clone();
+    publisher_of_a_thesis(&mut out);
     for field in out.fields.iter_mut().filter(|field| !field.raw && !AS_THEY_ARE.contains(&field.name.as_str())) {
         if field.value.contains(['\\', '$', '~', '`']) {
             field.value = words(&field.value);
+        }
+        if matches!(field.name.as_str(), "author" | "editor") {
+            field.value = with_particles(&field.value);
         }
         // Pages in several pieces (`1--5, 8`) are read as numbers and printed without their commas,
         // "1–58". A comma between braces makes them words, printed as they are.
@@ -391,6 +440,18 @@ mod tests {
         assert_eq!(read("\\frac{a}{b} f(x)/2"), "$frac(a, b) f \\(x \\)\\/2$");
         assert_eq!(read("\\sin \\theta^\\circ"), "$\"sin\" θ^(°)$");
         assert_eq!(read(""), "");
+    }
+
+    #[test]
+    fn a_thesis_has_its_school_and_a_name_its_particle() {
+        let text = "@phdthesis{a, author = {van Ingen, J. L. and Jan de la Tour and Lamb, H.}, school = {Delft}}\n\
+                    @techreport{b, institution = {NACA}, publisher = {Other}}\n";
+        let mut file = BibSource::parse(text);
+        file.for_typst(&mut BTreeSet::new());
+        let entry = file.entry("a").expect("there");
+        assert_eq!(entry.get("publisher"), Some("Delft"));
+        assert_eq!(entry.get("author"), Some("{van Ingen}, J. L. and {de la Tour}, Jan and Lamb, H."));
+        assert_eq!(file.entry("b").and_then(|entry| entry.get("publisher")), Some("Other"));
     }
 
     #[test]

@@ -129,7 +129,7 @@ impl Importer<'_> {
         match field.word().as_str() {
             "REF" => {
                 let shown = field.shown_plain();
-                let form = if is_number(shown.trim()) { ReferenceForm::Number } else { ReferenceForm::Full };
+                let form = shown_form(shown.trim());
                 self.reference(line, &field, &pending_label(&target, shown.trim()), form);
             }
             "PAGEREF" => {
@@ -234,7 +234,11 @@ impl Importer<'_> {
                 self.with_revision(at, |importer| importer.emit(line, InlineKind::Citation(citation)));
             } else if anchor.starts_with("_Ref") {
                 let first = shown.trim().chars().next().unwrap_or_default();
-                let form = if first.is_alphabetic() { ReferenceForm::Full } else { ReferenceForm::Number };
+                let form = match shown_form(shown.trim()) {
+                    // `2b`, a panel, is no number for a heading but is one here.
+                    ReferenceForm::Full if !first.is_alphabetic() => ReferenceForm::Number,
+                    form => form,
+                };
                 self.reference(line, &field, &pending_label(&anchor, shown.trim()), form);
             } else {
                 self.show(line, field.shown);
@@ -313,6 +317,16 @@ fn contents_kind(instruction: &str) -> Listing {
         "table" | "tableau" | "tabelle" | "tabla" | "tabella" => Listing::Tables,
         "listing" | "code" => Listing::Codes,
         _ => Listing::Figures,
+    }
+}
+
+/// How a reference that shows these words is printed: `3`, `(3)`, or with what it is.
+fn shown_form(shown: &str) -> ReferenceForm {
+    let inside = shown.strip_prefix('(').and_then(|rest| rest.strip_suffix(')'));
+    match inside {
+        Some(number) if is_number(number) => ReferenceForm::Parens,
+        _ if is_number(shown) => ReferenceForm::Number,
+        _ => ReferenceForm::Full,
     }
 }
 

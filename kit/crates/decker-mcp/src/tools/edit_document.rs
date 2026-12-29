@@ -483,7 +483,7 @@ impl Drafting<'_> {
     fn set_layout(&mut self, base: Option<&str>, options: Map<String, Value>) -> Result<(), String> {
         let layout = match base {
             Some(name) => decker_layout::newest_base(name).cloned().ok_or_else(|| {
-                let names: Vec<&str> = decker_layout::bases().iter().map(|base| base.base.as_str()).collect();
+                let names: Vec<&str> = decker_layout::offered().map(|base| base.base.as_str()).collect();
                 format!("there is no layout \"{name}\"; there are {}", names.join(", "))
             })?,
             None => self.draft.document().layout.clone(),

@@ -27,10 +27,12 @@ mod inline;
 mod lists;
 mod math;
 mod options;
+mod raw;
 mod setup;
 pub(crate) mod symbols;
 mod tables;
 mod text_writer;
+mod units;
 pub use tables::is_long;
 pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 
@@ -54,6 +56,7 @@ pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
 pub(crate) use math::is_sound;
 pub use math::{decimal_commas, formula_as_typed, formula_problem};
 pub use options::{AcronymForms, ByParts, Changes, Earlier, Options, UserTemplate};
+pub use raw::{only_sets, raw_as_typed};
 pub(crate) use setup::{language, language_call, region};
 pub(crate) use text_writer::{NumberedNotes, TextWriter};
 
@@ -186,6 +189,8 @@ struct Writer<'a> {
     front: bool,
     /// Whether the appendices have started: the sections written now are lettered.
     appendices: bool,
+    /// Whether the block written now comes just after a heading.
+    after_heading: bool,
     /// What stands for the rest of the document when a few of its blocks are written alone
     /// (`alone.rs`); `None` when the document is written whole.
     alone: Option<alone::Alone<'a>>,
@@ -373,6 +378,7 @@ impl<'a> Writer<'a> {
             nested: false,
             front: false,
             appendices: false,
+            after_heading: false,
             notes: None,
             alone: None,
             symbol_links,
@@ -388,8 +394,12 @@ impl Writer<'_> {
     /// paragraphs, the items of a list) is written with them.
     fn write_blocks(&mut self, blocks: &[Block], out: &mut Content) {
         let mut index = 0;
+        // Blocks written alone may come after a heading: `write_alone` says so.
+        let mut after_heading = std::mem::take(&mut self.after_heading);
         while index < blocks.len() {
             let block = &blocks[index];
+            self.after_heading = after_heading;
+            after_heading = matches!(block.kind, BlockKind::Heading(_));
             // The blocks that belong to this one follow it, marked as continuing it.
             let mut end = index + 1;
             if matches!(block.kind, BlockKind::ListItem(_)) {
@@ -409,6 +419,7 @@ impl Writer<'_> {
             out.paragraph_break();
             index = end;
         }
+        self.after_heading = false;
     }
 
     /// Starts a page for a chapter, or for a list whose title is one, when the layout has
@@ -469,6 +480,11 @@ impl Writer<'_> {
         let done = work(self);
         self.language = outer;
         done
+    }
+
+    /// The words of the language of the block being written.
+    fn words(&self) -> &'static decker_layout::Words {
+        decker_layout::words(&self.language)
     }
 
     /// Notes a block as written and gives the tag of its region.

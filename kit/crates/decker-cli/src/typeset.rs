@@ -96,7 +96,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (mut open, named_chapter) = named.open()?;
     if arguments.typst {
-        let options = open.companions().options(&open.document().meta.language);
+        let options = open.companions().options_for(open.document());
         println!("{}", write(open.document(), &options).source);
         return Ok(());
     }

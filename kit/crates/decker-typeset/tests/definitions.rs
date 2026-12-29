@@ -63,7 +63,7 @@ fn a_cetz_drawing_is_typeset_offline() {
     let engine = Engine::new();
     let typst = "#import \"@preview/cetz:0.5.2\": canvas, draw\n#canvas({ draw.circle((0, 0), radius: 1) })";
     let mut document = Document::new();
-    let id = document.push(BlockKind::Raw(Raw { typst: typst.into(), latex: String::new() }));
+    let id = document.push(BlockKind::Raw(Raw { typst: typst.into(), ..Raw::default() }));
     let done = typeset(&engine, &document, &Files::none(), &Options::default()).unwrap();
     assert!(!done.failed.contains_key(&id), "{:?}", done.failed);
     // The plotting package too, from a definition.
@@ -71,7 +71,7 @@ fn a_cetz_drawing_is_typeset_offline() {
     let definitions =
         format!("{plot}#let sketch = canvas(plot.plot(size: (3, 2), plot.add(x => x * x, domain: (0, 2))))\n");
     let mut document = Document::new();
-    let text = Raw { typst: "#sketch".into(), latex: String::new() };
+    let text = Raw { typst: "#sketch".into(), ..Raw::default() };
     let id = document.push(BlockKind::Raw(text));
     let done = typeset(&engine, &document, &Files::none(), &with(&definitions)).unwrap();
     assert!(
