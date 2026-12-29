@@ -83,8 +83,7 @@ impl Writer<'_> {
 
     /// The run that draws a picture, or why it cannot be drawn.
     fn try_drawing(&mut self, picture: &Picture, width: Option<f64>, limit: f64) -> Result<String, String> {
-        let (rank, size) = self.media_of(&picture.source)?;
-        let natural = size.points();
+        let (rank, natural) = self.media_of(&picture.source)?;
         // Word's crop is in thousandths of a percent of the picture, off each edge.
         let crop = picture.crop.unwrap_or_default();
         let share = |cut: f64, whole: f64| (cut.max(0.0) / whole).min(0.45);
@@ -93,6 +92,9 @@ impl Writer<'_> {
         let shown = (natural.0 * (1.0 - left - right), natural.1 * (1.0 - top - bottom));
         let width = width.unwrap_or(shown.0).min(limit).max(1.0);
         let height = width * shown.1 / shown.0;
+        if let Some(one) = self.unpainted.iter_mut().find(|one| one.rank == rank) {
+            one.printed = one.printed.max(width / shown.0);
+        }
         let cut = if left + right + top + bottom > 0.0 {
             let per = |value: f64| (value * 100_000.0).round() as i64;
             format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", per(left), per(top), per(right), per(bottom))
@@ -130,8 +132,8 @@ impl Writer<'_> {
     }
 
     /// The rank (from 1) of a picture in the package, putting it there the first time,
-    /// and its size.
-    fn media_of(&mut self, source: &str) -> Result<(usize, Size), String> {
+    /// and its natural size in points.
+    fn media_of(&mut self, source: &str) -> Result<(usize, (f64, f64)), String> {
         if !Path::new(source).components().all(|part| matches!(part, Component::Normal(_))) || source.is_empty() {
             return Err(String::from("the file is outside the document folder"));
         }
@@ -143,27 +145,51 @@ impl Writer<'_> {
             painted if crate::painted::is_painted(painted) => "png",
             other => return Err(format!("Word does not take .{other} pictures")),
         };
-        if let Some(rank) = self.media.iter().position(|media| media.source == source) {
-            let size = size(&self.media[rank].bytes).ok_or("the picture size could not be read")?;
-            return Ok((rank + 1, size));
+        if let Some(at) = self.media.iter().position(|media| media.source == source) {
+            if let Some(one) = self.unpainted.iter().find(|one| one.rank == at + 1) {
+                return Ok((at + 1, one.natural));
+            }
+            let size = size(&self.media[at].bytes).ok_or("the picture size could not be read")?;
+            return Ok((at + 1, size.points()));
         }
+        let rank = self.media.len() + 1;
+        let name = format!("image{rank}.{kind}");
         let mut bytes = crate::files::own(self.folder, source).map_err(|error| decker_disk::why(source, &error))?;
         if extension != "pdf" {
             // A PDF is painted: nothing of its metadata goes in the file.
             bytes = self.cleaner.file(source, bytes);
         }
-        let mut svg = None;
         if crate::painted::is_painted(&extension) {
-            svg = (extension == "svg").then(|| bytes.clone());
-            bytes = crate::painted::painted(&mut self.engine, &extension, bytes)?;
+            let svg = (extension == "svg").then(|| bytes.clone());
+            let picture = crate::painted::Unpainted::read(&mut self.engine, &extension, bytes, rank)?;
+            let natural = picture.natural;
+            self.unpainted.push(picture);
+            // Its pixels come with `paint`.
+            self.media.push(Media { source: source.to_string(), name, bytes: Vec::new(), svg });
+            return Ok((rank, natural));
         }
         let size = size(&bytes).ok_or("the picture size could not be read")?;
         if size.width == 0 || size.height == 0 {
             return Err(String::from("the file is empty"));
         }
-        let rank = self.media.len() + 1;
-        self.media.push(Media { source: source.to_string(), name: format!("image{rank}.{kind}"), bytes, svg });
-        Ok((rank, size))
+        self.media.push(Media { source: source.to_string(), name, bytes, svg: None });
+        Ok((rank, size.points()))
+    }
+
+    /// Paints the pictures Word does not take, now that all the text is written.
+    pub(super) fn paint(&mut self) {
+        let unpainted = std::mem::take(&mut self.unpainted);
+        for (picture, painted) in unpainted.iter().zip(crate::painted::all_painted(&unpainted)) {
+            let media = &mut self.media[picture.rank - 1];
+            match painted {
+                Ok(png) => media.bytes = png,
+                Err(why) => {
+                    let message = format!("Could not add the picture {} to the Word file: {why}.", media.source);
+                    media.bytes = crate::pptx::films::GRAY.to_vec();
+                    self.warn("docx.picture", message);
+                }
+            }
+        }
     }
 }
 

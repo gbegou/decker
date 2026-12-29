@@ -47,6 +47,10 @@ decker typeset thesis --chapter tank          the chapter in chapters/tank.md
 decker typeset thesis/chapters/tank.md        the same
 ```
 
+The first time, decker lays out the whole thesis to know where the chapter starts. After that, as long as you only
+change that chapter, it lays out the chapter alone, which is quicker. It goes back to the whole thesis by itself when
+something else has changed.
+
 For a blind review, use these two options together:
 
 ```text

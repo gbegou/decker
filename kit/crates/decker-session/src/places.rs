@@ -36,6 +36,10 @@ pub(crate) struct Places {
     lines: BTreeMap<String, usize>,
     /// The page of each label.
     labels: BTreeMap<String, usize>,
+    /// The files these pages were made from, each with a print of what it held (`open/last_build.rs`). Only the
+    /// command line writes them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) made_from: BTreeMap<String, String>,
 }
 
 impl Places {
@@ -68,7 +72,7 @@ impl Places {
             }
         }
         let pages = compiled.page_number(compiled.page_count().checked_sub(1)?)?;
-        Some(Places { pages, chapters, lines, labels })
+        Some(Places { pages, chapters, lines, labels, made_from: BTreeMap::new() })
     }
 
     /// Those that the last build left; none when there is no such file, or when it cannot be read:
@@ -83,7 +87,11 @@ impl Places {
     pub fn keep(&self, folder: &Folder) {
         let path = folder.path().join(PLACES_FILE);
         // Not the place to make the folder: it comes with the first chapter saved in it.
-        if Places::read(folder).as_ref() == Some(self) || !path.parent().is_some_and(std::path::Path::is_dir) {
+        let same = Places::read(folder).is_some_and(|kept| {
+            // The same pages, from files whose prints are known: those stay.
+            kept == *self || (self.made_from.is_empty() && Places { made_from: BTreeMap::new(), ..kept } == *self)
+        });
+        if same || !path.parent().is_some_and(std::path::Path::is_dir) {
             return;
         }
         let written = toml::to_string(self).map_err(std::io::Error::other);

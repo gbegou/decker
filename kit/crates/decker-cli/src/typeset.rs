@@ -107,16 +107,10 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         return Ok(());
     }
     let engine = Engine::new();
-    let delta = open.refresh(&engine);
-    let mut errors = report::print(open.document(), &delta.diagnostics);
     let chapter = arguments.chapter.as_deref().map(|name| open.chapter_file(name)).transpose()?;
     // The pages of `chapters/tank.md` are those of the chapter.
     let chapter = chapter.or(named_chapter.filter(|_| arguments.pdf.is_whole()));
-    let choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
-    errors |= report::print(open.document(), &check_pdf(open.document(), &choices));
-    // No pages at all: Typst refused the document, and the diagnostics just printed
-    // say why.
-    let pdf = open.pdf(&engine, &choices).ok_or("Could not typeset the document.")??;
+    let mut choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
     let output = arguments.output.clone().unwrap_or_else(|| match &choices.chapter {
         // Beside its text, or beside the `.dkw` file under its own name.
         Some(file) => match named.file() {
@@ -125,6 +119,21 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         },
         None => named.pdf(open.folder().file().with_extension("pdf")),
     });
+    // When only the chapter changed since the last build, the others are not laid out again.
+    if let Some(alone) = choices.chapter.as_deref().and_then(|file| open.chapter_as_built(file, &choices)) {
+        open = alone;
+        choices.chapter = None;
+    }
+    let delta = open.refresh(&engine);
+    let mut errors = report::print(open.document(), &delta.diagnostics);
+    errors |= report::print(open.document(), &check_pdf(open.document(), &choices));
+    // No pages at all: Typst refused the document, and the diagnostics just printed
+    // say why.
+    let pdf = open.pdf(&engine, &choices).ok_or("Could not typeset the document.")??;
+    // A `.dkw` file is read into a folder that is removed after.
+    if named.file().is_none() {
+        open.keep_build();
+    }
     if let Some(file) = &choices.chapter {
         save(&output, &pdf, open.pages_of_chapter(file)?)?;
         return outcome(errors, WITH_ERRORS);

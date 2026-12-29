@@ -88,7 +88,7 @@ mod cited;
 mod connectors;
 mod credits;
 mod elements;
-mod films;
+pub(crate) mod films;
 pub(crate) mod lists;
 pub(crate) mod looks;
 pub(crate) mod markup;

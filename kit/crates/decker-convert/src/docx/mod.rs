@@ -160,6 +160,8 @@ struct Writer<'a> {
     media: Vec<pictures::Media>,
     /// What paints the pictures Word does not take, made for the first of them.
     engine: Option<decker_typeset::Engine>,
+    /// The pictures still to paint, once the text says how large each is printed.
+    unpainted: Vec<crate::painted::Unpainted>,
     /// What takes the metadata out of the pictures of an anonymous file.
     cleaner: &'a mut Cleaner,
     /// For each numbered list, the number each of its levels starts at: one instance of
@@ -320,6 +322,7 @@ impl<'a> Writer<'a> {
             notes_titled: false,
             media: Vec::new(),
             engine: None,
+            unpainted: Vec::new(),
             cleaner,
             lists: Vec::new(),
             ids: marks.count(),

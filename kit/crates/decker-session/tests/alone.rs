@@ -318,6 +318,34 @@ fn the_pages_of_a_chapter_alone_are_those_of_the_last_build() {
 }
 
 #[test]
+fn a_chapter_is_built_alone_while_nothing_else_changed() {
+    let place = thesis();
+    let engine = Engine::new();
+    let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    let choices = decker_session::PdfChoices::default();
+    let alone = || open().chapter_as_built("chapters/tank.md", &choices);
+    assert!(alone().is_none(), "nothing was built");
+    let mut whole = open();
+    whole.refresh(&engine);
+    whole.keep_build();
+    let first = |mut open: OpenDocument| {
+        open.refresh(&engine);
+        open.view().compiled().and_then(|compiled| compiled.page_number(0))
+    };
+    assert_eq!(alone().map(first), Some(Some(3)));
+    // Its own text can change, not that of another chapter.
+    std::fs::write(place.path().join("chapters/tank.md"), TANK.replace("Deep", "Very deep")).expect("written");
+    assert_eq!(alone().map(first), Some(Some(3)));
+    std::fs::write(place.path().join("chapters/tank.md"), TANK.replace("Deep", "[@sec:theory]{.page}"))
+        .expect("written");
+    assert!(alone().is_none(), "it names a page, which may have moved");
+    std::fs::write(place.path().join("chapters/tank.md"), TANK).expect("written");
+    assert!(alone().is_some());
+    std::fs::write(place.path().join("chapters/theory.md"), THEORY.replace("Long", "Short")).expect("written");
+    assert!(alone().is_none(), "another chapter changed");
+}
+
+#[test]
 fn a_formula_added_in_a_chapter_alone_has_the_next_number_of_the_document() {
     let place = thesis();
     let mut open = tank(place.path());

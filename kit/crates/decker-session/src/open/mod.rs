@@ -52,6 +52,7 @@ mod found;
 mod input;
 mod label_marks;
 mod labels;
+mod last_build;
 mod left_at;
 mod library;
 pub(crate) mod notations;
