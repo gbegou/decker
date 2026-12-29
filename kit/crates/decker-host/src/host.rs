@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, OnlyWindow, Scratch, Working};
 use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
-use decker_typeset::{families_for_text, Engine, Files};
+use decker_typeset::{families_for_formulas, families_for_text, Engine, Files};
 
 use crate::exchange::import;
 use crate::macros::Macros;
@@ -277,7 +277,13 @@ impl Host {
             }
             Call::Bases => Reply::Bases(decker_layout::offered().cloned().collect()),
             Call::Fonts { session } => match self.folder_of(session) {
-                Ok(folder) => Reply::Fonts(families_for_text(&self.engine, &Files::folder(&folder))),
+                Ok(folder) => {
+                    let (engine, files) = (&self.engine, Files::folder(&folder));
+                    Reply::Fonts {
+                        text: families_for_text(engine, &files),
+                        math: families_for_formulas(engine, &files),
+                    }
+                }
                 Err(refused) => refused,
             },
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),

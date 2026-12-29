@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { chosenAtOnce, clickedAfter, lostOf, savedInside, SEEN, slowly, typedMeanwhile, verySlowly } from "../../ui/e2e/fields.mjs";
 import { start, until } from "./harness.mjs";
-import { menu } from "./steps.mjs";
+import { menu, unfold } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -121,7 +121,7 @@ const WHOLE = [
   ["the keywords", (panel) => panel.locator('[data-title-part="Keywords"]'), ["waves", "waves, tides"], /keywords = \["waves", "tides"\]/],
   ["the date", (panel) => panel.getByLabel("Date", { exact: true }), ["2026", "2027"], /^date = "2027"/m],
   ["a margin", (panel) => panel.locator('[data-field="page.margins.top"]'), ["30mm", "45mm"], /45mm/],
-  ["the line spacing", (panel) => panel.locator('[data-field="text.leading"]'), ["1.2", "1.7"], /leading = 1\.7/],
+  ["the line spacing", (panel) => panel.locator('[data-field="text.leading"]'), ["0.7", "0.526"], /leading = 0\.526/],
 ];
 
 /** Opens a document with an author, and the panel of the whole document. */
@@ -248,10 +248,14 @@ test("the headers of left-hand pages are asked for only when one prints on two s
   await page.getByRole("menuitem", { name: "View", exact: true }).click();
   await page.locator("[data-menu-command=toggleDocument]").click();
   const panel = page.getByRole("region", { name: "Document" });
-  const left = panel.getByLabel("Left-page header left");
+  await unfold(page, "Headers and footers");
+  const group = panel.getByRole("group", { name: "Left-hand pages" });
+  const left = group.getByLabel("Left", { exact: true });
   await panel.getByLabel("Header left", { exact: true }).waitFor();
   assert.equal(await left.count(), 0);
+  assert.equal(await group.count(), 0);
   await panel.getByLabel("Two-sided").check();
+  await unfold(page, "Left-hand pages");
   await left.fill("{chapter}");
   await left.press("Tab");
   await panel.getByLabel("Header center", { exact: true }).fill("Draft");
@@ -278,5 +282,43 @@ test("a cross-reference to an equation is shown as one in its panel, with its nu
   await form.selectOption("(3)");
   await page.keyboard.press("Control+s");
   await until(async () => (await readFile(file, "utf8")).includes("[@eq:e]{.parens} holds."), "the form in the file");
+  await page.close();
+});
+
+test("Indent after headings shows once the first lines are indented, and keeps its value", async () => {
+  const { page, file } = await rig.open("# Method\n\nWords.\n", {}, { prepare: slowly });
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  const [indent, after] = [panel.getByLabel("First-line indent"), panel.getByLabel(/^Indent after headings/)];
+  await indent.waitFor();
+  assert.equal(await after.count(), 0);
+  await indent.fill("1em");
+  await indent.press("Tab");
+  await after.selectOption("always");
+  await indent.fill("0pt");
+  await indent.press("Tab");
+  await until(async () => (await after.count()) === 0, "the field to go");
+  await indent.fill("2em");
+  await indent.press("Tab");
+  await until(async () => (await after.count()) === 1, "the field to come back");
+  assert.equal(await after.inputValue(), "always");
+  await page.keyboard.press("Control+s");
+  await until(async () => /indent_first = "always"/.test(await readFile(file, "utf8")), "the value in the file");
+  await page.close();
+});
+
+test("the fonts there are for formulas are offered, and one that is not there is said", async () => {
+  const { page } = await rig.open('+++\n[layout]\nbase = "US Letter article"\n\n[layout.text]\nmath_font = "Garamond-Math"\n+++\n\n# Method\n\nWords.\n');
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  const math = panel.locator('[data-field="text.math_font"]');
+  await panel.locator("[data-missing-font]").waitFor();
+  assert.equal(await math.inputValue(), "Garamond-Math");
+  assert.match(await panel.locator("[data-missing-font]").innerText(), /Font not found/);
+  const offered = await math.evaluate((field) => [...field.list.options].map((one) => one.value));
+  assert.deepEqual(offered, ["Fira Math", "New Computer Modern Math"]);
+  await math.fill("Fira Math");
+  await math.press("Tab");
+  await until(async () => (await panel.locator("[data-missing-font]").count()) === 0, "nothing missing");
   await page.close();
 });

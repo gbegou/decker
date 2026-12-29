@@ -49,7 +49,8 @@ To start an appendix, choose **Insert, Appendix**. That section and the ones aft
 
 ## Bold, italic and links
 
-**Ctrl+B** is bold, **Ctrl+I** italic, **Ctrl+U** underlined. The Format menu has the rest: superscript, small
+**Ctrl+B** is bold, **Ctrl+I** italic, **Ctrl+U** underlined. Select some words first, or press the keys and type: what
+you type is bold until you press **Ctrl+B** again or move the cursor. The Format menu has the rest: superscript, small
 caps, highlight, color. **Ctrl+\\** clears them all.
 
 To make a link, select some words and press **Ctrl+K**. **Format, Open link** follows it.

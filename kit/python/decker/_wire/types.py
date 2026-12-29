@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "2e5fa69893911b87"
+SCHEMA_FINGERPRINT = "3e710437e9f59a9c"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -5749,9 +5749,14 @@ class Reply_Bases(t.TypedDict):
     value: t.List["Layout"]
 
 
+class Reply_Fonts_Value(t.TypedDict):
+    math: t.List[str]
+    text: t.List[str]
+
+
 class Reply_Fonts(t.TypedDict):
     type: t.Literal["Fonts"]
-    value: t.List[str]
+    value: "Reply_Fonts_Value"
 
 
 class Reply_Path(t.TypedDict):
@@ -7421,7 +7426,12 @@ class StyleChange_Clear(t.TypedDict):
     type: t.Literal["Clear"]
 
 
-StyleChange = t.Union["StyleChange_Bold", "StyleChange_Italic", "StyleChange_Underline", "StyleChange_Strike", "StyleChange_SmallCaps", "StyleChange_Code", "StyleChange_Script", "StyleChange_Color", "StyleChange_Highlight", "StyleChange_Named", "StyleChange_Link", "StyleChange_Language", "StyleChange_Clear"]
+class StyleChange_Toggle(t.TypedDict):
+    type: t.Literal["Toggle"]
+    value: "StyleChange"
+
+
+StyleChange = t.Union["StyleChange_Bold", "StyleChange_Italic", "StyleChange_Underline", "StyleChange_Strike", "StyleChange_SmallCaps", "StyleChange_Code", "StyleChange_Script", "StyleChange_Color", "StyleChange_Highlight", "StyleChange_Named", "StyleChange_Link", "StyleChange_Language", "StyleChange_Clear", "StyleChange_Toggle"]
 
 
 class Styled(t.TypedDict):

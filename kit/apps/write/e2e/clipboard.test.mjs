@@ -8,7 +8,7 @@ import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
-import { atEndOfSecondParagraph, save, status, TEXT } from "./steps.mjs";
+import { atEndOfSecondParagraph, save, savedMatching, status, TEXT } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -184,5 +184,29 @@ test("a bibliography and a picture dropped on a page go into the document", asyn
   await save(page);
   assert.match(await readFile(file, "utf8"), /\]\(figures\/tank\.svg\)/);
   assert.match(await readFile(join(folder, "references.bib"), "utf8"), /lamb1932/);
+  await page.close();
+});
+
+test("a clipboard that changes as it is read is read again, and one that refuses a cut leaves the words", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfSecondParagraph(page);
+  await page.evaluate(async () => {
+    await navigator.clipboard.writeText("Pasted.");
+    // Something else is copied between the list of what there is and the first content asked for.
+    const [own, taken] = [ClipboardItem.prototype.getType, new DOMException("Clipboard data has changed", "InvalidStateError")];
+    ClipboardItem.prototype.getType = function () {
+      ClipboardItem.prototype.getType = own;
+      return Promise.reject(taken);
+    };
+  });
+  await page.keyboard.press("Control+v");
+  await savedMatching(page, file, /The second paragraph\.Pasted\./);
+  await page.evaluate(() => (navigator.clipboard.write = () => Promise.reject(new DOMException("held", "NotAllowedError"))));
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  await page.keyboard.press("Control+x");
+  await page.getByText("Nothing copied").waitFor();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Kept.");
+  await savedMatching(page, file, /The second paragraph\.Pasted\.\sKept\./);
   await page.close();
 });

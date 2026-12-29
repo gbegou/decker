@@ -117,8 +117,13 @@ pub enum Reply {
     NextChange(Option<FoundChange>),
     /// The layouts a document can start from, the usual one first.
     Bases(Vec<Layout>),
-    /// The names of fonts, in alphabetical order.
-    Fonts(Vec<String>),
+    /// The names of the fonts there are, each list in alphabetical order.
+    Fonts {
+        /// Those for text.
+        text: Vec<String>,
+        /// Those for formulas.
+        math: Vec<String>,
+    },
     /// The path of a file, relative to the document's folder; a whole path for [`Call::ChapterPath`].
     Path(String),
     /// The versions of the document. Boxed because it is large.

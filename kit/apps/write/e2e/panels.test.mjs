@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
-import { atEndOfMethod, menu, save, savedMatching, selectLastWord, status, TEXT } from "./steps.mjs";
+import { atEndOfMethod, menu, save, savedMatching, selectLastWord, status, TEXT, unfold } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -194,6 +194,7 @@ test("margins, running heads and the sizes of titles are set in the panel of the
     await panel.getByLabel(name, { exact: true }).fill(value);
     await panel.getByLabel(name, { exact: true }).press("Tab");
   };
+  await unfold(page);
   await field("Top margin", "3cm");
   await field("Header center", "{section}");
   await field("Heading 1 size", "20pt");
@@ -314,5 +315,56 @@ test("the list of problems, once closed, stays closed until it is asked for", as
   assert.equal(await problems.count(), 0, "still closed");
   await count.click();
   await problems.waitFor();
+  await page.close();
+});
+
+test("the groups of the layout fold, stay as they were left, and show a mark when one is not the template's", async () => {
+  const { page } = await rig.open(TEXT);
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  await panel.locator("[data-group]").first().waitFor();
+  const open = () => panel.locator("[data-group] legend button[aria-expanded=true]").allInnerTexts();
+  assert.deepEqual((await open()).map((title) => title.trim()), ["Page", "Text"]);
+  assert.equal(await panel.locator("[data-changed]").count(), 0, "nothing is changed yet");
+  await unfold(page, "Headings");
+  await panel.getByLabel("Heading 1 size", { exact: true }).fill("31pt");
+  await panel.getByRole("button", { name: "Page", exact: true }).press("Enter");
+  await panel.getByRole("button", { name: "Headings", exact: true }).click();
+  // The mark of the folded group is said in words too.
+  await panel.getByRole("button", { name: "Headings Changed from the template" }).waitFor();
+  assert.equal(await panel.locator("[data-changed]").count(), 1);
+  await menu(page, "View", "toggleDocument");
+  await menu(page, "View", "toggleDocument");
+  await panel.locator("[data-group]").first().waitFor();
+  assert.deepEqual((await open()).map((title) => title.trim()), ["Text"]);
+  await page.close();
+});
+
+test("what the palette finds by another word is shown in its group, with the keyboard, even if the panel was open", async () => {
+  const { page, file } = await rig.open(TEXT, {}, { prepare: (made) => lateMessages(made, "", 250) });
+  const find = async (words) => {
+    await page.keyboard.press("Control+Shift+p");
+    await page.keyboard.type(words);
+    await page.keyboard.press("Enter");
+  };
+  // Typed at once: the letters wait for the field.
+  await atEndOfMethod(page);
+  await find("footer");
+  await page.keyboard.type("Draft");
+  await page.keyboard.press("Tab");
+  const panel = page.getByRole("region", { name: "Document" });
+  await until(async () => (await panel.getByLabel("Footer left", { exact: true }).inputValue()) === "Draft", "the words in the footer");
+  await atEndOfMethod(page);
+  await find("heading size");
+  await until(() => page.evaluate(() => document.activeElement?.getAttribute("data-field") === "headings.sizes.0"), "the field of the size");
+  // One that does nothing now: what it needs is shown.
+  await atEndOfMethod(page);
+  await find("left-hand");
+  await until(() => page.evaluate(() => document.activeElement?.getAttribute("data-field") === "page.two_sided"), "the field it needs");
+  await atEndOfMethod(page);
+  await find("author");
+  await until(() => page.evaluate(() => document.activeElement?.getAttribute("data-title-part") === "Authors"), "the authors");
+  const text = await savedMatching(page, file, /left = "Draft"/);
+  assert.match(text, /## Method\n/);
   await page.close();
 });

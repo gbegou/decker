@@ -2,7 +2,7 @@
 // capitals, highlight, color, links, character styles of one's own. The same in decker Write
 // and decker Stage, with the same keys: each app says what its text is (`StyledText`).
 
-import { highlightChange, openable, scriptChange, type FormatMode } from "../document/format";
+import { HIGHLIGHT, openable, toggled, type FormatMode } from "../document/format";
 import type { CharStyle } from "../wire/CharStyle";
 import type { StyleChange } from "../wire/StyleChange";
 import type { Command } from "./registry";
@@ -35,28 +35,28 @@ export function formatCommands(text: StyledText, window: FormatWindow): Command[
       enabled,
       shortcut: "Mod+Shift++",
       active: () => style()?.script === "Superscript",
-      run: () => change(scriptChange(style(), "Superscript")),
+      run: () => change(toggled({ type: "Script", value: "Superscript" })),
     },
     {
       id: "subscript",
       enabled,
       shortcut: "Mod+=",
       active: () => style()?.script === "Subscript",
-      run: () => change(scriptChange(style(), "Subscript")),
+      run: () => change(toggled({ type: "Script", value: "Subscript" })),
     },
     {
       id: "smallCaps",
       enabled,
       shortcut: "Mod+Shift+K",
       active: () => style()?.small_caps ?? false,
-      run: () => change({ type: "SmallCaps", value: !(style()?.small_caps ?? false) }),
+      run: () => change(toggled({ type: "SmallCaps", value: true })),
     },
     {
       id: "highlight",
       enabled,
       shortcut: "Mod+Shift+H",
       active: () => (style()?.highlight ?? null) !== null,
-      run: () => change(highlightChange(style())),
+      run: () => change(toggled({ type: "Highlight", value: HIGHLIGHT })),
     },
     { id: "textColor", enabled: selected, run: () => (window.format = "color"), opens: true },
     {

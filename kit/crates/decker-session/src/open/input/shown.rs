@@ -212,8 +212,28 @@ impl OpenDocument {
         Shape::of(&self.document.block(focus.block)?.kind)
     }
 
+    /// The style set at this very caret, if one is.
+    pub(super) fn style_set(&self) -> Option<&CharStyle> {
+        self.caret_style.as_ref().filter(|(caret, _)| *caret == self.selection).map(|(_, style)| style)
+    }
+
+    /// The style letters typed at the selection take: the one set at the caret, else that of the first letter
+    /// selected or of the letter before the caret.
+    pub(super) fn typing_style(&self) -> CharStyle {
+        match &self.selection {
+            Selection::Text { anchor, focus } if anchor == focus && self.style_set().is_none() => {
+                let text = self.document.text(focus.block, &focus.part);
+                text.map(|text| text.typing_style(focus.offset)).unwrap_or_default()
+            }
+            _ => self.selection_style(),
+        }
+    }
+
     /// The character style at the selection (see [`Shown::style`]).
-    fn selection_style(&self) -> CharStyle {
+    pub(super) fn selection_style(&self) -> CharStyle {
+        if let Some(style) = self.style_set() {
+            return style.clone();
+        }
         let Selection::Text { anchor, focus } = &self.selection else { return CharStyle::default() };
         let (from, to) = self.ordered(anchor, focus);
         let Some(text) = self.document.text(from.block, &from.part) else { return CharStyle::default() };

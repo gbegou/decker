@@ -240,9 +240,8 @@ export class OpenDocument extends DocumentCalls {
     const reply = await this.backend.call({ type: "CopyRich", value: { session: this.session } });
     if (reply.type !== "CopiedRich" || reply.value === null) return false;
     copied = reply.value.source;
-    if (this.backend.copyRich) await this.backend.copyRich(reply.value.source, reply.value.html);
-    else await this.backend.copy(reply.value.source);
-    return true;
+    const { source, html } = reply.value;
+    return this.onClipboard(this.backend.copyRich ? this.backend.copyRich(source, html) : this.backend.copy(source));
   }
 
   /** Copies the selection, then removes it. */

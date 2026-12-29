@@ -32,6 +32,21 @@ impl OpenDocument {
         self.command(Command::Insert { at, text })
     }
 
+    /// Types characters over the selection, in the style of the letter before or in the one set at the
+    /// caret, which then goes on with the letters.
+    pub(super) fn type_text(&mut self, typed: &str) -> Result<bool, EditError> {
+        let style = self.typing_style();
+        let set = self.style_set().is_some();
+        let changed = self.put(Text::styled(typed, style.clone()))?;
+        if typed == "$" {
+            self.close_formula()?;
+        }
+        if set {
+            self.caret_style = Some((self.selection.clone(), style));
+        }
+        Ok(changed)
+    }
+
     /// Puts text while a whole block is selected (an equation just written, the list of
     /// references at the end): in a paragraph after it, made in the same step unless an empty
     /// one is there. Words are never lost, and never replace a block that Delete removes.

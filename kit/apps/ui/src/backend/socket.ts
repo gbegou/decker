@@ -10,7 +10,7 @@ import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
 import type { Backend, ClipboardContents, Listener } from "./backend";
 import { openWritten } from "./written";
-import { contentsOf, writeRich } from "./clipboard";
+import { contentsNow, writeRich } from "./clipboard";
 import { askPath, DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, exportFilter, fileFilter, withExtension, type FileKind } from "./files";
 import { say } from "../words/words";
 
@@ -120,7 +120,8 @@ export class SocketBackend implements Backend {
   }
 
   pasted(): Promise<string> {
-    return navigator.clipboard.readText();
+    // The browser refuses without permission, or when the clipboard changes meanwhile: nothing to paste.
+    return navigator.clipboard.readText().catch(() => "");
   }
 
   async pastedPicture(): Promise<Blob | null> {
@@ -128,7 +129,7 @@ export class SocketBackend implements Backend {
     const items = await navigator.clipboard.read().catch(() => []);
     for (const item of items) {
       const type = item.types.find((kind) => kind.startsWith("image/"));
-      if (type) return item.getType(type);
+      if (type) return item.getType(type).catch(() => null);
     }
     return null;
   }
@@ -140,8 +141,8 @@ export class SocketBackend implements Backend {
   async pastedRich(): Promise<ClipboardContents> {
     // The browser may refuse to read the clipboard as items (no permission, or a browser
     // that cannot): the text is then all there is.
-    const items = await navigator.clipboard.read().catch(() => null);
-    if (items) return contentsOf(items);
+    const contents = await contentsNow(() => navigator.clipboard.read());
+    if (contents) return contents;
     return { text: await navigator.clipboard.readText().catch(() => ""), html: "", picture: null };
   }
 

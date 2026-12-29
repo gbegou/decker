@@ -10,6 +10,7 @@ import type { Macros } from "$ui/macros/macros.svelte";
 import type { Panels } from "$ui/panels/panels.svelte";
 import type { WayBack } from "$ui/commands/panes";
 import { opensOf, Registry, type Command, type CommandId } from "$ui/commands/registry";
+import { toggled } from "$ui/document/format";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, isCaret, nothingIn } from "$ui/slides/selection";
@@ -147,14 +148,14 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   const toggle = (
     id: "bold" | "italic" | "underline" | "strike" | "code",
     is: (style: CharStyle) => boolean,
-    change: (on: boolean) => StyleChange,
+    change: StyleChange,
     shortcut: string,
   ) => {
     const now = (): boolean => {
       const style = presentation.text?.style;
       return style ? is(style) : false;
     };
-    return { id, shortcut, enabled: styleable, active: now, run: () => presentation.run({ type: "Restyle", value: change(!now()) }) };
+    return { id, shortcut, enabled: styleable, active: now, run: () => presentation.run({ type: "Restyle", value: toggled(change) }) };
   };
   /** Chooses the slide shown in the sorter (unless slides are chosen there), then runs a command on it. */
   const onSlides = (command: () => void) => () => {
@@ -237,11 +238,11 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
         presentation.run({ type: "AddSlide", value: { layout } });
       },
     },
-    toggle("bold", (style) => style.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
-    toggle("italic", (style) => style.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
-    toggle("underline", (style) => style.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
-    toggle("strike", (style) => style.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
-    toggle("code", (style) => style.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
+    toggle("bold", (style) => style.bold, { type: "Bold", value: true }, "Mod+B"),
+    toggle("italic", (style) => style.italic, { type: "Italic", value: true }, "Mod+I"),
+    toggle("underline", (style) => style.underline, { type: "Underline", value: true }, "Mod+U"),
+    toggle("strike", (style) => style.strike, { type: "Strike", value: true }, "Mod+Shift+X"),
+    toggle("code", (style) => style.code, { type: "Code", value: true }, "Mod+E"),
     ...formatCommands(
       {
         style: () => presentation.text?.style,

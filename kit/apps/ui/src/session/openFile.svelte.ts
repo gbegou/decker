@@ -349,8 +349,21 @@ export abstract class OpenFile {
 
   /** Puts a text on the clipboard, and says so. */
   async copyText(text: string): Promise<void> {
-    await this.backend.copy(text);
-    this.told = say("source.copied");
+    if (await this.onClipboard(this.backend.copy(text))) this.told = say("source.copied");
+  }
+
+  /**
+   * Waits for something to be on the clipboard. The system can refuse, when another program holds the clipboard: the
+   * window then says that nothing was copied. Gives whether it is there: what is cut goes away only then.
+   */
+  protected onClipboard(written: Promise<void>): Promise<boolean> {
+    return written.then(
+      () => true,
+      () => {
+        this.refused = say("copy.failed");
+        return false;
+      },
+    );
   }
 
   /**

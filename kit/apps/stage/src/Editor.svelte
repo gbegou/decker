@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import type { Backend } from "$ui/backend/backend";
-  import { loadFonts } from "$ui/document/fonts.svelte";
+  import { followFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane, nobodyHasKeyboard, typedNowhere, WayBack } from "$ui/commands/panes";
   import { onMac } from "$ui/commands/shortcut";
   import { Assistants } from "$ui/assistants/assistants.svelte";
@@ -113,8 +113,7 @@
   /** What the person set in this window. `$state` makes the toolbar follow it. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, presentation.session);
-  // svelte-ignore state_referenced_locally
-  void loadFonts(backend, presentation.session);
+  $effect(() => followFonts(backend, presentation.session));
   // svelte-ignore state_referenced_locally
   const assistants = new Assistants(backend, presentation.session);
   // svelte-ignore state_referenced_locally

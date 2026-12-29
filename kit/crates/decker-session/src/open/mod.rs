@@ -23,6 +23,7 @@ use ts_rs::TS;
 use decker_container::KeptWork;
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Document, Position};
+use decker_text::CharStyle;
 use decker_typeset::{Files, Patience};
 
 use crate::chapter_at::ChapterAt;
@@ -151,6 +152,9 @@ pub struct OpenDocument {
     typing: Option<Typing>,
     /// What is selected.
     selection: Selection,
+    /// The style set at a bare caret (bold, then type), with the caret it was set at: the letters
+    /// typed there take it. Forgotten once the caret goes elsewhere.
+    caret_style: Option<(Selection, CharStyle)>,
     /// The part of the title block that was clicked last, until something else is done.
     title_part: Option<TitlePart>,
     /// How far from the left of the page the up and down arrows aim, while they are
@@ -275,6 +279,7 @@ impl OpenDocument {
             disk,
             typing: None,
             selection: Selection::Nothing,
+            caret_style: None,
             title_part: None,
             column: None,
             line_end: None,

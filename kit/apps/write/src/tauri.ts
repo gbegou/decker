@@ -2,7 +2,7 @@
 // (kit/crates/decker/src/apps/write.rs), and file dialogs are those of the system.
 
 import type { Backend, ClipboardContents, Listener } from "$ui/backend/backend";
-import { contentsOf, pngOf } from "$ui/backend/clipboard";
+import { contentsNow, pngOf } from "$ui/backend/clipboard";
 import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
@@ -111,8 +111,7 @@ export class TauriBackend implements Backend {
     // The plugin reads text and pictures but not HTML: the page's own clipboard is asked
     // for that, and may refuse (a web view without it): then there is no HTML.
     const text = await readText().catch(() => "");
-    const items = await navigator.clipboard.read().catch(() => null);
-    const web = items ? await contentsOf(items).catch(() => null) : null;
+    const web = await contentsNow(() => navigator.clipboard.read());
     const html = web?.html ?? "";
     // With no text and no HTML, a picture is asked of the plugin.
     const picture = web?.picture ?? (text === "" && html === "" ? await readImage().then(pngOf, () => null) : null);

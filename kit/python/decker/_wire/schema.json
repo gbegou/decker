@@ -18283,10 +18283,25 @@
               "type": "string"
             },
             "value": {
-              "items": {
-                "type": "string"
+              "properties": {
+                "math": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "text": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
               },
-              "type": "array"
+              "required": [
+                "text",
+                "math"
+              ],
+              "type": "object"
             }
           },
           "required": [
@@ -23950,6 +23965,22 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Toggle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/StyleChange"
+            }
+          },
+          "required": [
+            "type",
+            "value"
           ],
           "type": "object"
         }

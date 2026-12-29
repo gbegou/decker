@@ -72,8 +72,8 @@ pub enum Call {
     /// The layouts a document can start from (an article, a journal's page). Answered
     /// by [`Reply::Bases`].
     Bases,
-    /// The fonts a text of a document or a presentation can be set in: decker's, and those of
-    /// its `fonts` folder. Answered by [`Reply::Fonts`].
+    /// The fonts a text and the formulas of a document or a presentation can be set in: decker's, and
+    /// those of its `fonts` folder. Answered by [`Reply::Fonts`].
     Fonts {
         /// The session of the document or presentation.
         session: SessionId,

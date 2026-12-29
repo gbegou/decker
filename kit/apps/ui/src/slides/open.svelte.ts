@@ -410,8 +410,7 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     const reply = await this.backend.call({ type: "SlidesCopy", value: { session: this.session } });
     if (reply.type !== "SlidesCopied") return false;
     copied = reply.value;
-    await this.backend.copy(reply.value.plain);
-    return true;
+    return this.onClipboard(this.backend.copy(reply.value.plain));
   }
 
   /** Copies what is selected, then removes it. */

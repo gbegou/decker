@@ -10,7 +10,8 @@
   import { figureOf } from "$ui/document/figures";
   import type { Received } from "$ui/wire/Received";
   import type { ShownComparison } from "$ui/document/comparison";
-  import { loadFonts } from "$ui/document/fonts.svelte";
+  import { DOCUMENT_FIELDS } from "$ui/commands/otherWords";
+  import { followFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane, WayBack } from "$ui/commands/panes";
   import { propertiesOf } from "$ui/document/properties";
   import { onMac } from "$ui/commands/shortcut";
@@ -140,8 +141,7 @@
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
-  // svelte-ignore state_referenced_locally
-  void loadFonts(backend, document.session);
+  $effect(() => followFonts(backend, document.session));
   // svelte-ignore state_referenced_locally
   const assistants = new Assistants(backend, document.session);
 
@@ -228,6 +228,7 @@
     insertRaw: () => insert({ type: "PutBlock", value: RAW }, false),
     insertIndexEntry: () => document.order.until(insertIndexEntry()),
     entered: (pane) => void tick().then(() => enterPane(pane)),
+    openDocument: (word) => document.order.until(openDocument(word)),
     movePane: (forward) => movePane(forward, () => pages?.focus()),
     propertiesKey: new WayBack("inspector", () => pages?.focus()),
     toggleProperties: () => {
@@ -338,6 +339,15 @@
   function writeTitle(part: TitlePart): void {
     view.whole = true;
     void tick().then(() => whole?.write(part));
+  }
+
+  /** Opens that panel at the field a word of the palette is about; settles when the field has the keyboard. */
+  async function openDocument(word: string): Promise<void> {
+    view.whole = true;
+    await tick();
+    // The window of a chapter has none of these fields.
+    if (whole) await whole.write(DOCUMENT_FIELDS[word] ?? "Title");
+    else enterPane("whole");
   }
 
   /** Shortcuts work in the whole window, whichever part has the keyboard. */

@@ -18,3 +18,8 @@ test("the options of a layout are named as in its panel, with their values", () 
   expect(line(4).before).toEqual({ words: "not set" });
   expect(line(5).name).toBe("output.typst_template");
 });
+
+test("a field whose name says little alone has the title of its group before it", () => {
+  const changes = [{ path: ["running", "left_header", "center"], before: "", to: "Draft" }];
+  expect(layoutInWords(changes)[0]!.name).toBe("Left-hand pages: Center");
+});

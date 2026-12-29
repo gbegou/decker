@@ -25,6 +25,23 @@ export async function contentsOf(items: readonly ClipboardItem[]): Promise<Clipb
   return contents;
 }
 
+/** How many times the clipboard is read when something else is copied meanwhile. */
+const TRIES = 3;
+
+/**
+ * What the clipboard holds now. Something copied between the list of its items and their content makes the browser
+ * refuse the content ("Clipboard data has changed"): the clipboard is read again then. `null` when it cannot be read.
+ */
+export async function contentsNow(read: () => Promise<readonly ClipboardItem[]>): Promise<ClipboardContents | null> {
+  for (let tried = 0; tried < TRIES; tried += 1) {
+    const items = await read().catch(() => null);
+    if (!items) return null;
+    const contents = await contentsOf(items).catch(() => null);
+    if (contents) return contents;
+  }
+  return null;
+}
+
 /**
  * Puts a text and its HTML on the clipboard of the page in one go: a program that reads
  * HTML takes it, any other the text.

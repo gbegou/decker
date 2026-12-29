@@ -1,10 +1,7 @@
 // What the character formats of decker Write need besides the session: the address a
-// link takes from what was typed, the color of a highlight, the switches of the
-// script (raised, lowered).
+// link takes from what was typed, the color of a highlight, the switches of a style.
 
-import type { CharStyle } from "../wire/CharStyle";
 import type { Color } from "../wire/Color";
-import type { Script } from "../wire/Script";
 import type { StyleChange } from "../wire/StyleChange";
 
 /** Which value the bar of a format asks for: an address, a color, a style's name. */
@@ -39,14 +36,9 @@ export function openable(address: string): string | null {
 }
 
 /**
- * What a button of the script does: raised text becomes plain when raised again,
- * and lowered text raised when raised.
+ * What the button of a style and its key ask: the change, or to take it back where it is made. The session decides, by
+ * the first letter selected: a window does not know the style of the words in the elements chosen on a slide.
  */
-export function scriptChange(style: CharStyle | undefined, wanted: Script): StyleChange {
-  return { type: "Script", value: style?.script === wanted ? "Normal" : wanted };
-}
-
-/** What the highlight button does: a highlight is taken away, plain text highlighted. */
-export function highlightChange(style: CharStyle | undefined): StyleChange {
-  return { type: "Highlight", value: style?.highlight ? null : HIGHLIGHT };
+export function toggled(change: StyleChange): StyleChange {
+  return { type: "Toggle", value: change };
 }

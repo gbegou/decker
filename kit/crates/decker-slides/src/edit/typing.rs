@@ -319,9 +319,15 @@ impl Editor<'_> {
         if targets.is_empty() && !matches!(selection, Selection::Text { .. }) {
             return Err(EditError::Unfit("Select text or an element first."));
         }
+        targets.retain(|(_, _, start, end)| start < end);
+        // Of its first letter: words bold in part become all bold or all plain.
+        let first = targets.first().and_then(|(element, part, start, _)| {
+            Some(self.presentation.element(*element)?.kind.text(part)?.style_at(start + 1))
+        });
+        let change = change.settled(&first.unwrap_or_default());
         let mut operations = Vec::new();
-        for (element, part, start, end) in targets.into_iter().filter(|(_, _, start, end)| start < end) {
-            operations.extend(restyle(self.presentation, element, &part, start, end, change)?.operations);
+        for (element, part, start, end) in targets {
+            operations.extend(restyle(self.presentation, element, &part, start, end, &change)?.operations);
         }
         self.commit(transaction("Format", operations), selection.clone())
     }

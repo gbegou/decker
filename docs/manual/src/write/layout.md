@@ -32,16 +32,23 @@ You can change everything else further down: paper, margins, columns, fonts, lin
 numbering and citation style. If you leave a field empty, the template decides. **Automatic** in an empty field means
 that decker picks what fits.
 
+The settings are in groups. Click a title, such as **Headings**, to open or fold its group: decker remembers which ones
+you keep open. A dot on a folded group means you've changed something in it. If you don't know where a setting is, press
+**Ctrl+Shift+P**, type a word for it, such as "margins" or "footer", and press **Enter**.
+
 - **Section number format**: type what the first number should look like: `1.1`, `1.1.`, `I.A.1` or `(a)`. decker counts with a
   1, a, A, i or I that stands alone, and prints the rest as it is. So `Exercise 1` gives "Exercise 1", "Exercise 2", and
   `Annexe A` gives "Annexe A", "Annexe B". References follow: "Exercise 2" instead of "Section 2". Lists and
   footnotes have a format too.
-- **Line spacing**: the space between lines, compared with the text size. The A4 article has 0.65; about 1.3 looks double-spaced. **Line numbers** help reviewers.
+- **Line spacing**: the space between lines, compared with the text size. The A4 article has 0.65; about 1.3 looks
+  double-spaced. **Line numbers** help reviewers.
 - **Indent after headings**: whether the first paragraph after a heading starts with a **First-line indent**, like the
-  others. **By language** does it in French and Spanish, where books do.
+  others. **By language** does it in French and Spanish, where books do. You'll only see it once the indent isn't 0.
 - **Math font**: leave it empty and decker uses the font that goes with your text, when there's one: Garamond-Math
-  with EB Garamond, TeX Gyre Termes Math with Times. That font must be on your computer or in the document's `fonts`
-  folder. If it isn't, or if your text font has no match, decker uses New Computer Modern Math.
+  with EB Garamond, TeX Gyre Termes Math with Times. Put its file in the document's `fonts` folder, even if it's
+  installed on your computer: that way your pages are the same everywhere. Without it, or if your text font has no match,
+  decker uses New Computer Modern Math. The field lists the math fonts you can use, and says "Font not found" under one
+  that's missing.
 - **Caption name style**: prints "Figure 2.1" in bold or in small capitals. **Subcaption size** is for the captions of
   pictures side by side: 0.9 makes them a little smaller than the text.
 - **Watermark**: a word across each page, such as "DRAFT".
@@ -87,14 +94,14 @@ So `{page} / {pages}` prints "12 / 80". If you misspell a field, decker prints i
 A Heading 1 is a chapter if you've checked **Chapter headings**, and a section if you haven't. On a page before a chapter's
 first section, `{section}` prints the chapter title.
 
-**Header in italics** and **Header line** change how the header looks.
+**Italic header** and **Header line** change how the header looks.
 
 **The page number** is in the footer's center. It stays there when you add text at the left or right, and moves
 if you type `{page}` somewhere else in the footer. If you type something else in the center, it replaces the number. To
 have no number at all, uncheck **Page numbers**.
 
-**Left-hand pages** can have their own header. With **Two-sided** checked, you'll see **Left-page header left**, **center** and
-**right**. The Thesis template uses them to put the chapter on left pages and the section on right ones. Leave them empty
+**Left-hand pages** can have their own header. Check **Two-sided**, then fill in **Left**, **Center** and **Right** in the
+group **Left-hand pages**. The Thesis template uses them to put the chapter on left pages and the section on right ones. Leave them empty
 to mirror the other header.
 
 **The first page** has no header, because the title is there. Check **First-page header** if you want one. A page where a

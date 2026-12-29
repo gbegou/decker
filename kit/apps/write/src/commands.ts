@@ -11,6 +11,7 @@ import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import type { WayBack } from "$ui/commands/panes";
 import type { OpenDocument } from "$ui/document/open.svelte";
+import { toggled } from "$ui/document/format";
 import { passageOf } from "$ui/document/review";
 import type { Panels } from "$ui/panels/panels.svelte";
 import { cellOf, emptyTable, tableCommand, type TableAction, mergeAt, widerMerge } from "$ui/document/tables";
@@ -60,6 +61,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   insertCitation: () => void;
   /** Whether the panel of the title block and the layout shows. */
   whole: boolean;
+  /** Shows that panel, at the field another word of the palette is about. */
+  openDocument: (word: string) => void;
   /** Whether the list of tracked changes and comments shows. */
   review: boolean;
   /** Whether the list of versions shows. */
@@ -153,13 +156,13 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
   const toggle = (
     id: "bold" | "italic" | "underline" | "strike" | "code",
     is: (style: CharStyle) => boolean,
-    change: (on: boolean) => StyleChange,
+    change: StyleChange,
     shortcut?: string,
   ) => ({
     id,
     shortcut,
     active: () => (style() ? is(style()!) : false),
-    run: () => document.input({ type: "Style", value: change(!(style() ? is(style()!) : false)) }),
+    run: () => document.input({ type: "Style", value: toggled(change) }),
   });
 
   /** Whether something is selected: text, or a whole block. */
@@ -252,11 +255,11 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "pasteSource", run: () => void document.paste("source") },
     { id: "find", shortcut: "Mod+F", run: () => (window.find = true), everywhere: true, atOnce: true, opens: true },
     { id: "selectAll", shortcut: "Mod+A", run: () => document.input({ type: "SelectAll" }) },
-    toggle("bold", (s) => s.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
-    toggle("italic", (s) => s.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
-    toggle("underline", (s) => s.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
-    toggle("strike", (s) => s.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
-    toggle("code", (s) => s.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
+    toggle("bold", (s) => s.bold, { type: "Bold", value: true }, "Mod+B"),
+    toggle("italic", (s) => s.italic, { type: "Italic", value: true }, "Mod+I"),
+    toggle("underline", (s) => s.underline, { type: "Underline", value: true }, "Mod+U"),
+    toggle("strike", (s) => s.strike, { type: "Strike", value: true }, "Mod+Shift+X"),
+    toggle("code", (s) => s.code, { type: "Code", value: true }, "Mod+E"),
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
     ...formatCommands({ style, enabled: () => true, selected: inWords, change: (value) => document.input({ type: "Style", value }) }, window),
     ...languageCommands(document, window),
@@ -334,7 +337,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       opens: true,
       enabled: () => passageOf(document.shown?.selection) !== null,
     },
-    { id: "toggleDocument", run: () => ((window.whole = !window.whole), window.entered("whole")), active: () => window.whole },
+    {
+      id: "toggleDocument",
+      run: () => ((window.whole = !window.whole), window.entered("whole")),
+      runFor: window.openDocument,
+      active: () => window.whole,
+    },
     { id: "toggleVersions", run: () => ((window.versions = !window.versions), window.entered("versions")), active: () => window.versions },
     // The bibliography manager.
     { id: "toggleBibliography", run: () => (window.panels.show("bibliography"), window.entered("bibliography")), active: () => window.panels.isDocked("bibliography") },

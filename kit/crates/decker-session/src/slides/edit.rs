@@ -96,6 +96,7 @@ impl OpenPresentation {
         }
         self.history.did(change.undo, before, continues);
         self.selection = change.selection;
+        self.forget_caret_style();
         self.changed();
         // After `changed`, which ends a run of typing: this command starts or continues
         // one.
@@ -107,6 +108,7 @@ impl OpenPresentation {
     /// no longer in the presentation is left out. Gives what to draw of it.
     pub fn select(&mut self, selection: &Selection) -> SlideShown {
         self.selection = selection.kept(&self.presentation);
+        self.forget_caret_style();
         // Typing somewhere else starts another step of undo.
         self.typing = None;
         self.shown()

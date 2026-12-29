@@ -6,6 +6,7 @@
 // document's. Their names and help are in the words table (kit/apps/ui/src/words/en.ts).
 
 import { Registry } from "$ui/commands/registry";
+import { toggled } from "$ui/document/format";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements } from "$ui/slides/selection";
 import { starter } from "$ui/slides/starters";
@@ -28,25 +29,24 @@ export function drawingCommandsOf(drawing: OpenPresentation, window: DrawingWind
   const elements = (): boolean => chosenElements(drawing.selection).length > 0;
   /** Puts something new in the drawing, where its kind suits. */
   const insert = (what: NewElement) => () => drawing.run({ type: "InsertElement", value: { what, rect: null } });
-  /** Whether letters are selected in a text, or elements whose whole text a style changes. */
+  /** Whether a style can be set: on letters, at a caret for those typed next, or on elements whose whole text it changes. */
   const styleable = (): boolean => {
     const selection = drawing.selection;
     if (selection?.type === "Elements") return selection.value.elements.length > 0;
-    if (selection?.type !== "Text") return false;
-    return JSON.stringify(selection.value.from) !== JSON.stringify(selection.value.to);
+    return selection?.type === "Text";
   };
   /** A command that switches a yes-or-no style, such as bold. */
   const toggle = (
     id: "bold" | "italic" | "underline" | "strike",
     is: (style: CharStyle) => boolean,
-    change: (on: boolean) => StyleChange,
+    change: StyleChange,
     shortcut: string,
   ) => {
     const now = (): boolean => {
       const style = drawing.text?.style;
       return style ? is(style) : false;
     };
-    return { id, shortcut, enabled: styleable, active: now, run: () => drawing.run({ type: "Restyle", value: change(!now()) }) };
+    return { id, shortcut, enabled: styleable, active: now, run: () => drawing.run({ type: "Restyle", value: toggled(change) }) };
   };
 
   registry.add(
@@ -59,10 +59,10 @@ export function drawingCommandsOf(drawing: OpenPresentation, window: DrawingWind
     { id: "paste", shortcut: "Mod+V", run: () => void drawing.paste() },
     { id: "duplicate", shortcut: "Mod+D", run: () => drawing.run({ type: "Duplicate" }), enabled: elements },
     { id: "deleteSelection", run: () => drawing.run({ type: "Delete" }), enabled: elements },
-    toggle("bold", (style) => style.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
-    toggle("italic", (style) => style.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
-    toggle("underline", (style) => style.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
-    toggle("strike", (style) => style.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
+    toggle("bold", (style) => style.bold, { type: "Bold", value: true }, "Mod+B"),
+    toggle("italic", (style) => style.italic, { type: "Italic", value: true }, "Mod+I"),
+    toggle("underline", (style) => style.underline, { type: "Underline", value: true }, "Mod+U"),
+    toggle("strike", (style) => style.strike, { type: "Strike", value: true }, "Mod+Shift+X"),
     { id: "insertTextBox", shortcut: "Mod+Shift+T", run: insert({ type: "Text" }) },
     { id: "insertRectangle", run: insert({ type: "Shape", value: "Rectangle" }) },
     { id: "insertEllipse", run: insert({ type: "Shape", value: "Ellipse" }) },

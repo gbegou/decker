@@ -5,11 +5,11 @@
 //! of the document ([`crate::FONTS_FOLDER`]). A name that is neither is a mistake worth
 //! telling: Typst would silently print with another font.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use typst::foundations::Regex;
-use typst::text::{Coverage, FontInfo};
+use typst::text::{Coverage, Font, FontFlags, FontInfo};
 
 use decker_slides::ElementKind;
 
@@ -91,12 +91,27 @@ pub fn as_wide(family: &str) -> &'static [&'static str] {
 /// those of the `fonts/` folder of the document. Fonts of formulas are left out: words set in one
 /// have no italic and no bold.
 pub fn families_for_text(engine: &Engine, files: &Files) -> Vec<String> {
-    let mut families = engine.font_families();
-    families.extend(files.fonts().iter().map(|font| font.info().family.clone()));
-    families.retain(|family| !is_for_formulas(family));
-    families.sort();
-    families.dedup();
-    families
+    families(engine, files, |font| !is_for_formulas(&font.family))
+}
+
+/// The families a person can choose for formulas, from the same places: those made for them, which say so in their
+/// file. Typst sets no formula in another. A font for text that can do both, New Computer Modern, is left out for the one
+/// that goes with it, New Computer Modern Math.
+pub fn families_for_formulas(engine: &Engine, files: &Files) -> Vec<String> {
+    let made = |font: &FontInfo| font.flags.contains(FontFlags::MATH) || is_for_formulas(&font.family);
+    let mut found = families(engine, files, made);
+    let beside: Vec<String> = found.iter().map(|family| format!("{family} Math")).collect();
+    let paired: Vec<String> = beside.into_iter().filter(|family| found.contains(family)).collect();
+    found.retain(|family| !paired.contains(&format!("{family} Math")));
+    found
+}
+
+/// The families of the fonts that are kept, in alphabetical order, each once.
+fn families(engine: &Engine, files: &Files, keep: impl Fn(&FontInfo) -> bool) -> Vec<String> {
+    let others = files.fonts();
+    let infos = engine.fonts.iter().chain(others.iter()).map(Font::info);
+    let found: BTreeSet<String> = infos.filter(|font| keep(font)).map(|font| font.family.clone()).collect();
+    found.into_iter().collect()
 }
 
 /// What is said of a font to Typst, which looks there for a font that has a letter: a font of
@@ -278,6 +293,30 @@ mod tests {
         let offered = families_for_text(&Engine::new(), &Files::none());
         assert!(offered.iter().any(|family| family == crate::SLIDE_FONT), "{offered:?}");
         assert!(offered.iter().all(|family| !family.contains("Math")), "{offered:?}");
+    }
+
+    #[test]
+    fn the_fonts_offered_for_formulas_are_made_for_them_those_of_the_folder_included() {
+        let engine = Engine::new();
+        assert_eq!(families_for_formulas(&engine, &Files::none()), ["Fira Math", "New Computer Modern Math"]);
+        // One put in the `fonts` folder, under a name decker does not have.
+        let place = tempfile::tempdir().expect("a folder");
+        std::fs::create_dir(place.path().join(crate::FONTS_FOLDER)).expect("made");
+        let file = engine.fonts.iter().find(|font| font.info().family == "Fira Math").expect("there");
+        let mut data = file.data().to_vec();
+        // The name is there with one byte for each letter, and with two.
+        let wide = |word: &str| word.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+        let words = [(b"Fira".to_vec(), b"Tide".to_vec()), (wide("Fira"), wide("Tide"))];
+        for (from, to) in &words {
+            let places: Vec<usize> = (0..data.len() - from.len()).filter(|at| data[*at..].starts_with(from)).collect();
+            for at in places {
+                data[at..at + to.len()].copy_from_slice(to);
+            }
+        }
+        std::fs::write(place.path().join(crate::FONTS_FOLDER).join("math.otf"), data).expect("written");
+        let files = Files::folder(place.path());
+        assert!(families_for_formulas(&engine, &files).contains(&"Tide Math".to_string()));
+        assert!(!families_for_text(&engine, &files).contains(&"Tide Math".to_string()));
     }
 
     #[test]

@@ -76,3 +76,14 @@ export async function caretAtRest(page) {
     return still ? box : null;
   }, "the caret to rest");
 }
+
+/** Opens the folded groups of the panel of the document: those with these titles, or all of them. */
+export async function unfold(page, ...titles) {
+  const panel = page.getByRole("region", { name: "Document" });
+  await panel.locator("[data-group]").first().waitFor();
+  const folds = panel.locator("[data-group] legend button");
+  for (const fold of await folds.all()) {
+    const wanted = titles.length === 0 || titles.includes((await fold.innerText()).trim());
+    if (wanted && (await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+  }
+}

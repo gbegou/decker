@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import { badOf, lengthened, wordsOf } from "../../looks/measure.mjs";
 import { load } from "../../words/load.mjs";
 import { start } from "./harness.mjs";
-import { menu } from "./steps.mjs";
+import { menu, unfold } from "./steps.mjs";
 
 const [{ en }] = await load("en.ts");
 const words = wordsOf(en);
@@ -48,6 +48,7 @@ test("nothing is cut in the panels and the bars of the smallest window, even wit
   await page.setViewportSize({ width: 1024, height: 640 });
   await menu(page, "View", "toggleDocument");
   await page.getByLabel("Author email").waitFor();
+  await unfold(page);
   assert.deepEqual(await cut(page), [], "the panel of the document");
   await menu(page, "View", "toggleDocument");
 

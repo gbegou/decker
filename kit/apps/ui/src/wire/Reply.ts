@@ -111,7 +111,15 @@ offers: Array<Offer>,
 /**
  * Where there are entries to cite.
  */
-citable: Citable, } } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "SourceView", "value": SourceView } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "FoundOnSlides", "value": Array<SlideSquiggle> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "SharedName", "value": string } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "DrawingsNeedConsent", "value": Array<string> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
+citable: Citable, } } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "SourceView", "value": SourceView } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "FoundOnSlides", "value": Array<SlideSquiggle> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": { 
+/**
+ * Those for text.
+ */
+text: Array<string>, 
+/**
+ * Those for formulas.
+ */
+math: Array<string>, } } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "SharedName", "value": string } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "DrawingsNeedConsent", "value": Array<string> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
 /**
  * What keeps the document from the standard chosen, each with its place.
  */

@@ -7,6 +7,7 @@ export const inspect = {
   // Fields of the panels drawn from a description (parts/inspect/Fields.svelte).
   "fields.gradient": label("Gradient"),
   "fields.colorOf": label("Color {rank}"),
+  "fields.fontMissing": hint("Font not found. To use it, put its file in the fonts folder."),
   "fields.place": label("Position (%)"),
   "fields.dropColor": command("Remove color {rank}"),
   "fields.way": label("Gradient direction"),

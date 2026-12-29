@@ -251,6 +251,38 @@ fn a_style_set_at_a_bare_caret_is_taken_by_the_letters_typed_next() {
     assert!(!text.style_at(4).bold);
 }
 
+#[test]
+fn a_style_is_switched_off_at_the_caret_and_not_set_again_by_coming_back() {
+    let place = folder();
+    let mut open = open(place.path());
+    let (slide, id) = title(&open);
+    let bold = || Command::Restyle(StyleChange::Toggle(Box::new(StyleChange::Bold(true))));
+    let letters = |open: &OpenPresentation| {
+        let text = open.presentation().element(id).unwrap().kind.text(&Part::Paragraph(0)).unwrap().clone();
+        (1..=text.len()).map(|at| if text.style_at(at).bold { 'b' } else { '.' }).collect::<String>()
+    };
+    open.select(&Selection::caret(Position::paragraph(id, 0, 5)));
+    open.run(bold()).unwrap();
+    open.input(SlideInput::Type("a".into())).unwrap();
+    open.input(SlideInput::Type("b".into())).unwrap();
+    open.run(bold()).unwrap();
+    assert!(!open.shown().text.expect("text").style.bold);
+    open.input(SlideInput::Type("c".into())).unwrap();
+    assert_eq!(letters(&open), ".....bb.");
+    // Set, left with an arrow, come back to: it is forgotten.
+    open.run(bold()).unwrap();
+    key(&mut open, Key::Left);
+    key(&mut open, Key::Right);
+    open.input(SlideInput::Type("d".into())).unwrap();
+    assert_eq!(letters(&open), ".....bb..");
+    // The whole box, bold in part, after its first letter: all bold, then all plain.
+    open.select(&Selection::elements(Container::Slide(slide), vec![id]));
+    open.run(bold()).unwrap();
+    assert_eq!(letters(&open), "bbbbbbbbb");
+    open.run(bold()).unwrap();
+    assert_eq!(letters(&open), ".........");
+}
+
 /// The formula or the citation at the end of the title, as the window's panel gets it.
 fn atom(open: &mut OpenPresentation) -> Option<InlineKind> {
     open.shown().text.and_then(|text| text.atom)

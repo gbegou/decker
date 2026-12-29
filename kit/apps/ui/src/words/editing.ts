@@ -1,7 +1,7 @@
 // The words of what one does in a document: the commands of decker Write, by menu.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, heading, explain, help, hint, label, question, type Table } from "./kinds";
+import { command, error, heading, explain, help, hint, label, question, type Table } from "./kinds";
 
 export const editing = {
   // Commands: the name on the button or in the menu, then what it does.
@@ -58,6 +58,7 @@ export const editing = {
   "cut": command("Cut"),
   "cut.help": help("Move the selection to the clipboard."),
   "copy": command("Copy"),
+  "copy.failed": error("Nothing copied: another program is using the clipboard. Try again."),
   "copy.help": help("Copy the selection to the clipboard."),
   "paste": command("Paste"),
   "paste.help": help("Insert the clipboard with its formatting: text, headings, lists, tables or pictures."),

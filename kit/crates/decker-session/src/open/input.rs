@@ -232,13 +232,7 @@ impl OpenDocument {
             Input::Begin if self.selection != Selection::Nothing => false,
             Input::Begin => self.key(Key::DocumentStart, false, false)?,
             Input::Key { key, extend, word } => self.key(key, extend, word)?,
-            Input::Type(text) => {
-                let changed = self.put(Text::plain(&text))?;
-                if text == "$" {
-                    self.close_formula()?;
-                }
-                changed
-            }
+            Input::Type(text) => self.type_text(&text)?,
             Input::Put(text) => self.put(text)?,
             Input::PutNote => self.put_note()?,
             Input::Paste { text, source } => self.paste(&text, source)?,
@@ -258,6 +252,7 @@ impl OpenDocument {
             Input::Undo => self.step_history(true)?,
             Input::Redo => self.step_history(false)?,
         };
+        self.caret_style = self.caret_style.take().filter(|(caret, _)| *caret == self.selection);
         if !keeps_column {
             self.column = None;
         }
@@ -372,9 +367,16 @@ impl OpenDocument {
     }
 
     /// Changes the style of the selected text. One command for each text it is in, and one step
-    /// of undo for all.
+    /// of undo for all. At a bare caret nothing changes in the text: the letters typed there take
+    /// the style, until the caret goes elsewhere.
     fn restyle(&mut self, change: &StyleChange) -> Result<bool, EditError> {
-        let Some((from, to)) = self.range().or_else(|| self.link_range(change)) else { return Ok(false) };
+        let change = &change.settled(&self.selection_style());
+        let Some((from, to)) = self.range().or_else(|| self.link_range(change)) else {
+            if let Selection::Text { .. } = self.selection {
+                self.caret_style = Some((self.selection.clone(), self.typing_style().with(change)));
+            }
+            return Ok(false);
+        };
         let (selection, depth) = (self.selection.clone(), self.history.depth());
         for span in self.stretches(&from, &to).into_iter().filter(|span| span.start < span.end) {
             self.command(Command::Restyle { span, change: change.clone() })?;

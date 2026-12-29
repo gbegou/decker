@@ -11,6 +11,7 @@
   import { keptFields, provideUnsent } from "../document/kept.svelte";
   import { tick } from "svelte";
   import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
+  import { openGroups, setGroup } from "../document/folds";
   import { institutionsOf, setInstitutions } from "../document/authors";
   import type { OpenDocument } from "../document/open.svelte";
   import { plainOf, textOf } from "../document/plain";
@@ -120,25 +121,42 @@
     names().at(nameless)?.focus();
   }
 
-  /** The part of the title block whose field is to have the keyboard, until the fields are there. */
-  let wanted: TitlePart | null = $state(null);
+  /** The field that is to have the keyboard, until the fields are there, and what to do when it has it. */
+  let wanted: { name: string; done: () => void } | null = $state.raw(null);
 
-  /** Gives the keyboard to the field of a part of the title block. */
-  export function write(part: TitlePart): void {
-    wanted = part;
+  /**
+   * Gives the keyboard to a field: that of a part of the title block, or of the layout by its path, whose group
+   * unfolds. Settles when it has it.
+   */
+  export function write(name: TitlePart | string): Promise<void> {
+    wanted?.done();
+    return new Promise((done) => (wanted = { name, done }));
   }
 
   $effect(() => {
-    if (!wanted || !meta || !panel) return;
-    const part = wanted;
+    if (!wanted || !meta || !layout || !panel) return;
+    const { name, done } = wanted;
     wanted = null;
+    const group = LAYOUT.find((group) => group.fields.some((field) => field.path === name));
+    if (group) fold(group.title, true);
     // The fields are drawn after this: `tick` waits for them.
     void tick().then(() => {
-      const field = panel?.querySelector<HTMLElement>(`[data-title-part=${part}]`);
+      // One that does nothing now is not there ("Left" on one side of the sheet): what it needs is.
+      const needed = group?.fields.find((field) => field.path === name)?.needs;
+      const field = [name, needed].map((one) => panel?.querySelector<HTMLElement>(`[data-title-part="${one}"], [data-field="${one}"]`)).find(Boolean);
       field?.focus();
       field?.scrollIntoView({ block: "center" });
+      done();
     });
   });
+
+  /** The groups of the layout that are open. */
+  let open = $state.raw(openGroups(localStorage));
+
+  /** Opens or folds a group. */
+  function fold(title: string, unfolded: boolean): void {
+    open = setGroup(localStorage, title, unfolded);
+  }
 
   /** A list written in a field, one item after each comma. */
   const listOf = (typed: string): string[] =>
@@ -236,7 +254,7 @@
     </label>
     <label>
       <span>{say("whole.date")}</span>
-      <input {@attach kept(() => meta?.date, (typed) => changeMeta((copy) => (copy.date = typed.trim())))} />
+      <input data-field="date" {@attach kept(() => meta?.date, (typed) => changeMeta((copy) => (copy.date = typed.trim())))} />
     </label>
     <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
     <LanguageSelect label={say("whole.language")} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
@@ -246,6 +264,7 @@
       <span>{say("layout.base")}</span>
       <!-- Starting from another layout replaces every option by those of that layout. -->
       <select
+        data-field="base"
         value={layout.base}
         onchange={(event) => {
           const chosen = bases.find((base) => base.base === event.currentTarget.value);
@@ -260,6 +279,7 @@
     <label>
       <span>{say("layout.paper")}</span>
       <select
+        data-field="paper"
         value={String(paperOf(layout) ?? "other")}
         onchange={(event) => {
           const paper = PAPERS[Number(event.currentTarget.value)];
@@ -276,7 +296,12 @@
         {/if}
       </select>
     </label>
-    <Fields of={$state.snapshot(layout) as Layout} groups={LAYOUT} onchange={(changed) => layout && setLayout(withChapterSize(layout, changed))} />
+    <Fields
+      of={$state.snapshot(layout) as Layout}
+      groups={LAYOUT}
+      folds={{ open, usual: bases.find((base) => base.base === layout?.base) ?? null, onfold: fold }}
+      onchange={(changed) => layout && setLayout(withChapterSize(layout, changed))}
+    />
   {/if}
 </section>
 
