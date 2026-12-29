@@ -23,7 +23,7 @@ Click the picture whenever you want its panel back.
 
 ### Where a figure goes
 
-A figure stands where you put it, unless your [layout](layout.md) sends them to the top or the foot of the pages. Use
+A figure stands where you put it, unless your [layout](layout.md) sends them all to the top or the foot. Use
 **Position** to decide for one figure or one table: where it is written, at the top of a page, at the foot, or on a page
 of its own. In the last three, the text closes up around the place it left, so nothing leaves a hole.
 

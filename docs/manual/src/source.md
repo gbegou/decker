@@ -147,7 +147,7 @@ These print as (1a) and (1b), with the two `=` one under the other.
 The text in brackets is the caption, and `width` is a percentage of the text width. In a document with columns, add
 `.wide` in the braces to span them all: the figure then moves to the top of a page.
 
-`place="bottom"` sends the figure to the foot of a page. You can also write `top`, `nearest` (top or foot), `page` (a page
+`place="bottom"` sends the figure down to the foot. You can also write `top`, `nearest` (top or foot), `page` (a page
 of its own) or `here`. It works for tables too.
 
 ### Several pictures in one figure
