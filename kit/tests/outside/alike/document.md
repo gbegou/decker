@@ -30,7 +30,7 @@ Following words that go on after the formula, with the depth and the acceleratio
 
 ## Tank {#sec:tank}
 
-We use [@eq:speed] in [@sec:model] and [@sec:tank], with the detail in [@sec:detail]. As shown before [@stokes; @airy; @lamb], and in a thesis [@lind, p. 3], waves are slow. @airy say so, with a book [@edition].
+We use [@eq:speed] in [@sec:model] and [@sec:tank], with the detail in [@sec:detail]. As shown before [@stokes; @airy; @lamb], and in a thesis [@lind, p. 3], waves are slow. @airy say so, with a book [@edition]. @dijk wrote of locks.
 
 # Detail {#sec:detail .appendix}
 

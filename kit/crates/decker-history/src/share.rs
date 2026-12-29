@@ -361,8 +361,10 @@ fn callbacks(key: &Access) -> RemoteCallbacks<'static> {
         }
         // The keys git itself keeps (its "credential helper"), if git is set up here. The settings name a program
         // to start: those of this computer are read, never those of the folder, which came with the document.
-        Cred::credential_helper(&git2::Config::open_default()?, address, user)
-            .map_err(|_| git2::Error::new(ErrorCode::Auth, git2::ErrorClass::Http, "no key is kept"))
+        let kept = crate::keeper::kept(&git2::Config::open_default()?, address, user);
+        let (name, secret) =
+            kept.ok_or_else(|| git2::Error::new(ErrorCode::Auth, git2::ErrorClass::Http, "no key is kept"))?;
+        Cred::userpass_plaintext(&name, &secret)
     });
     callbacks
 }
