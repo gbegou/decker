@@ -18,6 +18,7 @@
 //! | a citation | `[@knuth1984]`, `[see @knuth1984, p. 3; @lamport1994]` |
 //! | a citation in the sentence | `@knuth1984`, `@knuth1984 [p. 3]` |
 //! | a citation without its author | `[-@knuth1984]` |
+//! | a citation whose key looks like a label | `[[@eq:0]]{.cite}`, `[@eq:0]{.cite}` in the sentence |
 //! | a cross-reference | `@fig:tank`; the number alone `-@fig:tank`; between parentheses `[@eq:a]{.parens}`; the page `[@fig:tank]{.page}` |
 //! | an acronym | `@dns`; a given form `[@dns]{.short}`, `{.long}`, `{.plural}` |
 //! | an index mark | `[]{.index entry="tide!spring"}` |
@@ -32,7 +33,8 @@
 //! A cross-reference, an acronym and a citation in the sentence are all written `@name`,
 //! as pandoc and its filters do. The reader tells them apart with the [`Names`] of the
 //! document: a label is a cross-reference, an acronym key is an acronym, anything else is
-//! an entry of the bibliography.
+//! an entry of the bibliography. A name that starts as labels do (`fig:`, `eq:`…) is a cross-reference
+//! even before the document has the label; an entry with such a key is cited in a span `{.cite}`.
 //!
 //! # Lines
 //!
@@ -105,6 +107,23 @@ pub fn write(text: &Text) -> String {
 /// one: headings, captions, table cells.
 pub fn write_on_one_line(text: &Text) -> String {
     write::Writer::new(true).write(text)
+}
+
+/// A citation of `key` that another format was read into, `markdown`, so that it stays one when its key looks like
+/// a label: see "`@name` has three meanings".
+///
+/// ```
+/// use decker_text::markdown::surely_cited;
+///
+/// assert_eq!(surely_cited("[@knuth1984]".into(), "knuth1984"), "[@knuth1984]");
+/// assert_eq!(surely_cited("[@eq:0]".into(), "eq:0"), "[[@eq:0]]{.cite}");
+/// ```
+pub fn surely_cited(markdown: String, key: &str) -> String {
+    if crate::kind_of_label(key).is_some() {
+        format!("[{markdown}]{{.cite}}")
+    } else {
+        markdown
+    }
 }
 
 /// Where the bracket that closes a bracketed text is: `source` starts with `[`, and the

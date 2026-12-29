@@ -294,13 +294,14 @@ fn cite(positional: &[ast::Expr], args: &[(String, ast::Expr)]) -> String {
         _ => String::new(),
     };
     let form = named(args, "form").and_then(string).unwrap_or_default();
-    match (form.as_str(), locator.is_empty()) {
+    let written = match (form.as_str(), locator.is_empty()) {
         ("prose", true) => format!("@{key}"),
         ("prose", false) => format!("@{key} [{locator}]"),
         ("year", _) => format!("[-@{key}]"),
         (_, true) => format!("[@{key}]"),
         (_, false) => format!("[@{key}, {locator}]"),
-    }
+    };
+    markdown::surely_cited(written, &key)
 }
 
 /// Code in a line, between enough backticks.

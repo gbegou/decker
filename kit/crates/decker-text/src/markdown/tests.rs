@@ -129,6 +129,24 @@ fn citations() {
 }
 
 #[test]
+fn an_entry_whose_key_looks_like_a_label_stays_an_entry() {
+    use CitationForm::{Narrative, Parenthetical, YearOnly};
+    check(vec![cite("eq:0", "", "", Parenthetical)], "[[@eq:0]]{.cite}");
+    check(vec![cite("eq:0", "", "", Narrative), plain("s")], "[@eq:0]{.cite}s");
+    check(vec![cite("eq:0", "", "p. [3]", Narrative)], r"[@eq:0 [p. \[3\]]]{.cite}");
+    check(vec![cite("eq:0", "", "", YearOnly)], "[[-@eq:0]]{.cite}");
+    // These cannot be anything else.
+    check(vec![cite("eq:0", "", "p. 3", Parenthetical)], "[@eq:0, p. 3]");
+    check(vec![cite("eq:0", "see", "", Parenthetical)], "[see @eq:0]");
+    // A reference to a label that is not there yet, with a letter after it.
+    let awaited = Inline::new(InlineKind::Reference(Reference { label: "eq:0".into(), form: ReferenceForm::Full }));
+    check(vec![awaited, plain("s")], "@{eq:0}s");
+    // Around anything else the class is one decker does not know, and stays.
+    let other = "[some words]{.cite}";
+    assert_eq!(write_on_one_line(&read(other, &names())), other);
+}
+
+#[test]
 fn a_name_written_bare_is_kept_apart_from_what_follows_and_precedes() {
     check(vec![cite("knuth", "", "", CitationForm::Narrative), plain("s.")], "@{knuth}s.");
     check(vec![cite("knuth", "", "", CitationForm::Narrative), plain(". Then")], "@knuth. Then");

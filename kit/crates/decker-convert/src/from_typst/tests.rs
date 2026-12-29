@@ -248,6 +248,9 @@ fn what_is_inside_a_theorem_or_an_item_comes_back_in_it() {
 #[test]
 fn an_entry_cited_by_a_call_is_an_entry_wherever_it_is_cited() {
     assert!(clean("Said @doe and #cite(<doe>).\n").contains("Said [@doe] and [@doe]."));
+    // A key that looks like a label is still that of an entry.
+    let written = clean("Said #cite(<eq:0>) and #cite(<eq:0>, form: \"prose\").\n");
+    assert!(written.contains("Said [[@eq:0]]{.cite} and [@eq:0]{.cite}."), "{written}");
 }
 
 #[test]

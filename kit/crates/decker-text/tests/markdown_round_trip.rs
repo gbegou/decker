@@ -66,7 +66,9 @@ fn style() -> impl Strategy<Value = CharStyle> {
 
 /// A random key that can be written bare, and is not a name of the document.
 fn key() -> impl Strategy<Value = String> {
-    "[a-z][a-z0-9:.-]{0,5}[a-z0-9]".prop_filter("not a name of the document", |key| {
+    // Some look like the label of a figure or an equation.
+    let any = prop_oneof![4 => "[a-z][a-z0-9:.-]{0,5}[a-z0-9]", 1 => "(eq|fig|sec):[a-z0-9]{1,2}"];
+    any.prop_filter("not a name of the document", |key| {
         !names().labels.contains(key) && !names().acronyms.contains(key)
     })
 }
@@ -89,7 +91,8 @@ fn citation() -> impl Strategy<Value = InlineKind> {
 /// A random atom. `depth` limits notes inside notes.
 fn atom(depth: u32) -> BoxedStrategy<InlineKind> {
     let reference = (
-        prop_oneof![Just("fig:tank"), Just("eq1")],
+        // The last two are labels the document does not have yet.
+        prop_oneof![Just("fig:tank"), Just("eq1"), Just("eq:0"), Just("sec:x")],
         prop_oneof![Just(ReferenceForm::Full), Just(ReferenceForm::Number), Just(ReferenceForm::Page)],
     )
         .prop_map(|(label, form)| InlineKind::Reference(Reference { label: label.to_string(), form }));

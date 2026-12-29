@@ -182,6 +182,8 @@ fn html_is_translated_or_kept_and_reported() {
 
 #[test]
 fn tex_references_and_citations_are_read() {
+    let entries = clean("See \\cite{eq:0} and \\citet{eq:0}.\n");
+    assert!(entries.contains("See [[@eq:0]]{.cite} and [@eq:0]{.cite}."), "{entries}");
     let written = clean("# One {#sec:one}\n\nSee \\ref{sec:one}, \\citet{knuth} and \\cite{a, b}.\n");
     assert!(written.contains("See @sec:one, @knuth and [@a; @b]."), "{written}");
 }

@@ -124,14 +124,15 @@ fn differences(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     }
 }
 
+/// The keys of the entries of the bibliography.
+fn entries<'a>(checked: &Checked<'a>) -> BTreeSet<&'a str> {
+    let files = checked.companions.bibliography.iter();
+    files.flat_map(|bibliography| bibliography.keys.iter().map(String::as_str)).collect()
+}
+
 /// A citation of an entry that is in none of the bibliography files.
 fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
-    let entries: BTreeSet<&str> = checked
-        .companions
-        .bibliography
-        .iter()
-        .flat_map(|bibliography| bibliography.keys.iter().map(String::as_str))
-        .collect();
+    let entries = entries(checked);
     let named = !checked.document.meta.bibliography.is_empty();
     for atom in atoms(checked.document) {
         let InlineKind::Citation(citation) = atom.kind else { continue };
@@ -156,10 +157,20 @@ fn unknown_citations(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 
 /// A cross-reference to a label nothing has.
 fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
-    let labels = checked.others.labels_with(checked.document);
+    let (labels, entries) = (checked.others.labels_with(checked.document), entries(checked));
     for atom in atoms(checked.document) {
         let InlineKind::Reference(reference) = atom.kind else { continue };
         if !labels.contains(&reference.label) {
+            // The key of an entry that looks like a label, in a file written by hand.
+            if entries.contains(reference.label.as_str()) {
+                let key = &reference.label;
+                let message =
+                    format!("\"{key}\" is read as a cross-reference, but it's an entry in your bibliography.");
+                let hint =
+                    format!("To cite it, insert the citation again, or write [[@{key}]]{{.cite}} in the source.");
+                found.push(Diagnostic::error("reference.entry", atom.place(), message).with_hint(hint));
+                continue;
+            }
             let kind = kind_of_label(&reference.label).unwrap_or("figure, section, table or equation");
             let message = format!("No {kind} has the label \"{}\".", reference.label);
             let hint = "Give the label to what you mean, in its Properties, or correct the reference.";
@@ -310,6 +321,15 @@ mod tests {
         assert_eq!(codes(text, &[]), ["block.unknown"]);
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         assert!(decker_doc::format::write(&document).expect("written").contains("::: {.toc}\nHere.\n:::"));
+    }
+
+    #[test]
+    fn an_entry_read_as_a_reference_is_said_to_be_one() {
+        let files = [("r.bib", "@book{eq:0, title = {T}}")];
+        let codes = |cited: &str| codes(&format!("+++\nbibliography = [\"r.bib\"]\n+++\n\nSee {cited}.\n"), &files);
+        assert_eq!(codes("[@eq:0]"), ["reference.entry"]);
+        assert_eq!(codes("[[@eq:0]]{.cite} and [@eq:0]{.cite}"), [] as [&str; 0]);
+        assert_eq!(codes("[@eq:1]"), ["reference.unknown"]);
     }
 
     #[test]

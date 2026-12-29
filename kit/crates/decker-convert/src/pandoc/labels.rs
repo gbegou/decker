@@ -69,6 +69,19 @@ impl Labels {
         self.names.get(label).cloned().unwrap_or_else(|| label.to_string())
     }
 
+    /// The file, with its references to a number alone as pandoc-crossref reads them, `[-@fig:tank]`. They are
+    /// citations in the copy that is written (see [`Labels::reference`]), and decker puts one whose key looks like
+    /// a label in a span.
+    pub(super) fn numbers_alone(&self, mut markdown: String) -> String {
+        for name in self.names.values().filter(|name| decker_text::kind_of_label(name).is_some()) {
+            let in_span = format!("[[-@{name}]]{{.cite}}");
+            if markdown.contains(&in_span) {
+                markdown = markdown.replace(&in_span, &format!("[-@{name}]"));
+            }
+        }
+        markdown
+    }
+
     /// A cross-reference, with what could not be said of it.
     pub(super) fn reference(&self, reference: &Reference, place: &Place) -> (InlineKind, Option<Diagnostic>) {
         let label = self.name(&reference.label);
