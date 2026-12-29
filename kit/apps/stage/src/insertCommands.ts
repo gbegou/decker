@@ -90,6 +90,7 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
       shortcut: "Mod+M",
       enabled: onCanvas,
       run: window.insertFormula,
+      opens: true,
     },
     { id: "addBibEntries", run: window.addBibEntries },
     ...libraryCommands(presentation),

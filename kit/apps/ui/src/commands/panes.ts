@@ -36,6 +36,16 @@ function take(field: HTMLElement): void {
 /** The pane whose first field is waited for; `null` when none is. */
 let awaited: HTMLElement | null = null;
 
+/** Whether the keyboard is in a pane whose first field is waited for. */
+export function waitsForField(): boolean {
+  return awaited !== null && document.activeElement === awaited;
+}
+
+/** Whether something of the window is in the text: the pages, the slide. */
+export function inTextPane(what: Element | null): boolean {
+  return what?.closest(`[data-pane="${TEXT_PANE}"]`) != null;
+}
+
 /** How long a pane still empty may take to show its fields, in milliseconds. */
 const PATIENCE = 3000;
 
@@ -104,7 +114,7 @@ export class WayBack {
    */
   readonly isSettled = (): boolean => {
     const settled = this.presses.shift()?.settled ?? false;
-    // The keyboard goes to the pane: the presses that waited behind this one are dropped (`InOrder`).
+    // The keyboard goes to the pane: the presses that waited behind this one were for the text.
     if (!settled) this.presses = [];
     if (this.presses.length === 0) removeEventListener("pointerdown", this.hear, true);
     return settled;

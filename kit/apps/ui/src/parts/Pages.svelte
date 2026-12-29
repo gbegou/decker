@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { pressOf } from "../commands/keyboard";
   import { onMac } from "../commands/shortcut";
   import { nobodyHasKeyboard, typedNowhere } from "../commands/panes";
   import { Naming } from "../document/naming.svelte";
@@ -282,6 +283,11 @@
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
       event.preventDefault();
       menuAtCaret();
+      return;
+    }
+    if (naming.answering && naming.waits(event.key)) {
+      event.preventDefault();
+      document.order.after(naming.answering, pressOf(event));
       return;
     }
     if (naming.key(event.key)) {

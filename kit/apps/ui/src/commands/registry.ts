@@ -6,6 +6,7 @@
 //
 // To add a command, see docs/dev/recipes.md ("A command of the interface").
 
+import type { How } from "../document/order";
 import type { Words } from "../words/en";
 import { kindOf, say } from "../words/words";
 import { shortcutOf, shownShortcut, type Pressed } from "./shortcut";
@@ -37,6 +38,13 @@ export interface Command {
    * The palette too, which asks itself what can be done (`whenKnown`).
    */
   atOnce?: boolean;
+  /**
+   * Whether it opens a box or a field: every key pressed after its shortcut is for that, and goes there once it is open;
+   * when it cannot open, those keys are dropped. Without it the keys go where the keyboard is when the command is
+   * done, which may be before a box has shown. A command with a shortcut whose name ends with "…" has it, or a test fails
+   * (`opens.test.ts`). `"perhaps"`: a key that takes the keyboard to a panel, or leaves it in the text (F4).
+   */
+  opens?: boolean | "perhaps";
   /** Whether it can be done now (default: yes). A button is grayed otherwise. */
   enabled?: () => boolean;
   /** Whether it is "on" now, for commands that switch something (bold). */
@@ -56,8 +64,8 @@ export type CommandId = {
 
 /** What keeps the commands behind what was typed before them (`document/order.ts`). */
 interface Order {
-  run(command: () => void, atOnce?: boolean): void;
-  whenKnown?(go: () => void): void;
+  run(command: () => unknown, how?: How): void;
+  whenKnown?(go: () => unknown): void;
 }
 
 export class Registry {
@@ -81,15 +89,16 @@ export class Registry {
     return command;
   }
 
-  /** Runs a command chosen in a menu, on a button or in the palette. */
-  choose(id: CommandId): void {
+  /** Runs a command chosen in a menu, on a button or in the palette. Tells whether it opens something. */
+  choose(id: CommandId): boolean {
     const command = this.get(id);
     command.before?.();
     command.run();
+    return command.opens === true;
   }
 
   /** Does something once what was typed before is known, and with it what can be done: now, without an order to keep. */
-  whenKnown(go: () => void): void {
+  whenKnown(go: () => unknown): void {
     if (this.order.whenKnown) this.order.whenKnown(go);
     else go();
   }
@@ -135,9 +144,13 @@ export class Registry {
     if (!command || among?.includes(command.id) === false || (inField && !command.everywhere)) return false;
     // Whether it can be done is asked then too: a letter typed just now can be undone.
     if (command.enabled?.() !== false) command.before?.();
-    this.order.run(() => {
-      if (command.enabled?.() !== false) command.run();
-    }, command.atOnce);
+    this.order.run(
+      () => {
+        if (command.enabled?.() === false) return false;
+        command.run();
+      },
+      { atOnce: command.atOnce, opens: command.opens },
+    );
     return true;
   }
 }

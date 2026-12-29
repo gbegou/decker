@@ -332,7 +332,8 @@ A command is something the person asks for by a button or a shortcut: "Bold", "S
 2. The command itself, in the app: for decker Write, an entry of `registry.add(…)` in
    `kit/apps/write/src/commands.ts`, with its `id`, what `run` does, a `shortcut` if it
    has one (`"Mod+Shift+K"`; Mod is Control, or Command on a Mac), and `enabled` or
-   `active` if it can be greyed or "on".
+   `active` if it can be greyed or "on". If it opens a box or a field, add `opens: true`: what is typed right
+   after the shortcut then goes there ([why](architecture/apps.md)).
 3. Its place in a menu: its id in `kit/apps/write/src/menus.ts`. If it
    also has a button, its id in the `items` of a `Toolbar` in `Editor.svelte`.
 4. A step in `kit/apps/write/e2e/write.test.mjs` that uses it.

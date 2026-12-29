@@ -32,8 +32,8 @@ test("what a command does before it waits its turn is done at once, when it can 
 });
 
 test("a command that looks at nothing says so to what keeps the order", () => {
-  const asked: (boolean | undefined)[] = [];
-  const registry = new Registry({ run: (_, atOnce) => void asked.push(atOnce) });
+  const asked: unknown[] = [];
+  const registry = new Registry({ run: (_, how) => void asked.push(how?.atOnce) });
   registry.add({ id: "find", shortcut: "Mod+F", run: () => {}, atOnce: true }, { id: "save", shortcut: "Mod+S", run: () => {} });
   registry.press(ctrl("f"), false);
   registry.press(ctrl("s"), false);

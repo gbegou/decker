@@ -16,6 +16,8 @@ export class Naming {
   chosen = $state(0);
   /** Whether the session answered and had nothing: `Offers` says so, and what to do. */
   nothing = $state(false);
+  /** Settles when the session has answered what fits; `null` when nothing is asked. */
+  answering: Promise<void> | null = null;
   /** Whether a command typed the `@`, and not the person: it goes when nothing is chosen. */
   private asked = false;
 
@@ -66,6 +68,15 @@ export class Naming {
   }
 
   /**
+   * Whether a key is for the list, which is still to come: Enter pressed right after "@smith" takes what the
+   * list has, however late the session answers.
+   */
+  waits(key: string): boolean {
+    const forList = ["Enter", "Tab", "ArrowDown", "ArrowUp"].includes(key);
+    return forList && this.pending !== null && this.answering !== null && !this.pending.typed.endsWith(" ");
+  }
+
+  /**
    * Lets the list take a key when it has something to offer. Returns whether it did;
    * otherwise the key goes to the text as usual.
    */
@@ -99,14 +110,16 @@ export class Naming {
     if (this.nothing && pending?.typed.endsWith(" ")) pending = null;
     this.pending = pending;
     if (pending === null) {
+      this.answering = null;
       this.asked = false;
       this.offers = [];
       this.nothing = false;
       return;
     }
-    void this.ask(pending.typed).then((found) => {
+    this.answering = this.ask(pending.typed).then((found) => {
       // An answer that comes after more was typed is out of date.
       if (this.pending !== pending) return;
+      this.answering = null;
       if (found.length === 0 && pending.typed.includes(" ")) return this.forget();
       this.offers = found;
       this.nothing = found.length === 0;

@@ -9,6 +9,7 @@
 // again when it changes. That is why this file is called `.svelte.ts`.
 
 import { CallFailed, type Backend } from "../backend/backend";
+import { browserKeyboard } from "../commands/keyboard";
 import { messageOf } from "../diagnosis/lines";
 import { InOrder } from "../document/order";
 import type { PdfChecked } from "../document/pdf";
@@ -133,7 +134,7 @@ export abstract class OpenFile {
   /** Its versions. */
   readonly versions: VersionCalls;
   /** Keeps commands behind the keys pressed before them: the app's commands run through it. */
-  readonly order = new InOrder(() => this.catchUp());
+  readonly order = new InOrder(() => this.catchUp(), browserKeyboard(() => this.backend.pasted()));
 
   /** Stops listening to the pushes. */
   protected stop: () => void = () => {};

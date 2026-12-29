@@ -36,7 +36,7 @@ export function insertCommands(document: OpenDocument, window: InsertWindow): Co
       ({ id, listing }): Command => ({ id, run: () => document.input({ type: "PutBlock", value: listingBlock(listing) }) }),
     ),
     { id: "insertRaw", run: window.insertRaw },
-    { id: "insertIndexEntry", shortcut: "Mod+Alt+X", run: window.insertIndexEntry },
+    { id: "insertIndexEntry", shortcut: "Mod+Alt+X", run: window.insertIndexEntry, opens: true },
     shape("heading1", { type: "Heading", value: 1 }, "Mod+Alt+1"),
     shape("heading2", { type: "Heading", value: 2 }, "Mod+Alt+2"),
     shape("heading3", { type: "Heading", value: 3 }, "Mod+Alt+3"),

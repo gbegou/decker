@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { keepTab } from "./dialog";
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import type { Command, Registry } from "../commands/registry";
   import { OTHER_WORDS } from "../commands/otherWords";
   import { matching, otherWord } from "../commands/search";
@@ -49,7 +49,7 @@
       known = true;
       const now = runnable();
       const command = picked?.(now);
-      if (command) commands.choose(command.id);
+      if (command) return commands.choose(command.id);
       if (picked) return;
       // Who went down the list stays at the same command.
       const at = chosen > 0 ? found[chosen]?.command.id : undefined;
@@ -61,21 +61,20 @@
   /** Enter: the command highlighted; the first one is the first by the time that is known. */
   function enter(): void {
     const entry = found[chosen];
-    if (known || chosen > 0) return entry && void run(entry.command);
+    if (known || chosen > 0) return entry && run(entry.command);
     const words = typed;
     picked = (now) => matching(now, words)[0]?.command;
     onclose();
   }
 
-  async function run(command: Command): Promise<void> {
+  /**
+   * Closes the palette, which gives the keyboard back to the text, then runs a command: what is typed next is for what
+   * it opens (`InOrder`).
+   */
+  function run(command: Command): void {
     if (!known) picked = (now) => now.find((entry) => entry.command.id === command.id)?.command;
     onclose();
-    // The palette is closed, and what is typed next waits behind the command (`InOrder`).
-    if (!known) return;
-    // The command runs once the palette is gone and the document has the keyboard
-    // again: `tick` waits for the window to be drawn anew.
-    await tick();
-    commands.choose(command.id);
+    if (known) commands.whenKnown(() => commands.choose(command.id));
   }
 
   function keyDown(event: KeyboardEvent): void {

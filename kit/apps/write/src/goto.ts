@@ -71,11 +71,14 @@ const TEXTS: readonly Block["kind"]["type"][] = ["Paragraph", "Heading", "ListIt
 /** Puts the caret at the start of a block, or selects the block when it is not a text. */
 export async function gotoBlock(document: OpenDocument, id: BlockId | null): Promise<void> {
   if (id === null || thingOfDocument(document.shown?.selection)?.block === id) return;
-  const block = await document.block(id);
-  if (!block) return;
-  const at: Position = { block: id, part: { type: "Body" }, offset: 0 };
-  const caret: Selection = { type: "Text", value: { anchor: at, focus: at } };
-  document.input({ type: "Select", value: TEXTS.includes(block.kind.type) ? caret : { type: "Block", value: id } });
+  // A find gone to meanwhile comes after it, or this would take the person away from there.
+  await document.order.inTurn(async (send) => {
+    const block = await document.block(id);
+    if (!block) return;
+    const at: Position = { block: id, part: { type: "Body" }, offset: 0 };
+    const caret: Selection = { type: "Text", value: { anchor: at, focus: at } };
+    send(() => document.input({ type: "Select", value: TEXTS.includes(block.kind.type) ? caret : { type: "Block", value: id } }));
+  });
 }
 
 /**
