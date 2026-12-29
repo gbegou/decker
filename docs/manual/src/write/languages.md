@@ -19,7 +19,7 @@ paragraph, choose **Paragraph language…**.
 
 For a whole chapter or section, click its heading and choose the **Section language** in the **Properties** panel. It
 covers everything down to the next heading at that level. In an English chapter of a French thesis, you then get
-"Table 4.1" instead of "Tableau 4.1", and "Chapter 4" in the header. A list of abbreviations placed there is called
+"Table 4.1" instead of "Tableau 4.1", and "Chapter 4" in the header. A list of acronyms you put there is titled
 "Acronyms" too, not "Sigles".
 
 Use **No spell check** for text that isn't in any language, such as a data sample or a list of names.

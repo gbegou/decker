@@ -1,7 +1,7 @@
 # Notations on your slides
 
 If you've named your symbols in a paper, you can use the same names in the talk: type `amplitude` in a formula and decker
-prints *θ₀*. [Notations and acronyms](../write/notations.md) explains how to make one. On your slides they work the same way.
+prints *θ₀*. You make them the same way as in decker Write: see [Notations and acronyms](../write/notations.md).
 
 ![The notations next to a slide](../images/stage-notations.png)
 
@@ -16,8 +16,10 @@ have:
   can take them.
 - **From LaTeX.** Click **Import from LaTeX…** and paste your preamble.
 
-If your formulas already use names that only your library has, click **Add missing from library** at the top. This adds
-them all at once.
+To make a new one for this talk, choose **Insert, New notation…**.
+
+If your formulas already use names that only your library has, click **Add missing from library** at the top to add them all
+at once.
 
 Everything a notation needs comes with it: its style, its group and the notations it's made from.
 
@@ -29,8 +31,8 @@ selected, or in a new formula if nothing is selected.
 For an acronym, type **@** and its name in a text, such as `@dns`. It prints in full the first time in the talk and
 short after that.
 
-If a formula says that no notation has some name, your talk doesn't have that notation yet. Add it as above, or
-correct the name if you renamed the notation in your paper.
+If decker says that no notation has a name you typed, your talk doesn't have that notation yet. Add it as above. If you've renamed
+it in your paper, use the new name.
 
 **Rename** changes the name on every slide, in your notes and in your layouts. You can undo it in one step.
 
@@ -39,9 +41,9 @@ correct the name if you renamed the notation in your paper.
 Choose **Slide, New symbols slide** to add a slide that lists the symbols on your slides with their meanings and units. For a
 list on a slide you already have, choose **Insert, List of symbols**.
 
-decker keeps the list up to date: it has the notations that your formulas use, and no others. If they don't fit, the text gets
-smaller. In the panel you can set the **Text size**.
+The list only has the notations your formulas use, and decker keeps it up to date. If they don't fit, the text gets
+smaller. You can also set the **Text size** in the panel.
 
 In PowerPoint, the list becomes a table that no longer changes by itself.
 
-An older decker can't open a talk with this list. It asks you to update first.
+If you open a talk with this list in an older decker, it asks you to update first.

@@ -23,8 +23,8 @@ As in LaTeX, a figure may not land exactly where you put it: decker finds a good
 the pages.
 
 Letters in an SVG picture print in the font the picture asks for, if decker comes with it or you put its file in the
-document's `fonts` folder. Otherwise decker picks the closest one it has, for instance a font without serifs for
-Arial. The page and the PDF always match.
+document's `fonts` folder. Otherwise decker picks the closest one it has: a font without serifs for Arial, for example. The PDF always
+looks like the page.
 
 ### Picture captions and credits
 

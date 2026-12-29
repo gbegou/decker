@@ -7,8 +7,8 @@
 Select some text and press **Ctrl+Alt+M**. Type your comment and click **Add**. decker marks the text and shows the
 comment in the **Changes and comments** panel, which you can open from the View menu.
 
-A PDF highlights the passages with open comments, though not what the comments say. For a clean PDF, resolve or delete them
-first: a resolved comment leaves no mark.
+A PDF highlights the passages with open comments, but doesn't show the comments themselves. For a clean PDF, resolve or
+delete them first.
 
 Your co-authors can **Reply** there. When you've dealt with a comment, **Resolve** puts it aside, and **Delete**
 removes it for good. To find the comment on a marked passage, put the cursor in the passage: the panel goes to
@@ -33,8 +33,10 @@ given one, it asks when you start tracking.
 If an [assistant](../assistant.md) proposes a change to the layout, that waits in the panel too, with the options it
 would change and a preview page. Layout changes you make yourself aren't tracked: they apply right away.
 
-It's the same for the title, the authors and the other fields at the top: what an assistant or a script changes there while
-tracking is on waits in the panel, with what you have now and what it would become.
+The same goes for the title, the authors and the other fields at the top. If an assistant or a script changes one while tracking is
+on, the panel shows what you have now and what it would become.
+
+If you delete a figure or a section while tracking, references to it are struck through too. They keep the number they had.
 
 A PDF shows the tracked changes as you see them on the page, and decker warns you before it exports one. Accept or
 reject them all before you make the final PDF.
@@ -45,8 +47,8 @@ reject them all before you make the final PDF.
    Word's own, and can work as they always do.
 2. When it comes back, open your document and choose **File, Merge Word file…**.
 
-Their edits show up as tracked changes in your document, with their name. If several people revised the file with Word's
-Track Changes, each keeps their own name. Your formulas, citations, notations and figures stay as they were.
+Their edits show up in your document as tracked changes, signed with their name. If several people used Word's Track
+Changes, each change keeps its author. Your formulas, citations, notations and figures stay as they were.
 
-It works with LibreOffice too. LibreOffice sets the width of every picture and table column by itself, so decker ignores those
-widths where you hadn't set one, even if your co-author resized something.
+It works with LibreOffice too. LibreOffice writes a width for every picture and table column, even if nobody touched them. So decker ignores
+the widths you hadn't set yourself, and you won't see it if your co-author resized one of those.
