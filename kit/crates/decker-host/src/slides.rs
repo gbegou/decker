@@ -354,7 +354,8 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
     let done = match format {
         ExportFormat::PowerPoint => {
             let notations = open.companions().notations.as_ref();
-            decker_convert::pptx::export(open.presentation(), notations, open.folder().path(), to)
+            let numbered = open.presentation().with_values(&open.companions().values);
+            decker_convert::pptx::export(&numbered, notations, open.folder().path(), to)
                 .map_err(|error| error.to_string())
         }
         ExportFormat::Svg => pictures(open, engine, PictureFormat::Svg, to),
@@ -390,7 +391,12 @@ fn pictures(
 /// What keeps a presentation from being the PDF chosen, and the metadata it would have.
 fn pdf_check(presentation: &Presentation, choices: &PdfChoices) -> Reply {
     let problems = check_slides_pdf(presentation, choices);
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&presentation.meta)), solutions: 0 }
+    Reply::PdfCheck {
+        problems,
+        written: Box::new(choices.written(&presentation.meta)),
+        solutions: 0,
+        value_files: vec![],
+    }
 }
 
 /// Writes a PDF at a path.

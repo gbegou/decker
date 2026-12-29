@@ -313,6 +313,14 @@ from: string,
 /**
  * The name they take.
  */
+to: string, } } | { "type": "RenameValue", "value": { 
+/**
+ * The name the formulas have.
+ */
+from: string, 
+/**
+ * The name they take.
+ */
 to: string, } } | { "type": "ReplaceAll", "value": { 
 /**
  * What is looked for.

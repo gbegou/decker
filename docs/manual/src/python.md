@@ -74,6 +74,28 @@ with decker.open("pendulum") as doc:
 If changes are tracked in the document, what your program writes is tracked too, under your login name (or the one in
 `DECKER_AUTHOR`). `doc.track_changes = True` turns tracking on.
 
+## Named values
+
+`set_value` writes a number in the document's [named values](write/values.md), and your formulas print it. It's a good way
+to compute the answers to an exam:
+
+```python
+import math
+import decker
+
+with decker.create("exam", title="Pumps") as doc:
+    diameter, speed = 0.25, 1.8
+    doc.set_value("D1", diameter, unit="m", digits=3)
+    doc.set_value("U1", speed, unit="m/s", digits=2)
+    doc.set_value("Q", math.pi * diameter**2 / 4 * speed, unit="m^3/s", digits=2)
+    doc.save()
+```
+
+The question says `$val.D1$` and `$val.U1$`, and the solution `$Q = val.Q$`. Leave out `unit` or `digits` to keep the ones the
+value has. `doc.values()` gives you all of them, and `doc.remove_value("Q")` deletes one.
+
+`doc.export_pdf("paper-B.pdf", values="values-B.toml")` prints another file of values.
+
 ## Figures
 
 `decker.plot` makes matplotlib figures that fit your document: they have the right width and use the text font at its real
@@ -119,7 +141,7 @@ with decker.open("pendulum") as doc:
 `doc.layout` gives you all the options as they are now. If you misspell one, you get an error that lists the right names.
 
 `doc` has no methods to edit the bibliography or your Typst definitions, and it can only add notations from LaTeX. If your document is a
-[folder](files.md#a-folder-instead-of-a-file), your script can write `references.bib`, `notations.toml` and `definitions.typ` itself.
+[folder](files.md#a-folder-instead-of-a-file), your script can write `references.bib`, `notations.toml`, `values.toml` and `definitions.typ` itself.
 Call `doc.reload()` afterwards.
 
 ## Numbering on demand

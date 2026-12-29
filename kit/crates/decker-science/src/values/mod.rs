@@ -1,0 +1,353 @@
+//! Named values: the numbers of a document, kept beside its text in `values.toml`.
+//!
+//! ```toml
+//! [values.D1]
+//! value = 0.25
+//! unit = "m"
+//! digits = 3                       # significant figures; left out, the number as it is typed
+//! description = "inlet diameter"   # for whoever writes; never printed
+//! ```
+//!
+//! A formula uses a value by its name: `val.D1` prints "0.250 m", and `num.D1` the number without its unit. The
+//! number is written as the language of the document has it (0,250 in French), and the unit as those of the
+//! notations are ([`units_formula`]). A value can also be a word, `value = "water"`.
+//!
+//! The same document with another file of values is another paper: an exam and its variants.
+//!
+//! No file has the names, only the numbers: they take the place of the names as a file is written
+//! ([`Values::in_formula`]), so what a paper does not print, such as an answer, is in none of its files.
+
+mod number;
+mod source;
+mod uses;
+
+use std::borrow::Cow;
+
+use serde::{Deserialize, Serialize};
+use toml::Table;
+use ts_rs::TS;
+
+use crate::notations::units_formula;
+pub use source::{merge, with_value};
+pub use uses::{rename_value_in_formula, uses, ValueUse};
+
+/// The file of the values, beside the document.
+pub const VALUES_FILE: &str = "values.toml";
+
+/// What a value is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum Amount {
+    /// A number.
+    Number(f64),
+    /// A word: the name of a fluid, a grade of steel.
+    Word(String),
+}
+
+/// A value and its name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct Value {
+    /// Its name, letters and digits: `D1`.
+    pub name: String,
+    /// The number, or the word.
+    pub value: Amount,
+    /// Its unit, `kg m^-3`; empty for none.
+    #[serde(default)]
+    pub unit: String,
+    /// How many significant figures are printed; `None` for the number as it is typed.
+    #[serde(default)]
+    pub digits: Option<u8>,
+    /// What it is, for whoever writes. It is never printed.
+    #[serde(default)]
+    pub description: String,
+}
+
+/// What is wrong in a file of values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wrong {
+    /// The value, as the file names it; empty for the file itself.
+    pub name: String,
+    /// What is wrong, in words that follow a colon.
+    pub message: String,
+    /// Whether it is only a field decker does not know, which changes nothing.
+    pub is_unknown_field: bool,
+}
+
+/// The values of a document, in the order of the file.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Values {
+    /// The values.
+    pub list: Vec<Value>,
+    /// What is not values: what drew them (`[draw]`), or a table decker does not know.
+    pub others: Table,
+}
+
+/// How the numbers are written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum For {
+    /// For the pages: a decimal comma is a call of the template.
+    Pages {
+        /// Whether one half is written 0,5.
+        comma: bool,
+    },
+    /// For a formula that another program is given: a number with a decimal comma is in quotes.
+    Files {
+        /// Whether one half is written 0,5.
+        comma: bool,
+    },
+}
+
+/// Whether a value can have this name: a letter, then letters and digits.
+///
+/// ```
+/// use decker_science::values::valid_name;
+///
+/// assert!(valid_name("D1") && valid_name("L"));
+/// assert!(!valid_name("1D") && !valid_name("D_1") && !valid_name("rho-w") && !valid_name(""));
+/// ```
+pub fn valid_name(name: &str) -> bool {
+    name.starts_with(|first: char| first.is_ascii_alphabetic()) && name.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+impl Value {
+    /// What a formula has in the place of `val.D1` or, without its unit, of `num.D1`.
+    ///
+    /// ```
+    /// use decker_science::values::{For, Values};
+    ///
+    /// let (values, _) = Values::parse("[values.D1]\nvalue = 0.25\nunit = \"m\"\ndigits = 3\n")?;
+    /// let shown = |form| values.list[0].formula(form, true);
+    /// assert_eq!(shown(For::Files { comma: false }), r#"0.250 thin "m""#);
+    /// assert_eq!(shown(For::Files { comma: true }), r#""0,250" thin "m""#);
+    /// assert_eq!(values.list[0].formula(For::Files { comma: false }, false), "0.250");
+    /// # Ok::<(), String>(())
+    /// ```
+    pub fn formula(&self, form: For, with_unit: bool) -> String {
+        let number = match &self.value {
+            Amount::Number(number) => number::formula(*number, self.digits, form),
+            Amount::Word(word) => quoted(word),
+        };
+        let unit = self.unit.trim();
+        if unit.is_empty() || !with_unit {
+            return number;
+        }
+        let printed = units_formula(unit).unwrap_or_else(|| quoted(unit));
+        // An angle has nothing before its sign; nor has a percentage, in English.
+        let (For::Pages { comma } | For::Files { comma }) = form;
+        let touches = unit.starts_with(['°', '′']) && !unit.starts_with("°C") && !unit.starts_with("°F");
+        if touches || (unit == "%" && !comma) {
+            format!("{number}{printed}")
+        } else {
+            format!("{number} thin {printed}")
+        }
+    }
+}
+
+/// Words between quotes, as a formula has them.
+fn quoted(words: &str) -> String {
+    format!("\"{}\"", words.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+impl Values {
+    /// Reads the text of a file, with what is wrong in it: the values that can be read are there all the same.
+    ///
+    /// ```
+    /// use decker_science::values::Values;
+    ///
+    /// let (values, wrong) = Values::parse("[values]\nflow = 3\n[values.D-1]\nvalue = 2\n[values.L]\nunit = \"m\"\n")?;
+    /// assert_eq!(values.list.len(), 1);
+    /// let said: Vec<_> = wrong.iter().map(|one| (one.name.as_str(), one.message.as_str())).collect();
+    /// assert_eq!(said, [("D-1", "a name has only letters and digits, and starts with a letter"), ("L", "it has no value")]);
+    /// # Ok::<(), String>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when the text is not TOML.
+    pub fn parse(text: &str) -> Result<(Values, Vec<Wrong>), String> {
+        let mut others: Table = toml::from_str(text).map_err(|error: toml::de::Error| error.message().to_string())?;
+        let mut wrong = Vec::new();
+        let mut list = Vec::new();
+        match others.remove("values") {
+            Some(toml::Value::Table(table)) => {
+                for (name, entry) in table {
+                    match read(&name, entry, &mut wrong) {
+                        Ok(value) => list.push(value),
+                        Err(message) => wrong.push(Wrong { name, message, is_unknown_field: false }),
+                    }
+                }
+            }
+            Some(_) => wrong.push(Wrong {
+                name: String::new(),
+                message: "`values` holds a table for each value, such as [values.D1]".into(),
+                is_unknown_field: false,
+            }),
+            None => {}
+        }
+        for name in others.keys().filter(|name| *name != DRAWN) {
+            wrong.push(Wrong { name: String::new(), message: name.clone(), is_unknown_field: true });
+        }
+        Ok((Values { list, others }, wrong))
+    }
+
+    /// The value with a name.
+    pub fn get(&self, name: &str) -> Option<&Value> {
+        self.list.iter().find(|value| value.name == name)
+    }
+
+    /// A formula with the numbers in the place of the names; one that uses none of the values is as it was.
+    ///
+    /// ```
+    /// use decker_science::values::{For, Values};
+    ///
+    /// let (values, _) = Values::parse("[values.D1]\nvalue = 0.25\nunit = \"m\"\n[values.T]\nvalue = -3\n")?;
+    /// let shown = |formula| values.in_formula(formula, For::Files { comma: false }).into_owned();
+    /// assert_eq!(shown("D_1 = val.D1"), r#"D_1 = 0.25 thin "m""#);
+    /// // Brackets where the number would else be taken apart: Typst prints none around a fraction.
+    /// assert_eq!(shown("val.D1 / 2 + num.D1^2 + val.T^2"), r#"(0.25 thin "m") / 2 + 0.25^2 + (-3)^2"#);
+    /// assert_eq!(shown("val.D2"), "val.D2", "no such value");
+    /// # Ok::<(), String>(())
+    /// ```
+    pub fn in_formula<'a>(&self, formula: &'a str, form: For) -> Cow<'a, str> {
+        let mut out = String::new();
+        let mut last = 0;
+        for used in uses(formula) {
+            let Some(value) = self.get(&used.name) else { continue };
+            let written = value.formula(form, used.has_unit);
+            let (before, after) = (&formula[..used.start], &formula[used.end..]);
+            out.push_str(&formula[last..used.start]);
+            if used.is_joined(before, after) && !is_one_piece(&written) {
+                out.push_str(&format!("({written})"));
+            } else {
+                out.push_str(&written);
+            }
+            last = used.end;
+        }
+        if last == 0 {
+            return Cow::Borrowed(formula);
+        }
+        out.push_str(&formula[last..]);
+        Cow::Owned(out)
+    }
+}
+
+/// Whether Typst takes a formula as one piece, to raise or to divide: a number, a word, a call.
+fn is_one_piece(formula: &str) -> bool {
+    let is_number = formula.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
+    let is_word = formula.starts_with('"') && formula.matches('"').count() == 2 && formula.ends_with('"');
+    let is_call = formula.starts_with("decker.") && formula.ends_with(')') && !formula.contains(' ');
+    is_number || is_word || is_call
+}
+
+/// The table that says what drew the values: a seed, the letter of a variant.
+const DRAWN: &str = "draw";
+
+/// Reads one value.
+fn read(name: &str, entry: toml::Value, wrong: &mut Vec<Wrong>) -> Result<Value, String> {
+    if !valid_name(name) {
+        return Err("a name has only letters and digits, and starts with a letter".into());
+    }
+    let mut value = Value {
+        name: name.into(),
+        value: Amount::Number(0.0),
+        unit: String::new(),
+        digits: None,
+        description: String::new(),
+    };
+    let mut table = match entry {
+        toml::Value::Table(table) => table,
+        // `D1 = 0.25`, in short.
+        amount => {
+            value.value = amount_of(amount)?;
+            return Ok(value);
+        }
+    };
+    value.value = amount_of(table.remove("value").ok_or("it has no value")?)?;
+    let mut words = |field: &str| match table.remove(field) {
+        None => Ok(String::new()),
+        Some(toml::Value::String(words)) => Ok(words),
+        Some(_) => Err(format!("`{field}` is words between quotes")),
+    };
+    (value.unit, value.description) = (words("unit")?, words("description")?);
+    if let Some(digits) = table.remove("digits") {
+        let count =
+            digits.as_integer().and_then(|count| u8::try_from(count).ok()).filter(|count| (1..=15).contains(count));
+        value.digits = Some(count.ok_or("`digits` is a number of significant figures, from 1 to 15")?);
+    }
+    for field in table.keys() {
+        wrong.push(Wrong { name: name.into(), message: field.clone(), is_unknown_field: true });
+    }
+    Ok(value)
+}
+
+/// Reads what a value is.
+fn amount_of(value: toml::Value) -> Result<Amount, String> {
+    match value {
+        toml::Value::Integer(number) => Ok(Amount::Number(number as f64)),
+        toml::Value::Float(number) if number.is_finite() => Ok(Amount::Number(number)),
+        toml::Value::String(word) if !word.trim().is_empty() => Ok(Amount::Word(word)),
+        _ => Err("its value is a number, or a word between quotes".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The values of a text that has nothing wrong.
+    fn values(text: &str) -> Values {
+        let (values, wrong) = Values::parse(text).expect("TOML");
+        assert_eq!(wrong, []);
+        values
+    }
+
+    #[test]
+    fn a_unit_is_written_as_those_of_the_notations_are() {
+        let shown = |unit: &str, comma: bool| {
+            let values = values(&format!("[values.a]\nvalue = 1.5\nunit = \"{unit}\"\n"));
+            values.list[0].formula(For::Files { comma }, true)
+        };
+        assert_eq!(shown("kg m^-3", false), r#"1.5 thin "kg" thin "m"^(-3)"#);
+        assert_eq!(shown("°", false), r#"1.5"°""#);
+        assert_eq!(shown("°C", false), r#"1.5 thin "°C""#);
+        assert_eq!((shown("%", false), shown("%", true)), (r#"1.5"%""#.into(), r#""1,5" thin "%""#.into()));
+        assert_eq!(shown("students", false), r#"1.5 thin "students""#);
+    }
+
+    #[test]
+    fn a_word_is_a_value() {
+        let values = values("[values]\nfluid = \"water\"\n");
+        assert_eq!(values.list[0].formula(For::Pages { comma: true }, true), "\"water\"");
+    }
+
+    #[test]
+    fn a_number_that_is_divided_or_raised_stays_whole() {
+        let values = values("[values.a]\nvalue = 0.5\n[values.big]\nvalue = 2e7\nunit = \"Pa\"\n");
+        let shown = |formula: &str, form| values.in_formula(formula, form).into_owned();
+        assert_eq!(
+            shown("1/val.a + x^(val.a)", For::Pages { comma: true }),
+            "1/decker.decimal(\"0,5\") + x^(decker.decimal(\"0,5\"))"
+        );
+        assert_eq!(shown("p / num.big", For::Files { comma: false }), "p / (2 times 10^(7))");
+        assert_eq!(
+            shown("vec(num.a, val.big)", For::Files { comma: true }),
+            "vec(\"0,5\", 2 times 10^(7) thin \"Pa\")"
+        );
+    }
+
+    #[test]
+    fn what_decker_does_not_know_is_said_and_costs_nothing() {
+        let (values, wrong) =
+            Values::parse("[draw]\nseed = 4\n[more]\n[values.a]\nvalue = 1\ncolour = 2\n").expect("TOML");
+        assert_eq!(values.list.len(), 1);
+        let said: Vec<_> = wrong.iter().map(|one| (one.name.as_str(), one.message.as_str())).collect();
+        assert_eq!(said, [("a", "colour"), ("", "more")]);
+        assert!(wrong.iter().all(|one| one.is_unknown_field));
+        for bad in
+            ["a = true", "a = \"\"", "a = nan", "[values.a]\nvalue = 1\ndigits = 0", "[values.a]\nvalue = 1\nunit = 3"]
+        {
+            let text = if bad.starts_with('[') { bad.to_string() } else { format!("[values]\n{bad}\n") };
+            assert_eq!(Values::parse(&text).expect("TOML").1.len(), 1, "{bad}");
+        }
+    }
+}

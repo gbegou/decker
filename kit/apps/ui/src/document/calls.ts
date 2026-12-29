@@ -24,6 +24,8 @@ import type { Access } from "../wire/Access";
 import type { Keep } from "../wire/Keep";
 import type { Received } from "../wire/Received";
 import type { Reply } from "../wire/Reply";
+import type { ValueChange } from "../wire/ValueChange";
+import type { ValueRow } from "../wire/ValueRow";
 import type { VersionList } from "../wire/VersionList";
 import type { Span } from "../wire/Span";
 import type { Block } from "../wire/Block";
@@ -40,6 +42,19 @@ export abstract class DocumentCalls extends SharedFile {
   async leftAt(): Promise<FoundAgain | null> {
     const reply = await this.backend.call({ type: "LeftAt", value: { session: this.session } });
     return reply.type === "LeftAt" ? reply.value : null;
+  }
+
+  /** The named values, with the number of times each is used. */
+  async values(): Promise<ValueRow[]> {
+    const reply = await this.backend.call({ type: "Values", value: { session: this.session } });
+    return reply.type === "Values" ? reply.value : [];
+  }
+
+  /** Adds, changes, renames or deletes a named value: one step of undo. Throws `CallFailed` with the reason. */
+  async changeValues(change: ValueChange): Promise<void> {
+    this.flush();
+    const reply = await this.backend.call({ type: "ChangeValues", value: { session: this.session, change } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
   /** The headings of the document, in order. */

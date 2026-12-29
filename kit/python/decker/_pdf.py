@@ -67,6 +67,7 @@ def choices(
     anonymous: bool | None,
     hide_authors: bool | None,
     solutions: str | None = None,
+    values: str | None = None,
     metadata: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     """The program's ``PdfChoices``; ``kept`` is the metadata the document asks for."""
@@ -89,4 +90,5 @@ def choices(
         "metadata": file_metadata(kept, given),
         "hide_authors": hide_authors,
         "solutions": shown_or_not(solutions),
+        "values": values,
     }

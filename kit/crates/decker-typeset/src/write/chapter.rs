@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{numbers_of, Block, Document, Numbers, Target};
+use decker_doc::{numbers_of, Block, Document, InSolution, Numbers, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_text::{AcronymForm, InlineKind, ReferenceForm, Text};
 
@@ -62,6 +62,8 @@ pub struct ChapterAlone {
     acronyms: BTreeSet<String>,
     /// What each label of another chapter stands for.
     outside: BTreeMap<String, Target>,
+    /// The entries that only solutions left out cite, in the whole document: they are not to be exported.
+    pub left_out: BTreeSet<String>,
     /// The numbers of the whole document.
     pub(super) numbers: Numbers,
     /// The pages.
@@ -93,7 +95,10 @@ impl ChapterAlone {
         let outside = numbers.labels.iter().filter(|(_, target)| !own.contains(&target.block));
         let outside = outside.filter(|(_, target)| !target.number.text.is_empty());
         let outside = outside.map(|(label, target)| (label.clone(), target.clone())).collect();
-        let earlier = numbers_of(before.iter(), &layout).cited.len();
+        // With solutions that cite, the order is not that of the text: all are cited before.
+        let mut reading = InSolution::default();
+        let in_solutions = whole().filter(|block| reading.next(block)).any(super::blocks::cites);
+        let earlier = if in_solutions { numbers.cited.len() } else { numbers_of(before.iter(), &layout).cited.len() };
         let mut first = numbers.cited.clone();
         // Those of the chapter are cited where they are, before being cited unseen with the others.
         let last = first.split_off(earlier.min(first.len()));
@@ -106,6 +111,7 @@ impl ChapterAlone {
             cited: (first, last),
             acronyms: spelled_out(before),
             outside,
+            left_out: BTreeSet::new(),
             numbers,
             places,
         }
@@ -189,6 +195,7 @@ impl Writer<'_> {
             markup.push_str(&format!("#counter(page).update({first})\n"));
         }
         content.pieces.push(Piece::Markup(markup));
+        self.notes_apart = alone.counted.notes_apart;
         self.cite_unseen(&alone.cited.0, content);
     }
 
@@ -206,7 +213,7 @@ impl Writer<'_> {
 
     /// Cites works for the numbers of the others only. Nothing is printed, and what follows is
     /// where it would be.
-    fn cite_unseen(&mut self, keys: &[String], content: &mut Content) {
+    pub(super) fn cite_unseen(&mut self, keys: &[String], content: &mut Content) {
         let known = keys.iter().filter(|key| self.is_known(key));
         let cites: Vec<Call> =
             known.map(|key| Call::new("cite").arg(Value::Label(key.clone())).named("form", Value::None)).collect();

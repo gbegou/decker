@@ -86,9 +86,8 @@ the same calls from the command line, Python and assistants. Left: the trial aga
 Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
 
 - **Solutions, shown or hidden**: done ([Exercises and exams](../manual/src/write/exams.md)).
-- **Named values**: a file `values.toml` in the document, whose values are used in the text and in formulas, and written out in every
-  export. Numbers and units are formatted: significant figures, a decimal comma where the language has one. A variant of a
-  paper is the same document with other values.
+- **Named values**: done ([Named values](../manual/src/write/values.md)). A variant of a paper is the same document with another file of
+  values. Left: a list of them in Stage, where slides already print them.
 - **Four outputs from one source**, with the same question numbers, points and variant letter in all of them:
   - a questions booklet;
   - an answer booklet: each question number with its points and an answer space. Its first page comes from the template

@@ -11,11 +11,12 @@
 use std::fmt::Write as _;
 
 use decker_doc::{Block, BlockKind, FileMetadata, Theorem};
-use decker_layout::{Journal, NameStyle};
+use decker_layout::{Journal, NameStyle, Numeral};
 
 use super::blocks::environment_name;
 use super::floats::number;
 use super::letters::{Engine, FALLBACK};
+use super::styles::count;
 use super::{escape, Writer};
 
 /// The packages the body can ask for, in the order they are loaded, with the options
@@ -49,7 +50,7 @@ const SOLUTIONS: &str = r"\makeatletter
   \@namedef{the#1}{S\arabic{#1}}\@namedef{theH#1}{S\arabic{#1}}}
 \newcommand{\leavesolutioncounter}[1]{\setcounter{solution#1}{\value{#1}}\setcounter{#1}{\value{text#1}}}
 \newenvironment{solution}[1][]{\par\addvspace{\medskipamount}\solutioncounters\entersolutioncounter
-  \noindent\textbf{WORD\if\relax\detokenize{#1}\relax\else\ (#1)\fi.}\ \ignorespaces}%
+  MARK\noindent\textbf{WORD\if\relax\detokenize{#1}\relax\else\ (#1)\fi.}\ \ignorespaces}%
   {\par\solutioncounters\leavesolutioncounter\addvspace{\medskipamount}}
 \makeatother
 ";
@@ -262,16 +263,21 @@ impl Writer<'_> {
         out
     }
 
-    /// The environment of the solutions: upright, with counters of its own for the formulas, the figures and the
-    /// theorems it holds, S1, S2…. Those of the text find their numbers again after it.
+    /// The environment of the solutions: upright, with counters of its own for the formulas, the figures, the notes
+    /// and the theorems it holds, S1, S2…. Those of the text find their numbers again after it.
     fn solutions(&self) -> String {
         let defined = &self.layout.latex_class.journal().latex.defines;
-        let mut counters = vec![String::from("equation"), String::from("figure"), String::from("table")];
-        counters.push(String::from("lstlisting"));
+        let mut counters: Vec<String> =
+            ["equation", "figure", "table", "lstlisting", "footnote"].map(String::from).into();
         let is_numbered = |kind: &&String| Theorem { kind: (*kind).clone(), ..Theorem::default() }.is_numbered();
         counters.extend(self.theorems.iter().filter(is_numbered).map(|kind| environment_name(kind, defined)));
+        let mark = match self.layout.notes.numeral {
+            Numeral::Arabic => String::new(),
+            other => format!("\\renewcommand{{\\thefootnote}}{{S{}}}%\n  ", count(other, "footnote")),
+        };
         SOLUTIONS
             .replace("COUNTERS", &counters.join(","))
+            .replace("MARK", &mark)
             .replace("WORD", &escape(&self.layout.words.theorem(Theorem::SOLUTION)))
     }
 

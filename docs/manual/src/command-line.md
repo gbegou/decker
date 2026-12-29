@@ -60,6 +60,8 @@ decker typeset paper.dkw --anonymous --hide-authors
 decker doesn't change names in your text, so check the acknowledgments and phrases such as "our earlier work". An anonymous
 PDF/A is dated 1 January 2000, because the standard requires a date. PDF/UA requires a title, so it can't be anonymous.
 
+To print the [named values](write/values.md#make-a-variant) from another file, add `--values values-B.toml`.
+
 An [exam](write/exams.md) leaves its solutions out. To print them, for the key, add `--solutions show`:
 
 ```text

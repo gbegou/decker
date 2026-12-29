@@ -86,6 +86,10 @@ pub struct Arguments {
     /// document's]
     #[arg(long, value_enum)]
     pub solutions: Option<ShownOrNot>,
+    /// Print the named values of another file in the document folder, such as `values-B.toml` [default:
+    /// `values.toml`]
+    #[arg(long, value_name = "FILE")]
+    pub values: Option<String>,
 }
 
 /// Runs the command: opens the document as an app does, writes it, and prints what
@@ -97,8 +101,10 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (open, chapter) = named.open()?;
     let solutions = arguments.solutions.map(Solutions::from);
-    let (document, companions) = (open.document().with_solutions(solutions), open.companions());
-    let document = document.as_ref();
+    let companions = open.companions();
+    let file = open.for_file(solutions, arguments.values.as_deref())?;
+    let numbered = file.with_numbers();
+    let document = numbered.as_ref();
     let folder = open.folder().path();
     report::print(document, &solutions_left_out(document));
     let output = match &arguments.output {
@@ -138,22 +144,25 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             report::print(document, &written.diagnostics);
             files
         }
-        Format::Typst => {
-            // A chapter is written as it is when it's open alone.
-            let alone = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?.0;
-            let (files, options) = (alone.files(), alone.export_options());
-            let (engine, document) = (Engine::new(), alone.document().with_solutions(solutions));
-            let exported = decker_convert::typst_project::export(&engine, &document, &files, &options, &output);
-            let (files, problems) = exported.map_err(|error| error.to_string())?;
-            report::print(&document, &problems);
-            files
-        }
+        Format::Typst => typst_project(arguments, &named, &output)?,
         Format::Powerpoint | Format::Svg | Format::Png => {
             return Err("A document can be exported as latex, word, pandoc or typst.".to_string());
         }
     };
     println!("{} ({})", output.display(), counted(files.len(), "file"));
     Ok(())
+}
+
+/// Writes the Typst project, and gives the names of its files.
+fn typst_project(arguments: &Arguments, named: &Named, output: &Path) -> Result<Vec<String>, String> {
+    // A chapter is written as it is when it's open alone.
+    let alone = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?.0;
+    let file = alone.for_file(arguments.solutions.map(Solutions::from), arguments.values.as_deref())?;
+    let (files, options) = (alone.files(), alone.export_options(&file));
+    let exported = decker_convert::typst_project::export(&Engine::new(), &file.document, &files, &options, output);
+    let (files, problems) = exported.map_err(|error| error.to_string())?;
+    report::print(&file.document, &problems);
+    Ok(files)
 }
 
 /// The Word file written when no place is given: beside the document's folder, with

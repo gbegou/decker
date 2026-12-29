@@ -17,13 +17,15 @@
   The panel has two sources, this document's entries and the person's notation library
   (`NotationLibraryList.svelte`). Entries the document has that differ from their twin in
   the library file are marked, and can be updated from it or sent to it. The languages of the
-  file are edited here too (`LanguagesEditor.svelte`).
+  file are edited here too (`LanguagesEditor.svelte`). The named values of a document are under its notations
+  (`Values.svelte`).
 
   decker Library shows a notation file by itself with this same component: `document` is then an
   `OpenLibrary`, there is nothing to compare or count uses in, and "Insert" goes to a document
   that is open elsewhere (`onuse`).
 -->
 <script lang="ts">
+  import { DocumentCalls } from "../../document/calls";
   import { SharedFile } from "../../session/shared.svelte";
   import type { OpenLibrary } from "../../library/open.svelte";
   import type { EntryEdit } from "../../wire/EntryEdit";
@@ -43,6 +45,7 @@
   import NotationItem from "./NotationItem.svelte";
   import NotationLibraryList from "./NotationLibraryList.svelte";
   import PerLanguage from "./PerLanguage.svelte";
+  import Values from "./Values.svelte";
   import { allTags, emptyEntry, filterLibrary, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
 
   interface Props {
@@ -417,6 +420,7 @@
     {:else}
       <p class="empty">{say(rows.length === 0 && !found?.readable && found ? "notations.noFile" : rows.length === 0 ? "notations.none" : "notations.noMatch")}</p>
     {/each}
+    {#if document instanceof DocumentCalls}<Values {document} {onwent} />{/if}
   {/if}
   {/snippet}
 </ManagerFrame>

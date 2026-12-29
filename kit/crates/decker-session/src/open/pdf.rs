@@ -1,9 +1,11 @@
 //! An open document as a PDF: the file that is exported, and what can be asked of it before.
 
+use std::sync::Arc;
+
 use decker_doc::{Document, Solutions};
 use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest, SymbolLinks};
 
-use super::OpenDocument;
+use super::{ForFile, OpenDocument};
 use crate::companions::read_template;
 use crate::pdf_choices::PdfChoices;
 
@@ -30,8 +32,8 @@ impl OpenDocument {
     /// Pages typeset a chapter at a time give the same file. Only when a link in them leads
     /// nowhere is the document typeset again as one, which takes some seconds when it is long.
     ///
-    /// Nor are the pages those shown when the authors are hidden for this file only, or when the solutions are
-    /// left out.
+    /// Nor are the pages those shown when the authors are hidden for this file only, when the solutions are left
+    /// out, or when the values are those of another file.
     pub fn pdf(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<Vec<u8>, String>> {
         Some(self.pdf_and_pages(engine, choices)?.map(|(pdf, _)| pdf))
     }
@@ -48,45 +50,55 @@ impl OpenDocument {
         let meta = changed.as_ref().unwrap_or(&self.document.meta);
         // The window shows the solutions: without them the pages are others.
         let solutions = meta.solutions == Solutions::Hide && !self.document.in_solutions().is_empty();
-        let same_pages = !solutions && meta.hide_authors == self.document.meta.hide_authors;
+        let values = match self.for_file(choices.solutions, choices.values.as_deref()) {
+            Ok(file) => file.values,
+            Err(why) => return Some(Err(why)),
+        };
+        let same_values = *values == *self.companions.values;
+        let same_pages = !solutions && same_values && meta.hide_authors == self.document.meta.hide_authors;
         let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
         let symbols = SymbolLinks::of(shown, &self.companions.options_for(&self.document));
-        let write = |compiled: &Compiled, geometry: Option<&Geometry>| {
+        let write = |compiled: &Compiled, geometry: Option<&Geometry>, symbols: Option<&SymbolLinks>| {
             let pages = match (&choices.chapter, geometry) {
                 (Some(file), Some(geometry)) => Some(pages_of_chapter(&self.document, geometry, file)?),
                 _ => choices.ranks(compiled.page_count())?,
             };
             let count = pages.as_ref().map_or(compiled.page_count(), Vec::len);
             let (pages, metadata, now) = (pages.as_deref(), Some(&metadata), Moment::now());
-            let symbols = symbols.as_ref();
             let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now, symbols };
             Ok(compiled.pdf_as(&asked).map(|pdf| (pdf, count)))
         };
         // Numbers that wait are not exported.
         if same_pages && !self.view.has_waiting_numbers() {
-            match write(compiled, self.view.geometry()) {
+            match write(compiled, self.view.geometry(), symbols.as_ref()) {
                 Ok(Err(PdfError::Unlinked)) => {}
                 done => return Some(done.and_then(|pdf| pdf.map_err(|error| error.to_string()))),
             }
         }
         let mut document = shown.clone();
         let files = self.files();
-        let mut options = self.companions.options_for(&self.document);
-        options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
-        options.alone = self.alone_for_pages();
         document.meta = changed.unwrap_or(document.meta);
+        let mut options = self.companions.options_in_file(&self.whole_in_file(&document));
+        options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
+        options.alone = self.alone_in_file(&document);
+        options.values = values;
         let document = document.as_printed();
+        let symbols = SymbolLinks::of(&document, &options);
         let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
         let geometry = Geometry::read(&whole.compiled, &whole.written);
-        Some(write(&whole.compiled, Some(&geometry)).and_then(|pdf| pdf.map_err(|error| error.to_string())))
+        Some(
+            write(&whole.compiled, Some(&geometry), symbols.as_ref())
+                .and_then(|pdf| pdf.map_err(|error| error.to_string())),
+        )
     }
 
     /// What a Typst project of the document is written with. A chapter that is open alone keeps the numbers it has in
     /// the whole, and says those of the others.
-    pub fn export_options(&self) -> decker_typeset::Options {
-        let mut options = self.companions.options_for(&self.document);
-        options.alone = self.alone_for_pages();
+    pub fn export_options(&self, file: &ForFile<'_>) -> decker_typeset::Options {
+        let mut options = self.companions.options_in_file(&self.whole_in_file(&file.document));
+        options.values = Arc::clone(&file.values);
+        options.alone = self.alone_in_file(&file.document);
         options
     }
 

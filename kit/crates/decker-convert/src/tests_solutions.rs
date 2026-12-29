@@ -163,3 +163,102 @@ fn what_a_solution_numbers_leaves_the_other_numbers_as_they_are() {
     assert_eq!(body.matches("SEQ Equation").count(), 1);
     assert!(body.contains(">S1<"));
 }
+
+/// A question and its solution, which cites, uses a notation and has a note that the question has not.
+const CITING: &str = "+++
+bibliography = [\"refs.bib\"]
++++
+
+The $speed$ first [@zoe], with a note.^[Of the question.]
+
+::: {.solution}
+By [@ada; @zoe] and $losses$, the @npsh.^[Of the solution.]
+:::
+
+Then [@bob], with another.^[The last.]
+
+::: {.symbols}
+:::
+";
+
+/// The entries it cites, one that nothing cites, and one that `bob` takes fields from.
+const ENTRIES: &str = "@book{ada, title = {Answers}, author = {Ada, A.}, year = 2001}
+
+@book{bob, title = {Bends}, author = {Bob, B.}, year = 2002, crossref = {set}}
+
+@book{set, title = {Set}, year = 2002}
+
+@book{zoe, title = {Zones}, author = {Zoe, Z.}, year = 2003}
+
+@book{spare, title = {Spare}, author = {Spa, S.}, year = 2004}
+";
+
+/// That document, its notations, and the folder with its bibliography.
+fn citing(solutions: Solutions) -> (Document, decker_science::NotationSet, tempfile::TempDir) {
+    let mut document = decker_doc::format::read(CITING, &BTreeSet::from(["npsh".to_string()])).expect("a document");
+    document.meta.solutions = solutions;
+    let set = decker_science::NotationSet::from_toml(
+        "[notations.speed]\nsymbol = 'U'\ndescription = 'mean speed'\n\
+         [notations.losses]\nsymbol = 'K'\ndescription = 'loss factor'\n\
+         [acronyms.npsh]\nshort = 'NPSH'\nlong = 'net positive suction head'\n",
+    );
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("refs.bib"), ENTRIES).expect("written");
+    (document, set.expect("a set"), folder)
+}
+
+#[test]
+fn what_only_hidden_solutions_cite_or_use_is_in_no_file() {
+    for solutions in [Solutions::Hide, Solutions::Show] {
+        let (document, set, from) = citing(solutions);
+        let (from, to) = (from.path(), tempfile::tempdir().expect("a folder"));
+        let place = |name: &str| to.path().join(name);
+        crate::docx::export(&document, None, Some(&set), from, &place("word/paper.docx")).expect("exported");
+        crate::latex::export(&document, Some(&set), from, &place("latex")).expect("exported");
+        crate::pandoc::export(&document, Some(&set), from, &place("pandoc/main.md")).expect("exported");
+        let options = decker_typeset::Options::default()
+            .with_notations(&document.notations_as_printed(&set), "en")
+            .with_bibliography(ENTRIES);
+        let files = decker_typeset::Files::folder(from);
+        crate::typst_project::export(&decker_typeset::Engine::new(), &document, &files, &options, &place("typst"))
+            .expect("exported");
+        for format in ["word", "latex", "pandoc", "typst"] {
+            let written = everything_in(&place(format));
+            for secret in ["Answers", "loss factor", "losses", "net positive"] {
+                // Word prints no name of a notation, and pandoc no description.
+                let is_there = says(&written, secret);
+                assert!(!is_there || solutions == Solutions::Show, "{format} has {secret}");
+            }
+            assert_eq!(says(&written, "Answers"), solutions == Solutions::Show, "{format}");
+            assert!(["Zones", "Bends", "{Set}", "Spare"].iter().all(|title| says(&written, title)), "{format}");
+        }
+    }
+}
+
+#[test]
+fn a_note_and_an_entry_of_a_solution_move_no_other_number() {
+    let (document, set, from) = citing(Solutions::Show);
+    let latex = crate::latex::write(&document, Some(&set)).tex;
+    assert!(latex.contains("\\nocite{zoe,bob}\n\\begin{solution}"), "{latex}");
+    assert!(latex.contains("lstlisting,footnote"), "{latex}");
+    let written = crate::pandoc::write(&document, Some(&set));
+    assert_eq!(written.diagnostics.iter().filter(|one| one.code == "pandoc.solution-numbers").count(), 1);
+    let word = crate::docx::write(&document, Some(&set), from.path()).expect("written").bytes;
+    let mut parts = Vec::new();
+    unpacked("paper.docx".into(), word, &mut parts);
+    let part = |name: &str| {
+        let found = parts.iter().find(|(one, _)| name == one).expect("the part");
+        String::from_utf8_lossy(&found.1).into_owned()
+    };
+    let body = part("word/document.xml");
+    assert!(body.contains("w:customMarkFollows=\"1\" w:id=\"2\"/><w:t>S1</w:t>"), "{body}");
+    assert_eq!(body.matches("customMarkFollows").count(), 1);
+    assert!(part("word/footnotes.xml").contains("<w:t>S1</w:t>"));
+    // The marks are not of the text when the file comes back.
+    let place = tempfile::tempdir().expect("a folder");
+    std::fs::write(place.path().join("key.docx"), &parts.last().expect("the file").1).expect("written");
+    let back = crate::import(&place.path().join("key.docx"), &place.path().join("back"));
+    let (_, problems) = back.expect("read");
+    let text = std::fs::read_to_string(place.path().join("back/document.md")).expect("read");
+    assert!(text.contains("^[Of the solution.]") && !text.contains("S1"), "{text} {problems:?}");
+}

@@ -30,6 +30,7 @@ mod room;
 mod samples;
 mod section_language;
 mod slides;
+mod solution_numbers;
 mod spoken;
 mod symbols;
 

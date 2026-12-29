@@ -37,4 +37,9 @@ hide_authors: boolean | null,
 /**
  * Whether the solutions are printed. A presentation has none.
  */
-solutions: Solutions | null, };
+solutions: Solutions | null, 
+/**
+ * The file of the folder whose named values are printed, `values-B.toml`; `None` for `values.toml`. A
+ * presentation prints its own.
+ */
+values: string | null, };

@@ -61,6 +61,7 @@ import type { Span } from "./Span";
 import type { Spot } from "./Spot";
 import type { Squiggle } from "./Squiggle";
 import type { Suggestion } from "./Suggestion";
+import type { ValueRow } from "./ValueRow";
 import type { VersionList } from "./VersionList";
 import type { WrittenMetadata } from "./WrittenMetadata";
 
@@ -131,7 +132,11 @@ written: WrittenMetadata,
 /**
  * How many solutions the document has, which the file leaves out or shows.
  */
-solutions: number, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
+solutions: number, 
+/**
+ * The files of values in the folder of the document, its own first: one is chosen when there are several.
+ */
+value_files: Array<string>, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).
@@ -140,7 +145,7 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "Compared", "value": Compared } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
+plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "Compared", "value": Compared } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Values", "value": Array<ValueRow> } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
 /**
  * The protocol the host speaks.
  */

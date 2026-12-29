@@ -26,6 +26,9 @@ pub struct PdfChoices {
     pub hide_authors: Option<bool>,
     /// Whether the solutions are printed. A presentation has none.
     pub solutions: Option<Solutions>,
+    /// The file of the folder whose named values are printed, `values-B.toml`; `None` for `values.toml`. A
+    /// presentation prints its own.
+    pub values: Option<String>,
 }
 
 impl Default for PdfChoices {
@@ -39,6 +42,7 @@ impl Default for PdfChoices {
             metadata: None,
             hide_authors: None,
             solutions: None,
+            values: None,
         }
     }
 }

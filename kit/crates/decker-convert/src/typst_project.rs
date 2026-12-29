@@ -56,10 +56,13 @@ pub fn export(
     to: &Path,
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     log::info!("writing a Typst project in {}", to.display());
-    let printed = document.as_printed();
-    let document = printed.as_ref();
-    let exported = typeset_for_export(engine, document, files, options)?;
-    write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, Cleaner::new(&document.meta)))
+    let mut cleaner = Cleaner::of(document);
+    if let Some(alone) = &options.alone {
+        // The whole document says what its papers cite, not one of its chapters.
+        cleaner.left_out.clone_from(&alone.left_out);
+    }
+    let exported = typeset_for_export(engine, &document.as_printed(), files, options)?;
+    write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, cleaner))
 }
 
 /// Writes `presentation` as a Typst project in the folder `to`, as [`export`] does a

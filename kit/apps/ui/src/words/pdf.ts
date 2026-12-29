@@ -24,6 +24,8 @@ export const pdf = {
   "pdf.wholeHint": hint("This chapter as you see it here, and the other chapters as last saved."),
   "pdf.solutions": label("Solutions"),
   "pdf.solutionsHidden": hint("For students: leaves out {count} {count|solution|solutions}."),
+  "pdf.values": label("Values"),
+  "pdf.valuesHint": hint("The file whose named values this PDF prints. Each file makes a variant of the document."),
   "pdf.solutionsShown": hint("For you: prints {count} {count|solution|solutions}, in this file only."),
   "pdf.pages": label("Pages"),
   "pdf.pagesHint": example("All, or 1-3, 7"),

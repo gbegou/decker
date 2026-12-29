@@ -27,7 +27,8 @@ decker Write always shows your solutions, with a gray bar at their left.
 
 ## Give the paper without the solutions
 
-Every file you export leaves the solutions out, whatever its format, and nothing in it says there were any. When you
+Every file you export leaves the solutions out, whatever its format, and nothing in it says there were any. A reference
+that only a solution cites isn't in the exported `.bib` file, and a symbol that only a solution uses isn't in the list of symbols. When you
 export, decker tells you how many it left out.
 
 To make your own copy, export a PDF and check **Solutions** in the [PDF options](export.md#pdf-options). This only counts
@@ -49,10 +50,24 @@ between the `+++` lines:
 solutions = "show"
 ```
 
+## Give each group other numbers
+
+Write the numbers in your questions as [named values](values.md), and keep one file of values for each variant. The
+questions stay the same, and each paper prints its own numbers:
+
+```text
+decker typeset exam -o paper-B.pdf --values values-B.toml
+decker typeset exam -o key-B.pdf --values values-B.toml --solutions show
+```
+
 ## Numbers are the same in both copies
 
-What you number inside a solution has numbers of its own: Equation (S1), Figure S1, Table S1. So a formula that is
+What you number inside a solution has numbers of its own: Equation (S1), Figure S1, Table S1, footnote S1. So a formula that is
 Equation (4) in the key is Equation (4) in the paper too.
+
+If only a solution cites a reference, it comes last in the key's reference list, so the others keep their numbers. That can't work
+in two cases. In a style that sorts its list by author, the key's list has more entries than the paper's, so numbers move, and
+Smith (2001) can become Smith (2001a). And Markdown for pandoc has no footnotes with a mark of their own, so pandoc counts them all together.
 
 If a question refers to something inside a solution, your students would see nothing there. **View, Problems** shows this as an
 error. Take it out of the solution, or remove the cross-reference.

@@ -97,3 +97,26 @@ def test_the_solutions_are_left_out_unless_one_asks(doc: decker.Document, tmp_pa
     assert paper.stat().st_size > key.stat().st_size - 1000
     with pytest.raises(ValueError):
         doc.export_pdf(paper, solutions="maybe")
+
+
+def test_a_script_computes_the_values_that_the_formulas_print(tmp_path: Path, program: str):
+    with decker.create(tmp_path / "exam", title="Pumps") as doc:
+        doc.set_value("D1", 0.25, unit="m", digits=3, description="inlet")
+        doc.append_markdown("The pipe is $val.D1$ wide.\n\nIt is $val.Q$.")
+        assert any("Q" in one.message for one in doc.diagnostics())
+        doc.set_value("Q", 3.2e-2, unit="m^3/s")
+        doc.set_value("D1", 0.3)
+        assert doc.values()["D1"] == {"value": 0.3, "unit": "m", "digits": 3, "description": "inlet"}
+        assert not [one for one in doc.diagnostics() if "alue" in one.message]
+        doc.set_value("spare", "water")
+        doc.remove_value("spare")
+        assert list(doc.values()) == ["D1", "Q"]
+        with pytest.raises(decker.Refused):
+            doc.set_value("no good", 1)
+        doc.save()
+        (tmp_path / "exam" / "values-B.toml").write_text("[values.D1]\nvalue = 0.4\n")
+        with pytest.raises(decker.Refused, match="has no value for Q"):
+            doc.export_pdf(tmp_path / "b.pdf", values="values-B.toml")
+        doc.export(tmp_path / "tex", "latex")
+    source = (tmp_path / "tex" / "main.tex").read_text()
+    assert "0.300" in source and "val." not in source

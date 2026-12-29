@@ -93,4 +93,16 @@ export const notations = {
   "notations.status.Same": status("Already present"),
   "notations.status.Conflict": status("Conflict"),
   "notations.status.CannotConvert": status("Not convertible"),
+
+  // The named values, under the notations.
+  "values.title": heading("Values"),
+  "values.hint": hint("Name a number once and use it in any formula, as val.D1, or as num.D1 without its unit."),
+  "values.new": command("New value"),
+  "values.edit": command("Edit value"),
+  "values.value": label("Value"),
+  "values.unit": label("Unit"),
+  "values.unitExample": example("kg m^-3"),
+  "values.digits": label("Significant figures"),
+  "values.nameForm": error("Enter a name with letters and digits that starts with a letter."),
+  "values.renameNote": hint("Your formulas change to the new name too."),
 } satisfies Table;

@@ -16,6 +16,7 @@
 - [Cross-references and citations](write/references.md)
 - [The bibliography](write/bibliography.md)
 - [Notations and acronyms](write/notations.md)
+- [Named values](write/values.md)
 - [Languages and spelling](write/languages.md)
 - [Comments and tracked changes](write/review.md)
 - [Versions and working with others](write/versions.md)

@@ -94,6 +94,17 @@
         }
       ]
     },
+    "Amount": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "Arrowheads": {
       "oneOf": [
         {
@@ -3059,6 +3070,13 @@
                     }
                   ],
                   "default": null
+                },
+                "values": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -3120,7 +3138,8 @@
                     "pages": "",
                     "solutions": null,
                     "standard": null,
-                    "tagged": true
+                    "tagged": true,
+                    "values": null
                   }
                 },
                 "session": {
@@ -3156,7 +3175,8 @@
                     "pages": "",
                     "solutions": null,
                     "standard": null,
-                    "tagged": true
+                    "tagged": true,
+                    "values": null
                   }
                 },
                 "path": {
@@ -3865,7 +3885,8 @@
                     "pages": "",
                     "solutions": null,
                     "standard": null,
-                    "tagged": true
+                    "tagged": true,
+                    "values": null
                   }
                 },
                 "of": {
@@ -4164,6 +4185,58 @@
               "properties": {
                 "change": {
                   "$ref": "#/$defs/LibraryChange"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "change"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Values",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ChangeValues",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "change": {
+                  "$ref": "#/$defs/ValueChange"
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
@@ -7323,6 +7396,34 @@
           "properties": {
             "type": {
               "const": "RenameNotation",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RenameValue",
               "type": "string"
             },
             "value": {
@@ -16267,6 +16368,13 @@
         "tagged": {
           "default": true,
           "type": "boolean"
+        },
+        "values": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -18462,6 +18570,12 @@
                   "minimum": 0,
                   "type": "integer"
                 },
+                "value_files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "written": {
                   "$ref": "#/$defs/WrittenMetadata"
                 }
@@ -18469,7 +18583,8 @@
               "required": [
                 "problems",
                 "written",
-                "solutions"
+                "solutions",
+                "value_files"
               ],
               "type": "object"
             }
@@ -18861,6 +18976,25 @@
             },
             "value": {
               "$ref": "#/$defs/NotationsChanged"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Values",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/ValueRow"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -24622,6 +24756,118 @@
           "type": "object"
         }
       ]
+    },
+    "Value": {
+      "properties": {
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "digits": {
+          "default": null,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Amount"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ValueChange": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Put",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "old": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "$ref": "#/$defs/Value"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Remove",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ValueRow": {
+      "properties": {
+        "formula": {
+          "type": "string"
+        },
+        "uses": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      },
+      "required": [
+        "value",
+        "formula",
+        "uses"
+      ],
+      "type": "object"
     },
     "Version": {
       "properties": {

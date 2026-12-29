@@ -156,19 +156,24 @@
   if form == "auto" or form == "plural" { acronym-used.update(used => used + (key,)) }
 }
 
-// A note printed with the others at the end rather than at the foot of the page.
+// A note printed with the others at the end rather than at the foot of the page. `apart` is the number of a
+// note in a solution, which is not counted with the others.
 #let endnote-count = counter("decker-endnote")
-#let endnote(body) = {
-  endnote-count.step()
-  context super(endnote-count.display(setup.get().layout.notes.numeral))
-  [#metadata(body)<decker-endnote>]
+#let endnote(body, apart: none) = {
+  if apart == none {
+    endnote-count.step()
+    context super(endnote-count.display(setup.get().layout.notes.numeral))
+  } else { super(apart) }
+  [#metadata((body: body, apart: apart))<decker-endnote>]
 }
 
-// The mark of a note alone, given its number: what is printed while a paragraph is typed in,
+// The mark of a note alone, given its number, or its number as text for a note in a solution: what is printed while a paragraph is typed in,
 // before the document is typeset again.
 #let note-mark(number) = {
   h(0pt, weak: true)
-  context super(numbering(setup.get().layout.notes.numeral, number))
+  if type(number) == str { super(number) } else {
+    context super(numbering(setup.get().layout.notes.numeral, number))
+  }
 }
 
 // The notes kept for the end, printed where this is called.
@@ -176,10 +181,13 @@
   let notes = query(<decker-endnote>)
   if notes.len() == 0 { return }
   let numeral = setup.get().layout.notes.numeral
-  let before = among().at("notes", default: 0)
+  let count = among().at("notes", default: 0)
   heading(level: 1, numbering: none, setup.get().layout.words.notes)
-  for (index, note) in notes.enumerate() {
-    par(hanging-indent: 1.5em, first-line-indent: 0pt)[#super(numbering(numeral, before + index + 1)) #note.value]
+  for note in notes {
+    let mark = note.value.apart
+    if mark == none { count += 1 }
+    let printed = if mark == none { numbering(numeral, count) } else { mark }
+    par(hanging-indent: 1.5em, first-line-indent: 0pt)[#super(printed) #note.value.body]
   }
 }
 

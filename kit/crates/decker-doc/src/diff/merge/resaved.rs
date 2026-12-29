@@ -99,7 +99,7 @@ fn within(text: &mut Text, change: &mut dyn FnMut(&mut Inline)) {
 }
 
 /// Calls `change` for the source of each formula, always in the same order.
-fn each_formula(document: &mut Document, change: &mut dyn FnMut(&mut String)) {
+pub(crate) fn each_formula(document: &mut Document, change: &mut dyn FnMut(&mut String)) {
     for kind in document.kinds_mut() {
         if let BlockKind::Equation(equation) = kind {
             change(&mut equation.source);

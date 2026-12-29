@@ -1,0 +1,90 @@
+//! The checks of the named values: a name the file does not have, a value nothing uses.
+
+use std::collections::BTreeSet;
+
+use decker_doc::{Diagnostic, Place};
+use decker_science::values::{uses, VALUES_FILE};
+use decker_text::InlineKind;
+
+use super::Checked;
+
+/// A formula that uses a value the file does not have.
+pub(super) fn missing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let values = &checked.companions.values;
+    let notations = checked.companions.notations.as_ref();
+    // A notation may have the prefix `val` or `num`: it is one then.
+    let is_notation = |name: &str| {
+        let is_it = |one: &str| ["val.", "num."].iter().any(|prefix| one.strip_prefix(prefix) == Some(name));
+        notations.is_some_and(|set| set.notations.iter().any(|one| is_it(&one.name)))
+    };
+    for (name, at) in checked.document.value_uses() {
+        if values.get(&name).is_some() || is_notation(&name) {
+            continue;
+        }
+        let place = Place::Text { block: at.block, part: at.part, start: at.offset, end: at.offset + 1 };
+        let hint = match values.list.as_slice() {
+            [] => format!("Add it to {VALUES_FILE}, in the document folder."),
+            list => {
+                let names: Vec<&str> = list.iter().map(|value| value.name.as_str()).take(MOST).collect();
+                let more = if list.len() > MOST { "…" } else { "" };
+                format!("Check the name, or add it to the file, which has {}{more}.", names.join(", "))
+            }
+        };
+        let message = format!("No value is named {name} in {VALUES_FILE}.");
+        found.push(Diagnostic::error("values.missing", place, message).with_hint(hint));
+    }
+}
+
+/// How many names are said, at most.
+const MOST: usize = 12;
+
+/// `val.D1` typed in a line of text, where it is only letters.
+pub(super) fn typed_as_words(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let values = &checked.companions.values;
+    if values.list.is_empty() {
+        return;
+    }
+    for block in checked.document.blocks() {
+        for part in block.kind.parts() {
+            let Some(text) = block.kind.text(&part) else { continue };
+            let mut offset = 0;
+            for inline in text.inlines() {
+                if let InlineKind::Run(run) = &inline.kind {
+                    // Code shows what is typed.
+                    let typed =
+                        uses(&run.text).into_iter().filter(|one| !run.style.code && values.get(&one.name).is_some());
+                    for one in typed {
+                        let letters = |end: usize| offset + run.text[..end].chars().count();
+                        let (start, end) = (letters(one.start), letters(one.end));
+                        let place = Place::Text { block: block.id, part: part.clone(), start, end };
+                        let typed = &run.text[one.start..one.end];
+                        let message = format!("“{typed}” is printed as it is typed.");
+                        let hint = format!("To print the value, write it as a formula: ${typed}$.");
+                        found.push(Diagnostic::warning("values.typed", place, message).with_hint(hint));
+                    }
+                }
+                offset += inline.len();
+            }
+        }
+    }
+}
+
+/// The values that no formula uses, in one line.
+pub(super) fn unused(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    // A chapter open alone does not use those of the others.
+    if !(checked.others.before.is_empty() && checked.others.after.is_empty()) {
+        return;
+    }
+    let used: BTreeSet<String> = checked.document.value_uses().into_iter().map(|(name, _)| name).collect();
+    let values = checked.companions.values.list.iter().map(|value| value.name.as_str());
+    let unused: Vec<&str> = values.filter(|name| !used.contains(*name)).collect();
+    let (names, is) = match unused.as_slice() {
+        [] => return,
+        [one] => ((*one).to_string(), "is"),
+        many => (many.join(", "), "are"),
+    };
+    let place = Place::File { name: VALUES_FILE.to_string(), line: None };
+    let message =
+        format!("{names} {is} in {VALUES_FILE}, and nothing uses {}.", if is == "is" { "it" } else { "them" });
+    found.push(Diagnostic::note("values.unused", place, message));
+}

@@ -385,6 +385,40 @@ class Document(Shared):
         self._look()
         return [dict(row["entry"]) for row in self._call("Notations")["value"]["rows"]]
 
+    def values(self) -> dict[str, dict[str, Any]]:
+        """The named values in ``values.toml``, by name: each is a dict with ``value``, ``unit``, ``digits`` and
+        ``description``. Use :meth:`set_value` to change them."""
+        self._look()
+        rows = [dict(row["value"]) for row in self._call("Values")["value"]]
+        return {row.pop("name"): row for row in rows}
+
+    def set_value(
+        self, name: str, value: float | str, *, unit: str | None = None, digits: int | None = None, description: str | None = None
+    ) -> None:
+        """Gives a named value a number (or a word), and adds it if it's new. A formula prints it as ``val.D1``, or
+        ``num.D1`` without the unit. ``digits`` is the number of significant figures. Anything you leave out stays
+        as it was::
+
+            document.set_value("D1", 0.25, unit="m", digits=3)
+            document.set_value("area", math.pi * 0.25**2 / 4, unit="m^2", digits=3)
+        """
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+            # A number of NumPy gives its own; anything else is refused by Python.
+            value = float(value)
+        before = self.values().get(name)
+        kept = before or {"unit": "", "digits": None, "description": ""}
+        given = {"unit": unit, "digits": digits, "description": description}
+        after = {**kept, **{field: one for field, one in given.items() if one is not None}, "name": name, "value": value}
+        change = {"old": name if before else None, "value": after}
+        self._call("ChangeValues", change={"type": "Put", "value": change})
+        self._invalidate()
+
+    def remove_value(self, name: str) -> None:
+        """Takes a named value out of ``values.toml``."""
+        self._look()
+        self._call("ChangeValues", change={"type": "Remove", "value": {"name": name}})
+        self._invalidate()
+
     def diagnostics(self) -> list[Diagnostic]:
         """The problems decker finds in the document, the most serious first. Waits until the pages are
         typeset."""
@@ -547,6 +581,7 @@ class Document(Shared):
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
         solutions: str | None = None,
+        values: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
         """Exports the document as a PDF.
@@ -563,6 +598,8 @@ class Document(Shared):
           removes camera data from pictures. ``hide_authors=True`` leaves the authors off the pages. Use both
           for a blind review.
         - ``solutions``: ``"show"`` prints the solutions (``::: {.solution}``), ``"hide"`` leaves them out.
+        - ``values``: another file of values in the document folder, such as ``"values-B.toml"``, for a variant of
+          the document.
         - ``metadata``: any of ``title``, ``authors`` and ``keywords`` (lists), ``subject``, and ``date``
           (``"2026-12-24"``, a ``datetime.date``, ``"none"`` or ``"automatic"``). Pass ``""`` or ``[]`` to leave
           a field empty, or ``None`` to use the title block's.
@@ -570,7 +607,7 @@ class Document(Shared):
         if pages and chapter:
             raise ValueError("Give pages or a chapter, not both.")
         self.settle()
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, chapter=chapter, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, solutions=solutions, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, chapter=chapter, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, solutions=solutions, values=values, metadata=metadata)
         self._call("ExportPdf", path=str(Path(path).resolve()), choices=asked)
 
     def check_pdf(
@@ -582,22 +619,23 @@ class Document(Shared):
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
         solutions: str | None = None,
+        values: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> list[Diagnostic]:
         """Lists what stops the document from being the PDF you ask for with these options (the same as in
         :meth:`export_pdf`), such as a picture without alt text or a missing title. An empty list means decker
         found nothing, but Typst may still refuse when it writes the file."""
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, solutions=solutions, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, solutions=solutions, values=values, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
-    def export(self, path: str | os.PathLike[str], format: str, *, solutions: str | None = None) -> list[Diagnostic]:
+    def export(self, path: str | os.PathLike[str], format: str, *, solutions: str | None = None, values: str | None = None) -> list[Diagnostic]:
         """Exports to another format: ``"latex"``, ``"pandoc"`` or ``"typst"`` (a folder), or ``"word"`` (a file).
-        ``solutions`` is ``"show"`` or ``"hide"``, for this export only. Returns what decker couldn't carry over
-        exactly."""
+        ``solutions`` is ``"show"`` or ``"hide"``, and ``values`` another file of values, such as
+        ``"values-B.toml"``: both are for this export only. Returns what decker couldn't carry over exactly."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._look()
-        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()), solutions=shown_or_not(solutions))
+        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()), solutions=shown_or_not(solutions), values=values)
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def page_png(self, page: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:

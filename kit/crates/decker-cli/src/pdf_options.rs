@@ -33,6 +33,10 @@ pub struct PdfOptions {
     /// Print the solutions (`::: {.solution}`) or leave them out: `show` or `hide` [default: the document's]
     #[arg(long, value_enum)]
     solutions: Option<ShownOrNot>,
+    /// Print the named values of another file in the document folder, such as `values-B.toml` [default:
+    /// `values.toml`]
+    #[arg(long, value_name = "FILE")]
+    pub values: Option<String>,
     /// Title in the metadata, or "" for none [default: the document's]
     #[arg(long)]
     title: Option<String>,
@@ -109,6 +113,7 @@ impl PdfOptions {
             // Without the option, as the document says.
             hide_authors: self.hide_authors.then_some(true),
             solutions: self.solutions.map(Solutions::from),
+            values: self.values.clone(),
         }
     }
 }

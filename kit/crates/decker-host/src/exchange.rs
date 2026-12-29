@@ -80,8 +80,8 @@ pub(crate) fn export_pdf(
 pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoices) -> Reply {
     let document = open.document();
     let problems = decker_session::check_pdf(document, choices);
-    let solutions = open.solution_count();
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)), solutions }
+    let (solutions, value_files) = (open.solution_count(), open.value_files());
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)), solutions, value_files }
 }
 
 /// What is asked of an export.
@@ -96,14 +96,21 @@ pub(crate) struct Exported {
     pub drawings: DrawingsAsked,
     /// Whether the solutions are written; `None` for what the document says.
     pub solutions: Option<Solutions>,
+    /// The file whose named values are written; `None` for the document's own.
+    pub values: Option<String>,
 }
 
 /// Writes a document in another format.
 pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked: &Exported) -> Reply {
     let Exported { format, path, drawings, .. } = asked;
     let (format, drawings, chapter) = (*format, *drawings, asked.chapter.as_deref());
-    let (document, companions) = (open.document().with_solutions(asked.solutions), open.companions());
-    let document = document.as_ref();
+    let companions = open.companions();
+    let file = match open.for_file(asked.solutions, asked.values.as_deref()) {
+        Ok(file) => file,
+        Err(why) => return Reply::Failed(why),
+    };
+    let numbered = file.with_numbers();
+    let document = numbered.as_ref();
     if format == ExportFormat::Latex && drawings == DrawingsAsked::Ask {
         let waiting = decker_convert::latex::drawings_to_typeset(document, open.folder().path());
         if !waiting.is_empty() {
@@ -113,8 +120,8 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked
     let done = match format {
         ExportFormat::TypstProject => {
             let files = open.files();
-            let options = open.export_options();
-            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
+            let options = open.export_options(&file);
+            decker_convert::typst_project::export(engine, &file.document, &files, &options, Path::new(path))
                 .map(|(_, problems)| problems)
         }
         ExportFormat::Latex => {

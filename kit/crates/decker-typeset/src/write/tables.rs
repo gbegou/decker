@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use decker_doc::{Align, Block, BlockKind, Column, Document, Part, Table};
 use decker_layout::ResolvedLayout;
 
+use decker_text::language::has_decimal_comma;
 use decker_text::InlineKind;
 
 use super::Writer;
@@ -116,10 +117,11 @@ impl Writer<'_> {
                 match &inline.kind {
                     InlineKind::Run(run) => words.extend(run.text.split([' ', '\n']).map(least)),
                     InlineKind::Math(formula) if super::math::is_sound(&formula.source) => {
-                        let mut content = Content::new();
-                        let refused = self.options.refused.contains_key(formula.source.trim());
-                        if !refused {
-                            content.math(&formula.source, false);
+                        let comma = has_decimal_comma(&self.language);
+                        let printed = super::math::printed(&formula.source, comma, &self.options.values);
+                        if self.options.refusal(&formula.source, &printed).is_none() {
+                            let mut content = Content::new();
+                            content.math(&printed, false);
                             found.push(Value::Content(content));
                         }
                     }

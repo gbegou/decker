@@ -150,8 +150,12 @@ struct Writer<'a> {
     listed: bool,
     /// The styles of the document's own, by name.
     own: styles::OwnStyles,
-    /// The notes written so far, as the content of their paragraph.
-    notes: Vec<String>,
+    /// The notes written so far: the mark of one that is not counted by Word, and the content of its paragraph.
+    notes: Vec<(Option<String>, String)>,
+    /// How many of them are in solutions, numbered S1, S2….
+    notes_apart: usize,
+    /// Whether the block being written is in a solution.
+    in_solution: bool,
     /// The section being ended prints the notes kept for the end; the others hold them back.
     notes_due: bool,
     /// The title over these notes is written.
@@ -221,7 +225,9 @@ fn write_part(
     notations: Option<&NotationSet>,
     folder: &Path,
 ) -> Result<Written, ConvertError> {
-    let mut cleaner = Cleaner::new(&document.meta);
+    let mut cleaner = Cleaner::of(document);
+    let in_paper = notations.map(|set| document.notations_as_printed(set));
+    let notations = in_paper.as_deref();
     let shown = crate::anonymous::document(document);
     let only = chapter.map(|file| crate::chapter_only::cut(shown.as_ref(), file)).transpose()?;
     let document = only.as_ref().map_or(shown.as_ref(), |only| &only.document);
@@ -291,8 +297,7 @@ impl<'a> Writer<'a> {
             crate::cited::Bibliography::read(&sources, &decker_doc::citations_of(document));
         // Bookmarks are named in the order of the labels, so that a document gives the
         // same file every time.
-        let mut labels: Vec<&String> = numbers.labels.keys().collect();
-        labels.sort();
+        let labels: std::collections::BTreeSet<&String> = numbers.labels.keys().collect();
         let bookmarks = labels
             .iter()
             .enumerate()
@@ -316,6 +321,8 @@ impl<'a> Writer<'a> {
             bibliography,
             listed: false,
             notes: Vec::new(),
+            notes_apart: 0,
+            in_solution: false,
             notes_due: false,
             notes_titled: false,
             media: Vec::new(),

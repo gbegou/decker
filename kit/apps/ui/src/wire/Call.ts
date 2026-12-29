@@ -37,6 +37,7 @@ import type { Solutions } from "./Solutions";
 import type { SourceForm } from "./SourceForm";
 import type { SpellPlace } from "./SpellPlace";
 import type { Spelled } from "./Spelled";
+import type { ValueChange } from "./ValueChange";
 import type { VersionId } from "./VersionId";
 import type { WindowRequest } from "./WindowRequest";
 
@@ -497,7 +498,12 @@ chapter_only?: boolean,
 /**
  * Whether a document is written with its solutions; as it says itself when it is left out.
  */
-solutions?: Solutions, } } | { "type": "SayFormula", "value": { 
+solutions?: Solutions, 
+/**
+ * The file of the folder whose named values are written, `values-B.toml`; `values.toml` when it is left
+ * out.
+ */
+values?: string, } } | { "type": "SayFormula", "value": { 
 /**
  * The session, whose notations and language it has.
  */
@@ -812,7 +818,19 @@ session: SessionId,
 /**
  * What to do.
  */
-change: LibraryChange, } } | { "type": "Notations", "value": { 
+change: LibraryChange, } } | { "type": "Values", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, } } | { "type": "ChangeValues", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The change.
+ */
+change: ValueChange, } } | { "type": "Notations", "value": { 
 /**
  * The session of the document.
  */

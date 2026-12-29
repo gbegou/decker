@@ -9,6 +9,7 @@
 
 mod solutions;
 mod unread;
+mod values;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -37,7 +38,7 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 11] = [
+const CHECKS: [Check; 14] = [
     differences,
     unknown_citations,
     unknown_references,
@@ -49,6 +50,9 @@ const CHECKS: [Check; 11] = [
     unread::fields,
     unread::attributes,
     rules_for_nothing,
+    values::missing,
+    values::typed_as_words,
+    values::unused,
 ];
 
 /// Runs every check. The findings are in the order of the document within each check.

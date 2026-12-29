@@ -56,6 +56,7 @@ use crate::operation::Operation;
 use align::align_by_worth;
 pub(crate) use align::{align, Step};
 pub use compare::{compare, Comparison, TitleChange, VersionState};
+pub(crate) use merge::each_formula;
 pub use merge::{merge, resaved, translated, Merged};
 pub use signed_words::{signed_words, SignedWords};
 pub(crate) use words::retyped;

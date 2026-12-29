@@ -278,6 +278,7 @@ my-paper/
   chapters/        the chapters kept in files of their own, if any (see chapters.md)
   references.bib   the bibliography
   notations.toml   the notations and acronyms
+  values.toml      the named values (`val.D1`)
   definitions.typ  Typst definitions: `#let`s for formulas, functions that style
                    paragraphs and characters (a function `note` is the style "note")
   fonts/           font files (.ttf, .otf) the layout and the definitions can name

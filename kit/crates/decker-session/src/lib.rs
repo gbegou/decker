@@ -115,9 +115,9 @@ pub use notations::{
     UsePlace, Words,
 };
 pub use open::{
-    with_both, BibChange, BibEntriesChanged, BibliographyError, CaptionPlace, Copied, Delta, Done, EchoDelta,
+    with_both, BibChange, BibEntriesChanged, BibliographyError, CaptionPlace, Copied, Delta, Done, EchoDelta, ForFile,
     FoundAgain, FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged, NotationsError,
-    OnClash, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart,
+    OnClash, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart, ValueChange, ValueRow,
 };
 pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};

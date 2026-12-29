@@ -321,16 +321,17 @@ impl Folder {
     }
 
     /// The version of each file a document or a presentation reads, for a look now and then: its own
-    /// file, the notations, the bibliography files named, the Typst definitions, the font files of
+    /// file, the notations, the named values, the bibliography files named, the Typst definitions, the font files of
     /// `fonts/` (`None` for a file that is not there). Two of these lists that differ tell that
     /// something changed outside decker.
     pub(crate) fn stamps(&self, bibliography: &[String]) -> Vec<Option<Written>> {
         let written = |name: &str| self.seen(name);
         let mut stamps = vec![Written::of(&self.file), written(decker_science::notations::NOTATIONS_FILE)];
         stamps.extend(bibliography.iter().map(|name| written(name)));
-        // The Typst definitions, and the font files: a change of either typesets the
+        // The Typst definitions, the values, and the font files: a change of either typesets the
         // document again.
         stamps.push(written(decker_typeset::DEFINITIONS_FILE));
+        stamps.push(written(decker_science::values::VALUES_FILE));
         let fonts = std::fs::read_dir(self.folder.join(decker_typeset::FONTS_FOLDER));
         let mut fonts: Vec<_> = fonts.into_iter().flatten().flatten().map(|entry| entry.path()).collect();
         fonts.sort();

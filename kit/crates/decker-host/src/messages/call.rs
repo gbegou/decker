@@ -15,7 +15,7 @@ use decker_doc::{Block, BlockId, Position, Solutions};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
     BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
-    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled,
+    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, ValueChange,
     WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
@@ -503,6 +503,11 @@ pub enum Call {
         #[serde(default)]
         #[ts(optional)]
         solutions: Option<Solutions>,
+        /// The file of the folder whose named values are written, `values-B.toml`; `values.toml` when it is left
+        /// out.
+        #[serde(default)]
+        #[ts(optional)]
+        values: Option<String>,
     },
     /// Ask for the words a PDF gives to a formula nobody described, for people who listen to it.
     /// Answered by [`Reply::FormulaSaid`].
@@ -837,6 +842,18 @@ pub enum Call {
         change: Box<LibraryChange>,
     },
     // The notation manager (see `notations.rs`).
+    /// The named values of the document (`values.toml`). Answered by [`Reply::Values`].
+    Values {
+        /// The session of the document.
+        session: SessionId,
+    },
+    /// Changes the named values: one step of undo. Answered by [`Reply::Done`]; the pages follow as pushes.
+    ChangeValues {
+        /// The session of the document.
+        session: SessionId,
+        /// The change.
+        change: Box<ValueChange>,
+    },
     /// The notations and acronyms of the document, with where each is used. Answered by
     /// [`Reply::Notations`].
     Notations {

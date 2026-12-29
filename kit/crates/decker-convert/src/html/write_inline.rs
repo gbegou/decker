@@ -1,8 +1,11 @@
 //! The text inside a block, as HTML: runs with their styles, formulas, notes.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use decker_science::notations::NotationSet;
+use decker_science::values::{For, Values};
+use decker_text::language::has_decimal_comma;
 use decker_text::{Acronym, AcronymForm, Change, CharStyle, Color, InlineKind, Script, Text};
 
 use crate::math::latex::{convert, of_language, to_latex};
@@ -15,6 +18,8 @@ pub(super) struct Fragment<'a> {
     /// The notations of the document, if it has some: formulas print their symbols and
     /// acronyms their forms, in the language of their place.
     pub(super) notations: Option<&'a NotationSet>,
+    /// Its named values: formulas print their numbers.
+    pub(super) values: Option<&'a Values>,
     /// The language of the document.
     pub(super) language: String,
     /// The language of the block being written, when it has one of its own.
@@ -85,7 +90,9 @@ impl Fragment<'_> {
     pub(super) fn math(&self, source: &str, displayed: bool, own: Option<&str>) -> String {
         // A formula LaTeX cannot say is written in Typst, which a reader can still follow.
         let here = own.or(self.block.as_deref()).unwrap_or(&self.language);
-        let asked = of_language(source, here);
+        let form = For::Files { comma: has_decimal_comma(here) };
+        let valued = self.values.map_or(Cow::Borrowed(source), |values| values.in_formula(source, form));
+        let asked = of_language(&valued, here);
         let written = match (self.notations, self.language_at(own)) {
             (Some(set), Some(here)) => {
                 let arguments = |name: &str| crate::notation_latex::arguments_in(Some(set), name);

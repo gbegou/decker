@@ -8,6 +8,7 @@
 
 use decker_doc::{Align, Block, BlockKind, Figure, Heading, ListItem, Table, Theorem};
 use decker_science::notations::NotationSet;
+use decker_science::Values;
 use decker_text::Text;
 
 use super::write_inline::{escape, text_html, Fragment};
@@ -18,6 +19,8 @@ use super::write_inline::{escape, text_html, Fragment};
 pub struct Context<'a> {
     /// The notations of the document, if it has some.
     pub notations: Option<&'a NotationSet>,
+    /// Its named values.
+    pub values: Option<&'a Values>,
     /// The language of the document (`Metadata::language`).
     pub language: &'a str,
 }
@@ -27,6 +30,7 @@ impl<'a> Context<'a> {
     fn fragment(&self, block: Option<&str>) -> Fragment<'a> {
         Fragment {
             notations: self.notations,
+            values: self.values,
             language: self.language.to_string(),
             block: block.map(String::from),
             ..Fragment::default()

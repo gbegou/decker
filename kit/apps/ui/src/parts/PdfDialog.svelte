@@ -57,6 +57,8 @@
   let hidden = $state(false);
   /** Whether this file has the solutions. The document does not keep it: the next copy may be for students. */
   let solved = $state(false);
+  /** The file of values it prints; not kept either: the next copy may be the other variant. */
+  let values = $state("");
   /** What the title block gives when no field has words of its own. */
   let followed = $state.raw<PdfChecked | null>(null);
   let checked = $state.raw<PdfChecked | null>(null);
@@ -91,6 +93,7 @@
     metadata: kept?.meta || file.anonymous ? $state.snapshot(file) : null,
     hide_authors: hidden,
     solutions: followed?.solutions ? (solved ? "show" : "hide") : null,
+    values: values || null,
   });
 
   // The answers can come out of order: only that to the last question counts.
@@ -194,6 +197,15 @@
               <span>{say("pdf.solutions")}</span>
             </label>
             {@render hint("pdf-solutions", say(solved ? "pdf.solutionsShown" : "pdf.solutionsHidden", { count: followed.solutions }))}
+          {/if}
+          {#if followed && followed.value_files.length > 1}
+            <label class="row">
+              <span>{say("pdf.values")}</span>
+              <select bind:value={values} data-field="values" aria-describedby="pdf-values">
+                {#each followed.value_files as name, rank}<option value={rank === 0 ? "" : name}>{name}</option>{/each}
+              </select>
+            </label>
+            {@render hint("pdf-values", say("pdf.valuesHint"))}
           {/if}
           {#if !alone}
             <label class="row">

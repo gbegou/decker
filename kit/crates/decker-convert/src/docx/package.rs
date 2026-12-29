@@ -242,10 +242,11 @@ impl Writer<'_> {
              <w:p>{plain}<w:r><w:continuationSeparator/></w:r></w:p></w:{kind}>"
         );
         if end == self.layout.notes.endnotes {
-            for (rank, note) in self.notes.iter().enumerate() {
+            for (rank, (mark, note)) in self.notes.iter().enumerate() {
+                let mark = mark.as_ref().map_or(format!("<w:{kind}Ref/>"), |mark| format!("<w:t>{mark}</w:t>"));
                 out.push_str(&format!(
                     "<w:{kind} w:id=\"{}\"><w:p><w:pPr><w:pStyle w:val=\"{style}Text\"/></w:pPr>\
-                     <w:r><w:rPr><w:rStyle w:val=\"{style}Reference\"/></w:rPr><w:{kind}Ref/></w:r>\
+                     <w:r><w:rPr><w:rStyle w:val=\"{style}Reference\"/></w:rPr>{mark}</w:r>\
                      <w:r><w:t xml:space=\"preserve\"> </w:t></w:r>{note}</w:p></w:{kind}>",
                     rank + 1
                 ));

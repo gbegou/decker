@@ -50,6 +50,12 @@ pub(crate) fn referable_labels(document: &Document, failed: &BTreeMap<BlockId, S
     labels
 }
 
+/// Whether a block cites an entry.
+pub(super) fn cites(block: &Block) -> bool {
+    let texts = block.kind.parts();
+    texts.iter().filter_map(|part| block.kind.text(part)).any(|text| !decker_doc::citations(text).is_empty())
+}
+
 /// Whether a block of this kind is numbered, so that it can be referred to.
 fn has_number(kind: &BlockKind) -> bool {
     match kind {
@@ -161,7 +167,7 @@ impl Writer<'_> {
             // The items of a list are written together (`lists.rs`); one alone is a list.
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
             BlockKind::Equation(equation) => {
-                let printed = math::printed(&equation.source, has_decimal_comma(&self.language));
+                let printed = math::printed(&equation.source, has_decimal_comma(&self.language), &self.options.values);
                 self.mark_first_uses(&equation.source, &mut out);
                 equation_content(equation, &printed, self.held_number(block), &mut out);
             }
@@ -283,13 +289,23 @@ impl Writer<'_> {
     }
 
     /// Writes a solution. What it numbers has its own numbers, S1, S2…: Typst is told to forget it.
+    /// Before the first solution that cites, the entries of the text are cited unseen, for the numbers they have.
     fn solution(&mut self, block: &Block, theorem: &Theorem, inside: &[Block], out: &mut Content) {
+        if self.alone.is_none() && (cites(block) || inside.iter().any(cites)) {
+            let first = std::mem::take(&mut self.cited_first);
+            self.cite_unseen(&first, out);
+        }
+        let was_in = std::mem::replace(&mut self.in_solution, true);
+        let notes = self.notes_apart;
         let number = self.text_number(block.id, Part::Body);
         let text = self.text_or_anchor(&theorem.text, number);
-        let was_in = std::mem::replace(&mut self.in_solution, true);
         let mut whole = self.with_inside(text, inside);
         self.in_solution = was_in;
-        whole.pieces.push(Piece::Markup(super::alone::Counted::taken_back(inside, &self.layout)));
+        whole.pieces.push(Piece::Markup(super::alone::Counted::taken_back(
+            inside,
+            self.notes_apart - notes,
+            &self.layout,
+        )));
         out.value(self.theorem_call(theorem).arg(whole));
     }
 

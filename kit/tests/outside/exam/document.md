@@ -2,6 +2,7 @@
 title = "Midterm & second session"
 language = "en"
 date = "2026-12-28"
+bibliography = ["references.bib"]
 
 [[authors]]
 name = "Ana Le Gall"
@@ -38,7 +39,7 @@ A gate of width $b = 2 thin "m"$ holds water.^[Fresh water.]
     $$ F = 1/2 rho g b h^2 $$ {#eq:force}
 
     ::: {.solution name="by hand"}
-    From the pressure at the foot, @eq:foot:
+    From the pressure at the foot [@ruiz], @eq:foot:^[In still water.]
 
     $$ p = rho g h $$ {#eq:foot}
 
@@ -61,7 +62,7 @@ See @sec:gate and @sec:twice.
 
 ## Twice {#sec:twice}
 
-Again.
+Again [@moreau].^[As before.]
 
 # Tables {#sec:tables .appendix}
 

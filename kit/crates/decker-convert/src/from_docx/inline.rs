@@ -194,6 +194,8 @@ impl Importer<'_> {
                 continue;
             }
             match element.tag_name().name() {
+                // The mark of a note that has one of its own is not of the text.
+                "t" if follows_note(element) => {}
                 "t" | "delText" => {
                     let text = element.text().unwrap_or_default();
                     match signs {
@@ -352,6 +354,25 @@ impl Importer<'_> {
         self.open_comments = comments;
         content
     }
+}
+
+/// Whether a text is the mark of a note that Word does not count: right after the reference to it, or at the start of
+/// the note itself, in the style of the marks.
+fn follows_note(text: Node<'_, '_>) -> bool {
+    let is_note = |name: &str| matches!(name, "footnote" | "endnote");
+    let mut before = text.prev_siblings().skip(1).filter(Node::is_element);
+    let is_reference = |node: Node<'_, '_>| {
+        node.tag_name().name().ends_with("noteReference")
+            && attr(node, "customMarkFollows").is_some_and(|value| !matches!(value, "0" | "false" | "off"))
+    };
+    if before.next().is_some_and(is_reference) {
+        return true;
+    }
+    let Some(run) = text.parent_element() else { return false };
+    let Some(paragraph) = run.parent_element() else { return false };
+    let is_first = paragraph.children().find(|node| is(*node, "r")) == Some(run)
+        && paragraph.parent_element().is_some_and(|note| is_note(note.tag_name().name()));
+    is_first && value(child(run, "rPr"), "rStyle").is_some_and(|style| style.ends_with("noteReference"))
 }
 
 /// The tracked change of a `w:ins` or `w:del` (or a paragraph mark's).

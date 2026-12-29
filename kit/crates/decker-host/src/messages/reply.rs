@@ -23,7 +23,7 @@ use decker_session::{
     BibEntries, BibEntriesChanged, Carried, Citable, EntrySummary, FoundAgain, FoundChange, FoundMisspelt, LabelHints,
     LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview, NotationLibraryView, Notations,
     NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage, SlideSquiggle, SlidesCompared,
-    SlidesOverview, SourceView, Squiggle, Suggestion,
+    SlidesOverview, SourceView, Squiggle, Suggestion, ValueRow,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::Presentation;
@@ -151,6 +151,8 @@ pub enum Reply {
         written: Box<WrittenMetadata>,
         /// How many solutions the document has, which the file leaves out or shows.
         solutions: usize,
+        /// The files of values in the folder of the document, its own first: one is chosen when there are several.
+        value_files: Vec<String>,
     },
     /// A file of another format was read as a new document: what was not understood,
     /// and what was done instead. Empty when all of it was.
@@ -205,6 +207,8 @@ pub enum Reply {
     Notations(Box<Notations>),
     /// What a change of the notations did.
     NotationsChanged(Box<NotationsChanged>),
+    /// The answer to [`Call::Values`].
+    Values(Vec<ValueRow>),
     /// Symbols drawn, each as an SVG picture; `None` for one that cannot be.
     Drawn(Vec<Option<String>>),
     /// The definitions of a preamble, each with what accepting it would do.

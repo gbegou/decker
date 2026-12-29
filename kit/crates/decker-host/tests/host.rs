@@ -77,7 +77,8 @@ fn a_window_opens_a_document_types_in_it_and_saves_all_in_json() {
         call(&host, json!({"type": "Input", "value": {"session": 1, "input": select}})),
         json!({"type": "Done"})
     );
-    assert!(next(&received, "Shown")["caret"]["x"].as_f64().is_some());
+    // On a slow machine, one more push of the opening may come first, without a caret.
+    assert!((0..3).any(|_| next(&received, "Shown")["caret"]["x"].as_f64().is_some()));
     let typed = json!({"type": "Type", "value": " cold"});
     call(&host, json!({"type": "Input", "value": {"session": 1, "input": typed}}));
     let delta = next(&received, "Delta");

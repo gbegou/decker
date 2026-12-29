@@ -110,6 +110,8 @@ struct Writer<'a> {
     theorems: BTreeSet<String>,
     /// Whether the blocks being written are in a solution.
     in_solution: bool,
+    /// The entries to cite unseen before the first solution that cites (`decker_doc::cited_before_solutions`).
+    cited_first: Vec<String>,
     /// Whether the blocks being written come before the first numbered section, on pages numbered i, ii, iii.
     front: bool,
     /// Whether an appendix was started: `\appendix` is written once.
@@ -160,6 +162,7 @@ impl<'a> Writer<'a> {
             listings: false,
             theorems: BTreeSet::new(),
             in_solution: false,
+            cited_first: decker_doc::cited_before_solutions(document),
             front,
             appendix: false,
             opener: String::new(),
@@ -189,7 +192,8 @@ impl<'a> Writer<'a> {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
-    write_with(&crate::anonymous::document(document), notations.map(spelled).as_ref(), &Beside::default())
+    let in_paper = notations.map(|set| spelled(&document.notations_as_printed(set)));
+    write_with(&crate::anonymous::document(document), in_paper.as_ref(), &Beside::default())
 }
 
 /// As [`write()`], with what the files beside the document say of its citations. The file is written for
@@ -302,14 +306,14 @@ pub fn export_for(
     to: &Path,
     asked: Asked<'_>,
 ) -> Result<(Written, Vec<String>), ConvertError> {
-    let mut cleaner = Cleaner::new(&document.meta);
+    let mut cleaner = Cleaner::of(document);
+    let notations = notations.map(|set| spelled(&document.notations_as_printed(set)));
     let shown = crate::anonymous::document(document);
     let shown = crate::drawings::by_postscript(shown.as_ref(), from);
     let document = shown.as_ref();
     // LaTeX knows no drawing of decker, nor an SVG: each is written as a PDF beside it.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Latex, "latex.drawing");
     let document = pictured.document.as_ref();
-    let notations = notations.map(spelled);
     let Prepared { mut written, beside, commands } = prepared(document, notations.as_ref(), from, &cleaner);
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
@@ -390,11 +394,12 @@ pub fn source_to_show(
     notations: Option<&NotationSet>,
     from: &Path,
 ) -> (String, Vec<(BlockId, Range<usize>)>) {
+    let cleaner = Cleaner::of(document);
+    let notations = notations.map(|set| spelled(&document.notations_as_printed(set)));
     let shown = crate::anonymous::document(document);
     let shown = crate::drawings::by_postscript(shown.as_ref(), from);
     let document = crate::drawings::named(shown.as_ref(), from, crate::drawings::Kind::Latex);
-    let notations = notations.map(spelled);
-    let done = prepared(&document, notations.as_ref(), from, &Cleaner::new(&document.meta));
+    let done = prepared(&document, notations.as_ref(), from, &cleaner);
     let mut writer = Writer::new(done.written.engine, &document, notations.as_ref(), &done.beside);
     writer.marked = Some(Vec::new());
     let marked = writer.body();

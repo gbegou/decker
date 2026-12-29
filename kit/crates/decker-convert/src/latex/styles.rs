@@ -357,7 +357,7 @@ fn printed(pattern: &Pattern, counter: &str) -> String {
 }
 
 /// The value of a counter in a numeral.
-fn count(numeral: Numeral, counter: &str) -> String {
+pub(super) fn count(numeral: Numeral, counter: &str) -> String {
     let command = match numeral {
         Numeral::Arabic => "arabic",
         Numeral::LowerLetter => "alph",

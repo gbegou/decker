@@ -30,6 +30,7 @@ mod tokens;
 mod translated;
 mod words;
 
+pub(crate) use resaved::each_formula;
 pub use resaved::resaved;
 pub use translated::translated;
 

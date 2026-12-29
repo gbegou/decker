@@ -143,6 +143,14 @@ impl Host {
                 }),
             ),
             Call::ChangeNotations { session, change } => self.change_notations(session, *change),
+            Call::Values { session } => self.question(session, Box::new(|open| Reply::Values(open.values()))),
+            Call::ChangeValues { session, change } => {
+                let answered = self.change_for(session, move |open| match open.change_values(*change) {
+                    Ok(done) => (Reply::Done, Some(done)),
+                    Err(why) => (Reply::Failed(why), None),
+                });
+                answered.unwrap_or_else(|| crate::host::unknown(session))
+            }
             Call::DrawSymbols { symbols } => Reply::Drawn(self.draw_symbols(&symbols)),
             Call::ReadPreamble { session, text } => self.read_preamble(session, text),
             other => return Err(other),

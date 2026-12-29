@@ -2,8 +2,8 @@
  * The export as PDF: what the box asks of an open document or presentation, and what its
  * choices become.
  *
- * What is chosen is kept in the document, all but the list of pages, the tags and the solutions, which are for
- * one file (docs/dev/architecture/pdf.md says why).
+ * What is chosen is kept in the document, all but the list of pages, the tags, the solutions and the values, which
+ * are for one file (docs/dev/architecture/pdf.md says why).
  */
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { FileMetadata } from "../wire/FileMetadata";
@@ -14,7 +14,7 @@ import type { WrittenMetadata } from "../wire/WrittenMetadata";
 import type { Name } from "../words/en";
 
 /** Everything as the document says, on all its pages. */
-export const AS_THE_DOCUMENT_SAYS: PdfChoices = { standard: null, tagged: true, pages: "", chapter: null, metadata: null, hide_authors: null, solutions: null };
+export const AS_THE_DOCUMENT_SAYS: PdfChoices = { standard: null, tagged: true, pages: "", chapter: null, metadata: null, hide_authors: null, solutions: null, values: null };
 
 /** Metadata that follows the title block in everything. */
 export const FOLLOWING: FileMetadata = { anonymous: false, title: null, authors: null, subject: "", keywords: null, date: "automatic" };
@@ -36,6 +36,8 @@ export interface PdfChecked {
   written: WrittenMetadata;
   /** How many solutions the document has, which the file leaves out or shows. */
   solutions: number;
+  /** The files of values it can print, the document's own first. */
+  value_files: string[];
 }
 
 /** What the box needs of what it exports. */

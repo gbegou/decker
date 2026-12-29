@@ -10,7 +10,7 @@ use decker_doc::{Diagnostic, Severity};
 use decker_session::{
     check_pdf, check_slides_pdf, is_presentation, pdf_notes, solutions_left_out, PdfChoices, Sheets, SlidesPdf,
 };
-use decker_typeset::{write, Engine};
+use decker_typeset::{write, Engine, Options};
 
 use crate::pdf_options::PdfOptions;
 use crate::place::Named;
@@ -104,9 +104,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (mut open, named_chapter) = named.open()?;
     if arguments.typst {
-        let options = open.companions().options_for(open.document());
-        let document = open.document().with_solutions(arguments.pdf.solutions());
-        println!("{}", write(&document.as_printed(), &options).source);
+        let file = open.for_file(arguments.pdf.solutions(), arguments.pdf.values.as_deref())?;
+        let options = Options { values: file.values.clone(), ..open.companions().options_for(open.document()) };
+        println!("{}", write(&file.document.as_printed(), &options).source);
         return Ok(());
     }
     let engine = Engine::new();

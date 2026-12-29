@@ -39,7 +39,7 @@ pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
-use decker_doc::{group_end, Block, BlockId, BlockKind, Document, Part, Target};
+use decker_doc::{cited_before_solutions, group_end, Block, BlockId, BlockKind, Document, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_text::{InlineKind, Text};
@@ -53,8 +53,8 @@ pub use chapter::{ChapterAlone, ChapterPlaces};
 pub(crate) use credits::{credit_line, listed};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
-pub(crate) use math::is_sound;
 pub use math::{decimal_commas, formula_as_typed, formula_problem};
+pub(crate) use math::{is_sound, printed};
 pub use options::{AcronymForms, ByParts, Changes, Earlier, Options, UserTemplate};
 pub use raw::{only_sets, raw_as_typed};
 pub(crate) use setup::{language, language_call, region};
@@ -177,6 +177,10 @@ struct Writer<'a> {
     uncounted: BTreeMap<String, Target>,
     /// The numbers of what is in the solutions, S1, S2….
     apart: BTreeMap<BlockId, String>,
+    /// How many notes of solutions are written, which are numbered S1, S2….
+    notes_apart: usize,
+    /// The entries to cite unseen before the first solution that cites (`decker_doc::cited_before_solutions`).
+    cited_first: Vec<String>,
     /// Whether what is written is in a solution.
     in_solution: bool,
     /// The comments that are dealt with.
@@ -387,6 +391,9 @@ impl<'a> Writer<'a> {
             labels,
             uncounted: held::uncounted_references(document, options.changes),
             apart: held::numbers_apart(document, options.alone.as_ref().map(|alone| &alone.numbers)),
+            notes_apart: 0,
+            // A chapter alone is told the order of the whole.
+            cited_first: if options.alone.is_some() { Vec::new() } else { cited_before_solutions(document) },
             resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
             labelled,
             texts,

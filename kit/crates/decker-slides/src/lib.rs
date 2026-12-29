@@ -85,6 +85,7 @@ mod style;
 mod text;
 mod theme;
 mod tone;
+mod values;
 mod visibility;
 
 pub use animation::{Appearance, Changes, Easing, Step, Trigger};

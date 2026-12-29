@@ -73,6 +73,7 @@ What has no words to mark a change in:
 | Captions and credits of pictures (`[[pictures]]`) | picture, then field |
 | Bibliography (`.bib`) | entry, found by its key, then field. A key renamed is followed in both texts |
 | Notations and acronyms (`notations.toml`) | name; the lists and the languages of the file by theirs |
+| Named values (`values.toml`) | name; when both changed the same one, the whole file |
 | Chapters in files of their own | with the text |
 | `definitions.typ` and `.typ`, macros (`.py`), `.csv`, `.tsv`, `.txt`, `.md`, `.tex`, `.yml`, `.yaml` | line, as git does |
 | `presentation.toml` in the folder of a document | line, if the result is still a presentation; otherwise the whole file |

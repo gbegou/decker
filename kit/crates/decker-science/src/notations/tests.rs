@@ -459,3 +459,10 @@ fn a_symbol_missing_in_the_default_language_is_a_problem_and_the_default_moves_t
     only.set_languages(vec!["fr".into()]).unwrap();
     assert_eq!(only.notations[0].symbol.0, [("fr".to_string(), Rendered::both("v"))], "English is dropped");
 }
+
+#[test]
+fn a_notation_named_like_a_number_without_dimension_is_upright() {
+    let set =
+        NotationSet::from_toml("[notations.Nu]\nsymbol = { typst = 'Nu', latex = '\\mathrm{Nu}_x' }\n").expect("read");
+    assert_eq!(set.notations[0].symbol.0[0].1, Rendered { typst: "\"Nu\"".into(), latex: "\\mathrm{Nu}_x".into() });
+}

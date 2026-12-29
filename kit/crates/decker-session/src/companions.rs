@@ -16,7 +16,8 @@ use decker_doc::{Diagnostic, Document, Place};
 use decker_layout::ListOrder;
 use decker_science::bib::{bib_keys, style_needs_words, BibSource};
 use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
-use decker_science::{BibFile, NotationSet};
+use decker_science::values::VALUES_FILE;
+use decker_science::{BibFile, NotationSet, Values};
 use decker_typeset::{readable_bib, Earlier, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
 
 use crate::folder::Folder;
@@ -62,6 +63,8 @@ pub struct Companions {
     /// The notations and acronyms; `None` when the folder has none, or none that can be
     /// read.
     pub notations: Option<NotationSet>,
+    /// The named values of the folder (`values.toml`); none when there is no such file, or it cannot be read.
+    pub values: Arc<Values>,
     /// The bibliography files the document names, in its order.
     pub bibliography: Vec<Bibliography>,
     /// The Typst definitions of the folder (`definitions.typ`); `None` when there is no
@@ -109,11 +112,12 @@ impl Companions {
         companions
     }
 
-    /// Reads the files of the folder written for Typst again: the notations, and the Typst
-    /// definitions (`definitions.typ`) beside them.
+    /// Reads the files of the folder that formulas use again: the notations, the named values
+    /// (`values.toml`), and the Typst definitions (`definitions.typ`).
     pub fn read_notations(&mut self, folder: &Folder) {
         self.reads += 1;
         self.notations_said.clear();
+        self.read_values(folder);
         self.definitions = None;
         match std::fs::read_to_string(folder.path().join(DEFINITIONS_FILE)) {
             Ok(text) => {
@@ -160,6 +164,40 @@ impl Companions {
             )
             .with_hint(UNREAD_HINT)
         }));
+    }
+
+    /// Reads the named values, and says what is wrong in their file.
+    fn read_values(&mut self, folder: &Folder) {
+        self.values = Arc::default();
+        let place = |line| Place::File { name: VALUES_FILE.to_string(), line };
+        let unreadable = |why: String| {
+            Diagnostic::error("values.unreadable", place(None), format!("Could not read {VALUES_FILE}: {why}."))
+                .with_hint("The formulas are shown without their values.")
+        };
+        let text = match folder.read_beside(VALUES_FILE) {
+            Ok(None) => return,
+            Ok(Some(text)) => text,
+            Err(error) => return self.notations_said.push(unreadable(error.to_string())),
+        };
+        self.notations_said.extend(two_versions(VALUES_FILE, &text));
+        let (values, wrong) = match Values::parse(&text) {
+            Ok(read) => read,
+            Err(why) => return self.notations_said.push(unreadable(why)),
+        };
+        self.values = Arc::new(values);
+        for one in wrong {
+            let whose = if one.name.is_empty() { String::new() } else { format!(" of {}", one.name) };
+            self.notations_said.push(if one.is_unknown_field {
+                let message = format!("{VALUES_FILE}: decker doesn't know the field `{}`{whose}.", one.message);
+                Diagnostic::warning("values.unknown_field", place(line_of(&text, &one.name)), message)
+                    .with_hint(UNREAD_HINT)
+            } else {
+                let value = if one.name.is_empty() { "the values".into() } else { format!("the value {:?}", one.name) };
+                let message = format!("Could not read {value}: {}.", one.message);
+                Diagnostic::error("values.entry", place(line_of(&text, &one.name)), message)
+                    .with_hint("The document is shown without it. The other values stay.")
+            });
+        }
     }
 
     /// Says which entries of the notations are left out, being `wrong` in the file, and which are shown as
@@ -284,6 +322,16 @@ impl Companions {
         self.kept((self.reads, document.meta.language.clone(), names))
     }
 
+    /// The same for a file made of a document, which has no notation that only solutions left out use.
+    pub fn options_in_file(&self, document: &Document) -> Options {
+        if !document.hides_solutions() {
+            return self.options_for(document);
+        }
+        let set = self.mended.as_ref().or(self.notations.as_ref());
+        let set = set.map(|set| document.as_printed().in_list_order(&document.notations_as_printed(set)).into_owned());
+        self.with(&document.meta.language, set.as_ref())
+    }
+
     /// The options kept, when they are for the same thing; else new ones.
     fn kept(&self, wanted: For) -> Options {
         let mut kept = self.options.lock().unwrap_or_else(PoisonError::into_inner);
@@ -303,10 +351,20 @@ impl Companions {
 
     /// See [`Companions::options`].
     fn worked_out(&self, language: &str, names: &[String]) -> Options {
-        let mut options =
-            Options { definitions: self.definitions.clone(), earlier: self.earlier.clone(), ..Options::default() };
-        if let Some(notations) = self.mended.as_ref().or(self.notations.as_ref()) {
-            options = options.with_notations(&notations.ordered_as(names), language);
+        let set = self.mended.as_ref().or(self.notations.as_ref()).map(|set| set.ordered_as(names));
+        self.with(language, set.as_ref())
+    }
+
+    /// The options with these notations.
+    fn with(&self, language: &str, notations: Option<&NotationSet>) -> Options {
+        let mut options = Options {
+            values: self.values.clone(),
+            definitions: self.definitions.clone(),
+            earlier: self.earlier.clone(),
+            ..Options::default()
+        };
+        if let Some(notations) = notations {
+            options = options.with_notations(notations, language);
         }
         for bibliography in &self.bibliography {
             options = options.with_bibliography(&bibliography.text);

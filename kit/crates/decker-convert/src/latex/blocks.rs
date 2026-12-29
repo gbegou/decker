@@ -214,7 +214,11 @@ impl Writer<'_> {
         self.in_solution |= block.kind.is_solution();
         let body = self.with_inside(text, inside);
         self.in_solution = was_in;
-        format!("\\begin{{{environment}}}{name}{}\n{body}\\end{{{environment}}}", label(&block.attrs))
+        // The entries of the text come first, for the numbers they have without the solutions.
+        let cites = block.kind.is_solution() && body.contains("\\cite");
+        let first = if cites { std::mem::take(&mut self.cited_first).join(",") } else { String::new() };
+        let first = if first.is_empty() { first } else { format!("\\nocite{{{first}}}\n") };
+        format!("{first}\\begin{{{environment}}}{name}{}\n{body}\\end{{{environment}}}", label(&block.attrs))
     }
 
     /// One of the lists a document prints.

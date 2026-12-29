@@ -6,6 +6,7 @@ mod review;
 mod shapes;
 mod solutions;
 mod style;
+mod values;
 
 use decker_doc::{BlockId, BlockKind, Part, Position};
 use decker_session::{Input, Key, OpenDocument, Selection, TitlePart, DOCUMENT_FILE};

@@ -36,6 +36,7 @@ mod figure;
 pub mod format;
 mod label;
 mod layout_proposal;
+mod left_out;
 mod list_order;
 mod meta;
 mod nesting;
@@ -52,6 +53,7 @@ mod solutions;
 mod spots;
 mod table;
 mod table_edit;
+mod values;
 mod walk;
 
 pub use block::{
@@ -74,7 +76,10 @@ pub use layout_proposal::{LayoutProposal, ProposedLayout};
 pub use meta::{Author, Metadata};
 pub use nesting::{depth_next_to, from_inside, group_end};
 pub use notation_uses::{short_formula, NotationUse, UseKind};
-pub use numbers::{citations, citations_of, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target};
+pub use numbers::{
+    citations, citations_of, cited_before_solutions, numbers, numbers_of, panel_letter, Counted, Number, Numbers,
+    Target,
+};
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};
 pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};

@@ -46,7 +46,8 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
 /// Writes the PowerPoint file.
 fn powerpoint(open: &OpenPresentation, to: &Path) -> Result<(), String> {
     let (presentation, folder) = (open.presentation(), open.folder().path());
-    let problems = decker_convert::pptx::export(presentation, open.companions().notations.as_ref(), folder, to)
+    let numbered = presentation.with_values(&open.companions().values);
+    let problems = decker_convert::pptx::export(&numbered, open.companions().notations.as_ref(), folder, to)
         .map_err(|error| error.to_string())?;
     report::print_presentation(presentation, &problems);
     println!("{}", to.display());

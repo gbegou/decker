@@ -107,6 +107,7 @@
 //! # Ok::<(), decker_science::NotationError>(())
 //! ```
 
+mod dimensionless;
 mod edit;
 mod latex;
 mod lists;

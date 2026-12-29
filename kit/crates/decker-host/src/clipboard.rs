@@ -53,8 +53,11 @@ fn copied(open: &decker_session::OpenDocument) -> Option<RichCopy> {
     let source = open.copied()?;
     // Formulas and acronyms are printed with the document's notations, in the language of
     // their place.
-    let context =
-        html::Context { notations: open.companions().notations.as_ref(), language: &open.document().meta.language };
+    let context = html::Context {
+        notations: open.companions().notations.as_ref(),
+        values: Some(&open.companions().values),
+        language: &open.document().meta.language,
+    };
     let html = match open.copied_parts()? {
         Copied::Words { text, language } => html::write_words(&text, language.as_deref(), &context),
         Copied::Blocks(blocks) => html::write_document_blocks(&blocks, &context),

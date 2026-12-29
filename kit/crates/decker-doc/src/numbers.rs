@@ -16,6 +16,7 @@
 //!   not at all;
 //! - what is in a solution apart from the rest, S1, S2…: the paper without its solutions and the key with them
 //!   number everything else alike;
+//!   Likewise the entries that the text cites are numbered before those that only solutions cite;
 //! - what a tracked change removes is not counted: the others have the numbers they will have once it is
 //!   accepted. It has the number it had before the changes, for the references to it, which are shown struck.
 //!
@@ -104,7 +105,7 @@ pub struct Numbers {
     /// What each label stands for.
     pub labels: HashMap<String, Target>,
     /// The keys of the entries cited, each once, in the order of their first citation
-    /// (notes included): what a numbered style numbers them by.
+    /// (notes included), those that only solutions cite last: what a numbered style numbers them by.
     pub cited: Vec<String>,
 }
 
@@ -180,6 +181,7 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
     let mut sections = SectionLanguages::default();
     let mut others: HashMap<String, ResolvedLayout> = HashMap::new();
     let whole = layout;
+    let mut cited_in_solutions = Vec::new();
     for block in blocks {
         let layout = match sections.next(block) {
             Some(language) if whole.has_other_words(language) => {
@@ -202,8 +204,13 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, layout: &Resolved
         }
         for part in block.kind.parts() {
             if let Some(text) = block.kind.text(&part) {
-                cite(text, &mut numbers.cited);
+                cite(text, if in_solution { &mut cited_in_solutions } else { &mut numbers.cited });
             }
+        }
+    }
+    for key in cited_in_solutions {
+        if !numbers.cited.contains(&key) {
+            numbers.cited.push(key);
         }
     }
     numbers
@@ -398,13 +405,39 @@ pub fn citations(text: &Text) -> Vec<&Citation> {
     found
 }
 
-/// The citations of a document, in the order they are numbered by.
+/// The citations of a document, in the order they are numbered by: those of the text, then those of the solutions.
 pub fn citations_of(document: &Document) -> Vec<&Citation> {
-    let texts = document
-        .blocks()
-        .iter()
-        .flat_map(|block| block.kind.parts().into_iter().filter_map(|part| block.kind.text(&part)).collect::<Vec<_>>());
-    texts.flat_map(citations).collect()
+    let mut reading = InSolution::default();
+    let (mut found, mut in_solutions) = (Vec::new(), Vec::new());
+    for block in document.blocks() {
+        let to = if reading.next(block) { &mut in_solutions } else { &mut found };
+        to.extend(block.kind.parts().iter().filter_map(|part| block.kind.text(part)).flat_map(citations));
+    }
+    found.append(&mut in_solutions);
+    found
+}
+
+/// The entries to cite unseen, in this order, before the first solution of a document that cites something: those of
+/// the text. Whoever counts them as they come then gives them the numbers they have without the solutions. Empty when
+/// no solution cites anything.
+///
+/// ```
+/// let text = "As [@a].\n\n::: {.solution}\nSee [@c].\n:::\n\nAnd [@b].\n";
+/// let document = decker_doc::format::read(text, &Default::default())?;
+/// assert_eq!(decker_doc::cited_before_solutions(&document), ["a", "b"]);
+/// # Ok::<(), decker_doc::format::FormatError>(())
+/// ```
+pub fn cited_before_solutions(document: &Document) -> Vec<String> {
+    let mut reading = InSolution::default();
+    let (mut cited, mut in_solutions) = (Vec::new(), Vec::new());
+    for block in document.blocks() {
+        let to = if reading.next(block) { &mut in_solutions } else { &mut cited };
+        block.kind.parts().iter().filter_map(|part| block.kind.text(part)).for_each(|text| cite(text, to));
+    }
+    if in_solutions.is_empty() {
+        cited.clear();
+    }
+    cited
 }
 
 /// Adds the keys a text cites, notes included, to `cited`, each once.

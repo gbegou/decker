@@ -18,10 +18,12 @@ mod pictures;
 mod svg;
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 use decker_doc::{
     BlockAttrs, BlockKind, Credit, Diagnostic, Document, FileMetadata, Message, Metadata, Operation, Place,
 };
+use decker_science::bib::BibSource;
 use decker_text::{Inline, Text};
 use decker_typeset::{typeset_picture, Engine, PdfRequest};
 
@@ -131,6 +133,8 @@ fn unsigned(text: &Text) -> Text {
 pub struct Cleaner {
     /// Whether the export is anonymous.
     anonymous: bool,
+    /// The entries of the bibliography that are not to be in it: only solutions left out cite them.
+    pub(crate) left_out: BTreeSet<String>,
     /// What writes the PDF drawings anew, made for the first of them.
     engine: Option<Engine>,
     /// The files that could not be cleaned.
@@ -144,8 +148,16 @@ impl Cleaner {
         Cleaner { anonymous: meta.file.anonymous, ..Cleaner::default() }
     }
 
+    /// A cleaner for a document, which also takes out of its bibliography what only solutions left out cite. The
+    /// document is the whole one, not what is left of it.
+    #[must_use]
+    pub fn of(document: &Document) -> Cleaner {
+        Cleaner { left_out: document.entries_left_out(), ..Cleaner::new(&document.meta) }
+    }
+
     /// A file as it is to be exported. `name` tells its kind by its ending.
     pub fn file(&mut self, name: &str, content: Vec<u8>) -> Vec<u8> {
+        let content = self.without_answers(name, content);
         if !self.anonymous {
             return content;
         }
@@ -174,10 +186,42 @@ impl Cleaner {
 
     /// The text of a bibliography as it is to be exported.
     pub(crate) fn bibliography(&self, name: &str, text: String) -> String {
+        let text = String::from_utf8_lossy(&self.without_answers(name, text.into_bytes())).into_owned();
         if self.anonymous && name.to_lowercase().ends_with(".bib") {
             return public_entries(&text);
         }
         text
+    }
+
+    /// A bibliography without the entries that only solutions left out cite; any other file as it is. An entry that
+    /// another one of the file takes fields from stays.
+    fn without_answers(&self, name: &str, content: Vec<u8>) -> Vec<u8> {
+        let name = name.to_lowercase();
+        if self.left_out.is_empty() {
+            return content;
+        }
+        if name.ends_with(".yml") || name.ends_with(".yaml") {
+            return without_keys(&String::from_utf8_lossy(&content), &self.left_out).into_bytes();
+        }
+        if !name.ends_with(".bib") {
+            return content;
+        }
+        let mut source = BibSource::parse(&String::from_utf8_lossy(&content));
+        let kept = source.entries().filter(|entry| !self.left_out.contains(&entry.key));
+        let named =
+            kept.flat_map(|entry| ["crossref", "xref", "xdata"].into_iter().filter_map(|field| entry.get(field)));
+        let needed: BTreeSet<String> = named.flat_map(|keys| keys.split(',')).map(|key| key.trim().into()).collect();
+        let mut has_changed = false;
+        for key in self.left_out.iter().filter(|key| !needed.contains(*key)) {
+            while source.remove(key) {
+                has_changed = true;
+            }
+        }
+        if has_changed {
+            source.text().into_bytes()
+        } else {
+            content
+        }
     }
 
     /// The drawing of a PDF in a new PDF, which says nothing of itself.
@@ -212,6 +256,19 @@ pub(crate) fn picture_as_pdf(page: &decker_typeset::Compiled, anonymous: bool) -
     };
     let request = PdfRequest { metadata: anonymous.then_some(&nothing), ..PdfRequest::default() };
     page.pdf_as(&request).map_err(|error| error.to_string())
+}
+
+/// A YAML bibliography without these entries, which start at the first column and go on to the next that does.
+fn without_keys(text: &str, keys: &BTreeSet<String>) -> String {
+    let mut is_left_out = false;
+    let kept = text.split_inclusive('\n').filter(|line| {
+        if line.starts_with(|first: char| !first.is_whitespace() && first != '#') {
+            let key = line.split_once(':').map_or("", |(key, _)| key.trim().trim_matches(['"', '\'']));
+            is_left_out = keys.contains(key);
+        }
+        !is_left_out
+    });
+    kept.collect()
 }
 
 /// A bibliography without what a person or a program keeps in it for themselves.

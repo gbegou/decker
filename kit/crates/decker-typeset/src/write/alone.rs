@@ -91,6 +91,8 @@ pub(crate) struct Counted {
     figures: BTreeMap<String, usize>,
     /// The notes, numbered through the whole document.
     pub(super) notes: usize,
+    /// Those of the solutions, numbered apart.
+    pub(super) notes_apart: usize,
     /// Whether the appendices have started.
     pub(super) appendices: bool,
 }
@@ -101,9 +103,9 @@ impl Counted {
     pub(crate) fn and(mut self, blocks: &[Block], layout: &ResolvedLayout) -> Counted {
         let mut solutions = InSolution::default();
         for block in blocks {
-            // What is in a solution is counted apart, but for its notes.
+            // What is in a solution is counted apart, and only its notes are counted by whoever writes.
             if solutions.next(block) {
-                self.notes += notes_of(block);
+                self.notes_apart += notes_of(block);
             } else {
                 self.count(block, layout);
             }
@@ -112,8 +114,8 @@ impl Counted {
     }
 
     /// The Typst that takes the numbered things among these blocks off the counters. Typst counts what is in a
-    /// solution though its numbers are written.
-    pub(super) fn taken_back(inside: &[Block], layout: &ResolvedLayout) -> String {
+    /// solution though its numbers are written. `notes` is how many notes were written there.
+    pub(super) fn taken_back(inside: &[Block], notes: usize, layout: &ResolvedLayout) -> String {
         let mut own = Counted::default();
         inside
             .iter()
@@ -121,6 +123,9 @@ impl Counted {
             .for_each(|one| own.count(one, layout));
         let back = |counter: &str, count: usize| format!("#counter({counter}).update(n => n - {count})");
         let mut out = String::new();
+        if notes > 0 && !layout.notes.endnotes {
+            out.push_str(&back("footnote", notes));
+        }
         if own.equations > 0 {
             out.push_str(&back("math.equation", own.equations));
         }
@@ -274,6 +279,7 @@ pub(crate) fn write_alone(
     writer.labels.clone_from(labels);
     writer.alone = Some(Alone { printed, notes: counted.notes, boxes: HashMap::new() });
     writer.appendices = counted.appendices;
+    writer.notes_apart = counted.notes_apart;
     let page = &mut writer.layout.page;
     page.height = TALL;
     page.width = page.left + page.column_width + page.right;

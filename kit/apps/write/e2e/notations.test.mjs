@@ -248,3 +248,43 @@ test("the notations a library lacks are sent at once, and a document is refused 
   await panel.getByRole("button", { name: /^Send/ }).first().waitFor({ state: "detached" });
   await page.close();
 });
+
+test("a value is added, used in a formula and changed, and the page and the file follow", async () => {
+  const { page, file, folder } = await rig.open(TEXT);
+  const before = await glyphs(page);
+  await menu(page, "View", "toggleNotations");
+  const values = page.getByRole("region", { name: "Values" });
+  await values.getByRole("button", { name: "New value" }).click();
+  const form = values.getByRole("form", { name: "New value" });
+  await form.getByLabel("Name", { exact: true }).fill("D 1");
+  assert.equal(await form.getByRole("button", { name: "Save" }).isDisabled(), true);
+  await form.getByLabel("Name", { exact: true }).fill("D1");
+  await form.getByLabel("Value", { exact: true }).fill("0,25");
+  await form.getByLabel("Unit").fill("m");
+  await form.getByLabel("Significant figures").fill("3");
+  await form.getByRole("button", { name: "Save" }).click();
+  const entry = values.getByRole("article", { name: "D1" });
+  await entry.locator("[data-symbol]").waitFor();
+  assert.match(await entry.innerText(), /Unused/);
+  assert.equal(await read(folder, "values.toml"), '[values.D1]\nvalue = 0.25\nunit = "m"\ndigits = 3\n');
+
+  await atEndOfSecondParagraph(page);
+  await entry.getByRole("button", { name: "Insert" }).click();
+  await until(async () => (await entry.innerText()).includes("1 use"), "the use to be counted");
+  await until(async () => (await glyphs(page)) > before, "the number on the page");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\$val\.D1\$/);
+
+  // Another name: the formula follows, and one undo takes both back.
+  await entry.getByRole("button", { name: "Edit" }).click();
+  await values.getByRole("form", { name: "Edit value" }).getByLabel("Name", { exact: true }).fill("Din");
+  await values.getByRole("form", { name: "Edit value" }).getByRole("button", { name: "Save" }).click();
+  await values.getByRole("article", { name: "Din" }).waitFor();
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\$val\.Din\$/);
+  await menu(page, "Edit", "undo");
+  await until(async () => (await read(folder, "values.toml")).includes("[values.D1]"), "the old name in the file");
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\$val\.D1\$/);
+  await page.close();
+});

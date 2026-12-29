@@ -21,6 +21,7 @@ use decker_doc::edit::Stamp;
 use decker_doc::{Difference, DifferenceOf, Document, SignedWords};
 use decker_science::bib::{BibSource, Followed, KeyRule};
 use decker_science::notations::{NotationSource, NOTATIONS_FILE};
+use decker_science::values::VALUES_FILE;
 use decker_science::NotationSet;
 
 use crate::folder::{Folder, FolderError, PRESENTATION_FILE};
@@ -178,6 +179,7 @@ impl Files {
         let is_merged = match ending.as_str() {
             "bib" => self.entries(file, own.as_deref(), rule),
             _ if file.name == NOTATIONS_FILE => self.notations(file, own.as_deref()),
+            _ if file.name == VALUES_FILE => self.values(file, own.as_deref()),
             _ => false,
         };
         if is_merged {
@@ -251,6 +253,19 @@ impl Files {
         for (name, theirs) in left {
             self.waits(DifferenceOf::Notation, "", name, theirs);
         }
+        true
+    }
+
+    /// Merges the named values name by name. Says whether it could: when both changed the same one, the two files are
+    /// for a person to look at.
+    fn values(&mut self, file: &TheirFile, own: Option<&[u8]>) -> bool {
+        let (Some(base), Some(ours), Some(theirs)) =
+            (text(file.base.as_deref()), text(own), text(file.theirs.as_deref()))
+        else {
+            return false;
+        };
+        let Some(merged) = decker_science::values::merge(&base, &ours, &theirs) else { return false };
+        self.write(&file.name, own.map(<[u8]>::to_vec), Some(merged.into_bytes()));
         true
     }
 
