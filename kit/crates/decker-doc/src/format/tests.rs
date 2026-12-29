@@ -3,11 +3,11 @@
 use std::collections::BTreeSet;
 
 use decker_text::markdown::{self, Names};
-use decker_text::{Change, Revision, Text};
+use decker_text::{Change, InlineKind, Revision, Text};
 
 use super::{read, write, write_block};
 use crate::block::{
-    BlockAttrs, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Quote, Raw, Styled, Theorem,
+    BlockAttrs, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw, Styled, Theorem,
 };
 use crate::comment::{Comment, CommentId, Message};
 use crate::document::Document;
@@ -62,6 +62,26 @@ fn check(document: &Document, expected: &str) {
     let back = read(&written, &BTreeSet::new()).expect("the file is read");
     assert_eq!(content(&back), content(document), "read back from:\n{written}");
     assert_eq!((&back.meta, &back.layout, &back.comments), (&document.meta, &document.layout, &document.comments));
+}
+
+/// A class decker does not know may hold a bracket: the picture whose caption has it is a picture still.
+#[test]
+fn a_bracket_in_the_attributes_of_a_caption_does_not_end_it() {
+    let source = "::: {.theorem}\n[]{}\n\n::: {.subfigures}\n![[a]{.[}](tank.png)\n:::\n:::\n\n\
+                  ![[By Ana]{.insertion author=\"Ana [Lab\"} at 5 [$]{style=\"Price ]\"}](a.png){#fig:a}\n\n\
+                  See [the list](http://a.org/$all) and $x$.\n";
+    let document = read(source, &BTreeSet::new()).expect("read");
+    let sources: Vec<&str> = document
+        .blocks()
+        .iter()
+        .filter_map(|block| if let BlockKind::Figure(figure) = &block.kind { figure.pictures.first() } else { None })
+        .map(|picture| picture.source.as_str())
+        .collect();
+    assert_eq!(sources, ["tank.png", "a.png"]);
+    let last = document.blocks().last().and_then(|block| block.kind.text(&Part::Body)).expect("a text");
+    assert!(last.inlines().iter().any(|inline| matches!(&inline.kind, InlineKind::Math(math) if math.source == "x")));
+    let written = write(&document).expect("written");
+    assert!(written.contains(source.replace("5 [$]", "5 [\\$]").trim_end()), "{written}");
 }
 
 #[test]

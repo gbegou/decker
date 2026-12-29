@@ -3,7 +3,7 @@
 //! A `[` says nothing until its `]` is found, and what comes after it decides: `(` a link, `{` a
 //! span, anything else a citation if the inside holds a cited name, or else a plain bracket.
 //! [`Reader::bracket`] makes this choice. Finding the `]` ([`Reader::matching`]) must step over what
-//! hides one: a backslash, code, a formula, a name in braces.
+//! hides one: a backslash, code, a formula, a name in braces, the attributes of a span and the address of a link.
 
 use crate::inline::{Acronym, AcronymForm, Change, Citation, CitationForm, CitationItem};
 use crate::inline::{IndexMark, InlineKind, Reference, ReferenceForm, Revision};
@@ -57,10 +57,10 @@ impl Reader<'_> {
         if scope.is_deepest() {
             return self.literal(scope, "[", at + 1);
         }
-        let Some(close) = self.matching(at, end, '[', ']') else { return self.literal(scope, "[", at + 1) };
+        let Some(close) = self.matching(at, end) else { return self.literal(scope, "[", at + 1) };
         match self.chars.get(close + 1).filter(|_| close + 1 < end) {
             Some('(') => {
-                if let Some(paren) = self.matching(close + 1, end, '(', ')') {
+                if let Some(paren) = self.closing_paren(close + 1, end) {
                     let target = self.unescaped(close + 2, paren);
                     scope.flush();
                     let style = CharStyle { link: Some(target), ..scope.style() };
@@ -145,16 +145,14 @@ impl Reader<'_> {
     /// `@eq:0` and `@eq:0 [p. 3]` in the sentence.
     fn said_to_cite(&self, start: usize, close: usize) -> Option<Citation> {
         if self.chars.get(start) == Some(&'[') {
-            return self
-                .entries(start + 1, close - 1)
-                .filter(|_| self.matching(start, close, '[', ']') == Some(close - 1));
+            return self.entries(start + 1, close - 1).filter(|_| self.matching(start, close) == Some(close - 1));
         }
         let (key, after) = keys::read_name(&self.chars, start + 1, close).filter(|_| self.cites_at(start, close))?;
         let locator = if after == close {
             String::new()
         } else {
             let opens = self.starts_with(after, close, " [");
-            let end = if opens { self.matching(after + 1, close, '[', ']') } else { None };
+            let end = if opens { self.matching(after + 1, close) } else { None };
             end.filter(|end| end + 1 == close)?;
             self.unescaped(after + 2, close - 1).trim().to_string()
         };
@@ -242,11 +240,12 @@ impl Reader<'_> {
 
     /// The bracket that closes the one opened at `open`, counting the brackets opened and
     /// closed in between and stepping over what may hold brackets that do not count: a
-    /// character after a backslash, code, a formula, a name in braces.
+    /// character after a backslash, code, a formula, a name in braces, and what follows the
+    /// closing bracket of a link or a span (`style="Key ["`).
     ///
     /// Going through the text once tells where every bracket met on the way closes: it is kept,
     /// or a text of nothing but opening brackets would be gone through once for each.
-    pub(super) fn matching(&self, open: usize, end: usize, opener: char, closer: char) -> Option<usize> {
+    pub(super) fn matching(&self, open: usize, end: usize) -> Option<usize> {
         if let Some(known) = self.closers.borrow().get(&(open, end)) {
             return *known;
         }
@@ -262,10 +261,45 @@ impl Reader<'_> {
                 '@' if self.starts_with(at, end, "@{") && !self.before(at).is_some_and(char::is_alphanumeric) => {
                     at = self.after_braced_name(at, end) - 1;
                 }
-                c if c == opener => opened.push(at),
-                c if c == closer => {
+                '[' => opened.push(at),
+                ']' => {
                     if let Some(start) = opened.pop() {
                         closers.insert((start, end), Some(at));
+                    }
+                    if opened.is_empty() {
+                        return Some(at);
+                    }
+                    let after = match self.chars.get(at + 1).filter(|_| at + 1 < end) {
+                        Some('(') => self.closing_paren(at + 1, end),
+                        Some('{') => self.closing_brace(at + 1, end),
+                        _ => None,
+                    };
+                    at = after.unwrap_or(at);
+                }
+                _ => {}
+            }
+            at += 1;
+        }
+        closers.extend(opened.into_iter().map(|start| ((start, end), None)));
+        None
+    }
+
+    /// The parenthesis that closes the address opened at `open`. An address is no text: only a backslash
+    /// and the parentheses mean something in it, and `$` or `[` are signs like any other.
+    fn closing_paren(&self, open: usize, end: usize) -> Option<usize> {
+        if let Some(known) = self.parens.borrow().get(&(open, end)) {
+            return *known;
+        }
+        let mut parens = self.parens.borrow_mut();
+        let mut opened = Vec::new();
+        let mut at = open;
+        while at < end {
+            match self.chars[at] {
+                '\\' => at += 1,
+                '(' => opened.push(at),
+                ')' => {
+                    if let Some(start) = opened.pop() {
+                        parens.insert((start, end), Some(at));
                     }
                     if opened.is_empty() {
                         return Some(at);
@@ -275,7 +309,7 @@ impl Reader<'_> {
             }
             at += 1;
         }
-        closers.extend(opened.into_iter().map(|start| ((start, end), None)));
+        parens.extend(opened.into_iter().map(|start| ((start, end), None)));
         None
     }
 

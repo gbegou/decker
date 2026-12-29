@@ -25,7 +25,7 @@ use proptest::prelude::*;
 /// of `decker-text`'s own tests).
 fn text() -> impl Strategy<Value = Text> {
     // `prop_map` turns what a strategy makes into something else.
-    "[ab .!?*_\\[\\](){}$|:>#@`~^\\\\0-9-]{0,24}".prop_map(|source| {
+    "[ab .!?*_\\[\\](){}$|:>#@`~^\\\\0-9=\"-]{0,24}".prop_map(|source| {
         let names = Names::default();
         let text = markdown::read(source.trim(), &names);
         let on_lines = markdown::read(markdown::write(&text).trim(), &names);
