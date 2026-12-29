@@ -151,7 +151,7 @@ export interface Backend {
   onCloseAsked?(ask: () => Promise<boolean>): () => void;
 
   /** Quits the app, after the windows that hold unsaved work have asked. A browser cannot. */
-  quit?(): void;
+  quit?(): Promise<boolean>;
 
   /**
    * The files the system hands over while the app runs (a double-click on a Mac): see

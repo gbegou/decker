@@ -43,8 +43,9 @@ export interface Command {
    * when it cannot open, those keys are dropped. Without it the keys go where the keyboard is when the command is
    * done, which may be before a box has shown. A command with a shortcut whose name ends with "…" has it, or a test fails
    * (`opens.test.ts`). `"perhaps"`: a key that takes the keyboard to a panel, or leaves it in the text (F4).
+   * A command that knows only later whether it opens something says so itself, with `InOrder.until` (F7, Ctrl+W).
    */
-  opens?: boolean | "perhaps";
+  opens?: How["opens"] | (() => How["opens"]);
   /** Whether it can be done now (default: yes). A button is grayed otherwise. */
   enabled?: () => boolean;
   /** Whether it is "on" now, for commands that switch something (bold). */
@@ -56,6 +57,9 @@ export interface Command {
    */
   everywhere?: boolean;
 }
+
+/** What a command opens, asked now. */
+export const opensOf = (command: Command | null): How["opens"] => (typeof command?.opens === "function" ? command.opens() : command?.opens);
 
 /** The ids commands can have: the names in the words table that have a `.help`. */
 export type CommandId = {
@@ -94,7 +98,7 @@ export class Registry {
     const command = this.get(id);
     command.before?.();
     command.run();
-    return command.opens === true;
+    return opensOf(command) === true;
   }
 
   /** Does something once what was typed before is known, and with it what can be done: now, without an order to keep. */
@@ -149,7 +153,7 @@ export class Registry {
         if (command.enabled?.() === false) return false;
         command.run();
       },
-      { atOnce: command.atOnce, opens: command.opens },
+      { atOnce: command.atOnce, opens: opensOf(command) },
     );
     return true;
   }

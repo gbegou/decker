@@ -316,3 +316,24 @@ it("what a field held back is sent before a command that waits, not after it", a
   await settled();
   expect(did).toEqual(["notes", "asked", "save"]);
 });
+
+it("what is typed while it is not known whether a question comes is for the question, or for nothing, or for the text", async () => {
+  for (const [opens, expected] of [[true, ["question: <Enter>"]], [false, []], ["perhaps", ["page: <Enter>"]]] as const) {
+    const did: string[] = [];
+    let at = "page";
+    const keys = keyboard(() => at, did);
+    const order = new InOrder(() => Promise.resolve(), keys);
+    let known = (_: unknown) => {};
+    order.run(() => order.until(new Promise((resolve) => (known = resolve))));
+    await settled();
+    keys.pressed("Enter");
+    expect(did).toEqual([]);
+    if (opens === true) at = "question";
+    known(opens);
+    await settled();
+    expect(did).toEqual(expected);
+    // The keyboard is free again.
+    keys.pressed("b");
+    expect(did.at(-1)).toBe(`${at}: <b>`);
+  }
+});

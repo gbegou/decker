@@ -66,3 +66,15 @@
     })}
   />
 {/if}
+
+<style>
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  label > span {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+</style>

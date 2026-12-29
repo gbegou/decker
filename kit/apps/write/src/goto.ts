@@ -32,25 +32,27 @@ export interface MisspeltWindow {
  * Selects the misspelled word after the selection (`forward`) or before it and opens its menu.
  * The caret is put at the start of the word (the selection runs backwards over it) so that
  * the menu opens under its first letter. Going round the end of the document, or finding
- * nothing, is said in the status bar.
+ * nothing, is said in the status bar. Gives whether the menu opens, for the keys pressed meanwhile
+ * (`InOrder.until`): Enter takes the first suggestion, and is not typed over the word.
  */
-export async function gotoMisspelt(document: OpenDocument, window: MisspeltWindow, forward: boolean): Promise<void> {
+export async function gotoMisspelt(document: OpenDocument, window: MisspeltWindow, forward: boolean): Promise<true | "perhaps"> {
   window.closeMenu();
   const found = await document.spell.next(forward);
   if (!found) {
     document.spell.say(say("spell.noMistakes"));
-    return;
+    return "perhaps";
   }
   document.spell.say(found.wrapped ? say(forward ? "spell.wrappedStart" : "spell.wrappedEnd") : null);
   const wanted = { anchor: found.end, focus: found.start };
-  document.input({ type: "Select", value: { type: "Text", value: wanted } });
+  document.order.part(() => document.input({ type: "Select", value: { type: "Text", value: wanted } }));
   // The next description of the selection may still be the one of an earlier move (a click
   // just before F7): wait for the one that has the word selected.
-  if (!(await selected(document, wanted))) return;
+  if (!(await selected(document, wanted))) return "perhaps";
   // The caret moved: let the pages draw it, then scroll it into view before measuring it.
   await tick();
   window.reveal();
   window.menuAtCaret();
+  return true;
 }
 
 /**

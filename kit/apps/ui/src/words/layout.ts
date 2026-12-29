@@ -1,7 +1,7 @@
 // The words of the panel Document and layout.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, example, heading, hint, label, option, status, type Table } from "./kinds";
+import { command, example, heading, hint, label, name, option, status, type Table } from "./kinds";
 
 export const layout = {
   "whole.title": heading("Document"),
@@ -43,7 +43,9 @@ export const layout = {
   "layout.text": heading("Text"),
   "layout.font": label("Font"),
   "layout.mathFont": label("Math font"),
-  "layout.mathFontHint": example("Fira Math"),
+  "layout.firaMath": name("Fira Math"),
+  "layout.computerModern": name("New Computer Modern Math"),
+  "layout.automatic": example("Automatic"),
   "layout.size": label("Text size"),
   "layout.sizeHint": example("11pt"),
   "layout.justify": label("Justify"),

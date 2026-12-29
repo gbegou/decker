@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { keptFields } from "../../document/kept.svelte";
-  import { ACRONYM_FORMS, CITATION_FORMS, REFERENCE_FORMS } from "../../document/atoms";
+  import { ACRONYM_FORMS, CITATION_FORMS, referenceForms } from "../../document/atoms";
   import type { AcronymForm } from "../../wire/AcronymForm";
   import type { CitationForm } from "../../wire/CitationForm";
   import type { InlineKind } from "../../wire/InlineKind";
@@ -132,7 +132,7 @@
   {@const reference = atom.value}
   <h2>{say("inspector.reference")}</h2>
   <p class="keys">{reference.label}</p>
-  {@render forms("reference.form", reference.form, REFERENCE_FORMS, (form) =>
+  {@render forms("reference.form", reference.form, referenceForms(reference.label, reference.form), (form) =>
     change({ type: "Reference", value: { ...reference, form: form as ReferenceForm } }),
   )}
 {:else if atom.type === "Acronym"}

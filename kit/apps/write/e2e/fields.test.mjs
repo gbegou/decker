@@ -242,3 +242,41 @@ test("the language of a section is that of its text, up to the next section", as
   await language("French");
   await page.close();
 });
+
+test("the headers of left-hand pages are asked for only when one prints on two sides, and stay when that is undone", async () => {
+  const { page, file } = await rig.open("# Method\n\nWords.\n");
+  await page.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.locator("[data-menu-command=toggleDocument]").click();
+  const panel = page.getByRole("region", { name: "Document" });
+  const left = panel.getByLabel("Left-page header left");
+  await panel.getByLabel("Header left", { exact: true }).waitFor();
+  assert.equal(await left.count(), 0);
+  await panel.getByLabel("Two-sided").check();
+  await left.fill("{chapter}");
+  await left.press("Tab");
+  await panel.getByLabel("Header center", { exact: true }).fill("Draft");
+  await panel.getByLabel("Two-sided").uncheck();
+  await until(async () => (await left.count()) === 0, "the fields to go");
+  // What was typed in the field beside those that went is its own.
+  assert.equal(await panel.getByLabel("Header center", { exact: true }).inputValue(), "Draft");
+  await page.keyboard.press("Control+s");
+  await until(async () => /Draft/.test(await readFile(file, "utf8")), "the header in the file");
+  assert.match(await readFile(file, "utf8"), /\{chapter\}/);
+  await page.close();
+});
+
+test("a cross-reference to an equation is shown as one in its panel, with its number in parentheses", async () => {
+  const { page, file } = await rig.open("# Method\n\n@eq:e holds.\n\n$$ a = b $$ {#eq:e}\n");
+  await page.getByRole("button", { name: "Method", exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("F4");
+  const form = page.getByRole("region", { name: "Properties" }).getByLabel("Format");
+  await form.waitFor();
+  assert.deepEqual(await form.locator("option").allInnerTexts(), ["Equation (3)", "3", "(3)", "Page number"]);
+  await form.selectOption("(3)");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await readFile(file, "utf8")).includes("[@eq:e]{.parens} holds."), "the form in the file");
+  await page.close();
+});

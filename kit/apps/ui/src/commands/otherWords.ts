@@ -11,8 +11,9 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   toggleDocument: [
     "title", "author", "affiliation", "abstract", "keywords", "date", "journal", "template", "font size", "text size", "margins",
     "paper size", "columns", "justify", "line spacing", "line numbers", "page numbers", "header", "footer", "watermark", "citation style", "language",
+    "math font", "first-line indent", "running head", "two-sided", "binding", "caption style", "nomenclature",
   ],
-  toggleInspector: ["align", "alignment", "width", "size", "crop", "caption", "label", "color", "position"],
+  toggleInspector: ["align", "alignment", "width", "size", "crop", "caption", "label", "color", "position", "section language"],
   showLabels: ["showkeys", "keys", "index entries"],
   toggleSource: ["markdown", "typst", "code"],
   toggleSlideSource: ["toml", "typst", "code"],

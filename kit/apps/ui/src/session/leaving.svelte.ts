@@ -47,16 +47,27 @@ export class Leaving {
    * the changes stay here: they save, or do without.
    */
   async saved(file: OpenFile): Promise<boolean> {
-    if (!(await file.isUnsaved())) return true;
+    if (!(await this.asks(file, "perhaps"))) return true;
     return !this.asked && (await this.ask(file, true)) === "save" && file.saveWhole();
   }
 
   /** Whether the file may be left: it holds nothing unsaved, or the person said what to do with it. */
   private async settled(file: OpenFile): Promise<boolean> {
-    if (!(await file.isUnsaved())) return true;
+    if (!(await this.asks(file, false))) return true;
     const answer = await this.ask(file, false);
     this.drops = answer === "drop";
     return answer === "save" ? file.saveWhole() : this.drops;
+  }
+
+  /**
+   * Whether the file holds unsaved work, to ask about. The keys pressed from now on are for the question, never for the
+   * text it is about: Enter right after Ctrl+W saves. `otherwise`: what becomes of them without a question
+   * (`InOrder.until`).
+   */
+  private asks(file: OpenFile, otherwise: false | "perhaps"): Promise<boolean> {
+    const unsaved = file.isUnsaved();
+    file.order.until(unsaved.then((asks) => asks || otherwise));
+    return unsaved;
   }
 
   /** Asks the person, and waits for the answer. */

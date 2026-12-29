@@ -110,7 +110,9 @@ export class InOrder {
   /**
    * Has what is typed from now on wait until a field has opened: that of an equation just put in,
    * which the window shows only when the session has said what the equation is. In the text, the
-   * letters meant for it would go under the equation.
+   * letters meant for it would go under the equation. Or until a question shows, when there may be one to
+   * ask: it gives `false` when nothing opens and what was typed goes nowhere (the file is closed), and
+   * `"perhaps"` when it goes where the keyboard is.
    */
   until(opened: Promise<unknown>): void {
     if (this.running) {
@@ -231,7 +233,9 @@ export class InOrder {
 
   /** Waits for what opens, then gives what waited. */
   private async finish(before: unknown, opened: Promise<unknown>, opens: boolean | "perhaps"): Promise<void> {
-    await opened.catch(() => {});
+    const said = await opened.catch(() => {});
+    if (said === false) this.drop();
+    if (said === false || said === "perhaps") opens = said;
     // What takes the keyboard as it shows may do so one drawing later.
     await tick();
     if (opens === true && !(await this.moved(before))) this.drop();

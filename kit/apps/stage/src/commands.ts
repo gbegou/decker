@@ -9,7 +9,7 @@ import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import type { Panels } from "$ui/panels/panels.svelte";
 import type { WayBack } from "$ui/commands/panes";
-import { Registry, type Command, type CommandId } from "$ui/commands/registry";
+import { opensOf, Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, isCaret, nothingIn } from "$ui/slides/selection";
@@ -201,7 +201,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "exportPng", run: window.exportPng },
     { id: "exportSvg", run: window.exportSvg },
     { id: "exportTypst", run: window.exportTypst },
-    { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true },
+    { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true, opens: true },
     { id: "presentTalk", shortcut: "F5", run: () => window.presentWithTalk(false), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "presentTalkHere", shortcut: "Shift+F5", run: () => window.presentWithTalk(true), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "undo", about: () => presentation.undoName, shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null || presentation.holding },
@@ -302,11 +302,11 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
  * then repeat, makes a row of copies.
  */
 function repeatable(registry: Registry): void {
-  let last: (() => void) | null = null;
+  let last: Command | null = null;
   const ids = registry.all().map((command) => command.id).filter((id) => REPEATABLE.includes(id) || (id.startsWith("insert") && !HELD.includes(id)));
   for (const id of ids) {
     const command = registry.get(id);
-    registry.add({ ...command, run: () => ((last = command.run), command.run()) });
+    registry.add({ ...command, run: () => ((last = command), command.run()) });
   }
-  registry.add({ id: "repeatLast", shortcut: "Mod+Y", enabled: () => last !== null, run: () => last?.() });
+  registry.add({ id: "repeatLast", shortcut: "Mod+Y", enabled: () => last !== null, opens: () => opensOf(last), run: () => last?.run() });
 }

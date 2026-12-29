@@ -75,13 +75,16 @@ then: the box or the field that opened, or the text after a command such as Bold
 nothing selected), its keys are dropped; none goes in the text behind. One place does this for both apps, `InOrder`
 in `document/order.ts`, with the browser's part in `commands/keyboard.ts`. A command has nothing to do for it, except
 one that opens a box or a field, which says `opens: true` so that the keys wait until it shows. A test fails when a
-command with a shortcut and a name that ends with "…" does not say it (`commands/opens.test.ts`), and
-`e2e/late_boxes.test.mjs` of both apps presses the keys at once on a slow machine.
+command with a shortcut acts on its window and neither says it nor is in the list of those looked at (`commands/opens.test.ts`), and
+`e2e/late_boxes.test.mjs` of both apps presses the keys at once on a slow machine, after every shortcut there is.
 
 - A key that goes to a panel, or stays in the text (F4, F6), says `opens: "perhaps"`: its keys are never dropped.
+- A command that knows only later whether it opens something gives a promise of it to `order.until`: whether Ctrl+W asks about
+  unsaved changes (`Leaving`, for every way of leaving a file), whether F7 finds a word. When it gives `false`, the file closes and
+  the keys are dropped; with `"perhaps"` they go where the keyboard is.
 - A command that asks the session something before it puts anything in gives its promise to `order.until`, and sends the rest through
   `order.part` (`insertIndexEntry` in Write), or what it sends would wait for itself.
-- Letters made by an input method or a dead key are not held; they wait their turn like the rest.
+- Letters made by an input method or a dead key are not held; they wait their turn like the rest, in the text or in the field that opened.
 - When the person clicks in a field meanwhile, the keys pressed before the click go where they were pressed.
 
 **The fields of the panels lose nothing typed in them.** What is typed is sent when the person leaves the

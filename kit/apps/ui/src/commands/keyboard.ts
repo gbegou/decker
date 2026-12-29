@@ -46,12 +46,15 @@ export function typesLetter(press: KeyPress, mac: boolean): boolean {
   return !press.ctrlKey && !press.metaKey && (mac || !press.altKey);
 }
 
+/** What can have the keyboard: a drawing too, such as the tool that edits the points of a curve. */
+type Focused = HTMLElement | SVGElement;
+const isFocused = (at: unknown): at is Focused => at instanceof HTMLElement || at instanceof SVGElement;
+
 /** What has the keyboard; the page itself has it when nothing does. */
-const active = (): HTMLElement | null =>
-  document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+const active = (): Focused | null => (isFocused(document.activeElement) && document.activeElement !== document.body ? document.activeElement : null);
 
 /** Whether something is written in. */
-const written = (at: HTMLElement | null): boolean => at?.isContentEditable || at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement;
+const written = (at: Focused | null): boolean => (at instanceof HTMLElement && at.isContentEditable) || at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement;
 
 /**
  * Has the browser do something to the field that has the keyboard. In a box without a field, the browser would do it in the
@@ -70,7 +73,7 @@ export function browserKeyboard(pasted: () => Promise<string>): Keyboard {
     inText: () => inTextPane(document.activeElement),
     awaitsField: waitsForField,
     type,
-    press: (press, to) => (to instanceof HTMLElement && to !== active() ? pressIn(to, press) : pressAgain(press, pasted)),
+    press: (press, to) => (isFocused(to) && to !== active() ? pressIn(to, press) : pressAgain(press, pasted)),
     hold(takes, held, clicked) {
       const hear = (event: KeyboardEvent): void => {
         // Those made here are for what has the keyboard.
@@ -91,7 +94,7 @@ export function browserKeyboard(pasted: () => Promise<string>): Keyboard {
 }
 
 /** Presses a key in a field the keyboard has left since, and leaves it where it is: what is written there now goes on. */
-function pressIn(field: HTMLElement, press: KeyPress): void {
+function pressIn(field: Focused, press: KeyPress): void {
   const event = new KeyboardEvent("keydown", { ...press, bubbles: true, cancelable: true });
   if (!field.dispatchEvent(event) || !typesLetter(press, onMac())) return;
   if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
@@ -107,7 +110,7 @@ function pressAgain(press: KeyPress, pasted: () => Promise<string>): void | Prom
   const at = active();
   if (!at) return;
   if (press.key === "Tab") return tab(at, press.shiftKey === true);
-  if (typesLetter(press, onMac())) return press.key === " " && clicks(at) ? at.click() : type(press.key);
+  if (typesLetter(press, onMac())) return press.key === " " && clicks(at) ? (at as HTMLElement).click() : type(press.key);
   if (press.ctrlKey || press.metaKey) return shortcut(at, press.key.toLowerCase(), pasted);
   if (press.key === "Enter") return enter(at);
   if (press.key === "Backspace") return edit("delete");
@@ -116,10 +119,11 @@ function pressAgain(press: KeyPress, pasted: () => Promise<string>): void | Prom
 }
 
 /** Whether the space bar clicks something. */
-const clicks = (at: HTMLElement): boolean => at.matches("button, summary, input[type=checkbox], input[type=radio]");
+const clicks = (at: Focused): boolean => at.matches("button, summary, input[type=checkbox], input[type=radio]");
 
 /** What Enter does: a new line, a click, or the form of a field sent as with its button. */
-function enter(at: HTMLElement): void {
+function enter(at: Focused): void {
+  if (!(at instanceof HTMLElement)) return;
   if (at instanceof HTMLTextAreaElement) return type("\n");
   if (at.isContentEditable) return edit("insertParagraph");
   if (at.matches("button, a[href], summary")) return at.click();
@@ -127,7 +131,7 @@ function enter(at: HTMLElement): void {
 }
 
 /** The shortcuts a field has of its own. */
-function shortcut(at: HTMLElement, key: string, pasted: () => Promise<string>): void | Promise<void> {
+function shortcut(at: Focused, key: string, pasted: () => Promise<string>): void | Promise<void> {
   if (key === "v") return pasted().then((text) => text && type(text)).then(() => {}, () => {});
   if (key === "a" && (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement)) return at.select();
   const own = { a: "selectAll", c: "copy", x: "cut", z: "undo", y: "redo" }[key];
@@ -135,8 +139,8 @@ function shortcut(at: HTMLElement, key: string, pasted: () => Promise<string>): 
 }
 
 /** Takes the keyboard to what comes after, or before, in the window. */
-function tab(at: HTMLElement, back: boolean): void {
-  const all = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary, [tabindex], [contenteditable=true]")].filter(
+function tab(at: Focused, back: boolean): void {
+  const all = [...document.querySelectorAll<Focused>("a[href], button, input, select, textarea, summary, [tabindex], [contenteditable=true]")].filter(
     (one) => one === at || (one.tabIndex >= 0 && !one.matches(":disabled") && !one.closest("[inert]") && one.getClientRects().length > 0),
   );
   const next = all[all.indexOf(at) + (back ? -1 : 1)];
@@ -155,7 +159,7 @@ const MOVES: Record<string, [direction: string, by: string]> = {
 };
 
 /** Moves the caret of a field, or what is chosen in a list. */
-function move(at: HTMLElement, press: KeyPress): void {
+function move(at: Focused, press: KeyPress): void {
   const [direction, by] = MOVES[press.key] ?? [];
   if (!direction) return;
   if (at instanceof HTMLSelectElement) {

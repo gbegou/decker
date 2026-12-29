@@ -181,7 +181,7 @@
     openFolder: () => void work.openFolder(),
     close: () => onclose(),
     // svelte-ignore state_referenced_locally
-    quit: backend.quit ? () => backend.quit?.() : null,
+    quit: backend.quit ? () => backend.quit && document.order.until(backend.quit()) : null,
     find: false,
     inspector: false,
     insertFormula: () => insert({ type: "Put", value: textWith(NEW_FORMULA) }, true),
@@ -238,7 +238,7 @@
     },
     gotoMisspelt: (forward) => {
       const menu = { closeMenu: () => (pageMenu = null), reveal: () => pages?.reveal(), menuAtCaret: () => pages?.menuAtCaret() };
-      void gotoMisspelt(document, menu, forward);
+      document.order.until(gotoMisspelt(document, menu, forward));
     },
   });
   // The editor is made anew for another document (see App.svelte), so the document

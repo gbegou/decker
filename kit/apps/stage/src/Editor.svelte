@@ -164,7 +164,7 @@
     openFolder: () => void work.openFolder(),
     close: () => onclose(),
     // svelte-ignore state_referenced_locally
-    quit: backend.quit ? () => backend.quit?.() : null,
+    quit: backend.quit ? () => backend.quit && presentation.order.until(backend.quit()) : null,
     saveAs: () => void work.saveAs(),
     saveAsFolder: () => void work.saveAs(true),
     create: () => oncreate(),
@@ -191,7 +191,7 @@
     addBibEntries: () => bibFileField?.click(),
     createWithLayouts: () => onlayouts(),
     saveLayouts: () => void saveLayouts(),
-    presentWithTalk: (fromHere) => void present(fromHere),
+    presentWithTalk: (fromHere) => presentation.order.until(present(fromHere)),
   });
   // The editor is made anew for another presentation (see App.svelte), so the
   // presentation of the first drawing is the presentation for good.
@@ -285,11 +285,12 @@
    * Presents with decker Talk (talk.ts), from the first slide or the one shown. When Talk
    * cannot be started, says why and presents in this window's simple present mode instead.
    */
-  async function present(fromHere: boolean): Promise<void> {
+  async function present(fromHere: boolean): Promise<boolean> {
     const why = await presentWithTalk(presentation, fromHere ? presentation.slide : null);
-    if (why === null) return;
+    // The keys pressed next are for Talk, which hears them once it shows: none goes in the slide.
+    if (why === null) return false;
     work.refuse(why);
-    view.presenting = true;
+    return (view.presenting = true);
   }
   // When a talk given by Talk ends, the slide it stopped at is shown here.
   // svelte-ignore state_referenced_locally

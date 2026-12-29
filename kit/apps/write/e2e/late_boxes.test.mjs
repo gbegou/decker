@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { slowly } from "../../ui/e2e/fields.mjs";
+import { lettersLost, noting } from "../../ui/e2e/shortcuts.mjs";
 import { start, until } from "./harness.mjs";
 import { TEXT, atEndOfSecondParagraph, caretAtRest } from "./steps.mjs";
 
@@ -18,12 +19,13 @@ const BIB = {
 /** Selects the last word, "paragraph", from the end of the text: the window has not heard of it when the shortcut comes. */
 const WORD = ["ArrowLeft", "Control+Shift+ArrowLeft"];
 
-/** Opens the document on a slow machine and presses keys one right after the other, the caret at the end; `=` starts letters to type. */
+/** Opens the document on a slow machine and presses keys one right after the other, the caret at the end; `=` starts letters to type, and `copied:` what is in the clipboard. */
 async function pressed(...keys) {
   const opened = await rig.open(`+++\nbibliography = ["references.bib"]\n+++\n\n${TEXT}`, BIB, { prepare: slowly });
   const { page } = opened;
   await atEndOfSecondParagraph(page);
   await caretAtRest(page);
+  if (keys[0].startsWith("copied:")) await page.evaluate((text) => navigator.clipboard.writeText(text), keys.shift().slice(7));
   for (const key of keys) await (key.startsWith("=") ? page.keyboard.type(key.slice(1)) : page.keyboard.press(key));
   return opened;
 }
@@ -66,6 +68,10 @@ test("Link: the address, then Enter, or Tab to the button and Enter", async () =
   for (const last of [["Enter"], ["Tab", "Enter"]]) {
     await reads(await pressed(...WORD, "Control+k", "=a.org", ...last), "The second [paragraph](https://a.org).");
   }
+});
+
+test("Link: an address pasted at once, then Enter", async () => {
+  await reads(await pressed("copied:https://b.org", ...WORD, "Control+k", "Control+v", "Enter"), "The second [paragraph](https://b.org).");
 });
 
 test("a link that cannot be made drops what was typed for it", async () => {
@@ -113,4 +119,66 @@ test("Citation: Enter takes the work of the list, which comes later, and one goe
 
 test("the palette asked for right after another shortcut has the keys pressed next", async () => {
   await reads(await pressed(...WORD, "Control+b", "Control+Shift+P", "=italic", "Enter"), "The second ***paragraph***.");
+});
+
+test("Close: Enter saves, Escape stays, and nothing is typed in the text the question is about", async () => {
+  const saved = await pressed("=q", "Control+w", "Enter");
+  await saved.page.getByRole("button", { name: "New document…" }).waitFor();
+  assert.match(await readFile(saved.file, "utf8"), /The second paragraph\.q\n$/);
+  await saved.page.close();
+  await reads(await pressed("=q", "Control+w", "=lost", "Escape", "=r"), "The second paragraph.qr");
+});
+
+test("Close: what is typed after it goes nowhere when there is nothing to ask", async () => {
+  const { page, file } = await pressed("Control+w", "=lost", "Enter");
+  await page.getByRole("button", { name: "New document…" }).waitFor();
+  assert.doesNotMatch(await readFile(file, "utf8"), /lost/);
+  await page.close();
+});
+
+test("F7: Enter takes the first suggestion, and is not typed over the word", async () => {
+  await reads(await pressed("= teh end", "F7", "Enter"), "The second paragraph. the end");
+  // With nothing to correct one goes on in the text.
+  await reads(await pressed("=q", "F7", "=r"), "The second paragraph.qr");
+});
+
+test("Suggesting changes without a name: the settings ask for it, and have what is typed next", async () => {
+  const { page } = await pressed("Control+Shift+t", "=Ann");
+  const box = page.getByRole("dialog");
+  await box.waitFor();
+  await until(async () => (await at(page)).value === "Ann", "the name in its field");
+  await page.close();
+});
+
+test("letters composed with an input method or a dead key are typed once, in the text and in a box asked for just before", async () => {
+  const opened = await pressed("=q");
+  const { page } = opened;
+  // What Chromium does when the system composes: the letter changes in the field, then it is taken.
+  const composer = await page.context().newCDPSession(page);
+  const compose = async (...steps) => {
+    for (const text of steps) await composer.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+    await composer.send("Input.insertText", { text: steps.at(-1) });
+  };
+  await compose("´", "é");
+  await page.keyboard.type("t");
+  await compose("n", "ni", "你");
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  await page.keyboard.press("Control+Alt+m");
+  await compose("^", "ô");
+  await page.keyboard.type("k");
+  await page.keyboard.press("Enter");
+  await page.getByRole("article").filter({ hasText: /ôk/ }).waitFor();
+  await reads(opened, /^The second paragraph\.\[?qét\[?你\]\{\.comment id="\d+"\}$/);
+});
+
+test("no shortcut that opens something leaves the letters pressed next in the text", async () => {
+  const lost = await lettersLost("write", async () => {
+    const { page } = await rig.open(`+++\nbibliography = ["references.bib"]\n+++\n\n${TEXT}`, BIB, { prepare: noting });
+    await atEndOfSecondParagraph(page);
+    await page.keyboard.type(" teh end");
+    await page.keyboard.press("Control+Shift+ArrowLeft");
+    await page.waitForTimeout(1500);
+    return page;
+  });
+  assert.deepEqual(lost, []);
 });

@@ -291,6 +291,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       },
       active: () => window.tracking,
       enabled: whole,
+      // It asks for the name first.
+      opens: () => !window.tracking && document.author === "",
     },
     { id: "nextChange", run: () => window.gotoChange(true), enabled: () => window.changes > 0 },
     { id: "previousChange", run: () => window.gotoChange(false), enabled: () => window.changes > 0 },

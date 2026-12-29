@@ -57,8 +57,8 @@ export class TauriBackend implements Backend {
     return this.closing.listen(ask);
   }
 
-  quit(): void {
-    this.closing.quit();
+  quit(): Promise<boolean> {
+    return this.closing.quit();
   }
 
   /** What a Mac hands over while the app runs (kit/crates/decker/src/handed.rs). */

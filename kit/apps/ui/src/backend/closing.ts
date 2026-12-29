@@ -12,7 +12,12 @@ export interface ClosingWindow {
   invoke(command: "holds_unsaved" | "stay" | "quit", values?: Record<string, unknown>): Promise<unknown>;
 }
 
+/** How long a window waits to be asked when the app quits, in milliseconds. */
+const PATIENCE = 2000;
+
 export class Closing {
+  /** Tells who quits that this window is asked. */
+  private asked: ((asked: boolean) => void) | null = null;
   /** What was started last: listening and stopping reach the app in the order they were asked for. */
   private last: Promise<unknown> = Promise.resolve();
 
@@ -21,6 +26,7 @@ export class Closing {
   /** Has the window ask before it closes; `ask` says whether it may. Gives what stops it. */
   listen(ask: () => Promise<boolean>): () => void {
     const heard = async (event: { preventDefault(): void }) => {
+      this.asked?.(true);
       if (await ask()) return;
       event.preventDefault();
       await this.window.invoke("stay");
@@ -38,9 +44,18 @@ export class Closing {
       });
   }
 
-  /** Quits the app: every window that holds unsaved work asks first. */
-  quit(): void {
-    void this.window.invoke("quit");
+  /**
+   * Quits the app: every window that holds unsaved work asks first. Gives whether this one is asked, so that the keys
+   * pressed next wait for its question; `false` when the app ends, or asks another window.
+   */
+  quit(): Promise<boolean> {
+    const asked = new Promise<boolean>((resolve) => {
+      this.asked = resolve;
+      setTimeout(() => resolve(false), PATIENCE);
+    });
+    // The app knows by then whether this window holds unsaved work.
+    this.then(async () => void (await this.window.invoke("quit")));
+    return asked;
   }
 
   /** Does this after what was started before it. */

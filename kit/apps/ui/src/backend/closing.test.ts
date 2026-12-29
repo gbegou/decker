@@ -48,3 +48,13 @@ test("a person who stays stops the quitting", async () => {
   expect(await ask()).toBe(true);
   expect(told.filter((one) => one === "stay")).toHaveLength(1);
 });
+
+test("who quits knows that this window is asked, once the app knows of its unsaved work", async () => {
+  const { closing, told, ask } = fake();
+  closing.listen(async () => false);
+  const asked = closing.quit();
+  await later();
+  expect(told).toEqual(["listens", "holds_unsaved true", "quit"]);
+  void ask();
+  expect(await asked).toBe(true);
+});

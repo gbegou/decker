@@ -5,16 +5,19 @@ import type { OpenFile } from "./openFile.svelte";
 /** A file that notes what is done to it. */
 function fake({ unsaved = true, saves = true } = {}) {
   const done: string[] = [];
+  /** What the keys pressed meanwhile were told: whether a question shows. */
+  const told: unknown[] = [];
   const note = (what: string) => async () => void done.push(what);
   const file = {
     name: "tides",
     inside: () => null,
+    order: { until: (asked: Promise<unknown>) => void asked.then((answer) => told.push(answer)) },
     isUnsaved: async () => unsaved,
     saveWhole: async () => (done.push("save"), saves),
     dropChanges: note("drop"),
     close: note("close"),
   } as unknown as OpenFile;
-  return { file, done };
+  return { file, done, told };
 }
 
 /** Leaves the file, closing it on the way, and answers the question once it is asked. */
@@ -28,10 +31,11 @@ async function left(leaving: Leaving, file: OpenFile, answer: "save" | "drop" | 
 }
 
 test("a file that holds nothing unsaved is left without a question", async () => {
-  const { file, done } = fake({ unsaved: false });
+  const { file, done, told } = fake({ unsaved: false });
   const leaving = new Leaving();
   await leaving.leave(file, () => leaving.close(file));
   expect(done).toEqual(["close"]);
+  expect(told, "what was typed for a question that is not asked goes nowhere").toEqual([false]);
   let went = false;
   await leaving.leave(null, async () => void (went = true));
   expect(went).toBe(true);
@@ -39,9 +43,11 @@ test("a file that holds nothing unsaved is left without a question", async () =>
 
 test("the answer decides what becomes of the changes", async () => {
   for (const [answer, expected] of [["save", ["save", "close"]], ["drop", ["drop", "close"]], ["stay", []]] as const) {
-    const { file, done } = fake();
+    const { file, done, told } = fake();
     await left(new Leaving(), file, answer);
     expect(done).toEqual(expected);
+    // The keys pressed right after Ctrl+W waited for the question.
+    expect(told).toEqual([true]);
   }
 });
 

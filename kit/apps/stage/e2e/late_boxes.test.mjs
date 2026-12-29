@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { slowly } from "../../ui/e2e/fields.mjs";
+import { lettersLost, noting } from "../../ui/e2e/shortcuts.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -29,15 +30,19 @@ text = "Tank"
 /** Opens the talk on a slow machine and presses keys one right after the other, the caret at the end of its text; `=` starts letters to type. */
 async function pressed(...keys) {
   const opened = await rig.open(1, slowly, () => TALK);
-  const { page } = opened;
+  await typingIn(opened.page);
+  for (const key of keys) await (key.startsWith("=") ? opened.page.keyboard.type(key.slice(1)) : opened.page.keyboard.press(key));
+  return opened;
+}
+
+/** Puts the caret at the end of the text of the slide, and waits until the window knows. */
+async function typingIn(page) {
   await page.locator("svg.overlay").first().waitFor();
   const box = await page.locator("rect.frame[data-element]").first().boundingBox();
   await page.mouse.dblclick(box.x + 60, box.y + 20);
   await page.locator("textarea[data-editing]").waitFor({ state: "attached" });
   await page.keyboard.press("Control+End");
   await page.waitForTimeout(1200);
-  for (const key of keys) await (key.startsWith("=") ? page.keyboard.type(key.slice(1)) : page.keyboard.press(key));
-  return opened;
 }
 
 /** Saves until the texts of the slides are what they must be. */
@@ -102,5 +107,71 @@ test("Settings: Tab goes past the first field", async () => {
 test("the palette asked for right after a new slide has the keys pressed next", async () => {
   const { page } = await pressed("Control+Shift+n", "Control+Shift+P", "=duplicate slide", "Enter");
   await until(async () => (await page.locator("[data-slide-item]").count()) === 3, "the new slide and its copy");
+  await page.close();
+});
+
+test("Close: Enter saves, Escape stays, and nothing is typed in the slide the question is about", async () => {
+  const { page, file } = await pressed("=s", "Control+w", "Enter");
+  await page.getByRole("button", { name: "New presentation…" }).waitFor();
+  assert.match(await readFile(file, "utf8"), /^text = "Tanks"$/m);
+  await page.close();
+  await reads(await pressed("=s", "Control+w", "=lost", "Escape", "=r"), ["Tanksr"]);
+});
+
+test("Present: the keys are for the slides shown, and Escape goes back to the text", async () => {
+  await reads(await pressed("=s", "Control+Enter", "=n", "Escape", "=r"), ["Tanksr"]);
+});
+
+test("Repeat a formula box: its source is typed in its field", async () => {
+  const { page, file } = await rig.open(1, slowly, () => TALK);
+  await page.locator("svg.overlay").first().waitFor();
+  await page.locator("[data-canvas]").focus();
+  await page.keyboard.press("Control+m");
+  await page.keyboard.type("a");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1200);
+  await page.keyboard.press("Control+y");
+  await page.keyboard.type("b");
+  await page.keyboard.press("Enter");
+  await until(async () => {
+    await page.keyboard.press("Control+s");
+    await page.waitForTimeout(300);
+    return (await readFile(file, "utf8")).split("[[slides]]")[1].match(/source = "(.*)"/g)?.join() === 'source = "a",source = "b"';
+  }, "the two formulas").catch(async () => assert.fail(await readFile(file, "utf8")));
+  await page.close();
+});
+
+test("no shortcut that opens something leaves the letters pressed next in the text", async () => {
+  const lost = await lettersLost("stage", async () => {
+    const { page } = await rig.open(1, noting, () => TALK);
+    await typingIn(page);
+    await page.keyboard.type(" teh end");
+    await page.keyboard.press("Control+Shift+ArrowLeft");
+    await page.waitForTimeout(1500);
+    return page;
+  });
+  assert.deepEqual(lost, []);
+});
+
+test("Escape right after Ctrl+Z puts down the tool that edits the points of a curve", async () => {
+  const { page } = await rig.open(1, slowly, () => TALK);
+  await page.locator("svg.overlay").first().waitFor();
+  const menu = async (title, command) => {
+    await page.getByRole("menuitem", { name: title, exact: true }).click();
+    await page.locator(`[data-menu-command=${command}]`).click();
+  };
+  const tool = page.locator("[data-path-tool]");
+  await menu("Insert", "insertPath");
+  await tool.waitFor();
+  const sheet = await page.locator("[data-canvas] .sheet").first().boundingBox();
+  for (const [x, y] of [[0.3, 0.6], [0.5, 0.8], [0.7, 0.6]]) await page.mouse.click(sheet.x + x * sheet.width, sheet.y + y * sheet.height);
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator("rect.frame[data-element]").count()) === 2, "the curve");
+  await page.waitForTimeout(1200);
+  await menu("Arrange", "editPoints");
+  await tool.waitFor();
+  await page.waitForTimeout(600);
+  for (const key of ["Tab", "Delete", "Control+z", "Escape"]) await page.keyboard.press(key);
+  await until(async () => (await tool.count()) === 0, "the tool put down");
   await page.close();
 });

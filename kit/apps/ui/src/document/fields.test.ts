@@ -49,3 +49,14 @@ test("a paper is known in whatever unit its size is written", () => {
   expect(of("6in", "9in")).toBe(null);
   expect(of("auto", "auto")).toBe(null);
 });
+
+test("a field that needs another names a yes or a no of the panel, which comes before it", () => {
+  const all = LAYOUT.flatMap((group) => group.fields);
+  const needing = all.filter((field) => field.needs);
+  expect(needing.map((field) => field.path)).toContain("running.left_header.left");
+  for (const field of needing) {
+    const needed = all.findIndex((other) => other.kind === "check" && other.path === field.needs);
+    expect(needed, field.path).toBeGreaterThanOrEqual(0);
+    expect(needed).toBeLessThan(all.indexOf(field));
+  }
+});
