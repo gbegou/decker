@@ -66,8 +66,9 @@ rows** there are, or merge the cell with its neighbor. You can add and delete ro
 
 You can also paste cells from a spreadsheet. The table grows if it needs to.
 
-If a table is too wide for the page, decker first adjusts its columns so that each one fits its longest word. If that
-isn't enough, it prints the table smaller, down to 70% of the text size. When a table still doesn't fit, you'll see it
+If a table is too wide for the page, decker first moves its columns closer together. If they still don't fit, cells go
+on several lines and each column stays as wide as its longest word. If that isn't enough, decker prints the table
+smaller, down to 70% of the text size. When a table still doesn't fit, you'll see it
 in **View, Problems**: shorten the longest words, or check **Landscape page**. Column widths you set yourself don't
 change.
 

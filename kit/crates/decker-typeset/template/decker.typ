@@ -557,7 +557,8 @@
 // the size of the text it is printed in. Typst alone gives a column less than its longest word, which
 // is then printed over the next column. `words` are the longest words of each column, `gaps` what is
 // left at the sides of a cell. The titles in the first `header` rows stay on one line where the rest leaves
-// them the room. The widths are `none` when the table fits as it is.
+// them the room. The widths are `none` when the table fits as it is. Last comes what is left at the sides of a cell:
+// less than `gaps` when this alone makes the table fit, each cell on one line.
 #let fitting(cells, words, columns, header, gaps, room) = {
   // How wide each column would be on one line, and the least that holds its words.
   let (wanted, least) = ((0pt,) * columns, words.map(of => gaps + calc.max(0pt, ..of.map(word => measure(word).width))))
@@ -578,15 +579,18 @@
     column += cell.colspan
   }
   let all = wanted.sum()
-  if all <= room { return (none, 1) }
+  if all <= room { return (none, 1, gaps) }
+  // A little more than what is missing: a sum rounded down would cut a line.
+  let closer = (all - room) / columns + 0.05pt
+  if closer <= gaps / 2 { return (wanted.map(width => width - closer), 1, gaps - closer) }
   if titled.sum() <= room { least = titled }
   let needed = least.sum()
   if needed <= room {
     // Each has its words, and what is left goes to those that would take more.
     let share = (room - needed) / calc.max(all - needed, 1pt)
-    return (least.zip(wanted).map(((low, high)) => low + calc.max(high - low, 0pt) * share), 1)
+    return (least.zip(wanted).map(((low, high)) => low + calc.max(high - low, 0pt) * share), 1, gaps)
   }
-  (least.map(width => width / needed * 100%), calc.max(smallest-in-table, room / needed))
+  (least.map(width => width / needed * 100%), calc.max(smallest-in-table, room / needed), gaps)
 }
 
 // The words of cells whose columns were made wide enough for them (`fitting`): none is cut, but for the
@@ -622,8 +626,8 @@
   let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
   let head = cells.filter(cell => cell.row < header).map(cell-of)
   let rest = cells.filter(cell => cell.row >= header).map(cell-of)
-  let printed(widths) = table(
-    inset: (x: 0.7em, y: 0.45em),
+  let printed(widths, side: 0.7em) = table(
+    inset: (x: side, y: 0.45em),
     columns: if widths.len() == columns { widths } else { columns },
     align: if aligns.len() == columns { aligns } else { left },
     stroke: if grid-lines { 0.5pt } else { none },
@@ -636,9 +640,11 @@
   )
   let made = if words.len() != columns { printed(widths) } else {
     std.layout(room => {
-      let (fitted, size) = fitting(cells, words, columns, header, 1.4em.to-absolute(), room.width)
+      let (fitted, size, gaps) = fitting(cells, words, columns, header, 1.4em.to-absolute(), room.width)
       set text(size: size * 1em)
-      if fitted == none { printed(widths) } else { whole-words(printed(fitted)) }
+      // A smaller text has its sides smaller too: they are a share of its size.
+      let side = if size < 1 { 0.7em } else { gaps / 2 }
+      if fitted == none { printed(widths) } else { whole-words(printed(fitted, side: side)) }
     })
   }
   // The line of a cell is not filled up to its end: in so little room, that would leave holes.
