@@ -76,6 +76,10 @@ ignore = [
     # hayagriva carries or a file the person chose; the version is fixed by hayagriva.
     { id = "RUSTSEC-2026-0194", reason = "only CSL styles carried or chosen by the person are read; pinned by hayagriva" },
     { id = "RUSTSEC-2026-0195", reason = "only CSL styles carried or chosen by the person are read; pinned by hayagriva" },
+    # ttf-parser (Typst, fontdb, usvg, and decker-typeset to look into a font): its author
+    # says it gets no more fixes. No fault is known in it. Typst reads every font with it,
+    # so it stays until Typst moves to another reader; decker-typeset follows Typst's version.
+    { id = "RUSTSEC-2026-0192", reason = "unmaintained, no known fault; Typst's font reader, replaced when Typst replaces it" },
 ]
 
 [bans]
