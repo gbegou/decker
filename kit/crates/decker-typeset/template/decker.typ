@@ -237,12 +237,66 @@
 
 // A displayed formula. `alt` says it in words, for a screen reader; `number` is its number
 // when it is not counted.
-#let equation(numbered: true, alt: none, number: none, body) = {
+#let equation(numbered: true, alt: none, number: none, name: none, body) = {
   set math.equation(numbering: held("(" + number + ")")) if type(number) == str
   set math.equation(alt: alt) if alt != none
   set math.equation(numbering: none) if not numbered or number == false
-  body
+  if name == none { body } else [#body#name]
 }
+
+// The signs at which the equations of a row are lined up, when none has an `&`.
+#let relations = ("=", "≠", "≔", "≡", "≈", "≃", "≅", "∼", "∝", "<", ">", "≤", "≥", "≪", "≫", "→", "∈")
+
+// How far a formula goes on both sides of its `=`, over all of its lines. One without any is taken by its middle.
+#let sides(formula) = {
+  let width(pieces) = measure(math.equation(block: true, numbering: none, pieces.join())).width
+  let pieces = formula.body.fields().at("children", default: (formula.body,))
+  let (left, right) = (0pt, 0pt)
+  for line in pieces.split(linebreak()) {
+    let at = line.position(piece => piece == $&$.body)
+    if at == none { at = line.position(piece => piece.fields().at("text", default: none) in relations) }
+    if line.len() == 0 { continue }
+    let whole = width(line)
+    // The room before the `=` is counted on its left.
+    let after = if at == none { whole / 2 } else { width(line.slice(at)) }
+    (left, right) = (calc.max(left, whole - after), calc.max(right, after))
+  }
+  (left: left, right: right)
+}
+
+// A displayed formula lined up with those of the same `row`. `letter` is the one it has when the row shares a
+// number, which the first took: `again` for the others. `name` is its label.
+#let row-equation(
+  row, first: true, last: true, letter: none, again: false,
+  numbered: true, alt: none, number: none, name: none, body,
+) = block(width: 100%, above: if first { 1.2em } else { 0.7em }, below: if last { 1em } else { 0.7em }, layout(room => {
+  let own = sides(body)
+  // Each says how wide it is, and all look at the widest.
+  let mark = label("decker-row-" + row)
+  [#metadata(own)#mark]
+  let all = query(mark).map(one => one.value)
+  let left = calc.max(own.left, ..all.map(one => one.left))
+  let right = calc.max(own.right, ..all.map(one => one.right))
+  // In the middle, but for the room of the numbers.
+  let free = calc.max(0pt, room.width - left - right)
+  let numbers = calc.min(4em.to-absolute(), free)
+  let at-left = math.equation.number-align.x == std.left
+  let start = calc.max(if at-left { numbers } else { 0pt }, calc.min(free / 2, free - if at-left { 0pt } else { numbers }))
+  let counted = math.equation.numbering
+  set math.equation(numbering: (..n) => {
+    let whole = counted(..n)
+    if letter == none { whole } else { whole.slice(0, -1) + letter + ")" }
+  }) if type(counted) == function
+  if again and numbered and number == none { counter(math.equation).update(n => n - 1) }
+  let shown = [#equation(numbered: numbered, alt: alt, number: number, name: name, body)]
+  // Typst puts a formula in the middle whatever is around it, unless a rule says otherwise.
+  show math.equation.where(block: true): set align(if at-left { std.right } else { std.left })
+  if at-left {
+    pad(right: calc.max(0pt, room.width - start - left - own.right), shown)
+  } else {
+    pad(left: start + left - own.left, shown)
+  }
+}))
 
 // How wide a piece of a formula is at the most, in sizes of its letters, counted from its signs and never
 // measured: laying a formula out to know it takes a hundred times longer. Infinite for what may
@@ -276,6 +330,8 @@
   if width <= room - 2 * taken { return it }
   let at-left = it.number-align.x == left
   if width <= room - taken {
+    // One that is not in the middle stays where it was put.
+    if align.alignment.x in (left, right) { return it }
     // As far from the edge as from the number.
     let shift = (room - taken - width) / 2
     return if at-left { pad(right: shift, align(right, it)) } else { pad(left: shift, align(left, it)) }

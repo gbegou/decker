@@ -111,7 +111,7 @@ impl Importer<'_> {
         };
         let source = source_of(equation.body().to_untyped()).trim().to_string();
         let alt = named(args, "alt").and_then(string).unwrap_or_default();
-        block.then_some(BlockKind::Equation(Equation { source, numbered, alt }))
+        block.then_some(BlockKind::Equation(Equation { source, numbered, alt, ..Equation::default() }))
     }
 
     /// `#heading(level: 2)[Title]`.

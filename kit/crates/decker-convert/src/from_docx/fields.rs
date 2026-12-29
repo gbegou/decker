@@ -333,11 +333,19 @@ fn contents_kind(instruction: &str) -> Listing {
 /// How a reference that shows these words is printed: `3`, `(3)`, or with what it is.
 fn shown_form(shown: &str) -> ReferenceForm {
     let inside = shown.strip_prefix('(').and_then(|rest| rest.strip_suffix(')'));
+    let is_number = |shown: &str| is_number(shown) || letter(shown).is_some();
     match inside {
         Some(number) if is_number(number) => ReferenceForm::Parens,
         _ if is_number(shown) => ReferenceForm::Number,
         _ => ReferenceForm::Full,
     }
+}
+
+/// The letter of a number that several things share: the `b` of `3b` or `2.3b`.
+pub(super) fn letter(shown: &str) -> Option<char> {
+    let letter = shown.chars().last().filter(char::is_ascii_lowercase)?;
+    let number = &shown[..shown.len() - 1];
+    (number.ends_with(|c: char| c.is_ascii_digit()) && is_number(number)).then_some(letter)
 }
 
 /// Whether the words a reference shows are a number alone: `3`, `2.1`, `A`, `A.2`, `iv`.

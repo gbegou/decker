@@ -114,13 +114,15 @@ impl Importer<'_> {
                 let language = named(&args, "language").and_then(string).unwrap_or_default();
                 BlockKind::Code(Code { source, language, caption: self.caption(&args) })
             }),
-            "decker.equation" => match last {
+            "decker.equation" | "decker.row-equation" => match last {
                 Some(ast::Expr::Equation(equation)) => {
                     let source = formula_of(equation);
                     Some(BlockKind::Equation(Equation {
                         source,
                         numbered: named(&args, "numbered").is_none_or(|numbered| is_true(Some(numbered))),
                         alt: named(&args, "alt").and_then(string).unwrap_or_default(),
+                        aligned: named(&args, "first").is_some_and(|first| !is_true(Some(first))),
+                        lettered: named(&args, "letter").and_then(string).is_some_and(|letter| letter == "a"),
                     }))
                 }
                 _ => None,
@@ -148,6 +150,10 @@ impl Importer<'_> {
         self.push(kind);
         if let Some((attrs, _)) = self.blocks.last_mut() {
             attrs.wide = wide;
+            // An equation of a row has its label in the call.
+            if let Some(ast::Expr::Label(label)) = named(&args, "name") {
+                attrs.label = Some(label.get().to_string());
+            }
         }
         true
     }

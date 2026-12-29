@@ -6,9 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{
-    Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading, Listing, Part, Theorem,
-};
+use decker_doc::{Block, BlockId, BlockKind, Code, CreditPlace, Document, Figure, Heading, Listing, Part, Theorem};
 use decker_layout::FloatPlace;
 use decker_text::language::has_decimal_comma;
 use decker_text::nesting::brackets;
@@ -159,7 +157,7 @@ impl Writer<'_> {
             BlockKind::Equation(equation) => {
                 let printed = math::printed(&equation.source, has_decimal_comma(&self.language));
                 self.mark_first_uses(&equation.source, &mut out);
-                equation_content(equation, &printed, self.held_number(block), &mut out);
+                self.equation(block, equation, &printed, &mut out);
             }
             BlockKind::Figure(figure) => {
                 let call = self.figure(block, figure);
@@ -434,30 +432,4 @@ pub(super) fn floating(call: Call, place: FloatPlace) -> Call {
 fn widths_of(rows: Vec<Vec<f64>>) -> Vec<Value> {
     let row = |row: Vec<f64>| row.into_iter().map(|share| Value::Percent(share * 100.0)).collect();
     rows.into_iter().map(|shares| Value::Array(row(shares))).collect()
-}
-
-/// A displayed formula; one Typst cannot read is shown as its source. `printed` is the formula as it
-/// is written for Typst, `held` its number, when it is not for Typst to count.
-fn equation_content(equation: &Equation, printed: &str, held: Option<Value>, out: &mut Content) {
-    if !math::is_sound(&equation.source) {
-        out.value(Call::new("decker.broken-math").arg(equation.source.as_str()));
-        return;
-    }
-    if equation.numbered && equation.alt.is_empty() && held.is_none() {
-        out.math(printed, true);
-        return;
-    }
-    let mut formula = Content::new();
-    formula.math(printed, true);
-    let mut call = Call::new("decker.equation");
-    if !equation.numbered {
-        call = call.named("numbered", false);
-    }
-    if let Some(number) = held {
-        call = call.named("number", number);
-    }
-    if !equation.alt.is_empty() {
-        call = call.named("alt", equation.alt.as_str());
-    }
-    out.value(call.arg(formula));
 }

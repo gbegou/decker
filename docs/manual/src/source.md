@@ -128,6 +128,16 @@ $$ E = 1/2 m v^2 $$ {.unnumbered}
 
 A long equation can take several lines, between two lines with `$$` alone. The label goes after the last `$$`.
 
+Add `.aligned` to line an equation up with the one right above it. With `.lettered` on the first, they share a number:
+
+```markdown
+$$ u = 2 x $$ {#eq:u .lettered}
+
+$$ v = -2 y $$ {#eq:v .aligned}
+```
+
+These print as (1a) and (1b), with the two `=` one under the other.
+
 ## Figures
 
 ```markdown

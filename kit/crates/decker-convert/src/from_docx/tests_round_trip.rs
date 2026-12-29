@@ -100,6 +100,12 @@ fn formulas_and_notes_come_back() {
 }
 
 #[test]
+fn equations_with_letters_come_back() {
+    let text = "$$ a = b $$ {#eq:a .lettered}\n\n$$ c = d $$ {#eq:c .aligned}\n\n$$ e = f $$ {#eq:e}\n\nBy @eq:a, @eq:c and @eq:e.\n";
+    same(&format!("+++\nlanguage = \"en\"\n+++\n\n{text}"));
+}
+
+#[test]
 fn tracked_changes_come_back() {
     let (original, imported) = round_trip(
         "+++\nlanguage = \"en\"\n+++\n\nDeep [shallow]{.deletion author=\"Ana\" date=\"2026-12-07T10:00:00Z\"}\

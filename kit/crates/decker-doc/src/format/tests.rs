@@ -81,6 +81,7 @@ fn headings_paragraphs_and_formulas() {
                 source: "a &= b \\\n  &= c".into(),
                 numbered: false,
                 alt: "a is b, which is c".into(),
+                ..Equation::default()
             }),
         ),
         (BlockAttrs::default(), paragraph("")),

@@ -2,10 +2,10 @@
 //! and the lists a document prints (contents, entries cited…). Figures, tables and code
 //! are in `floats`.
 
-use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Equation, Heading, ListItem, Listing, Place, Theorem};
+use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Heading, ListItem, Listing, Place, Theorem};
 use decker_text::{Change, InlineKind, Text};
 
-use super::formula::formula;
+use super::equations::starts_lettered;
 use super::{escape, Writer};
 
 /// The names, without their ending, no chapter can have: those of the files of the export itself.
@@ -59,6 +59,12 @@ impl Writer<'_> {
                 out.push_str(&written);
                 out.push_str("\n\n");
                 index += section;
+                continue;
+            }
+            let row = decker_doc::row_length(&blocks[index..]);
+            if row > 1 || starts_lettered(block) {
+                out.push_str(&self.equations(&blocks[index..index + row]));
+                index += row;
                 continue;
             }
             let mut end = index + 1;
@@ -178,25 +184,6 @@ impl Writer<'_> {
             out.push_str(&format!("\n\\headingmark{{{}}}{{}}{{{words}}}", heading.level.max(1)));
         }
         out
-    }
-
-    /// A formula on a line of its own.
-    fn equation(&mut self, block: &Block, equation: &Equation) -> String {
-        let written = match formula(&equation.source, &self.language, self.notations) {
-            Ok(written) => written,
-            Err(why) => {
-                self.unwritten_formula(block.id, &why);
-                return format!("\\begin{{verbatim}}\n{}\n\\end{{verbatim}}", equation.source);
-            }
-        };
-        self.packages.extend(written.packages);
-        let environment = if equation.numbered { "equation" } else { "equation*" };
-        // Several lines go in an environment of their own: one number for all.
-        let inside = match written.inside {
-            Some(lines) => format!("\\begin{{{lines}}}\n{}\n\\end{{{lines}}}", written.latex),
-            None => written.latex,
-        };
-        format!("\\begin{{{environment}}}{}\n{inside}\n\\end{{{environment}}}", label(&block.attrs))
     }
 
     /// A theorem, a proof…: an environment named after its kind, which the preamble
@@ -350,7 +337,7 @@ fn nest(items: &[Item], next: &mut usize, level: u8, numbered: usize, out: &mut 
 }
 
 /// Whether a tracked change removed the block: it is then left out.
-fn removed(attrs: &BlockAttrs) -> bool {
+pub(super) fn removed(attrs: &BlockAttrs) -> bool {
     attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted)
 }
 

@@ -161,7 +161,8 @@ fn the_caret_of_an_empty_caption_is_not_on_the_heading_above_its_table() {
 fn the_box_of_a_formula_holds_what_a_notation_prints_in_it() {
     let place = |source: &str| {
         let mut document = Document::new();
-        let equation = decker_doc::Equation { source: source.to_string(), numbered: false, alt: String::new() };
+        let equation =
+            decker_doc::Equation { source: source.to_string(), numbered: false, ..decker_doc::Equation::default() };
         let id = document.push(BlockKind::Equation(equation));
         let options = Options { notations: Some("#let wave = $H(t)$\n".to_string()), ..Options::default() };
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &options).unwrap();

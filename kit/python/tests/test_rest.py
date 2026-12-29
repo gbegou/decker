@@ -31,6 +31,10 @@ def test_a_heading_and_an_equation_without_a_number_are_written(doc: decker.Docu
     assert equation.numbered
     equation.numbered = False
     assert not equation.numbered
+    assert not equation.aligned and not equation.lettered
+    equation.aligned, equation.lettered = True, True
+    assert equation.aligned and equation.lettered
+    equation.aligned, equation.lettered = False, False
     doc.save()
     saved = (doc.path / "document.md").read_text(encoding="utf-8")
     assert "## Discussion" in saved and "sec:end" in saved

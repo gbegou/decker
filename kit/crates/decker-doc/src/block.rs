@@ -192,12 +192,19 @@ pub struct Equation {
     /// makes from the formula (`decker-typeset/src/spoken`).
     #[serde(default)]
     pub alt: String,
+    /// Whether it goes with the equation right above it, the `=` of both in one column
+    /// ([`crate::EquationRows`]).
+    #[serde(default)]
+    pub aligned: bool,
+    /// Whether it shares its number with those aligned under it, each with a letter: 3a, 3b.
+    #[serde(default)]
+    pub lettered: bool,
 }
 
 impl Default for Equation {
     /// An empty numbered formula.
     fn default() -> Equation {
-        Equation { source: String::new(), numbered: true, alt: String::new() }
+        Equation { source: String::new(), numbered: true, alt: String::new(), aligned: false, lettered: false }
     }
 }
 

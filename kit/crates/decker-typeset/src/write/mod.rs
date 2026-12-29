@@ -22,6 +22,7 @@ mod blocks;
 mod chapter;
 mod citations;
 mod credits;
+mod equations;
 mod held;
 mod inline;
 mod lists;
@@ -212,6 +213,8 @@ struct Writer<'a> {
     /// What stands for the rest of the document when a few of its blocks are written alone
     /// (`alone.rs`); `None` when the document is written whole.
     alone: Option<alone::Alone<'a>>,
+    /// The row the equation written now stands in, when it is lined up with others or has a letter.
+    row: Option<equations::Row>,
     /// Whether each symbol links to its line in the list of symbols (`symbols.rs`).
     symbol_links: bool,
     /// Whether the list of symbols is written already.
@@ -396,6 +399,7 @@ impl<'a> Writer<'a> {
             after_heading: false,
             notes: None,
             alone: None,
+            row: None,
             symbol_links,
             symbols_listed: false,
             unused: if symbol_links { options.symbols.as_ref().clone() } else { BTreeSet::new() },
@@ -425,6 +429,8 @@ impl Writer<'_> {
                     end += 1;
                 }
                 self.write_list(&blocks[index..end], out);
+            } else if let Some(row) = equations::Row::of(&blocks[index..]) {
+                end = index + self.write_row(row, &blocks[index..], out);
             } else {
                 while end < blocks.len() && blocks[end].attrs.continues {
                     end += 1;

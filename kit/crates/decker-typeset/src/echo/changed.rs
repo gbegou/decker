@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use decker_doc::{Block, BlockKind, Document, Part};
+use decker_doc::{row_length, Block, BlockKind, Document, Part};
 use decker_layout::{FloatPlace, ResolvedLayout};
 use decker_text::{InlineKind, Text};
 
@@ -27,6 +27,9 @@ fn starts_alone(blocks: &[Block], at: usize) -> bool {
         return true;
     }
     if block.attrs.continues {
+        return false;
+    }
+    if row_length(&blocks[at - 1..]) > 1 {
         return false;
     }
     // An item goes on the list before it, or the list of the item its neighbor continues.

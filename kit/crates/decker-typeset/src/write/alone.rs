@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{Block, BlockKind, Document};
+use decker_doc::{Block, BlockKind, Document, EquationRows, InRow};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -99,14 +99,15 @@ impl Counted {
     /// What there is once these blocks come after it.
     #[must_use]
     pub(crate) fn and(mut self, blocks: &[Block], layout: &ResolvedLayout) -> Counted {
+        let mut rows = EquationRows::default();
         for block in blocks {
-            self.count(block, layout);
+            self.count(block, rows.next(block), layout);
         }
         self
     }
 
     /// Counts a block. One that a tracked change removes has notes, and no number.
-    fn count(&mut self, block: &Block, layout: &ResolvedLayout) {
+    fn count(&mut self, block: &Block, row: InRow, layout: &ResolvedLayout) {
         self.notes += block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(notes_in).sum::<usize>();
         if block.is_struck() {
             return;
@@ -133,7 +134,8 @@ impl Counted {
                 }
             }
             BlockKind::Equation(equation) if equation.numbered && math::is_sound(&equation.source) => {
-                self.equations += 1;
+                // The equations of a row with letters have one number.
+                self.equations += usize::from(row.letter.is_none_or(|rank| rank == 0));
             }
             BlockKind::Figure(_) => figure("image"),
             BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => figure("table"),

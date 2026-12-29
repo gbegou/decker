@@ -96,7 +96,15 @@ impl Writer<'_> {
         let mut counted = if self.layout.numbering.equations_by_section {
             shown
         } else {
-            self.counted("Equation", number.count, "ARABIC", &shown)
+            // "3b": the count is that of the first of its row, which Word repeats (`\c`), and the letter is text.
+            let digits = number.text.trim_end_matches(|c: char| c.is_ascii_lowercase());
+            let letter = &number.text[digits.len()..];
+            let shown = plain_run("", digits);
+            if letter.is_empty() || letter == "a" {
+                self.counted("Equation", number.count, "ARABIC", &shown) + &plain_run("", letter)
+            } else {
+                self.field("SEQ Equation \\c \\* ARABIC", &shown) + &plain_run("", letter)
+            }
         };
         counted = self.labelled(block.attrs.label.as_ref(), counted);
         let number = format!("{}{counted}{}", plain_run("", "("), plain_run("", ")"));

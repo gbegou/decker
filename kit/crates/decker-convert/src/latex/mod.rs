@@ -30,6 +30,7 @@
 
 mod blocks;
 mod entries;
+mod equations;
 mod files;
 mod floats;
 mod formula;

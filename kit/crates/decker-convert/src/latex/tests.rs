@@ -223,6 +223,15 @@ fn formulas_are_latex_math() {
 }
 
 #[test]
+fn equations_in_a_row_are_an_align() {
+    let row = "$$ a = b $$ {#eq:a .lettered}\n\n$$ sqrt(x) + y <= 0 $$ {#eq:b .aligned}\n\n$$ &= z $$ {.unnumbered .aligned}\n";
+    let written = written(row);
+    let expected = "\\begin{subequations}\n\\begin{align}\na & = b \\label{eq:a} \\\\\n\\sqrt{x} + y & \\leq 0 \\label{eq:b} \\\\\n\
+                    &= z \\nonumber\n\\end{align}\n\\end{subequations}\n";
+    assert!(written.tex.contains(expected), "{}", written.tex);
+}
+
+#[test]
 fn a_formula_latex_cannot_be_told_is_reported_and_its_source_kept() {
     let written = written("Here $nothing_known(x)$ stays.\n");
     assert!(written.tex.contains(r"\texttt{nothing\_known(x)}"), "{}", written.tex);

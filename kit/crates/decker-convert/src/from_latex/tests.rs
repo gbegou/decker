@@ -181,12 +181,25 @@ fn a_reference_to_a_label_nothing_has_is_said_and_printed_as_latex_does() {
 }
 
 #[test]
-fn each_label_of_a_formula_of_several_lines_reaches_it() {
+fn each_line_of_an_align_is_an_equation_with_its_label() {
+    let lines = "\\begin{align}\na &= b \\label{eq:a} \\\\\n&= x \\nonumber \\\\\nc &= d \\label{eq:c}\n\\end{align}";
+    let written = clean(&format!("{lines}\nSee \\eqref{{eq:a}} and \\eqref{{eq:c}}."));
+    let row = "$$ a & = b $$ {#eq:a}\n\n$$ & = x $$ {.unnumbered .aligned}\n\n$$ c & = d $$ {#eq:c .aligned}\n";
+    assert!(written.contains(row), "{written}");
+    assert!(written.contains("See [@eq:a]{.parens} and [@eq:c]{.parens}."), "{written}");
+    let lettered = clean(&format!(
+        "\\begin{{subequations}}\\label{{eq:all}}\n{lines}\n\\end{{subequations}}\nSee \\ref{{eq:all}}."
+    ));
+    assert!(lettered.contains("$$ a & = b $$ {#eq:a .lettered}\n"), "{lettered}");
+    assert!(lettered.contains("See -@eq:a."), "{lettered}");
+}
+
+#[test]
+fn each_label_of_a_formula_with_one_number_reaches_it() {
     let (written, codes) = imported(
-        "\\begin{align}\na &= b \\label{eq:a} \\\\\nc &= d \\label{eq:c}\n\\end{align}\nSee \\eqref{eq:a} and \\eqref{eq:c}.",
+        "\\begin{equation}\\begin{split}\na &= b \\label{eq:a} \\\\\nc &= d \\label{eq:c}\n\\end{split}\\end{equation}\nSee \\eqref{eq:c}.",
     );
-    assert!(written.contains("{#eq:a}"), "{written}");
-    assert!(written.contains("See [@eq:a]{.parens} and [@eq:a]{.parens}."), "{written}");
+    assert!(written.contains("{#eq:a}") && written.contains("See [@eq:a]{.parens}."), "{written}");
     assert_eq!(codes, ["latex.label-of-a-line"], "the person is told");
 }
 

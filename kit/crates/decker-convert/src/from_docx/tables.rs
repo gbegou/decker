@@ -130,11 +130,19 @@ impl Importer<'_> {
         let formulas: Vec<&String> = lines.iter().flat_map(|line| &line.display).collect();
         let [source] = formulas.as_slice() else { return false };
         let words: String = lines.iter().map(|line| line.plain()).collect();
-        if !words.is_empty() && !super::floats::is_number_in_brackets(&words) {
+        // "(3b)" is the second of a row that shares the number 3.
+        let letter = words.trim().strip_prefix('(').and_then(|inside| super::fields::letter(inside.strip_suffix(')')?));
+        if !words.is_empty() && letter.is_none() && !super::floats::is_number_in_brackets(&words) {
             return false;
         }
         let bookmarks: Vec<String> = lines.iter().flat_map(|line| line.bookmarks.clone()).collect();
-        let equation = Equation { source: (*source).clone(), numbered: !words.is_empty(), ..Equation::default() };
+        let equation = Equation {
+            source: (*source).clone(),
+            numbered: !words.is_empty(),
+            aligned: letter.is_some_and(|letter| letter != 'a'),
+            lettered: letter == Some('a'),
+            ..Equation::default()
+        };
         let revision = lines.iter().find_map(|line| line.mark.clone());
         let attrs = BlockAttrs { revision, ..BlockAttrs::default() };
         self.push(attrs, BlockKind::Equation(equation), bookmarks);

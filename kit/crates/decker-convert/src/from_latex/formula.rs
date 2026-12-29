@@ -4,7 +4,7 @@
 
 use decker_tex::{Math, Node};
 
-use crate::math::from_latex::math_with;
+use crate::math::from_latex::{math_with, FormulaLine};
 
 use super::Importer;
 
@@ -16,6 +16,9 @@ pub(super) struct Formula {
     pub numbered: bool,
     /// The label LaTeX gives it, if it has one.
     pub label: Option<String>,
+    /// Its lines, when each is an equation of its own in decker (`\begin{align}`): empty otherwise, and the
+    /// label is then that of the whole.
+    pub lines: Vec<FormulaLine>,
 }
 
 impl Importer<'_> {
@@ -38,6 +41,9 @@ impl Importer<'_> {
                 _ => self.report(problem.code, span, problem.message),
             }
         }
+        if !converted.lines.is_empty() {
+            return Formula { typst: converted.typst, numbered: true, label: None, lines: converted.lines };
+        }
         // A formula of several lines may label each; decker numbers the formula as a
         // whole, so the first label names it and the others stand for it.
         let mut labels = converted.labels.into_iter().filter(|label| !label.is_empty());
@@ -55,6 +61,6 @@ impl Importer<'_> {
                 self.aliases.insert(other, first.clone());
             }
         }
-        Formula { typst: converted.typst, numbered: converted.numbered, label }
+        Formula { typst: converted.typst, numbered: converted.numbered, label, lines: Vec::new() }
     }
 }

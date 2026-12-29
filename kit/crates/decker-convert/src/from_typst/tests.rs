@@ -283,6 +283,18 @@ fn the_words_before_a_citation_come_back_in_it_where_the_style_has_them_inside_i
 }
 
 #[test]
+fn equations_in_a_row_come_back() {
+    let text = "$$ a = b $$ {#eq:a .lettered}\n\n$$ c = d $$ {#eq:c .aligned}\n\n$$ e = f $$ {.unnumbered .aligned}\n";
+    let document = decker_doc::format::read(text, &std::collections::BTreeSet::new()).expect("a document");
+    let place = tempfile::tempdir().expect("a folder");
+    let engine = decker_typeset::Engine::new();
+    let (files, options) = (decker_typeset::Files::none(), decker_typeset::Options::default());
+    crate::typst_project::export(&engine, &document, &files, &options, place.path()).expect("exported");
+    let source = std::fs::read_to_string(place.path().join("main.typ")).expect("read");
+    assert!(imported(&source).0.contains(text), "{source}");
+}
+
+#[test]
 fn the_widths_of_panels_and_a_page_of_its_own_come_back() {
     let text = "::: {#fig:a .subfigures place=\"page\"}\n![A](a.svg){width=\"30%\"}\n![B](a.svg){width=\"70%\"}\n\nAll.\n:::\n";
     let document = decker_doc::format::read(text, &std::collections::BTreeSet::new()).expect("a document");

@@ -237,6 +237,24 @@ class Equation(Block):
         self._change(self._with(numbered=bool(numbered)))
 
     @property
+    def aligned(self) -> bool:
+        """Whether the equation is lined up with the one right above it, on the equal sign."""
+        return bool(self.data.get("aligned", False))
+
+    @aligned.setter
+    def aligned(self, aligned: bool) -> None:
+        self._change(self._with(aligned=bool(aligned)))
+
+    @property
+    def lettered(self) -> bool:
+        """Whether the equation shares its number with those lined up below it, each with a letter: 3a, 3b."""
+        return bool(self.data.get("lettered", False))
+
+    @lettered.setter
+    def lettered(self, lettered: bool) -> None:
+        self._change(self._with(lettered=bool(lettered)))
+
+    @property
     def alt(self) -> str:
         """The equation in words, for a screen reader. If it's empty, decker writes the words itself."""
         return str(self.data["alt"])
