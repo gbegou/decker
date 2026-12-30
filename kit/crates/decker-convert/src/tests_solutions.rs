@@ -298,7 +298,7 @@ fn a_note_and_an_entry_of_a_solution_move_no_other_number() {
 
 /// Lettered equations in a block with a tag, and one that cuts a row of the text.
 const ROWS: &str =
-    "$$ a = b $$ {.lettered}\n\n::: {only=\"internal\"}\n$$ c = d $$ {.lettered}\n\n$$ e = f $$ {.aligned}\n:::\n\n\
+    "$$ a = c $$ {.lettered}\n\n::: {only=\"internal\"}\n$$ c = d $$ {.lettered}\n\n$$ e = f $$ {.aligned}\n:::\n\n\
                     $$ g = h $$ {.aligned}\n\n$$ i = j $$\n";
 
 #[test]

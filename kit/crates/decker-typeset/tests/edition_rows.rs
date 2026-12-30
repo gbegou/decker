@@ -33,7 +33,8 @@ fn a_row_with_letters_in_a_tagged_block_moves_no_other_number() {
 
 #[test]
 fn a_tagged_block_does_not_cut_the_row_it_is_in() {
-    let text = "$$ a = b $$ {#eq:a .lettered}\n\n::: {only=\"internal\"}\nWhy.\n\n$$ c = d $$ {#eq:c .aligned}\n:::\n\n\
+    let text =
+        "$$ a = b $$ {#eq:a .lettered}\n\n::: {only=\"internal\"}\nWhy.\n\n$$ c = d $$ {#eq:c .aligned}\n:::\n\n\
                 $$ e = f $$ {#eq:e .aligned}\n\n$$ g = h $$ {#eq:g}\n\nNow @eq:a, @eq:e, @eq:g.\n";
     for edition in [Some("all"), None] {
         let pages = printed(text, edition);
