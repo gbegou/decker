@@ -51,6 +51,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, IconName>> = {
   notesSmaller: "smaller",
   notesLarger: "larger",
   talkHalves: "halves",
+  talkEdition: "layouts",
   talkRehearse: "rehearse",
   openAudience: "secondScreen",
   swapScreens: "swap",

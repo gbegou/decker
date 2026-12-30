@@ -24,7 +24,8 @@ pub struct PdfChoices {
     /// Whether the title block and the running heads leave the authors out. A presentation has
     /// neither: it only keeps their names out of the metadata.
     pub hide_authors: Option<bool>,
-    /// The edition printed, by its id; `None` for the one used by itself. A presentation has none.
+    /// The edition printed, by its id; `None` for the one used by itself. That of a presentation is then the talk or
+    /// the handout, as its pages ask.
     pub edition: Option<String>,
     /// The file of the folder whose named values are printed, `values-B.toml`; `None` for
     /// those of the edition. A

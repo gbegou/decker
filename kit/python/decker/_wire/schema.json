@@ -3865,6 +3865,36 @@
         {
           "properties": {
             "type": {
+              "const": "SlidesPresentEdition",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "edition": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SlidesLayers",
               "type": "string"
             },
@@ -10262,6 +10292,12 @@
     },
     "Followed": {
       "properties": {
+        "edition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "ink": {
           "items": {
             "$ref": "#/$defs/PlaceInk"
@@ -21261,6 +21297,13 @@
         "name": {
           "type": "string"
         },
+        "only": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "section": {
           "type": [
             "string",
@@ -21281,15 +21324,11 @@
             "type": "string"
           },
           "type": "object"
-        },
-        "visibility": {
-          "$ref": "#/$defs/Visibility"
         }
       },
       "required": [
         "name",
-        "transition",
-        "visibility"
+        "transition"
       ],
       "type": "object"
     },
@@ -21391,11 +21430,14 @@
         {
           "properties": {
             "type": {
-              "const": "Visibility",
+              "const": "Only",
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/Visibility"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -25670,26 +25712,6 @@
       ],
       "type": "object"
     },
-    "Visibility": {
-      "oneOf": [
-        {
-          "const": "Everywhere",
-          "type": "string"
-        },
-        {
-          "const": "TalkOnly",
-          "type": "string"
-        },
-        {
-          "const": "HandoutOnly",
-          "type": "string"
-        },
-        {
-          "const": "Draft",
-          "type": "string"
-        }
-      ]
-    },
     "WindowLine": {
       "properties": {
         "at": {
@@ -25793,6 +25815,30 @@
                     {
                       "type": "null"
                     }
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PresentsEdition",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "edition": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 }
               },

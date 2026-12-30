@@ -96,6 +96,8 @@ Choose **Insert, Points total** where you want the total, or type `$val.points$`
 you can write "Total: `$val.points$` points" or "/ `$val.points$`". It follows when you change a question, and each edition adds up
 only the questions it shows. You also see each edition's total in **View, Document and layout**, under **Editions**.
 
+If you add a value named `points` to `values.toml`, that value is printed instead of the total, and **View, Problems** tells you.
+
 If a question has parts, give points to the parts or to the question, not to both: decker would count them twice.
 
 **View, Problems** lists the questions without points as soon as others have some.

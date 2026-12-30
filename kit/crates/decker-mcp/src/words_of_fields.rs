@@ -119,7 +119,7 @@ pub(crate) const SLIDE: Words = &[
     ("subsection", "The subsection it starts."),
     ("transition", "How it comes in: `Push` pushes the old slide out."),
     ("transition_duration", "How long that takes, in seconds."),
-    ("visibility", "Where it is shown: `everywhere` is the talk and the handout, `draft` is neither."),
+    ("only", "Tags: the editions it is in. `talk`, `handout`, `draft` or your own."),
 ];
 
 /// The title block and the settings of a presentation. The metadata of its files is in [`FILE`].
@@ -134,6 +134,7 @@ pub(crate) const HEAD: Words = &[
     ("authors.orcid", ""),
     ("citation_style", "The style of citations: a name Typst knows, or a CSL file of the folder."),
     ("date", "The date, as printed."),
+    ("editions", "Its own editions, by id, with the tags each shows."),
     ("file", "The metadata of its PDFs; what is left out is as the title block."),
     ("height", "The height of the slides, in points."),
     ("hide_authors", "Whether the pages leave the authors out."),

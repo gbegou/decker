@@ -4,8 +4,9 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { editionId, editionName, newEdition, tagsOf } from "../../document/editions.svelte";
+  import { editionHint, editionId, editionName, newEdition, tagsOf } from "../../document/editions.svelte";
   import { keptFields } from "../../document/kept.svelte";
+  import { TAKEN } from "../../slides/editions";
   import Icon from "../../icons/Icon.svelte";
   import type { Answers } from "../../wire/Answers";
   import type { Edition } from "../../wire/Edition";
@@ -14,13 +15,15 @@
   interface Props {
     editions: Edition[];
     /** Whether the document has answer spaces, which an edition does something with. */
-    hasAnswers: boolean;
+    hasAnswers?: boolean;
     /** The points each prints, added up, by its id. */
-    points: Partial<Record<string, number>>;
+    points?: Partial<Record<string, number>>;
+    /** Whether they are those of a presentation: they choose slides, and nothing else. */
+    slides?: boolean;
     /** Changes them: `change` gets a copy to modify. */
     onchange: (change: (copy: Edition[]) => void) => void;
   }
-  let { editions, hasAnswers, points, onchange }: Props = $props();
+  let { editions, hasAnswers = false, points = {}, slides = false, onchange }: Props = $props();
   const kept = keptFields();
   const ANSWERS = ["space", "booklet", "none"] as const satisfies readonly Answers[];
   let group: HTMLElement | undefined = $state();
@@ -33,10 +36,17 @@
     });
   }
 
-  /** Adds one and gives the keyboard to its name. */
+  /** An id for a name, which no other has. */
+  function freeId(name: string, others: readonly Edition[]): string {
+    return editionId(name, [...others.map((one) => one.id), ...(slides ? TAKEN : [])]);
+  }
+
+  /** Adds one and gives the keyboard to its name. One of a presentation shows the tag that is its id. */
   async function add(): Promise<void> {
-    const name = say("edition.edition");
-    onchange((copy) => copy.push(newEdition(editionId(name, copy.map((one) => one.id)))));
+    onchange((copy) => {
+      const edition = newEdition(freeId(say("edition.edition"), copy));
+      copy.push(slides ? { ...edition, shows: [edition.id] } : edition);
+    });
     await tick();
     [...(group?.querySelectorAll<HTMLInputElement>("[data-edition-name]") ?? [])].at(-1)?.focus();
   }
@@ -47,7 +57,8 @@
       const edition = copy.find((one) => one.id === id);
       if (!edition) return;
       if (edition.name === "" && /^edition(-\d+)?$/.test(id) && typed.trim() !== "") {
-        edition.id = editionId(typed, copy.filter((one) => one !== edition).map((one) => one.id));
+        edition.id = freeId(typed, copy.filter((one) => one !== edition));
+        if (slides && edition.shows.join() === id) edition.shows = [edition.id];
       }
       edition.name = typed.trim();
     });
@@ -83,15 +94,15 @@
         spellcheck="false"
         {@attach kept(() => edition.shows.join(" "), (typed, of) => changeOne(of, (one) => (one.shows = tagsOf(typed))), { of: () => edition.id })}
       />
-      <input
+      {#if !slides}<input
         aria-label={say("edition.values")}
         placeholder={say("edition.values")}
         data-tip={say("edition.values")}
         autocomplete="off"
         spellcheck="false"
         {@attach kept(() => edition.values, (typed, of) => changeOne(of, (one) => (one.values = typed.trim())), { of: () => edition.id })}
-      />
-      {#if hasAnswers || edition.answers !== "space"}
+      />{/if}
+      {#if !slides && (hasAnswers || edition.answers !== "space")}
         <label class="answers">
           <span>{say("edition.answers")}</span>
           <select
@@ -120,7 +131,9 @@
         {/if}
       {/if}
       {@render total(edition.id)}
-      {#if rank === 0}
+      {#if slides}
+        <p class="hint">{editionHint(edition, true)}</p>
+      {:else if rank === 0}
         <p class="hint">{say("edition.default")}</p>
       {:else}
         <button type="button" class="quiet first" onclick={() => makeFirst(edition.id)}>{say("edition.makeFirst")}</button>

@@ -82,7 +82,7 @@ You'll see the sections in the strip, where the small triangles fold and unfold 
 
 ## Who sees a slide
 
-Set the **Visibility** in the panel or from the **⋯** button:
+Set **Show in** in the panel, or choose from the **⋯** button:
 
 | | In the talk | In the handout | Mark in the strip |
 |---|---|---|---|
@@ -103,6 +103,27 @@ the first one after slide 12 is 12.1, the next one 12.2. A slide you mark as "Ta
 If you'd rather have a handout numbered 1, 2, 3 without gaps, click an empty part of the slide, scroll down the panel
 to **Handout slide numbers** and choose **Own numbers**. A slide may then have two numbers. The status bar
 shows both: "Slide 7 (handout 9) of 12".
+
+## A short version of your talk
+
+You have an hour's talk, and a workshop gives you twenty minutes. Instead of making a copy, add an edition: a selection of
+slides from the same presentation.
+
+1. Click an empty part of a slide, scroll down the panel to **Editions** and click **Add edition**. Call it "Short". Its tag
+   is then `short`.
+2. Go to a slide the short talk can do without, and type `talk handout` in **Only in**, under **Show in**. Select several
+   slides in the strip to change them together.
+3. If the short talk needs a slide of its own, such as a summary of what you skipped, type `short` in **Only in** there.
+
+A slide with nothing in **Only in** is in every edition. With tags, it's only in the editions that show one of them. The talk shows
+the tag `talk` and the handout shows `handout`: that's what **Show in** writes for you.
+
+Choose **View, Edition…** to see which slides an edition leaves out: they turn pale in the strip. If you present from there, you present
+that edition. When you [export](outputs.md#export-an-edition), decker asks which edition you want.
+
+An edition numbers its own slides 1, 2, 3. If no edition shows a tag, **View, Problems** tells you, in case it's a typo.
+
+Documents have [editions](../write/editions.md) too.
 
 ## The presentation title
 

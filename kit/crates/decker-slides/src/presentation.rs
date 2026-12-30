@@ -13,13 +13,13 @@ use decker_doc::{Diagnostic, Metadata};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::editions::SlideNumbers;
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Rect, Size};
 use crate::review::Review;
 use crate::sheets::SlidesPdf;
 use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
-use crate::visibility::SlideNumbers;
 
 /// What applies to the whole presentation, apart from its title block.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]

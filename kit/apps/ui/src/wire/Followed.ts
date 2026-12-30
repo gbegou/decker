@@ -24,4 +24,8 @@ presenting: Presenting | null,
 /**
  * The ink drawn over the slides or pages so far (decker Talk); empty for a document.
  */
-ink: Array<PlaceInk>, };
+ink: Array<PlaceInk>, 
+/**
+ * The edition a presentation is presented in, by its id; `None` for the talk, and for a document or a PDF.
+ */
+edition: string | null, };

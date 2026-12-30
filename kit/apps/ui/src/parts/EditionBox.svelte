@@ -11,8 +11,10 @@
 
   interface Props {
     work: FileWork;
+    /** Whether the file is a presentation. */
+    slides?: boolean;
   }
-  let { work }: Props = $props();
+  let { work, slides = false }: Props = $props();
 
   let form: HTMLFormElement | undefined = $state();
   let chosen: string | null = $state(null);
@@ -28,7 +30,7 @@
   <div class="veil" role="presentation" onclick={(event) => event.target === event.currentTarget && answer(undefined)}>
     <div class="dialog box" role="dialog" tabindex="-1" aria-labelledby="edition-question" data-edition-box use:dialog={() => answer(undefined)}>
       <h2 id="edition-question">{say("edition.edition")}</h2>
-      <p>{say("edition.exportHint")}</p>
+      <p>{say(slides ? "edition.exportSlidesHint" : "edition.exportHint")}</p>
       <form
         bind:this={form}
         onsubmit={(event) => {
@@ -36,7 +38,7 @@
           answer(chosen);
         }}
       >
-        <EditionField {editions} bind:chosen />
+        <EditionField {editions} {slides} bind:chosen />
         <div class="end">
           <button type="button" onclick={() => answer(undefined)}>{say("settings.cancel")}</button>
           <button type="submit" class="main">{say("edition.export")}</button>

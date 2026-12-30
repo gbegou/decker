@@ -69,7 +69,7 @@ struct Exporting {
     /// PDF: for this file only; what is left out is as the document says.
     #[serde(default)]
     pdf: Option<PdfAsked>,
-    /// Document: the edition this file is, by its id; `all` leaves nothing out, and the first is used if left out.
+    /// The edition this file is, by its id; `all` leaves nothing out. Usually the first.
     #[serde(default)]
     edition: Option<String>,
     /// Document: the file of named values this file is written with, `values-B.toml`; that of the edition if
@@ -226,8 +226,8 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     let handout = handout(&asked)?;
     let to = access::resolve(caller, &asked.to)?;
     check_target(&to, format)?;
-    if (asked.edition.is_some() || asked.values.is_some()) && slides {
-        return Err(refuse("`edition` and `values` are for documents."));
+    if asked.values.is_some() && slides {
+        return Err(refuse("`values` is for documents."));
     }
     let PdfPlan { mut choices, problems } =
         asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();

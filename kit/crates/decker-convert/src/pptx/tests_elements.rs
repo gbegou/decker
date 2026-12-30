@@ -6,7 +6,7 @@ use decker_science::NotationSet;
 use decker_slides::{
     Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
     Paragraph, PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, SymbolList,
-    TableBox, TextBody, TextBox, Transition, Trigger, TypstBox, Video, Visibility,
+    TableBox, TextBody, TextBox, Transition, Trigger, TypstBox, Video,
 };
 use decker_text::{CharStyle, Inline, Text};
 
@@ -82,8 +82,9 @@ fn the_numbers_are_those_of_the_pdf_when_slides_are_hidden() {
     presentation.push_layout(Layout { name: "Foot".into(), ..Layout::default() });
     let foot = text_box(vec![Paragraph::plain("{{slide}} of {{slides}}")]);
     presentation.push_element(&Container::Layout("Foot".into()), at(0.0, 500.0, 80.0, 20.0), foot);
-    for visibility in [Visibility::Everywhere, Visibility::HandoutOnly, Visibility::Everywhere] {
-        presentation.push_slide(SlideAttrs { layout: Some("Foot".into()), visibility, ..SlideAttrs::default() });
+    for tags in ["", "handout", ""] {
+        let only = decker_doc::tags_in([tags]);
+        presentation.push_slide(SlideAttrs { layout: Some("Foot".into()), only, ..SlideAttrs::default() });
     }
     let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
     let parts = parts(&written.bytes);

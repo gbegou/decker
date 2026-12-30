@@ -12,11 +12,12 @@
 //! (PowerPoint). The others are answered as for a document, which says that no document is
 //! open under that number.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
 use decker_doc::edit::Query;
+use decker_history::{Signer, VersionId};
 use decker_session::{check_slides_pdf, PdfChoices, PictureFormat, SlidesPdf};
 use decker_session::{create_presentation_with, is_presentation, OpenPresentation, SlideRequest, SlideSession};
 use decker_slides::Presentation;
@@ -116,9 +117,22 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 }),
             ),
+            Call::SlidesPresentEdition { session, edition } => return Ok(self.present_edition(session, edition)),
             other => return self.shared_call(other),
         };
         Ok(self.ask_slides(session, question))
+    }
+
+    /// Brings a version of a presentation back.
+    fn restore_slides(&self, session: SessionId, version: VersionId, signer: Signer) -> Reply {
+        // As for a document: what is not saved yet goes into the version kept before.
+        self.send_slides(session, SlideRequest::Save);
+        let restore = move |open: &mut OpenPresentation| crate::versions::restore(open.folder(), &version, &signer);
+        let reply = self.ask_slides(session, Box::new(restore));
+        if matches!(reply, Reply::Versions(_)) {
+            self.send_slides(session, SlideRequest::Reload);
+        }
+        reply
     }
 
     /// Answers a call of documents that names a presentation and means the same for
@@ -153,13 +167,19 @@ impl Host {
             about @ (Call::AddPictureData { session, .. } | Call::PictureSays { session, .. }) => {
                 self.ask_slides(session, Box::new(move |open| exchange::about_picture(open.folder(), &about)))
             }
-            Call::Export { session, format, path, .. } => {
+            Call::Export { session, format, path, edition, .. } => {
                 let engine = Arc::clone(&self.engine);
-                self.ask_slides(session, Box::new(move |open| exported(open, &engine, format, &path)))
+                let to = move |open: &mut OpenPresentation| exported(open, &engine, format, &path, edition.as_deref());
+                self.ask_slides(session, Box::new(to))
             }
             Call::SayFormula { session, formula } => self.say_formula(session, formula),
             Call::PdfCheck { session, choices } => {
                 self.ask_slides(session, Box::new(move |open| pdf_check(open.presentation(), &choices)))
+            }
+            Call::Editions { session } => {
+                let editions = |open: &mut OpenPresentation| open.presentation().editions();
+                let reply = move |open: &mut _| Reply::Editions { editions: editions(open), points: BTreeMap::new() };
+                self.ask_slides(session, Box::new(reply))
             }
             Call::Find { session, query } => self.find_in_slides(session, query),
             Call::FoundBoxes { session, query, first, last } => self.found_on_slides(session, query, first, last),
@@ -174,17 +194,7 @@ impl Host {
                 };
                 self.ask_slides(session, Box::new(save))
             }
-            Call::RestoreVersion { session, version, signer } => {
-                // As for a document: what is not saved yet goes into the version kept before.
-                self.send_slides(session, SlideRequest::Save);
-                let restore =
-                    move |open: &mut OpenPresentation| crate::versions::restore(open.folder(), &version, &signer);
-                let reply = self.ask_slides(session, Box::new(restore));
-                if matches!(reply, Reply::Versions(_)) {
-                    self.send_slides(session, SlideRequest::Reload);
-                }
-                reply
-            }
+            Call::RestoreVersion { session, version, signer } => self.restore_slides(session, version, signer),
             // `shared_session` names only the calls above.
             other => return Err(other),
         };
@@ -330,6 +340,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
         | Call::FoundBoxes { session, .. }
         | Call::SayFormula { session, .. }
         | Call::PdfCheck { session, .. }
+        | Call::Editions { session }
         | Call::AddPicture { session, .. }
         | Call::AddPictureData { session, .. }
         | Call::PictureSays { session, .. }
@@ -348,23 +359,31 @@ fn unknown(session: SessionId) -> Reply {
 
 /// Writes a presentation in another format. Gives what could not be written as the
 /// presentation has it. The pictures and the Typst project are those of the handout: a page a
-/// slide.
-fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, path: &str) -> Reply {
+/// slide, unless an edition is asked for.
+fn exported(
+    open: &mut OpenPresentation,
+    engine: &Engine,
+    format: ExportFormat,
+    path: &str,
+    edition: Option<&str>,
+) -> Reply {
     let to = Path::new(path);
     let done = match format {
         ExportFormat::PowerPoint => {
             let notations = open.companions().notations.as_ref();
-            let numbered = open.presentation().with_values(&open.companions().values);
-            decker_convert::pptx::export(&numbered, notations, open.folder().path(), to)
-                .map_err(|error| error.to_string())
+            open.for_powerpoint(edition).and_then(|made| {
+                decker_convert::pptx::export(&made, notations, open.folder().path(), to)
+                    .map_err(|error| error.to_string())
+            })
         }
-        ExportFormat::Svg => pictures(open, engine, PictureFormat::Svg, to),
-        ExportFormat::Png => pictures(open, engine, PictureFormat::Png, to),
+        ExportFormat::Svg => pictures(open, engine, edition, (PictureFormat::Svg, to)),
+        ExportFormat::Png => pictures(open, engine, edition, (PictureFormat::Png, to)),
         ExportFormat::TypstProject => {
-            let (files, options) = open.typesetting_of(SlidesPdf::Handout);
-            decker_convert::typst_project::export_presentation(engine, open.presentation(), &files, &options, to)
-                .map(|(_, problems)| problems)
-                .map_err(|error| error.to_string())
+            open.typesetting_of(SlidesPdf::Handout, edition).and_then(|(made, files, options)| {
+                decker_convert::typst_project::export_presentation(engine, &made, &files, &options, to)
+                    .map(|(_, problems)| problems)
+                    .map_err(|error| error.to_string())
+            })
         }
         ExportFormat::Latex | ExportFormat::Pandoc | ExportFormat::Word => {
             Err("This format is only for documents.".to_string())
@@ -380,11 +399,11 @@ fn exported(open: &mut OpenPresentation, engine: &Engine, format: ExportFormat, 
 fn pictures(
     open: &mut OpenPresentation,
     engine: &Engine,
-    format: PictureFormat,
-    to: &Path,
+    edition: Option<&str>,
+    (format, to): (PictureFormat, &Path),
 ) -> Result<Vec<decker_doc::Diagnostic>, String> {
     let mut cleaner = decker_convert::Cleaner::new(&open.presentation().meta);
-    open.pictures(engine, SlidesPdf::Handout, format, to, &mut |name, content| cleaner.file(name, content))?;
+    open.pictures(engine, (SlidesPdf::Handout, edition), format, to, &mut |name, content| cleaner.file(name, content))?;
     Ok(cleaner.finish())
 }
 
@@ -394,7 +413,7 @@ fn pdf_check(presentation: &Presentation, choices: &PdfChoices) -> Reply {
     Reply::PdfCheck {
         problems,
         written: Box::new(choices.written(&presentation.meta)),
-        editions: vec![],
+        editions: presentation.editions(),
         value_files: vec![],
     }
 }

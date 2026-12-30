@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use decker_doc::{Diagnostic, Document, Place};
+use decker_doc::{Diagnostic, Document, Named, Place};
 use decker_layout::ListOrder;
 use decker_science::bib::{bib_keys, style_needs_words, BibSource};
 use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
@@ -330,6 +330,12 @@ impl Companions {
         let set = self.mended.as_ref().or(self.notations.as_ref());
         let set = set.map(|set| document.as_printed().in_list_order(&document.notations_as_printed(set)).into_owned());
         self.with(&document.meta.language, set.as_ref())
+    }
+
+    /// The options of a file of some slides, without the notations that only the others name.
+    pub(crate) fn options_without(&self, language: &str, left_out: &Named) -> Options {
+        let set = self.mended.as_ref().or(self.notations.as_ref()).map(|set| left_out.out_of(set));
+        self.with(language, set.as_ref())
     }
 
     /// The options kept, when they are for the same thing; else new ones.

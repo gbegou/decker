@@ -18,6 +18,8 @@
   import type { SlidesPdf } from "../wire/SlidesPdf";
   import { say } from "../words/words";
   import { dialog } from "./dialog";
+  import { newEdition } from "../document/editions.svelte";
+  import { TAKEN } from "../slides/editions";
   import EditionField from "./EditionField.svelte";
 
   interface Props {
@@ -102,6 +104,13 @@
     return chosen?.values || (followed?.value_files[0] ?? "");
   });
 
+  /** The editions of a presentation that has some of its own; the talk and the handout are in the list of slides. */
+  const slideEditions = $derived.by(() => {
+    const editions = subject.hasSlides ? (followed?.editions ?? []) : [];
+    const hasOwn = editions.length > TAKEN.length + 1;
+    return hasOwn ? [{ ...newEdition(""), name: say("edition.asChosen") }, ...editions] : [];
+  });
+
   // The answers can come out of order: only that to the last question counts.
   let asked = 0;
   $effect(() => {
@@ -172,6 +181,7 @@
             </select>
           </label>
           {@render hint("pdf-slides", say(perPage > 1 && of === "Handout" ? "pdf.paperHint" : slidesHint))}
+          {#if slideEditions.length > 0}<EditionField editions={slideEditions} slides bind:chosen={edition} />{/if}
           {#if of === "Handout"}
             <label class="row">
               <span>{say("pdf.perPage")}</span>

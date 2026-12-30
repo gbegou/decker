@@ -60,7 +60,7 @@ mod tests_outputs;
 #[cfg(test)]
 mod tests_spacing;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use decker_doc::{BlockId, Document};
@@ -117,6 +117,8 @@ pub struct Options {
     /// The output made: only its slides are written, numbered among themselves. `None`
     /// (the editor's pages, and a drawing) writes every slide, drafts included.
     pub output: Option<Output>,
+    /// The keys of the entries that only the slides left out cite: a file made of the rest is without them.
+    pub left_out: BTreeSet<String>,
     /// Writes the pages of this slide only, with the numbers it has among the others: much
     /// quicker than all of them, and the same pages when it [`stands_alone`]. `None` writes them all.
     pub only: Option<SlideId>,
@@ -460,12 +462,17 @@ fn on_last_page(content: &mut Content, call: Call) {
 }
 
 impl Options {
+    /// Whether a slide has pages.
+    pub fn has(&self, slide: &Slide) -> bool {
+        self.output.is_none() || self.output_of(slide).is_some()
+    }
+
     /// The output a slide is written for: `None` when it is left out, or for the pages of the editor. The
     /// speaker's notes are on paper: they have the slides of the talk, and those of the handout between them.
     fn output_of(&self, slide: &Slide) -> Option<Output> {
         let output = self.output?;
         let on_paper = (self.pages == Pages::Notes).then_some(Output::Handout);
-        [Some(output), on_paper].into_iter().flatten().find(|output| slide.attrs.visibility.is_in(*output))
+        [Some(output), on_paper].into_iter().flatten().find(|output| slide.attrs.is_in(*output))
     }
 }
 
@@ -474,7 +481,7 @@ impl Writer<'_> {
     fn write_slides(&mut self, content: &mut Content) {
         let only = self.options.only;
         // A slide keeps its rank among all: its section and numbers are worked out from it.
-        let written = |slide: &&Slide| self.options.output.is_none() || self.options.output_of(slide).is_some();
+        let written = |slide: &&Slide| self.options.has(slide);
         let slides = self.presentation.slides().iter().enumerate().filter(|(_, slide)| written(slide));
         for (index, slide) in slides {
             match only {

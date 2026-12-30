@@ -112,7 +112,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Remove link |  | Remove the link at the cursor and keep its text. |
 | Character style… |  | Give the selected text one of the document's character styles (Keyword, Species). |
 | Remove character style |  | Remove the character style from the selected text. |
-| Only in… |  | Choose which editions the selected blocks are in. |
+| Only in… |  | Choose which editions the selected blocks or slides are in. |
 | Clear formatting | `Ctrl+\` | Remove bold, italic, color and other formatting from the selected text. |
 
 ### Table
@@ -317,7 +317,8 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Talk and handout |  | Show the slide in the talk and in the handout. |
 | Talk only |  | Show the slide in the talk but not in the handout. |
 | Handout only |  | Print the slide in the handout but skip it in the talk. |
-| Draft |  | Keep the slide in the editor only, out of both the talk and the handout. |
+| Draft |  | Keep the slide in the editor only, out of every edition. |
+| Only in… |  | Choose which editions the selected blocks or slides are in. |
 | Edit layouts and themes |  | Edit the layouts and themes your slides share, or go back to the slides. |
 | New layout |  | Add a layout with a title and a text, and edit it. |
 | New theme |  | Add a theme and edit it. Layouts can share its fonts, colors and elements. |
@@ -393,6 +394,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Problems |  | Show or hide the errors and warnings in the presentation. |
 | Snap to guides |  | Snap elements you drag to edges and centers, on the slide and on other elements. Hold Alt to move freely. |
 | Grid |  | Show a 20-point grid on the slide and snap to it. |
+| Edition… |  | Choose an edition to dim what it leaves out. |
 | Show next click | `Ctrl+Shift+PageDown` | Show the slide after its next click and play its builds. |
 | Show previous click | `Ctrl+Shift+PageUp` | Show the slide before its last click. |
 | Next panel | `F6` | Move the keyboard to the next panel. Escape goes back to the text. |

@@ -85,7 +85,7 @@ const ATTRIBUTES: Record<SlideChange["type"], keyof SlideAttrs> = {
   Subsection: "subsection",
   Background: "background",
   Transition: "transition",
-  Visibility: "visibility",
+  Only: "only",
 };
 
 /** The first and last paragraphs selected; all of them when the element is, none in a cell. */

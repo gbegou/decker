@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 use decker_host::SessionId;
 use decker_session::OpenPresentation;
-use decker_slides::{format, Element, ElementId, Presentation, Slide, SlideId, Visibility};
+use decker_slides::{format, Element, ElementId, Presentation, Slide, SlideId, DRAFT};
 use serde_json::Value;
 
 use super::look::{around, LINES, ROOM};
@@ -95,11 +95,10 @@ fn line(index: usize, slide: &Slide) -> String {
     if slide.last_step() > 0 {
         about.push(format!("{} click(s)", slide.last_step()));
     }
-    match slide.attrs.visibility {
-        Visibility::Everywhere => {}
-        Visibility::TalkOnly => about.push("in the talk only".to_string()),
-        Visibility::HandoutOnly => about.push("in the handout only".to_string()),
-        Visibility::Draft => about.push("draft, shown nowhere".to_string()),
+    match slide.attrs.only.as_slice() {
+        [] => {}
+        [draft] if draft == DRAFT => about.push("draft, shown nowhere".to_string()),
+        tags => about.push(format!("only in {}", tags.join(", "))),
     }
     if !slide.notes.is_empty() {
         about.push("has notes".to_string());

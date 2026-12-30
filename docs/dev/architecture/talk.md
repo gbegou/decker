@@ -20,8 +20,7 @@ a PDF through `PdfDeck`. A page of a PDF stands where a slide would (its moment 
 both; only `Deck.showing` and `Deck.place` tell the host which it is.
 
 The moments of a presentation are those of Stage's present mode (`slides/present.ts`: every click of
-every slide of the talk, see [visibility](stage.md#visibility-the-talk-and-the-handout)). Numbers count the slides of the
-talk, so a slide in the handout only, or a draft, is skipped and has none there. The keys of a speaker have no modifier, so they are not shortcuts of the
+every slide of the edition presented, the talk unless another is chosen, see [editions](stage.md#editions-the-talk-the-handout-and-ones-own)). Numbers count those slides, so a slide in the handout only, or a draft, is skipped and has none there. The keys of a speaker have no modifier, so they are not shortcuts of the
 registry: `talkKey` (in `present.ts`) reads the arrows, Space, Page Up/Down,
 Home/End, digits then Enter to jump, B or `.` to black the audience; `letterCommand`
 (`ui/src/talk/keys.ts`) the letters (W or `,` white, F freeze, R back to where I was, P or D

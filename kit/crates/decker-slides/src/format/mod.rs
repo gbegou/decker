@@ -48,9 +48,10 @@
 //! |---|---|
 //! | `format`, the first line | the number of the format, when the first decker cannot read the file |
 //! | the top | the title block (as in `document.md`), `width`, `height`, `preamble`, `citation_style`, `slide_numbers` |
+//! | `[editions.short]` | an edition of its own, as in `document.md` |
 //! | `[[authors]]` | the authors |
 //! | `[[themes]]`, `[[layouts]]` | the themes and layouts, with their `placeholders` and `elements` |
-//! | `[[slides]]` | the slides: `layout`, `section`, `subsection`, `background`, `transition`, `visibility`, `notes` |
+//! | `[[slides]]` | the slides: `layout`, `section`, `subsection`, `background`, `transition`, `only`, `notes` |
 //! | `[[comments]]`, `[[proposals]]` | what there is to review (see `review.rs`) |
 //! | `[[….elements]]` | an element: its `type`, `rect`, `rotation`, `name`, `steps`, `reveal`, and the fields of its kind |
 //!
@@ -123,11 +124,11 @@ pub(crate) use limits::SIDE;
 /// The name of the file of a presentation, in its folder.
 pub const FILE_NAME: &str = "presentation.toml";
 
-/// The highest number of the format this version reads: that of a presentation with a list of its symbols (`format = 6`,
-/// the first line). One without says 5 when it has a dashed line, a paragraph with a spacing of its own, or a handout
+/// The highest number of the format this version reads: that of a presentation with editions, or with a slide that is
+/// not in all of them (`format = 7`, the first line). One without says 6 when it has a list of its symbols, 5 when it has a dashed line, a paragraph with a spacing of its own, or a handout
 /// with its own numbers, 4 when it has a gradient, a numbered list or a list whose levels have their own look, 3 when it has colors of its
 /// theme, else no number, so that every decker that can reads it. A `.dks` file says the same number (see `decker-container`); a folder has only this line.
-pub const FORMAT: u32 = 6;
+pub const FORMAT: u32 = 7;
 
 /// Why a file could not be read or written.
 #[derive(Debug, thiserror::Error)]

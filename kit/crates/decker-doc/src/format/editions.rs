@@ -1,4 +1,5 @@
-//! The editions and the tags of the header: a table for each, named after it.
+//! The editions and the tags of the header: a table for each, named after it. A presentation writes its editions the
+//! same way.
 //!
 //! ```toml
 //! [editions.client]
@@ -18,14 +19,13 @@ use decker_layout::unread;
 use serde::{Deserialize, Serialize};
 use toml::{Table, Value};
 
-use super::FormatError;
 use crate::answers::Answers;
 use crate::editions::{Edition, TagSettings};
 
 /// An edition as written: its id is the name of the table.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
-struct EditionEntry {
+pub struct EditionEntry {
     /// What people read.
     #[serde(skip_serializing_if = "String::is_empty")]
     name: String,
@@ -43,6 +43,7 @@ struct EditionEntry {
     question_text: bool,
     /// The fields decker does not know.
     #[serde(flatten)]
+    #[schemars(skip)]
     unread: Table,
 }
 
@@ -62,7 +63,7 @@ struct TagEntry {
 }
 
 /// Each entry of `tables` read, with its name.
-fn each<T: for<'de> Deserialize<'de>>(tables: Table) -> Result<Vec<(String, T)>, FormatError> {
+fn each<T: for<'de> Deserialize<'de>>(tables: Table) -> Result<Vec<(String, T)>, toml::de::Error> {
     tables.into_iter().map(|(name, value)| Ok((name, value.try_into()?))).collect()
 }
 
@@ -72,7 +73,7 @@ fn tables<T: Serialize>(entries: impl Iterator<Item = (String, T)>) -> Table {
 }
 
 /// Writes the editions.
-pub(super) fn written(editions: &[Edition]) -> Table {
+pub fn written(editions: &[Edition]) -> Table {
     tables(editions.iter().map(|edition| {
         let entry = EditionEntry {
             name: edition.name.clone(),
@@ -87,7 +88,11 @@ pub(super) fn written(editions: &[Edition]) -> Table {
 }
 
 /// Reads the editions.
-pub(super) fn read(tables: Table) -> Result<Vec<Edition>, FormatError> {
+///
+/// # Errors
+///
+/// When one has a value that is not what its field takes.
+pub fn read(tables: Table) -> Result<Vec<Edition>, toml::de::Error> {
     let editions = each::<EditionEntry>(tables)?.into_iter().map(|(id, entry)| Edition {
         id,
         name: entry.name,
@@ -113,7 +118,7 @@ pub(super) fn written_tags(tags: &[TagSettings]) -> Table {
 }
 
 /// Reads how the tags are numbered.
-pub(super) fn read_tags(tables: Table) -> Result<Vec<TagSettings>, FormatError> {
+pub(super) fn read_tags(tables: Table) -> Result<Vec<TagSettings>, toml::de::Error> {
     let tags = each::<TagEntry>(tables)?.into_iter().map(|(tag, entry)| TagSettings {
         tag,
         letter: entry.letter,

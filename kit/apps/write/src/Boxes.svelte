@@ -10,6 +10,8 @@
   import { languageChange, type LanguageTarget } from "$ui/document/languageChoice";
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentPdf } from "$ui/document/pdfSubject";
+  import { EVERYTHING } from "$ui/document/editions.svelte";
+  import { say } from "$ui/words/words";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import Help from "$ui/parts/Help.svelte";
   import LanguageMenu from "$ui/parts/LanguageMenu.svelte";
@@ -80,7 +82,10 @@
 {/if}
 {#if view.editions}
   <EditionMenu
-    {document}
+    find={() => document.editions()}
+    chosen={document.edition.chosen ?? EVERYTHING}
+    onchoose={(id) => document.edition.choose(id)}
+    onnone={() => (document.told = say("edition.none"))}
     x={window.innerWidth / 2 - 100}
     y={120}
     onclose={() => {

@@ -2,7 +2,7 @@
 
 use decker_slides::{
     Container, ElementAttrs, ElementKind, Layout, Output, Paragraph, Presentation, Rect, Sheets, SlideAttrs, SlideId,
-    TextBody, TextBox, Visibility,
+    TextBody, TextBox,
 };
 
 use super::tests::sound;
@@ -14,23 +14,23 @@ const RECT: Rect = Rect::new(100.0, 80.0, 400.0, 200.0);
 
 /// A presentation of four slides: talk only, handout only, draft, everywhere, all of a
 /// layout whose footer numbers them.
-fn four_visibilities() -> Presentation {
+fn four_slides() -> Presentation {
     let mut presentation = Presentation::new();
     presentation.push_layout(Layout { name: "Numbered".into(), ..Layout::default() });
     let footer = ElementAttrs { rect: RECT, ..ElementAttrs::default() };
     let body = TextBody::plain(&["Page {{slide}} of {{slides}}"]);
     let numbered = Container::Layout("Numbered".into());
     presentation.push_element(&numbered, footer, ElementKind::Text(TextBox { body, ..TextBox::default() }));
-    for visibility in [Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft, Visibility::Everywhere] {
+    for tags in ["talk", "handout", "draft", ""] {
         let layout = Some("Numbered".into());
-        presentation.push_slide(SlideAttrs { visibility, layout, ..SlideAttrs::default() });
+        presentation.push_slide(SlideAttrs { only: decker_doc::tags_in([tags]), layout, ..SlideAttrs::default() });
     }
     presentation
 }
 
 #[test]
 fn the_handout_has_the_numbers_of_the_talk() {
-    let presentation = four_visibilities();
+    let presentation = four_slides();
     let numbers = |output| -> Vec<String> {
         let of = |index| super::Variables::of(&presentation, index, output).fill("{{slide}}/{{slides}}");
         (0..4).map(of).collect()
@@ -43,7 +43,7 @@ fn the_handout_has_the_numbers_of_the_talk() {
 
 #[test]
 fn an_output_has_only_its_slides_and_the_editor_has_them_all() {
-    let presentation = four_visibilities();
+    let presentation = four_slides();
     let ids: Vec<SlideId> = presentation.slides().iter().map(|slide| slide.id).collect();
     let pages = |output| {
         let typeset = sound(&presentation, &Options { output, ..Options::default() });
@@ -61,7 +61,7 @@ fn an_output_has_only_its_slides_and_the_editor_has_them_all() {
 
 #[test]
 fn the_notes_have_the_slides_of_the_talk_and_those_of_the_handout() {
-    let presentation = four_visibilities();
+    let presentation = four_slides();
     let ids: Vec<_> = presentation.slides().iter().map(|slide| slide.id).collect();
     let options = Options { pages: Pages::Notes, output: Some(Output::Talk), ..Options::default() };
     let written = sound(&presentation, &options).written;

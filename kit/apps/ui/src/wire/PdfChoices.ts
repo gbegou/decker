@@ -34,7 +34,8 @@ metadata: FileMetadata | null,
  */
 hide_authors: boolean | null, 
 /**
- * The edition printed, by its id; `None` for the one used by itself. A presentation has none.
+ * The edition printed, by its id; `None` for the one used by itself. That of a presentation is then the talk or
+ * the handout, as its pages ask.
  */
 edition: string | null, 
 /**

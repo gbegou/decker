@@ -4,12 +4,14 @@
 //! [`Shown`](crate::Shown): a [`SlideDelta`] after every change, with the pages of the
 //! slides that changed; a [`SlideShown`] when only the selection moved.
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 use ts_rs::TS;
 
 use decker_doc::Diagnostic;
 use decker_slides::edit::Selection;
-use decker_slides::{ElementId, Output, Rect, Size, SlideId, SlidesPdf};
+use decker_slides::{slides_in, ElementId, Output, Presentation, Rect, Size, SlideId, SlidesPdf};
 use decker_text::{CharStyle, InlineKind};
 use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
@@ -168,5 +170,56 @@ pub(crate) fn typesetting(of: SlidesPdf) -> (Pages, Option<Output>) {
         SlidesPdf::Sheets(sheets) => (Pages::Sheets(sheets), Some(Output::Handout)),
         SlidesPdf::Everything => (Pages::Slides, None),
         SlidesPdf::Notes => (Pages::Notes, Some(Output::Talk)),
+    }
+}
+
+/// What a file of an edition is typeset from.
+pub(crate) struct Printed<'a> {
+    /// The presentation, or a copy with the slides of the edition alone.
+    pub presentation: Cow<'a, Presentation>,
+    /// Its pages.
+    pub pages: Pages,
+    /// Which slides have pages; `None` for all of them.
+    pub output: Option<Output>,
+}
+
+/// What a file is typeset from: the slides `of` says, or those of an edition, on the pages `of` says.
+///
+/// # Errors
+///
+/// A sentence: the presentation has no such edition, or no slide is in it.
+pub(crate) fn printed<'a>(
+    presentation: &'a Presentation,
+    of: SlidesPdf,
+    edition: Option<&str>,
+) -> Result<Printed<'a>, String> {
+    let (pages, usual) = typesetting(of);
+    let Some(id) = edition.filter(|id| !id.is_empty()) else {
+        some_slide(presentation, usual)?;
+        return Ok(Printed { presentation: Cow::Borrowed(presentation), pages, output: usual });
+    };
+    let (mut made, output) = presentation.in_edition(id)?;
+    if made.slides().is_empty() {
+        return Err(format!("No slide is in the edition \"{id}\"."));
+    }
+    some_slide(&made, output)?;
+    if pages == Pages::Notes && output == Some(Output::Talk) {
+        // The notes of the talk have those of the handout's slides between them, which are not in this edition.
+        made = Cow::Owned(made.keeping(|slide| slide.attrs.is_in(Output::Talk)));
+    }
+    Ok(Printed { presentation: made, pages, output })
+}
+
+/// Refuses an output without a slide: it would still be one empty page, since Typst always makes one.
+fn some_slide(presentation: &Presentation, output: Option<Output>) -> Result<(), String> {
+    match output {
+        Some(output) if slides_in(presentation.slides(), output) == 0 => {
+            let (name, only) = match output {
+                Output::Talk => ("talk", "Talk only"),
+                Output::Handout => ("handout", "Handout only"),
+            };
+            Err(format!("No slide is in the {name}. Set Show in to Talk and handout, or {only}, for a slide."))
+        }
+        _ => Ok(()),
     }
 }

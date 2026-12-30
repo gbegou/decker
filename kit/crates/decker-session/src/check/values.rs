@@ -77,6 +77,20 @@ pub(super) fn typed_as_words(checked: &Checked<'_>, found: &mut Vec<Diagnostic>)
     }
 }
 
+/// A value of the file that takes the place of the total of the points.
+pub(super) fn total_replaced(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let has_points = points_among(checked.others.with(checked.document), checked.document.shown_tags()).is_some();
+    let is_used = checked.document.value_uses().iter().any(|(name, _)| name == POINTS)
+        || checked.document.values_in_title().iter().any(|name| name == POINTS);
+    if !has_points || !is_used || checked.companions.values.get(POINTS).is_none() {
+        return;
+    }
+    let message = format!("{POINTS} in {VALUES_FILE} is printed in place of the total of your points.");
+    let hint = "Give that value another name to print the total.";
+    let place = Place::File { name: VALUES_FILE.to_string(), line: None };
+    found.push(Diagnostic::note("values.total", place, message).with_hint(hint));
+}
+
 /// The values that no formula uses, in one line.
 pub(super) fn unused(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     // A chapter open alone does not use those of the others.

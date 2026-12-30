@@ -80,6 +80,7 @@ pub use editions::{left_out, tags_in, tags_of, ApartParts, Edition, TagSettings,
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};
 pub use label::{folded, label_fault, slug, usable_label, words_of_label};
 pub use layout_proposal::{LayoutProposal, ProposedLayout};
+pub use left_out::Named;
 pub use meta::{Author, Metadata};
 pub use nesting::{depth_next_to, from_inside, group_end};
 pub use notation_uses::{short_formula, NotationUse, UseKind};

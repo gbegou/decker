@@ -10,20 +10,22 @@
 //! What a window is then told is in two sizes: a [`SlideShown`] for what a mere selection changes (the
 //! frames, the caret), at once; a [`SlideDelta`] with the pages that differ, after typesetting.
 
+use std::borrow::Cow;
 use std::time::Instant;
 
 use decker_doc::Diagnostic;
 use decker_slides::edit::{Clipboard, Command, EditError, Editor, NewElement, Selection, Stamp};
-use decker_slides::{format, Container, SlideId};
+use decker_slides::{format, Container, Presentation, SlideId};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
 use super::called::{as_first_slide, follow_first_slide};
+use super::editions::editions;
 use super::shown::{ElementFrame, SlideDelta, SlideLayers, SlidePage, SlideShown};
 use super::typing::follows;
 use super::unread::unread;
 use super::unseen::unseen;
-use super::view::{Asked, SlideView};
+use super::view::{Asked, PresentedEdition, SlideView};
 use super::whole::{SlideJob, SlideWhole};
 use super::{parse, OpenPresentation, SlideStepped, Typing};
 use crate::folder::FolderError;
@@ -278,7 +280,14 @@ impl OpenPresentation {
         let (files, options) = self.typesetting();
         let files = files.in_a_hurry();
         let state = self.state();
-        let asked = Asked { engine, presentation: &self.presentation, files: &files, options: &options, state };
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            state,
+            edition: &PresentedEdition::default(),
+        };
         self.view.show_alone(asked, slide).then(|| self.delta(engine))
     }
 
@@ -289,6 +298,7 @@ impl OpenPresentation {
         diagnostics.extend_from_slice(self.view.said());
         diagnostics.extend(unseen(&self.presentation));
         diagnostics.extend(unread(&self.presentation));
+        diagnostics.extend(editions(&self.presentation));
         // A stable sort keeps the order of the slides among equals.
         diagnostics.sort_by_key(|one| one.severity);
         let slides: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();
@@ -319,8 +329,14 @@ impl OpenPresentation {
         let design = self.shown_design()?;
         let (files, options) = self.typesetting();
         let files = files.in_a_hurry();
-        let asked =
-            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            state: self.state(),
+            edition: &PresentedEdition::default(),
+        };
         SlideView::design_page(&asked, &design)
     }
 
@@ -343,8 +359,15 @@ impl OpenPresentation {
     /// A sentence, when Typst refused the presentation.
     pub fn presented(&mut self, engine: &Engine, slide: SlideId, click: u32) -> Result<Option<SlidePage>, String> {
         let (files, options) = self.typesetting();
-        let asked =
-            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
+        let (made, edition) = presented_edition(&self.presentation, self.presented.as_deref());
+        let asked = Asked {
+            engine,
+            presentation: &made,
+            files: &files,
+            options: &options,
+            state: self.state(),
+            edition: &edition,
+        };
         self.view.presented(asked, slide, click)
     }
 
@@ -356,13 +379,24 @@ impl OpenPresentation {
     /// A sentence, when Typst refused the presentation.
     pub fn layers(&mut self, engine: &Engine, slide: SlideId) -> Result<Option<SlideLayers>, String> {
         let (files, options) = self.typesetting();
-        let asked =
-            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
+        let (mut made, mut edition) = presented_edition(&self.presentation, self.presented.as_deref());
+        if made.slide(slide).is_none() {
+            // A slide that is not in the edition presented can still be played in the editor.
+            (made, edition) = (Cow::Borrowed(&self.presentation), PresentedEdition::default());
+        }
+        let asked = Asked {
+            engine,
+            presentation: &made,
+            files: &files,
+            options: &options,
+            state: self.state(),
+            edition: &edition,
+        };
         self.view.layers(asked, slide)
     }
 
     /// The page that shows a slide at a click (see [`OpenPresentation::presented`]), as a
-    /// PNG picture `pixels` pixels to the point.
+    /// PNG picture `pixels` pixels to the point. It is that of the talk, whatever is presented.
     ///
     /// # Errors
     ///
@@ -375,8 +409,44 @@ impl OpenPresentation {
         pixels: f32,
     ) -> Result<Option<Vec<u8>>, String> {
         let (files, options) = self.typesetting();
-        let asked =
-            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            state: self.state(),
+            edition: &PresentedEdition::default(),
+        };
         self.view.presented_png(asked, slide, click, pixels)
     }
+
+    /// Presents an edition from now on, in every window; `None` for the talk.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when the presentation has no such edition.
+    pub fn present_edition(&mut self, id: Option<String>) -> Result<(), String> {
+        if let Some(id) = &id {
+            self.presentation.in_edition(id)?;
+        }
+        self.presented = id;
+        Ok(())
+    }
+
+    /// The id of the edition presented; `None` for the talk.
+    pub fn edition_presented(&self) -> Option<&str> {
+        self.presented.as_deref()
+    }
+}
+
+/// The presentation as the edition presented has it. One that was taken out since is the talk again.
+fn presented_edition<'a>(
+    presentation: &'a Presentation,
+    id: Option<&str>,
+) -> (Cow<'a, Presentation>, PresentedEdition) {
+    let of = |id: &str| {
+        let (made, output) = presentation.in_edition(id).ok()?;
+        Some((made, PresentedEdition { id: id.to_string(), output }))
+    };
+    id.and_then(of).unwrap_or_else(|| (Cow::Borrowed(presentation), PresentedEdition::default()))
 }

@@ -101,7 +101,7 @@ The word a physicist finds in Word, PowerPoint, Keynote, LaTeX or a reference
 manager, when there is one: Speaker notes, Alt text, Placeholder, Slide
 master or Layout, Footnote, Caption, Cross-reference, Citation, Bibliography,
 Track changes, Comments, Handout, Presenter view. A word of our own only
-where the thing is our own (Visibility, Notations), and then one word for
+where the thing is our own (Edition, Notations), and then one word for
 it everywhere (`glossary.md`).
 
 Three words that must not be mixed:

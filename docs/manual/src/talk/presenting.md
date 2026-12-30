@@ -50,6 +50,12 @@ behind.
 
 If you started the talk from decker Stage, anything you change there shows up in decker Talk right away.
 
+## Presenting another edition
+
+If your presentation has [editions of its own](../stage/slides.md#a-short-version-of-your-talk), click **Edition…** in the
+presenter view and choose one. You stay on the current slide if that edition has it. Your audience only sees the slides change. From decker Stage, choose
+the edition under **View, Edition…** before you press **F5**.
+
 ## Before the big day
 
 - Try everything on the projector: both windows, and a video with sound.

@@ -1,7 +1,7 @@
 <!--
   Presenting, simply: the slide on the whole window, click by click. A click, Space,
   Enter or an arrow goes on; Backspace or the arrow back goes back; Escape leaves.
-  Only the slides of the talk are shown, as decker Talk shows them (`Screen`): builds
+  Only the slides of the talk are shown, or those of the edition seen in the editor, as decker Talk shows them (`Screen`): builds
   play, slides come in with their transitions. (decker Talk, with the presenter's window,
   notes and clock, is another app.)
 -->
@@ -23,7 +23,8 @@
   // The slides are those of when presenting started: editing is not possible meanwhile.
   // svelte-ignore state_referenced_locally
   const model = presentation.model;
-  const moments = model ? momentsOf(model) : [];
+  // svelte-ignore state_referenced_locally
+  const moments = model ? momentsOf(model, presentation.presented) : [];
   // svelte-ignore state_referenced_locally
   let rank = $state(startAt(moments, presentation.slide));
   let screen: HTMLDivElement | undefined = $state();

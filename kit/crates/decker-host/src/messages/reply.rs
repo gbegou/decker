@@ -173,7 +173,8 @@ pub enum Reply {
         /// The files of values in the folder of the document, its own first: one is chosen when there are several.
         value_files: Vec<String>,
     },
-    /// The editions of a document, the one used by itself first; empty when there is nothing to choose.
+    /// The editions of a document, the one used by itself first; empty when there is nothing to choose. Those of a
+    /// presentation start with its talk and its handout.
     Editions {
         /// The editions.
         editions: Vec<Edition>,

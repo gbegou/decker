@@ -34,6 +34,14 @@ title, author or date, and decker removes the camera data from pictures and vide
 A PDF can't play videos, so it shows the poster frame instead. To give a talk with videos, use
 [decker Talk](../talk/presenting.md).
 
+### Export an edition
+
+If you made [editions](slides.md#a-short-version-of-your-talk), the box also has an **Edition** list. *As chosen above* gives you the
+usual slides. Choose an edition to get its slides instead, as a handout, one page per click or with your notes. PowerPoint files,
+pictures and Typst projects ask you too.
+
+What an edition leaves out isn't in the file at all, speaker notes included.
+
 ## PowerPoint
 
 Look through the file before you send it. In particular:

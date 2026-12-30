@@ -40,7 +40,7 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 17] = [
+const CHECKS: [Check; 18] = [
     differences,
     unknown_citations,
     unknown_references,
@@ -58,6 +58,7 @@ const CHECKS: [Check; 17] = [
     values::missing,
     values::typed_as_words,
     values::unused,
+    values::total_replaced,
 ];
 
 /// Runs every check. The findings are in the order of the document within each check.

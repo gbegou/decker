@@ -1,30 +1,39 @@
 <!--
-  The list View, Edition opens: the pages dim what the edition chosen leaves out.
+  The list View, Edition opens: the pages, or the strip of slides, dim what the edition chosen leaves out. In
+  decker Talk it chooses the edition presented.
 -->
 <script lang="ts">
   import { EVERYTHING, editionName } from "../document/editions.svelte";
-  import type { OpenDocument } from "../document/open.svelte";
   import type { Edition } from "../wire/Edition";
   import { say } from "../words/words";
   import ContextMenu, { type Line } from "./ContextMenu.svelte";
 
   interface Props {
-    document: OpenDocument;
+    /** Finds the editions to choose from. */
+    find: () => Promise<Edition[]>;
+    /** The id of the one chosen now. */
+    chosen: string;
+    /** Chooses one. */
+    onchoose: (id: string) => void;
+    /** Whether one has nothing to show: it cannot be chosen. */
+    isEmpty?: (edition: Edition) => boolean;
+    /** Called instead of showing an empty list. */
+    onnone?: () => void;
     /** Where the list opens, in pixels from the top left of the window. */
     x: number;
     y: number;
     /** Called when the list closes. */
     onclose: () => void;
   }
-  let { document, x, y, onclose }: Props = $props();
+  let { find, chosen, onchoose, isEmpty = () => false, onnone = () => {}, x, y, onclose }: Props = $props();
 
   let editions = $state.raw<Edition[] | null>(null);
   // Asked once, when the list opens.
   $effect(() => {
-    void document.editions().then((found) => {
+    void find().then((found) => {
       editions = found;
       if (found.length > 0) return;
-      document.told = say("edition.none");
+      onnone();
       onclose();
     });
   });
@@ -33,11 +42,12 @@
     (editions ?? []).map(
       (edition): Line => ({
         label: editionName(edition),
-        note: edition.shows.join(", "),
+        note: isEmpty(edition) ? say("edition.empty") : edition.shows.join(", "),
+        enabled: !isEmpty(edition),
         name: edition.id || "untagged",
         rule: edition.id === EVERYTHING,
-        ticked: edition.id === (document.edition.chosen ?? EVERYTHING),
-        run: () => document.edition.choose(edition.id),
+        ticked: edition.id === chosen,
+        run: () => onchoose(edition.id),
       }),
     ),
   );

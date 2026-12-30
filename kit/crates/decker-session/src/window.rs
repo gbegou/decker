@@ -40,4 +40,10 @@ pub enum WindowRequest {
         /// The slide shown last; `None` when the talk showed none.
         slide: Option<decker_slides::SlideId>,
     },
+    /// The presenter's window of decker Talk presents another edition: the audience's window asks for its pages
+    /// again, whose numbers are others. The host says it (`Call::SlidesPresentEdition`).
+    PresentsEdition {
+        /// The id of the edition; `None` for the talk.
+        edition: Option<String>,
+    },
 }

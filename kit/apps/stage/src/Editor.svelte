@@ -63,7 +63,10 @@
   import { slidesFinder } from "$ui/slides/finder";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
-  import { isIn, shownNumber } from "$ui/slides/visibility";
+  import { EVERYTHING } from "$ui/document/editions.svelte";
+  import EditionBox from "$ui/parts/EditionBox.svelte";
+  import EditionMenu from "$ui/parts/EditionMenu.svelte";
+  import { editionsOf, isIn, shownNumber } from "$ui/slides/editions";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { PdfChoices } from "$ui/wire/PdfChoices";
@@ -155,6 +158,12 @@
     alignToSlide: false,
     snapping: SNAPPING,
     presenting: false,
+    editions: false,
+    onlyIn: () => {
+      view.inspector = true;
+      presentation.order.until(tick().then(() => inspector?.focusOnly()));
+    },
+    present: () => presentation.order.until(presentHere()),
     pathTool: null,
     format: null,
     openAddress: (address) => void work.openAddress(address),
@@ -280,11 +289,20 @@
     view.language = presentation.selection?.type === "Text" ? "selection" : boxOf(presentation.selection) !== null ? "box" : "presentation";
   }
 
+  /** Presents in this window, simply: the edition seen in the editor, or the talk. */
+  async function presentHere(): Promise<void> {
+    await work.attempt(async () => {
+      await presentation.presentEdition(presentation.seen);
+      view.presenting = true;
+    });
+  }
+
   /**
    * Presents with decker Talk (talk.ts), from the first slide or the one shown. When Talk
    * cannot be started, says why and presents in this window's simple present mode instead.
    */
   async function present(fromHere: boolean): Promise<boolean> {
+    await work.attempt(() => presentation.presentEdition(presentation.seen));
     const why = await presentWithTalk(presentation, fromHere ? presentation.slide : null);
     // The keys pressed next are for Talk, which hears them once it shows: none goes in the slide.
     if (why === null) return false;
@@ -373,7 +391,7 @@
   const counts = $derived.by(() => {
     const count = presentation.slides.length;
     // "Slide 3 of 4" counts the talk: when some slides are not in it, that is said.
-    const talk = (presentation.model?.slides ?? []).filter((slide) => isIn(slide.attrs.visibility, "Talk")).length;
+    const talk = (presentation.model?.slides ?? []).filter((slide) => isIn(slide.attrs.only, "talk")).length;
     const slides = say(talk === count ? "slideStatus.slides" : "slideStatus.slidesTalk", { count, talk });
     const all = [{ name: "slides", text: slides }];
     // The talk's number, and the handout's when it differs (see `shownNumber`).
@@ -490,7 +508,7 @@
             onadd={() => commands.choose("newSlide")}
             {commands}
             menuItems={["duplicateSlide", "deleteSlide", "newSlide"]}
-            visibilityItems={["visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft"]}
+            showInItems={["showInBoth", "showInTalk", "showInHandout", "slideDraft"]}
             onaddWith={(layout) => presentation.run({ type: "AddSlide", value: { layout } })}
           />
         {/if}
@@ -592,6 +610,20 @@
       }}
     />
   {/if}
+  <EditionBox {work} slides />
+  {#if view.editions}
+    <EditionMenu
+      find={() => Promise.resolve(editionsOf(presentation.model))}
+      chosen={presentation.seen ?? EVERYTHING}
+      onchoose={(id) => (presentation.edition = id)}
+      x={window.innerWidth / 2 - 100}
+      y={120}
+      onclose={() => {
+        view.editions = false;
+        canvas?.focus();
+      }}
+    />
+  {/if}
   {#if view.pdf}
     <PdfDialog subject={slidesPdf(presentation)} onexport={exportPdf} onclose={closePdf} />
   {/if}
@@ -610,6 +642,7 @@
       {presentation}
       onleave={() => {
         view.presenting = false;
+        void presentation.presentEdition(null);
         canvas?.focus();
       }}
     />

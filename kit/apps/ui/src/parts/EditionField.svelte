@@ -12,27 +12,39 @@
     editions: Edition[];
     /** The id of the one chosen; `null` for the first. */
     chosen: string | null;
+    /** Whether they are those of a presentation. */
+    slides?: boolean;
   }
-  let { editions, chosen = $bindable() }: Props = $props();
+  let { editions, chosen = $bindable(), slides = false }: Props = $props();
   const now = $derived(editions.find((one) => one.id === chosen) ?? editions[0]);
+  const hint = $derived(now && editionHint(now, slides));
 </script>
 
 {#if now}
   <label class="row">
     <span>{say("edition.edition")}</span>
-    <select data-field="edition" value={now.id} onchange={(event) => (chosen = event.currentTarget.value)} aria-describedby="edition-hint">
+    <select data-field="edition" value={now.id} onchange={(event) => (chosen = event.currentTarget.value || null)} aria-describedby="edition-hint">
       {#each editions as edition}<option value={edition.id}>{editionName(edition)}</option>{/each}
     </select>
   </label>
-  <p class="hint" id="edition-hint">{editionHint(now)}</p>
+  {#if hint}<p class="hint" id="edition-hint">{hint}</p>{/if}
 {/if}
 
 <style>
   .row {
-    display: grid;
-    grid-template-columns: 130px 1fr;
+    display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-4);
+  }
+  /* As wide as the names of the other fields of the PDF box. */
+  .row > span {
+    flex: none;
+    width: 104px;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+  .row > select {
+    flex: 1;
   }
   .hint {
     margin: 0;

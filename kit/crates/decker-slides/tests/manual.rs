@@ -36,8 +36,9 @@ fn every_example_is_read_without_a_word() {
     }
 }
 
-/// The records of a file that decker writes for itself: the page says only where they are.
-const OWN: [&str; 2] = ["CommentRecord", "ProposalRecord"];
+/// What the page has no words for: the records that decker writes for itself, and the answers of an exam, which
+/// only a document has.
+const OWN: [&str; 3] = ["CommentRecord", "ProposalRecord", "Answers"];
 
 /// The words that are the usual ones, which are not written, and `none`, which is an older way to say so.
 const USUAL: [&str; 9] = ["Cut", "solid", "With", "EaseInOut", "WhenShown", "none", "everywhere", "automatic", "talk"];

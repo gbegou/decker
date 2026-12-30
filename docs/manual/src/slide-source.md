@@ -66,6 +66,16 @@ These come first, before any `[[…]]`.
 | `track_changes`, `hide_authors` | `true` to track your changes, or to leave the authors out. |
 | `file` | Your changes to the PDF [metadata](write/export.md#pdf-options): `title`, `authors`, `subject`, `keywords`, `date`, or `anonymous = true` for none at all. |
 
+Each edition of your own is a table under `editions`, with a name and the tags it shows:
+
+```toml
+[editions.short]
+name = "Short version"
+shows = ["short"]
+```
+
+The `values`, `answers` and `question_text` that an edition of a document can have do nothing for slides.
+
 Each author is an `[[authors]]` table with `name`, `email`, `orcid`, `corresponding`, and `affiliations`: `[1, 2]` means
 the first and second institution in your list. Each `[[pictures]]` table holds the [caption and credit](stage/elements.md#captions-and-credits)
 for one picture: `file`, `caption`, `credit`, `license`, `link`.
@@ -87,11 +97,9 @@ you change `width` and `height` here, elements stay where they are: a layout mad
 | `layout` | The layout's name. |
 | `section`, `subsection` | The section or subsection that starts at this slide. |
 | `background` | A [color](#colors). |
-| `visibility` | `"talk"`, `"handout"` or `"draft"`. Without it, the slide is in both the talk and the handout. |
+| `only` | The [editions](stage/slides.md#a-short-version-of-your-talk) the slide is in, by their tags: `["talk"]`, `["handout"]`, `["draft"]`, or your own, such as `["short"]`. Without it, the slide is in all of them. |
 | `transition`, `transition_duration` | `"Fade"` or `"Push"`, and how many seconds it takes. |
 | `notes` | Your speaker notes, in Markdown. |
-
-`hidden = true` is how older files wrote `visibility = "draft"`.
 
 ## Elements
 

@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::element::{Element, ElementKind, Part};
-use crate::visibility::Visibility;
 
 /// The identity of a slide while the presentation is open; not saved, like
 /// [`crate::ElementId`].
@@ -53,8 +52,10 @@ pub struct SlideAttrs {
     pub background: Option<Paint>,
     /// How it comes in.
     pub transition: Transition,
-    /// Whether it is in the talk, the handout, both, or neither (a draft).
-    pub visibility: Visibility,
+    /// The tags of the editions it is in, as for a block of a document; none for all of them. The talk shows `talk`,
+    /// the handout `handout`, and no edition `draft` (see [`crate::Output`]).
+    #[serde(default)]
+    pub only: Vec<String>,
     /// The fields decker does not know, those of its parts by their way: see [`decker_layout::unread`].
     #[serde(default, skip_serializing_if = "Unread::is_empty")]
     #[ts(as = "Option<Unread>", optional)]

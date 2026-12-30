@@ -81,7 +81,9 @@ pub fn export_presentation(
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     let exported = slides_for_export(engine, presentation, files, options)?;
     let templates = [(TEMPLATE_FILE, template()), (SLIDES_TEMPLATE_FILE, slides_template())];
-    write(exported, &templates, &options.texts, files, (to, Cleaner::new(&presentation.meta)))
+    let mut cleaner = Cleaner::new(&presentation.meta);
+    cleaner.left_out.clone_from(&options.left_out);
+    write(exported, &templates, &options.texts, files, (to, cleaner))
 }
 
 /// Writes the files of a project: the source, decker's templates, the person's own Typst

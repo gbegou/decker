@@ -10,6 +10,7 @@ use decker_text::{Color, Paint, Text};
 
 use super::{read, write, FormatError};
 use crate::animation::{Changes, Easing, Step, Trigger};
+use crate::editions::SlideNumbers;
 use crate::element::{ElementAttrs, ElementKind};
 use crate::geometry::{Point, Rect, Size};
 use crate::kinds::{
@@ -24,7 +25,6 @@ use crate::slide::{Effect, SlideAttrs, Transition};
 use crate::style::{Dash, Stroke, Style};
 use crate::text::{Paragraph, TextBody, VerticalAlign};
 use crate::theme::{Layout, PlaceholderStyle, Preset, Theme};
-use crate::visibility::{SlideNumbers, Visibility};
 
 /// A text from its Markdown.
 fn text(source: &str) -> Text {
@@ -278,7 +278,7 @@ fn every_kind_of_element_comes_back_with_its_attributes() {
         name: "first".into(),
         background: Some(color("#101010").into()),
         transition,
-        visibility: Visibility::TalkOnly,
+        only: vec!["talk".into()],
         ..SlideAttrs::default()
     });
     let step = Step {
@@ -376,44 +376,32 @@ fn an_acronym_is_told_from_a_citation() {
 }
 
 #[test]
-fn each_visibility_is_written_as_one_key_and_comes_back() {
+fn the_editions_and_the_tags_of_the_slides_are_written_and_come_back() {
     let mut presentation = Presentation::new();
-    let visibilities = [Visibility::Everywhere, Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft];
-    for visibility in visibilities {
-        presentation.push_slide(SlideAttrs { visibility, ..SlideAttrs::default() });
+    for only in ["", "talk", "talk short"] {
+        presentation.push_slide(SlideAttrs { only: decker_doc::tags_in([only]), ..SlideAttrs::default() });
     }
+    let shows = vec!["short".to_string()];
+    let short = decker_doc::Edition { id: "short".into(), name: "Short version".into(), shows, ..Default::default() };
+    presentation.meta.editions = vec![short];
     let expected = "\
+format = 7
 width = 960.0
 height = 540.0
 
+[editions.short]
+name = \"Short version\"
+shows = [\"short\"]
+
 [[slides]]
 
 [[slides]]
-visibility = \"talk\"
+only = [\"talk\"]
 
 [[slides]]
-visibility = \"handout\"
-
-[[slides]]
-visibility = \"draft\"
+only = [\"talk\", \"short\"]
 ";
     check(&presentation, Some(expected));
-}
-
-#[test]
-fn a_slide_hidden_in_an_older_file_is_a_draft_and_is_written_with_the_new_key() {
-    let source = "width = 960.0\nheight = 540.0\n\n[[slides]]\nhidden = true\n\n[[slides]]\nhidden = false\n";
-    let presentation = read(source, &BTreeSet::new()).unwrap();
-    let read: Vec<Visibility> = presentation.slides().iter().map(|slide| slide.attrs.visibility).collect();
-    assert_eq!(read, [Visibility::Draft, Visibility::Everywhere]);
-    let written = write(&presentation).unwrap();
-    assert!(written.contains("visibility = \"draft\"") && !written.contains("hidden"), "{written}");
-}
-
-#[test]
-fn a_visibility_not_known_is_refused() {
-    let source = "width = 1.0\nheight = 1.0\n[[slides]]\nvisibility = \"nowhere\"\n";
-    assert!(read(source, &BTreeSet::new()).is_err());
 }
 
 #[test]
@@ -470,9 +458,9 @@ fn a_presentation_painted_with_its_theme_says_its_format_first() {
 #[test]
 fn a_file_of_a_newer_decker_is_refused_with_what_to_do() {
     for more in ["", "sparkle = true\n"] {
-        let source = format!("# A talk\nformat = 7\n{more}width = 960.0\nheight = 540.0\n");
+        let source = format!("# A talk\nformat = 8\n{more}width = 960.0\nheight = 540.0\n");
         let said = read(&source, &BTreeSet::new()).expect_err("too new").to_string();
-        assert!(said.contains("newer version of decker (format 7). Update decker"), "{said}");
+        assert!(said.contains("newer version of decker (format 8). Update decker"), "{said}");
     }
     let said = read("format = 3\nwidth = \"wide\"\n", &BTreeSet::new()).expect_err("a wrong value").to_string();
     assert!(said.contains("line 2"), "{said}");

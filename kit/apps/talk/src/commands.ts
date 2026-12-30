@@ -24,6 +24,10 @@ export interface Window {
   openAudience: () => void;
   /** Puts the audience's window on the presenter's screen and the presenter's on the audience's. */
   swapScreens: () => void;
+  /** Opens the list of the editions to present. */
+  chooseEdition: () => void;
+  /** Whether the presentation has editions of its own to choose from. */
+  hasEditions: () => boolean;
   /** Ends the talk: back to the start screen (or to decker Stage). */
   end: () => void;
   /** The F1 help: the keys of a speaker. */
@@ -102,6 +106,7 @@ export function commandsOf(talk: Talk, window: Window): Registry {
     { id: "openAudience", run: window.openAudience },
     { id: "swapScreens", run: window.swapScreens },
     { id: "presenterView", run: () => (window.presenterShown = !window.presenterShown), active: () => window.presenterShown },
+    { id: "talkEdition", run: window.chooseEdition, enabled: window.hasEditions },
     { id: "talkHelp", shortcut: "F1", run: window.help },
     { id: "talkEnd", run: window.end },
   );

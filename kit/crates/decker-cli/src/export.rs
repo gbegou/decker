@@ -80,7 +80,8 @@ pub struct Arguments {
     /// drawings are programs, so only use this for documents you trust
     #[arg(long)]
     pub typeset_drawings: bool,
-    /// Write this edition of a document, such as `key`; `all` leaves nothing out [default: its first edition]
+    /// Write this edition, such as `key`; `all` leaves nothing out [default: the first edition of a document, the
+    /// handout of a presentation]
     #[arg(long, value_name = "EDITION")]
     pub edition: Option<String>,
     /// Print the named values of another file in the document folder, such as `values-B.toml` [default:

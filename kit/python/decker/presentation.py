@@ -376,6 +376,7 @@ class Presentation(Versioned):
         tagged: bool = True,
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
+        edition: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
         """Exports a PDF. ``of`` says which slides: ``"handout"`` (one page per slide), ``"talk"`` (one page per
@@ -384,6 +385,9 @@ class Presentation(Versioned):
 
         For a handout on paper, give ``per_page``: 2, 4 or 6 slides on each A4 page. With ``lines=True`` there are lines
         for taking notes next to each slide.
+
+        ``edition`` exports the slides of one edition on these pages, by its id: ``"talk"``, ``"handout"`` or one of your
+        own. ``"all"`` leaves no slide out.
 
         The other options work as in :meth:`decker.Document.export_pdf`. They're for this file only; for anything
         you leave out, decker uses what the presentation says."""
@@ -397,7 +401,7 @@ class Presentation(Versioned):
         elif lines:
             raise ValueError("lines needs per_page")
         self._look()
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, metadata=metadata)
         self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=slides, choices=asked)
 
     def check_pdf(
@@ -416,17 +420,18 @@ class Presentation(Versioned):
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
-    def export_pptx(self, path: str | os.PathLike[str]) -> list[Diagnostic]:
-        """Exports to PowerPoint. Returns what decker couldn't carry over exactly."""
-        return self.export(path, "powerpoint")
+    def export_pptx(self, path: str | os.PathLike[str], *, edition: str | None = None) -> list[Diagnostic]:
+        """Exports to PowerPoint, as :meth:`export` does. Slides that aren't in the talk are hidden slides there."""
+        return self.export(path, "powerpoint", edition=edition)
 
-    def export(self, path: str | os.PathLike[str], format: str) -> list[Diagnostic]:
+    def export(self, path: str | os.PathLike[str], format: str, *, edition: str | None = None) -> list[Diagnostic]:
         """Exports to another format: ``"powerpoint"`` (a file), ``"png"`` or ``"svg"`` (a folder with one picture for
-        each slide in the handout) or ``"typst"`` (a folder). Returns what decker couldn't carry over exactly."""
+        each slide in the handout) or ``"typst"`` (a folder). ``edition`` is the id of an
+        edition: only its slides are exported (``"all"`` leaves none out). Returns what decker couldn't carry over exactly."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._look()
-        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
+        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()), edition=edition)
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def slide_png(self, slide: int = 0, click: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:

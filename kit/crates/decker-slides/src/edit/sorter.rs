@@ -15,7 +15,6 @@ use super::{
 use crate::element::ElementKind;
 use crate::operation::{Operation, Transaction};
 use crate::slide::{SlideAttrs, SlideId, Transition};
-use crate::visibility::Visibility;
 
 /// One change to the attributes of slides: what the slide's inspector sets.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -31,8 +30,8 @@ pub enum SlideChange {
     Background(Option<Paint>),
     /// How it comes in.
     Transition(Transition),
-    /// Whether it is in the talk, the handout, both, or neither.
-    Visibility(Visibility),
+    /// The tags of the editions it is in; none for all of them.
+    Only(Vec<String>),
 }
 
 impl SlideChange {
@@ -44,7 +43,7 @@ impl SlideChange {
             SlideChange::Subsection(subsection) => attrs.subsection.clone_from(subsection),
             SlideChange::Background(color) => attrs.background = *color,
             SlideChange::Transition(transition) => attrs.transition = *transition,
-            SlideChange::Visibility(visibility) => attrs.visibility = *visibility,
+            SlideChange::Only(tags) => attrs.only = decker_doc::tags_in(tags),
         }
     }
 }
@@ -199,7 +198,7 @@ impl Editor<'_> {
     }
 
     /// Changes an attribute of the slides selected: name, section, background,
-    /// transition, visibility.
+    /// transition, editions.
     ///
     /// # Errors
     ///

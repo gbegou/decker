@@ -660,7 +660,15 @@ slide: SlideId,
 /**
  * The click: 0 is the slide as it first appears.
  */
-click: number, } } | { "type": "SlidesLayers", "value": { 
+click: number, } } | { "type": "SlidesPresentEdition", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, 
+/**
+ * The id of the edition; `None` for the talk.
+ */
+edition: string | null, } } | { "type": "SlidesLayers", "value": { 
 /**
  * The session of the presentation.
  */

@@ -183,7 +183,9 @@ fn the_points_are_added_up_for_the_edition_that_is_printed() {
     assert_eq!(said(&mut open), []);
 
     // A file that has the name says what it is; without points there is nothing to print.
-    let (_place, open) = with_files(text, &[("values.toml", "[values.points]\nvalue = 20\n")]);
+    let (_place, mut open) = with_files(text, &[("values.toml", "[values.points]\nvalue = 20\n")]);
+    let expected = "points in values.toml is printed in place of the total of your points.";
+    assert_eq!(said(&mut open), [("values.total".to_string(), expected.to_string())]);
     assert!(saved(&open.for_file(None, None).expect("a file").with_numbers()).contains("Out of $20$."));
     let (_place, mut open) = with_files("Out of $val.points$.\n", &[]);
     assert_eq!(said(&mut open), [("values.missing".to_string(), "There are no points to add up.".to_string())]);

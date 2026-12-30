@@ -177,7 +177,7 @@ fn a_film_goes_in_the_file_and_plays_when_it_is_shown() {
 fn a_draft_does_not_count_in_the_numbers_written() {
     let mut presentation = talk();
     let mut attrs = presentation.slides()[0].attrs.clone();
-    attrs.visibility = decker_slides::Visibility::Draft;
+    attrs.only = vec!["draft".into()];
     let slide = presentation.slides()[0].id;
     presentation.apply(decker_slides::Operation::SetSlideAttrs { slide, attrs }).expect("changed");
     let written = write(&presentation, None, std::path::Path::new(".")).expect("written");

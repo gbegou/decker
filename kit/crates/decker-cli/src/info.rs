@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 use decker_doc::{BlockKind, Metadata};
 use decker_session::{count, is_presentation, OpenDocument};
-use decker_slides::{Presentation, Slide, Visibility};
+use decker_slides::{Presentation, Slide, DRAFT};
 
 use crate::place::Named;
 use crate::presentation;
@@ -98,11 +98,10 @@ fn details(slide: &Slide) -> String {
         1 => said.push("1 click".to_string()),
         clicks => said.push(format!("{clicks} clicks")),
     }
-    match slide.attrs.visibility {
-        Visibility::Everywhere => {}
-        Visibility::TalkOnly => said.push("talk only".to_string()),
-        Visibility::HandoutOnly => said.push("handout only".to_string()),
-        Visibility::Draft => said.push("draft".to_string()),
+    match slide.attrs.only.as_slice() {
+        [] => {}
+        [draft] if draft == DRAFT => said.push("draft".to_string()),
+        tags => said.push(format!("only in {}", tags.join(", "))),
     }
     said.join(", ")
 }

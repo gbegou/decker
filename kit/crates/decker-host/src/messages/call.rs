@@ -535,7 +535,7 @@ pub enum Call {
         #[ts(optional)]
         values: Option<String>,
     },
-    /// Ask for the editions a document can be exported in. Answered by [`Reply::Editions`].
+    /// Ask for the editions a document or a presentation can be exported in. Answered by [`Reply::Editions`].
     Editions {
         /// The session.
         session: SessionId,
@@ -687,6 +687,14 @@ pub enum Call {
         slide: SlideId,
         /// The click: 0 is the slide as it first appears.
         click: u32,
+    },
+    /// Present an edition from now on, in every window of the presentation: [`Call::SlidesPresent`] and
+    /// [`Call::SlidesLayers`] give its pages, with its numbers. Answered by [`Reply::Done`].
+    SlidesPresentEdition {
+        /// The session of the presentation.
+        session: SessionId,
+        /// The id of the edition; `None` for the talk.
+        edition: Option<String>,
     },
     /// The layers of a slide with builds, to play its clicks. Answered by
     /// [`Reply::SlidesLayers`].

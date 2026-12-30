@@ -202,3 +202,29 @@ test("no button of the bar moves when the screen goes black, and the pen's are o
   assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `one line: ${tops}`);
   await page.close();
 });
+
+test("another edition is presented, in the audience's window too", async () => {
+  const { page } = await rig.open(1, async (_folder, toml) => `${toml}\n[editions.short]\nname = "Short version"\nshows = ["handout"]\n`);
+  const audience = await openAudience(page);
+  await placeIs(page, "Slide 1 of 3");
+  const choose = async (name) => {
+    await page.locator("[data-command=talkEdition]").click();
+    await page.getByRole("menu", { name: "Edition" }).getByText(name, { exact: true }).click();
+  };
+  await choose("Short version");
+  await placeIs(page, "Slide 1 of 4");
+  await page.keyboard.press("End");
+  await placeIs(page, "Slide 4 of 4");
+  const last = await momentOf(page, "current");
+  await until(async () => (await momentOf(audience, "audience")) === last, "the audience at the last slide");
+  // The slide of the handout is in it, and has a page in both windows.
+  await press(page, "ArrowLeft");
+  await placeIs(page, "Slide 3 of 4");
+  const third = await momentOf(page, "current");
+  await until(async () => (await momentOf(audience, "audience")) === third, "the audience at the third");
+  await until(() => audience.locator("[data-screen=audience] img").count(), "its picture");
+  // Back in the talk, which has not this slide: the first shows.
+  await choose("Talk");
+  await placeIs(page, "Slide 1 of 3");
+  await page.context().close();
+});

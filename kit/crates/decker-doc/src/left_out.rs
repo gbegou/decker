@@ -12,10 +12,10 @@ use crate::block::BlockKind;
 use crate::document::Document;
 use crate::numbers::citations;
 
-/// The words of a document that may name a notation or an acronym, and the keys it cites.
-#[derive(Default)]
-struct Named {
-    /// The words of the formulas and of the Typst blocks, and the keys of the acronyms.
+/// The words of a document or of some slides that may name a notation or an acronym, and the keys they cite.
+#[derive(Debug, Default)]
+pub struct Named {
+    /// The words of the formulas and of the Typst code, and the keys of the acronyms.
     words: BTreeSet<String>,
     /// The keys of the entries cited.
     cited: BTreeSet<String>,
@@ -30,15 +30,7 @@ impl Named {
         for block in document.blocks() {
             match &block.kind {
                 BlockKind::Equation(equation) => named.formula(&equation.source),
-                // Typst code: any of its words may be the name of a notation, or `@key` a citation.
-                BlockKind::Raw(raw) => {
-                    let is_apart = |sign: char| !(sign.is_alphanumeric() || matches!(sign, '.' | '-' | '_' | ':'));
-                    for word in raw.typst.split(is_apart).map(|word| word.trim_matches(['.', ':'])) {
-                        named.words.extend(word.split('.').chain([word]).map(String::from));
-                        named.cited.insert(word.to_string());
-                    }
-                    named.formula(&raw.typst);
-                }
+                BlockKind::Raw(raw) => named.code(&raw.typst),
                 _ => {}
             }
             for part in block.kind.parts() {
@@ -50,13 +42,51 @@ impl Named {
         named
     }
 
+    /// What is named here and not in what is printed.
+    #[must_use]
+    pub fn but_for(mut self, printed: &Named) -> Named {
+        self.words.retain(|word| !printed.words.contains(word));
+        self.cited.retain(|key| !printed.cited.contains(key));
+        self
+    }
+
+    /// The keys of the entries cited.
+    pub fn into_cited(self) -> BTreeSet<String> {
+        self.cited
+    }
+
+    /// The notations without those named here. One that another symbol is made with stays.
+    pub fn out_of(&self, set: &NotationSet) -> NotationSet {
+        let mut left = self.words.clone();
+        // What a symbol that stays is made with stays, and what that one is made with.
+        let is_needed =
+            |name: &String, left: &BTreeSet<String>| set.users(name).iter().any(|user| !left.contains(user));
+        while let Some(needed) = left.iter().find(|name| is_needed(name, &left)).cloned() {
+            left.remove(&needed);
+        }
+        let mut kept = set.clone();
+        kept.notations.retain(|one| !left.contains(&one.name));
+        kept.acronyms.retain(|one| !left.contains(&one.name));
+        kept
+    }
+
+    /// Adds the words of Typst code: any of them may be the name of a notation, or `@key` a citation.
+    pub fn code(&mut self, code: &str) {
+        let is_apart = |sign: char| !(sign.is_alphanumeric() || matches!(sign, '.' | '-' | '_' | ':'));
+        for word in code.split(is_apart).map(|word| word.trim_matches(['.', ':'])) {
+            self.words.extend(word.split('.').chain([word]).map(String::from));
+            self.cited.insert(word.to_string());
+        }
+        self.formula(code);
+    }
+
     /// Adds the words of a formula.
-    fn formula(&mut self, source: &str) {
+    pub fn formula(&mut self, source: &str) {
         self.words.extend(formula_words(source).into_iter().map(|word| word.text));
     }
 
     /// Adds what a text names.
-    fn text(&mut self, text: &Text) {
+    pub fn text(&mut self, text: &Text) {
         let cited = citations(text).into_iter().flat_map(|citation| &citation.items);
         self.cited.extend(cited.map(|item| item.key.clone()));
         for inline in text.inlines() {
@@ -86,8 +116,7 @@ impl Document {
         if !self.leaves_out() {
             return BTreeSet::new();
         }
-        let printed = Named::in_document(&self.as_printed()).cited;
-        Named::in_document(self).cited.into_iter().filter(|key| !printed.contains(key)).collect()
+        Named::in_document(self).but_for(&Named::in_document(&self.as_printed())).cited
     }
 
     /// The notations without those that only what is left out use; the set itself when there are none. One that
@@ -96,19 +125,7 @@ impl Document {
         if !self.leaves_out() {
             return Cow::Borrowed(set);
         }
-        let printed = Named::in_document(&self.as_printed()).words;
-        let mut left: BTreeSet<String> =
-            Named::in_document(self).words.into_iter().filter(|name| !printed.contains(name)).collect();
-        // What a symbol that stays is made with stays, and what that one is made with.
-        let is_needed =
-            |name: &String, left: &BTreeSet<String>| set.users(name).iter().any(|user| !left.contains(user));
-        while let Some(needed) = left.iter().find(|name| is_needed(name, &left)).cloned() {
-            left.remove(&needed);
-        }
-        let mut kept = set.clone();
-        kept.notations.retain(|one| !left.contains(&one.name));
-        kept.acronyms.retain(|one| !left.contains(&one.name));
-        Cow::Owned(kept)
+        Cow::Owned(Named::in_document(self).but_for(&Named::in_document(&self.as_printed())).out_of(set))
     }
 }
 

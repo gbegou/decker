@@ -3,13 +3,14 @@
 // window, and Talk presenting what decker Stage edits, unsaved changes included.
 //
 // The moments are those of Stage's present mode (`momentsOf` in slides/present.ts): every click
-// of every slide of the talk. The pictures come from the session (`SlidesPresent`), or its
+// of every slide of the talk, or of the edition presented. The pictures come from the session (`SlidesPresent`), or its
 // layers when it has builds (`SlidesLayers`).
 
 import { nameOf } from "../settings/settings";
 import { findSlide } from "../slides/model";
+import { editionsOf, ownEditions, slidesIn } from "../slides/editions";
 import { clicksOf, momentsOf, type Moment } from "../slides/present";
-import { isIn } from "../slides/visibility";
+import type { Edition } from "../wire/Edition";
 import type { InkPlace } from "../wire/InkPlace";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
@@ -26,6 +27,10 @@ export interface PresentationSource {
   readonly session: SessionId;
   /** The presentation, whole, once it has come. */
   readonly model: Presentation | null;
+  /** The edition presented; `null` for the talk. */
+  readonly presented: string | null;
+  /** Presents an edition in every window. */
+  presentEdition(edition: string | null): Promise<void>;
   /** The page of a slide at a click. */
   present(slide: SlideId, click: number): Promise<PageView | null>;
   /** The layers of a slide with builds. */
@@ -59,7 +64,7 @@ export class PresentationDeck implements Deck {
     private readonly ending: () => Promise<void>,
   ) {
     // A `$derived` made in the constructor, where the source is known.
-    this.moments = $derived(source.model ? momentsOf(source.model) : []);
+    this.moments = $derived(source.model ? momentsOf(source.model, source.presented) : []);
   }
 
   get session(): SessionId {
@@ -76,6 +81,21 @@ export class PresentationDeck implements Deck {
 
   get size(): Size {
     return this.source.model?.settings.size ?? USUAL;
+  }
+
+  /** The editions it can be presented in, the talk first. */
+  get editions(): Edition[] {
+    return editionsOf(this.source.model);
+  }
+
+  /** Whether the presentation has editions of its own, beside the talk and the handout. */
+  get hasOwnEditions(): boolean {
+    return ownEditions(this.source.model).length > 0;
+  }
+
+  /** Whether an edition has no slide. */
+  isEmpty(edition: Edition): boolean {
+    return this.source.model === null || slidesIn(this.source.model, edition.id).length === 0;
   }
 
   /**
@@ -104,9 +124,10 @@ export class PresentationDeck implements Deck {
    * when the talk comes to it: the first ones take the time of a typesetting.
    */
   private prepare(after: SlideId): void {
-    const slides = this.source.model?.slides ?? [];
+    const { model, presented } = this.source;
+    const slides = model ? slidesIn(model, presented) : [];
     const rank = slides.findIndex((slide) => slide.id === after);
-    const next = slides.slice(rank + 1).find((slide) => clicksOf(slide) > 0 && isIn(slide.attrs.visibility, "Talk"));
+    const next = slides.slice(rank + 1).find((slide) => clicksOf(slide) > 0);
     if (next && !this.layered.has(next)) this.layered.set(next, this.source.layers(next.id));
   }
 

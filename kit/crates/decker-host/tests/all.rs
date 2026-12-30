@@ -10,6 +10,7 @@ mod chapter;
 mod clipboard;
 mod diagnosis;
 mod drawing;
+mod editions;
 mod files;
 mod host;
 mod left_at;

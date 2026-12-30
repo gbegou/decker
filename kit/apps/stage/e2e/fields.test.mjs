@@ -124,7 +124,7 @@ test("two fields typed one right after the other both reach the file", async () 
 
 test("a choice taken back before the first is answered is taken back in the file", async () => {
   const { page, file } = await open(slowly);
-  await chosenAtOnce(page.locator("[data-slide-panel]").getByRole("combobox", { name: "Visibility" }), ["Talk only", "Talk and handout"]);
+  await chosenAtOnce(page.locator("[data-slide-panel]").getByRole("combobox", { name: "Show in" }), ["Talk only", "Talk and handout"]);
   const panel = await panelOf(page, "The ellipse");
   await chosenAtOnce(panel.getByRole("combobox", { name: /^Alignment/ }), ["Right", "Automatic"]);
   // The width gives the file something to be saved for, whatever becomes of the choices.
@@ -134,7 +134,7 @@ test("a choice taken back before the first is answered is taken back in the file
   await page.keyboard.press("Control+s");
   await until(async () => /width = 7\.0/.test(await readFile(file, "utf8")), "the width in the file");
   const text = await readFile(file, "utf8");
-  assert.doesNotMatch(text, /visibility = /, "the slide is in the talk and the handout");
+  assert.doesNotMatch(text, /only = /, "the slide is in the talk and the handout");
   assert.doesNotMatch(text, /text = "Crest"\nalign/, "the words of the shape are aligned as before");
   await page.close();
 });

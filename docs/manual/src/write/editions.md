@@ -96,3 +96,5 @@ leave that block out of every copy.
 
 If you and a co-author put the same block in different editions, decker doesn't guess: you choose when you
 [receive their changes](versions.md).
+
+Presentations have editions too: see [A short version of your talk](../stage/slides.md#a-short-version-of-your-talk).

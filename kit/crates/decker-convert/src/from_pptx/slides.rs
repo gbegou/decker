@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use decker_slides::{Colors, Element, ElementKind, Layout, Look, Operation, SlideAttrs, Style, Visibility};
+use decker_slides::{Colors, Element, ElementKind, Layout, Look, Operation, Output, SlideAttrs, Style};
 use decker_text::Text;
 use roxmltree::Node;
 
@@ -65,12 +65,12 @@ fn said(kind: &ElementKind) -> (std::mem::Discriminant<ElementKind>, Vec<String>
     (std::mem::discriminant(kind), texts.collect())
 }
 
-/// Where a slide is shown. PowerPoint prints a hidden one by default: the nearest is the handout.
-fn visibility(slide: roxmltree::Node) -> Visibility {
+/// The tags of a slide. PowerPoint prints a hidden one by default: the nearest is the handout.
+fn tags(slide: roxmltree::Node) -> Vec<String> {
     if slide.attribute("show") == Some("0") {
-        Visibility::HandoutOnly
+        vec![Output::Handout.id().to_string()]
     } else {
-        Visibility::Everywhere
+        Vec::new()
     }
 }
 
@@ -111,7 +111,7 @@ impl Reader<'_> {
             section,
             background,
             transition: self.transition(&sheet, root),
-            visibility: visibility(root),
+            only: tags(root),
             ..SlideAttrs::default()
         };
         let shapes = tree_node.and_then(|node| child(node, P, "spTree"));

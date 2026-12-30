@@ -62,7 +62,7 @@ mod answer;
 mod blocks;
 mod code;
 mod containers;
-mod editions;
+pub mod editions;
 mod equation;
 pub(crate) mod field;
 mod figure;

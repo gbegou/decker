@@ -198,7 +198,7 @@ two differ on purpose.
 | **Easing** | how the speed of a build changes | pace |
 | **Poster frame** | the picture shown before a video plays | still picture |
 | **Handout**, **Talk** | the PDF with a page per slide; the one with a page per click | |
-| **Visibility** | where a slide shows: Talk and handout, Talk only, Handout only, Draft | |
+| **Show in** | where a slide shows: Talk and handout, Talk only, Handout only, Draft | Visibility |
 | **Presenter view** | the window of the speaker, with the notes and the time | |
 | **Version** | a state of the document saved to compare with or to restore | |
 | **Restore** | put a version back | go back |

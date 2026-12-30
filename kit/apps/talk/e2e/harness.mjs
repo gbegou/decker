@@ -32,7 +32,7 @@ const sample = join(app, "../../crates/decker-typeset/tests/samples/talk");
  */
 const FOURTH = `
 [[slides]]
-visibility = "draft"
+only = ["draft"]
 
 [[slides.elements]]
 type = "text"
@@ -68,7 +68,7 @@ async function copyOfSample(change = async (_folder, toml) => toml) {
   await cp(sample, folder, { recursive: true });
   const file = join(folder, "presentation.toml");
   const toml = await readFile(file, "utf8");
-  const changed = await change(folder, toml.replace('section = "Waves"', 'section = "Waves"\nvisibility = "handout"') + FOURTH);
+  const changed = await change(folder, toml.replace('section = "Waves"', 'section = "Waves"\nonly = ["handout"]') + FOURTH);
   await writeFile(file, changed);
   return folder;
 }

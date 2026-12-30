@@ -38,7 +38,7 @@ export async function openDeck(backend: Backend, path: string, author: string, n
 /** The deck of a session another window or program holds, from what `Follow` answered. */
 export async function deckOfFollowed(backend: Backend, session: SessionId, followed: Followed): Promise<Deck> {
   if (followed.kind === "Pdf") return PdfDeck.follow(backend, session, followed.path);
-  const presentation = await FollowedPresentation.of(backend, session);
+  const presentation = await FollowedPresentation.of(backend, session, followed.edition);
   return new PresentationDeck(presentation, followed.path, folderOf(followed.path), async () => presentation.leave());
 }
 

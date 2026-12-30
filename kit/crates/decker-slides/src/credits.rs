@@ -3,9 +3,9 @@
 use decker_doc::{CreditList, Credited};
 use decker_science::words::slide_word;
 
+use crate::editions::{slide_label, Output};
 use crate::element::{Element, ElementKind};
 use crate::presentation::Presentation;
-use crate::visibility::{slide_label, Output};
 
 /// The credits of the pictures of the slides an output has, with the numbers of the slides there; for the
 /// editor (`None`), those of all the slides but the drafts, with the numbers it shows. A credit is there once.

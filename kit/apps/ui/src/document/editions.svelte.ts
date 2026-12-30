@@ -25,8 +25,25 @@ function tagsHint(edition: Edition): string {
   return say("edition.showsOnly", { tags: edition.shows.join(", ") });
 }
 
-/** What an edition prints, in a sentence or two. */
-export function editionHint(edition: Edition): string {
+/** What an edition of a presentation shows, in a sentence. The one without an id is an export with no edition chosen. */
+function slidesHint(edition: Edition): string {
+  switch (edition.id) {
+    case "":
+      return "";
+    case "talk":
+      return say("edition.talkHint");
+    case "handout":
+      return say("edition.handoutHint");
+    case EVERYTHING:
+      return say("edition.everySlideHint");
+    default:
+      return say("edition.showsSlides", { tags: edition.shows.join(", ") });
+  }
+}
+
+/** What an edition prints, in a sentence or two; `slides` for one of a presentation. */
+export function editionHint(edition: Edition, slides = false): string {
+  if (slides) return slidesHint(edition);
   const answers = { space: "", booklet: say("edition.answers.bookletHint"), none: say("edition.answers.noneHint") }[edition.answers];
   return [tagsHint(edition), answers].filter(Boolean).join(" ");
 }
