@@ -7,6 +7,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use decker_doc::{
     usual_of_slides, Asked, Audience, Edition, Kept, Metadata, Printed, Prints, EVERYTHING, HANDOUT, TALK,
@@ -17,7 +18,6 @@ use crate::editions::{number_in, Output};
 use crate::element::{Element, ElementKind};
 use crate::operation::Operation;
 use crate::presentation::Presentation;
-use crate::sheets::SlidesPdf;
 use crate::slide::{Slide, SlideId};
 
 impl Prints for Presentation {
@@ -30,71 +30,59 @@ impl Prints for Presentation {
     }
 }
 
-impl SlidesPdf {
-    /// Who it is for, which says its edition without a choice; nobody for every slide.
-    fn audience(self) -> Option<Audience> {
-        match self {
-            SlidesPdf::Talk | SlidesPdf::Notes => Some(Audience::Watches),
-            SlidesPdf::Handout | SlidesPdf::Sheets(_) => Some(Audience::Reads),
-            SlidesPdf::Everything => None,
-        }
-    }
-}
-
 impl Presentation {
-    /// The presentation as a file has it: the slides of the edition asked for or, without one, of the edition that `of`
-    /// is made of. The speaker's notes are on paper: without an edition, they have the slides of the talk and those of
-    /// the handout between them.
+    /// The presentation as a file has it: the slides of the edition asked for or, without one, of the edition that this
+    /// audience has.
     ///
     /// # Errors
     ///
     /// A sentence: it has no such edition, no slide is in it, or its values cannot be read.
     ///
     /// ```
-    /// use decker_doc::{Asked, Edition};
-    /// use decker_slides::{slide_label, Presentation, SlideAttrs, SlidesPdf};
+    /// use decker_doc::{Asked, Audience, Edition};
+    /// use decker_slides::{slide_label, Presentation, SlideAttrs};
     ///
     /// let mut talk = Presentation::new();
     /// for only in ["", "short", "draft", ""] {
     ///     talk.push_slide(SlideAttrs { only: decker_doc::tags_in([only]), ..SlideAttrs::default() });
     /// }
     /// talk.meta.editions = vec![Edition { id: "short".into(), shows: vec!["short".into()], ..Edition::default() }];
-    /// let asked = |edition| talk.printed(SlidesPdf::Talk, Asked { edition, ..Asked::default() });
+    /// let asked = |edition| talk.printed(Audience::Watches, Asked { edition, ..Asked::default() });
     /// assert_eq!(asked(None)?.with_names().slides().len(), 2);
     /// assert_eq!(asked(Some("short"))?.with_names().slides().len(), 3);
     /// assert_eq!(asked(Some("long")).unwrap_err(),
     ///            "The presentation has no edition \"long\". It has: talk, handout, short, all.");
     /// # Ok::<(), String>(())
     /// ```
-    pub fn printed<'a>(&'a self, of: SlidesPdf, asked: Asked<'a>) -> Result<Printed<'a, Presentation>, String> {
+    pub fn printed<'a>(&'a self, audience: Audience, asked: Asked<'a>) -> Result<Printed<'a, Presentation>, String> {
         let chosen = asked.edition.filter(|id| !id.is_empty());
-        let id = chosen.unwrap_or(of.audience().map_or(EVERYTHING, usual_of_slides));
+        let id = chosen.unwrap_or(usual_of_slides(audience));
         let editions = self.editions();
         let Some(edition) = editions.iter().find(|edition| edition.id == id) else {
             let known: Vec<&str> = editions.iter().map(|edition| edition.id.as_str()).collect();
             return Err(format!("The presentation has no edition \"{id}\". It has: {}.", known.join(", ")));
         };
         let has = |shows: &[String]| self.slides().iter().any(|slide| slide.attrs.readers().are_of(shows));
-        let has_some =
-            if id == EVERYTHING { chosen.is_none() || !self.slides().is_empty() } else { has(&edition.shows) };
-        if !has_some {
+        if id != EVERYTHING && !has(&edition.shows) {
             return Err(no_slide(id));
         }
         let values = asked.values_of(edition)?;
-        let mut shows = edition.shows.clone();
-        if chosen.is_none() && of == SlidesPdf::Notes {
-            shows.push(HANDOUT.to_string());
-        }
-        let content = if id == EVERYTHING { Cow::Borrowed(self) } else { self.keeping(&shows, edition) };
+        let content = if id == EVERYTHING { Cow::Borrowed(self) } else { self.keeping(edition) };
         let is_less = content.slides().len() < self.slides().len();
         let only_there = is_less.then(|| self.named().but_for(&content.named()));
         Ok(Printed::from_kept(Kept { content, only_there, said: Vec::new() }, values, &asked))
     }
 
-    /// The slides that show one of these tags alone, without their tags, and nothing that is said of the others;
+    /// Every slide, drafts too, without values nor notations: to look at a presentation as it is.
+    pub fn every_slide(&self) -> Printed<'_, Presentation> {
+        let kept = Kept { content: Cow::Borrowed(self), only_there: None, said: Vec::new() };
+        Printed::from_kept(kept, Arc::default(), &Asked::default())
+    }
+
+    /// The slides of an edition alone, without their tags, and nothing that is said of the others;
     /// itself when that is what it is.
-    fn keeping(&self, shows: &[String], edition: &Edition) -> Cow<'_, Presentation> {
-        let is_kept = |slide: &Slide| slide.attrs.readers().are_of(shows);
+    fn keeping(&self, edition: &Edition) -> Cow<'_, Presentation> {
+        let is_kept = |slide: &Slide| slide.attrs.readers().are_of(&edition.shows);
         if self.meta.editions.is_empty() && self.slides().iter().all(|slide| slide.attrs.only.is_empty()) {
             return Cow::Borrowed(self);
         }
@@ -162,12 +150,10 @@ impl Presentation {
 
 /// Says that an edition has no slide: a file of it would still be one empty page, since Typst always makes one.
 fn no_slide(id: &str) -> String {
-    let (name, only) = match id {
-        TALK => ("talk", "Talk only"),
-        HANDOUT => ("handout", "Handout only"),
-        own => return format!("No slide is in the edition \"{own}\"."),
-    };
-    format!("No slide is in the {name}. Set Show in to Talk and handout, or {only}, for a slide.")
+    match id {
+        TALK | HANDOUT => format!("No slide is in the {id}. In Only in, choose {id} for a slide, or nothing."),
+        own => format!("No slide is in the edition \"{own}\"."),
+    }
 }
 
 /// Adds the files of the pictures among some elements, those in groups too.
@@ -182,9 +168,9 @@ fn gather_pictures(elements: &[Element], found: &mut BTreeSet<String>) {
 
 #[cfg(test)]
 mod tests {
-    use decker_doc::{Asked, Edition};
+    use decker_doc::{Asked, Audience, Edition};
 
-    use crate::{slide_label, Presentation, SlideAttrs, SlidesPdf};
+    use crate::{slide_label, Presentation, SlideAttrs};
 
     /// A presentation of slides with these tags and sections.
     fn slides(all: &[(&str, &str)]) -> Presentation {
@@ -199,7 +185,7 @@ mod tests {
     }
 
     /// The numbers and the sections of the slides of a file.
-    fn told(all: &Presentation, of: SlidesPdf, edition: Option<&str>) -> String {
+    fn told(all: &Presentation, of: Audience, edition: Option<&str>) -> String {
         let printed = all.printed(of, Asked { edition, ..Asked::default() }).expect("slides");
         let made = printed.with_names();
         assert!(edition == Some("all") || made.slides().iter().all(|slide| slide.attrs.only.is_empty()));
@@ -212,18 +198,16 @@ mod tests {
     #[test]
     fn a_file_has_the_slides_of_its_edition_with_the_numbers_they_have_among_all() {
         let all = slides(&[("", "A"), ("talk", "B"), ("handout", ""), ("draft", "C"), ("short", "D"), ("", "")]);
-        assert_eq!(told(&all, SlidesPdf::Talk, None), "1A 2B 3D");
-        assert_eq!(told(&all, SlidesPdf::Handout, None), "1A 2.1B 3D");
-        assert_eq!(told(&all, SlidesPdf::Notes, None), "1A 2B 2.1B 3D");
-        assert_eq!(told(&all, SlidesPdf::Notes, Some("talk")), "1A 2B 3D");
-        assert_eq!(told(&all, SlidesPdf::Handout, Some("short")), "1A 2D 3D");
-        assert_eq!(told(&all, SlidesPdf::Handout, Some("all")), "1A 2B 2.1B -C -D 3D");
+        assert_eq!(told(&all, Audience::Watches, None), "1A 2B 3D");
+        assert_eq!(told(&all, Audience::Reads, None), "1A 2.1B 3D");
+        assert_eq!(told(&all, Audience::Reads, Some("short")), "1A 2D 3D");
+        assert_eq!(told(&all, Audience::Reads, Some("all")), "1A 2B 2.1B -C -D 3D");
     }
 
     #[test]
     fn a_file_without_a_slide_is_refused() {
         let all = slides(&[("talk", "")]);
-        let refused = |edition| all.printed(SlidesPdf::Handout, Asked { edition, ..Asked::default() }).err();
+        let refused = |edition| all.printed(Audience::Reads, Asked { edition, ..Asked::default() }).err();
         assert!(refused(None).is_some_and(|why| why.starts_with("No slide is in the handout.")));
         assert_eq!(refused(Some("short")).as_deref(), Some("No slide is in the edition \"short\"."));
         assert_eq!(refused(Some("talk")), None);

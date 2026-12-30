@@ -6,8 +6,7 @@ use std::io::Read as _;
 use std::path::Path;
 
 use decker_convert::{docx, latex, pandoc, pptx, typst_project};
-use decker_doc::{Asked, Diagnostic, Document, FileMetadata, Printed};
-use decker_slides::SlidesPdf;
+use decker_doc::{Diagnostic, Document, FileMetadata, Printed};
 use decker_typeset::{typeset_picture, Engine, Files, Moment, Options};
 
 /// A document with names in the title block, in a comment, in a tracked change, in a comment whose
@@ -181,19 +180,13 @@ fn a_presentation_says_its_metadata_or_nothing() {
     presentation.meta.file.date = decker_doc::FileDate::On { year: 2026, month: 12, day: 24 };
     presentation.push_slide(decker_slides::SlideAttrs::default());
     let to = folder.path().join("talk.pptx");
-    pptx::export(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), folder.path(), &to)
-        .expect("written");
+    pptx::export(&presentation.every_slide(), folder.path(), &to).expect("written");
     let all = everything(&to);
     for said in ["<dc:creator>Ana Kervella<", "<dc:subject>Zebulon<", ">2026-12-24T00:00:00Z</dcterms:created>"] {
         assert!(all.contains(said), "{said}");
     }
     presentation.meta.file.anonymous = true;
-    let said = pptx::export(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        folder.path(),
-        &to,
-    )
-    .expect("written");
+    let said = pptx::export(&presentation.every_slide(), folder.path(), &to).expect("written");
     let all = everything(&to);
     assert!(!all.contains("Kervella") && !all.contains("Zebulon") && !all.contains("2026"), "{said:?}");
 }

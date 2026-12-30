@@ -2,6 +2,6 @@
 import type { Sheets } from "./Sheets";
 
 /**
- * Which PDF of a presentation is made.
+ * What a page of a PDF of a presentation is.
  */
-export type SlidesPdf = "Talk" | "Handout" | { "Sheets": Sheets } | "Everything" | "Notes";
+export type SlidesPages = "Slides" | "Clicks" | { "Sheets": Sheets } | "Notes";

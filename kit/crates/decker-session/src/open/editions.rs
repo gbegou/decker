@@ -2,9 +2,12 @@
 //! leaves out.
 
 use decker_doc::edit::EditError;
-use decker_doc::{Block, BlockAttrs, Edition};
+use std::collections::BTreeSet;
+
+use decker_doc::{Block, BlockAttrs, BlockId, Edition};
 use decker_typeset::Spot;
 
+use super::input::NotCopied;
 use super::{OpenDocument, Selection};
 
 impl OpenDocument {
@@ -13,16 +16,46 @@ impl OpenDocument {
         self.document.editions_among(self.others().with(&self.document))
     }
 
+    /// The blocks that an edition leaves out; none for one that the document has not.
+    fn left_out_of(&self, edition: &str) -> BTreeSet<BlockId> {
+        if edition == decker_doc::EVERYTHING {
+            return BTreeSet::new();
+        }
+        let edition = self.editions().into_iter().find(|one| one.id == edition);
+        edition.map(|edition| self.document.not_printed(&edition)).unwrap_or_default()
+    }
+
+    /// Takes out of copied blocks those that the edition viewed dims, and says how many parts that is: a block and
+    /// those in it are one. When all of them are dimmed they stay: the person chose nothing else.
+    pub(super) fn without_dimmed(&self, blocks: Vec<Block>, viewed: Option<&str>) -> (Vec<Block>, NotCopied) {
+        let hidden = viewed.map(|edition| self.left_out_of(edition)).unwrap_or_default();
+        if blocks.iter().all(|block| hidden.contains(&block.id)) {
+            let is_dimmed = !blocks.is_empty();
+            return (blocks, NotCopied { is_dimmed, parts: 0 });
+        }
+        // What holds a block that stays, stays too: a question whose words only are left out.
+        let stays: Vec<bool> = (0..blocks.len())
+            .map(|at| blocks[at..decker_doc::group_end(&blocks, at)].iter().any(|block| !hidden.contains(&block.id)))
+            .collect();
+        let mut parts = 0;
+        let mut open: Option<u8> = None;
+        for (block, stays) in blocks.iter().zip(&stays) {
+            let depth = block.attrs.depth();
+            let starts = !stays && open.is_none_or(|open| depth <= open);
+            if starts || *stays {
+                open = (!stays).then_some(depth);
+            }
+            parts += usize::from(starts);
+        }
+        let kept = blocks.into_iter().zip(stays).filter_map(|(block, stays)| stays.then_some(block)).collect();
+        (kept, NotCopied { is_dimmed: false, parts })
+    }
+
     /// Where on the pages `first` to `last` (both included) is what an edition leaves out, to dim it. Nothing for an
     /// edition the document has not, or while the pages are not typeset.
     pub fn hidden_spots(&self, edition: &str, first: usize, last: usize) -> Vec<Spot> {
         let Some(geometry) = self.view.geometry() else { return Vec::new() };
-        let editions = self.editions();
-        let Some(edition) = editions.iter().find(|one| one.id == edition) else { return Vec::new() };
-        if edition.id == decker_doc::EVERYTHING {
-            return Vec::new();
-        }
-        let hidden = self.document.not_printed(edition);
+        let hidden = self.left_out_of(edition);
         let boxes = hidden.into_iter().filter_map(|block| geometry.block(block)).flat_map(|block| &block.boxes);
         let columns = decker_layout::resolve(&self.document.layout, &self.document.meta.language).page.columns;
         let across = |spot: &Spot| {

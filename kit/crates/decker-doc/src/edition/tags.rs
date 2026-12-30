@@ -127,6 +127,29 @@ pub fn tags_in(words: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> 
     tags
 }
 
+/// These tags, one of them with another name; each stays once.
+///
+/// ```
+/// let tags = ["key".to_string(), "team".to_string()];
+/// assert_eq!(decker_doc::renamed_tag(&tags, "key", "team"), ["team"]);
+/// ```
+pub fn renamed_tag(tags: &[String], from: &str, to: &str) -> Vec<String> {
+    tags_in(tags.iter().map(|tag| if tag == from { to } else { tag }))
+}
+
+impl Metadata {
+    /// Gives a tag another name in the editions and in its settings. When the new name has settings, those stay.
+    pub fn rename_tag(&mut self, from: &str, to: &str) {
+        for edition in &mut self.editions {
+            edition.shows = renamed_tag(&edition.shows, from, to);
+        }
+        if self.tags.iter().any(|one| one.tag == to) {
+            self.tags.retain(|one| one.tag != from);
+        }
+        self.tags.iter_mut().filter(|one| one.tag == from).for_each(|one| one.tag = to.to_string());
+    }
+}
+
 /// The tags that some of these blocks have.
 pub fn tags_of<'a>(blocks: impl IntoIterator<Item = &'a Block>) -> BTreeSet<String> {
     blocks.into_iter().flat_map(|block| block.readers().tags().map(String::from).collect::<Vec<_>>()).collect()

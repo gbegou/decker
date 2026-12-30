@@ -1,7 +1,6 @@
 <!--
   The menu of a slide in the sorter, opened by a right click on its thumbnail or by its
-  "⋯" button: the commands given (duplicate, draft, delete…, from the app's registry),
-  then where it is shown (the talk, the handout…), then a new slide after
+  "⋯" button: the commands given (duplicate, delete, only in the talk…, from the app's registry), then a new slide after
   it with each layout of the presentation, shown by its picture.
 
   It closes when one is chosen, on Escape, or on a press outside it.
@@ -21,8 +20,6 @@
     commands: Registry;
     /** The commands of the menu, in order. */
     items: CommandId[];
-    /** The commands that say where it is shown, under their heading; none when empty. */
-    showIn?: CommandId[];
     /** The presentation, for the layouts a new slide can take. */
     presentation: OpenPresentation;
     /** Where it was asked for, on the screen. */
@@ -34,7 +31,7 @@
     /** Closes the menu. */
     onclose: () => void;
   }
-  let { commands, items, showIn = [], presentation, at, number, onlayout, onclose }: Props = $props();
+  let { commands, items, presentation, at, number, onlayout, onclose }: Props = $props();
 
   const layouts = $derived(presentation.model?.layouts.map((layout) => layout.name) ?? []);
   $effect(() => presentation.layoutPictures.look(presentation.model));
@@ -113,23 +110,6 @@
       <span class="mark" aria-hidden="true">{#if command.active?.()}<Icon name="check" />{/if}</span>{commands.name(id)}
     </button>
   {/each}
-  {#if showIn.length > 0}
-    <div class="heading" role="presentation">{say("inspect.showIn")}</div>
-    {#each showIn as id (id)}
-      {@const command = commands.get(id)}
-      <button
-        type="button"
-        role="menuitemradio"
-        aria-checked={command.active?.() ?? false}
-        data-command={id}
-        data-tip={commands.explanation(id)}
-        disabled={!(command.enabled?.() ?? true)}
-        onclick={() => chose(() => commands.choose(id))}
-      >
-        <span class="mark" aria-hidden="true">{#if command.active?.()}<Icon name="check" />{/if}</span>{commands.name(id)}
-      </button>
-    {/each}
-  {/if}
   {#if layouts.length > 0}
     <div class="heading" role="presentation">{say("sorter.newWith")}</div>
     <div class="layouts" role="presentation">

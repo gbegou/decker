@@ -225,6 +225,11 @@ export class OpenDocument extends DocumentCalls {
     else this.order.send(send);
   }
 
+  /** The edition the pages show, `null` while nothing is dimmed. */
+  override get seen(): string | null {
+    return this.edition.chosen;
+  }
+
   override async editions(): Promise<Edition[]> {
     return (await this.editionsAndPoints()).editions;
   }
@@ -273,19 +278,21 @@ export class OpenDocument extends DocumentCalls {
 
   /**
    * Puts the selection on the clipboard: as source for decker, with its HTML beside it for
-   * other programs. Gives whether there was something to copy.
+   * other programs. What the edition seen dims is left out, but for `whole`. Gives whether there was something to copy.
    */
-  async copy(): Promise<boolean> {
-    const reply = await this.backend.call({ type: "CopyRich", value: { session: this.session } });
+  async copy(whole = false): Promise<boolean> {
+    const reply = await this.backend.call({ type: "CopyRich", value: { session: this.session, ...(whole || !this.seen ? {} : { edition: this.seen }) } });
     if (reply.type !== "CopiedRich" || reply.value === null) return false;
     copied = reply.value.source;
-    const { source, html } = reply.value;
-    return this.onClipboard(this.backend.copyRich ? this.backend.copyRich(source, html) : this.backend.copy(source));
+    const { source, html, left } = reply.value;
+    const isThere = await this.onClipboard(this.backend.copyRich ? this.backend.copyRich(source, html) : this.backend.copy(source));
+    if (isThere) this.sayLeftOut(left);
+    return isThere;
   }
 
-  /** Copies the selection, then removes it. */
+  /** Copies all of the selection, then removes it. */
   async cut(): Promise<void> {
-    if (await this.copy()) this.input({ type: "Key", value: { key: "Delete", extend: false, word: false } });
+    if (await this.copy(true)) this.input({ type: "Key", value: { key: "Delete", extend: false, word: false } });
   }
 
   /**

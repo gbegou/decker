@@ -31,7 +31,6 @@ from .sharing import Versioned
 from .slides import Element, ElementGone, Slide, SlideMatch
 
 _FORMATTING = {"ours": "Ours", "theirs": "Theirs"}
-_PDFS = {"talk": "Talk", "handout": "Handout", "everything": "Everything", "notes": "Notes"}
 
 #: What the program calls each format of ``Presentation.export``.
 _FORMATS = {"powerpoint": "PowerPoint", "png": "Png", "svg": "Svg", "typst": "TypstProject"}
@@ -367,8 +366,10 @@ class Presentation(Versioned):
     def export_pdf(
         self,
         path: str | os.PathLike[str],
-        of: str = "handout",
         *,
+        edition: str | None = None,
+        per_click: bool = False,
+        with_notes: bool = False,
         per_page: int | None = None,
         lines: bool = False,
         standard: str | None = None,
@@ -376,37 +377,37 @@ class Presentation(Versioned):
         tagged: bool = True,
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
-        edition: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
-        """Exports a PDF. ``of`` says which slides: ``"handout"`` (one page per slide), ``"talk"`` (one page per
-        click), ``"everything"`` (one page per slide, drafts included) or ``"notes"`` (each slide with its speaker
-        notes underneath).
+        """Exports a PDF of the slides, one page each.
 
-        For a handout on paper, give ``per_page``: 2, 4 or 6 slides on each A4 page. With ``lines=True`` there are lines
-        for taking notes next to each slide.
+        Ask for other pages with one of these: ``per_click=True`` gives a page per click, to present from,
+        ``with_notes=True`` puts your speaker notes under each slide, and ``per_page`` puts 2, 4 or 6 slides on each A4
+        page. With ``lines=True`` as well, there are lines for taking notes next to each slide.
 
-        ``edition`` exports the slides of one edition on these pages, by its id: ``"talk"``, ``"handout"`` or one of your
-        own. ``"all"`` leaves no slide out.
+        ``edition`` says which slides, by the id of an edition: ``"talk"``, ``"handout"`` or one of your own. ``"all"``
+        leaves no slide out, drafts included. If you don't say, you get the talk with ``per_click`` or ``with_notes``,
+        and the handout otherwise.
 
         The other options work as in :meth:`decker.Document.export_pdf`. They're for this file only; for anything
         you leave out, decker uses what the presentation says."""
-        if of not in _PDFS:
-            raise ValueError(f"of must be one of: {', '.join(_PDFS)}")
-        slides: Any = _PDFS[of]
-        if per_page is not None:
-            if of != "handout" or per_page not in (2, 4, 6):
-                raise ValueError("per_page is 2, 4 or 6, for a handout")
-            slides = {"Sheets": {"per_page": per_page, "lines": lines}}
-        elif lines:
+        if [per_click, with_notes, per_page is not None].count(True) > 1:
+            raise ValueError("choose one of per_click, with_notes and per_page")
+        if per_page not in (None, 2, 4, 6):
+            raise ValueError("per_page is 2, 4 or 6")
+        if lines and per_page is None:
             raise ValueError("lines needs per_page")
+        slides: Any = "Clicks" if per_click else "Notes" if with_notes else "Slides"
+        if per_page is not None:
+            slides = {"Sheets": {"per_page": per_page, "lines": lines}}
         self._look()
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, metadata=metadata)
-        self._call("SlidesExportPdf", path=str(Path(path).resolve()), of=slides, choices=asked)
+        self._call("SlidesExportPdf", path=str(Path(path).resolve()), pages=slides, choices=asked)
 
     def check_pdf(
         self,
         *,
+        edition: str | None = None,
         standard: str | None = None,
         pages: str | None = None,
         tagged: bool = True,
@@ -415,9 +416,9 @@ class Presentation(Versioned):
         metadata: Mapping[str, Any] | None = None,
     ) -> list[Diagnostic]:
         """Lists what stops the presentation from being the PDF you ask for: see
-        :meth:`decker.Document.check_pdf`."""
+        :meth:`decker.Document.check_pdf`. It looks at the slides of the handout, or of ``edition``."""
         self._look()
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
     def export_pptx(self, path: str | os.PathLike[str], *, edition: str | None = None) -> list[Diagnostic]:

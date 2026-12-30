@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use decker_convert::{pptx, typst_project, Cleaner};
-use decker_session::{CopyOf, OpenPresentation, PictureFormat, SlidesPdf};
+use decker_session::{CopyOf, OpenPresentation, PictureFormat, SlidesPages};
 use decker_typeset::Engine;
 
 use crate::export::{Arguments, Format};
@@ -15,7 +15,8 @@ use crate::{presentation, report};
 /// could not be written as the presentation has it.
 pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
     let mut open = presentation::open(named.folder())?;
-    let of = (arguments.of.pdf(), arguments.copied());
+    let pages = if arguments.per_click { SlidesPages::Clicks } else { SlidesPages::Slides };
+    let of = (pages, arguments.copied());
     // `unwrap_or_else` cannot pass an error on, so the place is chosen by a `match`.
     let to = |ending: &str| -> Result<PathBuf, String> {
         match &arguments.output {
@@ -29,7 +30,7 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
         Format::Svg => pictures(&mut open, of, PictureFormat::Svg, &to(&folder)?),
         Format::Png => pictures(&mut open, of, PictureFormat::Png, &to(&folder)?),
         Format::Typst => {
-            let printed = open.for_file(of.0, of.1)?;
+            let printed = open.for_file(of.0.audience(), of.1)?;
             let (files, options) = open.export_options(&printed, of.0);
             let (engine, to) = (Engine::new(), to(&folder)?);
             let written = typst_project::export_presentation(&engine, &printed, &files, &options, &to);
@@ -56,7 +57,7 @@ fn powerpoint(open: &OpenPresentation, copied: CopyOf<'_>, to: &Path) -> Result<
 /// Writes a picture of each page in a folder.
 fn pictures(
     open: &mut OpenPresentation,
-    of: (SlidesPdf, CopyOf<'_>),
+    of: (SlidesPages, CopyOf<'_>),
     format: PictureFormat,
     to: &Path,
 ) -> Result<(), String> {
@@ -64,7 +65,7 @@ fn pictures(
     // The pages of every slide are the editor's: typeset first. It also says what is wrong.
     let delta = open.refresh(&engine);
     report::print_presentation(open.presentation(), &delta.diagnostics);
-    let mut cleaner = Cleaner::of(&open.for_file(of.0, of.1)?);
+    let mut cleaner = Cleaner::of(&open.for_file(of.0.audience(), of.1)?);
     let files = open.pictures(&engine, of, format, to, &mut |name, content| cleaner.file(name, content))?;
     report::print_presentation(open.presentation(), &cleaner.finish());
     said(to, files.len());

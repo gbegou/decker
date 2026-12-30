@@ -4,7 +4,7 @@ import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideParagraph } from "../wire/SlideParagraph";
 import type { SlideSelection } from "../wire/SlideSelection";
 import { changeFields } from "./changes";
-import { paragraphChanges, placed, slideChanges } from "./fields";
+import { paragraphChanges, slideChanges } from "./fields";
 import { findElement } from "./model";
 import { type Sent, stillSent, withChanges, withSent } from "./sentChanges";
 
@@ -65,7 +65,7 @@ describe("what was sent and not answered", () => {
     const talk = after({ type: "ChangeSlides", value: { type: "Only", value: ["talk"] } }, on());
     const attrs = talk.slides[0]!.attrs;
     expect(attrs.only).toEqual(["talk"]);
-    expect(slideChanges(placed(attrs), { ...placed(attrs), place: "both" })).toHaveLength(1);
+    expect(slideChanges(attrs, { ...attrs, name: "Tides" })).toHaveLength(1);
   });
 
   it("is laid over the paragraphs selected, and over all of them when the element is", () => {

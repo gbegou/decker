@@ -17,8 +17,8 @@ decker import lecture-1.pptx -o lecture-1.dks
 
 ## Compare the two
 
-Export both to PDF, one page per slide, and put them side by side. In decker, that's **File, Export as PDF…** with **Slides** set
-to **All slides**. In PowerPoint, make sure hidden slides are printed too, or the pages won't match.
+Export both to PDF, one page per slide, and put them side by side. In decker, that's **File, Export as PDF…** with the
+**Edition** set to **Every slide**. In PowerPoint, make sure hidden slides are printed too, or the pages won't match.
 
 Look at these three things first, because they affect many slides at once.
 

@@ -291,10 +291,11 @@ def test_slides_through_the_package(tmp_path: Path):
     with decker.create_presentation(tmp_path / "talk", title="Tides", theme="Ocean") as talk:
         assert talk.slide_count == 1 and talk.diagnostics() is not None
         assert talk.slide_png(0, dpi=36)[:4] == b"\x89PNG"
-        talk.export_pdf(tmp_path / "talk.pdf", of="handout")
+        talk.export_pdf(tmp_path / "talk.pdf", per_click=True)
+        talk.export_pdf(tmp_path / "all.pdf", edition="all", with_notes=True)
         talk.export_pdf(tmp_path / "paper.pdf", per_page=4, lines=True)
         with pytest.raises(ValueError, match="per_page"):
-            talk.export_pdf(tmp_path / "paper.pdf", of="talk", per_page=4)
+            talk.export_pdf(tmp_path / "paper.pdf", per_click=True, per_page=4)
         assert talk.export(tmp_path / "pictures", "svg") == []
         assert (tmp_path / "pictures" / "slide-01.svg").exists()
         talk.save()

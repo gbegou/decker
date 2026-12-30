@@ -13,9 +13,9 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use decker_doc::{Diagnostic, EVERYTHING};
+use decker_doc::{Audience, Diagnostic, EVERYTHING};
 use decker_slides::edit::{Clipboard, Command, EditError, Editor, NewElement, Selection, Stamp};
-use decker_slides::{format, Container, SlideId, SlidesPdf};
+use decker_slides::{format, Container, Slide, SlideId};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
@@ -32,7 +32,7 @@ use super::{parse, OpenPresentation, SlideStepped, Typing};
 use crate::copied::CopyOf;
 use crate::folder::FolderError;
 use crate::history::may_step;
-use crate::open::TYPING_PAUSE;
+use crate::open::{NotCopied, TYPING_PAUSE};
 use crate::view::PageView;
 use crate::whole::State;
 
@@ -206,11 +206,26 @@ impl OpenPresentation {
     /// A copy of what is selected, for the clipboard: the slides, the elements or the
     /// text. Its plain text, for other programs, is [`Clipboard::to_plain`].
     ///
+    /// `viewed` is the edition the window shows: of several slides, those it has not are not copied, except when it has
+    /// none of them.
+    ///
     /// # Errors
     ///
     /// [`EditError::Unfit`] when nothing, or a caret only, is selected.
-    pub fn copy(&self) -> Result<Clipboard, EditError> {
-        Clipboard::copy(&self.presentation, &self.selection)
+    pub fn copy(&self, viewed: Option<&str>) -> Result<(Clipboard, NotCopied), EditError> {
+        let all = Clipboard::copy(&self.presentation, &self.selection)?;
+        let editions = self.presentation.editions();
+        let viewed = editions.iter().find(|one| Some(one.id.as_str()) == viewed && one.id != EVERYTHING);
+        let (Clipboard::Slides(slides), Some(viewed)) = (&all, viewed) else {
+            return Ok((all, NotCopied::default()));
+        };
+        let shown: Vec<Slide> =
+            slides.iter().filter(|slide| slide.attrs.readers().are_of(&viewed.shows)).cloned().collect();
+        let (parts, is_dimmed) = (slides.len() - shown.len(), shown.is_empty());
+        if is_dimmed {
+            return Ok((all, NotCopied { parts: 0, is_dimmed }));
+        }
+        Ok((Clipboard::Slides(shown), NotCopied { parts, is_dimmed }))
     }
 
     /// What to draw of the selection: the slide it is on, the frames of that slide's
@@ -380,7 +395,7 @@ impl OpenPresentation {
         let is_in = edition.id == EVERYTHING;
         self.presentation.slide(slide).filter(|slide| is_in || slide.attrs.readers().are_of(&edition.shows))?;
         let asked = asked(&self.companions, &self.folder, CopyOf::from(Some(edition.id.as_str())));
-        let printed = match self.presentation.printed(SlidesPdf::Talk, asked) {
+        let printed = match self.presentation.printed(Audience::Watches, asked) {
             Ok(printed) => printed,
             Err(why) => return Some(Err(why)),
         };
@@ -431,7 +446,7 @@ impl OpenPresentation {
     /// A sentence, when the presentation has no such edition, or the values of the edition cannot be read.
     pub fn present_edition(&mut self, id: Option<String>) -> Result<(), String> {
         if let Some(id) = &id {
-            self.for_file(SlidesPdf::Talk, Some(id.as_str()).into())?;
+            self.for_file(Audience::Watches, Some(id.as_str()).into())?;
         }
         self.presented = id;
         Ok(())

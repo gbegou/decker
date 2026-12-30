@@ -4,9 +4,8 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Asked, Document, Printed};
+use decker_doc::{Asked, Audience, Document, Printed};
 use decker_science::NotationSet;
-use decker_slides::SlidesPdf;
 use decker_text::markdown::Names;
 use decker_text::Text;
 
@@ -65,7 +64,7 @@ fn powerpoint_follows_the_passage_and_the_text_box() {
     let place = tempfile::tempdir().expect("a folder");
     let written = crate::pptx::write(
         &presentation
-            .printed(SlidesPdf::Everything, Asked { notations: Some(&set()), ..Default::default() })
+            .printed(Audience::Reads, Asked { edition: Some("all"), notations: Some(&set()), ..Default::default() })
             .expect("slides"),
         place.path(),
     )

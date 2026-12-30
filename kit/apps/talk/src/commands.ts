@@ -26,7 +26,7 @@ export interface Window {
   swapScreens: () => void;
   /** Opens the list of the editions to present. */
   chooseEdition: () => void;
-  /** Whether the presentation has editions of its own to choose from. */
+  /** Whether there is a presentation, whose edition can be chosen: a PDF has none. */
   hasEditions: () => boolean;
   /** Ends the talk: back to the start screen (or to decker Stage). */
   end: () => void;

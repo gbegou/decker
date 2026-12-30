@@ -152,6 +152,13 @@ pub enum Command {
         /// The tags of the editions that show them; empty for all editions.
         only: Vec<String>,
     },
+    /// [`Editor::rename_tag`]: another name for a tag, everywhere.
+    RenameTag {
+        /// The tag.
+        from: String,
+        /// Its new name.
+        to: String,
+    },
     /// [`Editor::insert_row`].
     InsertRow {
         /// The table.
@@ -376,6 +383,7 @@ impl Editor<'_> {
             Command::ChangeBlock { block, kind } => self.change_block(block, *kind),
             Command::ChangeAttrs { block, attrs } => self.change_attrs(block, attrs),
             Command::SetOnly { blocks, only } => self.set_only(&blocks, &only),
+            Command::RenameTag { from, to } => self.rename_tag(&from, &to),
             Command::SetBlockLanguage { block, language } => self.set_block_language(block, language),
             Command::SetLabel { block, picture, label } => self.set_label(block, picture, label.as_deref()),
             Command::SetPictureInfo(info) => self.set_picture_info(*info),

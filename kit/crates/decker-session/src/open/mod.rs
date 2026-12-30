@@ -78,7 +78,7 @@ pub use bank::BroughtQuestions;
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError, OnClash};
 pub use changes::FoundChange;
 pub use comparison::with_both;
-pub use input::{CaptionPlace, Copied, Input, Key, Selection, Shown, TitlePart};
+pub use input::{CaptionPlace, Copied, CopiedPart, Input, Key, NotCopied, Selection, Shown, TitlePart};
 pub use label_marks::LabelMark;
 pub use labels::LabelHints;
 pub use left_at::{FoundAgain, LeftAt};

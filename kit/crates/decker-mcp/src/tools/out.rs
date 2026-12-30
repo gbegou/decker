@@ -3,9 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_doc::FileMetadata;
+use decker_doc::{usual_of_slides, FileMetadata};
 use decker_host::{Call, ExportFormat, MacroEntry, OpenedKind, OpenedPlace, Reply, SessionId};
-use decker_session::{GivenMetadata, MacroOutcome, PdfChoices, Sheets, SlidesPdf};
+use decker_session::{GivenMetadata, MacroOutcome, PdfChoices, SlidesPages};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -19,12 +19,8 @@ use crate::outcome::{refuse, Answer, Outcome, Stop};
 #[derive(Deserialize, JsonSchema, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "snake_case")]
 enum Format {
-    /// A document's pages; a presentation's slides, a page for each click.
+    /// A page for each slide of a presentation, unless `pdf` asks otherwise.
     Pdf,
-    /// Presentation: a page for each slide.
-    PdfHandout,
-    /// Presentation: each slide with its notes.
-    PdfNotes,
     /// Presentation: a folder of pictures.
     Png,
     /// The same, as drawings.
@@ -47,7 +43,7 @@ impl Format {
     /// What the name of the file must end in; `None` for a folder.
     fn ending(self) -> Option<&'static str> {
         match self {
-            Format::Pdf | Format::PdfHandout | Format::PdfNotes => Some("pdf"),
+            Format::Pdf => Some("pdf"),
             Format::Word => Some("docx"),
             Format::Powerpoint => Some("pptx"),
             Format::Layouts => Some("dkl"),
@@ -69,7 +65,7 @@ struct Exporting {
     /// PDF: for this file only; what is left out is as the document says.
     #[serde(default)]
     pdf: Option<PdfAsked>,
-    /// An edition's id, the first if left out; `all`: everything, hidden slides in PowerPoint.
+    /// An edition's id. Left out: a document's first; `talk` in PowerPoint, per click or with notes, else `handout`. `all`: everything.
     #[serde(default)]
     edition: Option<String>,
     /// Document: the file of named values this file is written with, `values-B.toml`; that of the edition if
@@ -86,9 +82,13 @@ struct PdfAsked {
     standard: Option<String>,
     /// The pages, such as `1-3, 7`.
     pages: String,
-    /// `pdf_handout`: how many slides are on each A4 page, 2, 4 or 6; left out, each slide is a page.
+    /// Presentation: a page for each click.
+    per_click: bool,
+    /// Presentation: each slide with its notes.
+    with_notes: bool,
+    /// Presentation: slides on each A4 page, 2, 4 or 6.
     slides_per_page: Option<u8>,
-    /// With `slides_per_page`: lines for taking notes next to each slide.
+    /// With `slides_per_page`: lines for notes.
     lines: bool,
     /// Only a chapter kept in a file: its file or label.
     chapter: Option<String>,
@@ -108,6 +108,8 @@ impl Default for PdfAsked {
         PdfAsked {
             standard: None,
             pages: String::new(),
+            per_click: false,
+            with_notes: false,
             slides_per_page: None,
             lines: false,
             chapter: None,
@@ -148,7 +150,13 @@ struct PdfPlan {
 }
 
 /// Works out what is asked of a PDF of an open document or presentation.
-fn plan(desk: &Desk, opened: &OpenedPlace, asked: PdfAsked) -> Result<PdfPlan, Stop> {
+fn plan(
+    desk: &Desk,
+    opened: &OpenedPlace,
+    asked: PdfAsked,
+    edition: Option<String>,
+    pages: SlidesPages,
+) -> Result<PdfPlan, Stop> {
     let session = opened.session;
     if asked.chapter.is_some() && opened.kind == OpenedKind::Presentation {
         return Err(refuse("`chapter` is for documents."));
@@ -158,7 +166,9 @@ fn plan(desk: &Desk, opened: &OpenedPlace, asked: PdfAsked) -> Result<PdfPlan, S
     } else {
         desk.read_document(session, |open| open.document().meta.file.clone())?
     };
-    let choices = Box::new(asked.choices(kept)?);
+    // The check looks at the slides of the edition that these pages have.
+    let usual = || (opened.kind == OpenedKind::Presentation).then(|| usual_of_slides(pages.audience()).to_string());
+    let choices = Box::new(PdfChoices { edition: edition.or_else(usual), ..asked.choices(kept)? });
     let problems = match desk.call(Call::PdfCheck { session, choices: choices.clone() })? {
         Reply::PdfCheck { problems, .. } => problems,
         _ => Vec::new(),
@@ -207,14 +217,12 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     let format = asked.format;
     let fits = match format {
         Format::Pdf | Format::TypstProject => true,
-        Format::PdfHandout | Format::PdfNotes | Format::Powerpoint | Format::Png | Format::Svg | Format::Layouts => {
-            slides
-        }
+        Format::Powerpoint | Format::Png | Format::Svg | Format::Layouts => slides,
         _ => !slides,
     };
     if !fits {
         let (what, others) = if slides {
-            ("presentation", "pdf, pdf_handout, pdf_notes, powerpoint, png, svg, typst_project, layouts")
+            ("presentation", "pdf, powerpoint, png, svg, typst_project, layouts")
         } else {
             ("document", "pdf, word, latex, typst_project, pandoc")
         };
@@ -223,14 +231,20 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     if asked.pdf.is_some() && format.ending() != Some("pdf") {
         return Err(refuse("`pdf` is for a PDF."));
     }
-    let handout = handout(&asked)?;
+    let pages = asked.pdf.as_ref().map_or(Ok(SlidesPages::default()), |pdf| {
+        SlidesPages::asked(pdf.per_click, pdf.with_notes, pdf.slides_per_page, pdf.lines)
+    });
+    let pages = pages.map_err(refuse)?;
+    if pages != SlidesPages::default() && !slides {
+        return Err(refuse("Pages per click, with notes or with several slides are for presentations."));
+    }
     let to = access::resolve(caller, &asked.to)?;
     check_target(&to, format)?;
     if asked.values.is_some() && slides {
         return Err(refuse("`values` is for documents."));
     }
     let PdfPlan { mut choices, problems } =
-        asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
+        asked.pdf.map(|pdf| plan(desk, &opened, pdf, asked.edition.clone(), pages)).transpose()?.unwrap_or_default();
     (choices.edition, choices.values) = (asked.edition, asked.values);
     let shown_to = shown(caller, &to);
     let known = if to.exists() { ", replacing what is there" } else { "" };
@@ -247,7 +261,7 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     // What was edited just now must be in the pages.
     desk.typeset(opened.session)?;
     let (session, path) = (opened.session, to.display().to_string());
-    let done = desk.call(call_of((format, handout), slides, session, path, choices));
+    let done = desk.call(call_of((format, pages), slides, session, path, choices));
     let reply = match done {
         // The places of what the standard refuses, which Typst does not give.
         Err(Stop::Refused(why)) if !problems.is_empty() => {
@@ -263,21 +277,9 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     Ok(Outcome::text(lines.join("\n")))
 }
 
-/// The handout that is asked for: a page for each slide, or several slides on each page of paper.
-fn handout(asked: &Exporting) -> Result<SlidesPdf, Stop> {
-    let (per_page, lines) = asked.pdf.as_ref().map_or((None, false), |pdf| (pdf.slides_per_page, pdf.lines));
-    match per_page {
-        None if lines => Err(refuse("`lines` needs `slides_per_page`.")),
-        None => Ok(SlidesPdf::Handout),
-        Some(_) if asked.format != Format::PdfHandout => Err(refuse("`slides_per_page` is for `pdf_handout`.")),
-        Some(per_page) if Sheets::PER_PAGE.contains(&per_page) => Ok(SlidesPdf::Sheets(Sheets { per_page, lines })),
-        Some(_) => Err(refuse("`slides_per_page` is 2, 4 or 6.")),
-    }
-}
-
 /// The call that writes a format.
 fn call_of(
-    (format, handout): (Format, SlidesPdf),
+    (format, pages): (Format, SlidesPages),
     slides: bool,
     session: SessionId,
     path: String,
@@ -288,9 +290,7 @@ fn call_of(
     let written =
         |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None, edition, values };
     match format {
-        Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
-        Format::PdfHandout => Call::SlidesExportPdf { session, path, of: handout, choices },
-        Format::PdfNotes => Call::SlidesExportPdf { session, path, of: SlidesPdf::Notes, choices },
+        Format::Pdf if slides => Call::SlidesExportPdf { session, path, pages, choices },
         Format::Png => written(ExportFormat::Png, path),
         Format::Svg => written(ExportFormat::Svg, path),
         Format::Pdf => Call::ExportPdf { session, path, choices },

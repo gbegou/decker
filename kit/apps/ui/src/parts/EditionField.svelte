@@ -3,7 +3,7 @@
   uses by itself.
 -->
 <script lang="ts">
-  import { editionHint, editionName } from "../document/editions.svelte";
+  import { editionHint, editionName, isChoice } from "../document/editions.svelte";
   import type { Edition } from "../wire/Edition";
   import { say } from "../words/words";
 
@@ -20,7 +20,7 @@
   const hint = $derived(now && editionHint(now, slides));
 </script>
 
-{#if now}
+{#if now && isChoice(editions)}
   <label class="row">
     <span>{say("edition.edition")}</span>
     <select data-field="edition" value={now.id} onchange={(event) => (chosen = event.currentTarget.value || null)} aria-describedby="edition-hint">

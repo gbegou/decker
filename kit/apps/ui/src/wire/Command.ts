@@ -161,7 +161,15 @@ blocks: Array<BlockId>,
 /**
  * The tags of the editions that show them; empty for all editions.
  */
-only: Array<string>, } } | { "type": "InsertRow", "value": { 
+only: Array<string>, } } | { "type": "RenameTag", "value": { 
+/**
+ * The tag.
+ */
+from: string, 
+/**
+ * Its new name.
+ */
+to: string, } } | { "type": "InsertRow", "value": { 
 /**
  * The table.
  */

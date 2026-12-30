@@ -138,4 +138,27 @@ impl Editor<'_> {
         }
         self.commit("Change editions", operations, None)
     }
+
+    /// Gives a tag another name everywhere: on the blocks, in the editions and in its settings.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoTag`] when the new name is empty, or a name that decker gives a meaning to.
+    pub fn rename_tag(&mut self, from: &str, to: &str) -> Result<Change, EditError> {
+        let to = crate::tags_in([to]).into_iter().next().ok_or(EditError::NoTag)?;
+        if [from, &to].contains(&crate::Theorem::SOLUTION) {
+            return Err(EditError::NoTag);
+        }
+        let mut meta = self.document.meta.clone();
+        meta.rename_tag(from, &to);
+        let mut operations = vec![Operation::SetMetadata { meta: Box::new(meta) }];
+        for block in self.document.blocks() {
+            let mut attrs = block.attrs.clone();
+            attrs.rename_tag(from, &to);
+            if !attrs.has_tags_of(&block.attrs) {
+                operations.push(Operation::SetAttrs { block: block.id, attrs });
+            }
+        }
+        self.commit("Rename tag", operations, None)
+    }
 }

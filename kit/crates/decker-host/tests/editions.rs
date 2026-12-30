@@ -103,22 +103,22 @@ fn a_pdf_of_an_edition_has_its_slides_and_an_edition_that_is_not_there_is_said()
     let pages = |of: &str, edition: Option<&str>| {
         let path = place.path().join("out.pdf");
         let choices = json!({"edition": edition});
-        let asked = json!({"session": 1, "path": path, "of": of, "choices": choices});
+        let asked = json!({"session": 1, "path": path, "pages": of, "choices": choices});
         let reply = call(&host, json!({"type": "SlidesExportPdf", "value": asked}));
         if reply["type"] == "Failed" {
             return Err(reply["value"].as_str().unwrap_or_default().to_string());
         }
         let pdf = String::from_utf8_lossy(&std::fs::read(path).expect("written")).into_owned();
-        let is_whole = edition == Some("internal") || (of, edition) == ("Everything", None);
-        assert!(is_whole || !pdf.contains("WHISPER"), "{of} {edition:?}");
+        assert!(matches!(edition, Some("internal" | "all")) || !pdf.contains("WHISPER"), "{of} {edition:?}");
         Ok(pdf.matches("/Type /Page\n").count())
     };
-    let each = |edition| ["Talk", "Handout", "Notes", "Everything"].map(|of| pages(of, edition).expect("a PDF"));
-    assert_eq!(each(None)[..3], [2, 1, 2]);
-    assert_eq!(each(Some("talk")), [2, 2, 2, 2]);
-    assert_eq!(each(Some("client")), [1, 1, 1, 1]);
-    assert_eq!(each(Some("internal")), [2, 2, 2, 2]);
-    let said = pages("Handout", Some("press")).expect_err("no such edition");
+    let each = |edition| ["Clicks", "Slides", "Notes"].map(|of| pages(of, edition).expect("a PDF"));
+    // By itself: the talk a page a click and with notes, else the handout.
+    assert_eq!(each(None), [2, 1, 2]);
+    assert_eq!(each(Some("talk")), [2, 2, 2]);
+    assert_eq!(each(Some("client")), [1, 1, 1]);
+    assert_eq!(each(Some("internal")), [2, 2, 2]);
+    let said = pages("Slides", Some("press")).expect_err("no such edition");
     assert_eq!(said, "The presentation has no edition \"press\". It has: talk, handout, client, internal, all.");
 }
 
@@ -176,7 +176,7 @@ fn an_edition_of_a_presentation_prints_its_own_values() {
     // In a PDF, by the edition or by the file a person chooses.
     let path = place.path().join("out.pdf");
     let pdf = |choices: Value| {
-        let asked = json!({"session": 1, "path": path, "of": "Handout", "choices": choices});
+        let asked = json!({"session": 1, "path": path, "choices": choices});
         call(&host, json!({"type": "SlidesExportPdf", "value": asked}))
     };
     assert_eq!(pdf(json!({"values": "values-B.toml"}))["type"], "Done");

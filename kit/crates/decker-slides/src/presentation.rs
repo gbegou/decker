@@ -17,7 +17,7 @@ use crate::editions::{OfAll, SlideNumbers};
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Rect, Size};
 use crate::review::Review;
-use crate::sheets::SlidesPdf;
+use crate::sheets::SlidesPages;
 use crate::slide::{Slide, SlideAttrs, SlideId};
 use crate::theme::{Layout, Theme};
 
@@ -37,7 +37,7 @@ pub struct Settings {
     pub pdf_standard: String,
     /// The slides its PDF was last made of: they are proposed for the next one.
     #[serde(default)]
-    pub pdf_slides: SlidesPdf,
+    pub pdf_slides: SlidesPages,
     /// Whether the handout has the numbers of the talk.
     #[serde(default)]
     pub slide_numbers: SlideNumbers,

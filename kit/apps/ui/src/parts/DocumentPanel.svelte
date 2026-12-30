@@ -13,17 +13,20 @@
   import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
   import { openGroups, setGroup } from "../document/folds";
   import { institutionsOf, setInstitutions } from "../document/authors";
+  import { tagsAmong } from "../document/editions.svelte";
   import type { OpenDocument } from "../document/open.svelte";
   import { plainOf, textOf } from "../document/plain";
   import type { Author } from "../wire/Author";
   import type { Layout } from "../wire/Layout";
   import type { Metadata } from "../wire/Metadata";
+  import type { TagSettings } from "../wire/TagSettings";
   import type { TitlePart } from "../wire/TitlePart";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
   import LanguageSelect from "./LanguageSelect.svelte";
   import WrappedField from "./WrappedField.svelte";
   import Editions from "./inspect/Editions.svelte";
+  import Tags from "./inspect/Tags.svelte";
   import Fields from "./inspect/Fields.svelte";
   import Icon from "../icons/Icon.svelte";
 
@@ -40,6 +43,8 @@
   /** Whether the document has answer spaces. */
   let hasAnswers = $state(false);
   /** The points each edition prints, added up, by its id. */
+  /** The tags there are, on the blocks and in the editions. */
+  let tags = $state.raw<string[]>([]);
   let points = $state.raw<Partial<Record<string, number>>>({});
   /** The layouts a document can start from. They do not change: asked once. */
   let bases: Layout[] = $state([]);
@@ -66,6 +71,7 @@
     void document.editionsAndPoints().then((offered) => {
       hasAnswers = offered.editions.some((edition) => edition.exam.answers !== "space");
       points = offered.points;
+      tags = tagsAmong(offered.editions);
     });
   });
   $effect(() => {
@@ -77,6 +83,15 @@
   function setLanguage(tag: string): void {
     if (tag.trim() === "") return;
     changeMeta((copy) => (copy.language = tag.trim()));
+  }
+
+  /** Says how a tag is numbered. Settings that say nothing are taken away. */
+  function setTag(settings: TagSettings): void {
+    changeMeta((copy) => {
+      const said = settings.letter !== "" || settings.with_the_rest || settings.unread !== undefined;
+      const others = copy.tags.filter((one) => one.tag !== settings.tag);
+      copy.tags = said ? [...others, settings] : others;
+    });
   }
 
   /** Changes the title block: `change` gets a copy to modify. */
@@ -271,6 +286,7 @@
     <LanguageSelect label={say("whole.language")} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
 
     <Editions editions={meta.editions} {hasAnswers} {points} onchange={(change) => changeMeta((copy) => change(copy.editions))} />
+    <Tags {tags} settings={meta.tags} onchange={setTag} onrename={(from, to) => document.run({ type: "RenameTag", value: { from, to } })} />
 
     <h2>{say("layout.title")}</h2>
     <label>

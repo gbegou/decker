@@ -16,8 +16,7 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use decker_convert::{from_docx, from_latex, from_pandoc, from_pptx, from_typst, html};
-use decker_doc::{Asked, Printed};
-use decker_slides::SlidesPdf;
+use decker_doc::Printed;
 
 /// The readers as `cargo fuzz` calls them, with what damages their files.
 #[path = "../../../fuzz/src/lib.rs"]
@@ -60,12 +59,7 @@ fn powerpoint_file() -> Vec<u8> {
     let folder = samples().join("talk");
     let text = std::fs::read_to_string(folder.join("presentation.toml")).expect("the sample is there");
     let presentation = decker_slides::format::read(&text, &Default::default()).expect("a presentation");
-    decker_convert::pptx::write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        &folder,
-    )
-    .expect("written")
-    .bytes
+    decker_convert::pptx::write(&presentation.every_slide(), &folder).expect("written").bytes
 }
 
 /// An Office file made of these parts.

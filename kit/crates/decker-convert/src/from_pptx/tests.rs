@@ -1,10 +1,10 @@
 //! Round trips: presentations written by decker's export and read back, equal to what
 //! was written wherever the format carries it.
 
-use decker_doc::{Asked, Picture, Printed};
+use decker_doc::{Picture, Printed};
 use decker_slides::{
-    Changes, Container, Effect, ElementAttrs, ElementKind, Formula, Presentation, Rect, Shape, SlideAttrs, SlidesPdf,
-    Step, Transition, TypstBox,
+    Changes, Container, Effect, ElementAttrs, ElementKind, Formula, Presentation, Rect, Shape, SlideAttrs, Step,
+    Transition, TypstBox,
 };
 use decker_text::{Inline, InlineKind, Text};
 
@@ -14,8 +14,7 @@ use crate::pptx::write;
 
 /// A presentation written and read back.
 fn round_trip(presentation: &Presentation, folder: &std::path::Path) -> super::Imported {
-    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), folder)
-        .expect("written");
+    let written = write(&presentation.every_slide(), folder).expect("written");
     read(&written.bytes).expect("read")
 }
 
@@ -264,12 +263,7 @@ fn a_file_that_is_not_a_presentation_is_refused() {
 fn import_writes_the_presentation_and_its_pictures() {
     let (presentation, place) = sample();
     let file = place.path().join("talk.pptx");
-    crate::pptx::export(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        place.path(),
-        &file,
-    )
-    .expect("exported");
+    crate::pptx::export(&presentation.every_slide(), place.path(), &file).expect("exported");
     let to = place.path().join("imported");
     let imported = super::import(&file, &to, false).expect("imported");
     let text = std::fs::read_to_string(to.join("presentation.toml")).expect("written");
@@ -284,11 +278,7 @@ fn a_slide_not_in_the_talk_is_hidden_and_comes_back_in_the_handout_only() {
     for tags in ["", "talk", "handout", "draft"] {
         presentation.push_slide(SlideAttrs { only: decker_doc::tags_in([tags]), ..SlideAttrs::default() });
     }
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     let parts = crate::pptx::tests::parts(&written.bytes);
     let hidden: Vec<bool> = (1..=4)
         .map(|rank| crate::pptx::tests::part(&parts, &format!("ppt/slides/slide{rank}.xml")).contains(" show=\"0\""))

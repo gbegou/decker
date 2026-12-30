@@ -262,14 +262,8 @@ mod tests {
         let options = super::slides::Options { pages: super::slides::Pages::Clicks, ..Default::default() };
         let engine = Engine::new();
         let files = Files::folder(&sample);
-        super::export_presentation(
-            &engine,
-            &presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default()).expect("slides"),
-            &files,
-            &options,
-            place.path(),
-        )
-        .expect("exported");
+        super::export_presentation(&engine, &presentation.every_slide(), &files, &options, place.path())
+            .expect("exported");
         let main = std::fs::read_to_string(place.path().join("main.typ")).expect("read");
         let alone = engine.compile(&main, &Files::folder(place.path())).expect("typeset from the export alone");
         assert_eq!(alone.page_count(), 5);
@@ -286,14 +280,8 @@ mod tests {
         let look = decker_slides::SlideAttrs { layout: Some("Plain".into()), ..decker_slides::SlideAttrs::default() };
         presentation.push_slide(look);
         let options = super::slides::Options::default();
-        super::export_presentation(
-            &Engine::new(),
-            &presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default()).expect("slides"),
-            &Files::none(),
-            &options,
-            place.path(),
-        )
-        .expect("exported");
+        super::export_presentation(&Engine::new(), &presentation.every_slide(), &Files::none(), &options, place.path())
+            .expect("exported");
         for name in ["FiraSans-Regular.ttf", "FiraMath-Regular.otf", "FiraSans-OFL.txt"] {
             assert!(place.path().join("fonts").join(name).exists(), "{name}");
         }

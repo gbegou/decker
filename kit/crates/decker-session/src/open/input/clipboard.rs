@@ -12,6 +12,8 @@ use decker_doc::edit::{Command, EditError};
 use decker_doc::{Block, BlockAttrs, BlockId, BlockKind, Document, Paragraph, Part, Position};
 use decker_text::markdown::Names;
 use decker_text::Text;
+use serde::Serialize;
+use ts_rs::TS;
 
 use super::paste::cells_of_text;
 use super::Selection;
@@ -36,31 +38,54 @@ pub enum Copied {
     Blocks(Vec<Block>),
 }
 
+/// What a copy says of the edition the window shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, TS, schemars::JsonSchema)]
+pub struct NotCopied {
+    /// How many parts were selected and not copied, because this edition leaves them out.
+    pub parts: usize,
+    /// Whether what was copied is itself something that this edition leaves out.
+    pub is_dimmed: bool,
+}
+
+/// A copy of the selection of a document.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CopiedPart {
+    /// What it is, as the model has it.
+    pub what: Copied,
+    /// The same as source (Markdown), to put on the clipboard.
+    pub source: String,
+    /// What it says of the edition viewed.
+    pub left: NotCopied,
+}
+
 impl OpenDocument {
-    /// The selection as source, to put on the clipboard; `None` when nothing is
-    /// selected.
+    /// A copy of the selection; `None` when nothing is selected.
     ///
     /// Text selected inside one paragraph (or one cell, one caption) is given as that
     /// text alone; a selection over several blocks is given as those blocks, the first
     /// and the last cut where the selection starts and ends.
-    pub fn copied(&self) -> Option<String> {
-        Some(match self.copied_parts()? {
+    ///
+    /// `viewed` is the edition the window shows. What it dims is not copied, except when nothing else is selected:
+    /// words chosen inside a dimmed paragraph are the ones the person wants.
+    pub fn copied(&self, viewed: Option<&str>) -> Option<CopiedPart> {
+        let (what, left) = self.copied_parts(viewed)?;
+        let source = match &what {
             // A piece of a line: the spaces at its ends are part of it, which the text of a paragraph drops.
-            Copied::Words { text, .. } => decker_text::markdown::write_on_one_line(&text),
+            Copied::Words { text, .. } => decker_text::markdown::write_on_one_line(text),
             Copied::Blocks(blocks) => {
                 let mut fragment = Document::new();
                 for block in blocks {
-                    fragment.insert(fragment.blocks().len(), block.attrs, block.kind);
+                    fragment.insert(fragment.blocks().len(), block.attrs.clone(), block.kind.clone());
                 }
                 // A chapter that is copied does not take its file along.
-                return decker_doc::format::write(&fragment.in_one_file()).ok();
+                decker_doc::format::write(&fragment.in_one_file()).ok()?
             }
-        })
+        };
+        Some(CopiedPart { what, source, left })
     }
 
-    /// What the selection is, as the model has it: words of one text, or blocks. The
-    /// source of [`OpenDocument::copied`] and the HTML the host writes both come from it.
-    pub fn copied_parts(&self) -> Option<Copied> {
+    /// What the selection is, as the model has it: words of one text, or blocks.
+    fn copied_parts(&self, viewed: Option<&str>) -> Option<(Copied, NotCopied)> {
         let blocks: Vec<Block> = match &self.selection {
             Selection::Nothing => return None,
             Selection::Block(block) => self.document.blocks()[self.document.group(*block)?].to_vec(),
@@ -69,7 +94,9 @@ impl OpenDocument {
                 if from.block == to.block && from.part == to.part {
                     let text = self.document.text(from.block, &from.part)?;
                     let language = self.document.language_of(from.block).map(str::to_string);
-                    return Some(Copied::Words { text: text.slice(from.offset..to.offset).ok()?, language });
+                    let words = Copied::Words { text: text.slice(from.offset..to.offset).ok()?, language };
+                    let block = self.document.block(from.block).cloned();
+                    return Some((words, self.without_dimmed(block.into_iter().collect(), viewed).1));
                 }
                 let (first, last) = (self.document.index_of(from.block)?, self.document.index_of(to.block)?);
                 let mut blocks = self.document.blocks().get(first..=last)?.to_vec();
@@ -80,7 +107,8 @@ impl OpenDocument {
                 blocks
             }
         };
-        Some(Copied::Blocks(blocks))
+        let (blocks, left) = self.without_dimmed(blocks, viewed);
+        Some((Copied::Blocks(blocks), left))
     }
 
     /// Pastes text in the place of the selection. `source` says the text is source

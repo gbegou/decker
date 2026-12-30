@@ -17,8 +17,8 @@
 //! decker check report                            lists what is wrong with the document
 //! decker recover report.dkw                      writes what is whole in a damaged file as another file
 //! decker typeset talk                            writes talk/presentation.pdf: the handout, one page a slide
-//! decker typeset talk --of talk                  the talk: one page a click, to present from
-//! decker typeset talk --of notes                 the speaker's notes: each slide with its notes under it
+//! decker typeset talk --per-click                the talk: one page a click, to present from
+//! decker typeset talk --with-notes               the speaker's notes: each slide with its notes under it
 //! decker export talk --to png                    writes talk-png: a picture of each slide
 //! decker copy other.dks talk.dks --slides 2,5-7   adds slides of a presentation to another
 //! decker pack report                             writes the folder report as report.dkw

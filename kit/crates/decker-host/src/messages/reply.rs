@@ -24,8 +24,8 @@ use decker_layout::Layout;
 use decker_session::{
     BibEntries, BibEntriesChanged, BroughtQuestions, Carried, Citable, EntrySummary, FoundAgain, FoundChange,
     FoundMisspelt, LabelHints, LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview,
-    NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers, SlidePage,
-    SlideSquiggle, SlidesCompared, SlidesOverview, SourceView, Squiggle, Suggestion, ValuesView,
+    NotCopied, NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers,
+    SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, SourceView, Squiggle, Suggestion, ValuesView,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::{Presentation, SlidesShown};
@@ -137,8 +137,6 @@ pub enum Reply {
     /// The words looked for on the slides asked for, each with its boxes on the slide; those in the
     /// notes have none.
     FoundOnSlides(Vec<SlideSquiggle>),
-    /// The selection as source; `None` when nothing is selected.
-    Copied(Option<String>),
     /// The selection as source and as HTML; `None` when nothing is selected.
     CopiedRich(Option<RichCopy>),
     /// A formula of LaTeX in Typst's math.
@@ -214,6 +212,8 @@ pub enum Reply {
         clipboard: Clipboard,
         /// The same as plain text, for other programs.
         plain: String,
+        /// What it says of the edition viewed.
+        left: NotCopied,
     },
     /// The page of a slide at a click; `None` when there is no such slide. Boxed
     /// because a page is large.

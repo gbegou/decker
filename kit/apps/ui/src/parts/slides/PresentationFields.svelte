@@ -14,15 +14,18 @@
   import type { SlideCommand } from "../../wire/SlideCommand";
   import { say } from "../../words/words";
   import Editions from "../inspect/Editions.svelte";
+  import Tags from "../inspect/Tags.svelte";
   import SlideSize from "./SlideSize.svelte";
 
   interface Props {
     meta: Metadata;
     settings: Settings;
+    /** Its tags, but for those that decker gives a meaning to. */
+    tags: string[];
     /** Runs a command on the presentation. */
     run: (command: SlideCommand) => void;
   }
-  let { meta, settings, run }: Props = $props();
+  let { meta, settings, tags, run }: Props = $props();
   const kept = keptFields();
 
   /**
@@ -70,6 +73,7 @@
     </select>
   </label>
   <Editions slides editions={now.editions} onchange={changeEditions} />
+  <Tags {tags} onrename={(from, to) => run({ type: "RenameTag", value: { from, to } })} />
 </section>
 
 <style>

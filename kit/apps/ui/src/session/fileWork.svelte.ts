@@ -6,6 +6,7 @@ import type { Backend } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { nameOf } from "../settings/settings";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
+import { isChoice } from "../document/editions.svelte";
 import type { Edition } from "../wire/Edition";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { OpenFile } from "./openFile.svelte";
@@ -32,7 +33,7 @@ export class FileWork {
   part = $state<{ answer: (answer: "chapter" | "whole" | null) => void } | null>(null);
 
   /** The export that waits to know which edition it writes (`parts/EditionBox.svelte`); `undefined` gives up. */
-  edition = $state<{ editions: Edition[]; answer: (id: string | null | undefined) => void } | null>(null);
+  edition = $state<{ editions: Edition[]; format: ExportFormat; answer: (id: string | null | undefined) => void } | null>(null);
 
   constructor(
     private readonly backend: Backend,
@@ -135,13 +136,13 @@ export class FileWork {
   private async whichEdition(format: ExportFormat): Promise<string | null | undefined> {
     this.file.flush();
     const editions = await this.file.editions(format);
-    if (editions.length === 0) return null;
+    if (!isChoice(editions)) return null;
     return new Promise((resolve) => {
       const answer = (given: string | null | undefined) => {
         this.edition = null;
         resolve(given);
       };
-      this.edition = { editions, answer };
+      this.edition = { editions, format, answer };
     });
   }
 

@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use decker_doc::{Diagnostic, Severity};
-use decker_session::{check_pdf, check_slides_pdf, is_presentation, pdf_notes, PdfChoices, Sheets, SlidesPdf};
+use decker_session::{check_pdf, check_slides_pdf, is_presentation, pdf_notes, PdfChoices, SlidesPages};
 use decker_typeset::{write, Engine};
 
 use crate::pdf_options::PdfOptions;
@@ -25,11 +25,14 @@ pub struct Arguments {
     /// Print the Typst source instead of writing a PDF
     #[arg(long)]
     typst: bool,
-    /// Which pages to write for a presentation: `handout` (one per slide), `talk` (one per click), `everything`
-    /// (one per slide, drafts included) or `notes` (slides with speaker notes)
-    #[arg(long, value_enum, default_value = "handout")]
-    of: Of,
-    /// Put several slides of the handout on each A4 page: 2, 4 or 6
+    /// Presentation: write one page per click, with the builds, to present the PDF. Without `--edition`, the talk
+    /// [default: one page per slide, the handout]
+    #[arg(long, conflicts_with_all = ["with_notes", "per_page"])]
+    per_click: bool,
+    /// Presentation: write each slide with its speaker notes underneath, on A4. Without `--edition`, the talk
+    #[arg(long, conflicts_with = "per_page")]
+    with_notes: bool,
+    /// Presentation: put several slides on each A4 page: 2, 4 or 6
     #[arg(long, value_name = "SLIDES", value_parser = ["2", "4", "6"])]
     per_page: Option<String>,
     /// With `--per-page`, add lines for taking notes next to each slide
@@ -51,41 +54,11 @@ pub struct Arguments {
 /// What is said of a PDF made of a document or a presentation that has errors.
 const WITH_ERRORS: &str = "The PDF was written, but it has the errors above.";
 
-/// Which PDF of a presentation `decker typeset --of` makes.
-// `clap::ValueEnum` makes the names of the variants, in small letters, the words the
-// person types after `--of`.
-#[derive(Clone, Copy, clap::ValueEnum)]
-pub enum Of {
-    /// One page per slide, for the slides in the handout.
-    Handout,
-    /// One page per click, for the slides in the talk.
-    Talk,
-    /// One page per slide, including drafts.
-    Everything,
-    /// Each slide with its speaker notes underneath, handout-only slides too, but not drafts.
-    Notes,
-}
-
-impl Of {
-    /// The session's name for it.
-    pub fn pdf(self) -> SlidesPdf {
-        match self {
-            Of::Handout => SlidesPdf::Handout,
-            Of::Talk => SlidesPdf::Talk,
-            Of::Everything => SlidesPdf::Everything,
-            Of::Notes => SlidesPdf::Notes,
-        }
-    }
-}
-
 impl Arguments {
-    /// Which PDF of a presentation is asked for.
-    fn slides(&self) -> Result<SlidesPdf, String> {
-        match (self.per_page.as_deref().and_then(|count| count.parse().ok()), self.of) {
-            (None, of) => Ok(of.pdf()),
-            (Some(per_page), Of::Handout) => Ok(SlidesPdf::Sheets(Sheets { per_page, lines: self.lines })),
-            _ => Err("--per-page is for the handout: leave out --of.".to_string()),
-        }
+    /// What a page of the PDF of a presentation is.
+    fn slides(&self) -> Result<SlidesPages, String> {
+        let per_page = self.per_page.as_deref().and_then(|count| count.parse().ok());
+        SlidesPages::asked(self.per_click, self.with_notes, per_page, self.lines)
     }
 }
 
@@ -163,7 +136,7 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     let choices = arguments.pdf.choices(&open.presentation().meta);
     errors |= report::print_presentation(
         open.presentation(),
-        &check_slides_pdf(&open.for_file(pages, choices.copied())?, &choices),
+        &check_slides_pdf(&open.for_file(pages.audience(), choices.copied())?, &choices),
     );
     let made = open.pdf(&engine, pages, &choices)?;
     let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().path().join("presentation.pdf")));

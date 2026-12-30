@@ -12,7 +12,7 @@ import type { WayBack } from "$ui/commands/panes";
 import { opensOf, Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { toggled } from "$ui/document/format";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
-import { placeOf, tagsAt, type Place } from "$ui/slides/showIn";
+import { DRAFT, HANDOUT, TALK, toggled as withTag } from "$ui/document/editions.svelte";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, isCaret, nothingIn } from "$ui/slides/selection";
 import type { Container } from "$ui/wire/Container";
@@ -173,12 +173,12 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   /** The tags of the first slide chosen, else of the slide shown. */
   const tagsShown = (): string[] =>
     findSlide(presentation.model, chosenSlides(presentation.selection)[0] ?? presentation.slide)?.attrs.only ?? [];
-  /** The command that shows the slides chosen at a place, on when the slide shown is there. */
-  const showInCommand = (id: CommandId, place: Place): Command => ({
+  /** The command that has the slides chosen only where a tag says, or no longer; on when the slide shown has the tag. */
+  const onlyInCommand = (id: CommandId, tag: string): Command => ({
     id,
     enabled: shown,
-    active: () => placeOf(tagsShown()) === place,
-    run: onSlides(() => presentation.run({ type: "ChangeSlides", value: { type: "Only", value: tagsAt(tagsShown(), place) } })),
+    active: () => tagsShown().includes(tag),
+    run: onSlides(() => presentation.run({ type: "ChangeSlides", value: { type: "Only", value: withTag(tagsShown(), tag) } })),
   });
 
   registry.add(
@@ -257,10 +257,9 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "clearStyle", shortcut: "Mod+\\", enabled: styleable, run: () => presentation.run({ type: "Restyle", value: { type: "Clear" } }) },
     { id: "duplicateSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Duplicate" })) },
     { id: "deleteSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Delete" })) },
-    showInCommand("showInBoth", "both"),
-    showInCommand("showInTalk", "talk"),
-    showInCommand("showInHandout", "handout"),
-    showInCommand("slideDraft", "draft"),
+    onlyInCommand("onlyInTalk", TALK),
+    onlyInCommand("onlyInHandout", HANDOUT),
+    onlyInCommand("slideDraft", DRAFT),
     { id: "onlyIn", enabled: shown, opens: true, run: onSlides(window.onlyIn) },
     { id: "viewEdition", run: () => (window.editions = true), active: () => presentation.seen !== null },
     { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },

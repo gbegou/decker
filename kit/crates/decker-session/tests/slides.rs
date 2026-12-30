@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use decker_doc::Place;
-use decker_session::{create_presentation, OpenPresentation, Outside, PdfChoices, SlidesPdf, PRESENTATION_FILE};
-use decker_slides::edit::{Command, NewElement, Position, Selection};
+use decker_session::{create_presentation, OpenPresentation, Outside, PdfChoices, SlidesPages, PRESENTATION_FILE};
+use decker_slides::edit::{Clipboard, Command, NewElement, Position, Selection, SlideChange};
 use decker_slides::{Container, ElementId, Rect, SlideId, Step};
 use decker_text::Text;
 use decker_typeset::Engine;
@@ -236,8 +236,8 @@ fn a_presentation_is_presented_click_by_click_and_exported_as_pdf() {
     assert_eq!((built.pictures.len(), built.margin > 0.0), (1, true));
     assert_eq!(open.layers(&engine, SlideId(999)), Ok(None));
 
-    let slides = open.pdf(&engine, SlidesPdf::Handout, &PdfChoices::default()).expect("a PDF").pdf;
-    let clicks = open.pdf(&engine, SlidesPdf::Talk, &PdfChoices::default()).expect("a PDF").pdf;
+    let slides = open.pdf(&engine, SlidesPages::Slides, &PdfChoices::default()).expect("a PDF").pdf;
+    let clicks = open.pdf(&engine, SlidesPages::Clicks, &PdfChoices::default()).expect("a PDF").pdf;
     assert!(slides.starts_with(b"%PDF") && clicks.starts_with(b"%PDF"));
     assert_eq!((pages_of(&slides), pages_of(&clicks)), (1, 2), "two pages against one");
 }
@@ -251,7 +251,6 @@ fn pages_of(pdf: &[u8]) -> usize {
 
 #[test]
 fn each_pdf_holds_the_slides_of_its_output() {
-    use decker_slides::edit::SlideChange;
     let place = folder();
     let mut open = open(place.path());
     let engine = Engine::new();
@@ -266,11 +265,13 @@ fn each_pdf_holds_the_slides_of_its_output() {
         open.run(tags(only)).expect("changed");
     }
     open.refresh(&engine);
-    let pages =
-        |open: &mut OpenPresentation, of| pages_of(&open.pdf(&engine, of, &PdfChoices::default()).expect("a PDF").pdf);
-    assert_eq!(pages(&mut open, SlidesPdf::Talk), 2);
-    assert_eq!(pages(&mut open, SlidesPdf::Handout), 2);
-    assert_eq!(pages(&mut open, SlidesPdf::Everything), 4);
+    let pages = |open: &mut OpenPresentation, of, edition: &str| {
+        let choices = PdfChoices { edition: Some(edition.to_string()), ..PdfChoices::default() };
+        pages_of(&open.pdf(&engine, of, &choices).expect("a PDF").pdf)
+    };
+    assert_eq!(pages(&mut open, SlidesPages::Clicks, ""), 2);
+    assert_eq!(pages(&mut open, SlidesPages::Slides, ""), 2);
+    assert_eq!(pages(&mut open, SlidesPages::Slides, "all"), 4);
     // The talk skips the handout's slide and the draft.
     assert_eq!(open.presented(&engine, slide(&open, 2), 0), Ok(None));
     assert!(open.presented(&engine, slide(&open, 1), 0).expect("typeset").is_some());
@@ -278,9 +279,28 @@ fn each_pdf_holds_the_slides_of_its_output() {
     open.select(&Selection::Slides((0..4).map(|rank| slide(&open, rank)).collect()));
     open.run(tags("draft")).expect("all drafts");
     open.refresh(&engine);
-    assert!(open.pdf(&engine, SlidesPdf::Handout, &PdfChoices::default()).is_err());
-    assert!(open.pdf(&engine, SlidesPdf::Talk, &PdfChoices::default()).is_err());
-    assert_eq!(pages(&mut open, SlidesPdf::Everything), 4);
+    assert!(open.pdf(&engine, SlidesPages::Slides, &PdfChoices::default()).is_err());
+    assert!(open.pdf(&engine, SlidesPages::Clicks, &PdfChoices::default()).is_err());
+    assert_eq!(pages(&mut open, SlidesPages::Slides, "all"), 4);
+}
+
+#[test]
+fn a_copy_of_slides_has_those_of_the_edition_viewed() {
+    let place = folder();
+    let mut open = open(place.path());
+    open.run(Command::AddSlide { layout: None }).expect("a slide");
+    open.run(Command::ChangeSlides(SlideChange::Only(vec!["handout".to_string()]))).expect("changed");
+    let copied = |open: &OpenPresentation, viewed| {
+        let (Clipboard::Slides(slides), left) = open.copy(viewed).expect("a copy") else { panic!("slides") };
+        (slides.len(), left.parts, left.is_dimmed)
+    };
+    let both = Selection::Slides(vec![slide(&open, 0), slide(&open, 1)]);
+    open.select(&both);
+    assert_eq!(copied(&open, None), (2, 0, false));
+    assert_eq!(copied(&open, Some("handout")), (2, 0, false));
+    assert_eq!(copied(&open, Some("talk")), (1, 1, false));
+    open.select(&Selection::Slides(vec![slide(&open, 1)]));
+    assert_eq!(copied(&open, Some("talk")), (1, 0, true), "nothing else is selected");
 }
 
 #[test]
@@ -312,9 +332,9 @@ fn the_source_is_the_file_and_an_edited_source_is_one_step_of_undo() {
 fn what_is_selected_is_copied_as_a_clipboard_and_as_plain_text() {
     let place = folder();
     let mut open = open(place.path());
-    assert!(open.copy().is_err(), "nothing is chosen on the slide");
+    assert!(open.copy(None).is_err(), "nothing is chosen on the slide");
     open.select(&Selection::Slides(vec![slide(&open, 0)]));
-    let copied = open.copy().expect("a copy");
+    let copied = open.copy(None).expect("a copy").0;
     assert_eq!(copied.to_plain(), "Tides");
     open.run(Command::Paste(copied)).expect("pasted");
     assert_eq!(open.presentation().slides().len(), 2);

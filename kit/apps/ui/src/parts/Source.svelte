@@ -45,6 +45,8 @@
     readings: number;
     /** One of its sources as it is now; `null` while there is none. */
     sourceView(form: SourceForm): Promise<SourceView | null>;
+    /** The edition the window shows; `null` for everything. The source of an export is of that one. */
+    readonly seen: string | null;
     /** Makes it what this source describes. */
     setSource(text: string): void;
     /** Where this editor says how to send what it holds back. */
@@ -248,6 +250,7 @@
   $effect(() => {
     // Reading `revision` is what makes this run again when the document changes.
     void document.revision;
+    void document.seen;
     const timer = setTimeout(() => void fill(), editable ? 0 : EXPORT_PAUSE);
     return () => clearTimeout(timer);
   });

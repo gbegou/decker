@@ -87,6 +87,44 @@ test("View, Edition dims what an edition leaves out, until all is shown again", 
   await page.close();
 });
 
+test("a copy and the exported sources leave out what the edition seen dims", async () => {
+  const { page } = await rig.open(TEXT);
+  await menu(page, "View", "toggleSource");
+  const pane = page.locator("[data-pane=source]");
+  const said = pane.locator("[data-source-edition]");
+  await until(async () => (await said.innerText()) === "Whole file, every edition", "the file has everything");
+  await pane.getByRole("button", { name: "Typst", exact: true }).click();
+  const text = pane.locator(".cm-content");
+  await until(async () => (await said.innerText()) === "Edition: Everything" && /The cost/.test(await text.innerText()), "everything in the Typst source");
+  await menu(page, "View", "viewEdition");
+  await page.getByRole("menu", { name: "Edition" }).getByText("For the client").click();
+  await until(async () => (await said.innerText()) === "Edition: For the client" && !/The cost/.test(await text.innerText()), "the source without the cost");
+  assert.match(await text.innerText(), /For all/);
+
+  await caretInParagraph(page);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  await page.getByText("Copied without 1 part that this edition leaves out").waitFor();
+  await page.close();
+});
+
+test("a tag has a letter, and another name everywhere at once", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await menu(page, "View", "toggleDocument");
+  const tag = page.locator("[data-tag=internal]");
+  await tag.getByLabel("Letter").fill("N");
+  await tag.getByLabel("Letter").press("Enter");
+  const name = tag.getByLabel("Tag");
+  await name.fill("team");
+  await name.press("Enter");
+  await page.locator("[data-tag=team]").getByLabel("Number with the rest").check();
+  await page.keyboard.press("Control+s");
+  const written = () => readFile(file, "utf8");
+  await until(async () => /shows = \["team"\][^]*\[tags\.team\]\nletter = "N"\napart = false[^]*\{only="team"\}/.test(await written()), "the new name in the file");
+  assert.doesNotMatch(await written(), /tags\.internal|"internal"/);
+  await page.close();
+});
+
 test("an export to LaTeX asks which edition, and the file has nothing of the others", async () => {
   const { page } = await rig.open(TEXT);
   const exported = async (edition) => {

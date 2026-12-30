@@ -6,7 +6,7 @@
 //! decker export report --to pandoc             writes report-pandoc/main.md
 //! decker export report --to word               writes report.docx
 //! decker export talk --to powerpoint           writes talk.pptx
-//! decker export talk --to png --of talk        writes talk-png/slide-01-0.png…
+//! decker export talk --to png --per-click      writes talk-png/slide-01-0.png…
 //! decker export talk --to typst                writes the folder talk-typst/
 //! ```
 //!
@@ -22,7 +22,6 @@ use decker_typeset::Engine;
 
 use crate::place::Named;
 use crate::report::counted;
-use crate::typeset::Of;
 use crate::{export_slides, report};
 
 /// A format `decker export` writes.
@@ -70,10 +69,10 @@ pub struct Arguments {
     /// `typst` for a presentation
     #[arg(long, value_enum)]
     pub to: Format,
-    /// Which pages of a presentation to export as `svg`, `png` or `typst`: `handout` (one per slide),
-    /// `talk` (one per click) or `everything` (drafts included)
-    #[arg(long, value_enum, default_value = "handout")]
-    pub of: Of,
+    /// Presentation, with `svg`, `png` or `typst`: export one page per click, with the builds. Without `--edition`, the
+    /// talk [default: one page per slide, the handout]
+    #[arg(long)]
+    pub per_click: bool,
     /// Output folder, or file for Word and PowerPoint [default: next to the document, such as
     /// `report-latex` or `report.docx`]
     #[arg(short, long)]

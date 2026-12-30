@@ -10,7 +10,7 @@ import type { Edition } from "../wire/Edition";
 import type { FileMetadata } from "../wire/FileMetadata";
 import type { Metadata } from "../wire/Metadata";
 import type { PdfChoices } from "../wire/PdfChoices";
-import type { SlidesPdf } from "../wire/SlidesPdf";
+import type { SlidesPages } from "../wire/SlidesPages";
 import type { WrittenMetadata } from "../wire/WrittenMetadata";
 import type { Name } from "../words/en";
 
@@ -25,8 +25,8 @@ export interface PdfKept {
   standard: string;
   /** The title block with the metadata; `null` for a Typst project, whose source has them. */
   meta: Metadata | null;
-  /** The slides of a presentation it is made of; `null` for a document. */
-  slides: SlidesPdf | null;
+  /** What a page is, in a presentation; `null` for a document. */
+  slides: SlidesPages | null;
   /** How many tracked changes wait for a decision: the PDF shows them marked, as the pages do. */
   changes?: number;
 }

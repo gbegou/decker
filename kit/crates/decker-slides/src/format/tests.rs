@@ -20,7 +20,7 @@ use crate::operation::Operation;
 use crate::presentation::{Container, Presentation, Settings};
 use crate::reveal::{Reveal, RevealBy};
 use crate::shape::{Arrowheads, PathNode, Shape, ShapeKind};
-use crate::sheets::SlidesPdf;
+use crate::sheets::SlidesPages;
 use crate::slide::{Effect, SlideAttrs, Transition};
 use crate::style::{Dash, Stroke, Style};
 use crate::text::{Paragraph, TextBody, VerticalAlign};
@@ -122,7 +122,7 @@ fn the_title_block_and_settings_come_back() {
         preamble: "#let rho = $ρ$".into(),
         citation_style: "apa".into(),
         pdf_standard: "a-2b".into(),
-        pdf_slides: SlidesPdf::Talk,
+        pdf_slides: SlidesPages::Clicks,
         slide_numbers: SlideNumbers::Each,
     };
     check(&presentation, None);

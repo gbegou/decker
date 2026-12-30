@@ -138,6 +138,14 @@ impl BlockAttrs {
         self.set_layers(layers);
     }
 
+    /// Gives a tag another name. A block written in two parts that have the same one then has it twice, which is once.
+    pub(crate) fn rename_tag(&mut self, from: &str, to: &str) {
+        let mut layers = std::mem::take(&mut self.around);
+        layers.push(std::mem::take(&mut self.only));
+        layers.iter_mut().for_each(|layer| *layer = crate::renamed_tag(layer, from, to));
+        self.set_layers(layers);
+    }
+
     /// Leaves out the tags that are not among these.
     pub(super) fn keep_tags(&mut self, shown: &[String]) {
         let mut layers = std::mem::take(&mut self.around);

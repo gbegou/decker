@@ -1,10 +1,10 @@
 //! The colors of the theme in a PowerPoint file: what is painted with a role follows the theme
 //! there too, and comes back as the role.
 
-use decker_doc::{Asked, Table};
+use decker_doc::Table;
 use decker_slides::{
     Changes, Container, ElementAttrs, ElementKind, Formula, Layout, Paragraph, PictureBox, Presentation, Preset, Shape,
-    Size, SlideAttrs, SlidesPdf, Step, Stroke, TableBox, TextBody, TextBox, Theme,
+    Size, SlideAttrs, Step, Stroke, TableBox, TextBody, TextBox, Theme,
 };
 use decker_text::{CharStyle, Color, Paint, Role, Text};
 
@@ -75,11 +75,7 @@ fn talk(theme: Theme, layouts: &[Option<&str>]) -> Presentation {
 
 /// Written, then read back, with the parts of the file.
 fn round_trip(presentation: &Presentation) -> (Presentation, std::collections::HashMap<String, Vec<u8>>) {
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     (read(&written.bytes).expect("read").presentation, parts(&written.bytes))
 }
 
@@ -256,9 +252,7 @@ fn a_figure_on_a_dark_slide_has_its_white_plate_in_powerpoint() {
         let picture = decker_doc::Picture { source: "a.png".into(), ..Default::default() };
         let boxed = PictureBox { picture, plate, ..PictureBox::default() };
         presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(boxed));
-        let written =
-            write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), folder.path())
-                .expect("written");
+        let written = write(&presentation.every_slide(), folder.path()).expect("written");
         let shown = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
         assert_eq!(shown.contains("</a:prstGeom><a:solidFill><a:srgbClr val=\"FFFFFF\"/>"), plate.is_none(), "{shown}");
         let back = read(&written.bytes).expect("read").presentation;
@@ -279,11 +273,7 @@ fn a_drawing_on_a_plate_goes_in_as_its_png_alone() {
         let picture = decker_doc::Picture { source: "a.svg".into(), ..Default::default() };
         let boxed = PictureBox { picture, plate, ..PictureBox::default() };
         presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(boxed));
-        let parts = parts(
-            &write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), folder.path())
-                .expect("written")
-                .bytes,
-        );
+        let parts = parts(&write(&presentation.every_slide(), folder.path()).expect("written").bytes);
         let vector = plate.is_some();
         assert_eq!(part(&parts, "ppt/slides/slide1.xml").contains("svgBlip"), vector);
         assert_eq!(parts.contains_key("ppt/media/image1.svg"), vector, "no file that nothing names");

@@ -24,6 +24,7 @@ import type { EntrySummary } from "../wire/EntrySummary";
 import type { Event } from "../wire/Event";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
 import type { Edition } from "../wire/Edition";
+import type { NotCopied } from "../wire/NotCopied";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
@@ -348,8 +349,19 @@ export abstract class OpenFile {
    * Typst source waits for the first pages).
    */
   async sourceView(form: SourceForm): Promise<SourceView | null> {
-    const reply = await this.backend.call({ type: "SourceView", value: { session: this.session, form } });
+    const reply = await this.backend.call({ type: "SourceView", value: { session: this.session, form, ...(this.seen === null ? {} : { edition: this.seen }) } });
     return reply.type === "SourceView" ? reply.value : null;
+  }
+
+  /** The edition the window shows; `null` while it shows everything. */
+  get seen(): string | null {
+    return null;
+  }
+
+  /** Says what a copy has not of what was selected, because the edition seen leaves it out. */
+  protected sayLeftOut(left: NotCopied, slides = false): void {
+    if (left.parts > 0) this.told = say(slides ? "copy.leftOutSlides" : "copy.leftOut", { count: left.parts });
+    else if (left.is_dimmed) this.told = say("copy.dimmed");
   }
 
   /** Puts a text on the clipboard, and says so. */

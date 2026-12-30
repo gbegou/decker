@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use decker_doc::Diagnostic;
 use decker_slides::edit::Selection;
-use decker_slides::{ElementId, Rect, Size, SlideId, SlidesPdf};
+use decker_slides::{ElementId, Rect, Size, SlideId, SlidesPages};
 use decker_text::{CharStyle, InlineKind};
 use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
@@ -160,12 +160,12 @@ pub struct SlideDelta {
     pub redo: Option<String>,
 }
 
-/// The pages a PDF of these slides has.
-pub(crate) fn pages_of(of: SlidesPdf) -> Pages {
-    match of {
-        SlidesPdf::Talk => Pages::Clicks,
-        SlidesPdf::Handout | SlidesPdf::Everything => Pages::Slides,
-        SlidesPdf::Sheets(sheets) => Pages::Sheets(sheets),
-        SlidesPdf::Notes => Pages::Notes,
+/// The pages Typst is asked for.
+pub(crate) fn pages_of(pages: SlidesPages) -> Pages {
+    match pages {
+        SlidesPages::Slides => Pages::Slides,
+        SlidesPages::Clicks => Pages::Clicks,
+        SlidesPages::Sheets(sheets) => Pages::Sheets(sheets),
+        SlidesPages::Notes => Pages::Notes,
     }
 }

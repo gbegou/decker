@@ -22,8 +22,8 @@ You can leave the file out. You can also leave the app out: `decker report.dkw` 
 decker typeset paper.dkw                      paper.pdf
 decker typeset paper.dkw -o out/final.pdf     saved somewhere else
 decker typeset talk.dks                       the handout, one page per slide
-decker typeset talk.dks --of talk             one page per click
-decker typeset talk.dks --of notes            each slide with your notes
+decker typeset talk.dks --per-click           one page per click, for the talk
+decker typeset talk.dks --with-notes          each slide with your notes
 decker typeset talk.dks --per-page 4 --lines  4 slides on each A4 page, with lines for notes
 ```
 
@@ -66,7 +66,7 @@ PDF/A is dated 1 January 2000, because the standard requires a date. PDF/UA requ
 
 To print the [named values](write/values.md#make-a-variant) from another file, add `--values values-B.toml`.
 
-To print another [edition](write/editions.md), add `--edition` and its name. `all` leaves nothing out, so it prints the solutions
+To print another [edition](editions.md), add `--edition` and its name. `all` leaves nothing out, so it prints the solutions
 in an [exam](write/exams.md) too:
 
 ```text

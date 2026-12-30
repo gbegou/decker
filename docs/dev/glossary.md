@@ -197,8 +197,8 @@ two differ on purpose.
 | **With previous**, **After previous** | when a build starts without a click of its own | |
 | **Easing** | how the speed of a build changes | pace |
 | **Poster frame** | the picture shown before a video plays | still picture |
-| **Handout**, **Talk** | the PDF with a page per slide; the one with a page per click | |
-| **Show in** | where a slide shows: Talk and handout, Talk only, Handout only, Draft | Visibility |
+| **Handout**, **Talk** | the two editions every presentation has: what is read, and what is presented | a kind of PDF |
+| **Only in** | the tags something is only for, in a document or a presentation; for a slide, Talk, Handout and Draft are ready made | Show in, visibility |
 | **Presenter view** | the window of the speaker, with the notes and the time | |
 | **Version** | a state of the document saved to compare with or to restore | |
 | **Restore** | put a version back | go back |

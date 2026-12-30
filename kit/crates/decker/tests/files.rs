@@ -108,14 +108,15 @@ fn a_presentation_is_written_as_notes_pictures_and_a_typst_project() {
         succeeds(home.path(), &all)
     };
     let pdf = home.path().join("for me.pdf").display().to_string();
-    assert!(run(&["typeset", "--of", "notes", "-o", &pdf]).contains("(3 pages)"));
+    let said = run(&["typeset", "--with-notes", "-o", &pdf]);
+    assert!(said.contains("(3 pages)"), "{said}");
 
     let pdf = home.path().join("on paper.pdf").display().to_string();
     assert!(run(&["typeset", "--per-page", "2", "--lines", "-o", &pdf]).contains("(2 pages)"));
 
     // The notes beside the PDF of the talk, by page.
     let pdf = home.path().join("talk.pdf").display().to_string();
-    run(&["typeset", "--of", "talk", "--notes", "-o", &pdf]);
+    run(&["typeset", "--per-click", "--notes", "-o", &pdf]);
     let notes = std::fs::read_to_string(home.path().join("talk.notes.md")).expect("the notes");
     assert_eq!(notes, "# 1\n\nStart with the photograph.\n");
 
@@ -123,7 +124,7 @@ fn a_presentation_is_written_as_notes_pictures_and_a_typst_project() {
     run(&["export", "--to", "svg"]);
     let first = std::fs::read_to_string(home.path().join("talk-svg/slide-01.svg")).expect("a drawing");
     assert!(first.starts_with("<svg"));
-    run(&["export", "--to", "png", "--of", "talk"]);
+    run(&["export", "--to", "png", "--per-click"]);
     let mut names: Vec<String> = std::fs::read_dir(home.path().join("talk-png"))
         .expect("the folder")
         .map(|file| file.expect("a file").file_name().to_string_lossy().into_owned())

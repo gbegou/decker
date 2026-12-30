@@ -2449,6 +2449,13 @@
             },
             "value": {
               "properties": {
+                "edition": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "form": {
                   "$ref": "#/$defs/SourceForm"
                 },
@@ -2568,35 +2575,18 @@
         {
           "properties": {
             "type": {
-              "const": "Copy",
-              "type": "string"
-            },
-            "value": {
-              "properties": {
-                "session": {
-                  "$ref": "#/$defs/SessionId"
-                }
-              },
-              "required": [
-                "session"
-              ],
-              "type": "object"
-            }
-          },
-          "required": [
-            "type",
-            "value"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "type": {
               "const": "CopyRich",
               "type": "string"
             },
             "value": {
               "properties": {
+                "edition": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "session": {
                   "$ref": "#/$defs/SessionId"
                 }
@@ -3832,6 +3822,13 @@
             },
             "value": {
               "properties": {
+                "edition": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "session": {
                   "$ref": "#/$defs/SessionId"
                 }
@@ -4284,8 +4281,9 @@
                     "values": null
                   }
                 },
-                "of": {
-                  "$ref": "#/$defs/SlidesPdf"
+                "pages": {
+                  "$ref": "#/$defs/SlidesPages",
+                  "default": "Slides"
                 },
                 "path": {
                   "type": "string"
@@ -4296,8 +4294,7 @@
               },
               "required": [
                 "session",
-                "path",
-                "of"
+                "path"
               ],
               "type": "object"
             }
@@ -7173,6 +7170,34 @@
               "required": [
                 "blocks",
                 "only"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RenameTag",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
               ],
               "type": "object"
             }
@@ -15328,6 +15353,23 @@
         }
       ]
     },
+    "NotCopied": {
+      "properties": {
+        "is_dimmed": {
+          "type": "boolean"
+        },
+        "parts": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "parts",
+        "is_dimmed"
+      ],
+      "type": "object"
+    },
     "NotationChange": {
       "oneOf": [
         {
@@ -18881,25 +18923,6 @@
         {
           "properties": {
             "type": {
-              "const": "Copied",
-              "type": "string"
-            },
-            "value": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          "required": [
-            "type",
-            "value"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "type": {
               "const": "CopiedRich",
               "type": "string"
             },
@@ -19343,13 +19366,17 @@
                 "clipboard": {
                   "$ref": "#/$defs/Clipboard"
                 },
+                "left": {
+                  "$ref": "#/$defs/NotCopied"
+                },
                 "plain": {
                   "type": "string"
                 }
               },
               "required": [
                 "clipboard",
-                "plain"
+                "plain",
+                "left"
               ],
               "type": "object"
             }
@@ -20505,13 +20532,17 @@
         "html": {
           "type": "string"
         },
+        "left": {
+          "$ref": "#/$defs/NotCopied"
+        },
         "source": {
           "type": "string"
         }
       },
       "required": [
         "source",
-        "html"
+        "html",
+        "left"
       ],
       "type": "object"
     },
@@ -20813,8 +20844,8 @@
           "type": "string"
         },
         "pdf_slides": {
-          "$ref": "#/$defs/SlidesPdf",
-          "default": "Handout"
+          "$ref": "#/$defs/SlidesPages",
+          "default": "Slides"
         },
         "pdf_standard": {
           "default": "",
@@ -23016,6 +23047,34 @@
         {
           "properties": {
             "type": {
+              "const": "RenameTag",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetPictureInfo",
               "type": "string"
             },
@@ -24210,14 +24269,14 @@
       ],
       "type": "object"
     },
-    "SlidesPdf": {
+    "SlidesPages": {
       "oneOf": [
         {
-          "const": "Talk",
+          "const": "Slides",
           "type": "string"
         },
         {
-          "const": "Handout",
+          "const": "Clicks",
           "type": "string"
         },
         {
@@ -24231,10 +24290,6 @@
             "Sheets"
           ],
           "type": "object"
-        },
-        {
-          "const": "Everything",
-          "type": "string"
         },
         {
           "const": "Notes",

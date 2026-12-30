@@ -7,7 +7,7 @@
 
 use decker_convert::html;
 use decker_convert::math::from_latex::to_typst;
-use decker_session::{Copied, Input, Request};
+use decker_session::{Copied, CopiedPart, Input, NotCopied, Request};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -22,6 +22,8 @@ pub struct RichCopy {
     pub source: String,
     /// The selection as an HTML fragment, for Word, mail programs and browsers.
     pub html: String,
+    /// What it says of the edition viewed.
+    pub left: NotCopied,
 }
 
 /// A formula of LaTeX, read as Typst math.
@@ -49,8 +51,8 @@ fn latex_formula(latex: &str) -> LatexFormula {
 }
 
 /// What the selection of a document is, as the two forms; `None` when nothing is selected.
-fn copied(open: &decker_session::OpenDocument) -> Option<RichCopy> {
-    let source = open.copied()?;
+fn copied(open: &decker_session::OpenDocument, viewed: Option<&str>) -> Option<RichCopy> {
+    let CopiedPart { what, source, left } = open.copied(viewed)?;
     // Formulas and acronyms are printed with the document's notations, in the language of
     // their place.
     let context = html::Context {
@@ -58,11 +60,11 @@ fn copied(open: &decker_session::OpenDocument) -> Option<RichCopy> {
         values: Some(&open.companions().values),
         language: &open.document().meta.language,
     };
-    let html = match open.copied_parts()? {
+    let html = match what {
         Copied::Words { text, language } => html::write_words(&text, language.as_deref(), &context),
         Copied::Blocks(blocks) => html::write_document_blocks(&blocks, &context),
     };
-    Some(RichCopy { source, html })
+    Some(RichCopy { source, html, left })
 }
 
 impl Host {
@@ -70,7 +72,9 @@ impl Host {
     /// rest of the host to answer.
     pub(crate) fn clipboard_call(&self, call: Call) -> Result<Reply, Call> {
         let reply = match call {
-            Call::CopyRich { session } => self.question(session, Box::new(|open| Reply::CopiedRich(copied(open)))),
+            Call::CopyRich { session, edition } => {
+                self.question(session, Box::new(move |open| Reply::CopiedRich(copied(open, edition.as_deref()))))
+            }
             Call::ReadLatexFormula { latex } => Reply::Formula(latex_formula(&latex)),
             Call::PasteHtml { session, html } => {
                 let blocks = html::read_blocks(&html);

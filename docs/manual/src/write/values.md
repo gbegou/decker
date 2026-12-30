@@ -88,7 +88,7 @@ computed again with B's numbers. To go back to the first number, click **Use mai
 
 `$val.variant$` prints the letter, A or B.
 
-If your document has [editions](editions.md), each gets a copy that prints B, and you choose it when you export. Otherwise, choose
+If your document has [editions](../editions.md), each gets a copy that prints B, and you choose it when you export. Otherwise, choose
 `values-B.toml` under **Values** in the [PDF options](export.md#pdf-options). From the command line:
 
 ```text

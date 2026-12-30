@@ -25,7 +25,7 @@ use crate::kinds::{
 };
 use crate::presentation::{Presentation, Settings};
 use crate::shape::{PathNode, Shape};
-use crate::sheets::SlidesPdf;
+use crate::sheets::SlidesPages;
 use crate::slide::{Slide, SlideAttrs, SlideId, Transition};
 use crate::style::{Stroke, Style};
 use crate::text::{Paragraph, TextBody};
@@ -242,7 +242,7 @@ impl<'a> Reader<'a> {
             preamble: record.preamble,
             citation_style: record.citation_style,
             pdf_standard: record.pdf_standard,
-            pdf_slides: SlidesPdf::of_word(&record.pdf_slides),
+            pdf_slides: SlidesPages::of_word(&record.pdf_slides),
             slide_numbers: record.slide_numbers,
         };
         for theme in record.themes {

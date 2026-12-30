@@ -314,18 +314,8 @@ words at one size to the words at the other: they are set again, not stretched.
 
 ## Editions: the talk, the handout, and one's own
 
-A slide has tags (`SlideAttrs::only`), as a block of a document has, and an edition shows some of them
-(the model is that of documents, `decker-doc/src/edition/mod.rs`; what is only for slides is in
-`decker-slides/src/editions.rs`). A slide without tags is in every edition. Two editions are there without being
-written: the **talk** (decker Talk, Stage's present mode, the PDF of one page a click), which shows the tag `talk`, and the
-**handout** (the PDF of one page a slide), which shows `handout`. `decker_slides::Output` names these two.
-
-| **Show in** | In the talk | In the handout | In `presentation.toml` |
-|---|---|---|---|
-| Talk and handout (the default) | yes | yes | no key |
-| Talk only | yes | no | `only = ["talk"]` |
-| Handout only | no | yes | `only = ["handout"]` |
-| Draft | no | no | `only = ["draft"]` |
+[Editions](editions.md) has the model, which is that of documents; what is only for slides is in
+`decker-slides/src/editions.rs`. `decker_slides::Output` names the two that are always there, the **talk** and the **handout**.
 
 **An edition of one's own** is in the title block (`[editions.short]`, read by the code that reads those of a document).
 `Presentation::printed` (`decker-slides/src/printed.rs`) gives the slides of an edition alone, without their tags, in a
@@ -350,15 +340,14 @@ thumbnails) shows a slide's talk number when it is in the talk, else its handout
 status bar says both. Windows work out none of this: `Reply::SlidesModel` sends the presentation with `shown`, which has
 the slides of each edition and the numbers of each slide (`Presentation::shown`).
 
-**How it is typeset.** The typesetter writes the slides it is given, and does not know of editions. There are three
+**How it is typeset.** The typesetter writes the slides it is given, and does not know of editions. There are two
 compiles of the whole, each kept as long as it is worth it (`decker-session/src/slides/view.rs`):
 
-| Pages | Output | Kept | Used by |
+| Pages | Edition | Kept | Used by |
 |---|---|---|---|
-| one a slide | none (all) | until the next change | the canvas, the thumbnails, the PDF "everything, drafts too" |
-| one a click | the talk | until the next change, made when first asked | the PDF of the talk |
-| one a slide | the handout | not kept: made at each export | the PDF of the handout |
-| a sheet a slide, with its notes | the talk, and the slides of the handout alone between them (12.1) | not kept | the PDF of the speaker notes |
+| one a slide | none (all) | until the next change | the canvas, the thumbnails, a PDF of every slide, a page each |
+| one a click | the talk | until the next change, made when first asked | a PDF of the talk, a page a click |
+| any other | the edition asked | not kept: made at each export | every other PDF |
 
 **One slide is typeset alone wherever that is enough** (`Options::only`): what is seen of a talk
 is one slide at a time, and typesetting two hundred to change one would make each key wait. The
@@ -376,21 +365,19 @@ that counts, whose page depends on the slides before it. Nothing then shows a ch
 whole does, but the session goes on answering. A presentation of ten slides at most is typeset whole
 at every change.
 
-Each PDF is then the whole of its compile; an output with no slide gives no PDF but a
-sentence that says why. A fourth, `SlidesPdf::Notes`, is for the speaker: a sheet of A4 for
-each slide of the talk, the slide above and its notes under it
-(`decker-typeset/src/slides/notes_page.rs`). In Stage, **Export as PDF…** asks which of
-the four (see [PDF](pdf.md)); the terminal has `decker typeset talk --of
-handout|talk|everything|notes` (handout by default; `--notes` also writes the file of notes
-Talk reads beside a PDF). The same outputs are written as pictures or as a Typst project
-(`decker export talk --to svg|png|typst`, `decker-session/src/slides/outputs.rs`). The window asks for one with
-`Call::SlidesExportPdf { of: SlidesPdf }`.
+Each PDF is then the whole of its compile; an edition with no slide gives no PDF but a
+sentence that says why. `SlidesPages` says what a page is: a slide, a click, several slides on a sheet of A4
+(`Sheets`), or a slide with its speaker notes under it (`decker-typeset/src/slides/notes_page.rs`). It says nothing of which slides:
+that is the edition. In Stage, **Export as PDF…** asks both (see [PDF](pdf.md)); the terminal has `decker typeset talk --edition short
+--per-click` (or `--with-notes`, `--per-page 4`; `--notes` also writes the file of notes
+Talk reads beside a PDF). The same slides are written as pictures or as a Typst project
+(`decker export talk --to svg|png|typst`, `decker-session/src/slides/outputs.rs`). The window asks for a PDF with
+`Call::SlidesExportPdf { pages, choices }`, whose choices have the edition.
 
-**In Stage**, the slide's menu in the sorter and the slide's inspector offer the four
-values ("Talk and handout", "Talk only", "Handout only", "Draft"); a thumbnail of a
-slide not in both has a small mark (T, H or D, with a tooltip), and a draft is
-drawn pale. **Only in** has the tags themselves. A slide only in editions of one's own has
-its tags for a mark. **View, Edition…** (`OpenPresentation.edition`) draws the slides it leaves out pale, and presenting from Stage
+**In Stage**, the slide's panel, its menu in the strip and the **Slide** menu have one choice, **Only in**: Talk, Handout and
+Draft ready made, then the tags of one's own. Nothing chosen is everywhere, and a draft takes the other tags away (`toggled`,
+`ui/src/document/editions.svelte.ts`, which Write uses too). A thumbnail has a mark for the tags of its slide (T, H or D, then
+those of one's own), and a draft is drawn pale. **View, Edition…** (`OpenPresentation.edition`) draws the slides it leaves out pale, and presenting from Stage
 presents it.
 
 **PowerPoint** has one switch, a hidden slide (`show="0"`), skipped when presenting and

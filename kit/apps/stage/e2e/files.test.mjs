@@ -25,6 +25,8 @@ async function choose(page, title, command, ...paths) {
   page.on("dialog", answer);
   await page.getByRole("menuitem", { name: title, exact: true }).click();
   await page.locator(`[data-menu-command=${command}]`).click();
+  // Every export but the PDF asks which edition: the one proposed is right here.
+  if (command.startsWith("export")) await page.locator("[data-edition-box]").getByRole("button", { name: "Export…" }).click();
   await until(() => answers.length === 0, `${command} to ask for its paths`);
   page.off("dialog", answer);
 }

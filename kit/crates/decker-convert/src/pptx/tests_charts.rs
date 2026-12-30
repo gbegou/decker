@@ -1,7 +1,6 @@
 //! Tests of charts in the PowerPoint export: which are charts of PowerPoint, and how they come back.
 
-use decker_doc::Asked;
-use decker_slides::{Container, ElementAttrs, ElementKind, Group, Presentation, Rect, SlideAttrs, SlidesPdf, TypstBox};
+use decker_slides::{Container, ElementAttrs, ElementKind, Group, Presentation, Rect, SlideAttrs, TypstBox};
 
 use super::tests::{part, parts};
 use super::write;
@@ -42,11 +41,7 @@ fn read_back(bytes: &[u8]) -> ElementKind {
 
 #[test]
 fn a_chart_is_a_chart_of_powerpoint_with_its_workbook() {
-    let written = write(
-        &with(attrs(0.0), typst(COLUMNS)).printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&with(attrs(0.0), typst(COLUMNS)).every_slide(), std::path::Path::new(".")).expect("written");
     assert_eq!(written.diagnostics, []);
     let parts = parts(&written.bytes);
     let slide = part(&parts, "ppt/slides/slide1.xml");
@@ -65,11 +60,7 @@ fn a_chart_is_a_chart_of_powerpoint_with_its_workbook() {
 #[test]
 fn a_chart_comes_back_as_it_was_unless_powerpoint_changed_it() {
     let source = of_the_theme();
-    let written = write(
-        &with(attrs(0.0), typst(&source)).printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&with(attrs(0.0), typst(&source)).every_slide(), std::path::Path::new(".")).expect("written");
     assert_eq!(read_back(&written.bytes), typst(&source), "the colors of the theme are still named");
     // Another number, as PowerPoint writes it in the part.
     let changed: Vec<(String, Vec<u8>)> = parts(&written.bytes)
@@ -91,11 +82,7 @@ fn a_chart_comes_back_as_it_was_unless_powerpoint_changed_it() {
 #[test]
 fn a_chart_that_powerpoint_cannot_show_is_a_picture() {
     let picture = |presentation: &Presentation| {
-        let written = write(
-            &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-            std::path::Path::new("."),
-        )
-        .expect("written");
+        let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
         let parts = parts(&written.bytes);
         assert!(!parts.iter().any(|(name, _)| name.starts_with("ppt/charts/")));
         part(&parts, "ppt/slides/slide1.xml").contains("<p:pic>")

@@ -10,6 +10,7 @@
   import { tick } from "svelte";
   import { provideUnsent } from "../../document/kept.svelte";
   import type { OpenPresentation } from "../../slides/open.svelte";
+  import { tagsInUse } from "../../slides/editions";
   import { findDesign, findSlide, groupRect } from "../../slides/model";
   import { clicksOf } from "../../slides/present";
   import { chosenElements } from "../../slides/selection";
@@ -139,7 +140,7 @@
         <SlidePanel {slide} {presentation} run={(command) => presentation.run(command)} />
       {/key}
       {#if presentation.model}
-        <PresentationFields meta={presentation.model.meta} settings={presentation.model.settings} run={(command) => presentation.run(command)} />
+        <PresentationFields meta={presentation.model.meta} settings={presentation.model.settings} tags={tagsInUse(presentation.model)} run={(command) => presentation.run(command)} />
       {/if}
     {:else}
       <p>{say("inspect.noSlide")}</p>

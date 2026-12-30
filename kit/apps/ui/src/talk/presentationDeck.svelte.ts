@@ -8,7 +8,7 @@
 
 import { nameOf } from "../settings/settings";
 import { findSlide } from "../slides/model";
-import { editionsOf, ownEditions, slidesIn } from "../slides/editions";
+import { editionsOf, slidesIn } from "../slides/editions";
 import { clicksOf, momentsOf, type Moment } from "../slides/present";
 import type { Edition } from "../wire/Edition";
 import type { InkPlace } from "../wire/InkPlace";
@@ -86,11 +86,6 @@ export class PresentationDeck implements Deck {
   /** The editions it can be presented in, the talk first. */
   get editions(): Edition[] {
     return editionsOf(this.source.model);
-  }
-
-  /** Whether the presentation has editions of its own, beside the talk and the handout. */
-  get hasOwnEditions(): boolean {
-    return ownEditions(this.source.model).length > 0;
   }
 
   /** Whether an edition has no slide. */

@@ -4,10 +4,11 @@
 -->
 <script lang="ts">
   import type { Slide } from "../../wire/Slide";
+  import type { SlideAttrs } from "../../wire/SlideAttrs";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import type { OpenPresentation } from "../../slides/open.svelte";
-  import { placed, slideChanges, slideFields, TRANSITION, type PlacedAttrs } from "../../slides/fields";
-  import { ownEditions } from "../../slides/editions";
+  import { SLIDE, slideChanges, TRANSITION } from "../../slides/fields";
+  import { BUILT_IN, tagName, tagsInUse } from "../../slides/editions";
   import { isOffLayout } from "../../slides/placeholders";
   import { say } from "../../words/words";
   import Fields from "../inspect/Fields.svelte";
@@ -22,11 +23,11 @@
     run: (command: SlideCommand) => void;
   }
   let { slide, presentation, run }: Props = $props();
-  const attrs = $derived(placed(slide.attrs));
+  const attrs = $derived(slide.attrs);
   /** The tags to offer. */
-  const known = $derived([...new Set(["talk", "handout", ...ownEditions(presentation.model).flatMap((edition) => edition.shows)])]);
+  const known = $derived([...BUILT_IN, ...tagsInUse(presentation.model)]);
 
-  function change(after: PlacedAttrs): void {
+  function change(after: SlideAttrs): void {
     for (const value of slideChanges(attrs, after)) run({ type: "ChangeSlides", value });
   }
 </script>
@@ -37,11 +38,12 @@
     <!-- The layout the slide has, given again: every text goes back to its place. -->
     <button type="button" data-layout-reset onclick={() => run({ type: "UseLayout", value: slide.attrs.layout })}>{say("inspect.resetLayout")}</button>
   {/if}
-  <Fields of={attrs} groups={[slideFields(slide.attrs.only)]} onchange={change} />
+  <Fields of={attrs} groups={[SLIDE]} onchange={change} />
   <OnlyInField
     only={slide.attrs.only}
     about={`${slide.id}`}
     {known}
+    name={tagName}
     hint={say("only.slideHint")}
     onchange={(value) => run({ type: "ChangeSlides", value: { type: "Only", value } })}
   />

@@ -33,7 +33,7 @@ use std::sync::Arc;
 
 use decker_doc::{usual_of_slides, Audience, Diagnostic};
 use decker_science::Values;
-use decker_slides::{Container, Element, ElementId, Presentation, SlideAttrs, SlideId, SlidesPdf};
+use decker_slides::{Container, Element, ElementId, Presentation, SlideAttrs, SlideId};
 use decker_typeset::slides::{
     geometry, stands_alone, typeset, typeset_after, Options, Pages, SlideGeometry, Typeset, LAYER_MARGIN,
 };
@@ -296,10 +296,8 @@ impl SlideView {
         self.clicks.as_ref().map(|(_, done)| done).ok_or_else(|| String::from("Could not typeset the builds."))
     }
 
-    /// The pages of an output of the presentation. The talk's are those kept for presenting
-    /// (made then if needed); those of every slide are the editor's; the
-    /// handout's and the notes' are typeset then and not kept: they are made only on export,
-    /// and their numbers differ from the editor's. So are the pages when an edition or other values were chosen.
+    /// The pages of a file of the presentation: those that are `kept`, made then if needed, or else pages that are
+    /// typeset for this file alone and not kept.
     ///
     /// The answer is a `Cow` ("clone on write"): a loan of the pages that are kept, or pages
     /// of its own.
@@ -307,23 +305,19 @@ impl SlideView {
     /// # Errors
     ///
     /// A sentence: there are no pages yet, or Typst refused the presentation.
-    pub fn output(&mut self, asked: Asked<'_>, of: SlidesPdf, is_chosen: bool) -> Result<Cow<'_, Typeset>, String> {
-        match of {
-            _ if is_chosen => {
-                let failed = self.still_failed(asked.presentation);
-                asked.typeset(&Options { failed, ..asked.options.clone() }).map(Cow::Owned)
-            }
-            SlidesPdf::Everything if self.shows(asked.state) => {
+    pub fn output(&mut self, asked: Asked<'_>, kept: Option<KeptPages>) -> Result<Cow<'_, Typeset>, String> {
+        match kept {
+            Some(KeptPages::Clicks) => self.clicks(asked).map(Cow::Borrowed),
+            Some(KeptPages::Canvas) if self.shows(asked.state) => {
                 let kept = self.typeset.as_deref();
                 kept.map(Cow::Borrowed).ok_or_else(|| String::from("The presentation has no pages yet."))
             }
             // The pages of the canvas are not all up to date: those of the PDF are made.
-            SlidesPdf::Everything => {
+            Some(KeptPages::Canvas) => {
                 let options = self.canvas_options(asked.presentation, asked.options);
                 asked.typeset(&options).map(Cow::Owned)
             }
-            SlidesPdf::Talk => self.clicks(asked).map(Cow::Borrowed),
-            SlidesPdf::Handout | SlidesPdf::Sheets(_) | SlidesPdf::Notes => {
+            None => {
                 let failed = self.still_failed(asked.presentation);
                 asked.typeset(&Options { failed, ..asked.options.clone() }).map(Cow::Owned)
             }
@@ -415,6 +409,15 @@ fn layers_of(done: &Typeset, slide: SlideId) -> SlideLayers {
         }
     }
     SlideLayers { slide, layers }
+}
+
+/// Pages that are kept, and that a file can be made of.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum KeptPages {
+    /// Those of the canvas: every slide, one page a slide.
+    Canvas,
+    /// Those of the talk, one page a click.
+    Clicks,
 }
 
 /// What typesetting the clicks needs, gathered so that the calls stay short.

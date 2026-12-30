@@ -3,7 +3,7 @@
 
 use crate::messages::{Call, DrawingsAsked, ExportFormat, OutlineEntry, Reply};
 use decker_convert::{docx, latex, pandoc, typst_project};
-use decker_doc::{BlockKind, Part, Printed};
+use decker_doc::{BlockKind, Part, Printed, EVERYTHING};
 use decker_session::{CopyOf, Folder, PdfChoices, SourceForm};
 use decker_typeset::{computer_math_font, families_for_formulas, families_for_text, Engine, Files};
 use std::collections::BTreeMap;
@@ -162,12 +162,18 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked
 }
 
 /// A source of a document, as the Source panel shows it. The LaTeX is what [`export`] writes: the session
-/// does not know the other formats, so it is written here.
-pub(crate) fn source_view(open: &decker_session::OpenDocument, engine: &Engine, form: SourceForm) -> Reply {
+/// does not know the other formats, so it is written here. `viewed` is the edition the window shows; without one the
+/// source has everything, as the pages do.
+pub(crate) fn source_view(
+    open: &decker_session::OpenDocument,
+    engine: &Engine,
+    form: SourceForm,
+    viewed: Option<&str>,
+) -> Reply {
     if form != SourceForm::Latex {
-        return open.source_view(engine, form).map_or_else(Reply::Failed, Reply::SourceView);
+        return open.source_view(engine, form, viewed).map_or_else(Reply::Failed, Reply::SourceView);
     }
-    let printed = match open.for_file(CopyOf::default(), None) {
+    let printed = match open.for_file(CopyOf { edition: viewed.or(Some(EVERYTHING)), values: None }, None) {
         Ok(printed) => printed,
         Err(why) => return Reply::Failed(why),
     };

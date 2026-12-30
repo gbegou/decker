@@ -1,10 +1,10 @@
 //! What a slide takes from its layout and its theme, and what PowerPoint cannot work out by itself: the
 //! section in a footer, the look of a title, citations, films.
 
-use decker_doc::{Align, Asked, Table};
+use decker_doc::{Align, Table};
 use decker_slides::{
     Changes, Container, ElementAttrs, ElementKind, Layout, Placeholder, PlaceholderStyle, Play, Presentation, Rect,
-    References, SlideAttrs, SlidesPdf, Step, TableBox, TextBody, TextBox, Theme, VerticalAlign, Video,
+    References, SlideAttrs, Step, TableBox, TextBody, TextBox, Theme, VerticalAlign, Video,
 };
 use decker_text::{Citation, CitationItem, Color, Inline, InlineKind, Text};
 
@@ -71,9 +71,7 @@ fn codes(written: &Written) -> Vec<&str> {
 
 #[test]
 fn a_footer_with_the_section_is_on_each_slide_and_the_rest_in_the_master() {
-    let written =
-        write(&talk().printed(SlidesPdf::Everything, Asked::default()).expect("slides"), std::path::Path::new("."))
-            .expect("written");
+    let written = write(&talk().every_slide(), std::path::Path::new(".")).expect("written");
     let parts = parts(&written.bytes);
     let master = part(&parts, "ppt/slideMasters/slideMaster1.xml");
     assert!(master.contains("<a:t>Tides 2</a:t>") && !master.contains("{{"), "{master}");
@@ -88,9 +86,7 @@ fn a_footer_with_the_section_is_on_each_slide_and_the_rest_in_the_master() {
 
 #[test]
 fn a_title_only_the_theme_has_is_a_title_with_its_look() {
-    let written =
-        write(&talk().printed(SlidesPdf::Everything, Asked::default()).expect("slides"), std::path::Path::new("."))
-            .expect("written");
+    let written = write(&talk().every_slide(), std::path::Path::new(".")).expect("written");
     let parts = parts(&written.bytes);
     let layout = part(&parts, "ppt/slideLayouts/slideLayout1.xml");
     assert!(layout.contains("type=\"title\"") && layout.contains("sz=\"4000\""), "{layout}");
@@ -109,11 +105,7 @@ fn the_header_of_a_table_has_the_accent_and_bold_white_text() {
     table.header_rows = 1;
     let slide = second(&presentation);
     presentation.push_element(&slide, at(0.0, 100.0), ElementKind::Table(TableBox { table, ..TableBox::default() }));
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
     let (head, rest) = slide.split_once("Depth").expect("the header");
     assert!(head.contains(" b=\"1\"") && head.contains("<a:srgbClr val=\"FFFFFF\"/>"), "{head}");
@@ -142,8 +134,7 @@ fn citations_are_numbers_and_the_list_is_written_once() {
     presentation.push_element(&slide, at(0.0, 100.0), ElementKind::Text(TextBox { body, ..TextBox::default() }));
     presentation.push_element(&slide, at(0.0, 200.0), ElementKind::References(References::default()));
     presentation.push_element(&slide, at(0.0, 300.0), ElementKind::References(References::default()));
-    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), folder.path())
-        .expect("written");
+    let written = write(&presentation.every_slide(), folder.path()).expect("written");
     let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
     assert!(slide.contains("<a:t>[1, ?lost]</a:t>"), "{slide}");
     assert_eq!(slide.matches("H. Lamb").count(), 1, "{slide}");
@@ -167,8 +158,7 @@ fn a_film_goes_in_the_file_and_plays_when_it_is_shown() {
     presentation.push_element(&slide, at(0.0, 100.0), ElementKind::Video(film.clone()));
     presentation.push_element(&slide, later, ElementKind::Video(film));
     presentation.push_element(&slide, at(0.0, 300.0), ElementKind::Video(clicked));
-    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), folder.path())
-        .expect("written");
+    let written = write(&presentation.every_slide(), folder.path()).expect("written");
     let files = parts(&written.bytes);
     assert_eq!(files.keys().filter(|name| name.ends_with(".mp4")).count(), 1, "the film is in the file once");
     assert!(part(&files, "[Content_Types].xml").contains("ContentType=\"video/mp4\""));
@@ -190,11 +180,7 @@ fn a_draft_does_not_count_in_the_numbers_written() {
     attrs.only = vec!["draft".into()];
     let slide = presentation.slides()[0].id;
     presentation.apply(decker_slides::Operation::SetSlideAttrs { slide, attrs }).expect("changed");
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     // PowerPoint would say 2: the draft is a hidden slide of the file. The PDF has only one slide.
     let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
     assert!(slide.contains("<a:t>1</a:t>") && slide.contains("<a:t> / 1, Tides</a:t>"), "{slide}");

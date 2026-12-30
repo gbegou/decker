@@ -52,7 +52,7 @@ export function menusOf(macros: Macros): Menu[] {
       title: "menu.slide",
       items: [
         "newSlide", "newOutlineSlide", "newSectionSlide", "newReferencesSlide", "newCreditsSlide", "newSymbolsSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
-        "showInBoth", "showInTalk", "showInHandout", "slideDraft", "onlyIn", "|",
+        "onlyInTalk", "onlyInHandout", "slideDraft", "onlyIn", "|",
         "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
       ],
     },

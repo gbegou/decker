@@ -32,7 +32,7 @@ import type { SlideCommand } from "./SlideCommand";
 import type { SlideId } from "./SlideId";
 import type { SlideInput } from "./SlideInput";
 import type { SlideSelection } from "./SlideSelection";
-import type { SlidesPdf } from "./SlidesPdf";
+import type { SlidesPages } from "./SlidesPages";
 import type { SourceForm } from "./SourceForm";
 import type { SpellPlace } from "./SpellPlace";
 import type { Spelled } from "./Spelled";
@@ -253,7 +253,12 @@ session: SessionId,
 /**
  * Which source.
  */
-form: SourceForm, } } | { "type": "SetSource", "value": { 
+form: SourceForm, 
+/**
+ * The edition viewed, by its name in the file. The sources of Typst and LaTeX have only what it shows; that
+ * of decker is the file, with everything. Left out: everything.
+ */
+edition?: string, } } | { "type": "SetSource", "value": { 
 /**
  * The session of the document or presentation.
  */
@@ -285,15 +290,15 @@ first: number,
 /**
  * The last page asked for.
  */
-last: number, } } | { "type": "Copy", "value": { 
+last: number, } } | { "type": "CopyRich", "value": { 
 /**
  * The session of the document.
  */
-session: SessionId, } } | { "type": "CopyRich", "value": { 
+session: SessionId, 
 /**
- * The session of the document.
+ * The edition viewed, by its name in the file: what it dims is left out. Left out: all of it.
  */
-session: SessionId, } } | { "type": "PasteHtml", "value": { 
+edition?: string, } } | { "type": "PasteHtml", "value": { 
 /**
  * The session of the document.
  */
@@ -648,7 +653,11 @@ session: SessionId, } } | { "type": "SlidesCopy", "value": {
 /**
  * The session of the presentation.
  */
-session: SessionId, } } | { "type": "SlidesPresent", "value": { 
+session: SessionId, 
+/**
+ * The edition viewed, by its name in the file: the slides it has not are left out. Left out: all of them.
+ */
+edition?: string, } } | { "type": "SlidesPresent", "value": { 
 /**
  * The session of the presentation.
  */
@@ -786,9 +795,9 @@ session: SessionId,
  */
 path: string, 
 /**
- * Which PDF.
+ * What a page is.
  */
-of: SlidesPdf, 
+pages: SlidesPages, 
 /**
  * What is chosen for this file.
  */

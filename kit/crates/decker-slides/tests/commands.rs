@@ -497,6 +497,21 @@ fn slides_change_their_attributes_layout_and_notes() {
 }
 
 #[test]
+fn a_tag_takes_another_name_on_every_slide_and_in_the_editions() {
+    let (presentation, ids) = sample();
+    let both = Selection::Slides(ids.slides.to_vec());
+    let tags = vec!["talk".to_string(), "short".to_string()];
+    let (tagged, _) = run(&presentation, Command::ChangeSlides(SlideChange::Only(tags)), &both);
+    let rename = |from: &str, to: &str| Command::RenameTag { from: from.into(), to: to.into() };
+    let (after, _) = run(&tagged, rename("short", "brief"), &both);
+    assert!(after.slides().iter().all(|slide| slide.attrs.only == ["talk", "brief"]));
+    // decker says what these three mean.
+    for (from, to) in [("talk", "show"), ("short", "draft"), ("short", " ")] {
+        assert!(matches!(refused(&tagged, rename(from, to), &both), EditError::Unfit(_)), "{from} to {to}");
+    }
+}
+
+#[test]
 fn layouts_and_themes_are_renamed_and_removed_and_what_names_them_follows() {
     let (presentation, ids) = sample();
     let in_layout = Selection::on(Container::Layout("Content".into()));

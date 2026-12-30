@@ -7,6 +7,9 @@
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
+  import { EVERYTHING, editionName, isChoice } from "../document/editions.svelte";
+  import type { Edition } from "../wire/Edition";
+  import type { ExportFormat } from "../wire/ExportFormat";
   import type { SourceForm } from "../wire/SourceForm";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
@@ -17,6 +20,8 @@
     document: EditorProps["document"] & {
       /** Puts a text on the clipboard. */
       copyText(text: string): Promise<void>;
+      /** The editions it can be made in; empty without a choice. */
+      editions(format: ExportFormat): Promise<Edition[]>;
     };
     /** Whether the texts of the exports can be shown too. */
     forms?: boolean;
@@ -32,6 +37,16 @@
   let editor: Source | undefined = $state();
   /** The file that what the cursor is in is kept in; `null` when there is one file. */
   let file: string | null = $state(null);
+
+  let editions = $state.raw<Edition[]>([]);
+  $effect(() => {
+    void document.revision;
+    void document.editions("TypstProject").then((found) => (editions = found));
+  });
+  /** The edition the text is of: that of the pages for an export, and all of them for the file. */
+  const shown = $derived(form === "Decker" ? undefined : editions.find((one) => one.id === (document.seen ?? EVERYTHING)));
+  /** The words for it; none when there is one edition only. */
+  const edition = $derived(!isChoice(editions) ? null : shown ? say("source.edition", { name: editionName(shown, !latex) }) : say("source.whole"));
 </script>
 
 <div class="panel">
@@ -46,6 +61,9 @@
     </div>
     {#if form !== "Decker"}
       <p>{say("source.readOnly")}</p>
+    {/if}
+    {#if edition !== null}
+      <p data-source-edition>{edition}</p>
     {/if}
     {#if file !== null}
       <p data-source-file>{say("source.keptIn", { file })}</p>

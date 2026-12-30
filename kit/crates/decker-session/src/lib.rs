@@ -120,15 +120,15 @@ pub use notations::{
     UsePlace, Words,
 };
 pub use open::{
-    with_both, BibChange, BibEntriesChanged, BibliographyError, BroughtQuestions, CaptionPlace, Copied, Delta, Done,
-    EchoDelta, FoundAgain, FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged,
-    NotationsError, OnClash, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart, ValueChange,
-    ValueRow, ValuesView,
+    with_both, BibChange, BibEntriesChanged, BibliographyError, BroughtQuestions, CaptionPlace, Copied, CopiedPart,
+    Delta, Done, EchoDelta, FoundAgain, FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotCopied,
+    NotationsChanged, NotationsError, OnClash, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle,
+    TitlePart, ValueChange, ValueRow, ValuesView,
 };
 pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
-pub use decker_slides::{Sheets, SlidesPdf};
+pub use decker_slides::{Sheets, SlidesPages};
 pub use pdf_choices::{pages_of, slides_of, GivenMetadata, PdfChoices};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use receiving::{TheirCopy, TheirFile, Told};

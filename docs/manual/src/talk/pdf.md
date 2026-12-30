@@ -16,4 +16,4 @@ If you made the slides with LaTeX Beamer and put your notes on the right half of
 gets it wrong, click **Notes on right half**.
 
 You can also make a PDF and its notes file from a decker presentation, with
-`decker typeset talk.dks --of talk --notes`.
+`decker typeset talk.dks --per-click --notes`.

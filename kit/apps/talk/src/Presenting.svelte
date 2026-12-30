@@ -95,7 +95,7 @@
       onend(talk.moment?.slide ?? null);
     },
     chooseEdition: () => (choosing = true),
-    hasEditions: () => slides?.hasOwnEditions ?? false,
+    hasEditions: () => slides !== null,
     help: () => (help = !help),
   });
   const commands = commandsOf(talk, view);
@@ -284,7 +284,7 @@
     onaddress={(address) => void backend.call({ type: "OpenAddress", value: { address } })}
     items={[
       "talkPrevious", "talkNext", "|", "talkBlack", "talkWhite", "talkFreeze", "|", "timerToggle", "timerReset", "|",
-      "notesSmaller", "notesLarger", "|", ...(pdf ? (["talkHalves"] as const) : []), ...(slides?.hasOwnEditions ? (["talkEdition"] as const) : []), "talkRehearse", "openAudience", "swapScreens",
+      "notesSmaller", "notesLarger", "|", ...(pdf ? (["talkHalves"] as const) : []), ...(slides ? (["talkEdition"] as const) : []), "talkRehearse", "openAudience", "swapScreens",
       "talkHelp", "talkEnd",
     ]}
     named={["talkBlack", "talkWhite", "talkFreeze", "talkEnd"]}

@@ -17,8 +17,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
 use decker_doc::edit::Query;
+use decker_doc::{Audience, EVERYTHING};
 use decker_history::{Signer, VersionId};
-use decker_session::{check_slides_pdf, CopyOf, PdfChoices, PictureFormat, SlidesPdf};
+use decker_session::{check_slides_pdf, CopyOf, PdfChoices, PictureFormat, SlidesPages};
 use decker_session::{create_presentation_with, is_presentation, OpenPresentation, SlideRequest, SlideSession};
 use decker_typeset::Engine;
 
@@ -81,10 +82,10 @@ impl Host {
             Call::SlidesModel { session } => {
                 (session, Box::new(|open| Reply::SlidesModel(Box::new(SlidesModel::of(open.presentation())))))
             }
-            Call::SlidesCopy { session } => (
+            Call::SlidesCopy { session, edition } => (
                 session,
-                Box::new(|open| match open.copy() {
-                    Ok(clipboard) => Reply::SlidesCopied { plain: clipboard.to_plain(), clipboard },
+                Box::new(move |open| match open.copy(edition.as_deref()) {
+                    Ok((clipboard, left)) => Reply::SlidesCopied { plain: clipboard.to_plain(), clipboard, left },
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
@@ -109,9 +110,9 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 }),
             ),
-            Call::SlidesExportPdf { session, path, of, choices } => (
+            Call::SlidesExportPdf { session, path, pages, choices } => (
                 session,
-                Box::new(move |open| match open.pdf(&engine, of, &choices) {
+                Box::new(move |open| match open.pdf(&engine, pages, &choices) {
                     Ok(made) => written(&path, &made.pdf),
                     Err(why) => Reply::Failed(why),
                 }),
@@ -158,7 +159,7 @@ impl Host {
                 let text = |open: &mut OpenPresentation| open.source().map_err(|error| error.to_string());
                 self.ask_slides(session, Box::new(move |open| text(open).map_or_else(Reply::Failed, Reply::Source)))
             }
-            Call::SourceView { session, form } => self.slides_source(session, form),
+            Call::SourceView { session, form, edition } => self.slides_source(session, form, edition),
             Call::Now { session } => self.ask_slides(session, Box::new(now)),
             // Any file: a video comes in by this call too.
             Call::AddPicture { session, path } => self
@@ -376,8 +377,8 @@ fn exported(
         }
         ExportFormat::Svg => pictures(open, engine, edition, (PictureFormat::Svg, to)),
         ExportFormat::Png => pictures(open, engine, edition, (PictureFormat::Png, to)),
-        ExportFormat::TypstProject => open.for_file(SlidesPdf::Handout, edition.into()).and_then(|printed| {
-            let (files, options) = open.export_options(&printed, SlidesPdf::Handout);
+        ExportFormat::TypstProject => open.for_file(Audience::Reads, edition.into()).and_then(|printed| {
+            let (files, options) = open.export_options(&printed, SlidesPages::Slides);
             decker_convert::typst_project::export_presentation(engine, &printed, &files, &options, to)
                 .map(|(_, problems)| problems)
                 .map_err(|error| error.to_string())
@@ -399,8 +400,8 @@ fn pictures(
     edition: Option<&str>,
     (format, to): (PictureFormat, &Path),
 ) -> Result<Vec<decker_doc::Diagnostic>, String> {
-    let mut cleaner = decker_convert::Cleaner::of(&open.for_file(SlidesPdf::Handout, edition.into())?);
-    open.pictures(engine, (SlidesPdf::Handout, edition.into()), format, to, &mut |name, content| {
+    let mut cleaner = decker_convert::Cleaner::of(&open.for_file(Audience::Reads, edition.into())?);
+    open.pictures(engine, (SlidesPages::Slides, edition.into()), format, to, &mut |name, content| {
         cleaner.file(name, content)
     })?;
     Ok(cleaner.finish())
@@ -409,10 +410,9 @@ fn pictures(
 /// What keeps a presentation from being the PDF chosen, and the metadata it would have.
 fn pdf_check(open: &OpenPresentation, choices: &PdfChoices) -> Reply {
     let presentation = open.presentation();
-    // Without an edition the window has not said yet whether it is the talk or the handout: every slide is looked at. One
-    // that is not there is said by the export itself.
-    let every = SlidesPdf::Everything;
-    let printed = open.for_file(every, choices.copied()).or_else(|_| open.for_file(every, CopyOf::default()));
+    // One that is not there, or has no slide, is said by the export itself.
+    let all = CopyOf { edition: Some(EVERYTHING), values: None };
+    let printed = open.for_file(Audience::Reads, choices.copied()).or_else(|_| open.for_file(Audience::Reads, all));
     Reply::PdfCheck {
         problems: printed.map(|printed| check_slides_pdf(&printed, choices)).unwrap_or_default(),
         written: Box::new(choices.written(&presentation.meta)),
@@ -441,9 +441,9 @@ impl Host {
     }
 
     /// A source of a presentation, with where everything is in it.
-    fn slides_source(&self, session: SessionId, form: decker_session::SourceForm) -> Reply {
+    fn slides_source(&self, session: SessionId, form: decker_session::SourceForm, viewed: Option<String>) -> Reply {
         let engine = Arc::clone(&self.engine);
-        let view = move |open: &mut OpenPresentation| open.source_view(&engine, form);
+        let view = move |open: &mut OpenPresentation| open.source_view(&engine, form, viewed.as_deref());
         self.ask_slides(session, Box::new(move |open| view(open).map_or_else(Reply::Failed, Reply::SourceView)))
     }
 

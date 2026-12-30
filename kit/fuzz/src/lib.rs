@@ -83,8 +83,8 @@ pub fn powerpoint_parts() -> &'static Parts {
         let folder = samples().join("talk");
         let text = std::fs::read_to_string(folder.join("presentation.toml")).expect("the sample is there");
         let presentation = decker_slides::format::read(&text, &Default::default()).expect("a presentation");
-        let printed = presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default());
-        parts(&decker_convert::pptx::write(&printed.expect("slides"), &folder).expect("written").bytes)
+        let printed = presentation.every_slide();
+        parts(&decker_convert::pptx::write(&printed, &folder).expect("written").bytes)
     })
 }
 

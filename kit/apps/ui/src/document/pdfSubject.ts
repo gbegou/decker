@@ -37,20 +37,20 @@ export function documentPdf(document: OpenDocument): PdfSubject {
   };
 }
 
-/** A presentation, whose settings say the standard and the slides. */
+/** A presentation, whose settings say the standard and what a page is. */
 export function slidesPdf(presentation: OpenPresentation): PdfSubject {
   return {
     hasSlides: true,
     kept: () => {
       const { model } = presentation;
-      const { pdf_standard = "", pdf_slides = "Handout" } = model?.settings ?? {};
+      const { pdf_standard = "", pdf_slides = "Slides" } = model?.settings ?? {};
       return Promise.resolve({ standard: pdf_standard, meta: model?.meta ?? null, slides: pdf_slides });
     },
     check: (choices) => presentation.checkPdf(choices),
     keep: (kept, before) =>
       presentation.quietly(() => {
         const meta = kept.meta && !same(kept.meta, before.meta) ? kept.meta : null;
-        const pdf_slides = kept.slides ?? before.slides ?? "Handout";
+        const pdf_slides = kept.slides ?? before.slides ?? "Slides";
         const changed = kept.standard !== before.standard || !same(pdf_slides, before.slides);
         const settings = changed ? (presentation.model?.settings ?? null) : null;
         if (meta) presentation.run({ type: "SetMetadata", value: meta });

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { newEdition } from "../document/editions.svelte";
+import { newEdition, toggled } from "../document/editions.svelte";
 import type { SlidesModel } from "../wire/SlidesModel";
-import { editionsOf, ownEditions, shownNumber, slidesIn } from "./editions";
+import { editionsOf, markOf, ownEditions, shownNumber, slidesIn, tagsInUse, usualEdition } from "./editions";
 
 /** What the session sends of a presentation: the slides of each edition, and the numbers of each slide. */
 function sent(editions: Record<string, number[]>, numbers: [string | null, string | null][], only: string[][] = []): SlidesModel {
@@ -36,4 +36,24 @@ test("the status bar gives the talk number, and the handout number beside when i
     { words: "slideStatus.shownDraft", values: {} },
     null,
   ]);
+});
+
+test("nothing chosen is everywhere, and a draft is in no edition", () => {
+  expect(toggled([], "talk")).toEqual(["talk"]);
+  expect(toggled(["talk"], "handout")).toEqual(["talk", "handout"]);
+  expect(toggled(["talk"], "talk")).toEqual([]);
+  expect(toggled(["talk", "short"], "draft")).toEqual(["draft"]);
+  expect(toggled(["draft"], "short")).toEqual(["short"]);
+});
+
+test("a thumbnail has a letter for each tag decker knows, and the names of the others", () => {
+  expect([[], ["talk"], ["draft"], ["short", "long"], ["handout", "short", "talk"]].map((only) => markOf(only)?.sign)).toEqual([undefined, "T", "D", "short, long", "T H short"]);
+  expect(markOf(["draft"])?.tip).toBe("Draft");
+  expect(markOf(["talk", "short"])?.tip).toBe("Only in Talk, short");
+  expect(tagsInUse(sent({ talk: [] }, [["1", "1"], ["2", "2"]], [["talk", "short"], ["draft"]]))).toEqual(["short"]);
+});
+
+test("what is presented is the talk, and what is read the handout", () => {
+  expect((["Clicks", "Notes", "PowerPoint"] as const).map(usualEdition)).toEqual(["talk", "talk", "talk"]);
+  expect((["Slides", { Sheets: { per_page: 2, lines: false } }, "Svg", "TypstProject"] as const).map(usualEdition)).toEqual(["handout", "handout", "handout", "handout"]);
 });

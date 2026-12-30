@@ -330,8 +330,8 @@ Kit paths are under `kit/`.
 |---|---|---|
 | PDF one page a slide, with bookmarks | `docs/src/export.md`, lines 6–21 | **has**: `exportPdf`, Handout; `decker-typeset/src/slides/page.rs` |
 | PDF one page a click | `export.md` | **has**: `exportPdf`, Talk; `decker typeset --clicks` |
-| PDF handout with notes | `export.md`, lines 12–13 | **has**: `exportPdf`, Speaker notes; `decker typeset talk --of notes`; `decker-typeset/src/slides/notes_page.rs` |
-| `name.notes.md` written beside the PDF | `export.md`, lines 18–19 | **has**: `decker typeset talk --of talk --notes`; the window does not write it (it could replace notes the person wrote in Talk) |
+| PDF handout with notes | `export.md`, lines 12–13 | **has**: `exportPdf`, With speaker notes; `decker typeset talk --with-notes`; `decker-typeset/src/slides/notes_page.rs` |
+| `name.notes.md` written beside the PDF | `export.md`, lines 18–19 | **has**: `decker typeset talk --per-click --notes`; the window does not write it (it could replace notes the person wrote in Talk) |
 | Selectable, searchable text in the PDF | `export.md`, lines 21–25 | **has**: typeset by Typst, text is text |
 | PowerPoint export: layouts, placeholders, notes, pictures with crop, shapes, tables, groups, rotation, videos, builds, sections | `export.md`, lines 34–60 | **has**: `decker-convert/src/pptx` (transitions too) |
 | PowerPoint export: formulas and figures as pictures with their source kept | `export.md`, lines 44–47 | **has**: `pptx/elements.rs` |
@@ -366,7 +366,7 @@ Kit paths are under `kit/`.
 |---|---|
 | `import talk.pptx [-o]` | **has**: `decker import talk.pptx [-o]` |
 | `export talk.deck [-o]` (PowerPoint) | **has**: `decker export talk --to powerpoint [-o]` |
-| `pdf [-o] [--steps \| --notes]` | **has**: `decker typeset talk [--of handout, talk, everything, notes] [--notes]` |
+| `pdf [-o] [--steps \| --notes]` | **has**: `decker typeset talk [--edition talk] [--per-click, --with-notes, --per-page 4] [--notes]` |
 | `typst talk.deck` (presentation as Typst project) | **has**: `decker export talk --to typst` |
 | `render talk.deck` (SVG per slide) | **has**: `decker export talk --to svg` |
 | `info talk.deck` | **has**: `decker info talk` (documents too) |

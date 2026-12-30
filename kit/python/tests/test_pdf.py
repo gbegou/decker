@@ -70,7 +70,7 @@ def test_a_presentation_has_the_same_options(tmp_path: Path, program: str):
         assert [one.code for one in talk.check_pdf(standard="ua-1")] == ["pdf.description"]
         picture.alt, formula.alt = "A red rectangle", "a square"
         assert picture.alt == "A red rectangle" and talk.check_pdf(standard="ua-1") == []
-        talk.export_pdf(path, "talk", standard="ua-1")
+        talk.export_pdf(path, per_click=True, standard="ua-1")
         assert b"pdfuaid" in path.read_bytes()
         talk.title = "Quokka"
         talk.set_metadata(file={"subject": "Waves"})

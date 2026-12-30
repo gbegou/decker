@@ -13,19 +13,21 @@ When the export is done, a line under the toolbar says where the file is. Click 
 
 ## PDF
 
-First, choose which slides you want:
+First, choose the **Edition**: which slides you want. *Talk* and *Handout* are always there, *Every slide* has your drafts too, and
+you can add [editions](../editions.md#slides) of your own. What an edition leaves out isn't in the file at all, speaker notes included.
 
-| Slides | What you get |
+Then choose what a **page** is:
+
+| Pages | What you get |
 |---|---|
-| **Handout** | One page per slide, with all builds showing. Slides marked "Talk only" and drafts are left out. |
-| **Talk** | One page per click, for presenting on a computer without decker. |
-| **All slides** | Everything, to read through. |
-| **Speaker notes** | Every slide with its notes underneath, on A4. Slides marked "Handout only" are there too, since you may have written notes for them; drafts are left out. |
+| **One per slide** | The slides with all builds showing. |
+| **One per click** | Slides that build as you go through the pages, for presenting on a computer without decker. |
+| **Several slides per page** | 2, 4 or 6 slides on each A4 page. Check **Lines for notes** to leave your audience room to write. |
+| **With speaker notes** | Each slide with its notes underneath, on A4. |
 
-To print a handout, choose 2, 4 or 6 under **Slides per page**: you get A4 pages with that many slides. Check **Lines for
-notes** to leave your audience room to write next to each slide.
+Until you choose an edition, decker picks the talk for pages per click or with speaker notes, and the handout for the others.
 
-decker remembers your choice for this presentation. The standard, the tags and the metadata work as in decker
+decker remembers the pages for this presentation, but not the edition. The standard, the tags and the metadata work as in decker
 Write: see [PDF options](../write/export.md#pdf-options).
 
 If you check **Anonymous file**, that also applies to PowerPoint and to slides you save as pictures. The files then have no
@@ -34,22 +36,14 @@ title, author or date, and decker removes the camera data from pictures and vide
 A PDF can't play videos, so it shows the poster frame instead. To give a talk with videos, use
 [decker Talk](../talk/presenting.md).
 
-### Export an edition
-
-If you made [editions](slides.md#a-short-version-of-your-talk), the box also has an **Edition** list. *As chosen above* gives you the
-usual slides. Choose an edition to get its slides instead, as a handout, one page per click or with your notes. PowerPoint files,
-pictures and Typst projects ask you too.
-
-What an edition leaves out isn't in the file at all, speaker notes included.
-
 ## PowerPoint
 
-The file has your talk's slides. If some slides aren't in it (drafts, or slides for the handout only), decker asks which
-**Edition** you want. *Every slide* writes those too, as hidden slides: PowerPoint skips them when you present, but anyone with the file
-can show them.
+decker asks which **Edition** you want, and proposes the talk. *Every slide* also writes the slides that aren't in the talk, as hidden slides:
+PowerPoint skips them when you present, but anyone with the file can show them. Pictures and Typst projects ask you too, and propose the
+handout.
 
 If you plan to import the file into decker again, choose *Every slide*, or you'd lose the slides that aren't in the talk. They all come
-back as handout only, drafts too.
+back in the handout only, drafts too.
 
 Look through the file before you send it. In particular:
 

@@ -295,8 +295,6 @@ fn every_format_offered_is_written_where_it_was_asked() {
         ("paper", "pandoc", "one-pandoc", "main.md"),
         ("paper", "typst_project", "one-typst", "main.typ"),
         ("talk", "pdf", "two.pdf", ""),
-        ("talk", "pdf_handout", "two-handout.pdf", ""),
-        ("talk", "pdf_notes", "two-notes.pdf", ""),
         ("talk", "powerpoint", "two.pptx", ""),
         ("talk", "layouts", "two.dkl", ""),
         ("talk", "typst_project", "two-typst", "main.typ"),
@@ -312,8 +310,10 @@ fn every_format_offered_is_written_where_it_was_asked() {
         });
         assert!(size.is_file() && size.len() > 10, "{format}: {} is empty", written.display());
     }
-    let paper = |asked: Value| json!({"document": "talk", "format": "pdf_handout", "to": "paper.pdf", "pdf": asked});
+    let paper = |asked: Value| json!({"document": "talk", "format": "pdf", "to": "paper.pdf", "pdf": asked});
     server.text("export", paper(json!({"slides_per_page": 6, "lines": true})));
+    server.text("export", paper(json!({"per_click": true})));
+    assert!(server.refusal("export", paper(json!({"per_click": true, "with_notes": true}))).contains("Choose one"));
     assert!(server.refusal("export", paper(json!({"slides_per_page": 3}))).contains("2, 4 or 6"));
     // The options of a PDF, for this file only.
     let pdf = |options: Value| json!({"document": "paper", "format": "pdf", "to": "two.pdf", "pdf": options});
@@ -336,12 +336,12 @@ fn every_format_offered_is_written_where_it_was_asked() {
     let source = std::fs::read_to_string(home.path().join("paper/document.md")).expect("the document");
     assert!(source.contains("file = \"tank.png\"\ncredit = \"Ana\""), "{source}");
     assert!(source.contains("hide_authors = true") && source.contains("subject = \"Tides\""), "{source}");
-    let set = json!({"pdf_standard": "a-2b", "pdf_slides": "talk", "file": {"title": "Zebulon"}});
+    let set = json!({"pdf_standard": "a-2b", "pdf_slides": "clicks", "file": {"title": "Zebulon"}});
     let edits = json!([{"op": "change_presentation", "set": set}]);
     server.text("edit_presentation", json!({"document": "talk", "label": "File", "edits": edits}));
     server.text("save", json!({"document": "talk"}));
     let source = std::fs::read_to_string(home.path().join("talk/presentation.toml")).expect("the presentation");
-    assert!(source.contains("pdf_slides = \"talk\"") && source.contains("title = \"Zebulon\""), "{source}");
+    assert!(source.contains("pdf_slides = \"clicks\"") && source.contains("title = \"Zebulon\""), "{source}");
     let why = server.refusal("export", json!({"document": "paper", "format": "pdf", "to": "one.sh"}));
     assert!(why.contains(".pdf"), "{why}");
     server.end();

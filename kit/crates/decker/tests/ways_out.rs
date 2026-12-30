@@ -94,11 +94,12 @@ fn no_command_writes_what_the_edition_of_a_presentation_leaves_out() {
     let home = home.path();
     let run = |way: &str, edition: Option<&str>| match way {
         "`decker typeset`" => {
-            let forms = [["--of", "talk"], ["--of", "handout"], ["--of", "notes"], ["--per-page", "2"]];
-            let pdf = |form: [&str; 2]| {
-                let name = format!("{}.pdf", form[1]);
-                let pdf = made(home, edition, &name, &[&["typeset", "talk", "--notes"][..], &form].concat());
-                let notes = home.join("made").join(edition.unwrap_or("usual")).join(format!("{}.notes.md", form[1]));
+            let forms = [&["--per-click"][..], &[], &["--with-notes"], &["--per-page", "2"]];
+            let pdf = |form: &[&str]| {
+                let file = format!("talk{}", form.concat());
+                let name = format!("{file}.pdf");
+                let pdf = made(home, edition, &name, &[&["typeset", "talk", "--notes"][..], form].concat());
+                let notes = home.join("made").join(edition.unwrap_or("usual")).join(format!("{file}.notes.md"));
                 if notes.exists() {
                     pdf + &all("", &notes)
                 } else {

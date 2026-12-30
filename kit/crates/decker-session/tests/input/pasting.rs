@@ -9,6 +9,11 @@ fn select(open: &mut OpenDocument, from: (usize, usize), to: (usize, usize)) {
     open.input(Input::Select(Selection::Text { anchor, focus })).expect("selected");
 }
 
+/// The source of what is selected.
+fn source(open: &OpenDocument) -> Option<String> {
+    open.copied(None).map(|copy| copy.source)
+}
+
 /// Pastes text; `source` says it was copied from a decker document.
 fn paste(open: &mut OpenDocument, text: &str, source: bool) {
     assert!(open.input(Input::Paste { text: text.to_string(), source }).expect("pasted"));
@@ -17,16 +22,16 @@ fn paste(open: &mut OpenDocument, text: &str, source: bool) {
 #[test]
 fn words_are_copied_with_their_style_and_pasted_into_a_line() {
     let (_place, mut open) = open("Deep *cold* water.\n\nEnd.\n");
-    assert_eq!(open.copied(), None, "nothing is selected");
+    assert_eq!(source(&open), None, "nothing is selected");
     select(&mut open, (0, 5), (0, 10));
-    assert_eq!(open.copied().as_deref(), Some("*cold* "));
+    assert_eq!(source(&open).as_deref(), Some("*cold* "));
 
     caret_at(&mut open, 1, 0);
     paste(&mut open, "*cold* ", true);
     assert_eq!(open.source().expect("written"), "Deep *cold* water.\n\n*cold* End.\n");
     // A space before the words is copied as well.
     select(&mut open, (0, 4), (0, 9));
-    assert_eq!(open.copied().as_deref(), Some(" *cold*"));
+    assert_eq!(source(&open).as_deref(), Some(" *cold*"));
     caret_at(&mut open, 1, 0);
     // The same text from another program is not source: its stars are stars.
     paste(&mut open, "*not italic*", false);
@@ -37,7 +42,28 @@ fn words_are_copied_with_their_style_and_pasted_into_a_line() {
 fn a_selection_over_blocks_is_copied_as_blocks_cut_at_its_ends() {
     let (_place, mut open) = open("# Title\n\nDeep water.\n\n$$ x $$\n\nThe end.\n");
     select(&mut open, (1, 5), (3, 3));
-    assert_eq!(open.copied().as_deref(), Some("water.\n\n$$ x $$\n\nThe\n"));
+    assert_eq!(source(&open).as_deref(), Some("water.\n\n$$ x $$\n\nThe\n"));
+}
+
+#[test]
+fn a_copy_leaves_out_what_the_edition_viewed_dims_unless_nothing_else_is_selected() {
+    let text = "+++\n[editions.client]\nname = \"\"\n+++\n\nFor all.\n\n::: {only=\"team\"}\nOne.\n:::\n\n\
+                ::: {.solution}\nTwo.\n\nThree.\n:::\n\nThe end.\n";
+    let (_place, mut open) = open(text);
+    let copy = |open: &OpenDocument, viewed| {
+        let copy = open.copied(viewed).expect("a copy");
+        (copy.source, copy.left.parts, copy.left.is_dimmed)
+    };
+    open.input(Input::SelectAll).expect("selected");
+    assert_eq!(copy(&open, Some("client")), ("For all.\n\nThe end.\n".to_string(), 2, false));
+    let whole = copy(&open, None);
+    assert!(whole.0.contains("Three.") && whole.1 == 0, "{whole:?}");
+    assert_eq!(copy(&open, Some("all")), whole);
+    // Words inside a dimmed paragraph are the ones a person wants.
+    select(&mut open, (1, 0), (1, 3));
+    assert_eq!(copy(&open, Some("client")), ("One".to_string(), 0, true));
+    select(&mut open, (0, 0), (0, 3));
+    assert_eq!(copy(&open, Some("client")), ("For".to_string(), 0, false));
 }
 
 #[test]

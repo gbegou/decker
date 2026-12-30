@@ -153,6 +153,9 @@ pub enum EditError {
     /// A range is not inside its text.
     #[error(transparent)]
     Text(#[from] TextError),
+    /// A tag cannot have this name, or keeps the one it has.
+    #[error("A tag needs a name of its own, and solution keeps its name.")]
+    NoTag,
     /// The document has no such block.
     #[error("the document has no block {0:?}")]
     NoBlock(BlockId),

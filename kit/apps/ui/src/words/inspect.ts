@@ -232,8 +232,6 @@ export const inspect = {
   "slideSize.resize": command("Resize slides"),
   "inspect.section": label("Section name"),
   "inspect.background": label("Custom background"),
-  "inspect.showIn": label("Show in"),
-  "inspect.showInOwn": option("Other editions only"),
   "inspect.layout": label("Layout"),
   "inspect.noLayout": option("None"),
   "inspect.resetLayout": command("Reset to layout"),

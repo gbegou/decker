@@ -336,7 +336,7 @@ with decker.open("pendulum-talk") as talk:
     note = slide.add_text("At 90°: 18 % longer")
     note.appear(1)
     talk.save()
-    talk.export_pdf("handout.pdf", of="handout")
+    talk.export_pdf("handout.pdf")
 ```
 
 To put a formula, a citation or bold words in a text, write it as Markdown. `add_entries` makes sure the work you cite is in the
@@ -365,7 +365,9 @@ To move a section with all its slides, use `talk.move_section("Results", before=
 
 For a new talk in another language, use `decker.create_presentation("cours.dks", title="Marées", language="fr")`.
 
-For a handout on paper, add `per_page=4` (or 2, or 6), and `lines=True` for lines to write on.
+`export_pdf` writes the handout, one page per slide. For a handout on paper, add `per_page=4` (or 2, or 6), and `lines=True` for lines
+to write on. `per_click=True` and `with_notes=True` write the talk instead. To choose the slides yourself, add
+[`edition`](editions.md).
 
 To bring in slides from another talk, use `talk.insert_from("old-talk.dks", [2, 5])`. To apply its layouts, use
 `talk.apply_layouts("lab.dkl")`.

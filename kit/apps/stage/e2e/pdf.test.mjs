@@ -26,10 +26,10 @@ test("the box remembers the standard and the slides in the presentation", async 
   const { page, file } = await rig.open();
   let box = await boxOf(page);
   // A presentation has no list of pages, and prints no authors by itself.
-  assert.equal(await box.getByLabel("Pages").count(), 0);
+  assert.equal(await box.getByPlaceholder("All, or 1-3, 7").count(), 0);
   assert.equal(await box.getByLabel("Hide authors").count(), 0);
-  await box.locator('[data-field="slides"]').selectOption("Talk");
-  await box.getByText("one page per click").waitFor();
+  await box.locator('[data-field="slide-pages"]').selectOption("Clicks");
+  await box.getByText("present from a PDF viewer").waitFor();
   await box.getByLabel("PDF standard").selectOption("a-2b");
   await box.getByLabel("Anonymous file").check();
   await until(async () => (await box.getByLabel("Title", { exact: true }).inputValue()) === "", "no title");
@@ -48,10 +48,10 @@ test("the box remembers the standard and the slides in the presentation", async 
   // The talk was saved: it still is, with the choices in its file.
   await until(async () => /pdf_standard = "a-2b"/.test(await readFile(file, "utf8")), "the standard to be saved");
   assert.match(await readFile(file, "utf8"), /anonymous = true/);
-  assert.match(await readFile(file, "utf8"), /pdf_slides = "talk"/);
+  assert.match(await readFile(file, "utf8"), /pdf_slides = "clicks"/);
   await until(async () => !(await page.getByText("Not saved").isVisible()), "the talk to stay saved");
   box = await boxOf(page);
-  assert.equal(await box.locator('[data-field="slides"]').inputValue(), "Talk");
+  assert.equal(await box.locator('[data-field="slide-pages"]').inputValue(), "Clicks");
   assert.equal(await box.getByLabel("PDF standard").inputValue(), "a-2b");
   await page.close();
 });
@@ -59,7 +59,8 @@ test("the box remembers the standard and the slides in the presentation", async 
 test("a handout on paper has several slides on a page, and lines", async () => {
   const { page, file } = await rig.open();
   let box = await boxOf(page);
-  await box.getByLabel("Slides per page").selectOption("2");
+  await box.locator('[data-field="slide-pages"]').selectOption("Sheets");
+  await box.locator('[data-field="per-page"]').selectOption("2");
   await box.getByLabel("Lines for notes").check();
   const target = join(await mkdtemp(join(tmpdir(), "decker-pdf-")), "paper.pdf");
   page.once("dialog", (dialog) => dialog.accept(target));
@@ -67,9 +68,9 @@ test("a handout on paper has several slides on a page, and lines", async () => {
   await page.getByText("Exported to").waitFor();
   // A4, upright.
   assert.match(await readFile(target, "latin1"), /MediaBox\s*\[0 0 595\.\d+ 841\.\d+\]/);
-  await until(async () => /pdf_slides = "handout-2-lines"/.test(await readFile(file, "utf8")), "the choice to be saved");
+  await until(async () => /pdf_slides = "sheets-2-lines"/.test(await readFile(file, "utf8")), "the choice to be saved");
   box = await boxOf(page);
-  assert.equal(await box.getByLabel("Slides per page").inputValue(), "2");
+  assert.equal(await box.locator('[data-field="per-page"]').inputValue(), "2");
   assert.ok(await box.getByLabel("Lines for notes").isChecked());
   await page.close();
 });
@@ -90,7 +91,7 @@ test("a talk with unsaved work is not saved by an export", async () => {
   await page.getByRole("button", { name: "Add slide" }).click();
   await page.getByText("Not saved").waitFor();
   const box = await boxOf(page);
-  await box.locator('[data-field="slides"]').selectOption("Talk");
+  await box.locator('[data-field="slide-pages"]').selectOption("Clicks");
   const target = join(await mkdtemp(join(tmpdir(), "decker-pdf-")), "talk.pdf");
   page.once("dialog", (dialog) => dialog.accept(target));
   await box.getByRole("button", { name: "Export…" }).click();

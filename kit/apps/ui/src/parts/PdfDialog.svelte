@@ -1,5 +1,5 @@
 <!--
-  The box "Export as PDF" of decker Write and decker Stage: the slides or the pages, the
+  The box "Export as PDF" of decker Write and decker Stage: the edition, the pages, the
   standard, the tags, and the metadata, each with what it does.
 
   Nothing changes while the choices are made: the session is only asked what the file would be
@@ -15,36 +15,28 @@
   import type { Diagnostic } from "../wire/Diagnostic";
   import type { FileMetadata } from "../wire/FileMetadata";
   import type { PdfChoices } from "../wire/PdfChoices";
-  import type { SlidesPdf } from "../wire/SlidesPdf";
+  import type { SlidesPages } from "../wire/SlidesPages";
   import { say } from "../words/words";
   import { dialog } from "./dialog";
-  import { newEdition } from "../document/editions.svelte";
-  import { TAKEN } from "../slides/editions";
+  import { usualEdition } from "../slides/editions";
   import EditionField from "./EditionField.svelte";
 
   interface Props {
     subject: PdfSubject;
     /** Asks where and writes the file. `keep` puts the choices in the document: called once the file has a place. */
-    onexport: (choices: PdfChoices, slides: SlidesPdf, keep: () => Promise<void>) => void;
+    onexport: (choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>) => void;
     /** Closes the box. */
     onclose: () => void;
   }
   let { subject, onexport, onclose }: Props = $props();
 
-  const SLIDES = [
-    { value: "Handout", words: "pdf.handout", hint: "pdf.handoutHint" },
-    { value: "Talk", words: "pdf.talk", hint: "pdf.talkHint" },
-    { value: "Everything", words: "pdf.everything", hint: "pdf.everythingHint" },
-    { value: "Notes", words: "pdf.notes", hint: "pdf.notesHint" },
-  ] as const;
+  const PAGES = ["Slides", "Clicks", "Sheets", "Notes"] as const;
 
-  /** The choices of the list; a handout on paper is the handout, with several slides on a page. */
-  let of = $state<(typeof SLIDES)[number]["value"]>("Handout");
-  /** How many slides of the handout are on a page: 1 is a page of the size of the slide. */
-  let perPage = $state(1);
+  /** What a page of the slides is. */
+  let kind = $state<(typeof PAGES)[number]>("Slides");
+  let perPage = $state(2);
   let lines = $state(false);
-  const slides: SlidesPdf = $derived(of === "Handout" && perPage > 1 ? { Sheets: { per_page: perPage, lines } } : of);
-  const slidesHint = $derived(SLIDES.find((one) => one.value === of)?.hint ?? "pdf.handoutHint");
+  const slides: SlidesPages = $derived(kind === "Sheets" ? { Sheets: { per_page: perPage, lines } } : kind);
 
   /** The part with the fields. */
   let body: HTMLElement | undefined = $state();
@@ -58,7 +50,7 @@
   let alone = $state(Boolean(subject.chapter));
   let file = $state<FileMetadata>({ ...Pdf.FOLLOWING });
   let hidden = $state(false);
-  /** The edition of this file, `null` for the first. The document does not keep it: the next copy may be another. */
+  /** The edition of this file, `null` for the one used by itself. The document does not keep it: the next copy may be another. */
   let edition: string | null = $state(null);
   /** The file of values it prints, `null` for that of the edition; not kept either. */
   let values: string | null = $state(null);
@@ -74,8 +66,8 @@
       file = structuredClone(said.meta.file);
       hidden = said.meta.hide_authors;
     }
-    if (said.slides && typeof said.slides === "object") ({ per_page: perPage, lines } = said.slides.Sheets);
-    else if (said.slides) of = said.slides;
+    if (said.slides && typeof said.slides === "object") [kind, perPage, lines] = ["Sheets", said.slides.Sheets.per_page, said.slides.Sheets.lines];
+    else if (said.slides) kind = said.slides;
     kept = said;
     // The fields can be reached from now on: the first one takes the keyboard.
     await tick();
@@ -94,21 +86,15 @@
     // A Typst project says its metadata itself, unless the file is to have none.
     metadata: kept?.meta || file.anonymous ? $state.snapshot(file) : null,
     hide_authors: hidden,
-    edition,
+    // The check looks at this edition too.
+    edition: subject.hasSlides ? (edition ?? usualEdition(slides)) : edition,
     values,
   });
 
   /** The file of the values of the edition chosen. */
   const usualValues = $derived.by(() => {
-    const chosen = followed?.editions.find((one) => one.id === edition) ?? followed?.editions[0];
+    const chosen = followed?.editions.find((one) => one.id === choices.edition) ?? followed?.editions[0];
     return chosen?.values || (followed?.value_files[0] ?? "");
-  });
-
-  /** The editions of a presentation that has some of its own; the talk and the handout are in the list of slides. */
-  const slideEditions = $derived.by(() => {
-    const editions = subject.hasSlides ? (followed?.editions ?? []) : [];
-    const hasOwn = editions.length > TAKEN.length + 1;
-    return hasOwn ? [{ ...newEdition(""), name: say("edition.asChosen") }, ...editions] : [];
   });
 
   // The answers can come out of order: only that to the last question counts.
@@ -169,6 +155,18 @@
   {/if}
 {/snippet}
 
+<!-- Another edition has its own values again. -->
+{#snippet editionField()}
+  {#if followed}
+    <EditionField
+      editions={followed.editions}
+      slides={subject.hasSlides}
+      bind:chosen={() => choices.edition, (id) => ([edition, values] = [id, null])}
+    />
+  {/if}
+  {@render valueFiles()}
+{/snippet}
+
 {#snippet hint(id: string, words: string)}
   <p class="hint" {id}>{words}</p>
 {/snippet}
@@ -186,28 +184,25 @@
       <div class="body" inert={!kept} bind:this={body}>
         {#if kept?.changes}<p class="hint" role="note" data-pdf-changes>{say("pdf.changes", { count: kept.changes })}</p>{/if}
         {#if subject.hasSlides}
+          {@render editionField()}
           <label class="row">
-            <span>{say("pdf.slides")}</span>
-            <select bind:value={of} data-field="slides" aria-describedby="pdf-slides">
-              {#each SLIDES as one}<option value={one.value}>{say(one.words)}</option>{/each}
+            <span>{say("pdf.pagesOfSlides")}</span>
+            <select bind:value={kind} data-field="slide-pages" aria-describedby="pdf-slides">
+              {#each PAGES as one}<option value={one}>{say(`pdf.${one}`)}</option>{/each}
             </select>
           </label>
-          {@render hint("pdf-slides", say(perPage > 1 && of === "Handout" ? "pdf.paperHint" : slidesHint))}
-          {#if slideEditions.length > 0}<EditionField editions={slideEditions} slides bind:chosen={() => edition, (id) => ([edition, values] = [id, null])} />{/if}
-          {@render valueFiles()}
-          {#if of === "Handout"}
+          {@render hint("pdf-slides", say(`pdf.${kind}Hint`))}
+          {#if kind === "Sheets"}
             <label class="row">
               <span>{say("pdf.perPage")}</span>
               <select bind:value={perPage} data-field="per-page">
-                {#each [1, 2, 4, 6] as count}<option value={count}>{count}</option>{/each}
+                {#each [2, 4, 6] as count}<option value={count}>{count}</option>{/each}
               </select>
             </label>
-            {#if perPage > 1}
-              <label class="check">
-                <input type="checkbox" bind:checked={lines} />
-                <span>{say("pdf.lines")}</span>
-              </label>
-            {/if}
+            <label class="check">
+              <input type="checkbox" bind:checked={lines} />
+              <span>{say("pdf.lines")}</span>
+            </label>
           {/if}
         {:else}
           {#if subject.chapter}
@@ -220,11 +215,7 @@
             </label>
             {@render hint("pdf-part", say(alone ? "pdf.chapterHint" : "pdf.wholeHint"))}
           {/if}
-          {#if followed}
-            <!-- Another edition has its own values again. -->
-            <EditionField editions={followed.editions} bind:chosen={() => edition, (id) => ([edition, values] = [id, null])} />
-          {/if}
-          {@render valueFiles()}
+          {@render editionField()}
           {#if !alone}
             <label class="row">
               <span>{say("pdf.pages")}</span>

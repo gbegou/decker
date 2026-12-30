@@ -499,7 +499,7 @@ mod mouse;
 mod paste;
 mod shown;
 
-pub use clipboard::Copied;
+pub use clipboard::{Copied, CopiedPart, NotCopied};
 pub use mouse::TitlePart;
 pub use shown::{CaptionPlace, Shown};
 

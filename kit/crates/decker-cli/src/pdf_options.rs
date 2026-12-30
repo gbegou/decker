@@ -30,7 +30,8 @@ pub struct PdfOptions {
     /// Leave the authors, their institutions and their addresses out of the title block and the headers
     #[arg(long)]
     hide_authors: bool,
-    /// Make this edition of a document, such as `key`; `all` leaves nothing out [default: its first edition]
+    /// Make this edition, such as `key`; `all` leaves nothing out [default: the first edition of a document, the handout
+    /// of a presentation]
     #[arg(long, value_name = "EDITION")]
     pub edition: Option<String>,
     /// Print the named values of another file in the document folder, such as `values-B.toml` [default:

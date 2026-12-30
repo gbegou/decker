@@ -1,4 +1,4 @@
-// decker Stage from end to end: the editions of a presentation. Where a slide is shown is set from
+// decker Stage from end to end: the editions of a presentation. What a slide is only in is set from
 // the menu of a thumbnail; the thumbnails show a mark and the editor's numbers; the file holds the
 // tags; each PDF holds its slides. An edition of one's own is made in the panel, seen, presented
 // and exported.
@@ -25,8 +25,8 @@ const shots = process.env.DECKER_SHOTS;
 /** The ids of the slides, in the order of the sorter. */
 const slides = (page) => page.locator("[data-slide-item]").evaluateAll((items) => items.map((item) => item.dataset.slideItem));
 
-/** Says where a slide is shown from its menu. */
-async function showIn(page, id, command) {
+/** Says what a slide is only in from its menu. */
+async function onlyIn(page, id, command) {
   await page.locator(`[data-slide-item="${id}"]`).click({ button: "right" });
   await page.locator(`[data-slide-menu] [data-command=${command}]`).click();
   await page.locator("[data-slide-menu]").waitFor({ state: "detached" });
@@ -41,34 +41,34 @@ async function menu(page, title, command) {
 /** How many pages a PDF has. */
 const pagesOf = async (path) => ((await readFile(path, "latin1")).match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 
-test("where a slide is shown is set from the menu, marked, saved, and decides what each PDF holds", async () => {
+test("what a slide is only in is set from the menu, marked, saved, and decides what each PDF holds", async () => {
   const { page, file } = await rig.open(shots ? 2 : 1);
   await page.locator("[data-sorter-add]").click();
   await until(async () => (await slides(page)).length === 4, "a fourth slide");
   const [, second, third, fourth] = await slides(page);
 
-  await showIn(page, second, "showInHandout");
-  await showIn(page, third, "showInTalk");
-  await showIn(page, fourth, "slideDraft");
+  await onlyIn(page, second, "onlyInHandout");
+  await onlyIn(page, third, "onlyInTalk");
+  await onlyIn(page, fourth, "slideDraft");
   for (const [id, place] of [
     [second, "handout"],
     [third, "talk"],
     [fourth, "draft"],
   ]) {
-    await page.locator(`[data-slide-item="${id}"] [data-show-in-mark="${place}"]`).waitFor();
+    await page.locator(`[data-slide-item="${id}"] [data-only-mark="${place}"]`).waitFor();
   }
-  assert.equal(await page.locator("[data-show-in-mark]").count(), 3, "no mark on a slide shown everywhere");
-  assert.ok((await page.locator("[data-show-in-mark=talk]").getAttribute("data-tip")).startsWith("Talk only"));
+  assert.equal(await page.locator("[data-only-mark]").count(), 3, "no mark on a slide that is everywhere");
+  assert.ok((await page.locator("[data-only-mark=talk]").getAttribute("data-tip")).startsWith("Only in Talk"));
   await page.locator(`[data-slide-item="${fourth}"].draft`).waitFor();
   // Beside a thumbnail: the number in the talk, none when the slide is not in the talk.
   const numbers = await page.locator("[data-slide-item] .rank").allInnerTexts();
   assert.deepEqual(numbers, ["1", "", "2", ""]);
   // The mark of a slide only in the handout carries its number in the handout.
-  assert.equal((await page.locator("[data-show-in-mark=handout]").innerText()).trim(), "H 1.1");
-  assert.equal((await page.locator("[data-show-in-mark=talk]").innerText()).trim(), "T");
-  // The menu shows where the slide is shown.
+  assert.equal((await page.locator("[data-only-mark=handout]").innerText()).trim(), "H 1.1");
+  assert.equal((await page.locator("[data-only-mark=talk]").innerText()).trim(), "T");
+  // The menu shows what the slide is only in.
   await page.locator(`[data-slide-item="${third}"]`).click({ button: "right" });
-  const checked = page.locator("[data-slide-menu] [data-command=showInTalk]");
+  const checked = page.locator("[data-slide-menu] [data-command=onlyInTalk]");
   assert.equal(await checked.getAttribute("aria-checked"), "true");
   if (shots) {
     await mkdir(shots, { recursive: true });
@@ -87,7 +87,7 @@ test("where a slide is shown is set from the menu, marked, saved, and decides wh
   // Or the handout counts its own slides.
   const numbered = page.getByRole("combobox", { name: "Handout slide numbers" });
   await numbered.selectOption("Own numbers");
-  await until(async () => (await page.locator("[data-show-in-mark=handout]").innerText()).trim() === "H 2", "its own number");
+  await until(async () => (await page.locator("[data-only-mark=handout]").innerText()).trim() === "H 2", "its own number");
   await until(async () => (await shown(second)) === "Handout slide 2 of 2", "the count of the handout");
 
   await page.keyboard.press("Control+s");
@@ -97,19 +97,21 @@ test("where a slide is shown is set from the menu, marked, saved, and decides wh
   }, "the keys saved");
 
   const out = await mkdtemp(join(tmpdir(), "decker-stage-editions-"));
-  for (const [command, name, slides] of [
-    ["exportPdf", "handout.pdf", "Handout"],
-    ["exportPdf", "talk.pdf", "Talk"],
-    ["exportPdf", "everything.pdf", "Everything"],
+  for (const [name, edition, pages, usual] of [
+    ["handout.pdf", "handout", "Slides", "handout"],
+    ["talk.pdf", "talk", "Clicks", "talk"],
+    ["everything.pdf", "all", "Slides", "handout"],
   ]) {
     const path = join(out, name);
     page.once("dialog", (dialog) => dialog.accept(path));
-    await menu(page, "File", command);
-    if (slides) {
-      const box = page.locator("[data-pdf-dialog]");
-      await box.locator('[data-field="slides"]').selectOption(slides);
-      await box.getByRole("button", { name: "Export…" }).click();
-    }
+    await menu(page, "File", "exportPdf");
+    const box = page.locator("[data-pdf-dialog]");
+    await box.locator('[data-field="slide-pages"]').selectOption(pages);
+    // The edition follows the pages until one is chosen.
+    const chosen = box.locator('[data-field="edition"]');
+    await until(async () => (await chosen.inputValue()) === usual, `the usual edition of ${name}`);
+    if (edition !== usual) await chosen.selectOption(edition);
+    await box.getByRole("button", { name: "Export…" }).click();
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
     await page.locator(".question", { hasText: path }).getByRole("button", { name: "Close" }).click();
   }
@@ -121,16 +123,25 @@ test("where a slide is shown is set from the menu, marked, saved, and decides wh
   await page.close();
 });
 
-test("the slide's inspector says where it is shown", async () => {
+test("the slide's inspector offers the talk, the handout and the draft, and a copy leaves out what the edition seen has not", async () => {
   const { page } = await rig.open();
-  const [first] = await slides(page);
+  const [first, second] = await slides(page);
   await page.locator(`[data-slide-item="${first}"]`).click();
-  const field = page.getByLabel("Show in");
-  await field.waitFor();
-  const options = await field.locator("option").allInnerTexts();
-  assert.deepEqual(options, ["Talk and handout", "Talk only", "Handout only", "Draft"]);
-  await field.selectOption({ label: "Handout only" });
-  await page.locator(`[data-slide-item="${first}"] [data-show-in-mark=handout]`).waitFor();
+  const tag = (name) => page.locator("[data-slide-panel]").getByRole("button", { name, exact: true });
+  await tag("Handout").click();
+  await page.locator(`[data-slide-item="${first}"] [data-only-mark=handout]`).waitFor();
+  assert.equal(await tag("Handout").getAttribute("aria-pressed"), "true");
+  await tag("Draft").click();
+  await page.locator(`[data-slide-item="${first}"] [data-only-mark=draft]`).waitFor();
+  assert.equal(await tag("Handout").getAttribute("aria-pressed"), "false", "a draft is in no edition");
+
+  await menu(page, "View", "viewEdition");
+  await page.getByRole("menu", { name: "Edition" }).getByText("Talk", { exact: true }).click();
+  await page.locator(`[data-slide-item="${first}"].out`).waitFor();
+  await page.locator(`[data-slide-item="${first}"]`).click();
+  await page.locator(`[data-slide-item="${second}"]`).click({ modifiers: ["Shift"] });
+  await page.keyboard.press("Control+c");
+  await page.getByText("Copied without 1 slide that this edition leaves out").waitFor();
   await page.close();
 });
 
@@ -154,7 +165,7 @@ test("an edition of one's own is named in the panel, dims the other slides, is p
   await page.locator(`[data-slide-item="${third}"]`).click();
   await only.fill("short-version");
   await only.press("Enter");
-  const mark = page.locator(`[data-slide-item="${third}"] [data-show-in-mark=own]`);
+  const mark = page.locator(`[data-slide-item="${third}"] [data-only-mark=short-version]`);
   await until(async () => (await mark.innerText()).trim() === "short-version", "the tag on the thumbnail");
   await until(async () => (await page.locator("[data-status=shown]").innerText()) === "Only in short-version", "the status of the slide");
 
@@ -185,7 +196,7 @@ test("an edition of one's own is named in the panel, dims the other slides, is p
   page.once("dialog", (dialog) => dialog.accept(pdf));
   await menu(page, "File", "exportPdf");
   const box = page.locator("[data-pdf-dialog]");
-  await box.locator('[data-field="edition"]').selectOption("Short version");
+  await box.locator('[data-field="edition"]').selectOption({ label: "Short version" });
   await box.getByRole("button", { name: "Export…" }).click();
   await until(() => stat(pdf).then((found) => found.size > 0, () => false), "the PDF", 20000);
   assert.equal(await pagesOf(pdf), 2);
@@ -199,10 +210,18 @@ test("an edition of one's own is named in the panel, dims the other slides, is p
   await asked.getByRole("button", { name: "Export…" }).click();
   await until(() => readdir(pictures).then((names) => names.length > 0, () => false), "the pictures", 20000);
 
+  // The tag gets another name on the slide and in the edition.
+  await page.locator(`[data-slide-item="${third}"]`).click();
+  const name = page.locator("[data-tag=short-version]").getByLabel("Tag");
+  await name.fill("brief");
+  await name.press("Enter");
+  await page.locator(`[data-slide-item="${third}"] [data-only-mark=brief]`).waitFor();
+  assert.equal(await editions.getByLabel("Shows tags").inputValue(), "brief");
+
   await page.keyboard.press("Control+s");
   await until(async () => {
     const toml = await readFile(file, "utf8");
-    return ["[editions.short-version]", 'only = ["short-version"]', 'only = ["talk", "handout"]'].every((words) => toml.includes(words));
+    return ["[editions.short-version]", 'only = ["brief"]', 'only = ["talk", "handout"]'].every((words) => toml.includes(words));
   }, "the edition saved");
   await page.close();
 });
@@ -210,7 +229,7 @@ test("an edition of one's own is named in the panel, dims the other slides, is p
 test("a PowerPoint file is the talk; a draft is only in it when every slide is asked for", async () => {
   const { page } = await rig.open(1);
   await until(async () => (await slides(page)).length === 3, "the slides");
-  await showIn(page, (await slides(page))[2], "slideDraft");
+  await onlyIn(page, (await slides(page))[2], "slideDraft");
   const out = await mkdtemp(join(tmpdir(), "decker-stage-powerpoint-"));
   const names = async (edition) => {
     const file = join(out, `${edition}.pptx`);

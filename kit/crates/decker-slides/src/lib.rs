@@ -112,7 +112,7 @@ pub use reveal::{Reveal, RevealBy, REVEAL_SECONDS};
 pub use review::{merged, CommentOn, Proposal, Proposed, Review, SlideComment, Stale};
 pub use sample::{sample_slides, SampleWords};
 pub use shape::{Arrowheads, PathNode, Polygon, Shape, ShapeKind};
-pub use sheets::{Sheets, SlidesPdf};
+pub use sheets::{Sheets, SlidesPages};
 pub use site::{SiteText, SlideSite};
 pub use slide::{Effect, Slide, SlideAttrs, SlideId, Transition};
 pub use style::{Dash, Stroke, Style};

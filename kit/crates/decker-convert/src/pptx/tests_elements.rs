@@ -1,12 +1,12 @@
 //! Tests of the PowerPoint export, one kind of element at a time: each is put alone on a
 //! slide and the slide's XML is checked.
 
-use decker_doc::{Align, Asked, Diagnostic, Merge, Picture, Table};
+use decker_doc::{Align, Asked, Audience, Diagnostic, Merge, Picture, Table};
 use decker_science::NotationSet;
 use decker_slides::{
     Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Mask, Outline,
-    Paragraph, PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, SlidesPdf, Step, Stroke,
-    SymbolList, TableBox, TextBody, TextBox, Transition, Trigger, TypstBox, Video,
+    Paragraph, PathNode, PictureBox, Point, Presentation, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, SymbolList,
+    TableBox, TextBody, TextBox, Transition, Trigger, TypstBox, Video,
 };
 use decker_text::{CharStyle, Inline, Text};
 
@@ -25,8 +25,7 @@ fn on_slide(slide: SlideAttrs, attrs: ElementAttrs, kind: ElementKind) -> (Strin
     let mut presentation = Presentation::new();
     let slide = presentation.push_slide(slide);
     presentation.push_element(&Container::Slide(slide), attrs, kind);
-    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path())
-        .expect("written");
+    let written = write(&presentation.every_slide(), place.path()).expect("written");
     (part(&parts(&written.bytes), "ppt/slides/slide1.xml"), written.diagnostics)
 }
 
@@ -87,11 +86,7 @@ fn the_numbers_are_those_of_the_pdf_when_slides_are_hidden() {
         let only = decker_doc::tags_in([tags]);
         presentation.push_slide(SlideAttrs { layout: Some("Foot".into()), only, ..SlideAttrs::default() });
     }
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     let parts = parts(&written.bytes);
     assert!(!part(&parts, "ppt/slideLayouts/slideLayout1.xml").contains("slidenum"), "on each slide instead");
     for (rank, number) in ["1", "1.1", "2"].into_iter().enumerate() {
@@ -210,8 +205,7 @@ fn a_group_holds_its_elements_in_its_own_frame_and_rotates() {
     ];
     let attrs = ElementAttrs { rotation: 45.0, ..at(100.0, 100.0, 200.0, 100.0) };
     presentation.push_element(&Container::Slide(slide), attrs, ElementKind::Group(Group { elements: inside }));
-    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path())
-        .expect("written");
+    let written = write(&presentation.every_slide(), place.path()).expect("written");
     let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
     assert!(slide.contains("<p:grpSp>"), "{slide}");
     assert!(slide.contains("<a:xfrm rot=\"2700000\"><a:off x=\"1270000\" y=\"1270000\"/>"), "{slide}");
@@ -300,16 +294,12 @@ fn a_webm_video_is_the_mp4_beside_it_or_says_what_to_do() {
     let mut presentation = Presentation::new();
     let slide = presentation.push_slide(SlideAttrs::default());
     presentation.push_element(&Container::Slide(slide), attrs, ElementKind::Video(video));
-    let diagnostics =
-        write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path())
-            .expect("written")
-            .diagnostics;
+    let diagnostics = write(&presentation.every_slide(), place.path()).expect("written").diagnostics;
     assert_eq!(codes(&diagnostics), ["pptx.video"]);
     let said = &diagnostics[0].message;
     assert!(said.contains("Convert it to MP4") && said.contains("media/tide.mp4"), "{said}");
     std::fs::write(place.path().join("media/tide.mp4"), b"mp4").expect("written");
-    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path())
-        .expect("written");
+    let written = write(&presentation.every_slide(), place.path()).expect("written");
     assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
     assert!(parts(&written.bytes).iter().any(|(name, bytes)| name.ends_with(".mp4") && bytes == b"mp4"));
 }
@@ -405,11 +395,7 @@ fn a_line_is_attached_to_the_boxes_it_touches() {
     let path = vec![node(0.0, 1.0), node(0.25, 1.0), node(0.25, 0.0), node(1.0, 0.0)];
     let bent = Shape { kind: ShapeKind::Path, path, ..Shape::default() };
     presentation.push_element(&on, at(500.0, 300.0, 100.0, 50.0), ElementKind::Shape(bent));
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
     let (first, second) = (id_of(&slide, "Shape 2"), id_of(&slide, "Shape 3"));
     let ends = format!("<a:stCxn id=\"{first}\" idx=\"3\"/><a:endCxn id=\"{second}\" idx=\"2\"/>");
@@ -434,11 +420,7 @@ fn a_text_that_shrinks_says_how_much() {
         let body = TextBody { paragraphs, shrink: true, ..TextBody::default() };
         let text = ElementKind::Text(TextBox { body, ..TextBox::default() });
         presentation.push_element(&on, at(100.0, 100.0, 400.0, 400.0), text);
-        let written = write(
-            &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-            std::path::Path::new("."),
-        )
-        .expect("written");
+        let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
         let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
         slide.split("<a:normAutofit").nth(1).and_then(|rest| rest.split("/>").next()).map(String::from)
     };
@@ -465,7 +447,7 @@ fn the_list_of_symbols_is_a_table_of_those_the_slides_use() {
     let place = std::path::Path::new(".");
     let written = write(
         &presentation
-            .printed(SlidesPdf::Everything, Asked { notations: Some(&set), ..Default::default() })
+            .printed(Audience::Reads, Asked { edition: Some("all"), notations: Some(&set), ..Default::default() })
             .expect("slides"),
         place,
     )
@@ -478,8 +460,7 @@ fn the_list_of_symbols_is_a_table_of_those_the_slides_use() {
     assert!(!slide.contains("Never"), "{slide}");
     assert_eq!(slide.matches("<a:tr ").count(), 4, "two notations, a title, and the rest of the box: {slide}");
     // Without notations it is a box with nothing in it.
-    let written =
-        write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place).expect("written");
+    let written = write(&presentation.every_slide(), place).expect("written");
     let slide = part(&parts(&written.bytes), "ppt/slides/slide2.xml");
     assert!(!slide.contains("<a:tbl>"), "{slide}");
 }

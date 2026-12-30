@@ -25,7 +25,7 @@ nothing links the two afterwards, so you can edit the question in your exam.
 If your exam already has a value with the same name but another number, decker gives the new one another name, such as `Db` for `D`,
 and tells you. The question's formulas follow.
 
-To find questions faster, put them under headings and give them [tags](editions.md#say-who-gets-a-block), such as `easy`. The
+To find questions faster, put them under headings and give them [tags](../editions.md#say-who-gets-a-block), such as `easy`. The
 search box looks at both. Tags on a question in the bank stay in the bank, since in your exam they'd hide it.
 
 ## Write a solution
@@ -119,7 +119,7 @@ list has both when you export:
 
 The numbers are the same in all four. The answer booklet keeps your section headings, so students can find their way.
 
-If you add [editions](editions.md) of your own, each has an **Answers** list: *Under each question*, *Answer booklet* or *No answer
+If you add [editions](../editions.md) of your own, each has an **Answers** list: *Under each question*, *Answer booklet* or *No answer
 spaces*. Check **Question text** to print the questions in the booklet too. For a key laid out like the booklet, choose *Answer
 booklet* and show the tag `solution`: your solutions are then where the students write.
 
@@ -145,7 +145,7 @@ Word and LaTeX files have the answer spaces too. In Markdown for pandoc, you onl
 
 ## Add notes for whoever marks
 
-Solutions work like any other [edition](editions.md): they have the tag `solution` without you typing it. So you can add blocks of
+Solutions work like any other [edition](../editions.md): they have the tag `solution` without you typing it. So you can add blocks of
 your own, such as marking advice with the tag `marking`, and say who gets what:
 
 | Name | Shows tags |

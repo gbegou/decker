@@ -33,6 +33,7 @@ import type { ManagerReply } from "./ManagerReply";
 import type { Measures } from "./Measures";
 import type { MergedWord } from "./MergedWord";
 import type { Metadata } from "./Metadata";
+import type { NotCopied } from "./NotCopied";
 import type { NotationLibraryView } from "./NotationLibraryView";
 import type { Notations } from "./Notations";
 import type { NotationsChanged } from "./NotationsChanged";
@@ -115,7 +116,7 @@ offers: Array<Offer>,
 /**
  * Where there are entries to cite.
  */
-citable: Citable, } } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "SourceView", "value": SourceView } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "FoundOnSlides", "value": Array<SlideSquiggle> } | { "type": "Copied", "value": string | null } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": { 
+citable: Citable, } } | { "type": "Summaries", "value": Array<EntrySummary> } | { "type": "Source", "value": string } | { "type": "SourceView", "value": SourceView } | { "type": "Found", "value": Array<Span> } | { "type": "FoundInSlides", "value": Array<SlideSpan> } | { "type": "FoundBoxes", "value": Array<Spot> } | { "type": "FoundOnSlides", "value": Array<SlideSquiggle> } | { "type": "CopiedRich", "value": RichCopy | null } | { "type": "Formula", "value": LatexFormula } | { "type": "Review", "value": Review } | { "type": "NextChange", "value": FoundChange | null } | { "type": "Bases", "value": Array<Layout> } | { "type": "Fonts", "value": { 
 /**
  * Those for text.
  */
@@ -160,7 +161,11 @@ clipboard: Clipboard,
 /**
  * The same as plain text, for other programs.
  */
-plain: string, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "Compared", "value": Compared } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Questions", "value": Bank } | { "type": "QuestionsBrought", "value": BroughtQuestions } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Values", "value": ValuesView } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
+plain: string, 
+/**
+ * What it says of the edition viewed.
+ */
+left: NotCopied, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "Compared", "value": Compared } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Questions", "value": Bank } | { "type": "QuestionsBrought", "value": BroughtQuestions } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Values", "value": ValuesView } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
 /**
  * The protocol the host speaks.
  */

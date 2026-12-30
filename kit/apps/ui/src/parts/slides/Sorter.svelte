@@ -25,7 +25,8 @@
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
   import { gapAt, movesAnything, moveTarget, sectionsOf, type Section } from "../../slides/sorter";
   import { numbersOf, slidesIn } from "../../slides/editions";
-  import { markOf, placeOf } from "../../slides/showIn";
+  import { DRAFT, TALK } from "../../document/editions.svelte";
+  import { markOf } from "../../slides/editions";
   import { say } from "../../words/words";
   import SlideMenu from "./SlideMenu.svelte";
   import Icon from "../../icons/Icon.svelte";
@@ -38,12 +39,10 @@
     commands?: Registry;
     /** The commands of a slide's menu, in order. */
     menuItems?: CommandId[];
-    /** The commands of a slide's menu that say where it is shown. */
-    showInItems?: CommandId[];
     /** Adds a slide after the one shown, with a layout (the menu's last part). */
     onaddWith?: (layout: string) => void;
   }
-  let { presentation, onadd, commands, menuItems = [], showInItems = [], onaddWith = () => {} }: Props =
+  let { presentation, onadd, commands, menuItems = [], onaddWith = () => {} }: Props =
     $props();
   provideUnsent(() => presentation.unsent);
   const kept = keptFields();
@@ -240,9 +239,8 @@
           data-slide-item={slide}
           class:shown={presentation.slide === slide}
           class:chosen={chosen.includes(slide)}
-          class:draft={placeOf(only) === "draft"}
+          class:draft={only.join() === DRAFT}
           class:out={seen !== null && !seen.has(slide)}
-          data-show-in={placeOf(only)}
           aria-label={say("sorter.slide", { number: rank + 1 })}
           aria-current={presentation.slide === slide ? "true" : undefined}
           onpointerdown={(event) => pressed(event, slide)}
@@ -260,8 +258,10 @@
             {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
           </div>
           {#if mark}
-            <span class="mark {mark.place}" data-show-in-mark={mark.place} data-tip={mark.tip} aria-label={mark.tip}
-              >{mark.sign}{mark.place === "handout" ? ` ${numbers.get(slide)?.handout ?? ""}` : ""}</span
+            <!-- One of the handout that is not in the talk has its number there: none is beside the thumbnail. -->
+            {@const handout = only.includes(TALK) ? null : numbers.get(slide)?.handout}
+            <span class="mark" data-only-mark={only.join(" ")} data-tip={mark.tip} aria-label={mark.tip}
+              >{mark.sign}{handout ? ` ${handout}` : ""}</span
             >
           {/if}
           {#if clicks > 0}
@@ -293,7 +293,6 @@
   <SlideMenu
     {commands}
     items={menuItems}
-    showIn={showInItems}
     {presentation}
     at={menu}
     number={presentation.slides.indexOf(menu.slide) + 1}
@@ -395,7 +394,7 @@
   li.out .thumb {
     opacity: 0.4;
   }
-  /* The mark of where a slide is shown, on the thumbnail's bottom left corner. */
+  /* The mark of what a slide is only in, on the thumbnail's bottom left corner. */
   .mark {
     position: absolute;
     left: 26px;
@@ -407,23 +406,10 @@
     font-weight: 600;
     line-height: 16px;
     text-align: center;
-    color: var(--accent-ink);
-  }
-  .mark.talk {
-    background: var(--accent-fill);
-  }
-  .mark.handout {
-    background: var(--ink-soft);
-    color: var(--panel);
-  }
-  .mark.own {
     max-width: 60%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .mark.draft,
-  .mark.own {
     background: var(--surface);
     color: var(--ink);
     box-shadow: 0 0 0 1px var(--line-button);

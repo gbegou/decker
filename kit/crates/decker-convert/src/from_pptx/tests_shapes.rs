@@ -1,8 +1,7 @@
 //! Shapes of PowerPoint filled with a picture, their words in a part of them, and lines with heads: read, written, and
 //! read again.
 
-use decker_doc::Asked;
-use decker_slides::{Arrowheads, Element, ElementKind, Mask, PathNode, Rect, Shape, ShapeKind, SlidesPdf};
+use decker_slides::{Arrowheads, Element, ElementKind, Mask, PathNode, Rect, Shape, ShapeKind};
 
 use super::guides::tests::ROOT;
 use super::read;
@@ -44,11 +43,7 @@ pub(super) fn both_ways(shapes: &str) -> [ElementKind; 2] {
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("a folder");
         std::fs::write(path, &file.content).expect("written");
     }
-    let written = crate::pptx::write(
-        &imported.presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        folder.path(),
-    )
-    .expect("written");
+    let written = crate::pptx::write(&imported.presentation.every_slide(), folder.path()).expect("written");
     let again = read(&written.bytes).expect("read again");
     let only = |elements: &[Element]| elements.first().expect("an element").kind.clone();
     [only(&imported.presentation.slides()[1].elements), only(&again.presentation.slides()[1].elements)]

@@ -85,9 +85,9 @@ the same calls from the command line, Python and assistants. Left: the trial aga
 
 Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
 
-- **Editions**: done ([Editions](../manual/src/write/editions.md), [Exercises and exams](../manual/src/write/exams.md),
-  [for slides](../manual/src/stage/slides.md#a-short-version-of-your-talk)). A block or a slide has tags, an edition shows some of
-  them, solutions are the tag `solution`, and the talk and the handout are editions too. Not planned until somebody asks: tags on words inside a paragraph.
+- **Editions**: done ([Editions](../manual/src/editions.md), [Exercises and exams](../manual/src/write/exams.md),
+  [for slides](../manual/src/editions.md#slides)). A block or a slide has tags, an edition shows some of
+  them, solutions are the tag `solution`, and the talk and the handout are editions too. Not planned until somebody asks: tags on words inside a paragraph. Decided against: tags on the elements of a slide ([why](architecture/editions.md#the-model)).
 - **Named values**: done ([Named values](../manual/src/write/values.md)). A variant of a paper is the same document with another file of
   values. Left: a list of them in Stage, where slides already print them.
 - **Answer spaces and booklets**: done ([Exercises and exams](../manual/src/write/exams.md#leave-room-for-the-answers)). A question has a

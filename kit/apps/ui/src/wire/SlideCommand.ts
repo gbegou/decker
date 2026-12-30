@@ -234,4 +234,12 @@ old: string,
 /**
  * The name it takes.
  */
-new: string, } } | { "type": "SetSettings", "value": Settings } | { "type": "ResizeSlides", "value": Size } | { "type": "SetMetadata", "value": Metadata } | { "type": "SetPictureInfo", "value": PictureChange } | { "type": "ShowPictureCaption", "value": boolean } | { "type": "Review", "value": ReviewCommand };
+new: string, } } | { "type": "SetSettings", "value": Settings } | { "type": "ResizeSlides", "value": Size } | { "type": "SetMetadata", "value": Metadata } | { "type": "RenameTag", "value": { 
+/**
+ * The tag.
+ */
+from: string, 
+/**
+ * Its new name.
+ */
+to: string, } } | { "type": "SetPictureInfo", "value": PictureChange } | { "type": "ShowPictureCaption", "value": boolean } | { "type": "Review", "value": ReviewCommand };

@@ -15,8 +15,8 @@ use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
     BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
-    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, ValueChange,
-    WindowRequest,
+    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPages, SourceForm, Spelled,
+    ValueChange, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{BroughtFormatting, SampleWords, SlideId};
@@ -255,6 +255,11 @@ pub enum Call {
         session: SessionId,
         /// Which source.
         form: SourceForm,
+        /// The edition viewed, by its name in the file. The sources of Typst and LaTeX have only what it shows; that
+        /// of decker is the file, with everything. Left out: everything.
+        #[serde(default)]
+        #[ts(optional)]
+        edition: Option<String>,
     },
     /// Make the document the one this source describes: what the source editor sends
     /// after the person typed in it.
@@ -285,17 +290,15 @@ pub enum Call {
         /// The last page asked for.
         last: usize,
     },
-    /// The selection as source, to put on the clipboard. Answered by
-    /// [`Reply::Copied`].
-    Copy {
-        /// The session of the document.
-        session: SessionId,
-    },
     /// The selection as source and as HTML, to put on the clipboard of the system (see
     /// `clipboard.rs`). Answered by [`Reply::CopiedRich`].
     CopyRich {
         /// The session of the document.
         session: SessionId,
+        /// The edition viewed, by its name in the file: what it dims is left out. Left out: all of it.
+        #[serde(default)]
+        #[ts(optional)]
+        edition: Option<String>,
     },
     /// Paste the HTML another program put on the clipboard, read as blocks (headings,
     /// lists, tables…) in the place of the selection, as one step to undo. Answered by
@@ -677,6 +680,10 @@ pub enum Call {
     SlidesCopy {
         /// The session of the presentation.
         session: SessionId,
+        /// The edition viewed, by its name in the file: the slides it has not are left out. Left out: all of them.
+        #[serde(default)]
+        #[ts(optional)]
+        edition: Option<String>,
     },
     /// The page of a slide at a click, to present it. Answered by
     /// [`Reply::SlidesPage`].
@@ -799,14 +806,15 @@ pub enum Call {
         #[serde(default)]
         locale: String,
     },
-    /// Write a PDF of a presentation at a path: the talk, the handout, or everything.
+    /// Write a PDF of a presentation at a path. The edition is among the choices.
     SlidesExportPdf {
         /// The session of the presentation.
         session: SessionId,
         /// Where to write the file.
         path: String,
-        /// Which PDF.
-        of: SlidesPdf,
+        /// What a page is.
+        #[serde(default)]
+        pages: SlidesPages,
         /// What is chosen for this file.
         #[serde(default)]
         choices: Box<PdfChoices>,

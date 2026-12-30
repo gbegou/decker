@@ -62,7 +62,7 @@ the title block and the running heads. They stay in the document.
 What is chosen is kept **in the document**, not in the settings of the app: the next export is
 the same, on another computer too, and from the command line. Changing it is an edit that can be
 undone. A file that was saved is saved again with it (`OpenFile.quietly`): it said "Not saved" after an export, of work
-nobody did. A file with unsaved work stays unsaved. Stage keeps the slides chosen too (`pdf_slides`), which is only a proposal for the next time. Three choices are for one export only: the list of pages, since a forgotten `1-3` would send
+nobody did. A file with unsaved work stays unsaved. Stage keeps what a page is too (`pdf_slides`), which is only a proposal for the next time. Three choices are for one export only: the list of pages, since a forgotten `1-3` would send
 three pages of a thesis, the edition and the values, since the next copy may be for students or another variant, and the tags, which are on unless somebody wants a small file.
 
 In the file, nothing is written for what is left alone:

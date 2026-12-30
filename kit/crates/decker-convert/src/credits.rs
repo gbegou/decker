@@ -107,11 +107,7 @@ mod tests {
                 }
             }
         }
-        let written = crate::pptx::write(
-            &presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default()).expect("slides"),
-            folder,
-        )
-        .expect("a PowerPoint file");
+        let written = crate::pptx::write(&presentation.every_slide(), folder).expect("a PowerPoint file");
         let back = crate::from_pptx::read(&written.bytes).expect("read").presentation;
         assert_eq!(back.meta.pictures.first().map(|info| info.caption.to_plain()), Some("The tank.".into()));
         let (mut texts, mut pictures) = (Vec::new(), Vec::new());

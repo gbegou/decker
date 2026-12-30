@@ -14,6 +14,8 @@ export const EVERYTHING = "all";
 /** The ids of the two editions every presentation has. */
 export const TALK = "talk";
 export const HANDOUT = "handout";
+/** The tag of the slides that no edition shows. */
+export const DRAFT = "draft";
 
 /** What the editions nobody made are called, by their ids. The one without an id is what a document prints by itself. */
 const BUILT_IN: Partial<Record<string, keyof Words>> = {
@@ -39,11 +41,9 @@ function tagsHint(edition: Edition): string {
   return say("edition.showsOnly", { tags: edition.shows.join(", ") });
 }
 
-/** What an edition of a presentation shows, in a sentence. The one without an id is an export with no edition chosen. */
+/** What an edition of a presentation shows, in a sentence. */
 function slidesHint(edition: Edition): string {
   switch (edition.id) {
-    case "":
-      return "";
     case TALK:
       return say("edition.talkHint");
     case HANDOUT:
@@ -67,6 +67,21 @@ export const newEdition = (id: string): Edition => ({ id, name: "", shows: [], v
 
 /** Words of a field as tags, each once. A tag has no space; a comma between two is taken for one. */
 export const tagsOf = (typed: string): string[] => [...new Set(typed.split(/[\s,;]+/).filter((tag) => tag !== ""))];
+
+/**
+ * The tags something is only in, with one more, or without it when it is there. No tags is everywhere. A draft is
+ * nowhere: it takes the other tags away, and any other takes that one away.
+ */
+export function toggled(only: readonly string[], tag: string): string[] {
+  if (only.includes(tag)) return only.filter((one) => one !== tag);
+  return tag === DRAFT ? [DRAFT] : [...only.filter((one) => one !== DRAFT), tag];
+}
+
+/** Whether there is an edition to choose: more than one can be made. A presentation always has two, the talk and the handout. */
+export const isChoice = (editions: readonly Edition[]): boolean => editions.length > 1;
+
+/** The tags of a document, from the editions it can be made in: the one that has everything shows them all. */
+export const tagsAmong = (editions: readonly Edition[]): string[] => [...new Set(editions.flatMap((edition) => edition.shows))];
 
 /** An id for an edition with this name, which none of `taken` is: it is in the file, and on the command line. */
 export function editionId(name: string, taken: readonly string[]): string {

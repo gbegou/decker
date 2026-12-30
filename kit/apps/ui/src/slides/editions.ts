@@ -2,16 +2,46 @@
 // The session works out which slides each has and their numbers (`decker_slides::Presentation::shown`), and sends them
 // with the presentation. Here is only how the windows find their way in that.
 
-import { EVERYTHING, TALK, HANDOUT } from "../document/editions.svelte";
+import { DRAFT, EVERYTHING, HANDOUT, TALK } from "../document/editions.svelte";
 import type { Edition } from "../wire/Edition";
+import type { ExportFormat } from "../wire/ExportFormat";
 import type { SlideId } from "../wire/SlideId";
 import type { SlideNumber } from "../wire/SlideNumber";
 import type { SlidesModel } from "../wire/SlidesModel";
+import type { SlidesPages } from "../wire/SlidesPages";
 import type { Words } from "../words/en";
-import { ownTags } from "./showIn";
+import { say } from "../words/words";
 
 /** The ids an edition of one's own cannot have. */
 export const TAKEN: readonly string[] = [TALK, HANDOUT];
+
+/** The tags decker gives a meaning to, in the order they are offered. */
+export const BUILT_IN: readonly string[] = [TALK, HANDOUT, DRAFT];
+
+/** The tags of a slide that are for editions of one's own. */
+export const ownTags = (only: readonly string[]): string[] => only.filter((tag) => !BUILT_IN.includes(tag));
+
+/** The tags of one's own in a presentation: on its slides, then in its editions. */
+export const tagsInUse = (model: SlidesModel | null): string[] =>
+  ownTags([...new Set([...(model?.slides ?? []).flatMap((slide) => slide.attrs.only), ...ownEditions(model).flatMap((edition) => edition.shows)])]);
+
+/** What a tag decker gives a meaning to is called; any other is called what it is. */
+export const tagName = (tag: string): string => (BUILT_IN.includes(tag) ? say(`only.${tag}` as keyof Words) : tag);
+
+/** The mark a thumbnail shows for the tags of its slide: a letter for the built-in ones, and its tooltip; `null` without tags. */
+export function markOf(only: readonly string[]): { sign: string; tip: string } | null {
+  if (only.length === 0) return null;
+  const letters = BUILT_IN.filter((tag) => only.includes(tag)).map((tag) => tag.charAt(0).toUpperCase());
+  const tip = only.join() === DRAFT ? tagName(DRAFT) : say("only.mark", { tags: only.map(tagName).join(", ") });
+  return { sign: [...letters, ownTags(only).join(", ")].filter(Boolean).join(" "), tip };
+}
+
+/**
+ * The edition a file has when nobody chooses: the talk for what is presented, else the handout. It is the rule of
+ * `usual_of_slides` in `decker-doc`, for the windows to show what the export will do.
+ */
+export const usualEdition = (of: SlidesPages | ExportFormat): string =>
+  of === "Clicks" || of === "Notes" || of === "PowerPoint" ? TALK : HANDOUT;
 
 /** The editions a presentation can be seen or presented in: the talk, the handout, its own, and every slide. */
 export const editionsOf = (model: SlidesModel | null): Edition[] => (model?.shown.editions ?? []).map((one) => one.edition);

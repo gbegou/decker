@@ -4,6 +4,7 @@
 //! The slides are those chosen in the sorter, or the slide shown (see
 //! [`Selection::slides`]).
 
+use decker_doc::{HANDOUT, TALK};
 use decker_text::{Paint, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -12,6 +13,7 @@ use super::{
     add_preset_slide, add_slide, duplicate_slide, transaction, use_layout, Change, EditError, Editor, NewSlide,
     Position, Selection,
 };
+use crate::editions::DRAFT;
 use crate::element::ElementKind;
 use crate::operation::{Operation, Transaction};
 use crate::slide::{SlideAttrs, SlideId, Transition};
@@ -214,6 +216,28 @@ impl Editor<'_> {
             }
         }
         self.commit(transaction("Change slide", operations), selection.clone())
+    }
+
+    /// Gives a tag another name on every slide and in the editions.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Unfit`] when the new name is empty, or one of the two is a tag that decker gives a meaning to.
+    pub fn rename_tag(&mut self, selection: &Selection, from: &str, to: &str) -> Result<Change, EditError> {
+        let to = decker_doc::tags_in([to]).into_iter().next().ok_or(EditError::Unfit("A tag needs a name."))?;
+        let is_own = |tag: &str| ![TALK, HANDOUT, DRAFT].contains(&tag);
+        if !is_own(from) || !is_own(&to) {
+            return Err(EditError::Unfit("The tags talk, handout and draft keep their names."));
+        }
+        let mut meta = self.presentation.meta.clone();
+        meta.rename_tag(from, &to);
+        let mut operations = vec![Operation::SetMetadata { meta: Box::new(meta) }];
+        for slide in self.presentation.slides().iter().filter(|slide| slide.attrs.only.iter().any(|tag| tag == from)) {
+            let only = decker_doc::renamed_tag(&slide.attrs.only, from, &to);
+            operations
+                .push(Operation::SetSlideAttrs { slide: slide.id, attrs: SlideAttrs { only, ..slide.attrs.clone() } });
+        }
+        self.commit(transaction("Rename tag", operations), selection.clone())
     }
 
     /// Gives the slide selected (the first, when several are) new speaker notes.

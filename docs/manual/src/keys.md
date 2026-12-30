@@ -314,9 +314,8 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Reuse slides… |  | Insert slides from another presentation or a PowerPoint file, with their pictures, notations and citations. |
 | Duplicate slide |  | Add a copy of the current slide after it. |
 | Delete slide |  | Delete the current slide, or the slides selected in the slide list. |
-| Talk and handout |  | Show the slide in the talk and in the handout. |
-| Talk only |  | Show the slide in the talk but not in the handout. |
-| Handout only |  | Print the slide in the handout but skip it in the talk. |
+| Only in talk |  | Show the slide in the talk, and skip it in the handout. Choose it again to have the slide everywhere. |
+| Only in handout |  | Skip the slide in the talk, and print it in the handout. Choose it again to have the slide everywhere. |
 | Draft |  | Keep the slide in the editor only, out of every edition. |
 | Only in… |  | Choose which editions the selected blocks or slides are in. |
 | Edit layouts and themes |  | Edit the layouts and themes your slides share, or go back to the slides. |

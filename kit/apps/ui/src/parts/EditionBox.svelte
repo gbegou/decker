@@ -1,5 +1,5 @@
 <!--
-  The question asked before an export to another format than PDF, of a document with editions: which one? Escape, and a
+  The question asked before an export to another format than PDF, when there is an edition to choose: which one? Escape, and a
   click beside the box, export nothing.
 -->
 <script lang="ts">
@@ -26,16 +26,16 @@
 </script>
 
 {#if work.edition}
-  {@const { editions, answer } = work.edition}
+  {@const { editions, format, answer } = work.edition}
   <div class="veil" role="presentation" onclick={(event) => event.target === event.currentTarget && answer(undefined)}>
     <div class="dialog box" role="dialog" tabindex="-1" aria-labelledby="edition-question" data-edition-box use:dialog={() => answer(undefined)}>
       <h2 id="edition-question">{say("edition.edition")}</h2>
-      <p>{say(!slides ? "edition.exportHint" : editions[0]?.id === "" ? "edition.exportSlidesHint" : "edition.exportPowerPointHint")}</p>
+      <p>{say(!slides ? "edition.exportHint" : format === "PowerPoint" ? "edition.exportPowerPointHint" : "edition.exportSlidesHint")}</p>
       <form
         bind:this={form}
         onsubmit={(event) => {
           event.preventDefault();
-          answer(chosen);
+          answer((chosen ?? editions[0]?.id) || null);
         }}
       >
         <EditionField {editions} {slides} bind:chosen />

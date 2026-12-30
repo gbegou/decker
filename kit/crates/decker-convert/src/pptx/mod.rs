@@ -262,7 +262,7 @@ fn master_look(presentation: &Presentation) -> Layout {
 /// ```
 /// use decker_doc::Asked;
 /// use decker_slides::{
-///     Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, SlidesPdf, TextBody, TextBox,
+///     Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox,
 /// };
 ///
 /// let mut presentation = Presentation::new();
@@ -271,7 +271,7 @@ fn master_look(presentation: &Presentation) -> Layout {
 /// let title = ElementKind::Text(TextBox { body: TextBody::plain(&["Why the sea rises"]), ..TextBox::default() });
 /// presentation.push_element(&Container::Slide(slide), attrs, title);
 ///
-/// let printed = presentation.printed(SlidesPdf::Everything, Asked::default())?;
+/// let printed = presentation.every_slide();
 /// let written = decker_convert::pptx::write(&printed, std::path::Path::new("."))?;
 /// assert!(written.bytes.starts_with(b"PK"), "a zip archive");
 /// assert!(written.diagnostics.is_empty());

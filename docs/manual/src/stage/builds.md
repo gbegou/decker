@@ -37,4 +37,4 @@ In the slide's panel, set the **Transition** to **Fade** or **Push** and choose 
 ## In a PDF
 
 The handout has one page per slide, with everything showing. If you need to present on a computer without decker, choose
-**File, Export as PDF…** and set **Slides** to **Talk**: you get one page per click. See [Outputs](outputs.md).
+**File, Export as PDF…** and set **Pages** to **One per click**. See [Outputs](outputs.md).

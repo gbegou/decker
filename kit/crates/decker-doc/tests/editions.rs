@@ -116,6 +116,21 @@ fn a_person_changes_the_readers_of_a_block_by_saying_so() {
 }
 
 #[test]
+fn a_tag_gets_another_name_everywhere_it_is() {
+    let text = "+++\n[editions.key]\nshows = [\"key\", \"team\"]\n\n[tags.key]\nletter = \"K\"\n+++\n\n\
+                ::: {only=\"key\"}\nOne.\n:::\n\nTwo.\n\n::: {only=\"key team\"}\nThree.\n:::\n";
+    let rename = |to: &str| after(text, |_| Command::RenameTag { from: "key".into(), to: to.into() });
+    let written = rename("marking").expect("renamed");
+    for there in ["[editions.key]", "shows = [\"marking\", \"team\"]", "[tags.marking]", "{only=\"marking team\"}"] {
+        assert!(written.contains(there), "no {there} in {written}");
+    }
+    // One that is there already takes both.
+    let written = rename("team").expect("renamed");
+    assert!(written.contains("shows = [\"team\"]") && !written.contains("only=\"key"), "{written}");
+    assert!(rename(" ").is_err() && rename("solution").is_err());
+}
+
+#[test]
 fn a_chapter_alone_is_printed_as_in_the_whole() {
     let whole =
         document("One.\n\n::: {.solution}\nBy [@a].\n:::\n\nTwo.\n\n::: {.solution}\nBy [@b].\n:::\n\nThree [@b].\n");

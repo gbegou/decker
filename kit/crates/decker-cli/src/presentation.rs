@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use decker_session::{CopyOf, OpenPresentation, SlidesPdf};
+use decker_session::{CopyOf, OpenPresentation, SlidesPages};
 use decker_typeset::slides;
 
 /// Opens the presentation at a path (its folder or its file). The recovery copy, if
@@ -25,9 +25,9 @@ pub fn open(path: &Path) -> Result<OpenPresentation, String> {
 /// # Errors
 ///
 /// A sentence: there is no such edition, or no slide in it.
-pub fn source(open: &OpenPresentation, of: SlidesPdf, copied: CopyOf<'_>) -> Result<String, String> {
-    let printed = open.for_file(of, copied)?;
-    let (_, options) = open.export_options(&printed, of);
+pub fn source(open: &OpenPresentation, pages: SlidesPages, copied: CopyOf<'_>) -> Result<String, String> {
+    let printed = open.for_file(pages.audience(), copied)?;
+    let (_, options) = open.export_options(&printed, pages);
     Ok(slides::write(printed.with_names(), &options).source)
 }
 
@@ -48,10 +48,10 @@ mod tests {
         assert!(opened.companions().notations.is_some());
         let delta = opened.refresh(&Engine::new());
         assert!(delta.diagnostics.is_empty(), "{:?}", delta.diagnostics);
-        let made = opened.pdf(&Engine::new(), SlidesPdf::Talk, &decker_session::PdfChoices::default()).unwrap();
+        let made = opened.pdf(&Engine::new(), SlidesPages::Clicks, &decker_session::PdfChoices::default()).unwrap();
         assert_eq!(made.pages, 5);
         assert!(made.pdf.starts_with(b"%PDF"));
         assert_eq!(made.notes, "# 1\n\nStart with the photograph.\n");
-        assert!(source(&opened, SlidesPdf::Handout, CopyOf::default()).unwrap().contains("slides.presentation"));
+        assert!(source(&opened, SlidesPages::Slides, CopyOf::default()).unwrap().contains("slides.presentation"));
     }
 }

@@ -82,49 +82,21 @@ You'll see the sections in the strip, where the small triangles fold and unfold 
 
 ## Who sees a slide
 
-Set **Show in** in the panel, or choose from the **⋯** button:
+A slide is in your talk and in your handout, unless you say otherwise. Under **Only in** in the panel, choose **Talk**, **Handout** or
+**Draft**, which keeps it out of both. The **⋯** button has the same choices. A slide only in the handout is handy as a backup, if someone asks. If the status bar says
+"5 slides, 4 in talk", you have five slides in the file and show four of them.
 
-| | In the talk | In the handout | Mark in the strip |
-|---|---|---|---|
-| Talk and handout | yes | yes | |
-| Talk only | yes | no | T |
-| Handout only | no | yes | H |
-| Draft | no | no | D |
-
-**Handout only** is handy for backup slides you want ready for questions. If the status bar says "5 slides, 4 in talk", you
-have five slides in the file and show four of them.
+You can also make a short version of your talk in the same file: see [Editions](../editions.md#slides).
 
 ### Slide numbers
 
 A slide has the same number on the screen and in the handout, so your audience finds slide 50 on paper when you say
 "look at slide 50". Only the slides you show are counted. A slide that's only in the handout gets a number in between:
-the first one after slide 12 is 12.1, the next one 12.2. A slide you mark as "Talk only" leaves a gap in the handout.
+the first one after slide 12 is 12.1, the next one 12.2. A slide that's only in the talk leaves a gap in the handout.
 
 If you'd rather have a handout numbered 1, 2, 3 without gaps, click an empty part of the slide, scroll down the panel
 to **Handout slide numbers** and choose **Own numbers**. A slide may then have two numbers. The status bar
 shows both: "Slide 7 (handout 9) of 12".
-
-## A short version of your talk
-
-You have an hour's talk, and a workshop gives you twenty minutes. Instead of making a copy, add an edition: a selection of
-slides from the same presentation.
-
-1. Click an empty part of a slide, scroll down the panel to **Editions** and click **Add edition**. Call it "Short". Its tag
-   is then `short`.
-2. Go to a slide the short talk can do without, and type `talk handout` in **Only in**, under **Show in**. Select several
-   slides in the strip to change them together.
-3. If the short talk needs a slide of its own, such as a summary of what you skipped, type `short` in **Only in** there.
-
-A slide with nothing in **Only in** is in every edition. With tags, it's only in the editions that show one of them. The talk shows
-the tag `talk` and the handout shows `handout`: that's what **Show in** writes for you.
-
-Choose **View, Edition…** to see which slides an edition leaves out: they turn pale in the strip. If you present from there, you present
-that edition. When you [export](outputs.md#export-an-edition), decker asks which edition you want.
-
-An edition numbers its own slides 1, 2, 3. It can also have a **Values file**, if it prints other
-[named values](../write/values.md#make-a-variant). If no edition shows a tag, **View, Problems** tells you, in case it's a typo.
-
-Documents have [editions](../write/editions.md) too.
 
 ## The presentation title
 

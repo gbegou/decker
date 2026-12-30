@@ -1,8 +1,9 @@
 <!--
-  The editions the selected blocks are in, by their tags: empty for all of them. The tags the editions of the
-  document show are offered.
+  The editions the selected blocks are in, by their tags: empty for all of them. The tags of the document
+  are offered.
 -->
 <script lang="ts">
+  import { tagsAmong } from "../../document/editions.svelte";
   import type { OpenDocument } from "../../document/open.svelte";
   import { say } from "../../words/words";
   import OnlyInField from "./OnlyInField.svelte";
@@ -18,10 +19,7 @@
   let known: string[] = $state.raw([]);
   $effect(() => {
     void document.revision;
-    void document.whole().then((whole) => {
-      const shown = whole?.meta.editions.flatMap((edition) => edition.shows) ?? [];
-      known = [...new Set(shown)];
-    });
+    void document.editions().then((editions) => (known = tagsAmong(editions)));
   });
 </script>
 

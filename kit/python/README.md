@@ -180,7 +180,7 @@ slide.move(0)
 pres.slide_count, pres.slides
 pres.slide_png(0)
 pres.save()
-pres.export_pdf("talk.pdf", of="talk")          # with the same options as a document
+pres.export_pdf("talk.pdf", per_click=True)     # with the same options as a document
 pres.export("talk.pptx", "powerpoint")          # or "png", "svg", "typst"
 ```
 

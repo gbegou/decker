@@ -45,9 +45,9 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
-            Call::SourceView { session, form } => {
+            Call::SourceView { session, form, edition } => {
                 let engine = Arc::clone(&self.engine);
-                (session, Box::new(move |open| source_view(open, &engine, form)))
+                (session, Box::new(move |open| source_view(open, &engine, form, edition.as_deref())))
             }
             Call::Find { session, query } => {
                 (session, Box::new(move |open| Reply::Found(open.document().find(&query))))
@@ -55,7 +55,6 @@ impl Host {
             Call::FoundBoxes { session, query, first, last } => {
                 (session, Box::new(move |open| Reply::FoundBoxes(open.found_boxes(&query, first, last))))
             }
-            Call::Copy { session } => (session, Box::new(|open| Reply::Copied(open.copied()))),
             Call::Review { session } => (session, Box::new(|open| Reply::Review(Box::new(open.review())))),
             Call::NextChange { session, forward } => {
                 (session, Box::new(move |open| Reply::NextChange(open.next_change(forward))))

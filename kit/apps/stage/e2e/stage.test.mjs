@@ -427,8 +427,8 @@ test("exports write a PDF of the handout, of the talk and of the notes, a PowerP
   const { page } = await rig.open();
   const out = await mkdtemp(join(tmpdir(), "decker-stage-export-"));
   for (const [command, name, slides] of [
-    ["exportPdf", "slides.pdf", "Handout"],
-    ["exportPdf", "clicks.pdf", "Talk"],
+    ["exportPdf", "slides.pdf", "Slides"],
+    ["exportPdf", "clicks.pdf", "Clicks"],
     ["exportPdf", "notes.pdf", "Notes"],
     ["exportPowerPoint", "talk.pptx"],
     ["exportPng", "pictures"],
@@ -438,8 +438,11 @@ test("exports write a PDF of the handout, of the talk and of the notes, a PowerP
     await menu(page, "File", command);
     if (slides) {
       const box = page.locator("[data-pdf-dialog]");
-      await box.locator('[data-field="slides"]').selectOption(slides);
+      await box.locator('[data-field="slide-pages"]').selectOption(slides);
       await box.getByRole("button", { name: "Export…" }).click();
+    } else {
+      // A presentation always has two editions: which one is asked.
+      await page.locator("[data-edition-box]").getByRole("button", { name: "Export…" }).click();
     }
     await until(() => stat(path).then((found) => found.size > 0, () => false), `${name} to be written`, 20000);
     await page.locator(".question", { hasText: path }).getByRole("button", { name: "Close" }).click();

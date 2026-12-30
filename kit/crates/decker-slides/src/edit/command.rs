@@ -309,6 +309,13 @@ pub enum Command {
     ResizeSlides(Size),
     /// [`Editor::set_metadata`].
     SetMetadata(Box<Metadata>),
+    /// [`Editor::rename_tag`]: another name for a tag, on every slide and in the editions.
+    RenameTag {
+        /// The tag.
+        from: String,
+        /// Its new name.
+        to: String,
+    },
     /// [`Editor::set_picture_info`]: the caption and the credit of a picture, wherever it is used.
     SetPictureInfo(Box<PictureChange>),
     /// [`Editor::show_picture_caption`]: whether the pictures selected have their caption under them.
@@ -447,6 +454,7 @@ impl Editor<'_> {
             Command::RenameTheme { old, new } => self.rename_theme(selection, &old, &new),
             Command::SetSettings(settings) => self.set_settings(selection, settings),
             Command::ResizeSlides(size) => self.resize_slides(selection, size),
+            Command::RenameTag { from, to } => self.rename_tag(selection, &from, &to),
             Command::SetMetadata(meta) => self.set_metadata(selection, *meta),
             Command::SetPictureInfo(info) => self.set_picture_info(selection, *info),
             Command::ShowPictureCaption(shown) => self.show_picture_caption(selection, shown),

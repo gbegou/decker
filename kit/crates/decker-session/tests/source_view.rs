@@ -15,10 +15,10 @@ fn document(text: &str) -> [Vec<String>; 2] {
     std::fs::write(folder.path().join("document.md"), text).expect("written");
     let engine = Engine::new();
     let (mut open, _) = OpenDocument::open(folder.path(), "Ada").expect("opened");
-    assert!(open.source_view(&engine, SourceForm::Typst).is_err(), "no pages yet");
+    assert!(open.source_view(&engine, SourceForm::Typst, None).is_err(), "no pages yet");
     open.refresh(&engine);
     [SourceForm::Decker, SourceForm::Typst].map(|form| {
-        let view = open.source_view(&engine, form).expect("written");
+        let view = open.source_view(&engine, form, None).expect("written");
         let ids: Vec<_> = view.places.iter().filter_map(|place| place.block).collect();
         assert_eq!(ids, open.document().blocks().iter().map(|block| block.id).collect::<Vec<_>>());
         cut(&view)
@@ -94,7 +94,7 @@ fn each_slide_and_each_element_has_its_place_in_both_sources() {
         (SourceForm::Decker, "[[slides]]", "[[slides.elements"),
         (SourceForm::Typst, "#slides.slide", "#slides.element("),
     ] {
-        let view = open.source_view(&engine, form).expect("written");
+        let view = open.source_view(&engine, form, None).expect("written");
         let slides: Vec<_> = view.places.iter().filter(|place| place.element.is_none()).collect();
         let shown = open.presentation().slides();
         assert_eq!(
@@ -122,7 +122,7 @@ fn a_thesis_in_files_says_which_file_each_stretch_is_kept_in() {
     let (mut open, _) = OpenDocument::open(folder.path(), "Ada").expect("opened");
     open.refresh(&engine);
     let stretches = |form| {
-        let view = open.source_view(&engine, form).expect("written");
+        let view = open.source_view(&engine, form, None).expect("written");
         let units: Vec<u16> = view.text.encode_utf16().collect();
         let text = |start: usize, end: usize| String::from_utf16_lossy(&units[start..end]);
         assert_eq!(

@@ -193,6 +193,7 @@ impl OpenDocument {
         let what = match command {
             Command::SetMetadata(_) | Command::ProposeMetadata(_) => "the title block",
             Command::ReplaceInTitleBlock { .. } => "the title block",
+            Command::RenameTag { .. } => "the tags",
             Command::SetPictureInfo(_) => PICTURES,
             // Its words would go to the picture, which the file of the document keeps.
             Command::ShowPictureCaption { block, picture, shown: false } if !self.caption_kept(*block, *picture) => {

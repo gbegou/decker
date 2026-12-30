@@ -63,14 +63,14 @@
   import { slidesFinder } from "$ui/slides/finder";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
-  import { EVERYTHING, TALK } from "$ui/document/editions.svelte";
+  import { EVERYTHING, HANDOUT, TALK } from "$ui/document/editions.svelte";
   import EditionBox from "$ui/parts/EditionBox.svelte";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import { editionsOf, shownNumber, slidesIn } from "$ui/slides/editions";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { PdfChoices } from "$ui/wire/PdfChoices";
-  import type { SlidesPdf } from "$ui/wire/SlidesPdf";
+  import type { SlidesPages } from "$ui/wire/SlidesPages";
   import { say } from "$ui/words/words";
   import { onDestroy, tick } from "svelte";
   import { commandsOf, type Window } from "./commands";
@@ -313,15 +313,19 @@
   // svelte-ignore state_referenced_locally
   onDestroy(onPresented(backend, presentation));
 
-  /** The end of the name proposed for the PDF of each choice of slides. */
-  const PDF_NAMES: Record<Extract<SlidesPdf, string>, string> = { Handout: "", Talk: "-talk", Everything: "-everything", Notes: "-notes" };
+  /** The end of the name proposed for a PDF: what tells it from the handout with a page a slide. */
+  function endOfName(edition: string | null, pages: SlidesPages): string {
+    const isPlain = pages === "Slides" || pages === "Clicks";
+    const end = [edition === HANDOUT ? "" : (edition ?? ""), isPlain ? "" : pages === "Notes" ? "notes" : "paper"];
+    return end.filter(Boolean).map((one) => `-${one}`).join("");
+  }
 
   /** Asks where, keeps the choices in the presentation, and writes the PDF. */
-  function exportPdf(choices: PdfChoices, slides: SlidesPdf, keep: () => Promise<void>): void {
+  function exportPdf(choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>): void {
     closePdf();
-    void work.exportWith(`${presentation.name}${typeof slides === "string" ? PDF_NAMES[slides] : "-handout"}.pdf`, async (path) => {
+    void work.exportWith(`${presentation.name}${endOfName(choices.edition, pages)}.pdf`, async (path) => {
       await keep();
-      await presentation.exportPdf(path, slides, choices);
+      await presentation.exportPdf(path, pages, choices);
       return [];
     });
   }
@@ -508,8 +512,7 @@
             {presentation}
             onadd={() => commands.choose("newSlide")}
             {commands}
-            menuItems={["duplicateSlide", "deleteSlide", "newSlide"]}
-            showInItems={["showInBoth", "showInTalk", "showInHandout", "slideDraft"]}
+            menuItems={["duplicateSlide", "deleteSlide", "newSlide", "onlyInTalk", "onlyInHandout", "slideDraft"]}
             onaddWith={(layout) => presentation.run({ type: "AddSlide", value: { layout } })}
           />
         {/if}

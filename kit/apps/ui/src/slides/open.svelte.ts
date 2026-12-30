@@ -42,7 +42,7 @@ import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideDelta } from "../wire/SlideDelta";
 import type { SlideId } from "../wire/SlideId";
 import type { SlideLayers } from "../wire/SlideLayers";
-import type { SlidesPdf } from "../wire/SlidesPdf";
+import type { SlidesPages } from "../wire/SlidesPages";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideShown } from "../wire/SlideShown";
@@ -56,7 +56,7 @@ import { findElement, findSlide } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
 import { EVERYTHING, newEdition, TALK } from "../document/editions.svelte";
-import { editionsOf, ownEditions, slidesIn } from "./editions";
+import { editionsOf, slidesIn, usualEdition } from "./editions";
 import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
 import { type Sent, stillSent, withSent } from "./sentChanges";
@@ -413,18 +413,23 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     return reply.type === "FoundInSlides" ? reply.value : [];
   }
 
-  /** Puts what is selected on the clipboard. Gives whether there was something. */
-  async copy(): Promise<boolean> {
+  /**
+   * Puts what is selected on the clipboard, without the slides that the edition seen has not; `whole` for all of them.
+   * Gives whether there was something.
+   */
+  async copy(whole = false): Promise<boolean> {
     this.flush();
-    const reply = await this.backend.call({ type: "SlidesCopy", value: { session: this.session } });
+    const reply = await this.backend.call({ type: "SlidesCopy", value: { session: this.session, ...(whole || !this.seen ? {} : { edition: this.seen }) } });
     if (reply.type !== "SlidesCopied") return false;
     copied = reply.value;
-    return this.onClipboard(this.backend.copy(reply.value.plain));
+    const isThere = await this.onClipboard(this.backend.copy(reply.value.plain));
+    if (isThere) this.sayLeftOut(reply.value.left, true);
+    return isThere;
   }
 
-  /** Copies what is selected, then removes it. */
+  /** Copies all that is selected, then removes it. */
   async cut(): Promise<void> {
-    if (await this.copy()) this.run({ type: "Cut" });
+    if (await this.copy(true)) this.run({ type: "Cut" });
   }
 
   /**
@@ -466,10 +471,10 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     }
   }
 
-  /** Writes a PDF: of the handout, of the talk, of every slide, or of the notes. Resolves when it is written. */
-  async exportPdf(path: string, of: SlidesPdf, choices = AS_THE_DOCUMENT_SAYS): Promise<void> {
+  /** Writes a PDF: of the edition among the choices, with such pages. Resolves when it is written. */
+  async exportPdf(path: string, pages: SlidesPages, choices = AS_THE_DOCUMENT_SAYS): Promise<void> {
     this.flush();
-    const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, of, choices } });
+    const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, pages, choices } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
@@ -483,23 +488,15 @@ export class OpenPresentation extends SharedFile implements SlideSource {
   }
 
   /** The edition seen in the editor, `null` when it shows them all or when the one chosen is gone. */
-  get seen(): string | null {
+  override get seen(): string | null {
     const isThere = editionsOf(this.model).some((one) => one.id === this.edition);
     return isThere && this.edition !== EVERYTHING ? this.edition : null;
   }
 
-  /**
-   * The editions an export can be of, none chosen first; empty while the presentation has none of its own. A PowerPoint
-   * file is the talk, unless another is chosen: the question is also asked when some slides are not in it.
-   */
+  /** The editions an export can be of, first the one this format has when nobody chooses. */
   override editions(format: ExportFormat): Promise<Edition[]> {
-    const hasOwn = ownEditions(this.model).length > 0;
-    if (format === "PowerPoint") {
-      const isTalk = !this.model || slidesIn(this.model, TALK).length === this.model.slides.length;
-      return Promise.resolve(hasOwn || !isTalk ? editionsOf(this.model) : []);
-    }
-    if (!hasOwn) return Promise.resolve([]);
-    return Promise.resolve([{ ...newEdition(""), name: say("edition.usual") }, ...editionsOf(this.model)]);
+    const usual = usualEdition(format);
+    return Promise.resolve([...editionsOf(this.model)].sort((one, other) => Number(other.id === usual) - Number(one.id === usual)));
   }
 
   /** The page of a slide at a click, to present it; `null` when there is no such slide. */

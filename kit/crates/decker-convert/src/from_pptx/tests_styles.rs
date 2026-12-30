@@ -1,10 +1,10 @@
 //! What PowerPoint does not say in a slide but in a style: the colors of a table, the color of the
 //! words in a shape. And the letters that show signs.
 
-use decker_doc::{Align, Asked, Table};
+use decker_doc::{Align, Table};
 use decker_slides::{
     Container, Element, ElementAttrs, ElementKind, Layout, Placeholder, Presentation, Preset, Rect, Shape, Size,
-    SlideAttrs, SlidesPdf, Stroke, TableBox, TextBody, TextBox, Theme, VerticalAlign,
+    SlideAttrs, Stroke, TableBox, TextBody, TextBox, Theme, VerticalAlign,
 };
 use decker_text::{Color, InlineKind, Paint, Role, Text, Tone};
 
@@ -40,11 +40,7 @@ fn changed(elements: &str, styles: &str, background: Option<Paint>, change: impl
     let slide = Container::Slide(presentation.push_slide(attrs));
     let mark = TextBox { body: TextBody::plain(&[MARK]), ..TextBox::default() };
     presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Text(mark));
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     let mut parts: Vec<(String, Vec<u8>)> = parts(&written.bytes).into_iter().collect();
     for (name, bytes) in &mut parts {
         if name.ends_with(".xml") {
@@ -174,11 +170,7 @@ fn what_is_not_known_or_not_wanted_gives_no_color() {
 #[test]
 fn a_table_that_was_read_is_written_and_read_the_same() {
     let imported = file(&table(MEDIUM, ""), "", None);
-    let written = write(
-        &imported.presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&imported.presentation.every_slide(), std::path::Path::new(".")).expect("written");
     let again = read(&written.bytes).expect("read");
     // The size of the text of the layout is written in the cells.
     let size = read_table(&again).size;
@@ -276,11 +268,7 @@ fn the_number_of_a_slide_is_counted_in_its_place_and_kept_elsewhere() {
     let text =
         TextBox { placeholder: Some("number".into()), body: TextBody::plain(&["{{slide}}"]), ..TextBox::default() };
     presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Text(text));
-    let written = write(
-        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let written = write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
     let read = read(&written.bytes).expect("read").presentation;
     let ElementKind::Text(text) = &read.slides()[0].elements[0].kind else { panic!("a text") };
     assert_eq!((text.placeholder.as_deref(), text.body.to_plain().as_str()), (Some("number"), "{{slide}}"));
@@ -396,11 +384,7 @@ fn what_is_seen_through_stays_so_and_what_is_not_seen_is_none() {
     let said = [Some("accent/40".into()), Some("accent/40".into()), Some("text/40".into())];
     assert_eq!(look(&clear), said);
     // The same once written and read again.
-    let again = write(
-        &clear.presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
-        std::path::Path::new("."),
-    )
-    .expect("written");
+    let again = write(&clear.presentation.every_slide(), std::path::Path::new(".")).expect("written");
     assert_eq!(look(&read(&again.bytes).expect("read")), said);
     assert_eq!(look(&of(0))[0], None, "it would hide what is under it");
 }

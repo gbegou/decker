@@ -44,7 +44,7 @@ page.
 | **Pages** | Exports only some pages: `1-3, 7`. Leave it empty for all of them. | You want to send one chapter or one page. |
 | **PDF standard** | *PDF/A-2b* is for archiving. It needs a date, and none of your pictures can be PDFs. *PDF/UA* is for people who use a screen reader. It needs a title, alt text for every picture, and headings that don't skip a level; decker [describes the formulas for you](formulas.md#formulas-for-a-screen-reader). | An archive, a university or a funder asks for it. |
 | **Values** | Prints the [named values](values.md) from another file. You only see this list if the document has several. | You're making a variant of an exam. |
-| **Edition** | Prints one [edition](editions.md), without the blocks that are for others. You only see this list if the document has tagged blocks, editions, [solutions](exams.md) or answer spaces. | You want your team's copy, an exam with its solutions, or its answer booklet. |
+| **Edition** | Prints one [edition](../editions.md), without the blocks that are for others. You only see this list if the document has tagged blocks, editions, [solutions](exams.md) or answer spaces. | You want your team's copy, an exam with its solutions, or its answer booklet. |
 | **Accessibility tags** | Let screen readers follow the text, and keep words in order when someone copies from the PDF. | Leave them on, unless you need a very small file. |
 | **Anonymous file** | Leaves the title, author, subject, keywords and date out of the file's properties, and removes the camera data from pictures. | The paper goes to a blind review. |
 | **Hide authors** | Leaves the authors, their institutions and their addresses out of the title block and the headers. | The paper goes to a blind review. |

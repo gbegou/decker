@@ -47,7 +47,7 @@ pub use named::Named;
 pub use printed::{Asked, Kept, Printed, Prints, ValuesOf};
 pub use readers::{hidden_from, Readers, Why};
 pub use report::references_left_out;
-pub use tags::{tags_in, tags_of, Letters, TagSettings};
+pub use tags::{renamed_tag, tags_in, tags_of, Letters, TagSettings};
 
 use crate::answers::Answers;
 
