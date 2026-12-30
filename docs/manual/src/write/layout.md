@@ -46,8 +46,9 @@ you keep open. A dot on a folded group means you've changed something in it. If 
   others. **By language** does it in French and Spanish, where books do. You'll only see it once the indent isn't 0.
 - **Math font**: leave it empty and decker uses the font that goes with your text, when there's one: Garamond-Math
   with EB Garamond, TeX Gyre Termes Math with Times. Without that font, or if your text font has no match, decker uses New Computer
-  Modern Math. The field also lists the math fonts installed on your computer. If you choose one, decker copies it into the
-  document's `fonts` folder, so your pages are the same everywhere.
+  Modern Math. The field also lists the math fonts on your computer. If you choose one, decker copies it into the
+  document's `fonts` folder, so your pages are the same everywhere. If you then share the document, you're giving the font away with it:
+  check that its license allows that.
 - **Caption name style**: prints "Figure 2.1" in bold or in small capitals. **Subcaption size** is for the captions of
   pictures side by side: 0.9 makes them a little smaller than the text.
 - **Watermark**: a word across each page, such as "DRAFT".

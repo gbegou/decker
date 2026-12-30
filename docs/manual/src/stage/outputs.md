@@ -13,10 +13,12 @@ When the export is done, a line under the toolbar says where the file is. Click 
 
 ## PDF
 
-First, choose the **Edition**: which slides you want. *Talk* and *Handout* are always there, *Every slide* has your drafts too, and
+![The PDF options for slides](../images/stage-pdf.png)
+
+Under **Edition**, choose which slides you want. *Talk* and *Handout* are always there, *Every slide* has your drafts too, and
 you can add [editions](../editions.md#slides) of your own. What an edition leaves out isn't in the file at all, speaker notes included.
 
-Then choose what a **page** is:
+Under **Pages**, choose what goes on each page:
 
 | Pages | What you get |
 |---|---|
@@ -25,7 +27,7 @@ Then choose what a **page** is:
 | **Several slides per page** | 2, 4 or 6 slides on each A4 page. Check **Lines for notes** to leave your audience room to write. |
 | **With speaker notes** | Each slide with its notes underneath, on A4. |
 
-Until you choose an edition, decker picks the talk for pages per click or with speaker notes, and the handout for the others.
+Until you choose an edition, decker picks the talk for **One per click** and **With speaker notes**, and the handout for the others.
 
 decker remembers the pages for this presentation, but not the edition. The standard, the tags and the metadata work as in decker
 Write: see [PDF options](../write/export.md#pdf-options).
@@ -39,8 +41,8 @@ A PDF can't play videos, so it shows the poster frame instead. To give a talk wi
 ## PowerPoint
 
 decker asks which **Edition** you want, and proposes the talk. *Every slide* also writes the slides that aren't in the talk, as hidden slides:
-PowerPoint skips them when you present, but anyone with the file can show them. Pictures and Typst projects ask you too, and propose the
-handout.
+PowerPoint skips them when you present, but anyone with the file can show them. For pictures and Typst projects, it proposes
+the handout.
 
 If you plan to import the file into decker again, choose *Every slide*, or you'd lose the slides that aren't in the talk. They all come
 back in the handout only, drafts too.

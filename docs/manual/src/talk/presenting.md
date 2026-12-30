@@ -52,9 +52,11 @@ If you started the talk from decker Stage, anything you change there shows up in
 
 ## Presenting another edition
 
-If your presentation has [editions of its own](../editions.md#presenting), click **Edition…** in the
-presenter view and choose one. You stay on the current slide if that edition has it. Your audience only sees the slides change. From decker Stage, choose
-the edition under **View, Edition…** before you press **F5**.
+If your presentation has [editions of its own](../editions.md#slides), such as a short version, click **Edition…** in the
+presenter view and choose one. You can do it in the middle of your talk: you stay on the current slide if that edition has it, and your
+audience only sees the slides.
+
+To start with an edition from decker Stage, choose it under **View, Edition…** before you press **F5**.
 
 ## Before the big day
 

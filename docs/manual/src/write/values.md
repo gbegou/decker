@@ -27,8 +27,8 @@ Click **Insert** next to the value, or type its name in a formula:
 In a sentence, put it between dollar signs, because a value only works inside a formula: "The pipe is `$val.D1$` wide."
 Use `num` where the unit would get in the way, as in `$A = pi num.D1^2 / 4$`.
 
-Numbers follow your document's language, so `val.D1` prints 0,250 m in French. Numbers from a million up, or smaller than
-0.0001, are written with a power of ten.
+Numbers follow your document's language, so `val.D1` prints 0,250 m in French. Numbers from a million up, or below 0.0001,
+print with a power of ten.
 
 If you change a value's name, your formulas change with it. **View, Problems** lists any name you use that has no value,
 and the values you never use.
@@ -88,7 +88,7 @@ computed again with B's numbers. To go back to the first number, click **Use mai
 
 `$val.variant$` prints the letter, A or B.
 
-If your document has [editions](../editions.md), each gets a copy that prints B, and you choose it when you export. Otherwise, choose
+If your document has [editions](../editions.md), the **Edition** list also has a copy of each one that prints B. Otherwise, choose
 `values-B.toml` under **Values** in the [PDF options](export.md#pdf-options). From the command line:
 
 ```text
@@ -100,5 +100,5 @@ decker typeset exam -o paper-B.pdf --values values-B.toml
 
 ## What your readers get
 
-An exported file, whatever its format, holds the numbers and not their names. A value nothing prints, such as an answer
-you've computed, isn't in it.
+An exported file has the numbers but not their names, whatever its format. If a value doesn't print anywhere, such as an
+answer you've only computed, it isn't in the file.

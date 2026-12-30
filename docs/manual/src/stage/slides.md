@@ -83,8 +83,10 @@ You'll see the sections in the strip, where the small triangles fold and unfold 
 ## Who sees a slide
 
 A slide is in your talk and in your handout, unless you say otherwise. Under **Only in** in the panel, choose **Talk**, **Handout** or
-**Draft**, which keeps it out of both. The **⋯** button has the same choices. A slide only in the handout is handy as a backup, if someone asks. If the status bar says
-"5 slides, 4 in talk", you have five slides in the file and show four of them.
+**Draft**, which keeps it out of both. The **⋯** button has the same choices.
+
+Backup slides you want ready for questions go well in the handout only. If the status bar says "5 slides, 4 in talk", you have
+five slides in the file and show four of them.
 
 You can also make a short version of your talk in the same file: see [Editions](../editions.md#slides).
 

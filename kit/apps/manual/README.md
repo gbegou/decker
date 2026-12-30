@@ -17,7 +17,7 @@ path in `DECKER_CHROMIUM`.
 
 | File | What |
 |---|---|
-| `samples/` | the paper, the talk and two libraries (`small-library` lacks some of the paper's entries); `figures.py` draws the figures |
+| `samples/` | the paper, the talk, a report with two editions (`pier`) and two libraries (`small-library` lacks some of the paper's entries); `figures.py` draws the figures |
 | `rig.mjs` | starts `decker serve`, the pages and the browser; copies the samples in a temporary folder |
 | `shots.mjs` | one entry per picture: what to do before taking it |
 | `keys.mjs` | writes `docs/manual/src/keys.md` from the table of commands |

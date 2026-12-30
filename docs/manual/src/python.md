@@ -76,8 +76,8 @@ If changes are tracked in the document, what your program writes is tracked too,
 
 ## Named values
 
-`set_value` writes a number in the document's [named values](write/values.md), and your formulas print it. It's a good way
-to compute the answers to an exam:
+`set_value` writes a number in the document's [named values](write/values.md), and your formulas print it. This is handy
+for computing the answers to an exam:
 
 ```python
 import math
