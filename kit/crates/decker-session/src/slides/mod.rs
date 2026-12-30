@@ -33,6 +33,7 @@ mod compare;
 mod create;
 mod drawing;
 mod edit;
+mod editions;
 mod fields;
 mod found;
 mod history;
@@ -71,6 +72,7 @@ use crate::saving::Saving;
 use crate::settings::Settings;
 
 pub use carry::Carried;
+pub(crate) use carry::{defined, inside, is_name, take_in};
 pub use compare::{compare, ComparedSlide, SlideDifference, SlidesAt, SlidesCompared};
 pub use create::{create_presentation, create_presentation_with};
 pub use drawing::{create_drawing, drawing_folder};
@@ -126,6 +128,8 @@ pub struct OpenPresentation {
     typing: Option<Typing>,
     /// What is selected.
     selection: Selection,
+    /// The edition that is presented; `None` for the talk.
+    presented: Option<String>,
     /// When each file was last written, as last seen (see [`Folder::stamps`]).
     seen: Vec<Option<Written>>,
     /// The version of its file that was last read or written here; `None` for one of someone else.
@@ -201,6 +205,7 @@ impl OpenPresentation {
             typing: None,
             seen: Vec::new(),
             file: None,
+            presented: None,
             column: None,
             line_end: None,
             caret_style: None,

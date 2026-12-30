@@ -4,6 +4,7 @@
 //! change is made on a copy, the copy is checked ([`NotationSet::problems`]), and only a
 //! valid copy takes the place of the set.
 
+use super::dimensionless::upright;
 use super::model::{Entry, Group, NotationSet, Translated};
 use super::NotationError;
 
@@ -133,7 +134,10 @@ impl NotationSet {
         }
         match entry {
             Entry::Style(style) => place(&mut self.styles, was_style, style),
-            Entry::Notation(notation) => place(&mut self.notations, was_notation, notation),
+            Entry::Notation(mut notation) => {
+                notation.symbol = upright(&notation.name, notation.symbol);
+                place(&mut self.notations, was_notation, notation);
+            }
             Entry::Acronym(acronym) => place(&mut self.acronyms, was_acronym, acronym),
         }
     }

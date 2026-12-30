@@ -18,6 +18,7 @@ use ts_rs::TS;
 
 use crate::block::{BlockAttrs, BlockId, BlockKind, Heading, ListItem, Paragraph, Part, Quote, Styled, Theorem};
 use crate::document::Position;
+use crate::nesting::{depth_next_to, group_end};
 use crate::operation::Operation;
 
 use super::{Change, EditError, Editor, Span};
@@ -86,7 +87,7 @@ impl Editor<'_> {
     /// What follows the position goes to a new block of the kind that suits: a paragraph
     /// gives a paragraph, a list item an item, the end of a heading a paragraph, and
     /// inside a theorem or a quotation the new paragraph stays inside. Enter in an empty
-    /// list item leaves the list instead. The caret goes to the start of the new block.
+    /// list item leaves the list instead, and in an empty paragraph that ends a theorem, the theorem. The caret goes to the start of the new block.
     ///
     /// # Errors
     ///
@@ -104,6 +105,12 @@ impl Editor<'_> {
                 let above = self.document.new_block(BlockAttrs::default(), BlockKind::Paragraph(Paragraph::default()));
                 return self.commit("New paragraph", vec![Operation::InsertBlock { index, block: above }], None);
             }
+            // Enter in the empty paragraph that ends a theorem or a solution leaves it, as Enter leaves a list.
+            BlockKind::Paragraph(_) if text.is_empty() && self.ends_what_holds_it(index) => {
+                let attrs = block.attrs.clone().out();
+                let caret = Position::body(at.block, 0);
+                return self.commit("Leave block", vec![Operation::SetAttrs { block: at.block, attrs }], Some(caret));
+            }
             _ => {}
         }
         let tail = text.slice(at.offset..text.len())?;
@@ -115,10 +122,10 @@ impl Editor<'_> {
             with: Text::new(),
         };
         // What is inside a theorem or a quotation stays inside.
-        let continues =
-            block.attrs.continues || !matches!(block.kind, BlockKind::ListItem(_)) && block.kind.holds_blocks();
+        let depth = depth_next_to(block);
         let kind = kind_after(&block.kind, tail);
-        let new = self.document.new_block(BlockAttrs { continues, ..BlockAttrs::default() }, kind);
+        let attrs = BlockAttrs { only: self.document.only_beside(index + 1, depth), ..BlockAttrs::default() };
+        let new = self.document.new_block(attrs.at_depth(depth), kind);
         let caret = Position::body(new.id, 0);
         self.commit("New paragraph", vec![cut, Operation::InsertBlock { index: index + 1, block: new }], Some(caret))
     }
@@ -132,7 +139,8 @@ impl Editor<'_> {
     /// # Errors
     ///
     /// [`EditError::NothingToJoin`] when the block is the first, or when the block before
-    /// has no text of its own (a figure, a formula) and this one is not empty.
+    /// has no text of its own (a figure, a formula) and this one is not empty;
+    /// [`EditError::OtherEditions`] when the two are not in the same editions.
     pub fn join_backward(&mut self, block: BlockId) -> Result<Change, EditError> {
         let (index, found) = self.find(block)?;
         match &found.kind {
@@ -153,7 +161,8 @@ impl Editor<'_> {
     /// # Errors
     ///
     /// [`EditError::NothingToJoin`] when the block is the last, or when one of the two
-    /// has no text of its own and the other is not empty.
+    /// has no text of its own and the other is not empty; [`EditError::OtherEditions`] when the two are not in the
+    /// same editions.
     pub fn join_forward(&mut self, block: BlockId) -> Result<Change, EditError> {
         let (index, _) = self.find(block)?;
         let after = self.document.blocks().get(index + 1).ok_or(EditError::NothingToJoin(block))?.id;
@@ -164,16 +173,35 @@ impl Editor<'_> {
     fn join(&mut self, first: BlockId, second: BlockId) -> Result<Change, EditError> {
         let moved = self.text(second, &Part::Body).map_err(|_| EditError::NothingToJoin(second))?.clone();
         let remove = Operation::RemoveBlock { block: second };
+        let (at_first, at_second) = (self.find(first)?.0, self.find(second)?.0);
+        let gone = at_second..at_second + 1;
         match self.text(first, &Part::Body) {
+            // An empty line before words of other editions goes, and they stay as they are.
+            Ok(text) if text.is_empty() && !moved.is_empty() && !self.same_editions(at_first, at_second) => {
+                self.keep_editions(&(at_first..at_first + 1), None)?;
+                let remove = Operation::RemoveBlock { block: first };
+                self.commit("Join paragraphs", vec![remove], Some(Position::body(second, 0)))
+            }
             Ok(text) => {
+                self.keep_editions(&gone, (!moved.is_empty()).then_some((at_second, at_first)))?;
                 let end = text.len();
                 let add = Operation::ReplaceText { block: first, part: Part::Body, start: end, end, with: moved };
                 self.commit("Join paragraphs", vec![add, remove], Some(Position::body(first, end)))
             }
             // After a figure or a formula, an empty paragraph simply goes away.
-            Err(_) if moved.is_empty() => self.commit("Join paragraphs", vec![remove], None),
+            Err(_) if moved.is_empty() => {
+                self.keep_editions(&gone, None)?;
+                self.commit("Join paragraphs", vec![remove], None)
+            }
             Err(_) => Err(EditError::NothingToJoin(second)),
         }
+    }
+
+    /// Whether a block is the last of those inside another.
+    fn ends_what_holds_it(&self, index: usize) -> bool {
+        let blocks = self.document.blocks();
+        let depth = blocks[index].attrs.depth();
+        depth > 0 && blocks.get(index + 1).is_none_or(|next| next.attrs.depth() < depth)
     }
 
     /// Takes an item out of its list: one level up when it is nested, to a paragraph
@@ -248,8 +276,11 @@ impl Editor<'_> {
 
     /// Adds a new block after a block (first in the document when `after` is `None`):
     /// a figure, a table, a formula… `continues` puts it inside the theorem, quotation or
-    /// list item that `after` is part of. The caret goes to the first text of the new
+    /// list item that `after` is part of; `deeper`, when it is given, says how much further (see
+    /// [`BlockAttrs::deeper`]). The caret goes to the first text of the new
     /// block, when it has one.
+    ///
+    /// Between two blocks of the same tags it has them too: what is added in a part for some readers is for them.
     ///
     /// When changes are tracked, the block is marked as inserted.
     ///
@@ -261,6 +292,7 @@ impl Editor<'_> {
         after: Option<BlockId>,
         kind: BlockKind,
         continues: bool,
+        deeper: Option<u8>,
     ) -> Result<Change, EditError> {
         let index = match after {
             Some(id) => self.find(id)?.0 + 1,
@@ -272,7 +304,13 @@ impl Editor<'_> {
             other => other,
         };
         let revision = self.tracking().then(|| self.stamp.revision(Tracked::Inserted));
-        let attrs = BlockAttrs { continues, revision, ..BlockAttrs::default() };
+        // Inside the block it comes after, when that one holds others; beside it when it is itself inside one.
+        let beside = after.and_then(|id| self.document.block(id));
+        let inferred = || beside.map_or(1, |block| block.attrs.depth() + u8::from(block.kind.holds_blocks())).max(1);
+        let depth = deeper.map_or_else(inferred, |deeper| deeper.saturating_add(1));
+        let depth = if continues { depth } else { 0 };
+        let only = self.document.only_between(index, depth);
+        let attrs = BlockAttrs { revision, only, ..BlockAttrs::default() }.at_depth(depth);
         let block = self.document.new_block(attrs, kind);
         let caret = block.kind.parts().into_iter().next().map(|part| Position { block: block.id, part, offset: 0 });
         self.commit("Insert", vec![Operation::InsertBlock { index, block }], caret)
@@ -302,30 +340,20 @@ impl Editor<'_> {
     pub fn move_block(&mut self, block: BlockId, direction: Direction) -> Result<Change, EditError> {
         let (index, found) = self.find(block)?;
         let blocks = self.document.blocks();
-        let stuck = EditError::CannotMove(block);
-        if found.attrs.continues {
-            let to = match direction {
-                Direction::Up => index.checked_sub(1),
-                Direction::Down => Some(index + 1),
-            };
-            // The neighbor must be inside too: the head itself is not stepped over.
-            let to = to.filter(|to| blocks.get(*to).is_some_and(|other| other.attrs.continues)).ok_or(stuck)?;
-            return self.commit("Move", vec![Operation::MoveBlock { block, to }], None);
-        }
+        let stuck = || EditError::CannotMove(block);
+        let depth = found.attrs.depth();
         let group = self.document.group(block).ok_or(EditError::NoBlock(block))?;
-        // Moving down is moving up the group that follows.
+        // It steps over a block as deep as itself: what holds it is not left. Moving down is moving up the group
+        // that follows.
         let (target, moving) = match direction {
             Direction::Up => {
-                let above = (0..group.start).rev().find(|at| !blocks[*at].attrs.continues).ok_or(stuck)?;
+                let above = (0..index).rev().find(|at| blocks[*at].attrs.depth() <= depth).ok_or_else(stuck)?;
                 (above, group)
             }
-            Direction::Down => {
-                // There must be a block after the group to step over.
-                blocks.get(group.end).ok_or(stuck)?;
-                let followers = blocks[group.end + 1..].iter().take_while(|block| block.attrs.continues).count();
-                (group.start, group.end..group.end + 1 + followers)
-            }
+            Direction::Down => (group.start, group.end..group_end(blocks, group.end)),
         };
+        let beside = if direction == Direction::Up { target } else { moving.start };
+        blocks.get(beside).filter(|other| other.attrs.depth() == depth).ok_or_else(stuck)?;
         let moves = blocks[moving]
             .iter()
             .enumerate()
@@ -344,7 +372,8 @@ impl Editor<'_> {
     /// # Errors
     ///
     /// [`EditError::NotBody`] if an end is in a caption or a cell;
-    /// [`EditError::Backwards`] if `to` is before `from`.
+    /// [`EditError::Backwards`] if `to` is before `from`; [`EditError::OtherEditions`] if words would go to a block
+    /// that is not in the same editions.
     pub fn delete_between(&mut self, from: &Position, to: &Position) -> Result<Change, EditError> {
         if from.block == to.block && from.part == to.part {
             let span = Span { block: from.block, part: from.part.clone(), start: from.offset, end: to.offset };
@@ -362,6 +391,11 @@ impl Editor<'_> {
         let head = self.text(from.block, &Part::Body)?;
         let tail = self.text(to.block, &Part::Body)?;
         let (head_end, tail_end) = (head.len(), tail.len());
+        if self.tracking() {
+            self.keep_editions(&(first + 1..last), None)?;
+        } else {
+            self.keep_editions(&(first + 1..last + 1), (to.offset < tail_end).then_some((last, first)))?;
+        }
         let between = &self.document.blocks()[first + 1..last];
         let author = (&self.stamp.author, &self.stamp.date);
         let mut operations = Vec::new();

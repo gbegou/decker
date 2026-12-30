@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Presentation } from "../wire/Presentation";
-import type { SlideAttrs } from "../wire/SlideAttrs";
 import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideParagraph } from "../wire/SlideParagraph";
 import type { SlideSelection } from "../wire/SlideSelection";
 import { changeFields } from "./changes";
-import { paragraphChanges, slideChanges } from "./fields";
+import { paragraphChanges, placed, slideChanges } from "./fields";
 import { findElement } from "./model";
 import { type Sent, stillSent, withChanges, withSent } from "./sentChanges";
 
@@ -16,7 +15,7 @@ const table = { id: 5, attrs: {}, kind: { type: "Table", value: { table: { colum
 const presentation = (dash: string) =>
   ({
     meta: { date: "" },
-    slides: [{ id: 1, attrs: { visibility: "Everywhere" }, elements: [{ id: 3, attrs: {}, kind: { type: "Group", value: { elements: [shape(dash)] } } }, text, table] }],
+    slides: [{ id: 1, attrs: { only: [] }, elements: [{ id: 3, attrs: {}, kind: { type: "Group", value: { elements: [shape(dash)] } } }, text, table] }],
     layouts: [{ name: "Title", style: { size: 20 }, elements: [], placeholders: [{ name: "title", rect: null }] }],
     themes: [],
   }) as unknown as Presentation;
@@ -63,10 +62,10 @@ describe("what was sent and not answered", () => {
   });
 
   it("is laid over the slide, so that a talk's slide can be shown everywhere again", () => {
-    const talk = after({ type: "ChangeSlides", value: { type: "Visibility", value: "TalkOnly" } }, on());
+    const talk = after({ type: "ChangeSlides", value: { type: "Only", value: ["talk"] } }, on());
     const attrs = talk.slides[0]!.attrs;
-    expect(attrs.visibility).toBe("TalkOnly");
-    expect(slideChanges(attrs, { ...attrs, visibility: "Everywhere" } as SlideAttrs)).toHaveLength(1);
+    expect(attrs.only).toEqual(["talk"]);
+    expect(slideChanges(placed(attrs), { ...placed(attrs), place: "both" })).toHaveLength(1);
   });
 
   it("is laid over the paragraphs selected, and over all of them when the element is", () => {

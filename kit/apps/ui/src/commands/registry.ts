@@ -27,6 +27,8 @@ export interface Command {
   also?: string[];
   /** Does it. */
   run: () => void;
+  /** Does it when the person found it in the palette by another word for it, "margins": goes to what the word names. */
+  runFor?: (word: string) => void;
   /**
    * What it does at once, before a shortcut waits for what was typed before it:
    * a command that opens a text gives it the keyboard here, so that no letter is lost.
@@ -93,11 +95,15 @@ export class Registry {
     return command;
   }
 
-  /** Runs a command chosen in a menu, on a button or in the palette. Tells whether it opens something. */
-  choose(id: CommandId): boolean {
+  /**
+   * Runs a command chosen in a menu, on a button or in the palette, there maybe by another `word` for it. Tells whether
+   * it opens something.
+   */
+  choose(id: CommandId, word?: string): boolean {
     const command = this.get(id);
     command.before?.();
-    command.run();
+    if (word !== undefined && command.runFor) command.runFor(word);
+    else command.run();
     return opensOf(command) === true;
   }
 

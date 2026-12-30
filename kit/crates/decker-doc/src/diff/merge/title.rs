@@ -6,6 +6,7 @@ use decker_text::Text;
 use super::fields::one;
 use super::{words, By, Tally};
 use crate::difference::{Difference, DifferenceOf};
+use crate::editions::Edition;
 use crate::format::field;
 use crate::meta::Metadata;
 use crate::picture_info::PictureInfo;
@@ -45,13 +46,14 @@ pub(super) fn merged(
     }
     let mut meta = whole!(
         date "date", language "language", numbers_on_demand "numbers_on_demand", hide_authors "hide_authors",
-        file "file"
+        tags "tags", file "file"
     );
     // Authors point at their institutions by rank: the two lists go together.
     let people = |meta: &Metadata| (meta.authors.clone(), meta.affiliations.clone());
     let mut clash = false;
     (meta.authors, meta.affiliations) = one(&people(base), &people(ours), &people(theirs), &mut clash);
     note(&mut clashes, clash, "authors");
+    meta.editions = editions((&base.editions, &ours.editions, &theirs.editions), &mut clashes);
     meta.unread = unread((&base.unread, &ours.unread, &theirs.unread), &mut clashes);
     let differences = clashes.into_iter().map(|(of, name)| Difference {
         author: by.inserted.author.clone(),
@@ -109,6 +111,23 @@ fn list(base: &[String], ours: &[String], theirs: &[String]) -> Vec<String> {
     let stays = |one: &&String| !base.contains(one) || theirs.contains(one);
     let is_new = |one: &&String| !base.contains(one) && !ours.contains(one);
     ours.iter().filter(stays).chain(theirs.iter().filter(is_new)).cloned().collect()
+}
+
+/// The editions, one by one: an edition both changed stays as ours, and theirs is given to choose.
+fn editions((base, ours, theirs): (&[Edition], &[Edition], &[Edition]), clashes: &mut Clashes) -> Vec<Edition> {
+    let of = |all: &[Edition], id: &str| all.iter().find(|edition| edition.id == id).cloned();
+    let mut ids: Vec<&String> = ours.iter().chain(theirs).map(|edition| &edition.id).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    ids.retain(|id| seen.insert(*id));
+    // Which one comes first is what people get when they do not choose.
+    let first = |all: &[Edition]| all.first().map(|edition| edition.id.clone());
+    let mut clash = false;
+    let leads = one(&first(base), &first(ours), &first(theirs), &mut false);
+    let one_by_one = ids.into_iter().filter_map(|id| one(&of(base, id), &of(ours, id), &of(theirs, id), &mut clash));
+    let mut merged: Vec<Edition> = one_by_one.collect();
+    merged.sort_by_key(|edition| Some(&edition.id) != leads.as_ref());
+    note(clashes, clash, "editions");
+    merged
 }
 
 /// What is known of the pictures, picture by picture: the caption and the credit each theirs where only they changed

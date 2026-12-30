@@ -10,14 +10,15 @@ import type { Macros } from "$ui/macros/macros.svelte";
 import type { Panels } from "$ui/panels/panels.svelte";
 import type { WayBack } from "$ui/commands/panes";
 import { opensOf, Registry, type Command, type CommandId } from "$ui/commands/registry";
+import { toggled } from "$ui/document/format";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
+import { placeOf, tagsAt, type Place } from "$ui/slides/editions";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, isCaret, nothingIn } from "$ui/slides/selection";
 import type { Container } from "$ui/wire/Container";
 import type { SlideId } from "$ui/wire/SlideId";
 import type { CharStyle } from "$ui/wire/CharStyle";
 import type { StyleChange } from "$ui/wire/StyleChange";
-import type { Visibility } from "$ui/wire/Visibility";
 import type { SlideLanguageTarget } from "$ui/slides/languageChoice";
 import { formatCommands, type FormatWindow } from "$ui/commands/format";
 import { arrangeCommands, REPEATABLE, type ArrangeWindow } from "./arrangeCommands";
@@ -62,6 +63,12 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   palette: boolean;
   /** Whether the slides are being presented on the whole window. */
   presenting: boolean;
+  /** Whether the list of the editions to see the slides in is open. */
+  editions: boolean;
+  /** Gives the keyboard to the field that says which editions the slides are in. */
+  onlyIn: () => void;
+  /** Presents in this window the edition seen, or the talk. */
+  present: () => void;
   /** Presents with decker Talk: from the first slide, or from the one shown (talk.ts). */
   presentWithTalk: (fromHere: boolean) => void;
   /** What the list of languages that shows is for; `null` when none shows. */
@@ -147,14 +154,14 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
   const toggle = (
     id: "bold" | "italic" | "underline" | "strike" | "code",
     is: (style: CharStyle) => boolean,
-    change: (on: boolean) => StyleChange,
+    change: StyleChange,
     shortcut: string,
   ) => {
     const now = (): boolean => {
       const style = presentation.text?.style;
       return style ? is(style) : false;
     };
-    return { id, shortcut, enabled: styleable, active: now, run: () => presentation.run({ type: "Restyle", value: change(!now()) }) };
+    return { id, shortcut, enabled: styleable, active: now, run: () => presentation.run({ type: "Restyle", value: toggled(change) }) };
   };
   /** Chooses the slide shown in the sorter (unless slides are chosen there), then runs a command on it. */
   const onSlides = (command: () => void) => () => {
@@ -163,19 +170,15 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     }
     command();
   };
-  /** The visibility of the first slide chosen, else of the slide shown. */
-  const visibilityShown = (): Visibility =>
-    findSlide(presentation.model, chosenSlides(presentation.selection)[0] ?? presentation.slide)?.attrs.visibility ??
-    "Everywhere";
-  /** Gives the slides chosen (or the one shown) a visibility. */
-  const setVisibility = (visibility: Visibility): void =>
-    presentation.run({ type: "ChangeSlides", value: { type: "Visibility", value: visibility } });
-  /** The command that gives the slides chosen a visibility, on when the slide shown has it. */
-  const visibilityCommand = (id: CommandId, visibility: Visibility): Command => ({
+  /** The tags of the first slide chosen, else of the slide shown. */
+  const tagsShown = (): string[] =>
+    findSlide(presentation.model, chosenSlides(presentation.selection)[0] ?? presentation.slide)?.attrs.only ?? [];
+  /** The command that shows the slides chosen at a place, on when the slide shown is there. */
+  const showInCommand = (id: CommandId, place: Place): Command => ({
     id,
     enabled: shown,
-    active: () => visibilityShown() === visibility,
-    run: onSlides(() => setVisibility(visibility)),
+    active: () => placeOf(tagsShown()) === place,
+    run: onSlides(() => presentation.run({ type: "ChangeSlides", value: { type: "Only", value: tagsAt(tagsShown(), place) } })),
   });
 
   registry.add(
@@ -201,7 +204,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "exportPng", run: window.exportPng },
     { id: "exportSvg", run: window.exportSvg },
     { id: "exportTypst", run: window.exportTypst },
-    { id: "present", shortcut: "Mod+Enter", run: () => (window.presenting = true), enabled: () => presentation.slides.length > 0, everywhere: true, opens: true },
+    { id: "present", shortcut: "Mod+Enter", run: window.present, enabled: () => presentation.slides.length > 0, everywhere: true, opens: true },
     { id: "presentTalk", shortcut: "F5", run: () => window.presentWithTalk(false), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "presentTalkHere", shortcut: "Shift+F5", run: () => window.presentWithTalk(true), enabled: () => presentation.slides.length > 0, everywhere: true },
     { id: "undo", about: () => presentation.undoName, shortcut: "Mod+Z", run: () => presentation.undo(), enabled: () => presentation.undoName !== null || presentation.holding },
@@ -237,11 +240,11 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
         presentation.run({ type: "AddSlide", value: { layout } });
       },
     },
-    toggle("bold", (style) => style.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
-    toggle("italic", (style) => style.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
-    toggle("underline", (style) => style.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
-    toggle("strike", (style) => style.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
-    toggle("code", (style) => style.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
+    toggle("bold", (style) => style.bold, { type: "Bold", value: true }, "Mod+B"),
+    toggle("italic", (style) => style.italic, { type: "Italic", value: true }, "Mod+I"),
+    toggle("underline", (style) => style.underline, { type: "Underline", value: true }, "Mod+U"),
+    toggle("strike", (style) => style.strike, { type: "Strike", value: true }, "Mod+Shift+X"),
+    toggle("code", (style) => style.code, { type: "Code", value: true }, "Mod+E"),
     ...formatCommands(
       {
         style: () => presentation.text?.style,
@@ -254,10 +257,12 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "clearStyle", shortcut: "Mod+\\", enabled: styleable, run: () => presentation.run({ type: "Restyle", value: { type: "Clear" } }) },
     { id: "duplicateSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Duplicate" })) },
     { id: "deleteSlide", enabled: shown, run: onSlides(() => presentation.run({ type: "Delete" })) },
-    visibilityCommand("visibilityEverywhere", "Everywhere"),
-    visibilityCommand("visibilityTalkOnly", "TalkOnly"),
-    visibilityCommand("visibilityHandoutOnly", "HandoutOnly"),
-    visibilityCommand("visibilityDraft", "Draft"),
+    showInCommand("showInBoth", "both"),
+    showInCommand("showInTalk", "talk"),
+    showInCommand("showInHandout", "handout"),
+    showInCommand("slideDraft", "draft"),
+    { id: "onlyIn", enabled: shown, opens: true, run: onSlides(window.onlyIn) },
+    { id: "viewEdition", run: () => (window.editions = true), active: () => presentation.seen !== null },
     { id: "zoomIn", shortcut: "Mod++", run: () => (window.zoom = zoomStep(window.zoom, 1)), everywhere: true },
     { id: "zoomOut", shortcut: "Mod+-", run: () => (window.zoom = zoomStep(window.zoom, -1)), everywhere: true },
     { id: "zoomReset", shortcut: "Mod+0", run: () => (window.zoom = 1), everywhere: true },

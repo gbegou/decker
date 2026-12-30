@@ -94,6 +94,81 @@
         }
       ]
     },
+    "Amount": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "AnswerForm": {
+      "oneOf": [
+        {
+          "const": "Lines",
+          "type": "string"
+        },
+        {
+          "const": "Blank",
+          "type": "string"
+        },
+        {
+          "const": "Box",
+          "type": "string"
+        },
+        {
+          "const": "Squares",
+          "type": "string"
+        },
+        {
+          "const": "None",
+          "type": "string"
+        }
+      ]
+    },
+    "AnswerSpace": {
+      "properties": {
+        "form": {
+          "$ref": "#/$defs/AnswerForm"
+        },
+        "points": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "form",
+        "size"
+      ],
+      "type": "object"
+    },
+    "Answers": {
+      "oneOf": [
+        {
+          "const": "space",
+          "type": "string"
+        },
+        {
+          "const": "booklet",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "type": "string"
+        }
+      ]
+    },
     "Arrowheads": {
       "oneOf": [
         {
@@ -252,6 +327,31 @@
           "type": "string"
         }
       ]
+    },
+    "Bank": {
+      "properties": {
+        "beside": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/Question"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "questions",
+        "beside"
+      ],
+      "type": "object"
     },
     "BibChange": {
       "oneOf": [
@@ -1205,6 +1305,12 @@
         "continues": {
           "type": "boolean"
         },
+        "deeper": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
         "label": {
           "type": [
             "string",
@@ -1219,6 +1325,12 @@
             "string",
             "null"
           ]
+        },
+        "only": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "place": {
           "anyOf": [
@@ -1428,6 +1540,22 @@
         {
           "properties": {
             "type": {
+              "const": "Answer",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/AnswerSpace"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "PageBreak",
               "type": "string"
             }
@@ -1482,6 +1610,64 @@
           "type": "string"
         }
       ]
+    },
+    "BroughtQuestions": {
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/BlockId"
+          },
+          "type": "array"
+        },
+        "count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "definitions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "values": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "count",
+        "blocks",
+        "values",
+        "missing",
+        "notations",
+        "definitions"
+      ],
+      "type": "object"
     },
     "Call": {
       "oneOf": [
@@ -1549,6 +1735,10 @@
             },
             "value": {
               "properties": {
+                "exam": {
+                  "default": false,
+                  "type": "boolean"
+                },
                 "locale": {
                   "default": "",
                   "type": "string"
@@ -1599,6 +1789,46 @@
               },
               "required": [
                 "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ComputerFonts",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AddComputerFont",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "family": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "family"
               ],
               "type": "object"
             }
@@ -2039,6 +2269,46 @@
               },
               "required": [
                 "session",
+                "first",
+                "last"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "LeftOut",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "edition": {
+                  "type": "string"
+                },
+                "first": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "last": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "edition",
                 "first",
                 "last"
               ],
@@ -3045,6 +3315,13 @@
                     }
                   ]
                 },
+                "edition": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "format": {
                   "$ref": "#/$defs/ExportFormat"
                 },
@@ -3053,12 +3330,43 @@
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
+                },
+                "values": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "session",
                 "format",
                 "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Editions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
               ],
               "type": "object"
             }
@@ -3109,11 +3417,13 @@
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
                     "chapter": null,
+                    "edition": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
                     "standard": null,
-                    "tagged": true
+                    "tagged": true,
+                    "values": null
                   }
                 },
                 "session": {
@@ -3144,11 +3454,13 @@
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
                     "chapter": null,
+                    "edition": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
                     "standard": null,
-                    "tagged": true
+                    "tagged": true,
+                    "values": null
                   }
                 },
                 "path": {
@@ -3564,6 +3876,36 @@
         {
           "properties": {
             "type": {
+              "const": "SlidesPresentEdition",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "edition": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SlidesLayers",
               "type": "string"
             },
@@ -3751,6 +4093,78 @@
         {
           "properties": {
             "type": {
+              "const": "Questions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "BringQuestions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "after": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/BlockId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "path": {
+                  "type": "string"
+                },
+                "questions": {
+                  "items": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path",
+                "questions"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "LayoutsApply",
               "type": "string"
             },
@@ -3852,11 +4266,13 @@
                   "$ref": "#/$defs/PdfChoices",
                   "default": {
                     "chapter": null,
+                    "edition": null,
                     "hide_authors": null,
                     "metadata": null,
                     "pages": "",
                     "standard": null,
-                    "tagged": true
+                    "tagged": true,
+                    "values": null
                   }
                 },
                 "of": {
@@ -4155,6 +4571,72 @@
               "properties": {
                 "change": {
                   "$ref": "#/$defs/LibraryChange"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "change"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Values",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "file": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ChangeValues",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "change": {
+                  "$ref": "#/$defs/ValueChange"
+                },
+                "file": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
@@ -6427,6 +6909,16 @@
                 "continues": {
                   "type": "boolean"
                 },
+                "deeper": {
+                  "default": null,
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
                 "kind": {
                   "$ref": "#/$defs/BlockKind"
                 }
@@ -6638,6 +7130,40 @@
               },
               "required": [
                 "block"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetOnly",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "blocks": {
+                  "items": {
+                    "$ref": "#/$defs/BlockId"
+                  },
+                  "type": "array"
+                },
+                "only": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "blocks",
+                "only"
               ],
               "type": "object"
             }
@@ -7304,6 +7830,34 @@
           "properties": {
             "type": {
               "const": "RenameNotation",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RenameValue",
               "type": "string"
             },
             "value": {
@@ -8362,6 +8916,46 @@
         "index",
         "pieces",
         "strips"
+      ],
+      "type": "object"
+    },
+    "Edition": {
+      "properties": {
+        "answers": {
+          "$ref": "#/$defs/Answers",
+          "default": "space"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "question_text": {
+          "default": false,
+          "type": "boolean"
+        },
+        "shows": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "values": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },
@@ -9745,6 +10339,12 @@
     },
     "Followed": {
       "properties": {
+        "edition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "ink": {
           "items": {
             "$ref": "#/$defs/PlaceInk"
@@ -9950,6 +10550,10 @@
         "font": {
           "default": "",
           "type": "string"
+        },
+        "keep_figure": {
+          "default": false,
+          "type": "boolean"
         },
         "numbered": {
           "default": true,
@@ -10797,6 +11401,25 @@
         {
           "properties": {
             "type": {
+              "const": "SetOnly",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Undo",
               "type": "string"
             }
@@ -11166,6 +11789,7 @@
             "bold": true,
             "chapters": false,
             "font": "",
+            "keep_figure": false,
             "numbered": true,
             "numbering": "1.1",
             "own_number_only": false,
@@ -14169,6 +14793,13 @@
         "date": {
           "type": "string"
         },
+        "editions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Edition"
+          },
+          "type": "array"
+        },
         "file": {
           "$ref": "#/$defs/FileMetadata",
           "default": {
@@ -14206,6 +14837,13 @@
         },
         "summary": {
           "$ref": "#/$defs/Text"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TagSettings"
+          },
+          "type": "array"
         },
         "title": {
           "$ref": "#/$defs/Text"
@@ -16238,6 +16876,13 @@
             "null"
           ]
         },
+        "edition": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "hide_authors": {
           "default": null,
           "type": [
@@ -16270,6 +16915,13 @@
         "tagged": {
           "default": true,
           "type": "boolean"
+        },
+        "values": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "type": "object"
@@ -17529,6 +18181,52 @@
       ],
       "type": "object"
     },
+    "Question": {
+      "properties": {
+        "has_solution": {
+          "type": "boolean"
+        },
+        "points": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rank": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "section": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rank",
+        "text",
+        "section",
+        "tags",
+        "values",
+        "has_solution"
+      ],
+      "type": "object"
+    },
     "Quote": {
       "properties": {
         "text": {
@@ -17988,6 +18686,25 @@
         {
           "properties": {
             "type": {
+              "const": "LeftOut",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/Spot"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Whole",
               "type": "string"
             },
@@ -18294,6 +19011,47 @@
               "type": "string"
             },
             "value": {
+              "properties": {
+                "math": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "math_folder": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "text": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "text",
+                "math",
+                "math_folder"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ComputerFonts",
+              "type": "string"
+            },
+            "value": {
               "items": {
                 "type": "string"
               },
@@ -18447,9 +19205,21 @@
             },
             "value": {
               "properties": {
+                "editions": {
+                  "items": {
+                    "$ref": "#/$defs/Edition"
+                  },
+                  "type": "array"
+                },
                 "problems": {
                   "items": {
                     "$ref": "#/$defs/Diagnostic"
+                  },
+                  "type": "array"
+                },
+                "value_files": {
+                  "items": {
+                    "type": "string"
                   },
                   "type": "array"
                 },
@@ -18459,7 +19229,44 @@
               },
               "required": [
                 "problems",
-                "written"
+                "written",
+                "editions",
+                "value_files"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Editions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "editions": {
+                  "items": {
+                    "$ref": "#/$defs/Edition"
+                  },
+                  "type": "array"
+                },
+                "points": {
+                  "additionalProperties": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "editions",
+                "points"
               ],
               "type": "object"
             }
@@ -18718,6 +19525,38 @@
         {
           "properties": {
             "type": {
+              "const": "Questions",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Bank"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "QuestionsBrought",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/BroughtQuestions"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Followed",
               "type": "string"
             },
@@ -18851,6 +19690,22 @@
             },
             "value": {
               "$ref": "#/$defs/NotationsChanged"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Values",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/ValuesView"
             }
           },
           "required": [
@@ -20317,6 +21172,15 @@
             "null"
           ]
         },
+        "only": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "section": {
           "anyOf": [
             {
@@ -20489,6 +21353,13 @@
         "name": {
           "type": "string"
         },
+        "only": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "section": {
           "type": [
             "string",
@@ -20509,15 +21380,11 @@
             "type": "string"
           },
           "type": "object"
-        },
-        "visibility": {
-          "$ref": "#/$defs/Visibility"
         }
       },
       "required": [
         "name",
-        "transition",
-        "visibility"
+        "transition"
       ],
       "type": "object"
     },
@@ -20619,11 +21486,14 @@
         {
           "properties": {
             "type": {
-              "const": "Visibility",
+              "const": "Only",
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/Visibility"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -23945,6 +24815,22 @@
             "type"
           ],
           "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Toggle",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/StyleChange"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -24143,6 +25029,31 @@
           "type": "boolean"
         }
       },
+      "type": "object"
+    },
+    "TagSettings": {
+      "properties": {
+        "letter": {
+          "default": "",
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "with_the_rest": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "tag"
+      ],
       "type": "object"
     },
     "Taking": {
@@ -24585,6 +25496,162 @@
         }
       ]
     },
+    "Value": {
+      "properties": {
+        "compute": {
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "digits": {
+          "default": null,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Amount"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "ValueChange": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Put",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "old": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "$ref": "#/$defs/Value"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Remove",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "NewVariant",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ValueRow": {
+      "properties": {
+        "as_usual": {
+          "type": "boolean"
+        },
+        "formula": {
+          "type": "string"
+        },
+        "uses": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      },
+      "required": [
+        "value",
+        "formula",
+        "uses",
+        "as_usual"
+      ],
+      "type": "object"
+    },
+    "ValuesView": {
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ValueRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "files",
+        "file",
+        "rows"
+      ],
+      "type": "object"
+    },
     "Version": {
       "properties": {
         "author": {
@@ -24701,26 +25768,6 @@
       ],
       "type": "object"
     },
-    "Visibility": {
-      "oneOf": [
-        {
-          "const": "Everywhere",
-          "type": "string"
-        },
-        {
-          "const": "TalkOnly",
-          "type": "string"
-        },
-        {
-          "const": "HandoutOnly",
-          "type": "string"
-        },
-        {
-          "const": "Draft",
-          "type": "string"
-        }
-      ]
-    },
     "WindowLine": {
       "properties": {
         "at": {
@@ -24824,6 +25871,30 @@
                     {
                       "type": "null"
                     }
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PresentsEdition",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "edition": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 }
               },

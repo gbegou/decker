@@ -253,3 +253,36 @@ fn a_word_painted_with_a_color_of_the_theme_names_it() {
     let quiet = StyleChange::Highlight(Some(Paint::Theme(Role::Quiet)));
     check(vec![run("tide", &[accent, quiet])], r#"[tide]{color="accent" highlight="quiet"}"#);
 }
+
+/// What the attributes of a span and the address of a link hold is not looked at to find the bracket that closes the
+/// one around them: in a note, in a link, in a tracked change, in the caption of a figure.
+#[test]
+fn signs_in_attributes_and_addresses_close_nothing_around_them() {
+    let names = Names::default();
+    let mut lost = Vec::new();
+    for sign in ["[", "]", "(", ")", "{", "}", "$", "`", "@{", "\\", "\"", "![", "[a", "a]", "http://a.org/$x"] {
+        let styles = [
+            CharStyle { named: Some(format!("Key{sign}")), ..CharStyle::default() },
+            CharStyle { link: Some(format!("http://a.org/{sign}")), ..CharStyle::default() },
+            CharStyle { link: Some(format!("http://a.org/{sign}")), named: Some(sign.into()), ..CharStyle::default() },
+        ];
+        let changed = Revision { change: Change::Inserted, author: format!("Ana {sign}"), date: String::new() };
+        let runs = styles.map(|style| Inline::run("a", style));
+        let by_ana = Inline { revision: Some(changed.clone()), ..Inline::run("a", CharStyle::default()) };
+        let both = Inline { revision: Some(changed), ..runs[1].clone() };
+        for run in runs.into_iter().chain([by_ana, both]) {
+            let inside = vec![run, plain(" and "), Inline::math("x"), plain(" (b).")];
+            for text in [
+                Text::from_inlines(inside.clone()),
+                Text::from_inlines(vec![plain("See"), Inline::note(Text::from_inlines(inside))]),
+            ] {
+                let written = write_on_one_line(&text);
+                let around = format!("[{written}](tank.png)");
+                if read(&written, &names) != text || closing_bracket(&around) != Some(written.len() + 1) {
+                    lost.push(written);
+                }
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{} are read otherwise:\n{}", lost.len(), lost.join("\n"));
+}

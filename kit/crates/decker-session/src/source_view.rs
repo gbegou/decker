@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use decker_doc::BlockId;
-use decker_slides::{ElementId, SlideId, SlidesPdf};
+use decker_slides::{ElementId, SlideId};
 use decker_typeset::Engine;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -165,7 +165,7 @@ impl OpenDocument {
             .map_err(|error| error.to_string()),
             SourceForm::Typst => {
                 let typeset = self.view().typeset().ok_or(NO_PAGES)?;
-                let options = self.companions().options_for(self.document());
+                let options = self.options_on_pages(self.document());
                 Ok(decker_typeset::source_to_show(engine, typeset, self.document(), &options))
             }
             SourceForm::Latex => Err(NO_LATEX.to_string()),
@@ -187,7 +187,7 @@ impl OpenPresentation {
                 .map_err(|error| error.to_string()),
             SourceForm::Typst => {
                 let typeset = self.last_typeset().ok_or(NO_PAGES)?;
-                let (_, options) = self.typesetting_of(SlidesPdf::Handout);
+                let options = self.handout_options();
                 let shown = decker_typeset::slides_source_to_show(engine, typeset, self.presentation(), &options);
                 // What a layout puts on a slide is not on that slide to select: it is of the slide.
                 let presentation = self.presentation();

@@ -183,6 +183,8 @@ pub enum Input {
     /// Chose what kind of text the selected blocks are: a button or a list of
     /// paragraph styles.
     Shape(Shape),
+    /// Chose the editions the selected blocks are in, by their tags; none for all.
+    SetOnly(Vec<String>),
     /// Asked to undo.
     Undo,
     /// Asked to redo.
@@ -232,13 +234,7 @@ impl OpenDocument {
             Input::Begin if self.selection != Selection::Nothing => false,
             Input::Begin => self.key(Key::DocumentStart, false, false)?,
             Input::Key { key, extend, word } => self.key(key, extend, word)?,
-            Input::Type(text) => {
-                let changed = self.put(Text::plain(&text))?;
-                if text == "$" {
-                    self.close_formula()?;
-                }
-                changed
-            }
+            Input::Type(text) => self.type_text(&text)?,
             Input::Put(text) => self.put(text)?,
             Input::PutNote => self.put_note()?,
             Input::Paste { text, source } => self.paste(&text, source)?,
@@ -251,6 +247,7 @@ impl OpenDocument {
             Input::SelectAll => self.select_all(),
             Input::Style(change) => self.restyle(&change)?,
             Input::Shape(shape) => self.reshape(&shape)?,
+            Input::SetOnly(only) => self.set_only_here(only)?,
             Input::Select(selection) => {
                 self.selection = selection;
                 false
@@ -258,6 +255,7 @@ impl OpenDocument {
             Input::Undo => self.step_history(true)?,
             Input::Redo => self.step_history(false)?,
         };
+        self.caret_style = self.caret_style.take().filter(|(caret, _)| *caret == self.selection);
         if !keeps_column {
             self.column = None;
         }
@@ -295,7 +293,7 @@ impl OpenDocument {
     }
 
     /// Two positions in the order of the document.
-    fn ordered(&self, a: &Position, b: &Position) -> (Position, Position) {
+    pub(super) fn ordered(&self, a: &Position, b: &Position) -> (Position, Position) {
         let rank = |position: &Position| {
             let block = self.document.index_of(position.block).unwrap_or(usize::MAX);
             // Inside a block, its texts in reading order.
@@ -348,7 +346,7 @@ impl OpenDocument {
 
     /// Runs a command with the caret where the selection is, and puts the caret where
     /// the command says.
-    fn command(&mut self, command: Command) -> Result<bool, EditError> {
+    pub(super) fn command(&mut self, command: Command) -> Result<bool, EditError> {
         let before = self.selection.focus().cloned();
         let done = self.run(command, before)?;
         if let Some(caret) = done.caret {
@@ -372,9 +370,16 @@ impl OpenDocument {
     }
 
     /// Changes the style of the selected text. One command for each text it is in, and one step
-    /// of undo for all.
+    /// of undo for all. At a bare caret nothing changes in the text: the letters typed there take
+    /// the style, until the caret goes elsewhere.
     fn restyle(&mut self, change: &StyleChange) -> Result<bool, EditError> {
-        let Some((from, to)) = self.range().or_else(|| self.link_range(change)) else { return Ok(false) };
+        let change = &change.settled(&self.selection_style());
+        let Some((from, to)) = self.range().or_else(|| self.link_range(change)) else {
+            if let Selection::Text { .. } = self.selection {
+                self.caret_style = Some((self.selection.clone(), self.typing_style().with(change)));
+            }
+            return Ok(false);
+        };
         let (selection, depth) = (self.selection.clone(), self.history.depth());
         for span in self.stretches(&from, &to).into_iter().filter(|span| span.start < span.end) {
             self.command(Command::Restyle { span, change: change.clone() })?;
@@ -498,15 +503,10 @@ pub use clipboard::Copied;
 pub use mouse::TitlePart;
 pub use shown::{CaptionPlace, Shown};
 
-/// A paragraph to add after a block.
-fn paragraph_after(block: BlockId) -> Command {
-    paragraph_at(Some(block))
-}
-
-/// The command that puts an empty paragraph after a block, or first (`None`).
-fn paragraph_at(after: Option<BlockId>) -> Command {
-    let kind = Box::new(BlockKind::Paragraph(Paragraph::default()));
-    Command::InsertBlock { after, kind, continues: false }
+/// The command that puts a block after another, or first (`None`), inside `depth` blocks.
+fn insertion(after: Option<BlockId>, kind: BlockKind, depth: u8) -> Command {
+    let deeper = Some(depth.saturating_sub(1));
+    Command::InsertBlock { after, kind: Box::new(kind), continues: depth > 0, deeper }
 }
 
 /// The word around a position, as a selection.

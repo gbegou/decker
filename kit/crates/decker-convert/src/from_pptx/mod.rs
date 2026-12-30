@@ -10,7 +10,7 @@
 //!   of each from its list style and the master's text styles;
 //! - each layout as a layout of that theme: its name, background, shapes and placeholders,
 //!   and whether it hides the master's shapes;
-//! - each slide: its name, layout, background, section, transition and visibility (a
+//! - each slide: its name, layout, background, section, transition and tags (a
 //!   hidden slide is in the handout only), its shapes, its
 //!   builds (PowerPoint's animations of the main sequence) and its speaker notes;
 //! - the title, the authors, the keywords and the language of `docProps/core.xml`.
@@ -66,7 +66,7 @@
 //!   alike, and its header is one row at most;
 //! - a broken line comes back dashed, dotted or both, whatever the length of its dashes; the room around a
 //!   paragraph given as a share of a line comes back in points, for the size of its text;
-//! - visibility: PowerPoint has one switch, a hidden slide (`show="0"`), which it skips
+//! - editions: PowerPoint has one switch, a hidden slide (`show="0"`), which it skips
 //!   when presenting and prints. A slide in the handout only and a draft are both
 //!   written hidden, and a hidden slide is read as in the handout only: a draft comes
 //!   back in the handout only, and a slide in the talk only comes back everywhere.
@@ -479,7 +479,7 @@ impl<'p> Reader<'p> {
             let message = "Its macros (VBA) were left out: decker does not run them.";
             self.warn(PLACE, "pptx.macros", message);
         }
-        let hidden = |slide: &&decker_slides::Slide| slide.attrs.visibility != decker_slides::Visibility::Everywhere;
+        let hidden = |slide: &&decker_slides::Slide| !slide.attrs.only.is_empty();
         let hidden = self.presentation.slides().iter().filter(hidden).count();
         if hidden > 0 {
             let slides =

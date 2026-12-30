@@ -17,7 +17,7 @@ import getpass
 import os
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from ._pdf import choices, title_block
 from ._step import Step
@@ -301,8 +301,9 @@ class Document(Shared):
     def set_metadata(self, **fields: Any) -> None:
         """Changes fields in the title block. Give ``title`` and ``summary`` as plain text, and ``keywords`` as a
         list. ``authors`` is a list of names, or of dicts with ``name`` and any of ``institutions`` (names),
-        ``email``, ``orcid`` and ``corresponding``. You can also set ``date``, ``language``, ``hide_authors`` and ``numbers_on_demand`` (see
-        :meth:`update_numbers`).
+        ``email``, ``orcid`` and ``corresponding``. You can also set ``date``, ``language``, ``hide_authors``,
+        ``numbers_on_demand`` (see :meth:`update_numbers`) and ``editions``: a list of dicts with ``id`` and any of
+        ``name``, ``shows`` (tags) and ``values`` (a file). Exports use the first one unless you choose another.
 
         If exported PDFs should say something different from the title block, put it in ``file``: a dict with
         any of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords`` and ``date`` (see
@@ -385,6 +386,62 @@ class Document(Shared):
         self._look()
         return [dict(row["entry"]) for row in self._call("Notations")["value"]["rows"]]
 
+    def values(self, file: str | None = None) -> dict[str, dict[str, Any]]:
+        """The named values, by name: each is a dict with ``value``, ``unit``, ``digits`` and ``description``, and
+        ``compute`` if it's computed from others. ``file`` is the values file of a variant, such as
+        ``"values-B.toml"``. Use :meth:`set_value` to change them."""
+        self._look()
+        rows = [dict(row["value"]) for row in self._call("Values", file=file)["value"]["rows"]]
+        return {row.pop("name"): row for row in rows}
+
+    def set_value(
+        self,
+        name: str,
+        value: float | str | None = None,
+        *,
+        compute: str | None = None,
+        unit: str | None = None,
+        digits: int | None = None,
+        description: str | None = None,
+        file: str | None = None,
+    ) -> None:
+        """Gives a named value a number (or a word), and adds it if it's new. A formula prints it as ``val.D1``, or
+        ``num.D1`` without the unit. ``digits`` is the number of significant figures. Anything you leave out stays
+        as it was. To compute it from other values instead, give ``compute``. For a variant, give its ``file``::
+
+            document.set_value("D1", 0.25, unit="m", digits=3)
+            document.set_value("area", compute="pi * D1^2 / 4", unit="m^2", digits=3)
+            document.set_value("D1", 0.30, file="values-B.toml")
+        """
+        if (value is None) == (compute is None):
+            raise ValueError("Give a value, or compute.")
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+            # A number of NumPy gives its own; anything else is refused by Python.
+            value = float(value or 0)
+        before = self.values(file).get(name)
+        kept = before or {"unit": "", "digits": None, "description": ""}
+        given = {"unit": unit, "digits": digits, "description": description}
+        after = {**kept, **{field: one for field, one in given.items() if one is not None}, "name": name, "value": value, "compute": compute or ""}
+        change = {"old": name if before else None, "value": after}
+        self._call("ChangeValues", file=file, change={"type": "Put", "value": change})
+        self._invalidate()
+
+    def remove_value(self, name: str, file: str | None = None) -> None:
+        """Deletes a named value. With the ``file`` of a variant, that variant prints the main value again."""
+        self._look()
+        self._call("ChangeValues", file=file, change={"type": "Remove", "value": {"name": name}})
+        self._invalidate()
+
+    def add_variant(self) -> str:
+        """Makes a variant and returns its values file, such as ``"values-B.toml"``. Each of the document's editions
+        gets one that prints this file: the edition ``key`` gets ``key-b``."""
+        self._look()
+        before = self._call("Values", file=None)["value"]["files"]
+        self._call("ChangeValues", file=None, change={"type": "NewVariant"})
+        self._invalidate()
+        made = [name for name in self._call("Values", file=None)["value"]["files"] if name not in before]
+        return str(next(name for name in made if name != "values.toml"))
+
     def diagnostics(self) -> list[Diagnostic]:
         """The problems decker finds in the document, the most serious first. Waits until the pages are
         typeset."""
@@ -431,6 +488,20 @@ class Document(Shared):
         reply = self._call("InsertMarkdown", after=_id_of(after), markdown=markdown)
         self._invalidate()
         return [self._handle(block_id) for block_id in reply["value"]]
+
+    def insert_questions(
+        self, bank: str | os.PathLike[str], questions: Iterable[dict[str, Any] | int], after: Block | int | None = None
+    ) -> list[Block]:
+        """Copies questions from another document, with their solutions, answer spaces, pictures and named values.
+        ``questions`` are some of those :func:`decker.questions` gives, in the order you want them. They go after a
+        block, or at the end. Returns the first block of each."""
+        self._flush()
+        ranks = [one if isinstance(one, int) else int(one["rank"]) for one in questions]
+        order, _ = self._model()
+        place = _id_of(after) if after is not None else (order[-1] if order else None)
+        reply = self._call("BringQuestions", path=str(Path(bank).resolve()), questions=ranks, after=place)
+        self._invalidate()
+        return [self._handle(block_id) for block_id in reply["value"]["blocks"]]
 
     def append_paragraph(self, words: str) -> Block:
         """Adds a paragraph of plain text at the end. This doesn't read Markdown: ``*`` stays ``*``."""
@@ -546,6 +617,8 @@ class Document(Shared):
         tagged: bool = True,
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
+        edition: str | None = None,
+        values: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> None:
         """Exports the document as a PDF.
@@ -561,6 +634,9 @@ class Document(Shared):
         - ``anonymous=True`` leaves the title, author, subject, keywords and date out of the metadata, and
           removes camera data from pictures. ``hide_authors=True`` leaves the authors off the pages. Use both
           for a blind review.
+        - ``edition``: the edition to print, by its id, such as ``"key"``. ``"all"`` leaves nothing out.
+        - ``values``: another file of values in the document folder, such as ``"values-B.toml"``, for a variant of
+          the document. Without it, you get the edition's own values.
         - ``metadata``: any of ``title``, ``authors`` and ``keywords`` (lists), ``subject``, and ``date``
           (``"2026-12-24"``, a ``datetime.date``, ``"none"`` or ``"automatic"``). Pass ``""`` or ``[]`` to leave
           a field empty, or ``None`` to use the title block's.
@@ -568,7 +644,7 @@ class Document(Shared):
         if pages and chapter:
             raise ValueError("Give pages or a chapter, not both.")
         self.settle()
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, chapter=chapter, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, chapter=chapter, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, values=values, metadata=metadata)
         self._call("ExportPdf", path=str(Path(path).resolve()), choices=asked)
 
     def check_pdf(
@@ -579,21 +655,24 @@ class Document(Shared):
         tagged: bool = True,
         anonymous: bool | None = None,
         hide_authors: bool | None = None,
+        edition: str | None = None,
+        values: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> list[Diagnostic]:
         """Lists what stops the document from being the PDF you ask for with these options (the same as in
         :meth:`export_pdf`), such as a picture without alt text or a missing title. An empty list means decker
         found nothing, but Typst may still refuse when it writes the file."""
-        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, metadata=metadata)
+        asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, values=values, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
-    def export(self, path: str | os.PathLike[str], format: str) -> list[Diagnostic]:
+    def export(self, path: str | os.PathLike[str], format: str, *, edition: str | None = None, values: str | None = None) -> list[Diagnostic]:
         """Exports to another format: ``"latex"``, ``"pandoc"`` or ``"typst"`` (a folder), or ``"word"`` (a file).
-        Returns what decker couldn't carry over exactly."""
+        ``edition`` is the id of an edition (``"all"`` leaves nothing out), and ``values`` another file of values, such as
+        ``"values-B.toml"``: both are for this export only. Returns what decker couldn't carry over exactly."""
         if format not in _FORMATS:
             raise ValueError(f"format must be one of: {', '.join(sorted(_FORMATS))}")
         self._look()
-        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()))
+        reply = self._call("Export", format=_FORMATS[format], path=str(Path(path).resolve()), edition=edition, values=values)
         return [Diagnostic.of(one) for one in reply["value"]]
 
     def page_png(self, page: int = 0, dpi: float = 144.0, path: str | os.PathLike[str] | None = None) -> bytes:

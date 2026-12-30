@@ -1384,6 +1384,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "ts-rs",
+ "ttf-parser",
  "typst",
  "typst-assets",
  "typst-eval",

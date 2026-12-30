@@ -9,12 +9,13 @@
 
 use decker_doc::Table;
 use decker_slides::{Appearance, Element, ElementId, ElementKind, Rect, RevealBy, Size};
+use decker_text::language::has_decimal_comma;
 
 use super::page::Scene;
 use super::Writer;
 use crate::geometry::ELEMENT_LABEL;
 use crate::source::{Call, Content, Value};
-use crate::write::language_call;
+use crate::write::{language_call, printed};
 
 /// Whether an element holds text a person can type in on the canvas: the place of its
 /// letters is then wanted (see `geometry.rs`).
@@ -150,7 +151,11 @@ impl Writer<'_> {
             ElementKind::Picture(picture) => self.picture(scene, id, picture, size),
             ElementKind::Video(video) => super::kinds::video(video),
             ElementKind::Table(table) => self.table(scene, id, table, shown),
-            ElementKind::Formula(formula) => super::kinds::formula(scene, formula, &shown.appearance),
+            ElementKind::Formula(formula) => {
+                let comma = has_decimal_comma(&self.presentation.meta.language);
+                let printed = printed(&formula.source, comma, &self.options.texts.values);
+                super::kinds::formula(scene, formula, &printed, &shown.appearance)
+            }
             ElementKind::Typst(typst) => self.typst(scene, typst, shown, size),
             ElementKind::Outline(outline) => self.outline(scene, outline),
             ElementKind::References(references) => self.references(scene, references),

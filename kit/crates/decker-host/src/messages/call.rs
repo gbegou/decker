@@ -15,7 +15,7 @@ use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
     BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
-    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled,
+    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPdf, SourceForm, Spelled, ValueChange,
     WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
@@ -68,15 +68,30 @@ pub enum Call {
         /// document its language and its paper; empty or missing when it is not known.
         #[serde(default)]
         locale: String,
+        /// Whether it is an exam: a question to start from, its values, and the copies a teacher prints.
+        #[serde(default)]
+        exam: bool,
     },
     /// The layouts a document can start from (an article, a journal's page). Answered
     /// by [`Reply::Bases`].
     Bases,
-    /// The fonts a text of a document or a presentation can be set in: decker's, and those of
-    /// its `fonts` folder. Answered by [`Reply::Fonts`].
+    /// The fonts a text and the formulas of a document or a presentation can be set in: decker's, and
+    /// those of its `fonts` folder. Answered by [`Reply::Fonts`].
     Fonts {
         /// The session of the document or presentation.
         session: SessionId,
+    },
+    /// The fonts for formulas installed on this computer, which a document can be given with
+    /// [`Call::AddComputerFont`]. The first time takes a moment: every font file is looked at. Answered by
+    /// [`Reply::ComputerFonts`].
+    ComputerFonts,
+    /// Copy a font for formulas of this computer into the `fonts` folder of the document, so that it is printed with it
+    /// everywhere. The layout stays as it is. Answered by [`Reply::Path`].
+    AddComputerFont {
+        /// The session of the document.
+        session: SessionId,
+        /// Its family, one of [`Reply::ComputerFonts`].
+        family: String,
     },
     /// Sign the tracked changes and the comments made from now on with another name:
     /// the person changed it in the settings.
@@ -188,6 +203,17 @@ pub enum Call {
     LabelMarks {
         /// The session of the document.
         session: SessionId,
+        /// The first page, from 0.
+        first: usize,
+        /// The last page.
+        last: usize,
+    },
+    /// Where on some pages is what an edition leaves out, to dim it. Answered by [`Reply::LeftOut`].
+    LeftOut {
+        /// The session of the document.
+        session: SessionId,
+        /// The edition.
+        edition: String,
         /// The first page, from 0.
         first: usize,
         /// The last page.
@@ -499,6 +525,20 @@ pub enum Call {
         #[serde(default)]
         #[ts(optional)]
         chapter_only: Option<bool>,
+        /// The edition of a document, by its id; the one it uses by itself when it is left out.
+        #[serde(default)]
+        #[ts(optional)]
+        edition: Option<String>,
+        /// The file of the folder whose named values are written, `values-B.toml`; that of the edition when
+        /// it is left out.
+        #[serde(default)]
+        #[ts(optional)]
+        values: Option<String>,
+    },
+    /// Ask for the editions a document or a presentation can be exported in. Answered by [`Reply::Editions`].
+    Editions {
+        /// The session.
+        session: SessionId,
     },
     /// Ask for the words a PDF gives to a formula nobody described, for people who listen to it.
     /// Answered by [`Reply::FormulaSaid`].
@@ -648,6 +688,14 @@ pub enum Call {
         /// The click: 0 is the slide as it first appears.
         click: u32,
     },
+    /// Present an edition from now on, in every window of the presentation: [`Call::SlidesPresent`] and
+    /// [`Call::SlidesLayers`] give its pages, with its numbers. Answered by [`Reply::Done`].
+    SlidesPresentEdition {
+        /// The session of the presentation.
+        session: SessionId,
+        /// The id of the edition; `None` for the talk.
+        edition: Option<String>,
+    },
     /// The layers of a slide with builds, to play its clicks. Answered by
     /// [`Reply::SlidesLayers`].
     SlidesLayers {
@@ -702,6 +750,25 @@ pub enum Call {
         session: SessionId,
         /// The picture, as the presentation names it.
         source: String,
+    },
+    /// The questions of another document, a `.dkw` file or a folder, to pick some for an exam. It is only read.
+    /// Answered by [`Reply::Questions`].
+    Questions {
+        /// The other document.
+        path: String,
+    },
+    /// Copy questions of another document into this one, with their solutions, pictures and values: one step of undo.
+    /// Answered by [`Reply::QuestionsBrought`].
+    BringQuestions {
+        /// The session of the document.
+        session: SessionId,
+        /// The other document.
+        path: String,
+        /// The questions to copy, by rank from 0 in the other document, in the order they are to have.
+        questions: Vec<usize>,
+        /// The block they come after; `None` for the question the selection is in, or the end.
+        #[serde(default)]
+        after: Option<BlockId>,
     },
     /// Give a presentation the layouts and themes of another. Answered by
     /// [`Reply::SlidesBrought`].
@@ -833,6 +900,24 @@ pub enum Call {
         change: Box<LibraryChange>,
     },
     // The notation manager (see `notations.rs`).
+    /// The named values of the document (`values.toml`). Answered by [`Reply::Values`].
+    Values {
+        /// The session of the document.
+        session: SessionId,
+        /// The file of values, `values-B.toml`; `None` for `values.toml`.
+        #[serde(default)]
+        file: Option<String>,
+    },
+    /// Changes the named values: one step of undo. Answered by [`Reply::Done`]; the pages follow as pushes.
+    ChangeValues {
+        /// The session of the document.
+        session: SessionId,
+        /// The file of values, `values-B.toml`; `None` for `values.toml`.
+        #[serde(default)]
+        file: Option<String>,
+        /// The change.
+        change: Box<ValueChange>,
+    },
     /// The notations and acronyms of the document, with where each is used. Answered by
     /// [`Reply::Notations`].
     Notations {

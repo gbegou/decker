@@ -283,6 +283,7 @@ fn edited_session(call: &Call) -> Option<SessionId> {
         | Call::PasteHtml { session, .. }
         | Call::AddPicture { session, .. }
         | Call::AddPictureData { session, .. }
+        | Call::AddComputerFont { session, .. }
         | Call::AddDrawing { session }
         | Call::SetAuthor { session, .. }
         | Call::SlidesRun { session, .. }

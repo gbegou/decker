@@ -1,4 +1,4 @@
-"""Editing slides from Python: add, duplicate, reorder, set text, add a picture, visibility,
+"""Editing slides from Python: add, duplicate, reorder, set text, add a picture, editions,
 steps that are undone whole when they fail."""
 
 from __future__ import annotations
@@ -54,14 +54,27 @@ def test_slides_are_duplicated_moved_removed_and_given_attributes(pres: decker.P
     assert [one.id for one in pres.slides] == [first.id, third.id, second.id]
     second.move(0)
     assert pres.slides[0].id == second.id
-    third.visibility = "draft"
+    third.only = "draft"
     third.notes = "Say hello."
     third.name = "Hello"
-    assert (third.visibility, third.notes, third.title) == ("draft", "Say hello.", "Hello")
+    assert (third.only, third.notes, third.title) == (["draft"], "Say hello.", "Hello")
     third.remove()
     assert pres.slide_count == 2
-    with pytest.raises(ValueError):
-        first.visibility = "nowhere"
+    first.only = ["talk", "short"]
+    assert first.only == ["talk", "short"]
+    first.only = []
+    assert first.only == []
+
+
+def test_an_edition_of_a_presentation_is_exported(pres: decker.Presentation, tmp_path: Path):
+    pres.set_metadata(editions=[{"id": "short", "shows": ["short"]}])
+    pres.add_slide().only = "short"
+    pres.export(tmp_path / "all", "svg")
+    pres.export(tmp_path / "short", "svg", edition="short")
+    assert [len(list((tmp_path / name).iterdir())) for name in ("all", "short")] == [1, 2]
+    pres.export_pdf(tmp_path / "short.pdf", edition="short")
+    with pytest.raises(decker.DeckerError):
+        pres.export_pdf(tmp_path / "long.pdf", edition="long")
 
 
 def test_a_picture_and_a_text_box_are_added(pres: decker.Presentation, tmp_path: Path):

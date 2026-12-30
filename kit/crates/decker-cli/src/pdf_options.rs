@@ -30,6 +30,13 @@ pub struct PdfOptions {
     /// Leave the authors, their institutions and their addresses out of the title block and the headers
     #[arg(long)]
     hide_authors: bool,
+    /// Make this edition of a document, such as `key`; `all` leaves nothing out [default: its first edition]
+    #[arg(long, value_name = "EDITION")]
+    pub edition: Option<String>,
+    /// Print the named values of another file in the document folder, such as `values-B.toml` [default:
+    /// those of the edition, or `values.toml`]
+    #[arg(long, value_name = "FILE")]
+    pub values: Option<String>,
     /// Title in the metadata, or "" for none [default: the document's]
     #[arg(long)]
     title: Option<String>,
@@ -82,6 +89,8 @@ impl PdfOptions {
             metadata: Some(metadata),
             // Without the option, as the document says.
             hide_authors: self.hide_authors.then_some(true),
+            edition: self.edition.clone(),
+            values: self.values.clone(),
         }
     }
 }

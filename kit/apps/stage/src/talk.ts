@@ -56,6 +56,9 @@ export function onPresented(backend: Backend, presentation: OpenPresentation): (
   return backend.listen((push) => {
     if (push.session !== presentation.session || push.event.type !== "Window") return;
     const request = push.event.value;
-    if (request.type === "Presented" && request.value.slide !== null) presentation.show(request.value.slide);
+    if (request.type !== "Presented") return;
+    // The editor shows slides as the talk has them again, whatever Talk presented.
+    void presentation.presentEdition(null);
+    if (request.value.slide !== null) presentation.show(request.value.slide);
   });
 }

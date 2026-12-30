@@ -2,7 +2,7 @@
 //! (formulas, citations), an atom edited in its panel, a whole block.
 
 use decker_doc::edit::{Command, EditError, Shape, Span};
-use decker_doc::{BlockId, BlockKind, Part, Position};
+use decker_doc::{Block, BlockId, BlockKind, Part, Position};
 use decker_text::{Inline, InlineKind, Note, Text};
 
 use super::{Offer, Offered, Selection};
@@ -32,6 +32,21 @@ impl OpenDocument {
         self.command(Command::Insert { at, text })
     }
 
+    /// Types characters over the selection, in the style of the letter before or in the one set at the
+    /// caret, which then goes on with the letters.
+    pub(super) fn type_text(&mut self, typed: &str) -> Result<bool, EditError> {
+        let style = self.typing_style();
+        let set = self.style_set().is_some();
+        let changed = self.put(Text::styled(typed, style.clone()))?;
+        if typed == "$" {
+            self.close_formula()?;
+        }
+        if set {
+            self.caret_style = Some((self.selection.clone(), style));
+        }
+        Ok(changed)
+    }
+
     /// Puts text while a whole block is selected (an equation just written, the list of
     /// references at the end): in a paragraph after it, made in the same step unless an empty
     /// one is there. Words are never lost, and never replace a block that Delete removes.
@@ -50,7 +65,7 @@ impl OpenDocument {
         let empty = next.filter(|next| matches!(&next.kind, BlockKind::Paragraph(found) if found.text.is_empty()));
         match empty.map(|next| next.id) {
             Some(next) => self.selection = Selection::caret(Position::body(next, 0)),
-            None => drop(self.command(super::paragraph_after(block))?),
+            None => drop(self.paragraph_after(block)?),
         }
         Ok(())
     }
@@ -213,6 +228,27 @@ impl OpenDocument {
         }
     }
 
+    /// Where the space for an answer goes when the caret is in a question, an item of a list or an exercise: after its
+    /// last block, before its solution and before the parts it has. The block it comes after, and its depth.
+    fn end_of_question(&self, here: BlockId) -> Option<(BlockId, u8)> {
+        let blocks = self.document.blocks();
+        let at = self.document.index_of(here)?;
+        let depth = blocks[at].attrs.depth();
+        let head = if blocks[at].kind.holds_blocks() {
+            at
+        } else {
+            (0..at).rev().take_while(|_| depth > 0).find(|rank| blocks[*rank].attrs.depth() < depth)?
+        };
+        let inside = blocks[head].attrs.depth() + 1;
+        let held = head + 1..decker_doc::group_end(blocks, head);
+        let is_over = |block: &Block| {
+            block.attrs.depth() == inside
+                && (block.tags().next().is_some() || matches!(block.kind, BlockKind::ListItem(_)))
+        };
+        let last = held.take_while(|rank| !is_over(&blocks[*rank])).last().unwrap_or(head);
+        Some((blocks[last].id, inside))
+    }
+
     /// Adds a block after the one the selection is in, or before it when the caret is at its
     /// start, and selects it: the caret goes
     /// in its first text, or the block is selected as a whole when it has none (an
@@ -227,14 +263,24 @@ impl OpenDocument {
         let empty_paragraph = here
             .and_then(|id| self.document.block(id))
             .is_some_and(|block| matches!(&block.kind, BlockKind::Paragraph(paragraph) if paragraph.text.is_empty()));
-        let here = if self.at_start_of_words() { here.and_then(|id| self.before(id)) } else { here };
+        // It goes inside the theorem or the solution the caret is in.
+        let beside = here.and_then(|id| self.document.block(id));
+        let at_start = kind.answer().is_none() && self.at_start_of_words();
+        let depth = beside.map_or(0, |one| if at_start { one.attrs.depth() } else { decker_doc::depth_next_to(one) });
+        let depth = if self.selection == Selection::Nothing { 0 } else { depth };
+        let here = if at_start { here.and_then(|id| self.before(id)) } else { here };
+        let question = here.filter(|_| kind.answer().is_some() && !empty_paragraph);
+        let (here, depth) = match question.and_then(|id| self.end_of_question(id)) {
+            Some((last, depth)) => (Some(last), depth),
+            None => (here, depth),
+        };
         let block = match here {
             Some(block) if empty_paragraph => {
                 self.command(Command::ChangeBlock { block, kind: Box::new(kind) })?;
                 block
             }
             _ => {
-                self.command(Command::InsertBlock { after: here, kind: Box::new(kind), continues: false })?;
+                self.command(super::insertion(here, kind, depth))?;
                 // The new block is the one after `here`, or the first of the document.
                 let rank = here.and_then(|id| self.document.index_of(id)).map_or(0, |rank| rank + 1);
                 let Some(new) = self.document.blocks().get(rank) else { return Ok(true) };

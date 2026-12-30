@@ -25,6 +25,7 @@ mod credits;
 mod equations;
 mod held;
 mod inline;
+mod keep;
 mod lists;
 mod math;
 mod options;
@@ -40,7 +41,7 @@ pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
-use decker_doc::{Block, BlockId, BlockKind, Document, Part, Target};
+use decker_doc::{cited_before_apart, group_end, Block, BlockId, BlockKind, Document, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_text::{InlineKind, Text};
@@ -54,8 +55,8 @@ pub use chapter::{ChapterAlone, ChapterPlaces};
 pub(crate) use credits::{credit_line, listed};
 pub use held::Held;
 pub(crate) use inline::{ATOM_LABEL, TEXT_LABEL};
-pub(crate) use math::is_sound;
 pub use math::{decimal_commas, formula_as_typed, formula_problem};
+pub(crate) use math::{is_sound, printed};
 pub use options::{AcronymForms, ByParts, Changes, Earlier, Options, UserTemplate};
 pub use raw::{only_sets, raw_as_typed};
 pub(crate) use setup::{language, language_call, region};
@@ -176,6 +177,18 @@ struct Writer<'a> {
     labels: BTreeSet<String>,
     /// Those of what a tracked change removes alone, with the words of a reference to them.
     uncounted: BTreeMap<String, Target>,
+    /// The numbers of what is counted apart, S1, S2… (see `decker_doc::ApartParts`).
+    apart: BTreeMap<BlockId, String>,
+    /// How many notes counted apart are written, by the letter before their numbers.
+    notes_apart: BTreeMap<String, usize>,
+    /// The entries to cite unseen before the first part counted apart that cites (`decker_doc::cited_before_apart`).
+    cited_first: Vec<String>,
+    /// The letters of the blocks counted apart.
+    letters: BTreeMap<BlockId, String>,
+    /// The ranks of the equations that share a number with others (see `Document::equation_ranks`).
+    ranks: BTreeMap<BlockId, usize>,
+    /// The letter of the part counted apart that is being written; `None` outside one.
+    letter: Option<String>,
     /// The comments that are dealt with.
     resolved: BTreeSet<u64>,
     /// The labels already put on a block: a label used twice stays on the first.
@@ -382,6 +395,12 @@ impl<'a> Writer<'a> {
             language: document.meta.language.clone(),
             labels,
             uncounted: held::uncounted_references(document, options.changes),
+            apart: held::numbers_apart(document, options.alone.as_ref().map(|alone| &alone.numbers)),
+            notes_apart: BTreeMap::new(),
+            letters: held::letters(document),
+            ranks: document.equation_ranks(),
+            // A chapter alone is told the order of the whole.
+            cited_first: if options.alone.is_some() { Vec::new() } else { cited_before_apart(document) },
             resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
             labelled,
             texts,
@@ -404,6 +423,7 @@ impl<'a> Writer<'a> {
             symbols_listed: false,
             unused: if symbol_links { options.symbols.as_ref().clone() } else { BTreeSet::new() },
             in_flow: false,
+            letter: None,
         }
     }
 }
@@ -421,6 +441,7 @@ impl Writer<'_> {
             after_heading = matches!(block.kind, BlockKind::Heading(_));
             // The blocks that belong to this one follow it, marked as continuing it.
             let mut end = index + 1;
+            let mut written = Content::new();
             if matches!(block.kind, BlockKind::ListItem(_)) {
                 // A list is its items, whatever their level, and what continues them.
                 while end < blocks.len()
@@ -428,15 +449,18 @@ impl Writer<'_> {
                 {
                     end += 1;
                 }
-                self.write_list(&blocks[index..end], out);
-            } else if let Some(row) = equations::Row::of(&blocks[index..]) {
-                end = index + self.write_row(row, &blocks[index..], out);
+                self.write_list(&blocks[index..end], &mut written);
+            } else if let Some(row) = self.row_of(&blocks[index..]) {
+                end = index + self.write_row(row, &blocks[index..], &mut written);
             } else {
-                while end < blocks.len() && blocks[end].attrs.continues {
-                    end += 1;
+                // What follows a block that holds none is beside it.
+                if block.kind.holds_blocks() {
+                    end = group_end(blocks, index);
                 }
-                self.write_block(block, &blocks[index + 1..end], out);
+                self.write_block(block, &blocks[index + 1..end], &mut written);
             }
+            let stays = keep::stays_with_next(blocks, index..end, &self.layout);
+            out.append(if stays { written.inside("decker.with-next") } else { written });
             out.paragraph_break();
             index = end;
         }

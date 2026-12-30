@@ -4,7 +4,7 @@
 //! one. The template lines them up: each says how wide it is on both sides of its `=`, and all look
 //! at the widest (`row-equation` in `decker.typ`).
 
-use decker_doc::{panel_letter, row_length, Block, BlockKind, Equation, EquationRows};
+use decker_doc::{panel_letter, row_length, Block, Equation};
 
 use super::{math, Writer};
 use crate::source::{Call, Content, Value};
@@ -21,23 +21,21 @@ pub(super) struct Row {
     letter: Option<usize>,
 }
 
-impl Row {
-    /// The row the first of these blocks starts; `None` for an equation alone and for any other block.
-    pub(super) fn of(blocks: &[Block]) -> Option<Row> {
-        let BlockKind::Equation(first) = &blocks.first()?.kind else { return None };
-        let length = row_length(blocks);
-        let name = blocks[0].id.0.to_string();
-        (length > 1 || first.lettered).then_some(Row { name, length, rank: 0, letter: None })
-    }
-}
-
 impl Writer<'_> {
+    /// The row the first of these blocks starts; `None` for an equation alone and for any other block. An equation
+    /// alone may have the letter of a row that a part counted apart cuts.
+    pub(super) fn row_of(&self, blocks: &[Block]) -> Option<Row> {
+        let first = blocks.first()?;
+        let length = row_length(blocks);
+        let name = first.id.0.to_string();
+        (length > 1 || self.ranks.contains_key(&first.id)).then_some(Row { name, length, rank: 0, letter: None })
+    }
+
     /// Writes the equations of a row, the first of `blocks`, and gives how many there are.
     pub(super) fn write_row(&mut self, row: Row, blocks: &[Block], out: &mut Content) -> usize {
-        let mut rows = EquationRows::default();
         let length = row.length;
         for (rank, block) in blocks[..length].iter().enumerate() {
-            let letter = rows.next(block).letter;
+            let letter = self.ranks.get(&block.id).copied();
             self.row = Some(Row { name: row.name.clone(), length, rank, letter });
             self.write_block(block, &[], out);
             out.paragraph_break();

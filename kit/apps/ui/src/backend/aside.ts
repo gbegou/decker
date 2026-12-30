@@ -25,6 +25,8 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
   // Where dictionaries go; the page styles there are; an address given to the browser, an export to its program.
   "DictionaryFolder",
   "Bases",
+  // Every font file of the computer is looked at.
+  "ComputerFonts",
   "OpenAddress",
   "OpenExported",
   // Each layout is typeset, away from the thread of the presentation.

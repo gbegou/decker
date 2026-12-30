@@ -6,7 +6,7 @@ use decker_doc::UseKind;
 use decker_slides::edit::{Command, Editor, NewSlide, Position, Selection, Stamp};
 use decker_slides::{
     shown_notations, Container, ElementAttrs, ElementKind, Formula, Group, Output, Paragraph, Presentation, SlideAttrs,
-    TextBody, TextBox, Visibility,
+    TextBody, TextBox,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::Text;
@@ -33,7 +33,7 @@ fn formula(source: &str) -> ElementKind {
 fn talk() -> Presentation {
     let mut talk = Presentation::new();
     let one = talk.push_slide(SlideAttrs::default());
-    let two = talk.push_slide(SlideAttrs { visibility: Visibility::Draft, ..SlideAttrs::default() });
+    let two = talk.push_slide(SlideAttrs { only: vec!["draft".into()], ..SlideAttrs::default() });
     talk.push_element(&Container::Slide(one), ElementAttrs::default(), formula("speed / depth"));
     talk.push_element(&Container::Slide(one), ElementAttrs::default(), words("The $speed$ by @cfd"));
     let inside = talk.new_element(ElementAttrs::default(), formula("width^2"));

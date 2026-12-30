@@ -107,6 +107,11 @@ impl OpenDocument {
     /// which may be refused for a part of a document.
     pub fn chapter_as_built(&self, file: &str, choices: &PdfChoices) -> Option<OpenDocument> {
         let standard = choices.standard.as_deref().unwrap_or(&self.document.layout.output.pdf_standard);
+        // The pages kept are those that show all: an edition that leaves something out has others.
+        let file_asked = self.for_file(choices.edition.as_deref(), choices.values.as_deref()).ok()?;
+        if !self.is_as_shown(&file_asked) {
+            return None;
+        }
         let built = Places::read(&self.folder)?.made_from;
         if !standard.is_empty() || choices.hide_authors.is_some() || built.is_empty() {
             return None;

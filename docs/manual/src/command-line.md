@@ -64,6 +64,15 @@ decker typeset paper.dkw --anonymous --hide-authors
 decker doesn't change names in your text, so check the acknowledgments and phrases such as "our earlier work". An anonymous
 PDF/A is dated 1 January 2000, because the standard requires a date. PDF/UA requires a title, so it can't be anonymous.
 
+To print the [named values](write/values.md#make-a-variant) from another file, add `--values values-B.toml`.
+
+To print another [edition](write/editions.md), add `--edition` and its name. `all` leaves nothing out, so it prints the solutions
+in an [exam](write/exams.md) too:
+
+```text
+decker typeset exam.dkw --edition all -o key.pdf
+```
+
 ## Copy slides
 
 ```text
@@ -160,8 +169,11 @@ decker export paper.dkw --to latex            a folder paper-latex
 decker export paper.dkw --to word             paper.docx
 decker export paper.dkw --to pandoc
 decker export paper.dkw --to typst
+decker export exam.dkw --to word --edition all       with the solutions
+decker export exam.dkw --to word --edition booklet   the answer booklet
 decker export talk.dks --to powerpoint        talk.pptx
 decker export talk.dks --to png               one picture per slide
+decker export talk.dks --to powerpoint --edition short
 decker import thesis.tex                      thesis.dkw
 decker import thesis.docx -o thesis.dkw
 decker import old-talk.pptx                   old-talk.dks

@@ -43,6 +43,8 @@ def title_block(meta: dict[str, Any], fields: Mapping[str, Any]) -> dict[str, An
             raise TypeError(f"The title block has no field {name!r}.")
         if name == "authors":
             meta = with_authors(meta, value)
+        elif name == "editions":
+            meta[name] = [{"id": one["id"], "name": one.get("name", ""), "shows": list(one.get("shows", ())), "values": one.get("values", "")} for one in value]
         elif name == "file":
             meta[name] = file_metadata(meta[name], value)
         else:
@@ -59,6 +61,8 @@ def choices(
     tagged: bool,
     anonymous: bool | None,
     hide_authors: bool | None,
+    edition: str | None = None,
+    values: str | None = None,
     metadata: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     """The program's ``PdfChoices``; ``kept`` is the metadata the document asks for."""
@@ -80,4 +84,6 @@ def choices(
         "chapter": chapter,
         "metadata": file_metadata(kept, given),
         "hide_authors": hide_authors,
+        "edition": edition,
+        "values": values,
     }

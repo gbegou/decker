@@ -31,6 +31,12 @@ const scroll = (page, y) => page.locator(".sheet").first().evaluate((sheet, y) =
   box?.scrollTo(0, y);
 }, y);
 
+/** Opens every group of the panel of the document that is folded. */
+async function unfoldAll(panel) {
+  const folded = panel.locator("[data-group] legend button[aria-expanded=false]");
+  while ((await folded.count()) > 0) await folded.first().click();
+}
+
 export const writeScenes = {
   async start({ open, step }) {
     const page = await open(null, { "decker.recent": RECENT, "decker.author": "Ana Lopes" });
@@ -112,6 +118,8 @@ export const writeScenes = {
     const page = await paper(open);
     await step("panel", () => choose(page, "View", "toggleDocument"));
     const panel = page.getByRole("region", { name: "Document" });
+    await step("groups", () => panel.getByRole("button", { name: "More", exact: true }).scrollIntoViewIfNeeded());
+    await unfoldAll(panel);
     for (const [label, name] of [["layout", "Top margin"], ["further", "Header center"], ["end", "Table name"]]) {
       await step(label, () => panel.getByLabel(name, { exact: true }).first().scrollIntoViewIfNeeded());
     }
@@ -393,6 +401,10 @@ export const writeScenes = {
     await choose(page, "View", "toggleDocument");
     const panel = page.getByRole("region", { name: "Document" });
     await panel.getByRole("combobox", { name: /Template/ }).selectOption("Thesis");
+    await panel.getByLabel("Text size", { exact: true }).fill("12.5pt");
+    await panel.getByRole("button", { name: "Text", exact: true }).click();
+    await step("changed", () => panel.getByRole("button", { name: /^Text/ }).evaluate((fold) => fold.scrollIntoView({ block: "center" })));
+    await unfoldAll(panel);
     const first = panel.locator('[data-field="running.left_header.left"]');
     await step("text-settings", () => panel.locator('[data-field="text.math_font"]').evaluate((field) => field.scrollIntoView({ block: "start" })));
     await step("headers", () => first.evaluate((field) => field.scrollIntoView({ block: "center" })));

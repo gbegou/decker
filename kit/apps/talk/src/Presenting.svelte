@@ -23,6 +23,9 @@
   import { letterCommand } from "$ui/talk/keys";
   import { PdfDeck } from "$ui/talk/pdfDeck.svelte";
   import { finished, keepTimes, keptTimes, lateBy, movedTo, rehearsing, type Rehearsal } from "$ui/talk/rehearsal";
+  import { startAt } from "$ui/slides/present";
+  import { PresentationDeck } from "$ui/talk/presentationDeck.svelte";
+  import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import type { SlideId } from "$ui/wire/SlideId";
   import { say } from "$ui/words/words";
   import { commandOfKey, commandsOf, type Window } from "./commands";
@@ -53,11 +56,17 @@
   const screens = new Screens(windows);
   // svelte-ignore state_referenced_locally
   const pdf = deck instanceof PdfDeck ? deck : null;
+  // svelte-ignore state_referenced_locally
+  const slides = deck instanceof PresentationDeck ? deck : null;
+  /** Whether the list of the editions is open. */
+  let choosing = $state(false);
+  /** Where the times of the rehearsals are kept: each edition has its own. */
+  const timesOf = () => (slides?.source.presented ? `${path}#${slides.source.presented}` : path);
 
   /** The rehearsal going on, if one is; and the times of the last one kept. */
   let rehearsal = $state.raw<Rehearsal | null>(null);
   // svelte-ignore state_referenced_locally
-  let planned = $state.raw<number[]>(keptTimes(localStorage, path));
+  let planned = $state.raw<number[]>(keptTimes(localStorage, timesOf()));
   /** The times of a rehearsal just finished, shown until closed. */
   let rehearsed = $state.raw<number[] | null>(null);
   let help = $state(false);
@@ -85,6 +94,8 @@
       talk.forgetInk();
       onend(talk.moment?.slide ?? null);
     },
+    chooseEdition: () => (choosing = true),
+    hasEditions: () => slides?.hasOwnEditions ?? false,
     help: () => (help = !help),
   });
   const commands = commandsOf(talk, view);
@@ -136,6 +147,21 @@
   });
   onDestroy(() => windows.closeAudience());
 
+  /** Presents another edition, from the slide shown when it has it, else from its first. */
+  async function presentEdition(id: string): Promise<void> {
+    const here = talk.moment?.slide ?? null;
+    try {
+      await slides?.source.presentEdition(id === "talk" ? null : id);
+    } catch (error) {
+      talk.refused = error instanceof Error ? error.message : String(error);
+      return;
+    }
+    talk.rank = startAt(talk.moments, here);
+    talk.before = null;
+    rehearsal = null;
+    planned = keptTimes(localStorage, timesOf());
+  }
+
   /** Starts a rehearsal, or ends it and keeps its times. */
   function toggleRehearsal(): void {
     if (rehearsal === null) {
@@ -146,7 +172,7 @@
     }
     const times = finished(rehearsal, Date.now());
     rehearsal = null;
-    keepTimes(localStorage, path, times);
+    keepTimes(localStorage, timesOf(), times);
     planned = times;
     rehearsed = times;
   }
@@ -168,7 +194,7 @@
 
   function keyDown(event: KeyboardEvent): void {
     // A box over the window has the keyboard: Escape closes it and does not end the talk.
-    if (help || rehearsed) return;
+    if (help || rehearsed || choosing) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.key === "F1") {
       if (commands.press(event, onMac())) event.preventDefault();
       return;
@@ -258,7 +284,7 @@
     onaddress={(address) => void backend.call({ type: "OpenAddress", value: { address } })}
     items={[
       "talkPrevious", "talkNext", "|", "talkBlack", "talkWhite", "talkFreeze", "|", "timerToggle", "timerReset", "|",
-      "notesSmaller", "notesLarger", "|", ...(pdf ? (["talkHalves"] as const) : []), "talkRehearse", "openAudience", "swapScreens",
+      "notesSmaller", "notesLarger", "|", ...(pdf ? (["talkHalves"] as const) : []), ...(slides?.hasOwnEditions ? (["talkEdition"] as const) : []), "talkRehearse", "openAudience", "swapScreens",
       "talkHelp", "talkEnd",
     ]}
     named={["talkBlack", "talkWhite", "talkFreeze", "talkEnd"]}
@@ -291,6 +317,18 @@
       </div>
     </div>
   </div>
+{/if}
+
+{#if choosing && slides}
+  <EditionMenu
+    find={() => Promise.resolve(slides.editions)}
+    chosen={slides.source.presented ?? "talk"}
+    onchoose={(id) => void presentEdition(id)}
+    isEmpty={(edition) => slides.isEmpty(edition)}
+    x={window.innerWidth / 2 - 100}
+    y={80}
+    onclose={() => (choosing = false)}
+  />
 {/if}
 
 {#if help}

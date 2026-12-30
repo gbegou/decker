@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use decker_science::values::{For, Values};
 use decker_text::nesting::formula_is_too_deep;
 use typst::syntax::{parse_math, LinkedNode, SyntaxKind, SyntaxNode};
 
@@ -70,12 +71,17 @@ const OF_ONE_NUMBER: [&str; 7] = ["sqrt", "abs", "norm", "floor", "ceil", "round
 /// each such number is handed to the template (`decker.decimal("0,5")`): Typst takes the comma for
 /// the one of a list, and puts a space after it.
 ///
-/// See [`decimal_commas`] for what counts as such a number.
-pub(super) fn printed(source: &str, comma: bool) -> Cow<'_, str> {
-    if comma {
-        decimal_commas(source, |number| format!("{CALL}{number}\")"))
-    } else {
-        Cow::Borrowed(source)
+/// See [`decimal_commas`] for what counts as such a number. The names of the values have their numbers in their
+/// place.
+pub(crate) fn printed<'a>(source: &'a str, comma: bool, values: &Values) -> Cow<'a, str> {
+    let valued = values.in_formula(source, For::Pages { comma });
+    if !comma {
+        return valued;
+    }
+    let write = |number: &str| format!("{CALL}{number}\")");
+    match valued {
+        Cow::Borrowed(source) => decimal_commas(source, write),
+        Cow::Owned(source) => Cow::Owned(decimal_commas(&source, write).into_owned()),
     }
 }
 

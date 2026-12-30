@@ -87,4 +87,8 @@ chapter_file: string | null,
  * The language of the block the caret is in, its own or that of its section; `None` when it is that
  * of the document.
  */
-language: string | null, };
+language: string | null, 
+/**
+ * The tags of the selected blocks, which say the editions they are in; `None` when they have not the same.
+ */
+only: Array<string> | null, };

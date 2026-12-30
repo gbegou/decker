@@ -93,7 +93,7 @@ impl Writer<'_> {
         };
         let shown = plain_run("", &number.text);
         // Word counts them itself (`SEQ`), but for a number such as 2.3, which is written as text.
-        let mut counted = if self.layout.numbering.equations_by_section {
+        let mut counted = if number.apart || self.layout.numbering.equations_by_section {
             shown
         } else {
             // "3b": the count is that of the first of its row, which Word repeats (`\c`), and the letter is text.
@@ -252,7 +252,8 @@ impl Writer<'_> {
             Counted::Code => ("Listing", false),
             _ => ("Figure", self.layout.numbering.figures_by_section),
         };
-        let counted = if by_section {
+        // Word has no counter for those counted apart either.
+        let counted = if number.apart || by_section {
             shown
         } else {
             let roman = number.kind == Counted::Table && self.layout.numbering.roman_tables;

@@ -16,4 +16,8 @@ panel: string, } } | { "type": "Presented", "value": {
 /**
  * The slide shown last; `None` when the talk showed none.
  */
-slide: SlideId | null, } };
+slide: SlideId | null, } } | { "type": "PresentsEdition", "value": { 
+/**
+ * The id of the edition; `None` for the talk.
+ */
+edition: string | null, } };

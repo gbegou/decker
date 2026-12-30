@@ -9,6 +9,7 @@ use std::sync::Arc;
 use decker_doc::{Comparison, Document};
 use decker_science::bib::{BibSource, KeyRule};
 use decker_science::notations::NotationSource;
+use decker_science::values::{with_value, Values, VALUES_FILE};
 use decker_typeset::Earlier;
 
 use super::OpenDocument;
@@ -44,8 +45,8 @@ fn empty_like(document: &Document) -> Result<String, FolderError> {
     decker_doc::format::write(&empty).map_err(|source| FolderError::Format { path: String::new(), source })
 }
 
-/// The text of a file that both versions have, for a comparison: the present one, with the entries, or the notations,
-/// that only the earlier one had. What cites them is struck, and is still printed. `None` for a file that is taken as
+/// The text of a file that both versions have, for a comparison: the present one, with the entries, the notations or
+/// the values that only the earlier one had. What cites them is struck, and is still printed. `None` for a file that is taken as
 /// it is.
 pub fn with_both(name: &str, earlier: &str, now: &str) -> Option<String> {
     let ends = |ending: &str| Path::new(name).extension().is_some_and(|found| found.eq_ignore_ascii_case(ending));
@@ -53,6 +54,11 @@ pub fn with_both(name: &str, earlier: &str, now: &str) -> Option<String> {
         let mut both = BibSource::parse(now);
         both.merge(&BibSource::parse(""), &BibSource::parse(earlier), &KeyRule::default());
         return Some(both.text());
+    }
+    if name == VALUES_FILE {
+        let ((now_has, _), (earlier, _)) = (Values::parse(now).ok()?, Values::parse(earlier).ok()?);
+        let gone = earlier.list.iter().filter(|value| now_has.get(&value.name).is_none());
+        return Some(gone.fold(now.to_string(), |both, value| with_value(&both, &value.name, Some(value))));
     }
     if name == decker_science::notations::NOTATIONS_FILE {
         let mut both = NotationSource::parse(now);

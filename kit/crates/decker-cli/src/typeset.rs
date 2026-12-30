@@ -3,12 +3,15 @@
 //! A document with errors has a PDF all the same, where what is wrong shows as it is typed. The command then fails
 //! once it is written, so that a script does not hand out such a file.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+use decker_doc::{Diagnostic, Severity};
 use decker_session::{
-    check_pdf, check_slides_pdf, is_presentation, pages_of, pdf_notes, PdfChoices, Sheets, SlidesPdf,
+    check_pdf, check_slides_pdf, is_presentation, parts_left_out, pdf_notes, OpenDocument, PdfChoices, Sheets,
+    SlidesPdf,
 };
-use decker_typeset::{write, Engine};
+use decker_typeset::{write, Engine, Options};
 
 use crate::pdf_options::PdfOptions;
 use crate::place::Named;
@@ -102,8 +105,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (mut open, named_chapter) = named.open()?;
     if arguments.typst {
-        let options = open.companions().options_for(open.document());
-        println!("{}", write(open.document(), &options).source);
+        let file = open.for_file(arguments.pdf.edition.as_deref(), arguments.pdf.values.as_deref())?;
+        let options = Options { values: file.values.clone(), ..open.companions().options_for(open.document()) };
+        println!("{}", write(&file.document.as_printed(), &options).source);
         return Ok(());
     }
     let engine = Engine::new();
@@ -127,21 +131,24 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let delta = open.refresh(&engine);
     let mut errors = named.print(&open, &delta.diagnostics);
     errors |= named.print(&open, &check_pdf(open.document(), &choices));
+    errors |= named.print(&open, &left_out_of_file(&open, &choices)?);
     // No pages at all: Typst refused the document, and the diagnostics just printed
     // say why.
-    let pdf = open.pdf(&engine, &choices).ok_or("Could not typeset the document.")??;
+    let (pdf, count) = open.pdf_and_pages(&engine, &choices).ok_or("Could not typeset the document.")??;
     // A `.dkw` file is read into a folder that is removed after.
     if named.file().is_none() {
         open.keep_build();
     }
-    if let Some(file) = &choices.chapter {
-        save(&output, &pdf, open.pages_of_chapter(file)?)?;
-        return outcome(errors, WITH_ERRORS);
-    }
-    let all = delta.page_count;
-    let count = if choices.pages.is_empty() { all } else { pages_of(&choices.pages, all)?.len() };
     save(&output, &pdf, count)?;
     outcome(errors, WITH_ERRORS)
+}
+
+/// What to say of the parts that the file leaves out, and that Problems did not say already.
+fn left_out_of_file(open: &OpenDocument, choices: &PdfChoices) -> Result<Vec<Diagnostic>, String> {
+    // Problems speaks of the editions of the document; this one may be made for this file only.
+    let asked = open.for_file(choices.edition.as_deref(), choices.values.as_deref())?.document;
+    let is_new = |one: &Diagnostic| matches!(asked, Cow::Owned(_)) || one.severity == Severity::Note;
+    Ok(parts_left_out(&asked).into_iter().filter(is_new).collect())
 }
 
 /// The name of the PDF of the chapter in `file`: `tank.pdf` for `chapters/tank.md`.
@@ -154,7 +161,7 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     let mut open = presentation::open(named.folder())?;
     let pages = arguments.slides()?;
     if arguments.typst {
-        println!("{}", presentation::source(&open, pages));
+        println!("{}", presentation::source(&open, pages, arguments.pdf.edition.as_deref())?);
         return Ok(());
     }
     let engine = Engine::new();

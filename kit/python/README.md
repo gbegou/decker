@@ -175,7 +175,7 @@ pres = decker.open("talk.dks")
 slide = pres.add_slide(layout="Title and content")
 slide.placeholder("title").text = "Results"
 slide.add_picture("decay.svg")
-slide.duplicate().visibility = "handout"
+slide.duplicate().only = "handout"
 slide.move(0)
 pres.slide_count, pres.slides
 pres.slide_png(0)

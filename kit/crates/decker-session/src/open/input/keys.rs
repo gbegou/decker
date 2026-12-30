@@ -1,10 +1,10 @@
 //! What each key does.
 
 use decker_doc::edit::{Command, EditError, Span};
-use decker_doc::{word_boundary, BlockKind, Part, Position, Stop};
+use decker_doc::{word_boundary, BlockId, BlockKind, Paragraph, Part, Position, Stop};
 use decker_typeset::Geometry;
 
-use super::{paragraph_after, paragraph_at, Input, Key, Selection};
+use super::{insertion, Input, Key, Selection};
 use crate::open::OpenDocument;
 
 impl OpenDocument {
@@ -104,7 +104,8 @@ impl OpenDocument {
         if if down { blocks.last() } else { blocks.first() }.is_none_or(|edge| edge.id != from) {
             return Ok(false);
         }
-        self.command(paragraph_at(down.then_some(from)))
+        let kind = BlockKind::Paragraph(Paragraph::default());
+        self.command(insertion(down.then_some(from), kind, 0))
     }
 
     /// The up and down arrows: one line on the pages.
@@ -228,12 +229,27 @@ impl OpenDocument {
         }
     }
 
+    /// Adds an empty paragraph after a block: inside the theorem or the solution that block is in, and in its editions.
+    pub(super) fn paragraph_after(&mut self, block: BlockId) -> Result<bool, EditError> {
+        let depth = self.document.block(block).map_or(0, decker_doc::depth_next_to);
+        let before = self.document.block(block).filter(|before| before.attrs.depth() == depth);
+        let only = before.map(|before| before.attrs.only.clone()).unwrap_or_default();
+        let steps = self.history.depth();
+        self.command(insertion(Some(block), BlockKind::Paragraph(Paragraph::default()), depth))?;
+        let made = self.document.index_of(block).and_then(|rank| self.document.blocks().get(rank + 1));
+        if let Some(made) = made.filter(|made| made.attrs.only != only).map(|made| made.id) {
+            self.command(Command::SetOnly { blocks: vec![made], only })?;
+            self.join_gesture(steps);
+        }
+        Ok(true)
+    }
+
     /// Enter: a new paragraph.
     fn enter(&mut self) -> Result<bool, EditError> {
         self.delete_range()?;
         match self.selection.clone() {
             Selection::Nothing => Ok(false),
-            Selection::Block(block) => self.command(paragraph_after(block)),
+            Selection::Block(block) => self.paragraph_after(block),
             Selection::Text { focus, .. } if focus.part != Part::Body => self.leave(&focus),
             Selection::Text { focus, .. } => self.command(Command::Split { at: focus }),
         }
@@ -252,13 +268,13 @@ impl OpenDocument {
             Part::Cell { row, column } => {
                 let below = Part::Cell { row: row + 1, column: *column };
                 let Some(text) = self.document.text(block, &below) else {
-                    return self.command(paragraph_after(block));
+                    return self.paragraph_after(block);
                 };
                 let end = Position { block, part: below, offset: text.len() };
                 self.selection = Selection::Text { anchor: self.document.text_edge(&end, true), focus: end };
                 Ok(false)
             }
-            _ => self.command(paragraph_after(block)),
+            _ => self.paragraph_after(block),
         }
     }
 

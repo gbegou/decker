@@ -21,12 +21,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{numbers_of, Block, Document, Numbers, Target};
+use decker_doc::{numbers_of, ApartParts, Block, Document, Numbers, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_text::{AcronymForm, InlineKind, ReferenceForm, Text};
 
 use super::alone::Counted;
-use super::held::{reference_words, NEW};
+use super::held::NEW;
 use super::{Content, Piece, Writer};
 use crate::source::{Call, Value};
 
@@ -62,6 +62,8 @@ pub struct ChapterAlone {
     acronyms: BTreeSet<String>,
     /// What each label of another chapter stands for.
     outside: BTreeMap<String, Target>,
+    /// The entries that only what is left out cites, in the whole document: they are not to be exported.
+    pub left_out: BTreeSet<String>,
     /// The numbers of the whole document.
     pub(super) numbers: Numbers,
     /// The pages.
@@ -88,24 +90,29 @@ impl ChapterAlone {
     pub fn new(before: &[Block], chapter: &Document, after: &[Block], places: ChapterPlaces) -> ChapterAlone {
         let layout = resolve(&chapter.layout, &chapter.meta.language);
         let whole = || before.iter().chain(chapter.blocks()).chain(after);
-        let numbers = numbers_of(whole(), &layout);
+        let numbers = numbers_of(whole(), &chapter.meta, &layout);
         let own: BTreeSet<_> = chapter.blocks().iter().map(|block| block.id).collect();
         let outside = numbers.labels.iter().filter(|(_, target)| !own.contains(&target.block));
         let outside = outside.filter(|(_, target)| !target.number.text.is_empty());
         let outside = outside.map(|(label, target)| (label.clone(), target.clone())).collect();
-        let earlier = numbers_of(before.iter(), &layout).cited.len();
+        // With parts counted apart that cite, the order is not that of the text: all are cited before.
+        let mut parts = ApartParts::of(&chapter.meta);
+        let is_other = whole().filter(|block| parts.next(block).is_some()).any(super::blocks::cites);
+        let cited_before = || numbers_of(before.iter(), &chapter.meta, &layout).cited.len();
+        let earlier = if is_other { numbers.cited.len() } else { cited_before() };
         let mut first = numbers.cited.clone();
         // Those of the chapter are cited where they are, before being cited unseen with the others.
         let last = first.split_off(earlier.min(first.len()));
         let starts = |block: &Block| block.kind.starts_main_matter() && !block.is_struck();
         let roman = chapter.layout.numbering.roman_front_matter;
         ChapterAlone {
-            counted: Counted::default().and(before, &layout),
+            counted: Counted::default().and(before, &chapter.meta, &layout),
             front: roman && whole().any(starts),
             in_main_matter: roman && before.iter().chain(chapter.blocks().first()).any(starts),
             cited: (first, last),
             acronyms: spelled_out(before),
             outside,
+            left_out: BTreeSet::new(),
             numbers,
             places,
         }
@@ -122,7 +129,7 @@ impl ChapterAlone {
         let target = self.outside.get(label)?;
         Some(match form {
             ReferenceForm::Page => self.places.labels.get(label).map_or(NEW.to_string(), ToString::to_string),
-            _ => reference_words(target, &target.number.text, form, layout),
+            _ => target.words(&target.number.text, form, layout),
         })
     }
 
@@ -189,6 +196,7 @@ impl Writer<'_> {
             markup.push_str(&format!("#counter(page).update({first})\n"));
         }
         content.pieces.push(Piece::Markup(markup));
+        self.notes_apart.clone_from(&alone.counted.notes_apart);
         self.cite_unseen(&alone.cited.0, content);
     }
 
@@ -206,7 +214,7 @@ impl Writer<'_> {
 
     /// Cites works for the numbers of the others only. Nothing is printed, and what follows is
     /// where it would be.
-    fn cite_unseen(&mut self, keys: &[String], content: &mut Content) {
+    pub(super) fn cite_unseen(&mut self, keys: &[String], content: &mut Content) {
         let known = keys.iter().filter(|key| self.is_known(key));
         let cites: Vec<Call> =
             known.map(|key| Call::new("cite").arg(Value::Label(key.clone())).named("form", Value::None)).collect();

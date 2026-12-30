@@ -12,10 +12,9 @@
 use decker_doc::Part;
 use decker_text::language::{french_spaces, has_decimal_comma, is_french};
 use decker_text::{
-    Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Reference, ReferenceForm, Revision, Script, Text,
+    Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Note, Reference, ReferenceForm, Revision, Script, Text,
 };
 
-use super::held::reference_words;
 use super::{language_call, math, Changes, Writer, WrongFormula, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Origin, Value};
 
@@ -146,6 +145,49 @@ impl Writer<'_> {
         content
     }
 
+    /// The call that prints a note, or its mark when blocks are written alone.
+    fn note(&mut self, note: &Note, origin: Origin) -> Call {
+        let of = &self.texts[origin.text];
+        let (block, inside) = (of.block, Part::Note { of: Box::new(of.part.clone()), at: origin.offset });
+        let number = self.text_number(block, inside);
+        // The number of the note is taken before those of the notes inside it.
+        let numbered = self.notes;
+        if let Some(notes) = &mut self.notes {
+            notes.next += 1;
+        }
+        // Counted apart, its number is written.
+        let apart = self.letter.clone().map(|letter| {
+            let count = self.notes_apart.entry(letter.clone()).or_default();
+            *count += 1;
+            format!("{letter}{}", self.layout.notes.numeral.write(*count))
+        });
+        let content = self.text(&note.content, number);
+        // Alone, a note prints its mark: its text is at the foot of the page already.
+        if let Some(alone) = &mut self.alone {
+            let mark = apart.map_or_else(|| Value::from(alone.next_note()), |mark| Value::string(&mark));
+            return Call::new("decker.note-mark").arg(mark);
+        }
+        // The notes of a slide are printed on it whatever the layout says.
+        self.endnoted |= self.layout.notes.endnotes && numbered.is_none();
+        let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
+        match numbered {
+            Some(notes) => {
+                let function = if notes.on_sheet { "slides.note-on-sheet" } else { "slides.note" };
+                Call::new(function).arg(notes.next).arg(notes.printed).arg(content)
+            }
+            None => match apart {
+                Some(mark) if self.layout.notes.endnotes => {
+                    Call::new(function).named("apart", mark.as_str()).arg(content)
+                }
+                Some(mark) => {
+                    let written = Call::new("decker.held").arg(mark.as_str());
+                    Call::new(function).named("numbering", written).arg(content)
+                }
+                None => Call::new(function).arg(content),
+            },
+        }
+    }
+
     /// Writes one element.
     fn inline(&mut self, inline: &Inline, origin: Origin, around: &Around) -> Content {
         let mut atom = Content::new();
@@ -160,35 +202,7 @@ impl Writer<'_> {
                 return styled(characters, &run.style, self.options.definitions.is_some());
             }
             InlineKind::Math(formula) => self.formula(&formula.source, around.language, origin, &mut atom),
-            InlineKind::Note(note) => {
-                let of = &self.texts[origin.text];
-                let (block, inside) = (of.block, Part::Note { of: Box::new(of.part.clone()), at: origin.offset });
-                let number = self.text_number(block, inside);
-                // The number of the note is taken before those of the notes inside it.
-                let numbered = self.notes;
-                if let Some(notes) = &mut self.notes {
-                    notes.next += 1;
-                }
-                let content = self.text(&note.content, number);
-                // Alone, a note prints its mark: its text is at the foot of the page already.
-                if let Some(alone) = &mut self.alone {
-                    let mark = alone.next_note();
-                    atom.value(Call::new("decker.note-mark").arg(mark));
-                    let mut out = Content::new();
-                    out.atom(atom, origin);
-                    return out;
-                }
-                // The notes of a slide are printed on it whatever the layout says.
-                self.endnoted |= self.layout.notes.endnotes && numbered.is_none();
-                let function = if self.layout.notes.endnotes { "decker.endnote" } else { "footnote" };
-                atom.value(match numbered {
-                    Some(notes) => {
-                        let function = if notes.on_sheet { "slides.note-on-sheet" } else { "slides.note" };
-                        Call::new(function).arg(notes.next).arg(notes.printed).arg(content)
-                    }
-                    None => Call::new(function).arg(content),
-                });
-            }
+            InlineKind::Note(note) => atom.value(self.note(note, origin)),
             InlineKind::Citation(citation) => {
                 let (before, cited) = self.citation(citation);
                 atom = before;
@@ -216,10 +230,11 @@ impl Writer<'_> {
     /// Writes a formula in a line. One that cannot be typeset is printed as its source,
     /// and noted with what is wrong: the rest of the text is not touched.
     fn formula(&mut self, source: &str, language: &str, origin: Origin, out: &mut Content) {
-        let message = math::formula_problem(source).or_else(|| self.options.refused.get(source.trim()).cloned());
+        let printed = math::printed(source, has_decimal_comma(language), &self.options.values);
+        let message = math::formula_problem(source).or_else(|| self.options.refusal(source, &printed).cloned());
         let Some(message) = message else {
             self.mark_first_uses(source, out);
-            out.math(&math::printed(source, has_decimal_comma(language)), false);
+            out.math(&printed, false);
             return;
         };
         out.value(Call::new("decker.broken-math").arg(source));
@@ -262,7 +277,7 @@ impl Writer<'_> {
             // Struck, as the thing is. Its page is not known once Typst counts without it.
             let words = match reference.form {
                 ReferenceForm::Page => "–".to_string(),
-                form => reference_words(target, &target.number.text, form, &self.layout.in_language(&self.language)),
+                form => target.words(&target.number.text, form, &self.layout.in_language(&self.language)),
             };
             out.value(Call::new("decker.deleted").arg(words));
             return;

@@ -123,6 +123,7 @@ export const review = {
   "review.keepBoth.help": help("Keep yours, and add theirs under another name."),
   "review.pagesChanged": status("Change layout"),
   "review.stale": status("Out of date: the document has changed since. You can only reject this proposal."),
+  "review.fieldOf": label("{group}: {field}"),
   "review.headingSizes": label("Heading sizes"),
   "review.pageWidth": label("Page width"),
   "review.pageHeight": label("Page height"),

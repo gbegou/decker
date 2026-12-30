@@ -78,3 +78,47 @@ def test_a_presentation_has_the_same_options(tmp_path: Path, program: str):
         assert b"Quokka" in path.read_bytes() and b"Waves" in path.read_bytes()
         with pytest.raises(TypeError):
             slide.elements[0].alt
+
+
+def test_an_edition_leaves_out_what_it_does_not_show(doc: decker.Document, tmp_path: Path):
+    doc.append_markdown("::: {.solution}\n" + "Because.\n\n" * 90 + ":::\n\n::: {only=\"internal\"}\nThe cost.\n:::")
+    paper, key = tmp_path / "paper.pdf", tmp_path / "key.pdf"
+    doc.export_pdf(paper)
+    doc.export_pdf(key, edition="all")
+    assert key.stat().st_size > paper.stat().st_size + 1000
+    said = doc.export(tmp_path / "latex", "latex")
+    assert [one.message for one in said if one.code == "edition.left-out"] == ["2 parts were left out."]
+    written = (tmp_path / "latex" / "main.tex").read_text(encoding="utf-8")
+    assert "Because" not in written and "The cost" not in written
+    # Editions of the document's own; the first holds for the next exports.
+    doc.set_metadata(editions=[{"id": "key", "name": "Key", "shows": ["solution"]}, {"id": "client"}])
+    doc.export_pdf(paper)
+    assert paper.stat().st_size > key.stat().st_size - 1000
+    doc.export(tmp_path / "key", "latex", edition="key")
+    written = (tmp_path / "key" / "main.tex").read_text(encoding="utf-8")
+    assert "Because" in written and "The cost" not in written
+    with pytest.raises(decker.DeckerError, match="key, client, all"):
+        doc.export_pdf(paper, edition="maybe")
+
+
+def test_a_script_computes_the_values_that_the_formulas_print(tmp_path: Path, program: str):
+    with decker.create(tmp_path / "exam", title="Pumps") as doc:
+        doc.set_value("D1", 0.25, unit="m", digits=3, description="inlet")
+        doc.append_markdown("The pipe is $val.D1$ wide.\n\nIt is $val.Q$.")
+        assert any("Q" in one.message for one in doc.diagnostics())
+        doc.set_value("Q", 3.2e-2, unit="m^3/s")
+        doc.set_value("D1", 0.3)
+        assert doc.values()["D1"] == {"value": 0.3, "unit": "m", "digits": 3, "description": "inlet"}
+        assert not [one for one in doc.diagnostics() if "alue" in one.message]
+        doc.set_value("spare", "water")
+        doc.remove_value("spare")
+        assert list(doc.values()) == ["D1", "Q"]
+        with pytest.raises(decker.Refused):
+            doc.set_value("no good", 1)
+        doc.save()
+        (tmp_path / "exam" / "values-B.toml").write_text("[values.D2]\nvalue = 0.4\n")
+        with pytest.raises(decker.Refused, match="has no such value"):
+            doc.export_pdf(tmp_path / "b.pdf", values="values-B.toml")
+        doc.export(tmp_path / "tex", "latex")
+    source = (tmp_path / "tex" / "main.tex").read_text()
+    assert "0.300" in source and "val." not in source

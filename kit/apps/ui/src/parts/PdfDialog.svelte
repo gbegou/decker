@@ -18,6 +18,9 @@
   import type { SlidesPdf } from "../wire/SlidesPdf";
   import { say } from "../words/words";
   import { dialog } from "./dialog";
+  import { newEdition } from "../document/editions.svelte";
+  import { TAKEN } from "../slides/editions";
+  import EditionField from "./EditionField.svelte";
 
   interface Props {
     subject: PdfSubject;
@@ -55,6 +58,10 @@
   let alone = $state(Boolean(subject.chapter));
   let file = $state<FileMetadata>({ ...Pdf.FOLLOWING });
   let hidden = $state(false);
+  /** The edition of this file, `null` for the first. The document does not keep it: the next copy may be another. */
+  let edition: string | null = $state(null);
+  /** The file of values it prints, `null` for that of the edition; not kept either. */
+  let values: string | null = $state(null);
   /** What the title block gives when no field has words of its own. */
   let followed = $state.raw<PdfChecked | null>(null);
   let checked = $state.raw<PdfChecked | null>(null);
@@ -87,6 +94,21 @@
     // A Typst project says its metadata itself, unless the file is to have none.
     metadata: kept?.meta || file.anonymous ? $state.snapshot(file) : null,
     hide_authors: hidden,
+    edition,
+    values,
+  });
+
+  /** The file of the values of the edition chosen. */
+  const usualValues = $derived.by(() => {
+    const chosen = followed?.editions.find((one) => one.id === edition) ?? followed?.editions[0];
+    return chosen?.values || (followed?.value_files[0] ?? "");
+  });
+
+  /** The editions of a presentation that has some of its own; the talk and the handout are in the list of slides. */
+  const slideEditions = $derived.by(() => {
+    const editions = subject.hasSlides ? (followed?.editions ?? []) : [];
+    const hasOwn = editions.length > TAKEN.length + 1;
+    return hasOwn ? [{ ...newEdition(""), name: say("edition.asChosen") }, ...editions] : [];
   });
 
   // The answers can come out of order: only that to the last question counts.
@@ -159,6 +181,7 @@
             </select>
           </label>
           {@render hint("pdf-slides", say(perPage > 1 && of === "Handout" ? "pdf.paperHint" : slidesHint))}
+          {#if slideEditions.length > 0}<EditionField editions={slideEditions} slides bind:chosen={edition} />{/if}
           {#if of === "Handout"}
             <label class="row">
               <span>{say("pdf.perPage")}</span>
@@ -183,6 +206,19 @@
               </select>
             </label>
             {@render hint("pdf-part", say(alone ? "pdf.chapterHint" : "pdf.wholeHint"))}
+          {/if}
+          {#if followed}
+            <!-- Another edition has its own values again. -->
+            <EditionField editions={followed.editions} bind:chosen={() => edition, (id) => ([edition, values] = [id, null])} />
+          {/if}
+          {#if followed && followed.value_files.length > 1}
+            <label class="row">
+              <span>{say("pdf.values")}</span>
+              <select value={values ?? usualValues} onchange={(event) => (values = event.currentTarget.value)} data-field="values" aria-describedby="pdf-values">
+                {#each followed.value_files as name}<option value={name}>{name}</option>{/each}
+              </select>
+            </label>
+            {@render hint("pdf-values", say("pdf.valuesHint"))}
           {/if}
           {#if !alone}
             <label class="row">

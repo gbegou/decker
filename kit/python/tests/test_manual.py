@@ -29,6 +29,8 @@ def run(code: str, where: Path) -> str:
     """Runs a script in a folder that holds the samples; gives what it printed."""
     for sample in ("pendulum", "pendulum-talk"):
         shutil.copytree(SAMPLES / sample, where / sample)
+    (where / "midterm").mkdir()
+    (where / "midterm" / "document.md").write_text('Why?\n\n::: {.answer points="2"}\n:::\n', encoding="utf-8")
     done = subprocess.run(
         [sys.executable, "-c", code], cwd=where, capture_output=True, text=True, timeout=120,
         env={**os.environ, "PYTHONPATH": str(KIT / "python"), "PYTHONIOENCODING": "utf-8"}, encoding="utf-8",

@@ -10,7 +10,8 @@
   import { figureOf } from "$ui/document/figures";
   import type { Received } from "$ui/wire/Received";
   import type { ShownComparison } from "$ui/document/comparison";
-  import { loadFonts } from "$ui/document/fonts.svelte";
+  import { DOCUMENT_FIELDS } from "$ui/commands/otherWords";
+  import { followFonts } from "$ui/document/fonts.svelte";
   import { enterPane, leavesPane, movePane, WayBack } from "$ui/commands/panes";
   import { propertiesOf } from "$ui/document/properties";
   import { onMac } from "$ui/commands/shortcut";
@@ -59,12 +60,15 @@
   import type { CommandId } from "$ui/commands/registry";
   import type { DocumentWindows } from "$ui/panels/documents";
   import type { PanelWindows } from "$ui/panels/windows";
+  import BankPicker from "$ui/parts/BankPicker.svelte";
+  import { BankPicking } from "$ui/document/bank.svelte";
   import Boxes from "./Boxes.svelte";
   import { commandsOf, OF_THE_FILE, type Window } from "./commands";
   import { continueWhereLeft, gotoBlock, gotoChange, gotoMisspelt } from "./goto";
   import { FileWork } from "$ui/session/fileWork.svelte";
   import ChapterBox from "$ui/parts/ChapterBox.svelte";
   import type { ExportFormat } from "$ui/wire/ExportFormat";
+  import EditionBox from "$ui/parts/EditionBox.svelte";
   import DrawingsBox from "$ui/parts/DrawingsBox.svelte";
   import FileNews from "$ui/parts/FileNews.svelte";
   import SidePanel from "$ui/parts/SidePanel.svelte";
@@ -83,8 +87,8 @@
     documents: DocumentWindows;
     /** Asks which document and opens it instead of this one. */
     onopen: () => void;
-    /** Asks where and makes a new document, opened instead of this one. */
-    oncreate: () => void;
+    /** Asks where and makes a new document, or an exam, opened instead of this one. */
+    oncreate: (exam: boolean) => void;
     /** Opens the document in a folder instead of this one. */
     onopenat: (path: string) => void;
     /** Closes the file and shows the start screen. */
@@ -140,8 +144,7 @@
   /** The macros of this document: the list, the run in progress, its output. */
   // svelte-ignore state_referenced_locally
   const macros = new Macros(backend, document.session);
-  // svelte-ignore state_referenced_locally
-  void loadFonts(backend, document.session);
+  $effect(() => followFonts(backend, document.session));
   // svelte-ignore state_referenced_locally
   const assistants = new Assistants(backend, document.session);
 
@@ -213,10 +216,17 @@
     openMain: () => void openMain(),
     openChapter: (file) => void openChapter(file),
     open: () => onopen(),
-    create: () => oncreate(),
+    create: () => oncreate(false),
+    createExam: () => oncreate(true),
+    insertQuestions: () => void bank.open(),
     importFile: () => onimport(),
     settings: () => onsettings(),
     pdf: false,
+    editions: false,
+    onlyIn: () => {
+      view.inspector = true;
+      document.order.until(tick().then(() => inspector?.focusOnly()));
+    },
     exportPdf: () => (view.pdf = true),
     mergeWord: () => void mergeWord(),
     exportTypst: () => exportAs("TypstProject", (name) => `${name}-typst`),
@@ -228,6 +238,7 @@
     insertRaw: () => insert({ type: "PutBlock", value: RAW }, false),
     insertIndexEntry: () => document.order.until(insertIndexEntry()),
     entered: (pane) => void tick().then(() => enterPane(pane)),
+    openDocument: (word) => document.order.until(openDocument(word)),
     movePane: (forward) => movePane(forward, () => pages?.focus()),
     propertiesKey: new WayBack("inspector", () => pages?.focus()),
     toggleProperties: () => {
@@ -340,6 +351,15 @@
     void tick().then(() => whole?.write(part));
   }
 
+  /** Opens that panel at the field a word of the palette is about; settles when the field has the keyboard. */
+  async function openDocument(word: string): Promise<void> {
+    view.whole = true;
+    await tick();
+    // The window of a chapter has none of these fields.
+    if (whole) await whole.write(DOCUMENT_FIELDS[word] ?? "Title");
+    else enterPane("whole");
+  }
+
   /** Shortcuts work in the whole window, whichever part has the keyboard. */
   function keyDown(event: KeyboardEvent): void {
     // While a drawing is edited, the keys are its own; those it has no use for come back (`onkey`).
@@ -387,6 +407,9 @@
     return source;
   }
 
+  /** The questions being picked from another document. */
+  // svelte-ignore state_referenced_locally
+  const bank = new BankPicking(backend, document);
   /** The drawing of the document that is edited on the canvas, in place of the pages. */
   // svelte-ignore state_referenced_locally
   const drawings = new Drawings(backend, document, work, () => pages?.focus());
@@ -576,6 +599,7 @@
   <FileNews file={document} {work} copies={!document.chapter} />
   <DrawingsBox {work} />
   <ChapterBox {work} />
+  <EditionBox {work} />
 
   {#if drawings.open}
     <div class="middle"><Drawing {backend} drawing={drawings.open} onkey={keyPastDrawing} onclose={() => void drawings.close()} /></div>
@@ -651,6 +675,7 @@
     )} zoom={view.zoom ?? view.fits} />
 
   <Boxes {document} {commands} bind:view {work} menus={document.chapter ? chapterMenus(macros) : documentMenus(macros)} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
+  <BankPicker picking={bank} onclose={() => pages?.focus()} />
 </div>
 
 <style>

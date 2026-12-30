@@ -263,11 +263,12 @@ impl Text {
     ///
     /// [`TextError::OutOfRange`] when the range is not inside the text.
     pub fn restyled(&self, range: Range<usize>, change: &StyleChange) -> Result<Text, TextError> {
+        let change = change.settled(&self.style_at((range.start + 1).min(range.end)));
         let mut inlines = self.slice(range)?.inlines;
         // `iter_mut` lends each element for changing, one after the other.
         for inline in inlines.iter_mut() {
             if let InlineKind::Run(run) = &mut inline.kind {
-                run.style = run.style.with(change);
+                run.style = run.style.with(&change);
             }
         }
         Ok(Text::from_inlines(inlines))
@@ -280,6 +281,20 @@ impl Text {
         let before = offset.checked_sub(1).and_then(|place| self.at(place));
         let found = before.or_else(|| self.at(offset).filter(|_| offset == 0));
         found.and_then(Inline::as_run).map(|run| run.style.clone()).unwrap_or_default()
+    }
+
+    /// The style of letters typed at an offset: [`Text::style_at`], without what belongs to the words before alone. At
+    /// the end of a link, of a foreign word or of attributes decker does not know, the next words are none of it;
+    /// inside one, they are.
+    pub fn typing_style(&self, offset: usize) -> CharStyle {
+        let (before, after) = (self.style_at(offset), self.at(offset).and_then(Inline::as_run));
+        let after = after.map(|run| run.style.clone()).unwrap_or_default();
+        CharStyle {
+            link: before.link.filter(|link| after.link.as_ref() == Some(link)),
+            language: before.language.filter(|language| after.language.as_ref() == Some(language)),
+            unread: before.unread.filter(|unread| after.unread.as_ref() == Some(unread)),
+            ..before
+        }
     }
 
     /// The stretch of the link a caret at an offset stands in: the characters around it

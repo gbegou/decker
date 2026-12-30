@@ -41,6 +41,7 @@ computer without decker, any program that opens zip files will get them out.
 | `chapters/` | the chapters, if you [keep them in separate files](write/chapters.md) |
 | `references.bib` | the bibliography, in BibTeX |
 | `notations.toml` | notations and acronyms |
+| `values.toml` | [named values](write/values.md) |
 | `figures/`, `media/` | pictures, drawings, videos |
 | `definitions.typ` | your own [Typst definitions](write/typst.md), if you have any |
 | `macros/` | the document's own [macros](macros.md) |

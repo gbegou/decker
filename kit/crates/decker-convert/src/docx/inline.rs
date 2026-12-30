@@ -197,6 +197,12 @@ impl Writer<'_> {
 
     /// A note: its content goes to the part of the notes, its mark stands here.
     fn note(&mut self, content: &Text) -> String {
+        // The mark of a note counted apart is written, and Word does not count it.
+        let mark = self.letter.clone().map(|letter| {
+            let count = self.notes_apart.entry(letter.clone()).or_default();
+            *count += 1;
+            format!("{letter}{}", self.layout.notes.numeral.write(*count))
+        });
         // The content is written as a text of its own: no comment is marked in it, and a
         // note added as a tracked change has all its content added too.
         let outer = (self.in_note, self.block_revision.take(), self.revision.clone());
@@ -205,13 +211,17 @@ impl Writer<'_> {
         let runs = self.text(content);
         // Assigning to a tuple of fields puts back the three values kept in `outer`.
         (self.in_note, self.block_revision, self.revision) = outer;
-        self.notes.push(runs);
+        self.notes.push((mark.clone(), runs));
         let (element, style) = if self.layout.notes.endnotes {
             ("endnoteReference", "EndnoteReference")
         } else {
             ("footnoteReference", "FootnoteReference")
         };
-        let mark = format!("<w:{element} w:id=\"{}\"/>", self.notes.len());
+        let id = self.notes.len();
+        let mark = match mark {
+            Some(mark) => format!("<w:{element} w:customMarkFollows=\"1\" w:id=\"{id}\"/><w:t>{mark}</w:t>"),
+            None => format!("<w:{element} w:id=\"{id}\"/>"),
+        };
         self.run(&format!("<w:rStyle w:val=\"{style}\"/>"), &mark)
     }
 

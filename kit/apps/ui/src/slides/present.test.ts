@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import type { Element } from "../wire/Element";
 import type { Presentation } from "../wire/Presentation";
 import type { Slide } from "../wire/Slide";
-import type { Visibility } from "../wire/Visibility";
 import {
   appearSteps,
   clicksOf,
@@ -37,7 +36,7 @@ const element = (id: number, clicks: number[]): Element => ({
   kind: { type: "Formula", value: { source: "x" } } as never,
 });
 
-const slide = (id: number, elements: Element[], visibility: Visibility = "Everywhere"): Slide => ({
+const slide = (id: number, elements: Element[], only: string[] = []): Slide => ({
   id,
   attrs: {
     name: "",
@@ -46,7 +45,7 @@ const slide = (id: number, elements: Element[], visibility: Visibility = "Everyw
     subsection: null,
     background: null,
     transition: { effect: "Cut", duration: 0 },
-    visibility,
+    only,
   },
   elements,
   notes: [],
@@ -64,11 +63,12 @@ test("a slide has as many clicks as its last build, those inside groups too", ()
 
 test("presenting goes through every click of every slide of the talk", () => {
   const presentation = {
+    meta: { editions: [] },
     slides: [
       slide(1, [element(1, [1])]),
-      slide(2, [], "HandoutOnly"),
-      slide(3, [], "TalkOnly"),
-      slide(4, [], "Draft"),
+      slide(2, [], ["handout"]),
+      slide(3, [], ["talk"]),
+      slide(4, [], ["draft"]),
     ],
   } as unknown as Presentation;
   const moments = momentsOf(presentation);
@@ -98,7 +98,8 @@ test("appearing at a click is hidden at first, then shown at that click", () => 
 
 /** Four slides: the first with two clicks, the second a draft. */
 const talk = {
-  slides: [slide(1, [element(1, [1, 2])]), slide(2, [], "Draft"), slide(3, []), slide(4, [element(2, [1])])],
+  meta: { editions: [] },
+  slides: [slide(1, [element(1, [1, 2])]), slide(2, [], ["draft"]), slide(3, []), slide(4, [element(2, [1])])],
 } as unknown as Presentation;
 
 test("the presenter sees where a moment is and what comes next, slides not in the talk left out", () => {

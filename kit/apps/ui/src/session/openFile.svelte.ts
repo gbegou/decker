@@ -23,6 +23,7 @@ import type { Diagnostic } from "../wire/Diagnostic";
 import type { EntrySummary } from "../wire/EntrySummary";
 import type { Event } from "../wire/Event";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
+import type { Edition } from "../wire/Edition";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
@@ -165,10 +166,14 @@ export abstract class OpenFile {
     void this.backend.call({ type: "SetAuthor", value: { session: this.session, author } });
   }
 
+  /** What a change waits for before it can be sent, a font to be copied: a command that comes next waits for it too. */
+  protected underway: Promise<unknown> | null = null;
+
   /** Asks the session where things stand now, ahead of the pages. */
   private async catchUp(): Promise<void> {
     // The answer would else be that there is nothing to save, just after a key in the source.
     this.flush();
+    if (this.underway) await this.underway;
     const reply = await this.backend.call({ type: "Now", value: { session: this.session } });
     if (reply.type !== "Now") return;
     this.takeShown(reply.value);
@@ -349,8 +354,21 @@ export abstract class OpenFile {
 
   /** Puts a text on the clipboard, and says so. */
   async copyText(text: string): Promise<void> {
-    await this.backend.copy(text);
-    this.told = say("source.copied");
+    if (await this.onClipboard(this.backend.copy(text))) this.told = say("source.copied");
+  }
+
+  /**
+   * Waits for something to be on the clipboard. The system can refuse, when another program holds the clipboard: the
+   * window then says that nothing was copied. Gives whether it is there: what is cut goes away only then.
+   */
+  protected onClipboard(written: Promise<void>): Promise<boolean> {
+    return written.then(
+      () => true,
+      () => {
+        this.refused = say("copy.failed");
+        return false;
+      },
+    );
   }
 
   /**
@@ -427,22 +445,29 @@ export abstract class OpenFile {
     throw new CallFailed(this.refused);
   }
 
+  /** The editions it can be exported in, the one used by itself first; empty when there is nothing to choose. */
+  editions(): Promise<Edition[]> {
+    return Promise.resolve([]);
+  }
+
   /**
    * Writes it in another format: at a folder for a format made of several files (a Typst
    * project), at a file otherwise. Gives what could not be written as it is here (nothing,
    * most often). Throws `CallFailed` with the reason. `ask` is called when the document has drawings in
    * LaTeX code that nobody agreed to typeset yet, and gives the answer; null exports nothing, and gives null.
-   * `chapterOnly`, in the window of a chapter, writes this chapter and not the whole document.
+   * `chapterOnly`, in the window of a chapter, writes this chapter and not the whole document. `edition` is the one
+   * written, null for the first.
    */
   async exportAs(
     format: ExportFormat,
     path: string,
     ask: (files: string[]) => Promise<DrawingsAsked | null>,
     chapterOnly = false,
+    edition: string | null = null,
   ): Promise<Diagnostic[] | null> {
     this.flush();
     const written = (drawings: DrawingsAsked) =>
-      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings, chapter_only: chapterOnly } });
+      this.backend.call({ type: "Export", value: { session: this.session, format, path, drawings, chapter_only: chapterOnly, ...(edition === null ? {} : { edition }) } });
     let reply = await written("Ask");
     if (reply.type === "DrawingsNeedConsent") {
       const answer = await ask(reply.value);

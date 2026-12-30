@@ -31,6 +31,7 @@ mod translated;
 mod words;
 
 pub use resaved::resaved;
+pub(crate) use resaved::{each_formula, each_inline};
 pub use translated::translated;
 
 use std::collections::BTreeSet;
@@ -247,7 +248,7 @@ fn in_order(
     // What we added after a block stays with it, up to a title, which starts something else. A block of theirs that
     // goes on with a theorem or an item stands right after it.
     let belongs = |own_rank: usize, their_rank: Option<usize>| match their_rank.map(|rank| &their[rank]) {
-        Some(block) if block.attrs.continues => own[own_rank].attrs.continues,
+        Some(block) if block.attrs.continues => own[own_rank].attrs.depth() >= block.attrs.depth(),
         Some(block) => is_title(block) || !is_title(&own[own_rank]),
         None => !is_title(&own[own_rank]),
     };

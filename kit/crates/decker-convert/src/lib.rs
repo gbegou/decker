@@ -32,6 +32,7 @@
 //! shows after the export or the import. `docs/dev/architecture/formats.md` tells more.
 
 mod anonymous;
+mod answers;
 mod chapter_only;
 mod chapters;
 mod cited;
@@ -268,7 +269,11 @@ pub fn import_presentation(
 }
 
 #[cfg(test)]
+mod tests_answers;
+#[cfg(test)]
 mod tests_notation_languages;
+#[cfg(test)]
+mod tests_solutions;
 
 #[cfg(test)]
 mod tests {

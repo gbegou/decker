@@ -15,7 +15,7 @@ interface Common {
   path: string;
   /** The name of the field in the words table. */
   words: keyof Words;
-  /** The yes or no without which the field does nothing: it shows only when that is ticked. */
+  /** The yes or no, or the length, without which the field does nothing: it shows only when that is ticked, or not 0. */
   needs?: string;
 }
 
@@ -26,21 +26,20 @@ export type Field =
   | (Common & { kind: "number"; min: number; max: number })
   /**
    * A number with decimals (a length in points, an angle). `nullable`: an empty field
-   * stands for `null` ("the theme's").
+   * stands for `null` ("the theme's"). `digits`: how many decimals are kept and shown, 2 when not said.
    */
-  | (Common & { kind: "decimal"; min?: number; max?: number; nullable?: boolean })
+  | (Common & { kind: "decimal"; min?: number; max?: number; nullable?: boolean; digits?: number })
   /**
    * A text; `hint` is shown while it is empty. `nullable`: an empty field stands for
-   * `null` rather than an empty text. `short`: a length or a word, two of them on a line. `offers`: names
-   * offered as it is typed; any other can be typed.
+   * `null` rather than an empty text. `short`: a length or a word, two of them on a line.
    */
-  | (Common & { kind: "text"; hint?: keyof Words; nullable?: boolean; short?: boolean; offers?: readonly (keyof Words)[] })
+  | (Common & { kind: "text"; hint?: keyof Words; nullable?: boolean; short?: boolean })
   /**
    * The name of a font: a text, with the fonts there are offered as it is typed (see
    * `fonts.svelte.ts`). Any other name can be typed: the document may be meant for a
-   * computer that has it.
+   * computer that has it. `math`: a font for formulas.
    */
-  | (Common & { kind: "font"; hint?: keyof Words; nullable?: boolean })
+  | (Common & { kind: "font"; hint?: keyof Words; nullable?: boolean; math?: boolean })
   /** Several lines of code (Typst markup, a formula), in a box of `rows` lines, kept as typed. */
   | (Common & { kind: "code"; rows: number })
   /** One of a few values; `null` may be one of them ("none"). */
@@ -57,6 +56,8 @@ export type Field =
 /** Fields under a title. */
 export interface Group {
   title: keyof Words;
+  /** Whether the names of its fields ("Left") need the title to be understood away from the panel. */
+  said?: boolean;
   fields: Field[];
 }
 
@@ -68,6 +69,13 @@ export function valueAt(object: unknown, path: string): unknown {
     value = (value as Record<string, unknown>)[name];
   }
   return value;
+}
+
+/** Whether a field does something in an object, and so shows: what it needs is ticked, or a length that is not 0. */
+export function isOffered(field: Field, object: unknown): boolean {
+  if (!field.needs) return true;
+  const needed = valueAt(object, field.needs);
+  return typeof needed === "string" ? !/^\s*(0*\.?0*\s*[a-z]*)$/i.test(needed) : needed === true;
 }
 
 /** A copy of an object with another value at a path, made where it is not there yet. The object is not changed. */
@@ -121,15 +129,20 @@ export const GREY: Rgb = { red: 128, green: 128, blue: 128 };
 
 /**
  * The number a decimal field gives: what was typed, kept between its bounds and
- * rounded to a hundredth of a point; `null` for an empty field that may be empty, and
+ * rounded to its `digits` (a hundredth when it says none); `null` for an empty field that may be empty, and
  * `undefined` for something that is no number (the field is left as it was).
  */
-export function decimalOf(typed: string, field: { min?: number; max?: number; nullable?: boolean }): number | null | undefined {
+export function decimalOf(typed: string, field: { min?: number; max?: number; nullable?: boolean; digits?: number }): number | null | undefined {
   if (typed.trim() === "") return field.nullable ? null : undefined;
   const value = Number(typed);
   if (!Number.isFinite(value)) return undefined;
   const kept = Math.min(Math.max(value, field.min ?? -Infinity), field.max ?? Infinity);
-  return Math.round(kept * 100) / 100;
+  return roundedTo(kept, field.digits);
+}
+
+/** A number with this many decimals at most. */
+export function roundedTo(value: number, digits = 2): number {
+  return Math.round(value * 10 ** digits) / 10 ** digits;
 }
 
 /** The sizes of paper offered, as the width and the height of a page. */
@@ -139,9 +152,6 @@ export const PAPERS: { words: keyof Words; width: string; height: string }[] = [
   { words: "layout.a5", width: "148mm", height: "210mm" },
   { words: "layout.b5", width: "176mm", height: "250mm" },
 ];
-
-/** The math fonts decker comes with. Those of the computer or of the document can be typed. */
-const MATH_FONTS = ["layout.firaMath", "layout.computerModern"] as const;
 
 /** The options of the layout that have a field in the panel of the document. */
 export const LAYOUT: Group[] = [
@@ -172,14 +182,17 @@ export const LAYOUT: Group[] = [
     title: "layout.text",
     fields: [
       { kind: "font", path: "text.font", words: "layout.font", hint: "layout.automatic" },
-      { kind: "text", path: "text.math_font", words: "layout.mathFont", hint: "layout.automatic", offers: MATH_FONTS },
+      { kind: "font", path: "text.math_font", words: "layout.mathFont", hint: "layout.automatic", math: true },
       { kind: "text", path: "text.size", words: "layout.size", hint: "layout.sizeHint", short: true },
-      { kind: "decimal", path: "text.leading", words: "layout.leading", min: 0.8, max: 3 },
+      // The space between two lines, not from one to the next: 0.65 is usual, and journals set 0.526. The limits are
+      // those of a file (`limits.rs` of decker-layout).
+      { kind: "decimal", path: "text.leading", words: "layout.leading", min: 0, max: 10, digits: 3 },
       { kind: "text", path: "text.indent", words: "layout.indent", hint: "layout.lengthHint", short: true },
       {
         kind: "choice",
         path: "text.indent_first",
         words: "layout.indentFirst",
+        needs: "text.indent",
         choices: [
           { value: "auto", words: "layout.indentFirstAuto" },
           { value: "always", words: "layout.indentFirstAlways" },
@@ -197,15 +210,21 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "running.header.left", words: "layout.headerLeft", hint: "layout.runningHint" },
       { kind: "text", path: "running.header.center", words: "layout.headerCenter", hint: "layout.runningHint" },
       { kind: "text", path: "running.header.right", words: "layout.headerRight", hint: "layout.runningHint" },
-      { kind: "text", path: "running.left_header.left", words: "layout.leftHeaderLeft", hint: "layout.runningHint", needs: "page.two_sided" },
-      { kind: "text", path: "running.left_header.center", words: "layout.leftHeaderCenter", hint: "layout.runningHint", needs: "page.two_sided" },
-      { kind: "text", path: "running.left_header.right", words: "layout.leftHeaderRight", hint: "layout.runningHint", needs: "page.two_sided" },
       { kind: "check", path: "running.header_italic", words: "layout.headerItalic" },
       { kind: "check", path: "running.header_rule", words: "layout.headerRule" },
       { kind: "check", path: "running.first_page_header", words: "layout.firstPageHeader" },
       { kind: "text", path: "running.footer.left", words: "layout.footerLeft", hint: "layout.runningHint" },
       { kind: "text", path: "running.footer.center", words: "layout.footerCenter", hint: "layout.runningHint" },
       { kind: "text", path: "running.footer.right", words: "layout.footerRight", hint: "layout.runningHint" },
+    ],
+  },
+  {
+    title: "layout.leftPages",
+    said: true,
+    fields: [
+      { kind: "text", path: "running.left_header.left", words: "layout.leftHeaderLeft", hint: "layout.runningHint", needs: "page.two_sided" },
+      { kind: "text", path: "running.left_header.center", words: "layout.leftHeaderCenter", hint: "layout.runningHint", needs: "page.two_sided" },
+      { kind: "text", path: "running.left_header.right", words: "layout.leftHeaderRight", hint: "layout.runningHint", needs: "page.two_sided" },
     ],
   },
   {
@@ -219,6 +238,7 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "headings.above", words: "layout.headingAbove", hint: "layout.lengthHint", short: true },
       { kind: "text", path: "headings.below", words: "layout.headingBelow", hint: "layout.lengthHint", short: true },
       { kind: "check", path: "headings.chapters", words: "layout.chapters" },
+      { kind: "check", path: "headings.keep_figure", words: "layout.keepFigure" },
     ],
   },
   {

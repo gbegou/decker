@@ -2,12 +2,11 @@ import type { ShapeKind } from "../wire/ShapeKind";
 import type { SlideShape } from "../wire/SlideShape";
 import { expect, test } from "vitest";
 import { colorOf, decimalOf, hexOf } from "../document/fields";
-import type { SlideAttrs } from "../wire/SlideAttrs";
 import { en } from "../words/en";
-import { FORMULA, PARAGRAPHS, paragraphChanges, paragraphOf, PICTURE, PLACE, SHAPE, shapeChanged, shapeFields, SLIDE, slideChanges, TABLE, TEXT_BOX, TYPST } from "./fields";
+import { FORMULA, PARAGRAPHS, paragraphChanges, paragraphOf, PICTURE, PLACE, SHAPE, shapeChanged, shapeFields, type PlacedAttrs, slideChanges, slideFields, TABLE, TEXT_BOX, TRANSITION, TYPST } from "./fields";
 
 test("every field of the panels of slides has its words", () => {
-  for (const group of [...PLACE, ...TEXT_BOX, ...SHAPE, ...PICTURE, ...TABLE, ...FORMULA, ...TYPST, ...PARAGRAPHS, ...SLIDE]) {
+  for (const group of [...PLACE, ...TEXT_BOX, ...SHAPE, ...PICTURE, ...TABLE, ...FORMULA, ...TYPST, ...PARAGRAPHS, slideFields([]), slideFields(["short"]), ...TRANSITION]) {
     expect(en[group.title]).toBeDefined();
     for (const field of group.fields) {
       expect(en[field.words], field.path).toBeDefined();
@@ -31,19 +30,20 @@ test("a decimal field keeps to its bounds, and an empty one is null only where t
 });
 
 test("a slide's changed attributes become the changes the session takes", () => {
-  const before: SlideAttrs = {
+  const before: PlacedAttrs = {
     name: "",
     layout: null,
     section: null,
     subsection: null,
     background: null,
     transition: { effect: "Cut", duration: 0.5 },
-    visibility: "Everywhere",
+    only: [],
+    place: "both",
   };
-  const after = { ...before, visibility: "TalkOnly" as const, transition: { effect: "Fade" as const, duration: 0.5 } };
+  const after = { ...before, place: "talk" as const, transition: { effect: "Fade" as const, duration: 0.5 } };
   expect(slideChanges(before, after)).toEqual([
     { type: "Transition", value: { effect: "Fade", duration: 0.5 } },
-    { type: "Visibility", value: "TalkOnly" },
+    { type: "Only", value: ["talk"] },
   ]);
   expect(slideChanges(before, before)).toEqual([]);
 });

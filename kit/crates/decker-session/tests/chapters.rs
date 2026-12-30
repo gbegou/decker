@@ -152,11 +152,12 @@ fn a_save_that_stops_between_two_files_loses_nothing() {
         // A new chapter, in a file that is not there yet.
         let after = Some(block(&before, "Too Long."));
         let heading = decker_doc::Heading { text: Text::plain("Late"), ..decker_doc::Heading::default() };
-        let late = Command::InsertBlock { after, kind: Box::new(BlockKind::Heading(heading)), continues: false };
+        let late =
+            Command::InsertBlock { after, kind: Box::new(BlockKind::Heading(heading)), continues: false, deeper: None };
         before.run(late, None).expect("put in");
         let after = Some(block(&before, "Late"));
         let kind = Box::new(BlockKind::Paragraph(decker_doc::Paragraph { text: Text::plain("Last.") }));
-        before.run(Command::InsertBlock { after, kind, continues: false }, None).expect("put in");
+        before.run(Command::InsertBlock { after, kind, continues: false, deeper: None }, None).expect("put in");
         before.run(Command::KeepInFiles { chapters: vec![] }, None).expect("kept in files");
         let whole = before.text().expect("written");
 

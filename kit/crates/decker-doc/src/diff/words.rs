@@ -65,7 +65,7 @@ pub(super) fn marked(text: Text, revision: &Revision) -> Text {
 }
 
 /// A text without the marks of comments, in its notes too.
-pub(super) fn without_comments(text: &Text) -> Text {
+pub(crate) fn without_comments(text: &Text) -> Text {
     let mut inlines = text.inlines().to_vec();
     for inline in &mut inlines {
         inline.comments.clear();

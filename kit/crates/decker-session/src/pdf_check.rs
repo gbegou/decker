@@ -5,7 +5,7 @@
 //! without typesetting, so that a window can list what to do while the options are chosen. What
 //! only the pages tell (a letter no font has, a picture inside Typst code) stays for Typst to say.
 
-use decker_doc::{BlockKind, Diagnostic, Document, FileDate, Picture, Place, WrittenMetadata};
+use decker_doc::{BlockKind, Diagnostic, Document, Edition, FileDate, Picture, Place, WrittenMetadata};
 use decker_slides::{Element, ElementKind, Presentation, SlideId};
 
 use crate::pdf_choices::PdfChoices;
@@ -111,7 +111,11 @@ pub fn check_pdf(document: &Document, choices: &PdfChoices) -> Vec<Diagnostic> {
     let mut found = demands.of_file(&choices.written(&document.meta), choices);
     // The level of the heading before.
     let mut above = 0;
-    for block in document.blocks() {
+    // What the file leaves out needs nothing.
+    let edition = document.in_edition(choices.edition.as_deref(), document.blocks());
+    let hidden = edition.map(|one| one.not_printed(one.meta.editions.first().unwrap_or(&Edition::default())));
+    let hidden = hidden.unwrap_or_default();
+    for block in document.blocks().iter().filter(|block| !hidden.contains(&block.id)) {
         match &block.kind {
             BlockKind::Figure(figure) => {
                 for picture in &figure.pictures {

@@ -66,9 +66,24 @@ pub(super) fn changed(before: &Document, now: &Document) -> Option<Changed> {
 /// Whether blocks can be typeset by themselves and put on the page where they were: they are
 /// printed where they stand, and nothing they hold decides of other pages.
 pub(super) fn can_stand_alone(blocks: &[Block], layout: &ResolvedLayout) -> bool {
+    // What is counted apart, S1, S2…, is numbered on the whole document.
+    let mut open: Option<u8> = None;
+    let mut is_apart = |block: &Block| {
+        let depth = block.attrs.depth();
+        if open.is_none_or(|open| depth <= open) {
+            open = block.tags().next().is_some().then_some(depth);
+        }
+        open.is_some()
+    };
+    let is_numbered =
+        |block: &Block| !matches!(block.kind, BlockKind::Paragraph(_) | BlockKind::ListItem(_) | BlockKind::Theorem(_));
+    if blocks.iter().any(|block| is_apart(block) && is_numbered(block)) {
+        return false;
+    }
     blocks.iter().enumerate().all(|(rank, block)| {
         let kind = match &block.kind {
-            BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => false,
+            // Another space moves the question it is kept with.
+            BlockKind::Answer(_) | BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => false,
             // A chapter starts a page: only as the first thing is it where it was.
             BlockKind::Heading(heading) => {
                 !heading.appendix && (rank == 0 || !layout.headings.chapters || heading.level > 1)

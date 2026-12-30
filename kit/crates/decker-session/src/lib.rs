@@ -46,6 +46,7 @@ mod clock;
 mod companions;
 mod complete;
 mod count;
+mod exam;
 mod folder;
 mod history;
 mod kept_text;
@@ -90,12 +91,13 @@ mod written;
 
 pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
 pub use chapter_at::ChapterAt;
-pub use check::{check, Checked};
+pub use check::{check, parts_left_out, Checked};
 pub use clock::now;
 pub use companions::{Bibliography, Companions};
 pub use complete::{Citable, EntrySummary, Names, Offer, Offered};
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use decker_container::{existing_path, full_path, future_path};
+pub use exam::create_exam;
 pub use folder::{is_presentation, Folder, FolderError, DOCUMENT_FILE, PRESENTATION_FILE};
 pub use history::{FileEdit, History, Stepped};
 pub use kept_text::read as read_text;
@@ -115,9 +117,10 @@ pub use notations::{
     UsePlace, Words,
 };
 pub use open::{
-    with_both, BibChange, BibEntriesChanged, BibliographyError, CaptionPlace, Copied, Delta, Done, EchoDelta,
-    FoundAgain, FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged, NotationsError,
-    OnClash, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart,
+    with_both, BibChange, BibEntriesChanged, BibliographyError, BroughtQuestions, CaptionPlace, Copied, Delta, Done,
+    EchoDelta, ForFile, FoundAgain, FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged,
+    NotationsError, OnClash, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart, ValueChange,
+    ValueRow, ValuesView,
 };
 pub use others::Others;
 pub use pdf_check::{check_pdf, check_slides_pdf};

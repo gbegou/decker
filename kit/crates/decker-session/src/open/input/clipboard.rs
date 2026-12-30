@@ -95,7 +95,8 @@ impl OpenDocument {
         let pasted = match cells_of_text(text).filter(|_| !source && self.cell_focus().is_some()) {
             Some(rows) => self.paste_cells(rows)?,
             None => {
-                let blocks = if source { self.read_source(text) } else { None }.unwrap_or_else(|| plain(text));
+                let blocks = if source { self.read_source(text) } else { None }
+                    .unwrap_or_else(|| plain(text).into_iter().map(Pasted::from).collect());
                 self.paste_kinds(blocks)?
             }
         };
@@ -106,24 +107,29 @@ impl OpenDocument {
     /// Pastes blocks the host read from another program's HTML, as one step to undo.
     pub(super) fn paste_parsed(&mut self, blocks: Vec<BlockKind>) -> Result<bool, EditError> {
         let depth = self.history.depth();
-        let pasted = self.paste_kinds(blocks)?;
+        let pasted = self.paste_kinds(blocks.into_iter().map(Pasted::from).collect())?;
         self.history.join_since(depth, PASTE);
         Ok(pasted)
     }
 
     /// Puts blocks where the caret is, the way their number and the caret's place ask.
-    fn paste_kinds(&mut self, blocks: Vec<BlockKind>) -> Result<bool, EditError> {
+    fn paste_kinds(&mut self, blocks: Vec<Pasted>) -> Result<bool, EditError> {
         Ok(match blocks.as_slice() {
             [] => false,
             // A table pasted where the caret is in a cell of a table: its cells go over
             // the cells from there.
-            [BlockKind::Table(table)] if self.cell_focus().is_some() => self.paste_cells(table.rows.clone())?,
-            [BlockKind::Paragraph(paragraph)] => self.put(paragraph.text.clone())?,
+            [Pasted { kind: BlockKind::Table(table), .. }] if self.cell_focus().is_some() => {
+                self.paste_cells(table.rows.clone())?
+            }
+            // One with tags stays a block: its words are not for every edition.
+            [Pasted { kind: BlockKind::Paragraph(paragraph), only, .. }] if only.is_empty() => {
+                self.put(paragraph.text.clone())?
+            }
             _ if self.in_small_text() => {
                 // A cell or a caption holds one text: the pasted blocks go in as their
                 // words, one after the other.
                 let words: Vec<String> =
-                    blocks.iter().filter_map(|kind| kind.text(&Part::Body)).map(Text::to_plain).collect();
+                    blocks.iter().filter_map(|pasted| pasted.kind.text(&Part::Body)).map(Text::to_plain).collect();
                 self.put(Text::plain(&words.join(" ")))?
             }
             _ => self.paste_blocks(blocks)?,
@@ -131,7 +137,7 @@ impl OpenDocument {
     }
 
     /// The blocks a source describes; `None` when it cannot be read as a document.
-    fn read_source(&self, text: &str) -> Option<Vec<BlockKind>> {
+    fn read_source(&self, text: &str) -> Option<Vec<Pasted>> {
         if !text.contains('\n') {
             // One line: words copied from inside a paragraph. They are read as a line
             // of text, where the spaces at the ends count; read as a document, they
@@ -139,10 +145,15 @@ impl OpenDocument {
             let labels = self.others().labels_with(&self.document);
             let names = Names { labels, acronyms: self.companions.acronyms() };
             let text = decker_text::markdown::read(text, &names);
-            return Some(vec![BlockKind::Paragraph(Paragraph { text })]);
+            return Some(vec![Pasted::from(BlockKind::Paragraph(Paragraph { text }))]);
         }
         let fragment = decker_doc::format::read(text, &self.companions.acronyms()).ok()?;
-        Some(fragment.blocks().iter().map(|block| block.kind.clone()).collect())
+        let pasted = |block: &Block| Pasted {
+            depth: block.attrs.depth(),
+            only: block.attrs.only.clone(),
+            kind: block.kind.clone(),
+        };
+        Some(fragment.blocks().iter().map(pasted).collect())
     }
 
     /// Whether the caret is in a text that cannot be cut in two blocks: a cell, a
@@ -152,14 +163,28 @@ impl OpenDocument {
     }
 
     /// Puts several blocks where the caret is.
-    fn paste_blocks(&mut self, blocks: Vec<BlockKind>) -> Result<bool, EditError> {
+    fn paste_blocks(&mut self, blocks: Vec<Pasted>) -> Result<bool, EditError> {
         self.delete_range()?;
-        let (mut after, emptied) = self.make_room()?;
-        for kind in blocks {
-            self.command(Command::InsertBlock { after, kind: Box::new(kind), continues: false })?;
+        let Room { mut after, emptied, depth } = self.make_room()?;
+        // The tags of the place, for the blocks that have none of their own.
+        let mut place = emptied.and_then(|id| self.document.block(id)).map(|block| block.attrs.only.clone());
+        for Pasted { depth: own, only, kind } in blocks {
+            self.command(super::insertion(after, kind, depth.saturating_add(own)))?;
             // The new block is the one after `after`, or the first of the document.
             let rank = after.and_then(|id| self.document.index_of(id)).map_or(0, |rank| rank + 1);
-            after = self.document.blocks().get(rank).map(|block| block.id);
+            let Some(made) = self.document.blocks().get(rank) else { continue };
+            after = Some(made.id);
+            let given = &made.attrs.only;
+            // The first one is made between what was there.
+            let place = place.get_or_insert_with(|| given.clone());
+            let wanted = match own {
+                _ if !only.is_empty() => only,
+                0 => place.clone(),
+                _ => Vec::new(),
+            };
+            if wanted != *given {
+                self.command(Command::SetOnly { blocks: vec![made.id], only: wanted })?;
+            }
         }
         if let Some(empty) = emptied {
             self.command(Command::RemoveBlock { block: empty })?;
@@ -173,34 +198,63 @@ impl OpenDocument {
         Ok(true)
     }
 
-    /// Makes the place where blocks are pasted. Gives the block they go after (`None`
-    /// for the start of the document) and, when the caret was in an empty paragraph,
-    /// that paragraph: the pasted blocks take its place.
-    fn make_room(&mut self) -> Result<(Option<BlockId>, Option<BlockId>), EditError> {
+    /// Makes the place where blocks are pasted.
+    fn make_room(&mut self) -> Result<Room, EditError> {
         let before = |open: &OpenDocument, block: BlockId| {
             let rank = open.document.index_of(block).unwrap_or(0);
             rank.checked_sub(1).and_then(|rank| open.document.blocks().get(rank)).map(|block| block.id)
         };
+        let next_to =
+            |open: &OpenDocument, block: BlockId| open.document.block(block).map_or(0, decker_doc::depth_next_to);
         match self.selection.clone() {
-            Selection::Nothing => Ok((self.document.blocks().last().map(|block| block.id), None)),
-            Selection::Block(block) => Ok((Some(block), None)),
+            Selection::Nothing => {
+                Ok(Room { after: self.document.blocks().last().map(|block| block.id), emptied: None, depth: 0 })
+            }
+            Selection::Block(block) => Ok(Room { after: Some(block), emptied: None, depth: next_to(self, block) }),
             Selection::Text { focus, .. } => {
                 let length = self.document.text(focus.block, &focus.part).map_or(0, Text::len);
+                let own = self.document.block(focus.block).map_or(0, |block| block.attrs.depth());
                 if length == 0 {
-                    Ok((Some(focus.block), Some(focus.block)))
+                    Ok(Room { after: Some(focus.block), emptied: Some(focus.block), depth: own })
                 } else if focus.offset == 0 {
-                    Ok((before(self, focus.block), None))
+                    Ok(Room { after: before(self, focus.block), emptied: None, depth: own })
                 } else if focus.offset >= length {
-                    Ok((Some(focus.block), None))
+                    Ok(Room { after: Some(focus.block), emptied: None, depth: next_to(self, focus.block) })
                 } else {
                     // In the middle of a paragraph: it is cut in two, and the blocks go
                     // between the halves.
                     self.command(Command::Split { at: focus.clone() })?;
-                    Ok((Some(focus.block), None))
+                    Ok(Room { after: Some(focus.block), emptied: None, depth: next_to(self, focus.block) })
                 }
             }
         }
     }
+}
+
+/// A block that is pasted.
+struct Pasted {
+    /// How many of the pasted ones it is inside of.
+    depth: u8,
+    /// The tags it had where it was copied.
+    only: Vec<String>,
+    /// What it is.
+    kind: BlockKind,
+}
+
+impl From<BlockKind> for Pasted {
+    fn from(kind: BlockKind) -> Pasted {
+        Pasted { depth: 0, only: Vec::new(), kind }
+    }
+}
+
+/// The place where blocks are pasted.
+struct Room {
+    /// The block they go after; `None` for the start of the document.
+    after: Option<BlockId>,
+    /// The empty paragraph the caret was in, whose place they take.
+    emptied: Option<BlockId>,
+    /// How many blocks they go inside of.
+    depth: u8,
 }
 
 /// Cuts the body of the block an end of the selection is in. `keep` gives the part of

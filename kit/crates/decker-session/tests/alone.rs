@@ -377,6 +377,36 @@ fn a_chapter_built_alone_has_the_pages_it_has_in_the_whole() {
 }
 
 #[test]
+fn a_chapter_built_alone_leaves_out_what_its_edition_does() {
+    let place = thesis();
+    let engine = Engine::new();
+    let write = |name: &str, text: &str| std::fs::write(place.path().join(name), text).expect("written");
+    let long = "Said between us.\n\n".repeat(80);
+    // The first chapter is two pages longer for those who have it all, the second one page.
+    write("chapters/theory.md", &format!("{THEORY}\n::: {{only=\"internal\"}}\n{long}\n{long}:::\n"));
+    write("chapters/tank.md", &format!("{TANK}\n::: {{only=\"internal\"}}\n{long}:::\n"));
+    let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    let mut whole = open();
+    whole.refresh(&engine);
+    whole.keep_build();
+    let choices = |edition: &str| decker_session::PdfChoices {
+        chapter: Some(String::from("chapters/tank.md")),
+        edition: Some(edition.to_string()),
+        ..Default::default()
+    };
+    let pages = |open: &OpenDocument, choices: &decker_session::PdfChoices| {
+        open.pdf_and_pages(&engine, choices).expect("there are pages").expect("a PDF").1
+    };
+    assert_eq!((pages(&whole, &choices("")), pages(&whole, &choices("all"))), (1, 3));
+    // The pages of the last build are those that show all: only with these is the chapter built alone.
+    let alone = |edition| open().chapter_as_built("chapters/tank.md", &choices(edition));
+    assert!(alone("").is_none(), "its first page is another");
+    let mut all = alone("all").expect("the pages of the last build");
+    all.refresh(&engine);
+    assert_eq!(pages(&all, &decker_session::PdfChoices { chapter: None, ..choices("all") }), 3);
+}
+
+#[test]
 fn a_chapter_that_asks_something_of_the_others_is_built_with_them() {
     let place = thesis();
     let engine = Engine::new();
@@ -413,7 +443,8 @@ fn a_formula_added_in_a_chapter_alone_has_the_next_number_of_the_document() {
     let mut open = tank(place.path());
     let after = open.document().blocks()[2].id;
     let added = BlockKind::Equation(Equation { source: "e = f".into(), ..Default::default() });
-    open.run(Command::InsertBlock { after: Some(after), kind: Box::new(added), continues: false }, None).expect("put");
+    open.run(Command::InsertBlock { after: Some(after), kind: Box::new(added), continues: false, deeper: None }, None)
+        .expect("put");
     let offered = open.names().after_at("eq", 10);
     let details: Vec<&str> = offered.iter().map(|offer| offer.candidate.detail.as_str()).collect();
     assert_eq!(details, ["Equation 1: a = b", "Equation 2: c = d", "Equation 3: e = f"]);

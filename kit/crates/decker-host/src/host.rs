@@ -17,10 +17,10 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, OnlyWindow, Scratch, Working};
-use decker_session::{ChapterAt, Event, Folder, ProjectSession, Request, Session};
-use decker_typeset::{families_for_text, Engine, Files};
+use decker_session::{create_exam, ChapterAt, Event, Folder, ProjectSession, Request, Session};
+use decker_typeset::Engine;
 
-use crate::exchange::import;
+use crate::exchange::{fonts_of, import};
 use crate::macros::Macros;
 use crate::messages::{Call, OpenedKind, Push, Reply, SessionId};
 use crate::saving::repacked_by;
@@ -205,6 +205,10 @@ impl Host {
             Ok(reply) => return reply,
             Err(call) => call,
         };
+        let call = match self.bank_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         let call = match self.file_call(call) {
             Ok(reply) => return reply,
             Err(call) => call,
@@ -269,17 +273,18 @@ impl Host {
             Call::Close { session } => self.close(session),
             Call::Input { session, input } => self.send(session, Request::Input(input)),
             Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
-            Call::Create { path, title, locale } => {
-                match Folder::create_with(Path::new(&path), &title, &decker_layout::starting_for(&locale)) {
+            Call::Create { path, title, locale, exam } => {
+                let create = if exam { create_exam } else { Folder::create_with };
+                match create(Path::new(&path), &title, &decker_layout::starting_for(&locale)) {
                     Ok(_) => Reply::Done,
                     Err(error) => Reply::Failed(error.to_string()),
                 }
             }
             Call::Bases => Reply::Bases(decker_layout::offered().cloned().collect()),
-            Call::Fonts { session } => match self.folder_of(session) {
-                Ok(folder) => Reply::Fonts(families_for_text(&self.engine, &Files::folder(&folder))),
-                Err(refused) => refused,
-            },
+            Call::Fonts { session } => self.folder_of(session).map_or_else(|no| no, |at| fonts_of(&self.engine, &at)),
+            Call::ComputerFonts => Reply::ComputerFonts(
+                decker_typeset::computer_math_fonts().iter().map(|font| font.family.clone()).collect(),
+            ),
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),

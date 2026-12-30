@@ -23,6 +23,7 @@ use std::collections::BTreeSet;
 use decker_doc::{
     BlockAttrs, BlockKind, Credit, Diagnostic, Document, FileMetadata, Message, Metadata, Operation, Place,
 };
+use decker_science::bib::BibSource;
 use decker_text::{Inline, Text};
 use decker_typeset::{typeset_picture, Engine, PdfRequest};
 
@@ -30,11 +31,15 @@ use decker_typeset::{typeset_picture, Engine, PdfRequest};
 /// when it is told to remove personal information.
 const NOBODY: &str = "Author";
 
-/// The document as its files may show it: without its authors when they are hidden, and signed by
-/// nobody when the file is anonymous. The document itself when it asks for neither. Also with the blocks
+/// The document as its files may show it: without what its edition leaves out, without its authors when they are
+/// hidden, and signed by nobody when the file is anonymous. The document itself when it asks for neither. Also with the blocks
 /// that are printed as plain text made of paragraphs, and the language of a section on each of its blocks: every export starts here.
 pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
-    let spoken = document.with_section_languages();
+    let printed = document.as_printed();
+    let spoken = match printed {
+        Cow::Borrowed(document) => document.with_section_languages(),
+        Cow::Owned(document) => Cow::Owned(document.with_section_languages().into_owned()),
+    };
     let mut shown = match spoken {
         Cow::Borrowed(document) => document.with_plain_paragraphs(),
         Cow::Owned(document) => Cow::Owned(document.with_plain_paragraphs().into_owned()),
@@ -56,7 +61,7 @@ pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
         copy.meta.authors.iter_mut().for_each(|author| author.orcid.clear());
         // One whose passage was deleted is left out of the file: the copy kept for the way back must
         // not hold what the co-author does not see.
-        let shown = commented(copy);
+        let shown = copy.commented();
         copy.comments.retain(|comment| shown.contains(&comment.id.0));
         for comment in &mut copy.comments {
             comment.replies.iter_mut().chain([&mut comment.note]).for_each(unsign);
@@ -67,15 +72,6 @@ pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
         unsign_changes(copy);
     }
     shown
-}
-
-/// The ids of the comments whose passage is still in the text.
-fn commented(document: &Document) -> BTreeSet<u64> {
-    let mut texts = vec![&document.meta.title, &document.meta.summary];
-    for block in document.blocks() {
-        texts.extend(block.kind.parts().iter().filter_map(|part| block.kind.text(part)));
-    }
-    texts.into_iter().flat_map(Text::inlines).flat_map(|inline| inline.comments.iter().copied()).collect()
 }
 
 /// Takes the name and the date off a comment.
@@ -137,6 +133,8 @@ fn unsigned(text: &Text) -> Text {
 pub struct Cleaner {
     /// Whether the export is anonymous.
     anonymous: bool,
+    /// The entries of the bibliography that are not to be in it: only what is left out cites them.
+    pub(crate) left_out: BTreeSet<String>,
     /// What writes the PDF drawings anew, made for the first of them.
     engine: Option<Engine>,
     /// The files that could not be cleaned.
@@ -150,8 +148,16 @@ impl Cleaner {
         Cleaner { anonymous: meta.file.anonymous, ..Cleaner::default() }
     }
 
+    /// A cleaner for a document, which also takes out of its bibliography what only the parts left out cite. The
+    /// document is the whole one, not what is left of it.
+    #[must_use]
+    pub fn of(document: &Document) -> Cleaner {
+        Cleaner { left_out: document.entries_left_out(), ..Cleaner::new(&document.meta) }
+    }
+
     /// A file as it is to be exported. `name` tells its kind by its ending.
     pub fn file(&mut self, name: &str, content: Vec<u8>) -> Vec<u8> {
+        let content = self.without_answers(name, content);
         if !self.anonymous {
             return content;
         }
@@ -180,10 +186,42 @@ impl Cleaner {
 
     /// The text of a bibliography as it is to be exported.
     pub(crate) fn bibliography(&self, name: &str, text: String) -> String {
+        let text = String::from_utf8_lossy(&self.without_answers(name, text.into_bytes())).into_owned();
         if self.anonymous && name.to_lowercase().ends_with(".bib") {
             return public_entries(&text);
         }
         text
+    }
+
+    /// A bibliography without the entries that only the parts left out cite; any other file as it is. An entry that
+    /// another one of the file takes fields from stays.
+    fn without_answers(&self, name: &str, content: Vec<u8>) -> Vec<u8> {
+        let name = name.to_lowercase();
+        if self.left_out.is_empty() {
+            return content;
+        }
+        if name.ends_with(".yml") || name.ends_with(".yaml") {
+            return without_keys(&String::from_utf8_lossy(&content), &self.left_out).into_bytes();
+        }
+        if !name.ends_with(".bib") {
+            return content;
+        }
+        let mut source = BibSource::parse(&String::from_utf8_lossy(&content));
+        let kept = source.entries().filter(|entry| !self.left_out.contains(&entry.key));
+        let named =
+            kept.flat_map(|entry| ["crossref", "xref", "xdata"].into_iter().filter_map(|field| entry.get(field)));
+        let needed: BTreeSet<String> = named.flat_map(|keys| keys.split(',')).map(|key| key.trim().into()).collect();
+        let mut has_changed = false;
+        for key in self.left_out.iter().filter(|key| !needed.contains(*key)) {
+            while source.remove(key) {
+                has_changed = true;
+            }
+        }
+        if has_changed {
+            source.text().into_bytes()
+        } else {
+            content
+        }
     }
 
     /// The drawing of a PDF in a new PDF, which says nothing of itself.
@@ -218,6 +256,19 @@ pub(crate) fn picture_as_pdf(page: &decker_typeset::Compiled, anonymous: bool) -
     };
     let request = PdfRequest { metadata: anonymous.then_some(&nothing), ..PdfRequest::default() };
     page.pdf_as(&request).map_err(|error| error.to_string())
+}
+
+/// A YAML bibliography without these entries, which start at the first column and go on to the next that does.
+fn without_keys(text: &str, keys: &BTreeSet<String>) -> String {
+    let mut is_left_out = false;
+    let kept = text.split_inclusive('\n').filter(|line| {
+        if line.starts_with(|first: char| !first.is_whitespace() && first != '#') {
+            let key = line.split_once(':').map_or("", |(key, _)| key.trim().trim_matches(['"', '\'']));
+            is_left_out = keys.contains(key);
+        }
+        !is_left_out
+    });
+    kept.collect()
 }
 
 /// A bibliography without what a person or a program keeps in it for themselves.

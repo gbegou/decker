@@ -24,8 +24,11 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const app = join(here, "..");
 const decker = process.env.DECKER ?? join(app, "../../target/debug/decker");
 
-/** Starts everything. Returns what the tests need, and `stop` to end it all. */
-export async function start() {
+/**
+ * Starts everything. Returns what the tests need, and `stop` to end it all. `env`: variables of the environment for
+ * the program that holds the documents.
+ */
+export async function start({ env = {} } = {}) {
   const servePort = await freePort();
   const settingsFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
   let serve;
@@ -33,7 +36,7 @@ export async function start() {
   const startServe = async () => {
     serve = spawn(decker, ["serve", "--assistants", "--port", String(servePort)], {
       stdio: ["ignore", "pipe", "inherit"],
-      env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder },
+      env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder, ...env },
     });
     // `decker serve` prints one line once it listens.
     await new Promise((resolve, reject) => {

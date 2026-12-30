@@ -552,8 +552,11 @@ terminal and Write offer it.
    with its default, and use it in the template (`decker-typeset/template/decker.typ`).
 2. Add one line to `LAYOUT` in `kit/apps/ui/src/document/fields.ts`: the path of the
    option (`text.justify`), the kind of field (`check`, `number`, `text`, `choice`) and
-   the name of its words.
+   the name of its words. `needs` names another option without which this one does nothing: the field shows only when
+   that one is ticked, or is a length that is not 0.
 3. Add the words to `kit/apps/ui/src/words/layout.ts`. A test fails if they are missing.
+4. When people call it something else, add that word and the path to `DOCUMENT_FIELDS` in
+   `kit/apps/ui/src/commands/otherWords.ts`: the palette then finds the field by it.
 
 Nothing else: `parts/inspect/Fields.svelte` draws the field and sends the change.
 

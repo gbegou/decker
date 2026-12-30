@@ -36,6 +36,8 @@ comemo = "0.5"
 # Finds the fonts of the computer, for the letters decker's fonts do not have (`borrowed.rs`). Typst
 # is built with it already.
 fontdb = "0.23"
+# Tells whether a font file has a table of mathematics (`computer_fonts.rs`); Typst reads fonts with it.
+ttf-parser = "0.25"
 # The fonts decker comes with.
 typst-assets = { version = "0.14", features = ["fonts"] }
 # Reading a PDF made elsewhere, to present it in decker Talk (`pdf_pages.rs`): the reader

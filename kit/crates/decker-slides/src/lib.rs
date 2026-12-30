@@ -31,7 +31,7 @@
 //! | `presentation.rs` | the presentation, where elements are kept ([`Container`]) and found |
 //! | `sample.rs` | a slide for each layout, with sample words: what its picture shows |
 //! | `slide.rs` | slides |
-//! | `visibility.rs` | whether a slide is in the talk, the handout, both or neither |
+//! | `editions.rs` | which slides are in the talk, in the handout, and in the editions of the presentation's own |
 //! | `element.rs` | elements, and the texts inside them ([`Part`]) |
 //! | `kinds.rs`, `shape.rs`, `text.rs` | the kinds of elements |
 //! | `theme.rs` | themes, layouts, placeholders |
@@ -64,6 +64,7 @@ mod credits;
 mod design_changes;
 mod drawing;
 pub mod edit;
+mod editions;
 mod element;
 pub mod format;
 mod formula_colors;
@@ -85,13 +86,14 @@ mod style;
 mod text;
 mod theme;
 mod tone;
-mod visibility;
+mod values;
 
 pub use animation::{Appearance, Changes, Easing, Step, Trigger};
 pub use colors::{contrast, Colors, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
 pub use compare::{compare_slides, without_ids, SlidePair};
 pub use credits::picture_credits;
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
+pub use editions::{is_built_in, slide_count, slide_label, slides_in, Output, SlideNumbers, DRAFT};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
 pub use kinds::{
@@ -114,4 +116,3 @@ pub use style::{Dash, Stroke, Style};
 pub use text::{Paragraph, TextBody, VerticalAlign};
 pub use theme::{Layout, LevelStyle, Placeholder, PlaceholderStyle, Preset, Theme, BETWEEN_POINTS};
 pub use tone::{from_hsl, to_hsl, toned};
-pub use visibility::{slide_count, slide_label, slides_in, Output, SlideNumbers, Visibility};

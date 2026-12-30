@@ -68,7 +68,7 @@ run: hours of it, now and then, would go deeper. The files that failed are in `k
   The commands that make one thing and end (`decker export`) run it with no limit.
 - **A folder with links.** The pages show a picture that is a link to a file elsewhere, as they must for those who keep figures so; the exports copy
   only what is said above. A PDF therefore holds what the pages show.
-- **The credential helpers of the computer's own settings** are started by libgit2 in the folder decker was started from. Started from a terminal in
-  a hostile folder, `git` there would read its settings. Opening a document does not change that folder.
+- **The credential helpers of the computer's own settings** were started by libgit2 in the folder decker was started from, whose settings
+  `git` would read. Since 29 December they start in a new empty folder: [what decker obeys in a history](../architecture/files.md).
 - **MiKTeX**: the checks of TikZ were made with TeX Live. Where the notes of what was read are missing, there is no PDF; whether MiKTeX's own
   installer of packages stays quiet was not seen.

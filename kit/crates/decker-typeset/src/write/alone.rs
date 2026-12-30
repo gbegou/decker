@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{Block, BlockKind, Document, EquationRows, InRow};
+use decker_doc::{ApartParts, Block, BlockKind, Document, EquationRows, Metadata};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -93,6 +93,8 @@ pub(crate) struct Counted {
     figures: BTreeMap<String, usize>,
     /// The notes, numbered through the whole document.
     pub(super) notes: usize,
+    /// Those counted apart, by the letter before their numbers.
+    pub(super) notes_apart: BTreeMap<String, usize>,
     /// Whether the appendices have started.
     pub(super) appendices: bool,
 }
@@ -100,17 +102,49 @@ pub(crate) struct Counted {
 impl Counted {
     /// What there is once these blocks come after it.
     #[must_use]
-    pub(crate) fn and(mut self, blocks: &[Block], layout: &ResolvedLayout) -> Counted {
-        let mut rows = EquationRows::default();
+    pub(crate) fn and(mut self, blocks: &[Block], meta: &Metadata, layout: &ResolvedLayout) -> Counted {
+        let (mut parts, mut rows) = (ApartParts::of(meta), EquationRows::default());
         for block in blocks {
-            self.count(block, rows.next(block), layout);
+            let apart = parts.next(block);
+            let rank = rows.next(block, apart);
+            // Of what is counted apart, only the notes are counted by whoever writes.
+            if let Some(letter) = apart {
+                *self.notes_apart.entry(letter.to_string()).or_default() += notes_of(block);
+            } else {
+                self.count(block, rank, layout);
+            }
         }
         self
     }
 
+    /// The Typst that takes the numbered things among these blocks off the counters. Typst counts what is counted
+    /// apart too, though its numbers are written. `notes` is how many notes were written there.
+    pub(super) fn taken_back<'b>(
+        inside: impl Iterator<Item = &'b Block>,
+        notes: usize,
+        layout: &ResolvedLayout,
+    ) -> String {
+        let mut own = Counted::default();
+        // Typst counts every equation whose number is written, those that share one too.
+        inside.filter(|one| !matches!(one.kind, BlockKind::Heading(_))).for_each(|one| own.count(one, None, layout));
+        let back = |counter: &str, count: usize| format!("#counter({counter}).update(n => n - {count})");
+        let mut out = String::new();
+        if notes > 0 && !layout.notes.endnotes {
+            out.push_str(&back("footnote", notes));
+        }
+        if own.equations > 0 {
+            out.push_str(&back("math.equation", own.equations));
+        }
+        for (kind, count) in &own.figures {
+            out.push_str(&back(&format!("figure.where(kind: {})", typst_kind(kind)), *count));
+        }
+        out
+    }
+
     /// Counts a block. One that a tracked change removes has notes, and no number.
-    fn count(&mut self, block: &Block, row: InRow, layout: &ResolvedLayout) {
-        self.notes += block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(notes_in).sum::<usize>();
+    /// `rank` is that of an equation among those of its row that share a number.
+    fn count(&mut self, block: &Block, rank: Option<usize>, layout: &ResolvedLayout) {
+        self.notes += notes_of(block);
         if block.is_struck() {
             return;
         }
@@ -137,7 +171,7 @@ impl Counted {
             }
             BlockKind::Equation(equation) if equation.numbered && math::is_sound(&equation.source) => {
                 // The equations of a row with letters have one number.
-                self.equations += usize::from(row.letter.is_none_or(|rank| rank == 0));
+                self.equations += usize::from(rank.is_none_or(|rank| rank == 0));
             }
             BlockKind::Figure(_) => figure("image"),
             BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => figure("table"),
@@ -160,15 +194,23 @@ impl Counted {
             out.push_str(&format!("#counter(math.equation).update({})\n", self.equations));
         }
         for (kind, count) in &self.figures {
-            // The kinds that are Typst's own are functions, not strings.
-            let kind = match kind.as_str() {
-                "image" | "table" | "raw" => kind.clone(),
-                own => format!("{own:?}"),
-            };
-            out.push_str(&format!("#counter(figure.where(kind: {kind})).update({count})\n"));
+            out.push_str(&format!("#counter(figure.where(kind: {})).update({count})\n", typst_kind(kind)));
         }
         out
     }
+}
+
+/// A kind of figure as Typst reads it: those that are Typst's own are functions, not strings.
+fn typst_kind(kind: &str) -> String {
+    match kind {
+        "image" | "table" | "raw" => kind.to_string(),
+        own => format!("{own:?}"),
+    }
+}
+
+/// How many notes a block has.
+fn notes_of(block: &Block) -> usize {
+    block.kind.parts().iter().filter_map(|part| block.kind.text(part)).map(notes_in).sum()
 }
 
 /// How many notes a text has, those inside notes included.
@@ -256,6 +298,7 @@ pub(crate) fn write_alone(
     writer.labels.clone_from(labels);
     writer.alone = Some(Alone { printed, notes: counted.notes, boxes: HashMap::new() });
     writer.appendices = counted.appendices;
+    writer.notes_apart.clone_from(&counted.notes_apart);
     let page = &mut writer.layout.page;
     page.height = TALL;
     page.width = page.left + page.column_width + page.right;

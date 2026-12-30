@@ -11,11 +11,12 @@
 use std::fmt::Write as _;
 
 use decker_doc::{Block, BlockKind, FileMetadata, Theorem};
-use decker_layout::{Journal, NameStyle};
+use decker_layout::{Journal, NameStyle, Numeral};
 
 use super::blocks::environment_name;
 use super::floats::number;
 use super::letters::{Engine, FALLBACK};
+use super::styles::count;
 use super::{escape, Writer};
 
 /// The packages the body can ask for, in the order they are loaded, with the options
@@ -37,6 +38,33 @@ const PACKAGES: [(&str, &str); 14] = [
     ("nomencl", ""),
     ("acro", ""),
 ];
+
+/// What counts apart. The counters are kept where a part starts and put back where it ends, so it stands in a group;
+/// `\@ifundefined` passes over those the document has no package for. A part in another is counted with it.
+const APART: &str = r"\makeatletter
+\newcommand{\apartcounters}[1]{\@for\apartcounter:=COUNTERS\do{\@ifundefined{c@\apartcounter}{}{%
+  \expandafter#1\expandafter{\apartcounter}}}}
+\newcommand{\enterapart}[1]{%
+  \@ifundefined{c@apart\apartletter#1}{\newcounter{apart\apartletter#1}}{}%
+  \@ifundefined{c@text#1}{\newcounter{text#1}}{}%
+  \setcounter{text#1}{\value{#1}}\setcounter{#1}{\value{apart\apartletter#1}}%
+  \@namedef{the#1}{\apartletter\arabic{#1}}\@namedef{theH#1}{\apartletter\arabic{#1}}}
+\newcommand{\leaveapart}[1]{\setcounter{apart\apartletter#1}{\value{#1}}\setcounter{#1}{\value{text#1}}}
+\newcommand{\startapart}[1]{\ifdefined\apartletter\let\stopapart\relax\else
+  \def\apartletter{#1}\def\stopapart{\apartcounters\leaveapart}\apartcounters\enterapart
+  MARK\fi}
+\makeatother
+";
+
+/// The environment of what is only in some editions, with the letter before its numbers.
+const APART_BLOCK: &str = r"\newenvironment{apart}[1]{\startapart{#1}\ignorespaces}{\par\stopapart}
+";
+
+/// The environment of a solution: upright.
+const SOLUTION: &str = r"\newenvironment{solution}[1][]{\par\addvspace{\medskipamount}\startapart{S}%
+  \noindent\textbf{WORD\if\relax\detokenize{#1}\relax\else\ (#1)\fi.}\ \ignorespaces}%
+  {\par\stopapart\addvspace{\medskipamount}}
+";
 
 impl Writer<'_> {
     /// The preamble: everything before `\begin{document}`. It is written after the
@@ -246,6 +274,28 @@ impl Writer<'_> {
         out
     }
 
+    /// What the parts counted apart need: counters of their own for the formulas, the figures, the notes and the
+    /// theorems they hold, S1, S2…. Those of the text find their numbers again after them.
+    fn apart(&self) -> String {
+        let defined = &self.layout.latex_class.journal().latex.defines;
+        let mut counters: Vec<String> =
+            ["equation", "figure", "table", "lstlisting", "footnote"].map(String::from).into();
+        let is_numbered = |kind: &&String| Theorem { kind: (*kind).clone(), ..Theorem::default() }.is_numbered();
+        counters.extend(self.theorems.iter().filter(is_numbered).map(|kind| environment_name(kind, defined)));
+        let mark = match self.layout.notes.numeral {
+            Numeral::Arabic => String::new(),
+            other => format!("\\renewcommand{{\\thefootnote}}{{\\apartletter {}}}%\n  ", count(other, "footnote")),
+        };
+        let mut out = APART.replace("COUNTERS", &counters.join(",")).replace("MARK", &mark);
+        if self.has_apart {
+            out.push_str(APART_BLOCK);
+        }
+        if self.theorems.contains(Theorem::SOLUTION) {
+            out.push_str(&SOLUTION.replace("WORD", &escape(&self.layout.words.theorem(Theorem::SOLUTION))));
+        }
+        out
+    }
+
     /// What the body needs declared: the kinds of theorems, the index, the notations.
     fn declarations(&mut self) -> String {
         let mut out = String::new();
@@ -256,14 +306,29 @@ impl Writer<'_> {
         let fonts =
             if journal.latex.classes.iter().any(|class| class == "aa") { "{\\bfseries}{\\itshape}" } else { "" };
         for kind in &self.theorems {
-            // `proof` is an environment `amsthm` already has.
             let environment = environment_name(kind, defined);
+            if kind == Theorem::SOLUTION {
+                continue;
+            }
+            // `proof` is an environment `amsthm` already has.
             if kind != "proof" && !defined.contains(&environment) {
                 let title = escape(&self.layout.words.theorem(kind));
                 // With the star, no number: remarks and examples have none on the pages.
                 let star = if (Theorem { kind: kind.clone(), ..Theorem::default() }).is_numbered() { "" } else { "*" };
                 let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}{fonts}", environment);
+                // What `\autoref` writes before the number: hyperref knows the word of a theorem only.
+                if star.is_empty() {
+                    let _ = writeln!(out, "\\providecommand{{\\{environment}autorefname}}{{{title}}}");
+                }
             }
+        }
+        if self.has_apart || self.theorems.contains(Theorem::SOLUTION) {
+            out.push_str(&self.apart());
+        }
+        self.answers.iter().for_each(|drawn| out.push_str(&drawn.defined()));
+        if !self.answers.is_empty() {
+            // A formula that ends a question is not cut from the space for its answer.
+            out.push_str("\\postdisplaypenalty=10000\n");
         }
         if self.notations.is_some() {
             let _ = writeln!(out, "\\makenomenclature\n\\input{{{}}}", super::NOTATIONS_FILE.trim_end_matches(".tex"));

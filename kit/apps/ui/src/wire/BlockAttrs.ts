@@ -14,12 +14,17 @@ label: string | null,
 /**
  * The block belongs to the one before it: a second paragraph of a theorem, an
  * equation inside a list item, the next paragraph of a quotation. The document stays
- * a flat list of blocks; this is all the nesting there is.
+ * a flat list of blocks; this, with `deeper`, is all the nesting there is.
  *
  * It has a meaning after a [`Theorem`], a [`Quote`], a [`Styled`] block or a
  * [`ListItem`], and after another block that continues one of those.
  */
 continues: boolean, 
+/**
+ * How much deeper than that it is: 1 for the second paragraph of a solution that is itself in a
+ * list item, 0 for most blocks (see [`BlockAttrs::depth`]).
+ */
+deeper?: number, 
 /**
  * On a page of its own turned sideways, for a wide table or figure.
  */
@@ -43,6 +48,10 @@ revision: Revision | null,
  * words wins over this one.
  */
 language: string | null, 
+/**
+ * The tags of the editions it is in, `only="teacher"`; empty for all of them (see [`crate::Edition`]).
+ */
+only?: Array<string>, 
 /**
  * The attributes decker does not know, as they are written: `.boxed level="3"`. They change nothing on the pages.
  * They are kept, for the program or the newer decker that wrote them.

@@ -1,7 +1,7 @@
 // The words of the panel Document and layout.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, example, heading, hint, label, name, option, status, type Table } from "./kinds";
+import { command, example, heading, hint, label, option, status, type Table } from "./kinds";
 
 export const layout = {
   "whole.title": heading("Document"),
@@ -25,6 +25,7 @@ export const layout = {
   "whole.numbersEach": option("Own numbers"),
   "whole.language": label("Language"),
   "layout.title": heading("Layout"),
+  "layout.changed": status("Changed from the template"),
   "layout.base": label("Template"),
   "layout.paper": label("Paper size"),
   "layout.a4": option("A4"),
@@ -43,8 +44,6 @@ export const layout = {
   "layout.text": heading("Text"),
   "layout.font": label("Font"),
   "layout.mathFont": label("Math font"),
-  "layout.firaMath": name("Fira Math"),
-  "layout.computerModern": name("New Computer Modern Math"),
   "layout.automatic": example("Automatic"),
   "layout.size": label("Text size"),
   "layout.sizeHint": example("11pt"),
@@ -56,6 +55,7 @@ export const layout = {
   "layout.captions": heading("Captions and tables"),
   "layout.numbered": label("Section numbers"),
   "layout.chapters": label("Chapter headings"),
+  "layout.keepFigure": label("Keep with figure"),
   "layout.equationsBySection": label("Equations by section"),
   "layout.figuresBySection": label("Figures and tables by section"),
   "layout.more": heading("More"),
@@ -77,10 +77,11 @@ export const layout = {
   "layout.headerLeft": label("Header left"),
   "layout.headerCenter": label("Header center"),
   "layout.headerRight": label("Header right"),
-  "layout.leftHeaderLeft": label("Left-page header left"),
-  "layout.leftHeaderCenter": label("Left-page header center"),
-  "layout.leftHeaderRight": label("Left-page header right"),
-  "layout.headerItalic": label("Header in italics"),
+  "layout.leftPages": heading("Left-hand pages"),
+  "layout.leftHeaderLeft": label("Left"),
+  "layout.leftHeaderCenter": label("Center"),
+  "layout.leftHeaderRight": label("Right"),
+  "layout.headerItalic": label("Italic header"),
   "layout.headerRule": label("Header line"),
   "layout.firstPageHeader": label("First-page header"),
   "layout.footerLeft": label("Footer left"),

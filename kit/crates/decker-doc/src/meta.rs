@@ -11,6 +11,7 @@ use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::editions::{Edition, TagSettings};
 use crate::picture_info::PictureInfo;
 use crate::properties::FileMetadata;
 
@@ -49,6 +50,12 @@ pub struct Metadata {
     /// in the document. Text that names them is not looked for.
     #[serde(default)]
     pub hide_authors: bool,
+    /// The editions made from the document, the one used when nobody chooses first (see [`Edition`]).
+    #[serde(default)]
+    pub editions: Vec<Edition>,
+    /// How what has a tag is numbered, for the tags that say it.
+    #[serde(default)]
+    pub tags: Vec<TagSettings>,
     /// The metadata of the files made of the document.
     #[serde(default)]
     pub file: FileMetadata,

@@ -4,7 +4,7 @@
 use crate::messages::{Call, DrawingsAsked, ExportFormat, OutlineEntry, Reply};
 use decker_doc::{BlockKind, Part};
 use decker_session::{Folder, PdfChoices, SourceForm};
-use decker_typeset::Engine;
+use decker_typeset::{computer_math_font, families_for_formulas, families_for_text, Engine, Files};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -24,6 +24,21 @@ pub(crate) fn taken_in(path: Result<String, decker_session::FolderError>) -> Rep
     match path {
         Ok(inside) => Reply::Path(inside),
         Err(error) => Reply::Failed(error.to_string()),
+    }
+}
+
+/// The fonts a document or a presentation in this folder can use.
+pub(crate) fn fonts_of(engine: &Engine, folder: &Path) -> Reply {
+    let files = Files::folder(folder);
+    let math = families_for_formulas(engine, &files);
+    Reply::Fonts { text: families_for_text(engine, &files), math: math.own, math_folder: math.folder }
+}
+
+/// Copies a font for formulas of this computer into the folder of a document (see [`Call::AddComputerFont`]).
+pub(crate) fn font_taken_in(folder: &Folder, family: &str) -> Reply {
+    match computer_math_font(family) {
+        Some(file) => taken_in(folder.take_in_font(file)),
+        None => Reply::Failed(format!("The font \"{family}\" is not on this computer.")),
     }
 }
 
@@ -80,20 +95,42 @@ pub(crate) fn export_pdf(
 pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoices) -> Reply {
     let document = open.document();
     let problems = decker_session::check_pdf(document, choices);
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&document.meta)) }
+    let (editions, value_files) = (open.editions(), open.value_files());
+    let mut meta = document.meta.clone();
+    // An edition or a file that is not there is said by the export itself.
+    if let Ok(file) = open.for_file(choices.edition.as_deref(), choices.values.as_deref()) {
+        meta.put_values(&file.values);
+    }
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&meta)), editions, value_files }
 }
 
-/// Writes a document in another format. `chapter` is the file of the only chapter to write, if one
-/// is; `drawings` whether those in LaTeX's own words may be typeset.
-pub(crate) fn export(
-    open: &decker_session::OpenDocument,
-    engine: &Engine,
-    format: ExportFormat,
-    path: &str,
-    chapter: Option<&str>,
-    drawings: DrawingsAsked,
-) -> Reply {
-    let (document, companions) = (open.document(), open.companions());
+/// What is asked of an export.
+pub(crate) struct Exported {
+    /// The format.
+    pub format: ExportFormat,
+    /// The file or the folder to write.
+    pub path: String,
+    /// The file of the only chapter to write, if one is.
+    pub chapter: Option<String>,
+    /// Whether the drawings in LaTeX's own words may be typeset.
+    pub drawings: DrawingsAsked,
+    /// The edition written, by its id; `None` for the one used by itself.
+    pub edition: Option<String>,
+    /// The file whose named values are written; `None` for that of the edition.
+    pub values: Option<String>,
+}
+
+/// Writes a document in another format.
+pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked: &Exported) -> Reply {
+    let Exported { format, path, drawings, .. } = asked;
+    let (format, drawings, chapter) = (*format, *drawings, asked.chapter.as_deref());
+    let companions = open.companions();
+    let file = match open.for_file(asked.edition.as_deref(), asked.values.as_deref()) {
+        Ok(file) => file,
+        Err(why) => return Reply::Failed(why),
+    };
+    let numbered = file.with_numbers();
+    let document = numbered.as_ref();
     if format == ExportFormat::Latex && drawings == DrawingsAsked::Ask {
         let waiting = decker_convert::latex::drawings_to_typeset(document, open.folder().path());
         if !waiting.is_empty() {
@@ -103,8 +140,8 @@ pub(crate) fn export(
     let done = match format {
         ExportFormat::TypstProject => {
             let files = open.files();
-            let options = open.export_options();
-            decker_convert::typst_project::export(engine, document, &files, &options, Path::new(path))
+            let options = open.export_options(&file);
+            decker_convert::typst_project::export(engine, &file.document, &files, &options, Path::new(path))
                 .map(|(_, problems)| problems)
         }
         ExportFormat::Latex => {
@@ -128,7 +165,10 @@ pub(crate) fn export(
         }
     };
     match done {
-        Ok(problems) => Reply::Exported(problems),
+        Ok(mut problems) => {
+            problems.extend(decker_session::parts_left_out(document));
+            Reply::Exported(problems)
+        }
         Err(error) => Reply::Failed(error.to_string()),
     }
 }

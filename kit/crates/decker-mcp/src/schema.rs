@@ -84,7 +84,7 @@ pub fn usual_element() -> Value {
 
 /// The schema of the fields of a slide, without its elements.
 pub fn slide() -> Value {
-    told(without(in_place(decker_slides::format::slide_schema()), &["elements", "hidden"]), SLIDE)
+    told(without(in_place(decker_slides::format::slide_schema()), &["elements"]), SLIDE)
 }
 
 /// The schema of the title block and the settings of a presentation, without what the tool
@@ -97,6 +97,10 @@ pub fn head() -> Value {
         let own = place["description"].clone();
         *place = file();
         place["description"] = own;
+    }
+    if let Some(edition) = schema.pointer_mut("/properties/editions/additionalProperties") {
+        // What an edition says of answers is for documents.
+        *edition = without(edition.take(), &["values", "answers", "question_text"]);
     }
     schema
 }

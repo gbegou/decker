@@ -54,6 +54,13 @@ pub struct Words {
     pub summary: String,
     /// The word before the keywords.
     pub keywords: String,
+    /// What follows the number 1 in the points of a question: *1 point*.
+    pub point: String,
+    /// What follows the other numbers: *2 points*.
+    pub points: String,
+    /// Whether the word of 1 is that of all numbers below 2, as in French: *1,5 point*.
+    #[serde(default)]
+    pub one_below_two: bool,
     /// The word before the last of a list of names: *Ada, Ben **and** Chen*.
     pub and: String,
     /// Whether books in the language push in the first paragraph after a heading as the others.
@@ -92,6 +99,19 @@ impl Words {
             .replace("{day}", &day)
             .replace("{month}", &name.cloned().unwrap_or_else(|| month.to_string()))
             .replace("{year}", &year.to_string())
+    }
+
+    /// The points of a question, in words: `2 points`. `comma` says that decimals follow a comma.
+    ///
+    /// ```
+    /// assert_eq!(decker_layout::words("en").count_of_points(1.5, false), "1.5\u{a0}points");
+    /// assert_eq!(decker_layout::words("fr").count_of_points(1.5, true), "1,5\u{a0}point");
+    /// ```
+    pub fn count_of_points(&self, points: f64, comma: bool) -> String {
+        let is_one = (points - 1.0).abs() < 1e-9 || self.one_below_two && points < 2.0;
+        let number = points.to_string();
+        let number = if comma { number.replace('.', ",") } else { number };
+        format!("{number}\u{a0}{}", if is_one { &self.point } else { &self.points })
     }
 
     /// What a kind of theorem is called. A kind the language has no word for (one the
@@ -193,6 +213,9 @@ fn empty() -> Words {
         notes: String::new(),
         summary: String::new(),
         keywords: String::new(),
+        point: String::new(),
+        points: String::new(),
+        one_below_two: false,
         and: String::new(),
         indents_first: false,
         months: Vec::new(),
@@ -211,7 +234,7 @@ mod tests {
     fn the_file_of_every_language_is_complete() {
         for (code, file) in FILES {
             let words: Words = toml::from_str(file).unwrap_or_else(|error| panic!("words/{code}.toml: {error}"));
-            assert_eq!(words.theorems.len(), 8, "{code}");
+            assert_eq!(words.theorems.len(), 19, "{code}");
             assert_eq!(words.months.len(), 12, "{code}");
             assert!(!words.and.is_empty() && words.date.contains("{month}"), "{code}");
             assert!(words.date_by_region.values().all(|pattern| pattern.contains("{day}")), "{code}");

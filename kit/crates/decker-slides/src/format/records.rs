@@ -24,14 +24,13 @@ use serde::{Deserialize, Serialize};
 
 use super::review::{CommentRecord, ProposalRecord};
 use crate::animation::{Easing, Trigger};
+use crate::editions::SlideNumbers;
 use crate::kinds::Play;
 use crate::reveal::{Reveal, RevealBy};
 use crate::shape::{Arrowheads, ShapeKind};
 use crate::slide::Effect;
 use crate::style::Dash;
 use crate::text::VerticalAlign;
-use crate::visibility::SlideNumbers;
-use crate::visibility::Visibility;
 
 /// Whether a value is the default of its type: what is not written.
 ///
@@ -98,6 +97,10 @@ pub(super) struct FileRecord {
     /// How the slides are numbered: `each` when the handout counts its own; nothing for the numbers of the talk.
     #[serde(skip_serializing_if = "is_default")]
     pub slide_numbers: SlideNumbers,
+    /// The editions it has beside the talk and the handout, by id.
+    #[serde(skip_serializing_if = "is_default")]
+    #[schemars(with = "std::collections::BTreeMap<String, decker_doc::format::editions::EditionEntry>")]
+    pub editions: toml::Table,
     /// The metadata of its PDFs; what is left out is as the title block.
     #[serde(skip_serializing_if = "is_default")]
     pub file: FileMetadataEntry,
@@ -339,12 +342,10 @@ pub(super) struct SlideRecord {
     /// How long that takes, in seconds.
     #[serde(skip_serializing_if = "is_default")]
     pub transition_duration: f64,
-    /// Where it is shown.
+    /// The tags of the editions it is in, none for all of them: `["talk"]` is only in the talk, `["handout"]` only in
+    /// the handout, `["draft"]` in neither.
     #[serde(skip_serializing_if = "is_default")]
-    pub visibility: VisibilityRecord,
-    /// The key of older files: `hidden = true` is read as a draft, never written.
-    #[serde(skip_serializing)]
-    pub hidden: bool,
+    pub only: Vec<String>,
     /// The speaker notes, as Markdown, one sentence per line.
     #[serde(skip_serializing_if = "is_default")]
     pub notes: String,
@@ -355,46 +356,6 @@ pub(super) struct SlideRecord {
     #[serde(flatten, skip_deserializing)]
     #[schemars(skip)]
     pub unread: toml::Table,
-}
-
-/// A slide's visibility as written: `visibility = "talk"`, `"handout"` or `"draft"`.
-// `rename_all` writes the names of the variants in small letters.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub(super) enum VisibilityRecord {
-    /// In the talk and the handout: not written.
-    #[default]
-    Everywhere,
-    /// In the talk only.
-    Talk,
-    /// In the handout only.
-    Handout,
-    /// In neither.
-    Draft,
-}
-
-impl VisibilityRecord {
-    /// The visibility of a slide, as written.
-    pub(super) fn of(visibility: Visibility) -> VisibilityRecord {
-        match visibility {
-            Visibility::Everywhere => VisibilityRecord::Everywhere,
-            Visibility::TalkOnly => VisibilityRecord::Talk,
-            Visibility::HandoutOnly => VisibilityRecord::Handout,
-            Visibility::Draft => VisibilityRecord::Draft,
-        }
-    }
-
-    /// The visibility read, with the `hidden` key of older files: a hidden slide was in
-    /// neither output, so it is a draft.
-    pub(super) fn read(self, hidden: bool) -> Visibility {
-        match self {
-            VisibilityRecord::Everywhere if hidden => Visibility::Draft,
-            VisibilityRecord::Everywhere => Visibility::Everywhere,
-            VisibilityRecord::Talk => Visibility::TalkOnly,
-            VisibilityRecord::Handout => Visibility::HandoutOnly,
-            VisibilityRecord::Draft => Visibility::Draft,
-        }
-    }
 }
 
 /// A paragraph of a text box or a shape, as written.

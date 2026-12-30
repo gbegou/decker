@@ -14,7 +14,7 @@ use crate::{presentation, report};
 /// could not be written as the presentation has it.
 pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
     let mut open = presentation::open(named.folder())?;
-    let of = arguments.of.pdf();
+    let of = (arguments.of.pdf(), arguments.edition.as_deref());
     // `unwrap_or_else` cannot pass an error on, so the place is chosen by a `match`.
     let to = |ending: &str| -> Result<PathBuf, String> {
         match &arguments.output {
@@ -24,16 +24,15 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
     };
     let folder = format!("-{}", arguments.to.suffix());
     match arguments.to {
-        Format::Powerpoint => powerpoint(&open, &to(".pptx")?),
+        Format::Powerpoint => powerpoint(&open, of.1, &to(".pptx")?),
         Format::Svg => pictures(&mut open, of, PictureFormat::Svg, &to(&folder)?),
         Format::Png => pictures(&mut open, of, PictureFormat::Png, &to(&folder)?),
         Format::Typst => {
-            let (files, options) = open.typesetting_of(of);
+            let (made, files, options) = open.typesetting_of(of.0, of.1)?;
             let (engine, to) = (Engine::new(), to(&folder)?);
-            let written =
-                decker_convert::typst_project::export_presentation(&engine, open.presentation(), &files, &options, &to);
+            let written = decker_convert::typst_project::export_presentation(&engine, &made, &files, &options, &to);
             let (files, problems) = written.map_err(|error| error.to_string())?;
-            report::print_presentation(open.presentation(), &problems);
+            report::print_presentation(&made, &problems);
             said(&to, files.len());
             Ok(())
         }
@@ -44,17 +43,22 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
 }
 
 /// Writes the PowerPoint file.
-fn powerpoint(open: &OpenPresentation, to: &Path) -> Result<(), String> {
-    let (presentation, folder) = (open.presentation(), open.folder().path());
-    let problems = decker_convert::pptx::export(presentation, open.companions().notations.as_ref(), folder, to)
+fn powerpoint(open: &OpenPresentation, edition: Option<&str>, to: &Path) -> Result<(), String> {
+    let (made, folder) = (open.for_powerpoint(edition)?, open.folder().path());
+    let problems = decker_convert::pptx::export(&made, open.companions().notations.as_ref(), folder, to)
         .map_err(|error| error.to_string())?;
-    report::print_presentation(presentation, &problems);
+    report::print_presentation(&made, &problems);
     println!("{}", to.display());
     Ok(())
 }
 
 /// Writes a picture of each page in a folder.
-fn pictures(open: &mut OpenPresentation, of: SlidesPdf, format: PictureFormat, to: &Path) -> Result<(), String> {
+fn pictures(
+    open: &mut OpenPresentation,
+    of: (SlidesPdf, Option<&str>),
+    format: PictureFormat,
+    to: &Path,
+) -> Result<(), String> {
     let engine = Engine::new();
     // The pages of every slide are the editor's: typeset first. It also says what is wrong.
     let delta = open.refresh(&engine);

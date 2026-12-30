@@ -11,6 +11,7 @@ import { macroCommands } from "$ui/macros/commands";
 import type { Macros } from "$ui/macros/macros.svelte";
 import type { WayBack } from "$ui/commands/panes";
 import type { OpenDocument } from "$ui/document/open.svelte";
+import { toggled } from "$ui/document/format";
 import { passageOf } from "$ui/document/review";
 import type { Panels } from "$ui/panels/panels.svelte";
 import { cellOf, emptyTable, tableCommand, type TableAction, mergeAt, widerMerge } from "$ui/document/tables";
@@ -60,6 +61,8 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   insertCitation: () => void;
   /** Whether the panel of the title block and the layout shows. */
   whole: boolean;
+  /** Shows that panel, at the field another word of the palette is about. */
+  openDocument: (word: string) => void;
   /** Whether the list of tracked changes and comments shows. */
   review: boolean;
   /** Whether the list of versions shows. */
@@ -92,6 +95,10 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   find: boolean;
   /** Whether the command palette is open. */
   palette: boolean;
+  /** Whether the list of the editions to see the pages in is open. */
+  editions: boolean;
+  /** Gives the keyboard to the field that says which editions the selected blocks are in. */
+  onlyIn: () => void;
   /** Whether the box of the PDF export is open. */
   pdf: boolean;
   /** Whether the page of keyboard shortcuts is open. */
@@ -123,6 +130,10 @@ export interface Window extends FormatWindow, InsertWindow, LanguageWindow {
   open: () => void;
   /** Asks where and makes a new document. */
   create: () => void;
+  /** Asks where and makes a new exam. */
+  createExam: () => void;
+  /** Shows the questions of another document, to copy some. */
+  insertQuestions: () => void;
   /** Asks for a file of another format and reads it as a new document. */
   importFile: () => void;
   /** Opens the box where the person sets their name. */
@@ -153,13 +164,13 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
   const toggle = (
     id: "bold" | "italic" | "underline" | "strike" | "code",
     is: (style: CharStyle) => boolean,
-    change: (on: boolean) => StyleChange,
+    change: StyleChange,
     shortcut?: string,
   ) => ({
     id,
     shortcut,
     active: () => (style() ? is(style()!) : false),
-    run: () => document.input({ type: "Style", value: change(!(style() ? is(style()!) : false)) }),
+    run: () => document.input({ type: "Style", value: toggled(change) }),
   });
 
   /** Whether something is selected: text, or a whole block. */
@@ -216,6 +227,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "openMain", run: window.openMain, enabled: () => !whole(), everywhere: true },
     { id: "closeFile", shortcut: "Mod+W", run: window.close, everywhere: true },
     { id: "newDocument", shortcut: "Mod+N", run: window.create, everywhere: true },
+    { id: "newExam", run: window.createExam, everywhere: true },
     { id: "open", shortcut: "Mod+O", run: window.open, everywhere: true },
     { id: "importFile", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true, opens: true },
@@ -225,6 +237,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "exportLatex", run: window.exportLatex },
     { id: "exportWord", run: window.exportWord },
     { id: "exportPandoc", run: window.exportPandoc, enabled: whole },
+    { id: "insertQuestions", run: window.insertQuestions, opens: true },
     { id: "mergeWord", run: window.mergeWord, enabled: whole },
     {
       id: "undo",
@@ -252,11 +265,11 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "pasteSource", run: () => void document.paste("source") },
     { id: "find", shortcut: "Mod+F", run: () => (window.find = true), everywhere: true, atOnce: true, opens: true },
     { id: "selectAll", shortcut: "Mod+A", run: () => document.input({ type: "SelectAll" }) },
-    toggle("bold", (s) => s.bold, (on) => ({ type: "Bold", value: on }), "Mod+B"),
-    toggle("italic", (s) => s.italic, (on) => ({ type: "Italic", value: on }), "Mod+I"),
-    toggle("underline", (s) => s.underline, (on) => ({ type: "Underline", value: on }), "Mod+U"),
-    toggle("strike", (s) => s.strike, (on) => ({ type: "Strike", value: on }), "Mod+Shift+X"),
-    toggle("code", (s) => s.code, (on) => ({ type: "Code", value: on }), "Mod+E"),
+    toggle("bold", (s) => s.bold, { type: "Bold", value: true }, "Mod+B"),
+    toggle("italic", (s) => s.italic, { type: "Italic", value: true }, "Mod+I"),
+    toggle("underline", (s) => s.underline, { type: "Underline", value: true }, "Mod+U"),
+    toggle("strike", (s) => s.strike, { type: "Strike", value: true }, "Mod+Shift+X"),
+    toggle("code", (s) => s.code, { type: "Code", value: true }, "Mod+E"),
     { id: "clearStyle", shortcut: "Mod+\\", run: () => document.input({ type: "Style", value: { type: "Clear" } }) },
     ...formatCommands({ style, enabled: () => true, selected: inWords, change: (value) => document.input({ type: "Style", value }) }, window),
     ...languageCommands(document, window),
@@ -334,7 +347,12 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       opens: true,
       enabled: () => passageOf(document.shown?.selection) !== null,
     },
-    { id: "toggleDocument", run: () => ((window.whole = !window.whole), window.entered("whole")), active: () => window.whole },
+    {
+      id: "toggleDocument",
+      run: () => ((window.whole = !window.whole), window.entered("whole")),
+      runFor: window.openDocument,
+      active: () => window.whole,
+    },
     { id: "toggleVersions", run: () => ((window.versions = !window.versions), window.entered("versions")), active: () => window.versions },
     // The bibliography manager.
     { id: "toggleBibliography", run: () => (window.panels.show("bibliography"), window.entered("bibliography")), active: () => window.panels.isDocked("bibliography") },
@@ -371,6 +389,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       run: () => ((window.source = true), window.sought++),
       enabled: () => document.shown !== null && document.shown.selection.type !== "Nothing",
     },
+    { id: "viewEdition", run: () => (window.editions = true), active: () => document.edition.chosen !== null },
+    { id: "onlyIn", run: window.onlyIn, enabled: () => (document.shown?.selection.type ?? "Nothing") !== "Nothing", opens: true },
     { id: "showLabels", run: () => document.labels.toggle(), active: () => document.labels.on },
     { id: "help", shortcut: "F1", run: () => (window.help = true), everywhere: true, opens: true },
     ...diagnosisCommands(),

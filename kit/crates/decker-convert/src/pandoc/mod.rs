@@ -46,8 +46,9 @@ mod prepare;
 
 use std::path::Path;
 
-use decker_doc::{Diagnostic, Document, Place};
+use decker_doc::{ApartParts, Diagnostic, Document, Place};
 use decker_science::notations::{LatexTarget, NotationSet};
+use decker_text::{InlineKind, Text};
 
 use crate::anonymous::Cleaner;
 use crate::ConvertError;
@@ -78,12 +79,15 @@ pub struct Written {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
+    let in_paper = notations.map(|set| document.notations_as_printed(set));
+    let notations = in_paper.as_deref();
     let shown = crate::anonymous::document(document);
     let document = shown.as_ref();
     let mut preparer = Preparer::new(notations, document);
     let copy = preparer.document(document);
     let title = preparer.text(document.meta.title.clone(), &Place::Document);
     let summary = preparer.text(document.meta.summary.clone(), &Place::Document);
+    preparer.diagnostics.extend(counted_together(document));
     let mut markdown = definitions(document, notations, &mut preparer.diagnostics);
     let header = header::Header {
         meta: &document.meta,
@@ -138,7 +142,11 @@ pub fn export(
         return Err(ConvertError::Outside(to.display().to_string()));
     };
     log::info!("writing Markdown for pandoc: {}", to.display());
-    let mut cleaner = Cleaner::new(&document.meta);
+    let mut cleaner = Cleaner::of(document);
+    let in_paper = notations.map(|set| document.notations_as_printed(set));
+    let notations = in_paper.as_deref();
+    let printed = document.as_printed();
+    let document = printed.as_ref();
     // pandoc knows no drawing of decker: each is written as a PDF beside its folder.
     let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pandoc, "pandoc.drawing");
     let document = pictured.document.as_ref();
@@ -167,6 +175,22 @@ pub fn export(
     }
     written.diagnostics.extend(cleaner.finish());
     Ok((written, files))
+}
+
+/// What to say of a document where parts counted apart cite or have notes: pandoc has no footnote with a mark of its own, and
+/// numbers the entries as they come.
+fn counted_together(document: &Document) -> Option<Diagnostic> {
+    let mut parts = ApartParts::of(&document.meta);
+    let has_note = |text: &Text| text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Note(_)));
+    let counts = |text: &Text| has_note(text) || !decker_doc::citations(text).is_empty();
+    let first = document
+        .blocks()
+        .iter()
+        .filter(|block| parts.next(block).is_some())
+        .find(|block| block.kind.parts().iter().filter_map(|part| block.kind.text(part)).any(counts))?;
+    let message = "pandoc numbers the footnotes and the citations of every part together: their numbers may \
+                   differ from those in another edition.";
+    Some(Diagnostic::note("pandoc.edition-numbers", Place::Block(first.id), message))
 }
 
 /// The notations as TeX commands, one per line, then an empty line; empty without

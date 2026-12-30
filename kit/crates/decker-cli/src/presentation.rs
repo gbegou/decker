@@ -21,8 +21,12 @@ pub fn open(path: &Path) -> Result<OpenPresentation, String> {
 }
 
 /// The Typst source of a PDF of a presentation, for `--typst`.
-pub fn source(open: &OpenPresentation, of: SlidesPdf) -> String {
-    slides::write(open.presentation(), &open.typesetting_of(of).1).source
+///
+/// # Errors
+///
+/// A sentence: there is no such edition, or no slide in it.
+pub fn source(open: &OpenPresentation, of: SlidesPdf, edition: Option<&str>) -> Result<String, String> {
+    open.typesetting_of(of, edition).map(|(made, _, options)| slides::write(&made, &options).source)
 }
 
 #[cfg(test)]
@@ -46,6 +50,6 @@ mod tests {
         assert_eq!(made.pages, 5);
         assert!(made.pdf.starts_with(b"%PDF"));
         assert_eq!(made.notes, "# 1\n\nStart with the photograph.\n");
-        assert!(source(&opened, SlidesPdf::Handout).contains("slides.presentation"));
+        assert!(source(&opened, SlidesPdf::Handout, None).unwrap().contains("slides.presentation"));
     }
 }

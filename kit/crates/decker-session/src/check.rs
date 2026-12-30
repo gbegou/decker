@@ -7,7 +7,11 @@
 //! Checks only read. They are quick (one pass over the texts), so they are run again
 //! after every change rather than kept up to date piece by piece.
 
+mod answers;
+mod editions;
+mod exam;
 mod unread;
+mod values;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,6 +21,8 @@ use decker_text::{kind_of_label, InlineKind, Text};
 use crate::companions::Companions;
 use crate::folder::Folder;
 use crate::others::Others;
+
+pub use editions::parts_left_out;
 
 /// What a check may look at.
 pub struct Checked<'a> {
@@ -34,10 +40,14 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 10] = [
+const CHECKS: [Check; 18] = [
     differences,
     unknown_citations,
     unknown_references,
+    editions::editions,
+    answers::missing,
+    answers::without_points,
+    exam::agrees,
     labels_used_twice,
     unusable_labels,
     missing_pictures,
@@ -45,6 +55,10 @@ const CHECKS: [Check; 10] = [
     unread::fields,
     unread::attributes,
     rules_for_nothing,
+    values::missing,
+    values::typed_as_words,
+    values::unused,
+    values::total_replaced,
 ];
 
 /// Runs every check. The findings are in the order of the document within each check.

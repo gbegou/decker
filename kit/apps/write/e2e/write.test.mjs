@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
-import { TEXT, atEndOfMethod, caretAtRest, menu, save, status } from "./steps.mjs";
+import { TEXT, atEndOfMethod, caretAtRest, menu, save, status, unfold } from "./steps.mjs";
 
 /** The text of a file inside a `.dkw` document file (a zip), read with the system `unzip`. */
 const inside = (file, name) => execFileSync("unzip", ["-p", file, name], { encoding: "utf8" });
@@ -334,6 +334,7 @@ test("the layout of a thesis is one choice, and chapters asked for in another ha
   const { page, file } = await rig.open(`+++\ntitle = "Waves"\n+++\n\n${TEXT}`);
   await menu(page, "View", "toggleDocument");
   const panel = page.getByRole("region", { name: "Document" });
+  await unfold(page, "Headings");
   const size = panel.getByLabel("Heading 1 size", { exact: true });
   await panel.getByLabel("Chapter headings", { exact: true }).check();
   await until(async () => (await size.inputValue()) === "20pt", "the size of the titles of chapters");
@@ -358,6 +359,7 @@ test("the title block and the layout are set in the panel of the document", asyn
   // The name of a choice holds the words of its options: it is not matched exactly.
   await panel.getByLabel("Columns").selectOption("2");
   await panel.getByLabel(/^Template/).selectOption("JFM");
+  await unfold(page);
   // Every field of the layout found its value: none shows a value that is not there.
   await until(async () => (await panel.getByLabel("Text size", { exact: true }).inputValue()) === "10pt", "the layout of the journal");
   for (const field of await panel.locator("fieldset input:not([type]), fieldset select").all()) {

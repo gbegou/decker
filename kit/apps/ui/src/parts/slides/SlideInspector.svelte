@@ -7,6 +7,7 @@
   edits a moment after them.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { provideUnsent } from "../../document/kept.svelte";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findDesign, findSlide, groupRect } from "../../slides/model";
@@ -68,6 +69,16 @@
     if (atomPanel || elementPanel) take();
   });
 
+  let section: HTMLElement | undefined = $state();
+
+  /** Gives the keyboard to the field of the editions, once the panel of the slide is drawn. */
+  export async function focusOnly(): Promise<void> {
+    await tick();
+    const field = section?.querySelector<HTMLInputElement>("[data-field=only]");
+    field?.focus();
+    field?.select();
+  }
+
   const chosen = $derived(chosenElements(presentation.selection));
   const element = $derived(chosen.length === 1 ? presentation.element(chosen[0]!) : null);
   const slide = $derived(findSlide(presentation.model, presentation.slide));
@@ -75,7 +86,7 @@
   const design = $derived(findDesign(presentation.model, presentation.design));
 </script>
 
-<section class="pane" aria-label={say("inspect.title")}>
+<section bind:this={section} class="pane" aria-label={say("inspect.title")}>
   <h2 class="pane-title">{say("inspect.title")}</h2>
   <div class="pane-body">
     {#if atom && hasPanel(atom)}

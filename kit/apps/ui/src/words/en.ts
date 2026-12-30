@@ -8,6 +8,7 @@
 import { bibliography } from "./bibliography";
 import { diagnosis } from "./diagnosis";
 import { editing } from "./editing";
+import { editions } from "./editions";
 import { files } from "./files";
 import { inspect } from "./inspect";
 import { layout } from "./layout";
@@ -42,10 +43,11 @@ export const en = {
   ...files,
   ...presentation,
   ...pdf,
+  ...editions,
 };
 
 /** The files of the table, by the part of the apps they are for: for the check and its lists. */
-export const parts = { editing, write, layout, spelling, review, stage, inspect, slides, talk, macros, notations, bibliography, library, diagnosis, files, presentation, pdf };
+export const parts = { editing, write, layout, spelling, review, stage, inspect, slides, talk, macros, notations, bibliography, library, diagnosis, files, presentation, pdf, editions };
 
 /** The name of a text. */
 export type Name = keyof typeof en;

@@ -21,7 +21,7 @@ use decker_container::{
     recover, recovered_name, ContainerError, Home, KeptWork, Kind, LeftPlaces, OnlyWindow, Working,
 };
 use decker_history::Access;
-use decker_session::{create_presentation_with, Folder};
+use decker_session::{create_exam, create_presentation_with, Folder};
 
 use crate::chapter::inside_file;
 use crate::host::Host;
@@ -74,12 +74,11 @@ impl Host {
                 }
                 return Err(Call::Open { path, author });
             }
-            Call::Create { path, title, locale } if is_file(&path) => {
+            Call::Create { path, title, locale, exam } if is_file(&path) => {
                 let starting = decker_layout::starting_for(&locale);
                 self.make_file(&path, Kind::Document, |folder| {
-                    Folder::create_with(folder, &title, &starting)
-                        .map(|_| ())
-                        .map_err(|error| Failure::Said(error.to_string()))
+                    let create = if exam { create_exam } else { Folder::create_with };
+                    create(folder, &title, &starting).map(|_| ()).map_err(|error| Failure::Said(error.to_string()))
                 })
             }
             Call::CreatePresentation { path, title, theme, locale } if is_file(&path) => {

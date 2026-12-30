@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, OpenDocument};
+use decker_session::{is_presentation, parts_left_out, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::place::Named;
@@ -80,6 +80,14 @@ pub struct Arguments {
     /// drawings are programs, so only use this for documents you trust
     #[arg(long)]
     pub typeset_drawings: bool,
+    /// Write this edition, such as `key`; `all` leaves nothing out [default: the first edition of a document, the
+    /// handout of a presentation]
+    #[arg(long, value_name = "EDITION")]
+    pub edition: Option<String>,
+    /// Print the named values of another file in the document folder, such as `values-B.toml` [default:
+    /// those of the edition, or `values.toml`]
+    #[arg(long, value_name = "FILE")]
+    pub values: Option<String>,
 }
 
 /// Runs the command: opens the document as an app does, writes it, and prints what
@@ -90,8 +98,12 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         return export_slides::run(arguments, &named);
     }
     let (open, chapter) = named.open()?;
-    let (document, companions) = (open.document(), open.companions());
+    let companions = open.companions();
+    let file = open.for_file(arguments.edition.as_deref(), arguments.values.as_deref())?;
+    let numbered = file.with_numbers();
+    let document = numbered.as_ref();
     let folder = open.folder().path();
+    report::print(document, &parts_left_out(document));
     let output = match &arguments.output {
         Some(output) => output.clone(),
         None => match &chapter {
@@ -129,22 +141,25 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             named.print(&open, &written.diagnostics);
             files
         }
-        Format::Typst => {
-            // A chapter is written as it is when it's open alone.
-            let alone = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?.0;
-            let (files, options) = (alone.files(), alone.export_options());
-            let (engine, document) = (Engine::new(), alone.document());
-            let exported = decker_convert::typst_project::export(&engine, document, &files, &options, &output);
-            let (files, problems) = exported.map_err(|error| error.to_string())?;
-            report::print(document, &problems);
-            files
-        }
+        Format::Typst => typst_project(arguments, &named, &output)?,
         Format::Powerpoint | Format::Svg | Format::Png => {
             return Err("A document can be exported as latex, word, pandoc or typst.".to_string());
         }
     };
     println!("{} ({})", output.display(), counted(files.len(), "file"));
     Ok(())
+}
+
+/// Writes the Typst project, and gives the names of its files.
+fn typst_project(arguments: &Arguments, named: &Named, output: &Path) -> Result<Vec<String>, String> {
+    // A chapter is written as it is when it's open alone.
+    let alone = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?.0;
+    let file = alone.for_file(arguments.edition.as_deref(), arguments.values.as_deref())?;
+    let (files, options) = (alone.files(), alone.export_options(&file));
+    let exported = decker_convert::typst_project::export(&Engine::new(), &file.document, &files, &options, output);
+    let (files, problems) = exported.map_err(|error| error.to_string())?;
+    report::print(&file.document, &problems);
+    Ok(files)
 }
 
 /// The Word file written when no place is given: beside the document's folder, with

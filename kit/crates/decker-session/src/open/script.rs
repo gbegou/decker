@@ -134,8 +134,14 @@ impl OpenDocument {
         let mut inserted = Vec::new();
         let mut after = after;
         for block in blocks {
-            let command =
-                Command::InsertBlock { after, kind: Box::new(block.kind.clone()), continues: block.attrs.continues };
+            // A block of an older script says only that it goes on with the one before.
+            let deeper = Some(block.attrs.deeper).filter(|deeper| *deeper > 0);
+            let command = Command::InsertBlock {
+                after,
+                kind: Box::new(block.kind.clone()),
+                continues: block.attrs.continues,
+                deeper,
+            };
             self.run(command, None)?;
             let index = match after {
                 Some(id) => self.document.index_of(id).ok_or(EditError::NoBlock(id))? + 1,
@@ -151,6 +157,8 @@ impl OpenDocument {
                 wide: block.attrs.wide,
                 place: block.attrs.place,
                 language: block.attrs.language.clone(),
+                // As the script says, where a person typing here goes on with the tags of the block before.
+                only: block.attrs.only.clone(),
                 ..made.clone()
             };
             if wanted != made {

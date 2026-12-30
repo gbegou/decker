@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import copy
 import os
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -22,10 +22,6 @@ from .errors import DeckerError
 if TYPE_CHECKING:
     from .pictures import Picture
     from .presentation import Presentation
-
-#: What the program calls where a slide is shown, by the words a script uses.
-_VISIBILITY = {"everywhere": "Everywhere", "talk": "TalkOnly", "handout": "HandoutOnly", "draft": "Draft"}
-_VISIBILITY_BACK = {value: key for key, value in _VISIBILITY.items()}
 
 #: What the program calls where a credit is printed, by the words a script uses.
 _CREDIT_PLACES = {"under": "Under", "corner": "Corner", "footer": "Footer", None: "Hidden"}
@@ -431,15 +427,16 @@ class Slide:
         self._act({"type": "ChangeSlides", "value": {"type": "Section", "value": name}})
 
     @property
-    def visibility(self) -> str:
-        """Where the slide is shown: ``"everywhere"``, ``"talk"``, ``"handout"`` or ``"draft"``. You can set it."""
-        return _VISIBILITY_BACK[self._data()["attrs"]["visibility"]]
+    def only(self) -> list[str]:
+        """The editions the slide is in, by their tags; empty when it's in all of them. You can set it, to a list or to
+        a string: ``"talk"`` for the talk only, ``"handout"`` for the handout only, ``"draft"`` for neither, and the
+        tags of your own editions."""
+        return [str(tag) for tag in self._data()["attrs"]["only"]]
 
-    @visibility.setter
-    def visibility(self, where: str) -> None:
-        if where not in _VISIBILITY:
-            raise ValueError(f"visibility must be one of: {', '.join(_VISIBILITY)}")
-        self._act({"type": "ChangeSlides", "value": {"type": "Visibility", "value": _VISIBILITY[where]}})
+    @only.setter
+    def only(self, tags: str | Iterable[str]) -> None:
+        value = tags.split() if isinstance(tags, str) else [str(tag) for tag in tags]
+        self._act({"type": "ChangeSlides", "value": {"type": "Only", "value": value}})
 
     @property
     def fields(self) -> dict[str, Any]:

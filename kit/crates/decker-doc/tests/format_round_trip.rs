@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use decker_doc::edit::{Editor, Stamp};
 use decker_doc::format::{join, read, write, write_files, ChapterFault};
 use decker_doc::{
-    Align, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Credit, CreditPlace, Crop, Document,
-    Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge, Message, Metadata, Operation,
-    Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, Theorem,
+    Align, AnswerForm, AnswerSpace, Author, Block, BlockAttrs, BlockKind, Code, Column, Comment, CommentId, Credit,
+    CreditPlace, Crop, Document, Edition, Equation, Figure, FileDate, FileMetadata, Heading, ListItem, Listing, Merge,
+    Message, Metadata, Operation, Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, TagSettings, Theorem,
 };
 use decker_layout::unread::Unread;
 use decker_layout::FloatPlace;
@@ -26,7 +26,7 @@ use proptest::prelude::*;
 /// of `decker-text`'s own tests).
 fn text() -> impl Strategy<Value = Text> {
     // `prop_map` turns what a strategy makes into something else.
-    "[ab .!?*_\\[\\](){}$|:>#@`~^\\\\0-9-]{0,24}".prop_map(|source| {
+    "[ab .!?*_\\[\\](){}$|:>#@`~^\\\\0-9=\"-]{0,24}".prop_map(|source| {
         let names = Names::default();
         let text = markdown::read(source.trim(), &names);
         let on_lines = markdown::read(markdown::write(&text).trim(), &names);
@@ -65,10 +65,14 @@ fn attrs() -> impl Strategy<Value = BlockAttrs> {
     );
     let language = proptest::option::weighted(0.2, one_of(&["fr", "en-GB", "zxx"]));
     let place = proptest::option::weighted(0.2, proptest::sample::select(FloatPlace::ALL.to_vec()));
-    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), place, revision, language).prop_map(
-        |(label, landscape, wide, place, revision, language)| BlockAttrs {
+    let only = prop_oneof![4 => Just(""), 2 => Just("teacher"), 1 => Just("client \"q\"é")]
+        .prop_map(|tags| tags.split_whitespace().map(String::from).collect::<Vec<_>>());
+    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), place, revision, language, only).prop_map(
+        |(label, landscape, wide, place, revision, language, only)| BlockAttrs {
+            only,
             label,
             continues: false,
+            deeper: 0,
             landscape,
             wide,
             place,
@@ -178,6 +182,12 @@ fn kind() -> impl Strategy<Value = BlockKind> {
         1 => text().prop_map(|text| BlockKind::Quote(Quote { text })),
         1 => (one_of(&["Key point", "note"]), text()).prop_map(|(style, text)| BlockKind::Styled(Styled { style, text })),
         1 => Just(BlockKind::PageBreak),
+        1 => (0..AnswerForm::ALL.len(), 1u8..60, proptest::option::of(0u8..20)).prop_map(|(form, size, points)| {
+            let form = AnswerForm::ALL[form];
+            // No space has no size.
+            let size = if form == AnswerForm::None { 0.0 } else { f64::from(size) };
+            BlockKind::Answer(AnswerSpace { form, size, points: points.map(|points| f64::from(points) / 2.0) })
+        }),
         1 => listing.prop_map(BlockKind::Listing),
         1 => (code(), code(), any::<bool>()).prop_map(|(typst, latex, from_here)| BlockKind::Raw(Raw { typst, latex, from_here })),
     ]
@@ -199,17 +209,28 @@ fn is_head(kind: &BlockKind) -> bool {
     matches!(kind, BlockKind::Theorem(_) | BlockKind::Quote(_) | BlockKind::Styled(_) | BlockKind::ListItem(_))
 }
 
-/// A block and those that continue it, when its kind can be continued.
-fn group() -> impl Strategy<Value = Vec<(BlockAttrs, BlockKind)>> {
+/// A block with its attributes, not in a document yet.
+type Draft = (BlockAttrs, BlockKind);
+
+/// A block and those that continue it, when its kind can be continued. Some of these hold others too.
+fn group() -> impl Strategy<Value = Vec<Draft>> {
+    let inner = (attrs(), prop_oneof![5 => kind(), 1 => item().boxed()]).prop_map(|draft| vec![draft]);
+    group_of(group_of(inner, 0..3), 0..3)
+}
+
+/// A block that holds some of the groups `inner` gives, when its kind can.
+fn group_of(
+    inner: impl Strategy<Value = Vec<Draft>>,
+    count: std::ops::Range<usize>,
+) -> impl Strategy<Value = Vec<Draft>> {
     let head = (attrs(), prop_oneof![3 => kind(), 2 => item().boxed()]);
-    let inner = proptest::collection::vec((attrs(), prop_oneof![5 => kind(), 1 => item().boxed()]), 0..4);
-    (head, inner).prop_map(|(head, inner)| {
-        let in_item = matches!(head.1, BlockKind::ListItem(_));
+    (head, proptest::collection::vec(inner, count)).prop_map(|(head, inner)| {
+        let is_item = |kind: &BlockKind| matches!(kind, BlockKind::ListItem(_));
+        let in_item = is_item(&head.1);
         let mut blocks = vec![head];
         if is_head(&blocks[0].1) {
-            let fits = |(_, kind): &(BlockAttrs, BlockKind)| !(in_item && matches!(kind, BlockKind::ListItem(_)));
-            let continuing =
-                inner.into_iter().filter(fits).map(|(attrs, kind)| (BlockAttrs { continues: true, ..attrs }, kind));
+            let fits = |group: &Vec<Draft>| !(in_item && is_item(&group[0].1));
+            let continuing = inner.into_iter().filter(fits).flatten().map(|(attrs, kind)| (attrs.within(), kind));
             blocks.extend(continuing);
         }
         blocks
@@ -262,16 +283,21 @@ fn metadata() -> impl Strategy<Value = Metadata> {
         (proptest::collection::vec(words(), 0..3), proptest::collection::vec(words(), 0..3)),
         (
             (words(), words()),
-            any::<(bool, bool, bool)>(),
+            any::<(bool, bool, bool, bool)>(),
             proptest::collection::vec(words(), 0..2),
-            (file_metadata(), proptest::collection::vec(picture_info(), 0..2)),
+            (file_metadata(), proptest::collection::vec(picture_info(), 0..2), editions()),
         ),
     )
         .prop_map(
             |(
                 (title, summary, authors),
                 (affiliations, keywords),
-                ((date, language), (track_changes, numbers_on_demand, hide_authors), bibliography, (file, pictures)),
+                (
+                    (date, language),
+                    (track_changes, numbers_on_demand, hide_authors, shown),
+                    bibliography,
+                    (file, pictures, (editions, tags)),
+                ),
             )| {
                 Metadata {
                     unread: unread(&date),
@@ -286,11 +312,24 @@ fn metadata() -> impl Strategy<Value = Metadata> {
                     track_changes,
                     numbers_on_demand,
                     hide_authors,
+                    editions: if shown { editions } else { Vec::new() },
+                    tags,
                     file,
                     pictures,
                 }
             },
         )
+}
+
+/// Editions, in any order, and how two tags are numbered.
+fn editions() -> impl Strategy<Value = (Vec<Edition>, Vec<TagSettings>)> {
+    (words(), any::<bool>(), one_of(&["", "values-B.toml"])).prop_map(|(name, with_the_rest, values)| {
+        let edition = |id: &str| Edition { id: id.into(), unread: unread(&name), ..Edition::default() };
+        let key = Edition { name: name.clone(), shows: vec!["solution".into()], values, ..edition("the key") };
+        let tag = |tag: &str| TagSettings { tag: tag.into(), unread: unread(&name), ..TagSettings::default() };
+        let teacher = TagSettings { with_the_rest, letter: "N".into(), ..tag("teacher") };
+        (vec![key, edition("client")], vec![teacher, tag("client")])
+    })
 }
 
 /// Comments, each with its own id.

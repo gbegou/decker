@@ -5,12 +5,14 @@
 -->
 <script lang="ts" generics="T">
   import { keptFields } from "../../document/kept.svelte";
-  import { decimalOf, GREY, type Group, type Rgb, valueAt, withValue } from "../../document/fields";
-  import { fonts } from "../../document/fonts.svelte";
+  import { decimalOf, GREY, type Group, isOffered, type Rgb, roundedTo, valueAt, withValue } from "../../document/fields";
+  import { differs } from "../../document/folds";
+  import { fonts, isMissing, notCopied } from "../../document/fonts.svelte";
   import { PALETTE_SIZE, providedColors, WHITE } from "../../slides/colors";
   import type { Dash } from "../../wire/Dash";
   import type { Paint } from "../../wire/Paint";
   import { say } from "../../words/words";
+  import Icon from "../../icons/Icon.svelte";
   import ColorField from "../ColorField.svelte";
   import BlendField from "./BlendField.svelte";
 
@@ -22,8 +24,17 @@
     onchange: (changed: T) => void;
     /** An object of the same fields, whose values are used where those of `of` are empty: said in gray. */
     fallback?: object | null;
+    /**
+     * Lets the groups fold: the titles of the open ones, what to do when one is opened or folded, and an object with
+     * the usual values, if it is known: a folded group that says something else has a mark.
+     */
+    folds?: { open: readonly string[]; usual: object | null; onfold: (title: string, open: boolean) => void };
+    /** Copies a font for formulas of the computer into the document, then does `chosen`; not done when it cannot be copied. */
+    ontake?: (family: string, chosen: () => void) => void;
   }
-  let { of, groups, onchange, fallback = null }: Props = $props();
+  let { of, groups, onchange, fallback = null, folds, ontake }: Props = $props();
+  /** The font of the computer chosen last, once copied: said under its field while it is the one. */
+  let copied: string | null = $state(null);
   const kept = keptFields();
 
   /** What is used where the field at a path is empty, if it is known. */
@@ -32,8 +43,8 @@
     return value === null || value === undefined ? "" : String(value);
   }
 
-  /** A number with two decimals at most; empty for none. */
-  const rounded = (value: unknown): number | string => (value === null || value === undefined ? "" : Math.round(Number(value) * 100) / 100);
+  /** A number with two decimals at most, or as many as its field says; empty for none. */
+  const rounded = (value: unknown, digits?: number): number | string => (value === null || value === undefined ? "" : roundedTo(Number(value), digits));
 
   /** What the list of fonts is called, for the fields that offer it: several panels can be shown. */
   const unique = $props.id();
@@ -57,16 +68,34 @@
   <datalist id="{unique}-fonts">
     {#each fonts.names as name}<option value={name}></option>{/each}
   </datalist>
+  <datalist id="{unique}-math">
+    {#each fonts.math as name}<option value={name}></option>{/each}
+    {#each fonts.mathFolder as name}<option value={name} label={say("fields.fontInFolder")}></option>{/each}
+    {#each ontake ? notCopied() : [] as name}<option value={name} label={say("fields.fontOnComputer")}></option>{/each}
+  </datalist>
 {/if}
-{#each groups as group}
-  <fieldset>
-    <legend>{say(group.title)}</legend>
-    {#each group.fields.filter((field) => !field.needs || valueAt(of, field.needs) === true) as field (`${field.path} ${field.words}`)}
+<!-- A group whose fields all do nothing now does not show. -->
+{#each groups.filter((group) => group.fields.some((field) => isOffered(field, of))) as group (`${group.title} ${group.fields[0]?.path}`)}
+  {@const open = !folds || folds.open.includes(group.title)}
+  <fieldset data-group={group.title}>
+    <legend>
+      {#if folds}
+        <button type="button" class="fold" aria-expanded={open} onclick={() => folds.onfold(group.title, !open)}>
+          <Icon name={open ? "unfolded" : "folded"} size={14} />
+          <span>{say(group.title)}</span>
+          {#if !open && folds.usual && differs(group, of, folds.usual)}
+            <span class="changed" role="img" data-changed data-tip={say("layout.changed")} aria-label={say("layout.changed")}></span>
+          {/if}
+        </button>
+      {:else}{say(group.title)}{/if}
+    </legend>
+    {#each open ? group.fields.filter((field) => isOffered(field, of)) : [] as field (`${field.path} ${field.words}`)}
       {@const value = valueAt(of, field.path)}
       {#if field.kind === "check"}
         <label class="check">
           <input
             type="checkbox"
+            data-field={field.path}
             checked={value === true}
             onchange={(event) => onchange(withValue(of, field.path, event.currentTarget.checked))}
           />
@@ -76,6 +105,7 @@
         <label>
           <span>{say(field.words)}</span>
           <select
+            data-field={field.path}
             value={String(value)}
             onchange={(event) => {
               // The value of a `<select>` is a text: the choice says what it stands for.
@@ -111,7 +141,7 @@
             step="any"
             data-field={field.path}
             placeholder={unset(field.path)}
-            {@attach kept(() => rounded(valueAt(of, field.path)), (text) => {
+            {@attach kept(() => rounded(valueAt(of, field.path), field.digits), (text) => {
               const typed = decimalOf(text, field);
               if (typed === undefined) return false;
               onchange(withValue(of, field.path, typed));
@@ -214,27 +244,65 @@
           <span>{say(field.words)}</span>
           <input
             data-field={field.path}
-            list={field.kind === "font" ? `${unique}-fonts` : field.kind === "text" && field.offers ? `${unique}-${field.path}` : undefined}
+            list={field.kind === "font" ? `${unique}-${field.math ? "math" : "fonts"}` : undefined}
             placeholder={unset(field.path) || (field.hint ? say(field.hint) : "")}
             spellcheck="false"
             {@attach kept(() => String(valueAt(of, field.path) ?? ""), (text) => {
               const typed = text.trim();
+              const taken = field.kind === "font" && field.math && ontake && notCopied().find((name) => name.toLowerCase() === typed.toLowerCase());
+              if (taken) {
+                ontake?.(taken, () => {
+                  copied = taken;
+                  onchange(withValue(of, field.path, taken));
+                });
+                return false;
+              }
               onchange(withValue(of, field.path, typed === "" && field.nullable ? null : typed));
               return typed;
             })}
           />
+          {#if field.kind === "font" && field.math && copied !== null && value === copied}
+            <span class="missing" data-copied-font>{say("fields.fontCopied")}</span>
+          {:else if field.kind === "font" && isMissing(value)}<span class="missing" data-missing-font>{say("fields.fontMissing")}</span>{/if}
         </label>
-        {#if field.kind === "text" && field.offers}
-          <datalist id="{unique}-{field.path}">
-            {#each field.offers as offered}<option value={say(offered)}></option>{/each}
-          </datalist>
-        {/if}
       {/if}
     {/each}
   </fieldset>
 {/each}
 
 <style>
+  .fold {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-content: flex-start;
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+  legend:has(.fold) {
+    width: 100%;
+    margin-bottom: var(--space-2);
+  }
+  /* Folded, the titles are a list. */
+  legend:has([aria-expanded="false"]) {
+    margin-bottom: 0;
+  }
+  /* A folded group that says something else than the template. */
+  .changed {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .missing {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
   fieldset {
     display: grid;
     grid-template-columns: 1fr 1fr;

@@ -56,6 +56,8 @@ pub struct Shown {
     /// The language of the block the caret is in, its own or that of its section; `None` when it is that
     /// of the document.
     pub language: Option<String>,
+    /// The tags of the selected blocks, which say the editions they are in; `None` when they have not the same.
+    pub only: Option<Vec<String>>,
 }
 
 /// Where a caption can be typed.
@@ -81,6 +83,7 @@ impl OpenDocument {
                 heading: self.section_heading(),
                 chapter_file: self.chapter_file_here(),
                 language: self.language_here(),
+                only: self.only_here(),
                 ..Shown::default()
             };
         };
@@ -125,6 +128,7 @@ impl OpenDocument {
             heading,
             chapter_file,
             language: self.language_here(),
+            only: self.only_here(),
         }
     }
 
@@ -212,8 +216,28 @@ impl OpenDocument {
         Shape::of(&self.document.block(focus.block)?.kind)
     }
 
+    /// The style set at this very caret, if one is.
+    pub(super) fn style_set(&self) -> Option<&CharStyle> {
+        self.caret_style.as_ref().filter(|(caret, _)| *caret == self.selection).map(|(_, style)| style)
+    }
+
+    /// The style letters typed at the selection take: the one set at the caret, else that of the first letter
+    /// selected or of the letter before the caret.
+    pub(super) fn typing_style(&self) -> CharStyle {
+        match &self.selection {
+            Selection::Text { anchor, focus } if anchor == focus && self.style_set().is_none() => {
+                let text = self.document.text(focus.block, &focus.part);
+                text.map(|text| text.typing_style(focus.offset)).unwrap_or_default()
+            }
+            _ => self.selection_style(),
+        }
+    }
+
     /// The character style at the selection (see [`Shown::style`]).
-    fn selection_style(&self) -> CharStyle {
+    pub(super) fn selection_style(&self) -> CharStyle {
+        if let Some(style) = self.style_set() {
+            return style.clone();
+        }
         let Selection::Text { anchor, focus } = &self.selection else { return CharStyle::default() };
         let (from, to) = self.ordered(anchor, focus);
         let Some(text) = self.document.text(from.block, &from.part) else { return CharStyle::default() };

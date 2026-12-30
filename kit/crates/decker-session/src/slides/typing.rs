@@ -146,10 +146,13 @@ impl OpenPresentation {
         let changed = match input {
             SlideInput::Key { key, extend, word } => self.key(key, extend, word)?,
             SlideInput::Type(text) => {
+                let set = self.style_set().cloned();
                 let changed = self.type_text(&text)?;
                 if text == "$" {
                     self.close_formula()?;
                 }
+                // The style set at the caret goes on with the letters.
+                self.caret_style = set.map(|style| (self.selection.clone(), style));
                 changed
             }
             SlideInput::Put(text) => self.put(text)?,
@@ -168,6 +171,7 @@ impl OpenPresentation {
                 false
             }
         };
+        self.forget_caret_style();
         if !keeps_column {
             self.column = None;
         }
@@ -181,7 +185,7 @@ impl OpenPresentation {
     /// when the selection is not in a text of an element of `slide`.
     pub(super) fn text_shown(&mut self, slide: SlideId) -> Option<TextShown> {
         let Selection::Text { from, to } = self.selection.clone() else { return None };
-        let style = self.typing_style(&from, &to);
+        let style = self.shown_style(&from, &to);
         let ranges = match self.selection.text_range() {
             Ok((first, last)) if first != last => stretches(&self.presentation, &first, &last),
             _ => Vec::new(),
@@ -231,12 +235,28 @@ impl OpenPresentation {
         Some(Caret { page: 0, x, top, bottom: top + height })
     }
 
-    /// The style letters typed at the selection take: the one set at this very caret
-    /// (see [`OpenPresentation::restyle_caret`]), else that of the selection.
+    /// The style set at this very caret, if one is (see [`OpenPresentation::restyle_caret`]).
+    fn style_set(&self) -> Option<&CharStyle> {
+        self.caret_style.as_ref().filter(|(caret, _)| *caret == self.selection).map(|(_, style)| style)
+    }
+
+    /// Forgets the style set at a caret when the selection is elsewhere now: coming back to that place does not set
+    /// it again.
+    pub(super) fn forget_caret_style(&mut self) {
+        self.caret_style = self.caret_style.take().filter(|(caret, _)| *caret == self.selection);
+    }
+
+    /// The style a toolbar shows: the one set at this very caret, else that of the selection.
+    fn shown_style(&self, from: &Position, to: &Position) -> CharStyle {
+        self.style_set().cloned().unwrap_or_else(|| self.style_at(from, to))
+    }
+
+    /// The style letters typed at the selection take: that shown, but for a link or a foreign word that ends at the
+    /// caret.
     fn typing_style(&self, from: &Position, to: &Position) -> CharStyle {
-        match &self.caret_style {
-            Some((caret, style)) if caret == &self.selection => style.clone(),
-            _ => self.style_at(from, to),
+        match self.text_of(from).filter(|_| from == to && self.style_set().is_none()) {
+            Some(text) => text.typing_style(from.offset),
+            None => self.shown_style(from, to),
         }
     }
 

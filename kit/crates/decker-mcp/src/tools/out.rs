@@ -69,6 +69,13 @@ struct Exporting {
     /// PDF: for this file only; what is left out is as the document says.
     #[serde(default)]
     pdf: Option<PdfAsked>,
+    /// The edition this file is, by its id; `all` leaves nothing out. Usually the first.
+    #[serde(default)]
+    edition: Option<String>,
+    /// Document: the file of named values this file is written with, `values-B.toml`; that of the edition if
+    /// left out.
+    #[serde(default)]
+    values: Option<String>,
 }
 
 /// What is asked of one PDF.
@@ -125,6 +132,8 @@ impl PdfAsked {
             chapter: self.chapter,
             metadata: Some(self.metadata.over(kept, self.anonymous)),
             hide_authors: self.hide_authors,
+            edition: None,
+            values: None,
         })
     }
 }
@@ -217,7 +226,12 @@ fn export(desk: &Desk, caller: &Caller, asked: Exporting) -> Answer {
     let handout = handout(&asked)?;
     let to = access::resolve(caller, &asked.to)?;
     check_target(&to, format)?;
-    let PdfPlan { choices, problems } = asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
+    if asked.values.is_some() && slides {
+        return Err(refuse("`values` is for documents."));
+    }
+    let PdfPlan { mut choices, problems } =
+        asked.pdf.map(|pdf| plan(desk, &opened, pdf)).transpose()?.unwrap_or_default();
+    (choices.edition, choices.values) = (asked.edition, asked.values);
     let shown_to = shown(caller, &to);
     let known = if to.exists() { ", replacing what is there" } else { "" };
     if caller.allowed.contains(&Permission::Export) {
@@ -270,7 +284,9 @@ fn call_of(
     choices: Box<PdfChoices>,
 ) -> Call {
     // An assistant cannot have LaTeX run on what a document holds: what was not typeset is told.
-    let written = |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None };
+    let (edition, values) = (choices.edition.clone(), choices.values.clone());
+    let written =
+        |format, path| Call::Export { session, format, path, drawings: None, chapter_only: None, edition, values };
     match format {
         Format::Pdf if slides => Call::SlidesExportPdf { session, path, of: SlidesPdf::Talk, choices },
         Format::PdfHandout => Call::SlidesExportPdf { session, path, of: handout, choices },

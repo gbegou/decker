@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { slowly } from "../../ui/e2e/fields.mjs";
 import { start, until } from "./harness.mjs";
 import { atEndOfSecondParagraph, menu, savedMatching, selectLastWord, TEXT } from "./steps.mjs";
 
@@ -101,5 +102,51 @@ test("the Insert menu adds a page break, lists, raw Typst and an index entry, an
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Control+Alt+2");
   await savedMatching(page, file, /## The first paragraph\./);
+  await page.close();
+});
+
+test("bold, italic and the rest pressed at a caret are for the letters typed next, until they are pressed again", async () => {
+  // All that the session says is late: the keys do not wait for the button to show.
+  const { page, file } = await rig.open(TEXT, {}, { prepare: slowly });
+  await atEndOfSecondParagraph(page);
+  await page.keyboard.type(" It is ");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type("de");
+  await page.keyboard.press("Control+i");
+  await page.keyboard.type("ep");
+  await page.keyboard.press("Control+i");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type(" and ");
+  for (const [key, word] of [["Control+u", "low"], ["Control+Shift+k", "caps"], ["Control+=", "sub"]]) {
+    await page.keyboard.press(key);
+    await page.keyboard.type(word);
+    await page.keyboard.press(key);
+    await page.keyboard.type(" ");
+  }
+  await page.keyboard.type("end.");
+  await savedMatching(page, file, /paragraph\.\sIt is \*\*de\*ep\*\*\* and \[low\]\{\.underline\} \[caps\]\{\.smallcaps\} ~sub~ end\./);
+  await page.close();
+});
+
+test("the button of a style pressed at a caret shows it on, and moving the caret forgets it", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await atEndOfSecondParagraph(page);
+  const bold = page.locator("[data-command=bold]");
+  const on = async () => (await bold.getAttribute("aria-pressed")) === "true";
+  await bold.click();
+  await until(on, "bold to be on");
+  await page.keyboard.press("ArrowLeft");
+  await until(async () => !(await on()), "bold to be off");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(" Plain");
+  await bold.click();
+  await until(on, "bold to be on again");
+  await page.keyboard.type(" strong");
+  assert.equal(await on(), true, "still on after the letters");
+  // An accent composed by the keyboard has the style too.
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "´", selectionStart: 1, selectionEnd: 1 });
+  await session.send("Input.insertText", { text: "é" });
+  await savedMatching(page, file, /paragraph\.\sPlain\s*\*\* ?strongé\*\*/);
   await page.close();
 });

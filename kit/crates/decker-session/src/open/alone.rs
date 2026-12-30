@@ -11,6 +11,7 @@
 //! The files are always read together and then cut: whether `@tank` is a reference or a citation
 //! depends on the labels of every chapter.
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -133,6 +134,31 @@ impl OpenDocument {
         let alone = self.alone.as_ref()?;
         let places = alone.places.clone().map(|places| places.for_chapter(&alone.file)).unwrap_or_default();
         Some(Arc::new(ChapterAlone::new(&alone.before, &self.document, &alone.after, places)))
+    }
+
+    /// The same for a file made of `document`, the open one in some edition. What that edition leaves out of
+    /// the other chapters is not told either.
+    pub(super) fn alone_in_file(&self, document: &Document) -> Option<Arc<ChapterAlone>> {
+        let alone = self.alone.as_ref()?;
+        let whole = self.whole_in_file(document);
+        if !whole.leaves_out() {
+            return self.alone_for_pages();
+        }
+        let printed = |blocks: &[Block]| document.excerpt(blocks).as_printed().blocks().to_vec();
+        let places = alone.places.clone().map(|places| places.for_chapter(&alone.file)).unwrap_or_default();
+        let (before, after) = (printed(&alone.before), printed(&alone.after));
+        let mut told = ChapterAlone::new(&before, &document.as_printed(), &after, places);
+        told.left_out = whole.entries_left_out();
+        Some(Arc::new(told))
+    }
+
+    /// The whole document around `document`, which is the open chapter as a file has it.
+    pub(super) fn whole_in_file<'a>(&self, document: &'a Document) -> Cow<'a, Document> {
+        if self.alone.is_none() {
+            return Cow::Borrowed(document);
+        }
+        let blocks: Vec<Block> = self.others().with(document).cloned().collect();
+        Cow::Owned(document.excerpt(&blocks))
     }
 
     /// The text of the file of the chapter, with its name and that of the file of the document.

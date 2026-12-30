@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use decker_session::Request;
 
-use crate::exchange::{about_picture, export, export_pdf, outline, pdf_check, source_view};
+use crate::exchange::{about_picture, export, export_pdf, font_taken_in, outline, pdf_check, source_view, Exported};
 use crate::host::{Host, Question};
 use crate::messages::{Call, DrawingsAsked, ExportFormat, Now, Reply, SessionId};
 use crate::versions;
@@ -27,6 +27,9 @@ impl Host {
             }
             Call::LabelMarks { session, first, last } => {
                 (session, Box::new(move |open| Reply::LabelMarks(open.label_marks(first, last))))
+            }
+            Call::LeftOut { session, edition, first, last } => {
+                (session, Box::new(move |open| Reply::LeftOut(open.left_out_spots(&edition, first, last))))
             }
             Call::Whole { session } => (
                 session,
@@ -62,6 +65,9 @@ impl Host {
             | Call::PictureSays { session, .. }) => {
                 (session, Box::new(move |open| about_picture(open.folder(), &about)))
             }
+            Call::AddComputerFont { session, family } => {
+                (session, Box::new(move |open| font_taken_in(open.folder(), &family)))
+            }
             Call::SayFormula { session, formula } => {
                 let engine = Arc::clone(&self.engine);
                 (session, Box::new(move |open| Reply::FormulaSaid(open.say_formula(&engine, &formula))))
@@ -91,17 +97,21 @@ impl Host {
                 let reply = |page: Option<_>| Reply::LayoutPage(page.map(Box::new));
                 (session, Box::new(move |open| page(open).map_or_else(Reply::Failed, reply)))
             }
+            Call::Editions { session } => {
+                (session, Box::new(|open| Reply::Editions { editions: open.editions(), points: open.points() }))
+            }
             Call::Versions { session } => {
                 self.recall_places(session);
                 (session, Box::new(|open| versions::listed(open.folder())))
             }
-            Call::Export { session, format, path, drawings, chapter_only } => {
+            Call::Export { session, format, path, drawings, chapter_only, edition, values } => {
                 let drawings = self.drawings_agreed(session, drawings.unwrap_or_default());
                 // The file has the right numbers: so have the pages, or they would not agree.
                 self.send(session, Request::UpdateNumbers);
                 let engine = Arc::clone(&self.engine);
                 let chapter = self.chapter_of(session).filter(|_| chapter_only.unwrap_or_default());
-                let written = move |open: &_| export(open, &engine, format, &path, chapter.as_deref(), drawings);
+                let asked = Exported { format, path, chapter, drawings, edition, values };
+                let written = move |open: &_| export(open, &engine, &asked);
                 // Typst writes a chapter alone as its window shows it; the others cut it out of the whole.
                 let as_shown = format == ExportFormat::TypstProject && chapter_only.unwrap_or_default();
                 let question = if as_shown { Box::new(written) } else { self.about_whole(session, false, written) };

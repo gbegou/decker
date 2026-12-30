@@ -16,7 +16,8 @@ serde = { version = "1", features = ["derive"] }
 # The fields of a proposal, whatever they are of.
 serde_json = "1"
 thiserror = "2"
-toml = "0.9"
+# `preserve_order` keeps the editions in the order of the file: the first is the one used by itself.
+toml = { version = "0.9", features = ["preserve_order"] }
 # Takes the accents off the letters of a title, for the name of a file or a label.
 unicode-normalization = "0.1"
 decker-text.workspace = true

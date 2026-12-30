@@ -2,11 +2,12 @@
 //! and the lists a document prints (contents, entries cited…). Figures, tables and code
 //! are in `floats`.
 
-use decker_doc::{Block, BlockAttrs, BlockKind, Diagnostic, Heading, ListItem, Listing, Place, Theorem};
+use decker_doc::{from_inside, Block, BlockAttrs, BlockKind, Diagnostic, Heading, ListItem, Listing, Place, Theorem};
 use decker_text::{Change, InlineKind, Text};
 
 use super::equations::starts_lettered;
 use super::{escape, Writer};
+use crate::answers;
 
 /// The names, without their ending, no chapter can have: those of the files of the export itself.
 const OWN_NAMES: [&str; 2] = ["main", "notations"];
@@ -61,8 +62,11 @@ impl Writer<'_> {
                 index += section;
                 continue;
             }
+            // What is counted apart has rows of its own.
+            let apart = |one: &Block| self.letters.get(&one.id);
             let row = decker_doc::row_length(&blocks[index..]);
-            if row > 1 || starts_lettered(block) {
+            let row = blocks[index..index + row].iter().take_while(|one| apart(one) == apart(block)).count();
+            if row > 1 || starts_lettered(block) || self.ranks.contains_key(&block.id) {
                 out.push_str(&self.equations(&blocks[index..index + row]));
                 index += row;
                 continue;
@@ -71,7 +75,8 @@ impl Writer<'_> {
             let list = matches!(block.kind, BlockKind::ListItem(_));
             // A list is its items, whatever their level, and what continues them.
             while end < blocks.len()
-                && (blocks[end].attrs.continues || (list && matches!(blocks[end].kind, BlockKind::ListItem(_))))
+                && (blocks[end].attrs.continues && block.kind.holds_blocks()
+                    || (list && matches!(blocks[end].kind, BlockKind::ListItem(_))))
             {
                 end += 1;
             }
@@ -81,7 +86,9 @@ impl Writer<'_> {
                 String::new()
             } else {
                 self.placed(block, |writer| {
-                    writer.in_block_language(block, |writer| writer.block(block, &blocks[index + 1..end]))
+                    writer.in_block_language(block, |writer| {
+                        writer.counted(block, |writer| writer.block(block, &blocks[index + 1..end]))
+                    })
                 })
             };
             if !written.is_empty() {
@@ -96,6 +103,26 @@ impl Writer<'_> {
             }
             index = end;
         }
+    }
+
+    /// What `write` gives for a block that may start a part counted apart: then in the environment that counts so, when
+    /// something in it has a number. The entries of the text are cited before, for the numbers they have without it.
+    pub(super) fn counted(&mut self, block: &Block, write: impl FnOnce(&mut Self) -> String) -> String {
+        let letter = self.letters.get(&block.id).filter(|_| !self.in_apart).cloned();
+        let Some(letter) = letter else { return write(self) };
+        self.in_apart = true;
+        let written = write(self);
+        self.in_apart = false;
+        let cites = written.contains("\\cite");
+        let first = if cites { std::mem::take(&mut self.cited_first).join(",") } else { String::new() };
+        let first = if first.is_empty() { first } else { format!("\\nocite{{{first}}}\n") };
+        let has_numbers = ["\\begin{", "\\footnote", "\\caption"].iter().any(|sign| written.contains(sign));
+        // A solution has an environment of its own, which counts apart too.
+        if block.kind.is_solution() || !has_numbers {
+            return first + &written;
+        }
+        self.has_apart = true;
+        format!("{first}\\begin{{apart}}{{{}}}\n{}\n\\end{{apart}}", escape(&letter), written.trim_end())
     }
 
     /// One block, with the blocks that belong to it.
@@ -121,6 +148,10 @@ impl Writer<'_> {
                 let text = self.text(&styled.text, block.id);
                 format!("% style: {}\n{}", styled.style.replace('\n', " "), self.with_inside(text, inside).trim_end())
             }
+            BlockKind::Answer(answer) => {
+                self.answers.extend(answers::macro_of(answer.form));
+                answers::written(answer, answer.points_said(&self.language).as_deref())
+            }
             BlockKind::PageBreak => String::from("\\newpage"),
             BlockKind::Listing(listing) => self.listing(block, *listing),
             BlockKind::Raw(raw) => {
@@ -140,7 +171,7 @@ impl Writer<'_> {
         if !inside.is_empty() {
             out.push('\n');
             let mut rest = String::new();
-            self.blocks(&without_continues(inside), &mut rest);
+            self.blocks(&from_inside(inside), &mut rest);
             out.push_str(rest.trim_end());
             out.push('\n');
         }
@@ -171,7 +202,7 @@ impl Writer<'_> {
         if self.opener.is_empty() {
             self.opener.clone_from(&out);
         }
-        let star = if heading.numbered || bare > 0 { "" } else { "*" };
+        let star = if heading.numbered && !self.in_apart || bare > 0 { "" } else { "*" };
         let mut title = self.text(&heading.text, block.id);
         if heading.text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Math(_))) {
             // The bookmarks of the PDF are plain letters: some commands of a formula (`\bm`) stop LaTeX there.
@@ -263,10 +294,13 @@ impl Writer<'_> {
             }
             if let (BlockKind::ListItem(item), false) = (&block.kind, removed(&block.attrs)) {
                 let written = self.placed(block, |writer| {
-                    let text = writer.in_item_language(block, |writer| {
-                        format!("{}{}", writer.text(&item.text, block.id), label(&block.attrs))
+                    let content = writer.counted(block, |writer| {
+                        let text = writer.in_item_language(block, |writer| {
+                            format!("{}{}", writer.text(&item.text, block.id), label(&block.attrs))
+                        });
+                        writer.with_inside(text, &blocks[index + 1..end])
                     });
-                    format!("\\item {}", writer.with_inside(text, &blocks[index + 1..end]))
+                    format!("\\item {}\n", content.trim_end_matches('\n'))
                 });
                 items.push(Item { item: item.clone(), written });
             }
@@ -344,16 +378,6 @@ pub(super) fn removed(attrs: &BlockAttrs) -> bool {
 /// The `\label` of a block; empty when it has none.
 pub(super) fn label(attrs: &BlockAttrs) -> String {
     attrs.label.as_ref().map(|label| format!("\\label{{{label}}}")).unwrap_or_default()
-}
-
-/// The blocks that belong to another, as blocks of their own: none continues anything
-/// any more, so that each is written by itself.
-fn without_continues(inside: &[Block]) -> Vec<Block> {
-    let mut blocks = inside.to_vec();
-    for block in &mut blocks {
-        block.attrs.continues = false;
-    }
-    blocks
 }
 
 /// The name of the environment of a kind of theorem: its letters only, since LaTeX

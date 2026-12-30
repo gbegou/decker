@@ -191,7 +191,7 @@ impl Importer<'_> {
         }
         let start = self.blocks.len();
         self.row(&elements);
-        self.blocks[start..].iter_mut().for_each(|(attrs, _)| attrs.continues = true);
+        self.blocks[start..].iter_mut().for_each(|(attrs, _)| *attrs = std::mem::take(attrs).within());
     }
 
     /// A term and its description, `/ Term: description`, as a paragraph that starts

@@ -22,7 +22,8 @@
 //! ```
 //!
 //! A `:::` block with nothing but a label, a placement or a tracked change gives these to
-//! the block inside it, when that block has no place of its own to write them.
+//! the block inside it, when that block has no place of its own to write them. One with `only=` gives its tags to all
+//! the blocks inside it.
 
 use decker_text::markdown::Attrs;
 use decker_text::Text;
@@ -31,10 +32,10 @@ use crate::block::{BlockAttrs, BlockKind, Heading, Listing, Paragraph, Quote, St
 use crate::chapter_files::unread_heading;
 
 use super::blocks::{read_blocks, read_blocks_numbered, text_lines, Draft, Reader};
-use super::figure;
 use super::lists::Numbers;
 use super::scan::closing_colons;
-use super::syntax::{read_common, read_unread, write_common, COMMON_CLASSES};
+use super::syntax::{only_in, only_of, read_common, read_unread, write_common, COMMON_CLASSES};
+use super::{answer, figure};
 
 /// The line that ends a page.
 pub(super) const PAGE_BREAK: &str = "\\newpage";
@@ -227,6 +228,8 @@ pub(super) fn read_fenced(
         if reader.depth == 0 {
             let start = drafts.len();
             read_chapter(reader, inside, file, drafts);
+            let only = only_of(&attrs);
+            drafts[start..].iter_mut().filter(|(own, _)| own.depth() == 0).for_each(|(own, _)| only_in(&only, own));
             // What the line says and decker does not know goes on the title.
             if let Some((title, _)) = drafts.get_mut(start) {
                 read_unread(&attrs, &[CHAPTER, FILE], title);
@@ -244,6 +247,8 @@ pub(super) fn read_fenced(
             block.label = None;
         }
         drafts.push((block, BlockKind::Listing(listing)));
+    } else if let Some(space) = answer::read(&attrs, kind_class, inside) {
+        drafts.push(space);
     } else if kind_class.is_some_and(|class| class == figure::PANELS) {
         drafts.push(figure::read_panels(reader, &attrs, inside));
     } else if let Some(kind) = kind_class {
@@ -271,6 +276,10 @@ fn listing_of(attrs: &Attrs, kind_class: Option<&String>) -> Option<Listing> {
 fn read_wrapper(reader: &Reader, inside: &[&str], attrs: &Attrs, numbers: &mut Numbers, drafts: &mut Vec<Draft>) {
     // The numbering of a list goes on through the wrapper of one of its items.
     let mut inner = read_blocks_numbered(&reader.inside(), inside, false, numbers);
+    // The tags are for all there is inside, the rest for the first block.
+    let (only, depth) = (only_of(attrs), inner.iter().map(|(own, _)| own.depth()).min());
+    let others = inner.iter_mut().skip(1).filter(|(own, _)| Some(own.depth()) == depth);
+    others.for_each(|(own, _)| only_in(&only, own));
     if let Some((block, _)) = inner.first_mut() {
         read_common(attrs, &[], block);
     }

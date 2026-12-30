@@ -329,6 +329,7 @@ fn page_breaks_in_and_around_paragraphs() {
         .blocks()
         .iter()
         .map(|block| match &block.kind {
+            BlockKind::Answer(_) => String::from("_"),
             BlockKind::PageBreak => String::from("|"),
             BlockKind::Paragraph(paragraph) => paragraph.text.to_plain(),
             other => format!("{other:?}"),

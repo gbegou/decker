@@ -21,6 +21,7 @@
 
 mod address;
 mod assistants;
+mod bank;
 mod bibliography;
 mod chapter;
 mod clipboard;
@@ -71,7 +72,7 @@ pub use macros::{random_word, Interpreter, MacroConsent, MacroEntry, MacroExampl
 pub use manager::{
     Citing, Done as ErrandDone, Errand, Gift, ManagerCall, ManagerOptions, ManagerReply, Neighbors, OpenPlace, Shown,
 };
-pub use messages::{Call, DrawingsAsked, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
+pub use messages::{Bank, Call, DrawingsAsked, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use notations::{completed as completed_notations, to_import as notations_to_import};
 pub use reuse::OtherPresentation;
 pub use scripting::{fingerprint, schema_fingerprint, Measures, PROTOCOL};

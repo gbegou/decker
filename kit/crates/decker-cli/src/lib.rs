@@ -98,7 +98,7 @@ struct Arguments {
 #[derive(Subcommand)]
 enum Command {
     /// Typeset a document or presentation to PDF
-    Typeset(typeset::Arguments),
+    Typeset(Box<typeset::Arguments>),
     /// Export a document to LaTeX, Word, Pandoc Markdown or Typst, or a presentation to PowerPoint, pictures or Typst
     Export(export::Arguments),
     /// Import a LaTeX, Markdown, Typst or Word file as a document, or a PowerPoint file as a presentation

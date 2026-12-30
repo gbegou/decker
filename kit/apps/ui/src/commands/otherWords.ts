@@ -7,14 +7,53 @@
 
 import type { CommandId } from "./registry";
 
+/**
+ * What is in the panel "Document and layout", with the field each word is about: that field shows and has the keyboard
+ * when the panel is found by the word. A name with a dot is a path of the layout (document/fields.ts).
+ */
+export const DOCUMENT_FIELDS: Readonly<Record<string, string>> = {
+  title: "Title",
+  author: "Authors",
+  affiliation: "Authors",
+  abstract: "Summary",
+  keywords: "Keywords",
+  date: "date",
+  journal: "base",
+  template: "base",
+  "font size": "text.size",
+  "text size": "text.size",
+  margins: "page.margins.top",
+  "paper size": "paper",
+  columns: "page.columns",
+  justify: "text.justify",
+  "line spacing": "text.leading",
+  "line numbers": "text.line_numbers",
+  "page numbers": "running.page_numbers",
+  header: "running.header.left",
+  footer: "running.footer.left",
+  watermark: "page.watermark",
+  "citation style": "citations.style",
+  language: "language",
+  "math font": "text.math_font",
+  "first-line indent": "text.indent",
+  "running head": "running.header.left",
+  "left-hand pages": "running.left_header.left",
+  "two-sided": "page.two_sided",
+  binding: "page.two_sided",
+  "heading size": "headings.sizes.0",
+  "section numbers": "headings.numbered",
+  "caption style": "captions.name_style",
+  endnotes: "notes.endnotes",
+  editions: "editions",
+  nomenclature: "symbols.title",
+};
+
 export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
-  toggleDocument: [
-    "title", "author", "affiliation", "abstract", "keywords", "date", "journal", "template", "font size", "text size", "margins",
-    "paper size", "columns", "justify", "line spacing", "line numbers", "page numbers", "header", "footer", "watermark", "citation style", "language",
-    "math font", "first-line indent", "running head", "two-sided", "binding", "caption style", "nomenclature",
-  ],
+  toggleDocument: Object.keys(DOCUMENT_FIELDS),
   toggleInspector: ["align", "alignment", "width", "size", "crop", "caption", "label", "color", "position", "section language"],
   showLabels: ["showkeys", "keys", "index entries"],
+  viewEdition: ["dim", "hide solutions", "preview", "variant"],
+  onlyIn: ["edition", "tag", "conditional", "hide"],
   toggleSource: ["markdown", "typst", "code"],
   toggleSlideSource: ["toml", "typst", "code"],
   chaptersInFiles: ["split", "include", "subfile", "thesis", "parts"],
@@ -42,8 +81,12 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   insertNote: ["endnote", "comment at the foot"],
   insertTable: ["grid", "rows", "columns"],
   insertCode: ["program", "verbatim"],
+  insertQuestions: ["exam", "exercise", "pick", "copy", "import", "reuse"],
+  newExam: ["test", "midterm", "quiz", "teacher", "booklet"],
+  insertPoints: ["exam", "sum", "mark", "grade", "out of 20"],
+  insertAnswer: ["exam", "lines", "box", "squared paper", "student", "question"],
   insertContents: ["summary"],
-  chooseShape: ["theorem", "lemma", "proposition", "corollary", "definition", "proof", "remark", "example", "quotation", "style"],
+  chooseShape: ["theorem", "lemma", "proposition", "corollary", "definition", "proof", "solution", "answer", "remark", "example", "quotation", "style"],
   bulletList: ["itemize", "unordered list"],
   numberList: ["enumerate", "ordered list"],
   heading1: ["section", "chapter"],

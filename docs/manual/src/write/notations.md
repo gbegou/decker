@@ -19,6 +19,7 @@ Click **New notation** and fill in:
   `flow.speed`; it follows the same rule.
 - **Typst symbol**: what prints, written like [a formula](formulas.md). decker uses the **LaTeX symbol** when you
   export to LaTeX.
+  For `Re`, `Pr`, `Ma` or `Nu`, type the same two letters: they print upright, as they should.
 - **Arguments**: how many things the notation takes in parentheses. In the symbol, `#1` stands for the first one. For
   a vector, write the symbol `bold(#1)`, and `vect(u)` prints a bold *u*.
 - **Units**: type them as they come, like `kg m^-3`, `m^2/s` or `W/(m^2 K)`. decker raises the powers.
@@ -44,6 +45,8 @@ layout too.
 
 With **Symbol links** checked in the [layout](layout.md#changing-the-layout), each symbol in your formulas links to its
 line in the list, in the PDF and in LaTeX.
+
+To give a name to a number rather than to a symbol, see [Named values](values.md).
 
 ## Renaming one
 

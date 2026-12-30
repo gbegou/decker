@@ -9,7 +9,7 @@
 // What is presented and drawn (the moment, the ink) is followed apart, by `talk/following.svelte.ts`:
 // this class only keeps the presentation.
 
-import type { Backend } from "../backend/backend";
+import { CallFailed, type Backend } from "../backend/backend";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
 import type { Push } from "../wire/Push";
@@ -20,6 +20,9 @@ import type { SlideLayers } from "../wire/SlideLayers";
 export class FollowedPresentation {
   /** The presentation, whole, once it has come. */
   model = $state.raw<Presentation | null>(null);
+
+  /** The edition presented; `null` for the talk. */
+  presented = $state<string | null>(null);
 
   /** Stops listening to the pushes. */
   private stop: () => void = () => {};
@@ -36,12 +39,20 @@ export class FollowedPresentation {
    * Follows the presentation of a session this window attached to (`Follow` was answered):
    * asks it whole, and again whenever it changes.
    */
-  static async of(backend: Backend, session: SessionId): Promise<FollowedPresentation> {
+  static async of(backend: Backend, session: SessionId, edition: string | null): Promise<FollowedPresentation> {
     const followed = new FollowedPresentation(backend, session);
+    followed.presented = edition;
     // Pushes are heard from before the question, so that a change made meanwhile is not lost.
     followed.stop = backend.listen((push) => followed.hear(push));
     await followed.pull();
     return followed;
+  }
+
+  /** Presents an edition in every window; `null` for the talk. */
+  async presentEdition(edition: string | null): Promise<void> {
+    const reply = await this.backend.call({ type: "SlidesPresentEdition", value: { session: this.session, edition } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    this.presented = edition;
   }
 
   /** The page of a slide at a click; `null` when there is no such slide (any more). */
@@ -67,6 +78,10 @@ export class FollowedPresentation {
     if (push.event.type === "SlideDelta" && push.event.value.revision > this.revision) {
       // The presentation changed: its slides may have too.
       this.revision = push.event.value.revision;
+      void this.pull();
+    } else if (push.event.type === "Window" && push.event.value.type === "PresentsEdition") {
+      // The same slides have other numbers: the presentation asked anew has them drawn again.
+      this.presented = push.event.value.value.edition;
       void this.pull();
     }
   }

@@ -1,9 +1,13 @@
 //! Keys and clicks on an open document: the rules of editing, without a window.
 
+mod bank;
 mod labels;
 mod pasting;
 mod review;
 mod shapes;
+mod solutions;
+mod style;
+mod values;
 
 use decker_doc::{BlockId, BlockKind, Part, Position};
 use decker_session::{Input, Key, OpenDocument, Selection, TitlePart, DOCUMENT_FILE};
@@ -425,7 +429,7 @@ fn a_link_is_changed_and_removed_from_a_bare_caret_inside_it() {
     assert_eq!(link(&open, 13), None);
     assert!(open.input(Input::Style(StyleChange::Link(None))).expect("removed"));
     assert_eq!(link(&open, 6), None);
-    // Out of a link, a bare caret styles nothing.
+    // Out of a link, nothing changes in the text.
     assert!(!open.input(Input::Style(StyleChange::Link(Some("x".to_string())))).expect("handled"));
 }
 

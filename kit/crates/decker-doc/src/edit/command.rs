@@ -89,6 +89,11 @@ pub enum Command {
         kind: Box<BlockKind>,
         /// Whether it belongs to the block before it.
         continues: bool,
+        /// How much deeper than right inside it is ([`crate::BlockAttrs::deeper`]); left out, it goes where
+        /// `after` is.
+        #[serde(default)]
+        #[ts(optional)]
+        deeper: Option<u8>,
     },
     /// [`Editor::remove_block`].
     RemoveBlock {
@@ -139,6 +144,13 @@ pub enum Command {
         block: BlockId,
         /// Its language tag now; `None` is the document's.
         language: Option<String>,
+    },
+    /// [`Editor::set_only`]: the editions some blocks are in.
+    SetOnly {
+        /// The blocks.
+        blocks: Vec<BlockId>,
+        /// The tags of the editions that show them; empty for all editions.
+        only: Vec<String>,
     },
     /// [`Editor::insert_row`].
     InsertRow {
@@ -292,6 +304,13 @@ pub enum Command {
         /// The name they take.
         to: String,
     },
+    /// [`Editor::rename_value`]: the name of a value changed.
+    RenameValue {
+        /// The name the formulas have.
+        from: String,
+        /// The name they take.
+        to: String,
+    },
     /// [`Editor::replace_all`]: other words in the place of every find.
     ReplaceAll {
         /// What is looked for.
@@ -348,12 +367,15 @@ impl Editor<'_> {
             Command::Reshape { block, shape } => self.reshape(block, &shape),
             Command::Indent { block, deeper } => self.indent(block, deeper),
             // `*kind` takes the kind out of its box.
-            Command::InsertBlock { after, kind, continues } => self.insert_block(after, *kind, continues),
+            Command::InsertBlock { after, kind, continues, deeper } => {
+                self.insert_block(after, *kind, continues, deeper)
+            }
             Command::RemoveBlock { block } => self.remove_block(block),
             Command::MoveBlock { block, direction } => self.move_block(block, direction),
             Command::DeleteBetween { from, to } => self.delete_between(&from, &to),
             Command::ChangeBlock { block, kind } => self.change_block(block, *kind),
             Command::ChangeAttrs { block, attrs } => self.change_attrs(block, attrs),
+            Command::SetOnly { blocks, only } => self.set_only(&blocks, &only),
             Command::SetBlockLanguage { block, language } => self.set_block_language(block, language),
             Command::SetLabel { block, picture, label } => self.set_label(block, picture, label.as_deref()),
             Command::SetPictureInfo(info) => self.set_picture_info(*info),
@@ -394,6 +416,7 @@ impl Editor<'_> {
             Command::ReplaceInTitleBlock { query, with } => self.replace_in_title_block(&query, &with),
             Command::RenameCitations { from, to } => self.rename_citations(&from, &to),
             Command::RenameNotation { from, to } => self.rename_notation(&from, &to),
+            Command::RenameValue { from, to } => self.rename_value(&from, &to),
             // The commands of `run`. `unreachable!` stops the program with a message if
             // this line is ever run, which would be a bug: `run` handles them all.
             _ => unreachable!("run handles this command before run_more"),

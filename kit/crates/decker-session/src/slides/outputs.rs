@@ -4,12 +4,12 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use decker_slides::{Colors, Presentation, SlidesPdf, Style};
-use decker_typeset::slides::{Options, Typeset};
+use decker_slides::{Colors, Output, Presentation, SlidesPdf, Style};
+use decker_typeset::slides::{Options, Pages, Typeset};
 use decker_typeset::{Engine, Files, Moment, PdfRequest};
 
-use super::shown::typesetting;
-use super::view::Asked;
+use super::shown::{printed, Printed};
+use super::view::{Asked, PresentedEdition};
 use super::OpenPresentation;
 use crate::pdf_choices::PdfChoices;
 use crate::pdf_notes;
@@ -56,19 +56,61 @@ pub struct MadePdf {
 
 impl OpenPresentation {
     /// Typesets an output of the presentation, or lends its pages when they are kept.
-    fn output(&mut self, engine: &Engine, of: SlidesPdf) -> Result<Cow<'_, Typeset>, String> {
+    fn output(&mut self, engine: &Engine, of: SlidesPdf, edition: Option<&str>) -> Result<Cow<'_, Typeset>, String> {
         let (files, options) = self.typesetting();
-        let asked =
-            Asked { engine, presentation: &self.presentation, files: &files, options: &options, state: self.state() };
-        self.view.output(asked, of)
+        let edition_presented = PresentedEdition::default();
+        let asked = Asked {
+            engine,
+            presentation: &self.presentation,
+            files: &files,
+            options: &options,
+            state: self.state(),
+            edition: &edition_presented,
+        };
+        self.view.output(asked, of, edition)
     }
 
-    /// The files Typst may read and the options an output is written with, for a Typst
-    /// project of it.
-    pub fn typesetting_of(&self, of: SlidesPdf) -> (Files, Options) {
+    /// The presentation, the files Typst may read and the options an output is written with, for a Typst
+    /// project of it, as an edition has it when one is asked for.
+    ///
+    /// # Errors
+    ///
+    /// A sentence: there is no such edition, or no slide in it.
+    pub fn typesetting_of(
+        &self,
+        of: SlidesPdf,
+        edition: Option<&str>,
+    ) -> Result<(Cow<'_, Presentation>, Files, Options), String> {
         let (files, options) = self.typesetting();
-        let (pages, output) = typesetting(of);
-        (files, Options { pages, output, ..options })
+        let Printed { presentation, pages, output } = printed(&self.presentation, of, edition)?;
+        let mut made = Options { pages, output, ..options };
+        let printed = presentation.named_by(|slide| made.has(slide));
+        let left_out = self.presentation.named_by(|_| true).but_for(&printed);
+        made.texts = self.companions.options_without(&self.presentation.meta.language, &left_out);
+        made.left_out = left_out.into_cited();
+        Ok((presentation, files, made))
+    }
+
+    /// The options the handout is written with, though no slide may be in it.
+    pub(crate) fn handout_options(&self) -> Options {
+        Options { pages: Pages::Slides, output: Some(Output::Handout), ..self.typesetting().1 }
+    }
+
+    /// The presentation a PowerPoint file is made of. Without an edition, what is only in the handout and the drafts
+    /// are hidden slides there, and what is only in an edition of its own is left out.
+    ///
+    /// # Errors
+    ///
+    /// A sentence: there is no such edition, or no slide in it.
+    pub fn for_powerpoint(&self, edition: Option<&str>) -> Result<Presentation, String> {
+        let made = match edition {
+            None => self.presentation.keeping(|slide| !slide.attrs.is_apart()),
+            Some(_) => {
+                let Printed { presentation, output, .. } = printed(&self.presentation, SlidesPdf::Handout, edition)?;
+                presentation.keeping(|slide| output.is_none_or(|output| slide.attrs.is_in(output)))
+            }
+        };
+        Ok(made.with_values(&self.companions.values).into_owned())
     }
 
     /// What came out of the last whole typesetting of the canvas; `None` before the first.
@@ -85,16 +127,19 @@ impl OpenPresentation {
     }
 
     /// The presentation as a PDF: the talk, the handout, every slide as the editor has
-    /// them, or the notes; as the presentation says and `choices` changes.
+    /// them, or the notes, or those pages of an edition; as the presentation says and `choices` changes.
     ///
     /// # Errors
     ///
     /// A sentence for the person: no pages yet, no slide in the output, Typst refused the
     /// presentation, the PDF could not be made.
     pub fn pdf(&mut self, engine: &Engine, of: SlidesPdf, choices: &PdfChoices) -> Result<MadePdf, String> {
+        if choices.values.is_some() {
+            return Err(String::from("A presentation always prints the values of values.toml."));
+        }
         let metadata = choices.written(&self.presentation.meta);
         let standard = choices.standard.clone().unwrap_or_else(|| self.presentation.settings.pdf_standard.clone());
-        let done = self.output(engine, of)?;
+        let done = self.output(engine, of, choices.edition.as_deref())?;
         let ranks = choices.ranks(done.compiled.page_count())?;
         let asked = PdfRequest {
             standard: &standard,
@@ -114,7 +159,7 @@ impl OpenPresentation {
         Ok(MadePdf { pdf, pages, notes: pdf_notes::write(&notes) })
     }
 
-    /// Writes a picture of each page of an output in the folder `to`, made if it is not
+    /// Writes a picture of each page of an output, or of an edition, in the folder `to`, made if it is not
     /// there: `slide-02.svg`, or `slide-02-1.svg` for the first click of slide 2 in the
     /// talk. `file` is given the name and the content of each, and gives what to write: an
     /// anonymous presentation has its drawings cleaned there. Gives the names of the files.
@@ -125,12 +170,12 @@ impl OpenPresentation {
     pub fn pictures(
         &mut self,
         engine: &Engine,
-        of: SlidesPdf,
+        (of, edition): (SlidesPdf, Option<&str>),
         format: PictureFormat,
         to: &Path,
         file: &mut dyn FnMut(&str, Vec<u8>) -> Vec<u8>,
     ) -> Result<Vec<String>, String> {
-        let done = self.output(engine, of)?;
+        let done = self.output(engine, of, edition)?;
         std::fs::create_dir_all(to).map_err(|error| decker_disk::not_saved(to, &error))?;
         let mut names = Vec::new();
         let mut rank = 0;

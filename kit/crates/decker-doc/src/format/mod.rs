@@ -58,9 +58,11 @@
 //! Reading never fails on the blocks: what is not understood is a paragraph. Only a header
 //! that is not valid TOML is an error.
 
+mod answer;
 mod blocks;
 mod code;
 mod containers;
+pub mod editions;
 mod equation;
 pub(crate) mod field;
 mod figure;
@@ -92,6 +94,7 @@ pub use files::{
     blocks_of_chapter, comments_of_chapter, join, main_of_chapter, read_again, write_chapter_alone,
     write_chapter_alone_placed, write_files, write_files_beside, ChapterFault, Joined, Texts,
 };
+pub(crate) use lists::Numbers as ItemNumbers;
 pub use two_versions::two_versions;
 
 /// Why a file could not be read or written.
@@ -186,8 +189,8 @@ fn assembled_placed(header: String, lines: Vec<String>, places: Vec<Placed>) -> 
 /// ```
 pub fn write_block(block: &Block) -> String {
     let mut alone = block.clone();
-    alone.attrs.continues = false;
-    write_blocks(&[alone], true).join("\n").trim_end().to_string()
+    alone.attrs = alone.attrs.at_depth(0);
+    write_blocks(&[alone]).join("\n").trim_end().to_string()
 }
 
 /// Reads a document from the text of its file.

@@ -6,14 +6,15 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::UseKind;
+use decker_doc::{Named, UseKind};
 use decker_science::notations::{formula_words, rename_in_formula};
 use decker_text::{InlineKind, Text};
 
 use crate::edit::{Position, Selection};
+use crate::editions::{slide_label, Output};
 use crate::element::{Element, ElementKind};
 use crate::presentation::{Container, Presentation};
-use crate::visibility::{slide_label, Output};
+use crate::slide::Slide;
 
 /// One use of a notation or an acronym in a presentation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +58,34 @@ impl Presentation {
             finder.in_elements(&Container::Theme(theme.name.clone()), &theme.elements);
         }
         finder.uses
+    }
+
+    /// What some of its slides name, with their notes, and what the title block, the layouts and the themes do: the
+    /// notations, the acronyms and the entries that a file of these slides needs.
+    pub fn named_by(&self, is_printed: impl Fn(&Slide) -> bool) -> Named {
+        let mut named = Named::default();
+        [&self.meta.title, &self.meta.summary].into_iter().for_each(|text| named.text(text));
+        for slide in self.slides().iter().filter(|slide| is_printed(slide)) {
+            name_elements(&slide.elements, &mut named);
+            named.text(&slide.notes);
+        }
+        self.layouts().iter().for_each(|layout| name_elements(&layout.elements, &mut named));
+        self.themes().iter().for_each(|theme| name_elements(&theme.elements, &mut named));
+        named.code(&self.settings.preamble);
+        named
+    }
+}
+
+/// Adds what some elements name, those in groups too.
+fn name_elements(elements: &[Element], named: &mut Named) {
+    for element in elements {
+        match &element.kind {
+            ElementKind::Formula(formula) => named.formula(&formula.source),
+            ElementKind::Typst(typst) => named.code(&typst.source),
+            _ => {}
+        }
+        element.kind.parts().iter().filter_map(|part| element.kind.text(part)).for_each(|text| named.text(text));
+        name_elements(element.kind.children(), named);
     }
 }
 

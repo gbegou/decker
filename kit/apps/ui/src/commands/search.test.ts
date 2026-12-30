@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import { OTHER_WORDS } from "./otherWords";
-import { matching, otherWord, score } from "./search";
+import { LAYOUT } from "../document/fields";
+import { DOCUMENT_FIELDS, OTHER_WORDS } from "./otherWords";
+import { foundBy, matching, otherWord, score } from "./search";
 
 const names = ["Save", "Export as PDF…", "Select all", "Strikethrough", "Undo"];
 const found = (typed: string) => matching(names.map((name) => ({ name })), typed).map((item) => item.name);
@@ -47,4 +48,26 @@ test("what people type for things decker names otherwise finds something", () =>
   for (const typed of ["title", "author", "margin", "font size", "print", "picture", "image", "math", "theorem", "align", "delete"]) {
     expect(all.some((word) => word.startsWith(typed)), typed).toBe(true);
   }
+});
+
+test("a command is found by another word only when its own name does not answer", () => {
+  const item = { name: "Document and layout", also: ["margins", "layout of pages"] };
+  expect(foundBy(item, "marg")).toBe("margins");
+  expect(foundBy(item, "layout")).toBeUndefined();
+  expect(foundBy(item, "")).toBeUndefined();
+  expect(foundBy(item, "zzz")).toBeUndefined();
+});
+
+test("each word of the panel Document and layout names a field of it", () => {
+  const paths = LAYOUT.flatMap((group) => group.fields.map((field) => field.path));
+  for (const [word, field] of Object.entries(DOCUMENT_FIELDS)) if (field.includes(".")) expect(paths, word).toContain(field);
+});
+
+test("another word typed whole comes before one that starts like it", () => {
+  const items = [
+    { name: "Settings…", also: ["author name"] },
+    { name: "Document and layout", also: ["author"] },
+  ];
+  expect(matching(items, "author").map((item) => item.name)).toEqual(["Document and layout", "Settings…"]);
+  expect(matching(items, "auth").map((item) => item.name)).toEqual(["Settings…", "Document and layout"]);
 });

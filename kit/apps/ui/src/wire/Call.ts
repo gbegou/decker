@@ -36,6 +36,7 @@ import type { SlidesPdf } from "./SlidesPdf";
 import type { SourceForm } from "./SourceForm";
 import type { SpellPlace } from "./SpellPlace";
 import type { Spelled } from "./Spelled";
+import type { ValueChange } from "./ValueChange";
 import type { VersionId } from "./VersionId";
 import type { WindowRequest } from "./WindowRequest";
 
@@ -75,11 +76,23 @@ title: string,
  * The locale of the person's system (`fr-CA`, `en_US.UTF-8`), which gives the new
  * document its language and its paper; empty or missing when it is not known.
  */
-locale: string, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
+locale: string, 
+/**
+ * Whether it is an exam: a question to start from, its values, and the copies a teacher prints.
+ */
+exam: boolean, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
 /**
  * The session of the document or presentation.
  */
-session: SessionId, } } | { "type": "SetAuthor", "value": { 
+session: SessionId, } } | { "type": "ComputerFonts" } | { "type": "AddComputerFont", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * Its family, one of [`Reply::ComputerFonts`].
+ */
+family: string, } } | { "type": "SetAuthor", "value": { 
 /**
  * The session of the document or presentation.
  */
@@ -180,6 +193,22 @@ block: BlockId, } } | { "type": "LabelMarks", "value": {
  * The session of the document.
  */
 session: SessionId, 
+/**
+ * The first page, from 0.
+ */
+first: number, 
+/**
+ * The last page.
+ */
+last: number, } } | { "type": "LeftOut", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The edition.
+ */
+edition: string, 
 /**
  * The first page, from 0.
  */
@@ -492,7 +521,20 @@ drawings?: DrawingsAsked,
  * In the window of a chapter, whether only this chapter is written, with the numbers it has in the
  * document; otherwise all of it is.
  */
-chapter_only?: boolean, } } | { "type": "SayFormula", "value": { 
+chapter_only?: boolean, 
+/**
+ * The edition of a document, by its id; the one it uses by itself when it is left out.
+ */
+edition?: string, 
+/**
+ * The file of the folder whose named values are written, `values-B.toml`; that of the edition when
+ * it is left out.
+ */
+values?: string, } } | { "type": "Editions", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "SayFormula", "value": { 
 /**
  * The session, whose notations and language it has.
  */
@@ -618,7 +660,15 @@ slide: SlideId,
 /**
  * The click: 0 is the slide as it first appears.
  */
-click: number, } } | { "type": "SlidesLayers", "value": { 
+click: number, } } | { "type": "SlidesPresentEdition", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, 
+/**
+ * The id of the edition; `None` for the talk.
+ */
+edition: string | null, } } | { "type": "SlidesLayers", "value": { 
 /**
  * The session of the presentation.
  */
@@ -674,7 +724,27 @@ session: SessionId,
 /**
  * The picture, as the presentation names it.
  */
-source: string, } } | { "type": "LayoutsApply", "value": { 
+source: string, } } | { "type": "Questions", "value": { 
+/**
+ * The other document.
+ */
+path: string, } } | { "type": "BringQuestions", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The other document.
+ */
+path: string, 
+/**
+ * The questions to copy, by rank from 0 in the other document, in the order they are to have.
+ */
+questions: Array<number>, 
+/**
+ * The block they come after; `None` for the question the selection is in, or the end.
+ */
+after: BlockId | null, } } | { "type": "LayoutsApply", "value": { 
 /**
  * The session of the presentation.
  */
@@ -807,7 +877,27 @@ session: SessionId,
 /**
  * What to do.
  */
-change: LibraryChange, } } | { "type": "Notations", "value": { 
+change: LibraryChange, } } | { "type": "Values", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The file of values, `values-B.toml`; `None` for `values.toml`.
+ */
+file: string | null, } } | { "type": "ChangeValues", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The file of values, `values-B.toml`; `None` for `values.toml`.
+ */
+file: string | null, 
+/**
+ * The change.
+ */
+change: ValueChange, } } | { "type": "Notations", "value": { 
 /**
  * The session of the document.
  */

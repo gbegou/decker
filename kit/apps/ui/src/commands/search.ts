@@ -45,11 +45,20 @@ export function otherWord(item: Named, typed: string): string | undefined {
   return needle === "" ? undefined : item.also?.find((word) => bare(word).startsWith(needle));
 }
 
+/** The other word an item was found by, when its own name is not what answers what was typed. */
+export function foundBy(item: Named, typed: string): string | undefined {
+  const named = score(item.name, typed);
+  return named !== null && named < SCATTERED ? undefined : otherWord(item, typed);
+}
+
 /** How well an item answers what was typed. Its other words count after its name, and before scattered letters. */
 function scoreOf(item: Named, typed: string): number | null {
   const named = score(item.name, typed);
   if (named !== null && named < SCATTERED) return named;
-  return otherWord(item, typed) ? SCATTERED - 1 : named;
+  const other = otherWord(item, typed);
+  if (other === undefined) return named;
+  // A word typed whole before one that only starts so: "author" is that of the document, not the "author name" of the settings.
+  return bare(other) === bare(typed) ? SCATTERED - 1 : SCATTERED - 0.5;
 }
 
 /** The items whose name, or another word for them, answers what was typed, the best first, otherwise in their order. */

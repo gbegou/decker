@@ -35,7 +35,22 @@ impl Folder {
         let bytes = std::fs::read(&full).map_err(|source| self.io(picture, source))?;
         let stem = full.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
         let extension = full.extension().map(|end| format!(".{}", end.to_string_lossy())).unwrap_or_default();
-        self.store(&folder, &stem, &extension, &bytes)
+        self.store(&folder, PICTURES_FOLDER, &stem, &extension, &bytes)
+    }
+
+    /// Copies a font file of the computer into the `fonts/` folder, made if needed, so that the document is
+    /// printed with it everywhere. Named as [`Folder::take_in`] names a picture; gives its path as a document writes one.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::Io`] when the font cannot be read or the copy written.
+    pub fn take_in_font(&self, font: &Path) -> Result<String, FolderError> {
+        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
+        let bytes = std::fs::read(font).map_err(|source| self.io(font, source))?;
+        let part =
+            |part: Option<&std::ffi::OsStr>| part.map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+        let (stem, extension) = (part(font.file_stem()), format!(".{}", part(font.extension())));
+        self.store(&folder, decker_typeset::FONTS_FOLDER, &stem, &extension, &bytes)
     }
 
     /// [`Folder::take_in`], for a file that is to be a figure: one that is no picture is refused
@@ -63,7 +78,7 @@ impl Folder {
     pub fn take_in_bytes(&self, name: &str, bytes: &[u8]) -> Result<String, FolderError> {
         let (stem, extension) = picture_name(name)?;
         let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
-        self.store(&folder, &stem, &extension, bytes)
+        self.store(&folder, PICTURES_FOLDER, &stem, &extension, bytes)
     }
 
     /// Writes a picture into `figures/` under exactly this name, replacing the picture of
@@ -94,10 +109,17 @@ impl Folder {
         super::told::picture_says(file, &std::fs::read(self.folder.join(file)).ok()?)
     }
 
-    /// Writes a picture into `figures/` under the first name that is free (`tank.png`,
+    /// Writes a picture or a font into the folder `into` under the first name that is free (`tank.png`,
     /// `tank-2.png`…), or gives the one that holds these very bytes already.
-    fn store(&self, folder: &Path, stem: &str, extension: &str, bytes: &[u8]) -> Result<String, FolderError> {
-        let pictures = folder.join(PICTURES_FOLDER);
+    fn store(
+        &self,
+        folder: &Path,
+        into: &str,
+        stem: &str,
+        extension: &str,
+        bytes: &[u8],
+    ) -> Result<String, FolderError> {
+        let pictures = folder.join(into);
         std::fs::create_dir_all(&pictures).map_err(|source| self.io(&pictures, source))?;
         // A picture from this computer may have a name that another system refuses.
         let whole = decker_disk::portable(&format!("{stem}{extension}"));
@@ -191,5 +213,25 @@ mod tests {
         assert_eq!(folder.take_in_bytes(".png", b"three").unwrap(), "figures/picture.png");
         assert!(matches!(folder.take_in_bytes("notes.txt", b"x"), Err(FolderError::NotPicture(_))));
         assert_eq!(std::fs::read(home.path().join("figures/tank-2.png")).unwrap(), b"two");
+    }
+
+    #[test]
+    fn a_font_is_copied_once_into_a_folder_made_for_it_and_a_copy_that_fails_is_said() {
+        let place = tempfile::tempdir().expect("a folder");
+        let font = place.path().join("Tide.otf");
+        std::fs::write(&font, "a font").expect("written");
+        let folder = Folder::create(&place.path().join("paper"), "").expect("made");
+        for _ in 0..2 {
+            assert_eq!(folder.take_in_font(&font).expect("copied"), "fonts/Tide.otf");
+        }
+        let fonts = folder.path().join("fonts");
+        assert_eq!(std::fs::read(fonts.join("Tide.otf")).expect("there"), b"a font");
+        assert_eq!(std::fs::read_dir(&fonts).expect("there").count(), 1);
+
+        assert!(folder.take_in_font(&place.path().join("gone.otf")).is_err());
+        // A file where the folder would be: nothing can be written there.
+        std::fs::remove_dir_all(&fonts).expect("removed");
+        std::fs::write(&fonts, "").expect("written");
+        assert!(folder.take_in_font(&font).is_err());
     }
 }

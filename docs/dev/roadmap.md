@@ -85,22 +85,22 @@ the same calls from the command line, Python and assistants. Left: the trial aga
 
 Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
 
-- **Solutions, shown or hidden**: a block for the solution of a question, printed or not as asked when the PDF is made or the
-  document exported (`--solutions hide|show`, a box in the window). The paper and its key are then one document.
-- **Named values**: a file `values.toml` in the document, whose values are used in the text and in formulas, and written out in every
-  export. Numbers and units are formatted: significant figures, a decimal comma where the language has one. A variant of a
-  paper is the same document with other values.
-- **Four outputs from one source**, with the same question numbers, points and variant letter in all of them:
-  - a questions booklet;
-  - an answer booklet: each question number with its points and an answer space. Its first page comes from the template
-    of the school (student number, name). The owner gives that template later, so the cover is a page that can be replaced;
-  - a single booklet, with the answer space below each question;
-  - the key, which can also be laid out like the answer booklet, with the solutions in the spaces.
-- **Answer spaces**: a question, or a part of one (a, b, c), says once what space it gets: lines, a height, a blank box, squared
-  paper, or none. Ruled lines are the default. A space never splits across pages.
-- **A heading, its text and its figure kept together** on a page: an option of the layout.
-- **A template "Exam"**: a bank of questions, variants made from a seed, the total of the points, a marking grid, and a check that the
-  paper and its key agree. Tested by the CI, with a page in the manual.
+- **Editions**: done ([Editions](../manual/src/write/editions.md), [Exercises and exams](../manual/src/write/exams.md),
+  [for slides](../manual/src/stage/slides.md#a-short-version-of-your-talk)). A block or a slide has tags, an edition shows some of
+  them, solutions are the tag `solution`, and the talk and the handout are editions too. Not planned until somebody asks: tags on words inside a paragraph.
+- **Named values**: done ([Named values](../manual/src/write/values.md)). A variant of a paper is the same document with another file of
+  values. Left: a list of them in Stage, where slides already print them.
+- **Answer spaces and booklets**: done ([Exercises and exams](../manual/src/write/exams.md#leave-room-for-the-answers)). A question has a
+  space for its answer (lines, blank, a box, squared paper, none) and points; an edition prints the spaces under the questions, in a
+  booklet of their own, or not at all, with the same numbers everywhere. Left: the first page of the school (student number, name), whose
+  template the owner gives later. Until then it is made of blocks with a tag that only the booklet shows.
+- **The letter of a tag**, and whether it is numbered with the rest, are set in the file only (`[tags.internal]`): a field in the panel is
+  left.
+- **New exam, bank of questions, variants**: done ([Exercises and exams](../manual/src/write/exams.md)). Questions are picked from any
+  document, with what they need; a variant has its own numbers and its letter, and computed values give its answers; Python draws from a
+  seed ([its example](../manual/src/python.md#make-an-exam-from-a-bank) is run by the checks). The points are added up
+  (`$val.points$`), and Problems says where the paper and its key disagree. Left: a marking grid, with a
+  note in Problems for the questions without any solution when others have one, and picking questions for assistants.
 
 ### Later, by decision
 

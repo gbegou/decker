@@ -71,3 +71,13 @@ test("a command chosen in a menu first does what must be done at once, as its sh
   registry.choose("insertTextBox");
   expect(ran).toEqual(["before", "run"]);
 });
+
+test("a command found by another word for it goes to what the word names", () => {
+  const ran: string[] = [];
+  const registry = new Registry();
+  registry.add({ id: "toggleDocument", run: () => ran.push("run"), runFor: (word) => ran.push(word) }, { id: "save", run: () => ran.push("save") });
+  registry.choose("toggleDocument");
+  registry.choose("toggleDocument", "margins");
+  registry.choose("save", "write");
+  expect(ran).toEqual(["run", "margins", "save"]);
+});

@@ -52,7 +52,7 @@ export function menusOf(macros: Macros): Menu[] {
       title: "menu.slide",
       items: [
         "newSlide", "newOutlineSlide", "newSectionSlide", "newReferencesSlide", "newCreditsSlide", "newSymbolsSlide", "slidesFrom", "duplicateSlide", "deleteSlide", "|",
-        "visibilityEverywhere", "visibilityTalkOnly", "visibilityHandoutOnly", "visibilityDraft", "|",
+        "showInBoth", "showInTalk", "showInHandout", "slideDraft", "onlyIn", "|",
         "editLayouts", "newLayout", "newTheme", "deleteDesign", "|", "applyLayouts", "saveLayouts",
       ],
     },
@@ -76,7 +76,7 @@ export function menusOf(macros: Macros): Menu[] {
       title: "menu.view",
       items: [
         "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleNotations", "toggleVersions", "toggleProblems", "|",
-        "toggleSnapping", "toggleGrid", "|",
+        "toggleSnapping", "toggleGrid", "viewEdition", "|",
         "nextClick", "previousClick", "|",
         "nextPane", "previousPane", "|",
         "zoomIn", "zoomOut", "zoomReset",

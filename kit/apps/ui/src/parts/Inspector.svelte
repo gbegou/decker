@@ -7,6 +7,7 @@
   the panel asks the session for the block as it is now.
 -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { keptFields, provideUnsent } from "../document/kept.svelte";
   import type { OpenDocument } from "../document/open.svelte";
   import { THEOREMS } from "../document/shapes";
@@ -22,12 +23,14 @@
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
   import type { BibEntryRow } from "../wire/BibEntryRow";
+  import AnswerPanel from "./inspect/AnswerPanel.svelte";
   import AtomPanel from "./inspect/AtomPanel.svelte";
   import FigurePanel from "./inspect/FigurePanel.svelte";
   import EquationNumber from "./inspect/EquationNumber.svelte";
   import Formula from "./inspect/Formula.svelte";
   import HeadingPanel from "./inspect/HeadingPanel.svelte";
   import ItemPanel from "./inspect/ItemPanel.svelte";
+  import OnlyIn from "./inspect/OnlyIn.svelte";
   import LabelField from "./inspect/LabelField.svelte";
   import TablePanel from "./inspect/TablePanel.svelte";
   import RawPanel from "./inspect/RawPanel.svelte";
@@ -140,6 +143,14 @@
     });
     if (hasField()) take();
     return there;
+  }
+
+  /** Gives the keyboard to the field of the editions, once it is drawn. */
+  export async function focusOnly(): Promise<void> {
+    await tick();
+    const field = section?.querySelector<HTMLInputElement>("[data-field=only]");
+    field?.focus();
+    field?.select();
   }
 
   /** The panel's element, to give the keyboard to its first field. */
@@ -346,6 +357,8 @@
     {@render labelField(block)}
   {:else if block?.kind.type === "ListItem"}
     <ItemPanel item={block.kind.value} onchange={changeBlock} />
+  {:else if block?.kind.type === "Answer"}
+    <AnswerPanel answer={block.kind.value} onchange={changeBlock} />
   {:else if block?.kind.type === "Code"}
     {@const code = block.kind.value}
     <h2>{say("inspector.code")}</h2>
@@ -434,6 +447,9 @@
   {:else}
     <h2>{say("inspector.title")}</h2>
     <p class="empty">{say("inspector.empty")}</p>
+  {/if}
+  {#if document.shown && document.shown.selection.type !== "Nothing"}
+    <OnlyIn {document} />
   {/if}
 </section>
 

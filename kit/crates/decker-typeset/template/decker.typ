@@ -210,19 +210,24 @@
   }
 }
 
-// A note printed with the others at the end rather than at the foot of the page.
+// A note printed with the others at the end rather than at the foot of the page. `apart` is the number of a
+// note in a solution, which is not counted with the others.
 #let endnote-count = counter("decker-endnote")
-#let endnote(body) = {
-  endnote-count.step()
-  context super(endnote-count.display(setup.get().layout.notes.numeral))
-  [#metadata(body)<decker-endnote>]
+#let endnote(body, apart: none) = {
+  if apart == none {
+    endnote-count.step()
+    context super(endnote-count.display(setup.get().layout.notes.numeral))
+  } else { super(apart) }
+  [#metadata((body: body, apart: apart))<decker-endnote>]
 }
 
-// The mark of a note alone, given its number: what is printed while a paragraph is typed in,
+// The mark of a note alone, given its number, or its number as text for a note in a solution: what is printed while a paragraph is typed in,
 // before the document is typeset again.
 #let note-mark(number) = {
   h(0pt, weak: true)
-  context super(numbering(setup.get().layout.notes.numeral, number))
+  if type(number) == str { super(number) } else {
+    context super(numbering(setup.get().layout.notes.numeral, number))
+  }
 }
 
 // The notes kept for the end, printed where this is called.
@@ -230,10 +235,13 @@
   let notes = query(<decker-endnote>)
   if notes.len() == 0 { return }
   let numeral = setup.get().layout.notes.numeral
-  let before = among().at("notes", default: 0)
+  let count = among().at("notes", default: 0)
   heading(level: 1, numbering: none, setup.get().layout.words.notes)
-  for (index, note) in notes.enumerate() {
-    par(hanging-indent: 1.5em, first-line-indent: 0pt)[#super(numbering(numeral, before + index + 1)) #note.value]
+  for note in notes {
+    let mark = note.value.apart
+    if mark == none { count += 1 }
+    let printed = if mark == none { numbering(numeral, count) } else { mark }
+    par(hanging-indent: 1.5em, first-line-indent: 0pt)[#super(printed) #note.value.body]
   }
 }
 
@@ -292,7 +300,12 @@
 // A displayed formula. `alt` says it in words, for a screen reader; `number` is its number
 // when it is not counted.
 #let equation(numbered: true, alt: none, number: none, name: none, body) = {
-  set math.equation(numbering: held("(" + number + ")")) if type(number) == str
+  // Made again with its number, and not under a rule: a label after it is then on the formula, and can be referred to.
+  if type(number) == str {
+    let said = if alt != none { (alt: alt) }
+    let made = math.equation(block: true, numbering: held("(" + number + ")"), ..said, body.body)
+    return if name == none { made } else [#made#name]
+  }
   set math.equation(alt: alt) if alt != none
   set math.equation(numbering: none) if not numbered or number == false
   if name == none { body } else [#body#name]
@@ -685,6 +698,16 @@
       text(font: "New Computer Modern Math", sym.qed)
     })
   }
+  // For the teacher: upright, since a solution is long and full of formulas.
+  if kind == "solution" {
+    // The bar on its left says where it ends.
+    let bar = (left: 1.5pt + luma(190))
+    return block(width: 100%, breakable: true, stroke: bar, inset: (left: 0.8em, y: 0.2em), {
+      strong(title + if name != none { " (" + name + ")" } + ".")
+      [ ]
+      body
+    })
+  }
   let numbered = kind not in ("remark", "example")
   figure(
     kind: "decker-" + kind,
@@ -726,6 +749,42 @@
     inset: (left: 8pt, y: 4pt),
     body,
   )
+}
+
+// A question with the space for its answer, on one page. Only what is longer than a page, `most`, is cut.
+#let keep(most, body) = std.layout(room => {
+  block(width: 100%, inset: (bottom: 0.6em), breakable: measure(width: room.width, body).height > most, body)
+})
+
+// Words that stay on the page of what follows them: the space for an answer, a figure.
+#let with-next(body) = context block(width: 100%, sticky: true, above: par.spacing, below: par.spacing, body)
+
+// The space for an answer: ruled lines (`rows` of them, `pitch` apart), squared paper, a frame, or white paper of a
+// height. `points` are those of the question, in words, or `none`; `long` says that the space is longer than a page.
+// `beside`: they go on the empty line above, that of the number of the question.
+#let answer-space(form, height: 0pt, rows: 0, pitch: 0pt, points: none, beside: false, long: false) = {
+  let ink = 0.4pt + luma(150)
+  let space = if form == "lines" {
+    for row in range(rows) { place(top + left, dy: (row + 1) * pitch, line(length: 100%, stroke: ink)) }
+  } else if form == "squares" {
+    std.layout(room => {
+      let across = calc.max(1, calc.floor(room.width / pitch))
+      for row in range(rows + 1) { place(top + left, dy: row * pitch, line(length: across * pitch, stroke: ink)) }
+      for column in range(across + 1) { place(top + left, dx: column * pitch, line(angle: 90deg, length: height, stroke: ink)) }
+    })
+  }
+  let said = if points == none { none } else if beside {
+    context block(width: 100%, sticky: true, above: par.spacing, below: 0.2em, place(end + top, dy: -par.spacing - 0.66em, points))
+  } else { block(width: 100%, sticky: true, above: 0.4em, below: 0.6em, align(end, points)) }
+  if form == "none" { return said }
+  said
+  // Longer than a page, it is cut between two lines.
+  if long and form == "lines" {
+    for row in range(rows) { block(width: 100%, height: pitch, spacing: 0pt, stroke: (bottom: ink)) }
+  } else {
+    let drawn = pdf.artifact(space)
+    block(width: 100%, height: height, breakable: false, stroke: if form == "box" { 0.6pt + luma(90) }, drawn)
+  }
 }
 
 // A page turned sideways for a wide table or figure.

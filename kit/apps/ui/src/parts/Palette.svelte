@@ -9,9 +9,9 @@
 <script lang="ts">
   import { keepTab } from "./dialog";
   import { onMount } from "svelte";
-  import type { Command, Registry } from "../commands/registry";
+  import type { Registry } from "../commands/registry";
   import { OTHER_WORDS } from "../commands/otherWords";
-  import { matching, otherWord } from "../commands/search";
+  import { foundBy, matching } from "../commands/search";
   import { onMac, shownShortcut } from "../commands/shortcut";
   import { say } from "../words/words";
 
@@ -34,13 +34,14 @@
       .all()
       .filter((command) => command.enabled?.() !== false)
       .map((command) => ({ command, name: commands.name(command.id), also: OTHER_WORDS[command.id] }));
+  type Entry = ReturnType<typeof runnable>[number];
   /** Those of the list. The palette lives for one question: they are looked up as it opens, and once more when `known`. */
   let all = $state.raw(runnable());
   const found = $derived(matching(all, typed));
   /** Whether the window knows what was done before the palette opened, and so what can be run. */
   let known = false;
   /** What was picked before that: it gives the command among those that can be run by then. */
-  let picked: ((now: ReturnType<typeof runnable>) => Command | undefined) | null = null;
+  let picked: ((now: Entry[]) => Entry | undefined) | null = null;
 
   onMount(() => {
     // The box takes the keyboard as soon as it shows.
@@ -48,8 +49,8 @@
     commands.whenKnown(() => {
       known = true;
       const now = runnable();
-      const command = picked?.(now);
-      if (command) return commands.choose(command.id);
+      const entry = picked?.(now);
+      if (entry) return commands.choose(entry.command.id, foundBy(entry, typed));
       if (picked) return;
       // Who went down the list stays at the same command.
       const at = chosen > 0 ? found[chosen]?.command.id : undefined;
@@ -61,9 +62,9 @@
   /** Enter: the command highlighted; the first one is the first by the time that is known. */
   function enter(): void {
     const entry = found[chosen];
-    if (known || chosen > 0) return entry && run(entry.command);
+    if (known || chosen > 0) return entry && run(entry);
     const words = typed;
-    picked = (now) => matching(now, words)[0]?.command;
+    picked = (now) => matching(now, words)[0];
     onclose();
   }
 
@@ -71,10 +72,11 @@
    * Closes the palette, which gives the keyboard back to the text, then runs a command: what is typed next is for what
    * it opens (`InOrder`).
    */
-  function run(command: Command): void {
-    if (!known) picked = (now) => now.find((entry) => entry.command.id === command.id)?.command;
+  function run({ command, ...found }: Entry): void {
+    const word = foundBy(found, typed);
+    if (!known) picked = (now) => now.find((entry) => entry.command.id === command.id);
     onclose();
-    if (known) commands.whenKnown(() => commands.choose(command.id));
+    if (known) commands.whenKnown(() => commands.choose(command.id, word));
   }
 
   function keyDown(event: KeyboardEvent): void {
@@ -101,14 +103,14 @@
     <ul role="listbox">
       {#each found as entry, rank (entry.command.id)}
         {@const { command, name } = entry}
-        {@const other = name.toLowerCase().includes(typed.trim().toLowerCase()) ? undefined : otherWord(entry, typed)}
+        {@const other = foundBy(entry, typed)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           role="option"
           aria-selected={rank === chosen}
           class:chosen={rank === chosen}
           onmousemove={() => (chosen = rank)}
-          onclick={() => run(command)}
+          onclick={() => run(entry)}
         >
           <span>{name}{#if other}<span class="other">{other}</span>{/if}</span>
           {#if command.shortcut}<kbd>{shownShortcut(command.shortcut, mac)}</kbd>{/if}

@@ -6,6 +6,7 @@
 //! written: an export writes it, and a window shows it, so that both say the same.
 
 use decker_layout::unread::{self, Unread};
+use decker_text::{Inline, InlineKind, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -200,13 +201,23 @@ impl Metadata {
         let signed = self.printed_authors().map(|author| author.name.trim().to_owned()).collect();
         WrittenMetadata {
             anonymous: false,
-            title: asked.title.clone().unwrap_or_else(|| self.title.to_plain()).trim().to_owned(),
+            title: asked.title.clone().unwrap_or_else(|| words_of(&self.title)).trim().to_owned(),
             authors: asked.authors.clone().unwrap_or(signed),
             subject: asked.subject.trim().to_owned(),
             keywords: asked.keywords.clone().unwrap_or_else(|| self.keywords.clone()),
             date: asked.date,
         }
     }
+}
+
+/// The words of a title for a property of a file, where a formula cannot be: a number or a word that takes the place of
+/// a named value is as it reads.
+fn words_of(title: &Text) -> String {
+    let of = |inline: &Inline| match &inline.kind {
+        InlineKind::Math(math) => math.source.replace(" thin ", " ").replace('"', ""),
+        _ => Text::from_inlines(vec![inline.clone()]).to_words(),
+    };
+    title.inlines().iter().map(of).collect()
 }
 
 #[cfg(test)]

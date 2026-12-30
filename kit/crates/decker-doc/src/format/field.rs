@@ -49,7 +49,7 @@ pub(crate) fn put(
     let names = Names { labels, acronyms };
     let given: Header = toml::from_str(text.unwrap_or_default()).ok()?;
     if of == DifferenceOf::Picture {
-        let given = header::metadata(given, &names).pictures.into_iter().find(|picture| picture.file == name);
+        let given = header::metadata(given, &names).ok()?.pictures.into_iter().find(|picture| picture.file == name);
         let mut meta = meta.clone();
         meta.set_picture(given.unwrap_or_else(|| PictureInfo { file: name.to_string(), ..PictureInfo::default() }));
         return Some(meta);
@@ -61,7 +61,7 @@ pub(crate) fn put(
         all.remove(&line);
         all.extend(given.remove(&line).map(|value| (line, value)));
     }
-    Some(header::metadata(all.try_into().ok()?, &names))
+    header::metadata(all.try_into().ok()?, &names).ok()
 }
 
 #[cfg(test)]

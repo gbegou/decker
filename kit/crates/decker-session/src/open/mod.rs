@@ -23,6 +23,7 @@ use ts_rs::TS;
 use decker_container::KeptWork;
 use decker_doc::edit::{Command, EditError, Editor, Stamp};
 use decker_doc::{Document, Position};
+use decker_text::CharStyle;
 use decker_typeset::{Files, Patience};
 
 use crate::chapter_at::ChapterAt;
@@ -43,10 +44,12 @@ use numbers::Waiting;
 mod alone;
 mod apply;
 mod assistant;
+mod bank;
 mod bibliography;
 mod changes;
 mod chapters;
 mod comparison;
+mod editions;
 mod follow;
 mod found;
 mod input;
@@ -67,8 +70,11 @@ mod script;
 mod source;
 mod spell;
 mod stretch;
+mod values;
+mod variants;
 
 pub(crate) use apply::{apply, Applied, Context as BibContext};
+pub use bank::BroughtQuestions;
 pub use bibliography::{BibChange, BibEntriesChanged, BibliographyError, OnClash};
 pub use changes::FoundChange;
 pub use comparison::with_both;
@@ -82,6 +88,8 @@ pub use pages::{Delta, EchoDelta};
 pub use receive::Keep;
 pub use source::SourceError;
 pub use spell::Squiggle;
+pub use values::{ForFile, ValueChange, ValueRow, ValuesView};
+pub(crate) use variants::VARIANT;
 
 /// Typing goes on as one step of undo until the person stops for this long.
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_secs(2);
@@ -153,6 +161,9 @@ pub struct OpenDocument {
     typing: Option<Typing>,
     /// What is selected.
     selection: Selection,
+    /// The style set at a bare caret (bold, then type), with the caret it was set at: the letters
+    /// typed there take it. Forgotten once the caret goes elsewhere.
+    caret_style: Option<(Selection, CharStyle)>,
     /// The part of the title block that was clicked last, until something else is done.
     title_part: Option<TitlePart>,
     /// How far from the left of the page the up and down arrows aim, while they are
@@ -277,6 +288,7 @@ impl OpenDocument {
             disk,
             typing: None,
             selection: Selection::Nothing,
+            caret_style: None,
             title_part: None,
             column: None,
             line_end: None,

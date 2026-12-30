@@ -21,6 +21,7 @@ from . import errors
 from ._transport import shared
 from ._version import __version__
 from .blocks import (
+    AnswerSpace,
     Block,
     Cell,
     Code,
@@ -52,8 +53,8 @@ from .sharing import Choice, Received, Version, join
 from .slides import Element, ElementGone, Rect, Slide, SlideMatch
 
 __all__ = [
-    "open", "create", "create_presentation", "import_file", "join", "current",
-    "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "SlideMatch", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak",
+    "open", "create", "create_presentation", "import_file", "questions", "join", "current",
+    "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "SlideMatch", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak", "AnswerSpace",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
     "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic", "Version", "Received", "Choice",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",
@@ -125,20 +126,27 @@ def _same_place(one: Path, other: Path) -> bool:
 
 
 def create(
-    path: str | os.PathLike[str], title: str = "", author: str | None = None, *, language: str = "en-US"
+    path: str | os.PathLike[str], title: str = "", author: str | None = None, *, language: str = "en-US", exam: bool = False
 ) -> Document:
     """Makes a new document and opens it. If ``path`` ends in ``.dkw`` you get a file, otherwise a
     folder, which is created if needed. ``language`` is the language it's written in, such as ``"fr"``.
+    With ``exam=True``, it has the editions of an exam (questions, answer booklet, single booklet, key) and no
+    question yet.
 
     Raises :class:`Refused` if there is already a document there.
     """
     host = shared.acquire()
     try:
-        host.call({"type": "Create", "value": {"path": str(Path(path).resolve()), "title": title, "locale": language}})
+        host.call({"type": "Create", "value": {"path": str(Path(path).resolve()), "title": title, "locale": language, "exam": exam}})
     finally:
         shared.release()
     document = open(path, author)
     assert isinstance(document, Document)
+    if exam:
+        # A person starts from a question to change; a script brings its own. What the question holds goes with it.
+        document.blocks[0].remove()
+        for name in ("speed", "depth"):
+            document.remove_value(name)
     return document
 
 
@@ -181,6 +189,18 @@ def import_file(source: str | os.PathLike[str], folder: str | os.PathLike[str]) 
     finally:
         shared.release()
     return [Diagnostic.of(one) for one in reply["value"]]
+
+
+def questions(bank: str | os.PathLike[str]) -> list[dict[str, Any]]:
+    """The exercises and numbered questions of a document, to pick some for an exam with
+    :meth:`Document.insert_questions`. Each is a dict with ``rank``, ``text`` (its first words), ``section`` (the
+    heading it's under), ``points``, ``tags``, ``values`` (the named values it uses) and ``has_solution``."""
+    host = shared.acquire()
+    try:
+        reply = host.call({"type": "Questions", "value": {"path": str(Path(bank).resolve())}})
+    finally:
+        shared.release()
+    return [dict(one) for one in reply["value"]["questions"]]
 
 
 def current() -> Document | Presentation:

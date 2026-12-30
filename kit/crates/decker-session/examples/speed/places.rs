@@ -152,7 +152,7 @@ fn formula(block: BlockId, rank: usize) -> Request {
 
 /// A block put after another.
 fn added(block: BlockId, kind: BlockKind) -> Request {
-    let command = Command::InsertBlock { after: Some(block), kind: Box::new(kind), continues: false };
+    let command = Command::InsertBlock { after: Some(block), kind: Box::new(kind), continues: false, deeper: None };
     Request::Run { command, before: None }
 }
 

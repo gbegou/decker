@@ -82,7 +82,7 @@ fn pandoc_writes_out_what_differs_in_another_language() {
 #[test]
 fn the_clipboard_prints_the_symbols_of_each_place() {
     let set = set();
-    let context = crate::html::Context { notations: Some(&set), language: "en" };
+    let context = crate::html::Context { notations: Some(&set), values: None, language: "en" };
     let names = Names { acronyms: ["cfd".to_string()].into(), ..Names::default() };
     let text = decker_text::markdown::read("$ratio$ [et $ratio$ @cfd]{lang=\"fr\"}", &names);
     let html = crate::html::write_words(&text, None, &context);

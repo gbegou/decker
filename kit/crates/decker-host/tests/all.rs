@@ -10,6 +10,7 @@ mod chapter;
 mod clipboard;
 mod diagnosis;
 mod drawing;
+mod editions;
 mod files;
 mod host;
 mod left_at;
@@ -28,6 +29,7 @@ mod thesis;
 mod together;
 mod two_people;
 mod two_people_files;
+mod values;
 mod wire;
 mod word;
 

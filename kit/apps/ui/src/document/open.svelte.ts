@@ -20,6 +20,7 @@ import type { Block } from "../wire/Block";
 import type { BlockId } from "../wire/BlockId";
 import type { ChaptersKept } from "../wire/ChaptersKept";
 import type { Command } from "../wire/Command";
+import type { Edition } from "../wire/Edition";
 import type { Counts } from "../wire/Counts";
 import type { Delta } from "../wire/Delta";
 import type { Diagnostic } from "../wire/Diagnostic";
@@ -39,11 +40,13 @@ import { planPaste, type PasteMode } from "./clipboard";
 import { readLatex } from "./latex";
 import { openSession } from "../session/openFile.svelte";
 import { DocumentCalls } from "./calls";
+import { EditionView } from "./editions.svelte";
 import { LabelMarks } from "./labelMarks.svelte";
 import { mergePages, type HeldPage } from "./pages";
 import { cellOf } from "./tables";
 import type { ShownComparison } from "./comparison";
 import { signed } from "./versions";
+import { loadComputerFonts, loadFonts } from "./fonts.svelte";
 import { FoundMarks } from "./found.svelte";
 import { DocumentSpell } from "./spell.svelte";
 
@@ -98,6 +101,8 @@ export class OpenDocument extends DocumentCalls {
   readonly found: FoundMarks;
   /** The labels in the margin of the pages, while they show. */
   readonly labels: LabelMarks;
+  /** The edition the pages are seen in. */
+  readonly edition: EditionView;
 
   private constructor(
     backend: Backend,
@@ -113,6 +118,7 @@ export class OpenDocument extends DocumentCalls {
     this.spell = new DocumentSpell(backend, session);
     this.found = new FoundMarks(backend, session);
     this.labels = new LabelMarks(backend, session);
+    this.edition = new EditionView(backend, session);
   }
 
   /**
@@ -156,11 +162,11 @@ export class OpenDocument extends DocumentCalls {
   }
 
   /**
-   * Makes a new document in a folder, with a title. Throws `CallFailed` with the
+   * Makes a new document in a folder, with a title, or an exam with a first question. Throws `CallFailed` with the
    * reason when it cannot (there is a document in the folder already).
    */
-  static async create(backend: Backend, path: string, title: string): Promise<void> {
-    const reply = await backend.call({ type: "Create", value: { path, title, locale: systemLocale() } });
+  static async create(backend: Backend, path: string, title: string, exam = false): Promise<void> {
+    const reply = await backend.call({ type: "Create", value: { path, title, locale: systemLocale(), exam } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 
@@ -213,7 +219,21 @@ export class OpenDocument extends DocumentCalls {
 
   /** Passes on what the person did: a key, typed text, a click. */
   input(input: Input): void {
-    this.order.send(() => this.ask({ type: "Input", value: { session: this.session, input } }));
+    const send = () => this.ask({ type: "Input", value: { session: this.session, input } });
+    // What a field of a panel says is never dropped, wherever a command still waited for takes the keyboard.
+    if (input.type === "SetAtom" || input.type === "SetOnly") this.order.change(send);
+    else this.order.send(send);
+  }
+
+  override async editions(): Promise<Edition[]> {
+    return (await this.editionsAndPoints()).editions;
+  }
+
+  /** The same, with the points each prints, added up, by its id. */
+  async editionsAndPoints(): Promise<{ editions: Edition[]; points: Partial<Record<string, number>> }> {
+    if (this.sourceOnly) return { editions: [], points: {} };
+    const reply = await this.backend.call({ type: "Editions", value: { session: this.session } });
+    return reply.type === "Editions" ? reply.value : { editions: [], points: {} };
   }
 
   /** Says which pages are on the screen, first and last: only their pictures are sent. */
@@ -232,6 +252,25 @@ export class OpenDocument extends DocumentCalls {
     });
   }
 
+  /** Has the fonts for formulas of the computer offered with the others: the panel of the layout asks for it. */
+  offerComputerFonts(): void {
+    void loadComputerFonts(this.backend).catch(() => {});
+  }
+
+  /**
+   * Copies a font for formulas of the computer into the document's `fonts` folder, then does `chosen`, which names it
+   * in the layout. When it cannot be copied, `refused` says why and nothing is chosen.
+   */
+  takeFont(family: string, chosen: () => void): void {
+    const copy = async (): Promise<void> => {
+      const reply = await this.backend.call({ type: "AddComputerFont", value: { session: this.session, family } });
+      if (reply.type !== "Path") throw new CallFailed(reply.type === "Failed" ? reply.value : "no path");
+      this.order.part(chosen);
+      void loadFonts(this.backend, this.session).catch(() => {});
+    };
+    this.underway = copy().catch((error: unknown) => (this.refused = say("fields.fontNotCopied", { font: family, why: messageOf(error) })));
+  }
+
   /**
    * Puts the selection on the clipboard: as source for decker, with its HTML beside it for
    * other programs. Gives whether there was something to copy.
@@ -240,9 +279,8 @@ export class OpenDocument extends DocumentCalls {
     const reply = await this.backend.call({ type: "CopyRich", value: { session: this.session } });
     if (reply.type !== "CopiedRich" || reply.value === null) return false;
     copied = reply.value.source;
-    if (this.backend.copyRich) await this.backend.copyRich(reply.value.source, reply.value.html);
-    else await this.backend.copy(reply.value.source);
-    return true;
+    const { source, html } = reply.value;
+    return this.onClipboard(this.backend.copyRich ? this.backend.copyRich(source, html) : this.backend.copy(source));
   }
 
   /** Copies the selection, then removes it. */

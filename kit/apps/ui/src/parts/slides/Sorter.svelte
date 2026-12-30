@@ -24,7 +24,7 @@
   import { clicksOf } from "../../slides/present";
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
   import { gapAt, movesAnything, moveTarget, sectionsOf, type Section } from "../../slides/sorter";
-  import { markOf, slideNumbers } from "../../slides/visibility";
+  import { markOf, placeOf, slideNumbers, slidesIn } from "../../slides/editions";
   import { say } from "../../words/words";
   import SlideMenu from "./SlideMenu.svelte";
   import Icon from "../../icons/Icon.svelte";
@@ -37,15 +37,20 @@
     commands?: Registry;
     /** The commands of a slide's menu, in order. */
     menuItems?: CommandId[];
-    /** The commands of a slide's menu that set its visibility. */
-    visibilityItems?: CommandId[];
+    /** The commands of a slide's menu that say where it is shown. */
+    showInItems?: CommandId[];
     /** Adds a slide after the one shown, with a layout (the menu's last part). */
     onaddWith?: (layout: string) => void;
   }
-  let { presentation, onadd, commands, menuItems = [], visibilityItems = [], onaddWith = () => {} }: Props =
+  let { presentation, onadd, commands, menuItems = [], showInItems = [], onaddWith = () => {} }: Props =
     $props();
   provideUnsent(() => presentation.unsent);
   const kept = keptFields();
+  /** The slides of the edition seen, when one is (View, Edition): the others are pale. */
+  const seen = $derived.by(() => {
+    const { model, seen } = presentation;
+    return model && seen !== null ? new Set(slidesIn(model, seen).map((slide) => slide.id)) : null;
+  });
   const numbers = $derived(slideNumbers(presentation.model?.slides ?? [], presentation.model?.settings.slide_numbers ?? "talk"));
 
   /** The sections, by the slide that starts them, and those folded in this strip. */
@@ -177,9 +182,9 @@
     {#each presentation.slides as slide, rank (slide)}
       {@const page = presentation.pages.get(slide)}
       {@const known = findSlide(presentation.model, slide)}
-      {@const visibility = known?.attrs.visibility ?? "Everywhere"}
+      {@const only = known?.attrs.only ?? []}
       {@const clicks = known ? clicksOf(known) : 0}
-      {@const mark = markOf(visibility)}
+      {@const mark = markOf(only)}
       {@const section = sections.find((one) => one.first === slide)}
       {#if gap === rank}<li class="drop" aria-hidden="true"></li>{/if}
       {#if section}
@@ -234,8 +239,9 @@
           data-slide-item={slide}
           class:shown={presentation.slide === slide}
           class:chosen={chosen.includes(slide)}
-          class:draft={visibility === "Draft"}
-          data-visibility={visibility}
+          class:draft={placeOf(only) === "draft"}
+          class:out={seen !== null && !seen.has(slide)}
+          data-show-in={placeOf(only)}
           aria-label={say("sorter.slide", { number: rank + 1 })}
           aria-current={presentation.slide === slide ? "true" : undefined}
           onpointerdown={(event) => pressed(event, slide)}
@@ -253,8 +259,8 @@
             {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
           </div>
           {#if mark}
-            <span class="mark {visibility}" data-visibility-mark={visibility} data-tip={say(mark.words)} aria-label={say(mark.words)}
-              >{mark.sign}{visibility === "HandoutOnly" ? ` ${numbers.get(slide)?.handout ?? ""}` : ""}</span
+            <span class="mark {mark.place}" data-show-in-mark={mark.place} data-tip={mark.tip} aria-label={mark.tip}
+              >{mark.sign}{mark.place === "handout" ? ` ${numbers.get(slide)?.handout ?? ""}` : ""}</span
             >
           {/if}
           {#if clicks > 0}
@@ -286,7 +292,7 @@
   <SlideMenu
     {commands}
     items={menuItems}
-    visibility={visibilityItems}
+    showIn={showInItems}
     {presentation}
     at={menu}
     number={presentation.slides.indexOf(menu.slide) + 1}
@@ -384,10 +390,11 @@
   li.shown .thumb {
     box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
   }
-  li.draft .thumb {
+  li.draft .thumb,
+  li.out .thumb {
     opacity: 0.4;
   }
-  /* The mark of a visibility, on the thumbnail's bottom left corner. */
+  /* The mark of where a slide is shown, on the thumbnail's bottom left corner. */
   .mark {
     position: absolute;
     left: 26px;
@@ -401,14 +408,21 @@
     text-align: center;
     color: var(--accent-ink);
   }
-  .mark.TalkOnly {
+  .mark.talk {
     background: var(--accent-fill);
   }
-  .mark.HandoutOnly {
+  .mark.handout {
     background: var(--ink-soft);
     color: var(--panel);
   }
-  .mark.Draft {
+  .mark.own {
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mark.draft,
+  .mark.own {
     background: var(--surface);
     color: var(--ink);
     box-shadow: 0 0 0 1px var(--line-button);

@@ -13,9 +13,10 @@
 //! starts on a page on the right, and Word leaves a blank page before it when it must. And the notes kept for the end are
 //! printed at the end of the section before the list of entries, as on decker's own pages.
 
-use decker_doc::{Block, BlockKind, Heading, ListItem, Listing, Theorem};
+use decker_doc::{ApartParts, Block, BlockKind, Heading, ListItem, Listing, Theorem};
 use decker_text::{InlineKind, Revision, Text};
 
+use super::answers::with_next;
 use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
 use super::numbering::{APPENDICES, BULLETS, LEVELS};
 use super::sections::{PageNumbers, Shape, Start};
@@ -44,14 +45,20 @@ enum Container {
 /// The name of the bookmark on the title of the notes kept for the end.
 pub(crate) const NOTES_BOOKMARK: &str = "_DeckerNotes";
 
-/// Where the writer is in the flow of the body.
-struct Flow {
-    /// The block continuing blocks belong to.
+/// A block that others may be inside of, and the list it goes on with.
+struct Open {
+    /// What the blocks inside it belong to.
     container: Container,
-    /// The instance of Word's numbering of the numbered list being written, if one is.
+    /// The instance of Word's numbering of the numbered list being written there, if one is.
     list: Option<usize>,
     /// The numbers of the items of that list at each level, so far.
     counts: [u32; LEVELS],
+}
+
+/// Where the writer is in the flow of the body.
+struct Flow {
+    /// The block being written after those it is inside of, the outermost first.
+    open: Vec<Open>,
     /// The shape of the pages of the current section.
     shape: Shape,
     /// Where the current section starts.
@@ -68,6 +75,23 @@ struct Flow {
     indented: bool,
 }
 
+impl Flow {
+    /// Goes to the next block, which is inside `depth` others. An item goes on with the list before it there.
+    fn enter(&mut self, depth: usize, container: Container) {
+        self.open.truncate(depth + 1);
+        let goes_on = self.open.len() > depth && matches!(container, Container::Item(_));
+        let before = if goes_on { self.open.pop() } else { None };
+        self.open.truncate(depth);
+        let (list, counts) = before.map_or((None, [0; LEVELS]), |before| (before.list, before.counts));
+        self.open.push(Open { container, list, counts });
+    }
+
+    /// The blocks that the one being written is inside of, the outermost first.
+    fn around(&self) -> &[Open] {
+        &self.open[..self.open.len().saturating_sub(1)]
+    }
+}
+
 impl Writer<'_> {
     /// The body: what goes inside `<w:body>`.
     pub(super) fn body(&mut self) -> String {
@@ -75,9 +99,7 @@ impl Writer<'_> {
         let document = self.document;
         let main_matter = document.main_matter();
         let mut flow = Flow {
-            container: Container::Nothing,
-            list: None,
-            counts: [0; LEVELS],
+            open: Vec::new(),
             shape: normal,
             start: Start::Page,
             opens: !self.layout.header_on_first,
@@ -97,8 +119,11 @@ impl Writer<'_> {
         if !out.is_empty() && self.layout.page.title_page && !asked {
             out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
         }
-        for block in document.blocks() {
+        let mut parts = ApartParts::of(&document.meta);
+        for (rank, block) in document.blocks().iter().enumerate() {
             self.block = block.id;
+            self.keep_next = decker_doc::leads_to_answer(&document.blocks()[rank + 1..]);
+            self.letter = parts.next(block).map(String::from);
             let before = self.before_block(block, &mut flow, out.is_empty());
             out.push_str(&before);
             let written = self.write_block(block, &mut flow);
@@ -110,7 +135,9 @@ impl Writer<'_> {
             }
             out.push_str(&written);
         }
+        self.keep_next = false;
         self.block = decker_doc::BlockId(0);
+        self.letter = None;
         if self.bibliography.any() && !self.listed {
             out.push_str(&self.before_entries(&mut flow, normal));
             out.push_str(&self.bibliography());
@@ -255,15 +282,10 @@ impl Writer<'_> {
     fn write_block(&mut self, block: &Block, flow: &mut Flow) -> String {
         self.block_revision = block.attrs.revision.clone();
         self.block_language = block.attrs.language.clone();
-        if !block.attrs.continues {
-            flow.container = self.container(&block.kind);
-            if !matches!(block.kind, BlockKind::ListItem(_)) {
-                flow.list = None;
-            }
-        }
+        flow.enter(usize::from(block.attrs.depth()), self.container(&block.kind));
         let out = match &block.kind {
             BlockKind::Paragraph(paragraph) => {
-                let mut properties = continued(&flow.container, &self.layout);
+                let mut properties = continued(flow.around(), &self.layout) + &self.indent_of(block, flow);
                 if properties.is_empty() && self.layout.text.indent > 0.0 && !flow.indented {
                     properties = String::from("<w:ind w:firstLine=\"0\"/>");
                 }
@@ -276,7 +298,7 @@ impl Writer<'_> {
             BlockKind::Figure(figure) => self.figure(block, figure),
             BlockKind::Table(table) => self.table(block, table),
             BlockKind::Code(code) => self.code(block, code),
-            BlockKind::Theorem(theorem) => self.theorem(block, theorem),
+            BlockKind::Theorem(theorem) => self.theorem(block, theorem, flow),
             BlockKind::Quote(quote) => {
                 let content = self.text(&quote.text);
                 self.paragraph(&style("Quote"), &content)
@@ -285,6 +307,7 @@ impl Writer<'_> {
                 let content = self.text(&styled.text);
                 self.paragraph(&style(&style_id(&styled.style)), &content)
             }
+            BlockKind::Answer(answer) => self.answer(block, answer, &continued(flow.around(), &self.layout)),
             BlockKind::PageBreak => self.paragraph("", "<w:r><w:br w:type=\"page\"/></w:r>"),
             BlockKind::Listing(listing) => self.listing(*listing),
             BlockKind::Raw(_) => {
@@ -293,13 +316,24 @@ impl Writer<'_> {
             }
         };
         flow.indented = match &block.kind {
-            BlockKind::Paragraph(_) => matches!(flow.container, Container::Nothing),
+            BlockKind::Paragraph(_) => flow.around().is_empty(),
             BlockKind::Heading(_) => self.layout.text.indent_first,
             _ => false,
         };
         self.block_revision = None;
         self.block_language = None;
         out
+    }
+
+    /// The indent of a paragraph of a theorem or a quotation that is itself in an item of a list: that of the text
+    /// of the item. Empty anywhere else.
+    fn indent_of(&self, block: &Block, flow: &Flow) -> String {
+        let in_other = |open: &Open| !matches!(open.container, Container::Item(_));
+        if block.kind.holds_blocks() || flow.around().last().is_some_and(in_other) {
+            flow.around().iter().rev().find_map(|open| item_indent(&open.container, &self.layout)).unwrap_or_default()
+        } else {
+            String::new()
+        }
     }
 
     /// What blocks continuing one of this kind belong to.
@@ -317,6 +351,9 @@ impl Writer<'_> {
     /// its paragraph mark is one too, so that accepting or rejecting it joins or keeps the
     /// paragraphs as they were.
     pub(super) fn paragraph(&mut self, properties: &str, content: &str) -> String {
+        // A question stays on the page of the space for its answer.
+        let kept = self.keep_next.then(|| with_next(properties));
+        let properties = kept.as_deref().unwrap_or(properties);
         match self.block_revision.clone() {
             Some(revision) => {
                 let mark = self.mark(&revision);
@@ -382,21 +419,23 @@ impl Writer<'_> {
     /// numbering; an item with a number of its own starts a new one.
     fn list_item(&mut self, item: &ListItem, flow: &mut Flow) -> String {
         let level = usize::from(item.level).min(LEVELS - 1);
+        // `write_block` has just put it there.
+        let Some(open) = flow.open.last_mut() else { return String::new() };
         let instance = if item.ordered {
             if let Some(start) = item.start {
                 // The levels above go on with their numbers; this one starts there.
                 let mut starts = [1u32; LEVELS];
-                for (depth, count) in flow.counts.iter().enumerate().take(level) {
+                for (depth, count) in open.counts.iter().enumerate().take(level) {
                     starts[depth] = count + 1;
                 }
                 starts[level] = start;
-                flow.list = Some(self.new_list(starts));
+                open.list = Some(self.new_list(starts));
             }
-            match flow.list {
+            match open.list {
                 Some(instance) => instance,
                 None => {
                     let instance = self.new_list([1; LEVELS]);
-                    flow.list = Some(instance);
+                    open.list = Some(instance);
                     instance
                 }
             }
@@ -404,8 +443,8 @@ impl Writer<'_> {
             BULLETS
         };
         if item.ordered {
-            flow.counts[level] = item.start.unwrap_or(flow.counts[level] + 1);
-            flow.counts[level + 1..].fill(0);
+            open.counts[level] = item.start.unwrap_or(open.counts[level] + 1);
+            open.counts[level + 1..].fill(0);
         }
         let properties = format!(
             "{}<w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"{instance}\"/></w:numPr>",
@@ -418,7 +457,7 @@ impl Writer<'_> {
     /// A theorem: its word and number in bold (a `SEQ` field Word renumbers), its name in
     /// brackets, then its text. A proof starts with its word in italics and ends with a
     /// square.
-    fn theorem(&mut self, block: &Block, theorem: &Theorem) -> String {
+    fn theorem(&mut self, block: &Block, theorem: &Theorem, flow: &Flow) -> String {
         let name = theorem.name.trim();
         let mut head = String::new();
         if theorem.kind == "proof" {
@@ -427,8 +466,13 @@ impl Writer<'_> {
         } else {
             let numbered = match self.numbers.blocks.get(&block.id).cloned() {
                 Some(number) => {
-                    let shown = plain_run("<w:b/>", &number.count.to_string());
-                    let field = self.counted(&sequence_name(&theorem.kind), number.count, "ARABIC", &shown);
+                    let shown = plain_run("<w:b/>", &number.text);
+                    // Word cannot count those apart.
+                    let field = if number.apart {
+                        shown
+                    } else {
+                        self.counted(&sequence_name(&theorem.kind), number.count, "ARABIC", &shown)
+                    };
                     plain_run("<w:b/>", &format!("{} ", number.word)) + &field
                 }
                 // A remark or an example: its word alone.
@@ -442,24 +486,27 @@ impl Writer<'_> {
         if theorem.kind == "proof" {
             content.push_str(&plain_run("", "\u{a0}\u{220e}"));
         }
-        self.paragraph(&style(theorem_style(&theorem.kind)), &content)
+        let properties = style(theorem_style(&theorem.kind)) + &self.indent_of(block, flow);
+        self.paragraph(&properties, &content)
     }
 }
 
 /// The properties of a paragraph that continues a block.
-fn continued(container: &Container, layout: &decker_layout::ResolvedLayout) -> String {
-    match container {
-        Container::Nothing => String::new(),
-        Container::Quote => style("Quote"),
-        Container::Styled(id) => style(id),
-        Container::Theorem(id) => style(id),
-        Container::Item(level) => {
-            // Under the text of the item, without a number.
-            let step = super::numbering::list_step(layout);
-            let left = super::markup::twips(step * (f64::from(*level) + 1.0));
-            format!("{}<w:ind w:left=\"{left}\" w:firstLine=\"0\"/>", style("ListParagraph"))
-        }
+fn continued(around: &[Open], layout: &decker_layout::ResolvedLayout) -> String {
+    match around.last().map(|open| &open.container) {
+        None | Some(Container::Nothing) => String::new(),
+        Some(Container::Quote) => style("Quote"),
+        Some(Container::Styled(id)) => style(id),
+        Some(Container::Theorem(id)) => style(id),
+        Some(item) => style("ListParagraph") + &item_indent(item, layout).unwrap_or_default(),
     }
+}
+
+/// The indent of what is under the text of an item of a list, without a number; `None` for another block.
+fn item_indent(container: &Container, layout: &decker_layout::ResolvedLayout) -> Option<String> {
+    let Container::Item(level) = container else { return None };
+    let left = super::markup::twips(super::numbering::list_step(layout) * (f64::from(*level) + 1.0));
+    Some(format!("<w:ind w:left=\"{left}\" w:firstLine=\"0\"/>"))
 }
 
 /// The name of the counter Word numbers a kind of theorem with: each kind has its own, as on

@@ -7,11 +7,11 @@ use std::sync::Arc;
 use decker_doc::{BlockId, Metadata};
 use decker_layout::Layout;
 use decker_science::bib::BibEntry;
-use decker_science::NotationSet;
+use decker_science::{NotationSet, Values};
 
+use super::{formula_as_typed, ChapterAlone, Held};
 #[cfg(doc)]
 use super::{write, DEFINITIONS_FILE};
-use super::{ChapterAlone, Held};
 
 /// How tracked changes are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -60,6 +60,9 @@ pub struct Options {
     pub notation_files: Vec<(String, String)>,
     /// The names of the notations that are symbols.
     pub symbols: Arc<BTreeSet<String>>,
+    /// The named values of the document: a formula with `val.D1` is given to Typst with the number in its place.
+    /// Shared, as these options are copied at each key.
+    pub values: Arc<Values>,
     /// The text of the file of Typst definitions of the document ([`DEFINITIONS_FILE`]):
     /// its functions and `#let`s are usable in formulas and Typst blocks, and a function
     /// named like a paragraph style or a character style is that style. `None` for a
@@ -155,6 +158,13 @@ impl Options {
         self.notations = files.next().map(|(_, text)| text);
         self.notation_files = files.collect();
         self
+    }
+
+    /// What Typst said of a formula in a line, when it refused it: noted by its source, or by what was given to
+    /// Typst when that has the numbers of values.
+    pub(super) fn refusal(&self, source: &str, printed: &str) -> Option<&String> {
+        let given = || self.refused.get(formula_as_typed(printed.trim()).as_str());
+        self.refused.get(source.trim()).or_else(given)
     }
 
     /// Adds the entries of a bibliography file, given as its text: they can be cited.

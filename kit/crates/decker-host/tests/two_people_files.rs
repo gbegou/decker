@@ -222,3 +222,21 @@ fn what_decker_does_not_know_goes_from_one_to_the_other_and_stays() {
         assert!(two.file(who, "notations.toml").contains("color = \"blue\""));
     }
 }
+
+#[test]
+fn values_are_merged_one_by_one_and_one_both_changed_keeps_both_files() {
+    let value = |name: &str, value: u8| format!("[values.{name}]\nvalue = {value}\n");
+    let two = Two::with(TEXT, &[("values.toml", &value("a", 1))]);
+    two.put(Ana, "values.toml", &format!("{}\n{}", value("a", 1), value("b", 2)));
+    two.put(Ben, "values.toml", &format!("{}\n{}", value("a", 3), value("c", 4)));
+    assert_eq!(two.meet()["differences"], 0);
+    two.agree();
+    for who in [Ana, Ben] {
+        let file = two.file(who, "values.toml");
+        assert!([value("a", 3), value("b", 2), value("c", 4)].iter().all(|one| file.contains(one)), "{file}");
+    }
+    two.put(Ana, "values.toml", &value("a", 5));
+    two.put(Ben, "values.toml", &value("a", 6));
+    assert_eq!(two.meet()["differences"], 1);
+    assert_eq!((two.file(Ben, "values.toml"), two.file(Ben, "values-ana.toml")), (value("a", 6), value("a", 5)));
+}

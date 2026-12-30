@@ -63,7 +63,7 @@ impl Writer<'_> {
         };
         // PowerPoint has one switch, `show`: a hidden slide is skipped when presenting
         // and printed. Those not in the talk are hidden.
-        let show = if slide.attrs.visibility.is_in(Output::Talk) { "" } else { " show=\"0\"" };
+        let show = if slide.attrs.is_in(Output::Talk) { "" } else { " show=\"0\"" };
         let xml = format!(
             "{HEAD}<p:sld {NAMESPACES}{master}{show}><p:cSld{name}>{}{TREE_START}{behind}{shapes}</p:spTree></p:cSld>\
              <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{transition}{timing}</p:sld>",

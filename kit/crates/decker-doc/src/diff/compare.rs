@@ -24,7 +24,7 @@ use crate::proposed_field::ProposedField;
 
 /// The lines of the title block that are compared, by their names in the header of the file. The title and the abstract
 /// are texts: they show their changes themselves.
-const LINES: [&str; 5] = ["authors", "keywords", "date", "language", "hide_authors"];
+const LINES: [&str; 7] = ["authors", "keywords", "date", "language", "hide_authors", "editions", "tags"];
 
 /// A version of a document, between the one it is compared with and the present.
 #[derive(Debug, Clone)]

@@ -5,6 +5,7 @@
 //! in the formulas only, as a whole name: renaming `vel` leaves `velocity` and the sentences alone.
 
 use decker_science::notations::rename_in_formula;
+use decker_science::values::rename_value_in_formula;
 use decker_text::{InlineKind, Text};
 
 use super::{Change, EditError, Editor};
@@ -20,10 +21,30 @@ impl Editor<'_> {
     ///
     /// None is expected: the uses are found in the document itself.
     pub fn rename_notation(&mut self, from: &str, to: &str) -> Result<Change, EditError> {
+        self.rename("Rename notation", (from, to), rename_in_formula)
+    }
+
+    /// Renames a value (`val.D1`) in the formulas. One step of undo, even when nothing uses it.
+    ///
+    /// # Errors
+    ///
+    /// None is expected: the uses are found in the document itself.
+    pub fn rename_value(&mut self, from: &str, to: &str) -> Result<Change, EditError> {
+        self.rename("Rename value", (from, to), rename_value_in_formula)
+    }
+
+    /// Renames something that formulas use. `in_formula` gives a formula with the new name, if it uses the old one.
+    /// An acronym has a dash or letters only in its key: none is a value's name with its prefix.
+    fn rename(
+        &mut self,
+        step: &str,
+        (from, to): (&str, &str),
+        in_formula: fn(&str, &str, &str) -> Option<String>,
+    ) -> Result<Change, EditError> {
         let mut operations = Vec::new();
         for block in self.document.blocks() {
             if let BlockKind::Equation(equation) = &block.kind {
-                if let Some(source) = rename_in_formula(&equation.source, from, to) {
+                if let Some(source) = in_formula(&equation.source, from, to) {
                     let kind = BlockKind::Equation(crate::block::Equation { source, ..equation.clone() });
                     operations.push(Operation::SetKind { block: block.id, kind });
                 }
@@ -32,7 +53,7 @@ impl Editor<'_> {
         for spot in self.document.notation_spots() {
             let mut inline = spot.inline;
             let changed = match &mut inline.kind {
-                InlineKind::Math(math) => match rename_in_formula(&math.source, from, to) {
+                InlineKind::Math(math) => match in_formula(&math.source, from, to) {
                     Some(source) => {
                         math.source = source;
                         true
@@ -55,6 +76,6 @@ impl Editor<'_> {
                 });
             }
         }
-        self.commit("Rename notation", operations, None)
+        self.commit(step, operations, None)
     }
 }

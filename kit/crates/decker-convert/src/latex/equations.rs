@@ -39,22 +39,34 @@ impl Writer<'_> {
     pub(super) fn equations(&mut self, blocks: &[Block]) -> String {
         let shown: Vec<&Block> = blocks.iter().filter(|block| !removed(&block.attrs)).collect();
         let Some(first) = shown.first() else { return String::new() };
-        let written = self.in_block_language(first, |writer| {
-            writer.aligned(&shown).unwrap_or_else(|| {
-                let mut out = Vec::new();
-                for block in &shown {
-                    if let BlockKind::Equation(equation) = &block.kind {
-                        out.push(writer.placed(block, |writer| writer.equation(block, equation)));
-                    }
-                }
-                out.join("\n\n")
-            })
+        let shares = starts_lettered(&blocks[0]) || shown.iter().any(|block| self.ranks.contains_key(&block.id));
+        // The letters already given, when a part counted apart cuts the row.
+        let given = shown.iter().find_map(|block| self.ranks.get(&block.id)).copied().unwrap_or_default();
+        let written = self.counted(first, |writer| {
+            let lines = writer.in_block_language(first, |writer| writer.lines_of_row(&shown));
+            match given {
+                _ if !shares => lines,
+                0 => format!("\\begin{{subequations}}\n{lines}\n\\end{{subequations}}"),
+                _ => format!(
+                    "\\addtocounter{{equation}}{{-1}}\n\\begin{{subequations}}\n\\setcounter{{equation}}{{{given}}}\n\
+                     {lines}\n\\end{{subequations}}"
+                ),
+            }
         });
-        if starts_lettered(&blocks[0]) {
-            format!("\\begin{{subequations}}\n{written}\n\\end{{subequations}}\n\n")
-        } else {
-            format!("{written}\n\n")
-        }
+        format!("{written}\n\n")
+    }
+
+    /// The equations of a row, without what gives them letters.
+    fn lines_of_row(&mut self, shown: &[&Block]) -> String {
+        self.aligned(shown).unwrap_or_else(|| {
+            let mut out = Vec::new();
+            for block in shown {
+                if let BlockKind::Equation(equation) = &block.kind {
+                    out.push(self.placed(block, |writer| writer.equation(block, equation)));
+                }
+            }
+            out.join("\n\n")
+        })
     }
 
     /// The lines of a row in an `align`; `None` for a row that cannot be in one.

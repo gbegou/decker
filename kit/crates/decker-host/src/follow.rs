@@ -35,6 +35,8 @@ pub struct Followed {
     pub presenting: Option<Presenting>,
     /// The ink drawn over the slides or pages so far (decker Talk); empty for a document.
     pub ink: Vec<PlaceInk>,
+    /// The edition a presentation is presented in, by its id; `None` for the talk, and for a document or a PDF.
+    pub edition: Option<String>,
 }
 
 impl Host {
@@ -52,22 +54,42 @@ impl Host {
     /// Says what a session holds, for a window that attaches to it.
     fn follow(&self, session: SessionId) -> Reply {
         if let Some(path) = self.ask_for(session, |open| open.folder().path().display().to_string()) {
-            return Reply::Followed(Followed { kind: OpenedKind::Document, path, presenting: None, ink: Vec::new() });
+            return Reply::Followed(Followed {
+                kind: OpenedKind::Document,
+                path,
+                presenting: None,
+                ink: Vec::new(),
+                edition: None,
+            });
         }
         let (presenting, ink) = self.talk_of(session);
         if let Some(pdf) = self.pdf_path(session) {
             let path = pdf.display().to_string();
-            return Reply::Followed(Followed { kind: OpenedKind::Pdf, path, presenting, ink });
+            return Reply::Followed(Followed { kind: OpenedKind::Pdf, path, presenting, ink, edition: None });
         }
         if !self.presentations().contains_key(&session) {
             return unknown(session);
         }
-        let folder =
-            |open: &mut decker_session::OpenPresentation| Reply::Path(open.folder().path().display().to_string());
-        match self.ask_slides(session, Box::new(folder)) {
-            Reply::Path(path) => Reply::Followed(Followed { kind: OpenedKind::Presentation, path, presenting, ink }),
-            other => other,
+        let followed = move |open: &mut decker_session::OpenPresentation| {
+            let path = open.folder().path().display().to_string();
+            let edition = open.edition_presented().map(str::to_string);
+            Reply::Followed(Followed { kind: OpenedKind::Presentation, path, presenting, ink, edition })
+        };
+        self.ask_slides(session, Box::new(followed))
+    }
+
+    /// Presents an edition of a presentation from now on, and says so to every window that shows it.
+    pub(crate) fn present_edition(&self, session: SessionId, edition: Option<String>) -> Reply {
+        let asked = edition.clone();
+        let present = move |open: &mut decker_session::OpenPresentation| match open.present_edition(asked) {
+            Ok(()) => Reply::Done,
+            Err(why) => Reply::Failed(why),
+        };
+        let reply = self.ask_slides(session, Box::new(present));
+        if reply == Reply::Done {
+            (self.pusher)(Push { session, event: Event::Window(WindowRequest::PresentsEdition { edition }) });
         }
+        reply
     }
 
     /// The folder of a document or a presentation that is open, or the answer that refuses.

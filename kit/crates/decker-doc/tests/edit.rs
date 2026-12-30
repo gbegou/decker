@@ -111,7 +111,7 @@ fn accepting_and_rejecting_changes() {
     document.meta.track_changes = true;
     let mut editor = Editor::new(&mut document, ana());
     editor.replace(&Span::body(ids[0], 0, 4), Text::plain("Shallow")).unwrap();
-    editor.insert_block(Some(ids[0]), BlockKind::Equation(Equation::default()), false).unwrap();
+    editor.insert_block(Some(ids[0]), BlockKind::Equation(Equation::default()), false, None).unwrap();
     editor.remove_block(ids[1]).unwrap();
     let tracked_state = document.clone();
     assert_eq!(outline(&document), ["p DeepShallow water", "eq", "p Waves"]);

@@ -139,6 +139,7 @@ impl CharStyle {
             StyleChange::Clear => {
                 style = CharStyle { link: style.link, language: style.language, ..CharStyle::default() }
             }
+            StyleChange::Toggle(_) => style = self.with(&change.settled(self)),
         }
         style
     }
@@ -174,6 +175,39 @@ pub enum StyleChange {
     Language(Option<String>),
     /// Removes all formatting, keeping a link and the language.
     Clear,
+    /// Makes the change, or takes it back where the text has it already: what the button of bold and its key do. A
+    /// window need not know the style there: it does not, for the words in the elements chosen on a slide.
+    Toggle(Box<StyleChange>),
+}
+
+impl StyleChange {
+    /// The change this one is on characters of a style: a [`StyleChange::Toggle`] on or off, any other as it is. For a
+    /// selection it is asked once, of its first character, so that words bold in part become all bold or all plain.
+    #[must_use]
+    pub fn settled(&self, style: &CharStyle) -> StyleChange {
+        /// The value to set, or none when it is the one there.
+        fn other<Value: Clone + PartialEq>(now: &Option<Value>, wanted: &Option<Value>) -> Option<Value> {
+            wanted.clone().filter(|_| now != wanted)
+        }
+        let StyleChange::Toggle(change) = self else { return self.clone() };
+        match change.as_ref() {
+            StyleChange::Bold(_) => StyleChange::Bold(!style.bold),
+            StyleChange::Italic(_) => StyleChange::Italic(!style.italic),
+            StyleChange::Underline(_) => StyleChange::Underline(!style.underline),
+            StyleChange::Strike(_) => StyleChange::Strike(!style.strike),
+            StyleChange::SmallCaps(_) => StyleChange::SmallCaps(!style.small_caps),
+            StyleChange::Code(_) => StyleChange::Code(!style.code),
+            StyleChange::Script(script) if style.script == *script => StyleChange::Script(Script::Normal),
+            // Whatever the color of a highlight, the button takes it away.
+            StyleChange::Highlight(color) => StyleChange::Highlight(color.filter(|_| style.highlight.is_none())),
+            StyleChange::Color(color) => StyleChange::Color(other(&style.color, color)),
+            StyleChange::Named(name) => StyleChange::Named(other(&style.named, name)),
+            StyleChange::Link(target) => StyleChange::Link(other(&style.link, target)),
+            StyleChange::Language(tag) => StyleChange::Language(other(&style.language, tag)),
+            StyleChange::Toggle(_) => change.settled(style),
+            StyleChange::Script(_) | StyleChange::Clear => (**change).clone(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -194,6 +228,34 @@ mod tests {
         let bold = style.with(&StyleChange::Bold(true));
         assert!(bold.bold && bold.italic);
         assert_eq!(bold.with(&StyleChange::Bold(false)), style);
+    }
+
+    #[test]
+    fn a_change_toggled_twice_is_taken_back() {
+        let yellow = Some(Paint::Fixed(Color { red: 255, green: 255, blue: 0 }));
+        let changes = [
+            StyleChange::Bold(true),
+            StyleChange::Italic(true),
+            StyleChange::Underline(true),
+            StyleChange::Strike(true),
+            StyleChange::SmallCaps(true),
+            StyleChange::Code(true),
+            StyleChange::Script(Script::Superscript),
+            StyleChange::Color(yellow),
+            StyleChange::Highlight(yellow),
+            StyleChange::Named(Some("Species".into())),
+            StyleChange::Link(Some("https://typst.app".into())),
+            StyleChange::Language(Some("fr".into())),
+        ];
+        for change in changes {
+            let toggled = StyleChange::Toggle(Box::new(change.clone()));
+            let on = CharStyle::default().with(&toggled);
+            assert_eq!(on, CharStyle::default().with(&change), "{change:?} on");
+            assert_eq!(on.with(&toggled), CharStyle::default(), "{change:?} off");
+        }
+        let raised = CharStyle { script: Script::Superscript, ..CharStyle::default() };
+        let lowered = StyleChange::Toggle(Box::new(StyleChange::Script(Script::Subscript)));
+        assert_eq!(raised.with(&lowered).script, Script::Subscript);
     }
 
     #[test]

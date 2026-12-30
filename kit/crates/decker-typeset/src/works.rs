@@ -141,7 +141,8 @@ pub fn works(citing: &Citing<'_>) -> Option<Works> {
             match step {
                 Step::Said(piece) => pieces.push(*piece),
                 Step::Cited(group) => {
-                    let mut made = printed.next().map(|one| group.printed(&one.citation, citing.authors)).unwrap_or_default();
+                    let mut made =
+                        printed.next().map(|one| group.printed(&one.citation, citing.authors)).unwrap_or_default();
                     // The American Physical Society has a space before its bracket; what is before has one already.
                     let is_spaced = pieces.last().is_none_or(|last| last.text.ends_with([' ', '\u{a0}']));
                     if let Some(first) = made.first_mut().filter(|_| is_spaced) {

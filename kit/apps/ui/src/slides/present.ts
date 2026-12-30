@@ -2,7 +2,7 @@
 //
 // A slide has as many clicks as its last build asks for: an element that appears at
 // the second click makes the slide shown three times (as it first appears, then at
-// clicks 1 and 2). Only the slides of the talk are presented (see `visibility.ts`).
+// clicks 1 and 2). Only the slides of the edition presented are, the talk by default (see `editions.ts`).
 //
 // Stage's present mode uses the moments and the keys; decker Talk adds what the
 // presenter's window needs: where a moment is ("slide 2 of 5, click 1 of 2"), the moment
@@ -19,7 +19,7 @@ import type { SlideId } from "../wire/SlideId";
 import type { Step } from "../wire/Step";
 import type { Video } from "../wire/Video";
 import { lastClickOf, appearanceAt } from "./timeline";
-import { isIn } from "./visibility";
+import { slidesIn } from "./editions";
 
 /** One thing shown while presenting: a slide at a click (0 is how it first appears). */
 export interface Moment {
@@ -32,11 +32,10 @@ export function clicksOf(slide: Slide): number {
   return Math.max(0, ...slide.elements.map(lastClickOf));
 }
 
-/** Every moment of a presentation, in the order a presenter goes through them. */
-export function momentsOf(presentation: Presentation): Moment[] {
+/** Every moment of an edition of a presentation (`null` for the talk), in the order a presenter goes through them. */
+export function momentsOf(presentation: Presentation, edition: string | null = null): Moment[] {
   const moments: Moment[] = [];
-  for (const slide of presentation.slides) {
-    if (!isIn(slide.attrs.visibility, "Talk")) continue;
+  for (const slide of slidesIn(presentation, edition)) {
     for (let click = 0; click <= clicksOf(slide); click++) moments.push({ slide: slide.id, click });
   }
   return moments;

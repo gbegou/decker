@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { slowly } from "../../ui/e2e/fields.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -353,5 +354,39 @@ test("PageDown goes to the next slide, and what is selected appears at the next 
   await page.keyboard.press("Control+z");
   await page.locator("[data-builds] [data-step]").waitFor({ state: "detached" });
   assert.equal(hidden(await saved(page, file)), already);
+  await page.close();
+});
+
+test("bold pressed at a caret in a text box is for the letters typed next, and the button shows it on", async () => {
+  const { page, file } = await rig.open(1, slowly);
+  await typeOnSecond(page);
+  await page.keyboard.type(" It is ");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type("deep");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type(" and ");
+  await page.keyboard.press("Control+i");
+  await page.keyboard.type("cold");
+  const on = async () => (await page.locator("[data-command=italic]").getAttribute("aria-pressed")) === "true";
+  await until(on, "italic to be on");
+  // Left and come back to: it is what the letters there are, and bold set and left is forgotten.
+  await page.keyboard.press("Control+i");
+  await page.keyboard.type(" now");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type(".");
+  assert.match(await saved(page, file), /It is \*\*deep\*\* and \*cold\* now\./);
+  await page.close();
+});
+
+test("bold is taken back from the words of a chosen element by the same key", async () => {
+  const { page, file } = await typingIn();
+  await page.keyboard.type(" Deep");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+b");
+  assert.match(await saved(page, file), /\*\*[^*]*Deep\*\*/);
+  await page.keyboard.press("Control+b");
+  assert.doesNotMatch(await saved(page, file), /\*\*[^*]*Deep/);
   await page.close();
 });

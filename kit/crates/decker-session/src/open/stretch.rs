@@ -88,7 +88,7 @@ impl OpenDocument {
             let language = &document.meta.language;
             let named = decker_layout::resolve(&document.layout, language).typst_template;
             let template = read_template(&self.folder, &named).filter(|_| !named.is_empty());
-            let options = Options { template, ..self.companions.options_for(document) };
+            let options = Options { template, ..self.options_on_pages(document) };
             typeset(engine, document, &files, &options).map(|done| done.compiled).map_err(|error| error.to_string())
         };
         let (now, then) = (pages(&now)?, pages(&then)?);

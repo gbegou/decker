@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { weakOf } from "../../looks/contrast.mjs";
 import { start } from "./harness.mjs";
-import { menu, TEXT } from "./steps.mjs";
+import { menu, TEXT, unfold } from "./steps.mjs";
 
 const NOTATIONS = "languages = ['en', 'fr']\n\n[notations.speed]\nsymbol = { en = 'u', fr = 'v' }\n";
 
@@ -25,6 +25,7 @@ for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await page.setViewportSize({ width: 1920, height: 1080 });
     for (const [name, command] of PANELS) await menu(page, name, command);
+    await unfold(page);
     assert.deepEqual(await weakOf(page), []);
     await menu(page, "View", "toggleNotations");
     await page.getByRole("article", { name: "speed" }).getByRole("button", { name: "Edit" }).click();

@@ -45,6 +45,7 @@ import type { SlidesPdf } from "../wire/SlidesPdf";
 import type { SlideSelection } from "../wire/SlideSelection";
 import type { SlideInput } from "../wire/SlideInput";
 import type { SlideShown } from "../wire/SlideShown";
+import type { Edition } from "../wire/Edition";
 import type { Text } from "../wire/Text";
 import type { TextShown } from "../wire/TextShown";
 import type { Push } from "../wire/Push";
@@ -53,6 +54,8 @@ import { say } from "../words/words";
 import { findElement, findSlide } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
+import { EVERYTHING, newEdition } from "../document/editions.svelte";
+import { editionsOf, ownEditions } from "./editions";
 import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
 import { type Sent, stillSent, withSent } from "./sentChanges";
@@ -92,6 +95,11 @@ export class OpenPresentation extends SharedFile implements SlideSource {
    * is shown with everything on it. See `viewedClick`.
    */
   private viewed = $state<{ slide: SlideId; click: number } | null>(null);
+
+  /** The edition the slides are seen in, by its id: what it leaves out is pale. `null` while nothing is. */
+  edition = $state<string | null>(null);
+  /** The edition presented; `null` for the talk. */
+  presented = $state<string | null>(null);
 
   /** Called each time the session says it saved: a drawing's document then shows it again. */
   onsaved: (() => void) | null = null;
@@ -410,8 +418,7 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     const reply = await this.backend.call({ type: "SlidesCopy", value: { session: this.session } });
     if (reply.type !== "SlidesCopied") return false;
     copied = reply.value;
-    await this.backend.copy(reply.value.plain);
-    return true;
+    return this.onClipboard(this.backend.copy(reply.value.plain));
   }
 
   /** Copies what is selected, then removes it. */
@@ -463,6 +470,27 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     this.flush();
     const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, of, choices } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
+  }
+
+  /** Presents an edition in every window; `null` for the talk. */
+  async presentEdition(edition: string | null): Promise<void> {
+    const reply = await this.backend.call({ type: "SlidesPresentEdition", value: { session: this.session, edition } });
+    if (reply.type === "Failed") throw new CallFailed(reply.value);
+    this.presented = edition;
+    // The same slides have other numbers: slides made anew have their pictures asked again.
+    if (this.model) this.model = { ...this.model, slides: this.model.slides.map((slide) => ({ ...slide })) };
+  }
+
+  /** The edition seen in the editor, `null` when it shows them all or when the one chosen is gone. */
+  get seen(): string | null {
+    const isThere = editionsOf(this.model).some((one) => one.id === this.edition);
+    return isThere && this.edition !== EVERYTHING ? this.edition : null;
+  }
+
+  /** The editions an export can be of, none chosen first; empty while the presentation has none of its own. */
+  override editions(): Promise<Edition[]> {
+    if (ownEditions(this.model).length === 0) return Promise.resolve([]);
+    return Promise.resolve([{ ...newEdition(""), name: say("edition.usual") }, ...editionsOf(this.model)]);
   }
 
   /** The page of a slide at a click, to present it; `null` when there is no such slide. */

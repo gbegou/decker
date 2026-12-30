@@ -91,7 +91,12 @@ kind: BlockKind,
 /**
  * Whether it belongs to the block before it.
  */
-continues: boolean, } } | { "type": "RemoveBlock", "value": { 
+continues: boolean, 
+/**
+ * How much deeper than right inside it is ([`crate::BlockAttrs::deeper`]); left out, it goes where
+ * `after` is.
+ */
+deeper?: number, } } | { "type": "RemoveBlock", "value": { 
 /**
  * The block taken out, with those that continue it.
  */
@@ -148,7 +153,15 @@ block: BlockId,
 /**
  * Its language tag now; `None` is the document's.
  */
-language: string | null, } } | { "type": "InsertRow", "value": { 
+language: string | null, } } | { "type": "SetOnly", "value": { 
+/**
+ * The blocks.
+ */
+blocks: Array<BlockId>, 
+/**
+ * The tags of the editions that show them; empty for all editions.
+ */
+only: Array<string>, } } | { "type": "InsertRow", "value": { 
 /**
  * The table.
  */
@@ -303,6 +316,14 @@ from: string,
 to: string, } } | { "type": "RenameNotation", "value": { 
 /**
  * The name the uses have.
+ */
+from: string, 
+/**
+ * The name they take.
+ */
+to: string, } } | { "type": "RenameValue", "value": { 
+/**
+ * The name the formulas have.
  */
 from: string, 
 /**

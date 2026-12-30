@@ -173,3 +173,44 @@ test("a document with tracked changes says that the PDF shows them marked", asyn
   await box.getByText("The document has 1 tracked change.").waitFor();
   await page.close();
 });
+
+const EDITIONS = `+++
+[editions.client]
+name = "For the client"
+
+[editions.internal]
+name = "Internal"
+shows = ["internal"]
++++
+
+Question.
+
+::: {only="internal"}
+${"So.\n\n".repeat(70)}:::
+`;
+
+test("a PDF is of the first edition, unless one asks for another, for that file only", async () => {
+  // More than a page of the block: the file with it is longer.
+  const { page } = await rig.open(EDITIONS);
+  const pagesOf = (pdf) => pdf.match(/\/Type\s*\/Page\b/g)?.length;
+  let box = await boxOf(page);
+  const choice = () => box.getByLabel("Edition");
+  assert.deepEqual(await choice().locator("option").allInnerTexts(), ["For the client", "Internal", "Everything"]);
+  assert.equal(pagesOf(await exported(page, box)), 1);
+  box = await boxOf(page);
+  await choice().selectOption("Internal");
+  await box.getByText("Shows the blocks tagged internal").waitFor();
+  assert.ok(pagesOf(await exported(page, box)) > 1);
+  // The next file may be for the client.
+  box = await boxOf(page);
+  assert.equal(await choice().inputValue(), "client");
+  await page.keyboard.press("Escape");
+  await page.close();
+});
+
+test("a document with nothing to leave out is not asked about editions", async () => {
+  const { page } = await rig.open(TEXT);
+  const box = await boxOf(page);
+  assert.equal(await box.getByLabel("Edition").count(), 0);
+  await page.close();
+});

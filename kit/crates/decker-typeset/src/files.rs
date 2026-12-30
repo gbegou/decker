@@ -244,13 +244,15 @@ impl Files {
     }
 }
 
+/// Whether a file is a font or a collection of fonts, by its ending.
+pub(crate) fn is_font(path: &Path) -> bool {
+    let extension = path.extension().map(|text| text.to_string_lossy().to_ascii_lowercase());
+    matches!(extension.as_deref(), Some("ttf" | "otf" | "ttc" | "otc"))
+}
+
 /// The font files of a folder with the dates they were changed, in alphabetical order.
 fn font_files(folder: &Path) -> Vec<(PathBuf, SystemTime)> {
     let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
-    let is_font = |path: &Path| {
-        let extension = path.extension().map(|text| text.to_string_lossy().to_ascii_lowercase());
-        matches!(extension.as_deref(), Some("ttf" | "otf" | "ttc" | "otc"))
-    };
     let mut found: Vec<(PathBuf, SystemTime)> = entries
         .flatten()
         .map(|entry| entry.path())

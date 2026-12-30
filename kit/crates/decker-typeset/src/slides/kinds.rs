@@ -303,13 +303,13 @@ pub(super) fn video(video: &Video) -> Content {
     content_of(call)
 }
 
-/// Writes a formula, centered in its box; one Typst cannot read is shown as its source.
-pub(super) fn formula(scene: &Scene, formula: &Formula, appearance: &Appearance) -> Content {
+/// Writes a formula, centered in its box, as `printed`; one Typst cannot read is shown as its source.
+pub(super) fn formula(scene: &Scene, formula: &Formula, printed: &str, appearance: &Appearance) -> Content {
     if !is_sound(&formula.source) {
         return content_of(Call::new("decker.broken-math").arg(formula.source.as_str()));
     }
     let mut math = Content::new();
-    math.math(&formula.source, true);
+    math.math(printed, true);
     let mut call = Call::new("slides.formula");
     if let Some(size) = formula.size.or(scene.layout.style.size) {
         call = call.named("size", Value::Pt(size));

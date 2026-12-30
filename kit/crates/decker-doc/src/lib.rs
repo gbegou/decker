@@ -21,7 +21,9 @@
 //! What decker has to say about a document (a check, an import, the typesetter) is a list
 //! of [`Diagnostic`]s.
 
+mod answers;
 mod block;
+mod booklet;
 mod chapter_files;
 mod citations;
 mod comment;
@@ -32,27 +34,35 @@ mod diff;
 mod difference;
 mod document;
 pub mod edit;
+mod editions;
 mod equation_row;
 mod figure;
 pub mod format;
 mod label;
 mod layout_proposal;
+mod left_out;
 mod list_order;
 mod meta;
+mod nesting;
 mod notation_uses;
 mod numbers;
 mod operation;
 mod picture_info;
+mod points;
 mod properties;
 mod proposed_field;
+mod questions;
 pub mod readable;
 mod review;
 mod section_language;
+
 mod spots;
 mod table;
 mod table_edit;
+mod values;
 mod walk;
 
+pub use answers::{leads_to_answer, AnswerForm, AnswerSpace, Answers};
 pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,
@@ -67,19 +77,27 @@ pub use diff::{
 };
 pub use difference::{Difference, DifferenceOf, ShownDifference};
 pub use document::{Document, Position};
-pub use equation_row::{row_length, EquationRows, InRow};
+pub use editions::{left_out, tags_in, tags_of, ApartParts, Edition, TagSettings, EVERYTHING};
+pub use equation_row::{row_length, EquationRows};
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};
 pub use label::{folded, label_fault, slug, usable_label, words_of_label};
 pub use layout_proposal::{LayoutProposal, ProposedLayout};
+pub use left_out::Named;
 pub use meta::{Author, Metadata};
+pub use nesting::{depth_next_to, from_inside, group_end};
 pub use notation_uses::{short_formula, NotationUse, UseKind};
-pub use numbers::{citations, citations_of, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target};
+pub use numbers::{
+    citations, citations_of, cited_before_apart, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target,
+};
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};
+pub use points::points_among;
 pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};
 pub use proposed_field::{ChangedSince, ProposedField};
+pub use questions::Question;
 pub use readable::{Readable, ReadableLine, ReadableSymbol};
 pub use review::{review, PlacedComment, Review, TrackedChange};
 pub use section_language::SectionLanguages;
+
 pub use table::{Align, Column, Merge, Table};
 pub use walk::{word_around, word_boundary, Stop};

@@ -16,6 +16,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Command | Keys | What it does |
 |---|---|---|
 | New document… | `Ctrl+N` | Create a document. Its pictures and versions are kept in the same file. |
+| New exam… |  | Create an exam with a first question, an answer booklet and a key. |
 | Open… | `Ctrl+O` | Open another document. |
 | Open folder… |  | Open a document or a presentation saved as a folder. |
 | Close | `Ctrl+W` | Close the document and go back to the start screen. |
@@ -71,6 +72,9 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Raw Typst |  | Insert your own Typst code, with LaTeX code to use instead in the LaTeX export. |
 | Page break | `Ctrl+Enter` | Start a new page at the cursor. |
 | Appendix |  | Start an appendix at the cursor. This section and the ones after it get letters: Appendix A, B… |
+| Answer space |  | Leave room for an answer after the question. |
+| Points total |  | Print the exam's points, added up. |
+| Questions from bank… |  | Copy questions from another document, with their solutions, pictures and values. |
 | Table of contents |  | Insert the list of sections with their page numbers. |
 | List of figures |  | Insert the list of figures with their captions and page numbers. |
 | List of tables |  | Insert the list of tables with their captions and page numbers. |
@@ -86,7 +90,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 
 | Command | Keys | What it does |
 |---|---|---|
-| Paragraph style… |  | Make the current paragraph a heading, a list item, a quotation, a theorem or a proof. |
+| Paragraph style… |  | Make the current paragraph a heading, a list item, a quotation, a theorem, a proof or a solution. |
 | Paragraph | `Ctrl+Alt+0` | Make the current heading or list item an ordinary paragraph. |
 | Heading 1 | `Ctrl+Alt+1` | Make the current paragraph a section heading. |
 | Heading 2 | `Ctrl+Alt+2` | Make the current paragraph a subsection heading. |
@@ -108,6 +112,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Remove link |  | Remove the link at the cursor and keep its text. |
 | Character style… |  | Give the selected text one of the document's character styles (Keyword, Species). |
 | Remove character style |  | Remove the character style from the selected text. |
+| Only in… |  | Choose which editions the selected blocks or slides are in. |
 | Clear formatting | `Ctrl+\` | Remove bold, italic, color and other formatting from the selected text. |
 
 ### Table
@@ -156,6 +161,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Versions |  | Show or hide the document's versions. You can save, compare and restore them. |
 | Problems |  | Show or hide the errors and warnings in the document. |
 | Show labels |  | Show labels and index entries in the margin. They are never printed. |
+| Edition… |  | Choose an edition to dim what it leaves out. |
 | Next panel | `F6` | Move the keyboard to the next panel. Escape goes back to the text. |
 | Previous panel | `Shift+F6` | Move the keyboard to the previous panel. Escape goes back to the text. |
 | Zoom in | `Ctrl++` | Show the page or the slide larger. |
@@ -311,7 +317,8 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Talk and handout |  | Show the slide in the talk and in the handout. |
 | Talk only |  | Show the slide in the talk but not in the handout. |
 | Handout only |  | Print the slide in the handout but skip it in the talk. |
-| Draft |  | Keep the slide in the editor only, out of both the talk and the handout. |
+| Draft |  | Keep the slide in the editor only, out of every edition. |
+| Only in… |  | Choose which editions the selected blocks or slides are in. |
 | Edit layouts and themes |  | Edit the layouts and themes your slides share, or go back to the slides. |
 | New layout |  | Add a layout with a title and a text, and edit it. |
 | New theme |  | Add a theme and edit it. Layouts can share its fonts, colors and elements. |
@@ -387,6 +394,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Problems |  | Show or hide the errors and warnings in the presentation. |
 | Snap to guides |  | Snap elements you drag to edges and centers, on the slide and on other elements. Hold Alt to move freely. |
 | Grid |  | Show a 20-point grid on the slide and snap to it. |
+| Edition… |  | Choose an edition to dim what it leaves out. |
 | Show next click | `Ctrl+Shift+PageDown` | Show the slide after its next click and play its builds. |
 | Show previous click | `Ctrl+Shift+PageUp` | Show the slide before its last click. |
 | Next panel | `F6` | Move the keyboard to the next panel. Escape goes back to the text. |

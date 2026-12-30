@@ -238,7 +238,7 @@ mod tests {
         let mut document = read(THESIS);
         run(&mut document, Command::KeepInFiles { chapters: vec![] }).expect("kept in files");
         let heading = document.blocks()[1].clone();
-        let copy = Command::InsertBlock { after: None, kind: Box::new(heading.kind), continues: false };
+        let copy = Command::InsertBlock { after: None, kind: Box::new(heading.kind), continues: false, deeper: None };
         run(&mut document, copy).expect("inserted");
         run(&mut document, Command::Split { at: crate::Position::body(heading.id, 2) }).expect("cut in two");
         assert_eq!(files(&document), ["chapters/tank.md", "chapters/tank-2.md"]);

@@ -264,6 +264,23 @@ fn a_notation_changed_by_an_assistant_keeps_what_the_other_language_says() {
 }
 
 #[test]
+fn an_edition_of_a_talk_is_exported_with_its_slides_alone() {
+    let home = tempfile::tempdir().expect("a folder");
+    sample_talk(&home.path().join("talk"));
+    let mut server = Server::start(home.path(), &["--allow", "export"]);
+    let first = slides(&mut server)[0];
+    edit(&mut server, json!([{"op": "change_slide", "slide": first, "set": {"only": ["draft"]}}]));
+    let written = |server: &mut Server, to: &str, edition: &str| {
+        server.text("export", json!({"document": "talk", "format": "svg", "to": to, "edition": edition}));
+        std::fs::read_dir(home.path().join(to)).expect("a folder").count()
+    };
+    assert_eq!(written(&mut server, "all", "all") - written(&mut server, "handout", "handout"), 1);
+    let short = json!({"document": "talk", "format": "svg", "to": "short", "edition": "short"});
+    assert!(server.refusal("export", short).contains("no edition \"short\""));
+    server.end();
+}
+
+#[test]
 fn every_format_offered_is_written_where_it_was_asked() {
     let home = tempfile::tempdir().expect("a folder");
     sample_talk(&home.path().join("talk"));

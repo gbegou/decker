@@ -15,6 +15,7 @@ use decker_doc::edit::{Command, EditError};
 use decker_doc::Transaction;
 use decker_science::bib::{AttachedFile, BibSource, ImportReport};
 use decker_science::notations::NOTATIONS_FILE;
+use decker_science::values::VALUES_FILE;
 use decker_science::BibError;
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 use decker_typeset::DEFINITIONS_FILE;
@@ -418,7 +419,7 @@ impl OpenDocument {
 
     /// Reads again what is made of these files, which were just written here.
     pub(super) fn read_files_changed<'a>(&mut self, mut names: impl Iterator<Item = &'a str>) {
-        if names.any(|name| [NOTATIONS_FILE, DEFINITIONS_FILE].contains(&name)) {
+        if names.any(|name| [NOTATIONS_FILE, DEFINITIONS_FILE, VALUES_FILE].contains(&name)) {
             self.companions.read_notations(&self.folder);
         }
         self.companions.read_bibliography(&self.folder, &self.document.meta.bibliography);

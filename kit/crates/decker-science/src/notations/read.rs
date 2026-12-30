@@ -11,6 +11,7 @@ use std::path::Path;
 // `Value` is any TOML value: a string, a number, an array, a table…
 use toml::{Table, Value};
 
+use super::dimensionless::upright;
 use super::model::{Acronym, Group, Notation, NotationSet, Rendered, Style, Translated, Unread};
 use super::problems::{Place, Problem};
 use super::{NotationError, NOTATIONS_FILE};
@@ -195,7 +196,7 @@ impl Reader {
                 self.problem(&place, "must be a table".into());
                 continue;
             };
-            let symbol = self.translated(&place, "symbol", table.get("symbol"));
+            let symbol = upright(&name, self.translated(&place, "symbol", table.get("symbol")));
             // At most nine arguments, `#1` to `#9`, as in LaTeX. When the number is not
             // said, it is the highest one the symbol names: `lr(|| #1 ||)` takes one.
             // After `clamp` the number fits in a `u8`, so the fallback of `try_from` is

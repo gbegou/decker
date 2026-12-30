@@ -84,6 +84,7 @@ pub(super) fn unread(presentation: &Presentation) -> Vec<Diagnostic> {
     let mut names = Names::default();
     let meta = &presentation.meta;
     names.note("", &meta.unread, &Place::Document);
+    meta.editions.iter().for_each(|one| names.note("editions", &one.unread, &Place::Document));
     names.note("file", &meta.file.unread, &Place::Document);
     meta.authors.iter().for_each(|one| names.note("authors", &one.unread, &Place::Document));
     meta.pictures.iter().for_each(|one| names.note("pictures", &one.unread, &Place::Document));

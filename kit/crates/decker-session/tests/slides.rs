@@ -252,7 +252,6 @@ fn pages_of(pdf: &[u8]) -> usize {
 #[test]
 fn each_pdf_holds_the_slides_of_its_output() {
     use decker_slides::edit::SlideChange;
-    use decker_slides::Visibility;
     let place = folder();
     let mut open = open(place.path());
     let engine = Engine::new();
@@ -261,10 +260,10 @@ fn each_pdf_holds_the_slides_of_its_output() {
         open.select(&Selection::Slides(vec![slide(&open, 0)]));
         open.run(Command::AddSlide { layout: None }).expect("a slide");
     }
-    let visibilities = [Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft];
-    for (rank, visibility) in visibilities.into_iter().enumerate() {
+    let tags = |tags: &str| Command::ChangeSlides(SlideChange::Only(vec![tags.to_string()]));
+    for (rank, only) in ["talk", "handout", "draft"].into_iter().enumerate() {
         open.select(&Selection::Slides(vec![slide(&open, rank + 1)]));
-        open.run(Command::ChangeSlides(SlideChange::Visibility(visibility))).expect("changed");
+        open.run(tags(only)).expect("changed");
     }
     open.refresh(&engine);
     let pages =
@@ -277,7 +276,7 @@ fn each_pdf_holds_the_slides_of_its_output() {
     assert!(open.presented(&engine, slide(&open, 1), 0).expect("typeset").is_some());
     // An output with no slide has no PDF.
     open.select(&Selection::Slides((0..4).map(|rank| slide(&open, rank)).collect()));
-    open.run(Command::ChangeSlides(SlideChange::Visibility(Visibility::Draft))).expect("all drafts");
+    open.run(tags("draft")).expect("all drafts");
     open.refresh(&engine);
     assert!(open.pdf(&engine, SlidesPdf::Handout, &PdfChoices::default()).is_err());
     assert!(open.pdf(&engine, SlidesPdf::Talk, &PdfChoices::default()).is_err());

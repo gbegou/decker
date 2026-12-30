@@ -40,8 +40,8 @@ fn style() -> impl Strategy<Value = CharStyle> {
     let switches = (any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>());
     let script = prop_oneof![4 => Just(Script::Normal), 1 => Just(Script::Superscript), 1 => Just(Script::Subscript)];
     let color = proptest::option::weighted(0.2, any::<(u8, u8, u8)>());
-    let named = proptest::option::weighted(0.2, "[A-Z][a-z \"]{0,5}");
-    let link = proptest::option::weighted(0.2, "https://x\\.org/[a-z()_ ]{0,6}");
+    let named = proptest::option::weighted(0.2, "[A-Z][a-z \"\\[\\](){}$`@]{0,5}");
+    let link = proptest::option::weighted(0.2, "https://x\\.org/[a-z()_ \\[\\]{}$`@\\\\]{0,6}");
     let language = proptest::option::weighted(0.2, "[a-z]{2}(-[A-Z]{2})?");
     (switches, script, color, named, link, language).prop_map(|(switches, script, color, named, link, language)| {
         let (bold, italic, underline, strike, small_caps, code) = switches;
@@ -59,7 +59,7 @@ fn style() -> impl Strategy<Value = CharStyle> {
             named,
             link,
             language,
-            unread: code.then(|| ".pts level=\"3\"".to_string()),
+            unread: code.then(|| ".pts .[ level=\"3$\"".to_string()),
         }
     })
 }
@@ -114,7 +114,7 @@ fn atom(depth: u32) -> BoxedStrategy<InlineKind> {
 /// A random tracked change, or none.
 fn revision() -> impl Strategy<Value = Option<Revision>> {
     let change = prop_oneof![Just(Change::Inserted), Just(Change::Deleted)];
-    proptest::option::weighted(0.2, (change, "[A-Z][a-z \"]{0,4}", "(2026-12-07)?"))
+    proptest::option::weighted(0.2, (change, "[A-Z][a-z \"\\[\\](){}$`@]{0,4}", "(2026-12-07)?"))
         .prop_map(|revision| revision.map(|(change, author, date)| Revision { change, author, date }))
 }
 

@@ -12,7 +12,7 @@ use decker_slides::{
     Arrowheads, CellFill, Changes, Container, Dash, Easing, Effect, ElementAttrs, ElementKind, Formula, Group, Layout,
     LevelStyle, Mask, Outline, Paragraph, PathNode, PictureBox, Placeholder, PlaceholderStyle, Play, Point,
     Presentation, Rect, References, Reveal, RevealBy, Settings, Shape, ShapeKind, Size, SlideAttrs, Step, Stroke,
-    Style, TableBox, TextBody, TextBox, Theme, Transition, Trigger, TypstBox, VerticalAlign, Video, Visibility,
+    Style, TableBox, TextBody, TextBox, Theme, Transition, Trigger, TypstBox, VerticalAlign, Video,
 };
 use decker_text::markdown::{self, Names};
 use decker_text::{Blend, Color, Paint, Stop, Text, Way};
@@ -326,9 +326,10 @@ fn theme(name: &'static str) -> impl Strategy<Value = Theme> {
     )
 }
 
-/// The four visibilities, to pick one by a number.
-pub const VISIBILITIES: [Visibility; 4] =
-    [Visibility::Everywhere, Visibility::TalkOnly, Visibility::HandoutOnly, Visibility::Draft];
+/// The tags of a slide, picked by a number.
+pub fn tags(pick: usize) -> Vec<String> {
+    decker_doc::tags_in([["", "talk", "handout short", "draft"][pick % 4]])
+}
 
 /// The attributes of a slide.
 fn slide_attrs() -> impl Strategy<Value = SlideAttrs> {
@@ -341,7 +342,7 @@ fn slide_attrs() -> impl Strategy<Value = SlideAttrs> {
             subsection: None,
             background: background.map(Into::into),
             transition: if fade { Transition { effect: Effect::Fade, duration: 0.5 } } else { Transition::default() },
-            visibility: VISIBILITIES[shown],
+            only: tags(shown),
             unread: unread(fade),
         },
     )

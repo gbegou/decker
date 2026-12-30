@@ -48,8 +48,13 @@ export function shown(value: unknown): Shown {
 function optionName(path: string[]): string {
   const key = path.join(".");
   if (Object.hasOwn(OPTIONS, key)) return say(OPTIONS[key]!);
-  const field = LAYOUT.flatMap((group) => group.fields).find((one) => one.path === key);
-  return field ? say(field.words as Name) : key;
+  for (const group of LAYOUT) {
+    const field = group.fields.find((one) => one.path === key);
+    if (!field) continue;
+    const name = say(field.words as Name);
+    return group.said ? say("review.fieldOf", { group: say(group.title as Name), field: name }) : name;
+  }
+  return key;
 }
 
 /** The options of the layout of a document that would change, in words. */

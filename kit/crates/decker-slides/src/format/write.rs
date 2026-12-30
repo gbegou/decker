@@ -3,6 +3,7 @@
 //! One function for each structure of the file. Nothing is decided here: the records say what is
 //! left out because it is empty. `read.rs` is the same road the other way, with the checks.
 
+use decker_doc::format::editions;
 use decker_doc::{Author, Picture, PictureEntry};
 use decker_layout::unread::table;
 use decker_text::markdown;
@@ -12,11 +13,11 @@ use toml::Table;
 use super::records::{
     AuthorRecord, ColumnRecord, ElementRecord, FileRecord, FillRecord, LayoutRecord, LevelRecord, NodeRecord,
     ParagraphRecord, PlaceholderRecord, RevealRecord, SlideRecord, StepRecord, StrokeRecord, StyleRecord, ThemeRecord,
-    VisibilityRecord,
 };
 use super::review;
 use super::unread::{part, ranked};
 use crate::animation::Step;
+use crate::editions::SlideNumbers;
 use crate::element::{Element, ElementKind};
 use crate::geometry::{Point, Rect};
 use crate::kinds::{Mask, Outline, PictureBox, TableBox, TextBox, Video};
@@ -27,7 +28,6 @@ use crate::slide::Slide;
 use crate::style::{Dash, Stroke, Style};
 use crate::text::{Paragraph, TextBody};
 use crate::theme::{Layout, LevelStyle, Placeholder, Theme};
-use crate::visibility::SlideNumbers;
 
 /// The whole presentation as written.
 pub(super) fn file(presentation: &Presentation) -> FileRecord {
@@ -44,6 +44,7 @@ pub(super) fn file(presentation: &Presentation) -> FileRecord {
         bibliography: meta.bibliography.clone(),
         track_changes: meta.track_changes,
         hide_authors: meta.hide_authors,
+        editions: editions::written(&meta.editions),
         pictures: meta.pictures.iter().map(PictureEntry::from).collect(),
         width: Some(settings.size.width),
         height: Some(settings.size.height),
@@ -75,6 +76,9 @@ const LISTED: u32 = 4;
 /// numbers of its own.
 const SPACED: u32 = 5;
 
+/// The format of a list of symbols.
+const SYMBOLS: u32 = 6;
+
 /// The lowest number of the format that has all a presentation has, on its slides and on those proposed; `None` for
 /// the first, so that every decker reads the file. The highest number is [`super::FORMAT`].
 fn format_needed(presentation: &Presentation) -> Option<u32> {
@@ -83,7 +87,8 @@ fn format_needed(presentation: &Presentation) -> Option<u32> {
     let layouts = presentation.layouts().iter().map(of_layout);
     let proposals = presentation.review.proposals.iter().map(of_proposal);
     let numbers = (presentation.settings.slide_numbers != SlideNumbers::default()).then_some(SPACED);
-    slides.chain(themes).chain(layouts).chain(proposals).chain([numbers]).max().flatten()
+    let editions = (!presentation.meta.editions.is_empty()).then_some(super::FORMAT);
+    slides.chain(themes).chain(layouts).chain(proposals).chain([numbers, editions]).max().flatten()
 }
 
 /// The format a theme needs.
@@ -112,7 +117,8 @@ fn of_placeholder(own: &Placeholder) -> Option<u32> {
 
 /// The format a slide needs.
 fn of_slide(slide: &Slide) -> Option<u32> {
-    slide.elements.iter().map(of_element).max().flatten().max(slide.attrs.background.and_then(of_paint))
+    let tags = (!slide.attrs.only.is_empty()).then_some(super::FORMAT);
+    slide.elements.iter().map(of_element).max().flatten().max(slide.attrs.background.and_then(of_paint)).max(tags)
 }
 
 /// The format a proposal needs.
@@ -165,7 +171,7 @@ fn of_element(element: &Element) -> Option<u32> {
         ElementKind::Text(text_box) => numbered(&text_box.body),
         ElementKind::Shape(shape) => numbered(&shape.body),
         ElementKind::Table(table) => (table.rtl || !table.heights.is_empty()).then_some(LISTED),
-        ElementKind::Symbols(_) => Some(super::FORMAT),
+        ElementKind::Symbols(_) => Some(SYMBOLS),
         ElementKind::Group(group) => group.elements.iter().map(of_element).max().flatten(),
         _ => None,
     };
@@ -291,8 +297,7 @@ pub(super) fn slide(slide: &Slide) -> SlideRecord {
         background: color(attrs.background),
         transition: attrs.transition.effect,
         transition_duration: attrs.transition.duration,
-        visibility: VisibilityRecord::of(attrs.visibility),
-        hidden: false,
+        only: attrs.only.clone(),
         notes: markdown::write(&slide.notes),
         elements: slide.elements.iter().map(element).collect(),
         unread: table(&attrs.unread),

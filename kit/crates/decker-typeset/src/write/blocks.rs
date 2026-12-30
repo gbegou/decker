@@ -6,14 +6,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{Block, BlockId, BlockKind, Code, CreditPlace, Document, Figure, Heading, Listing, Part, Theorem};
+use decker_doc::{
+    from_inside, ApartParts, Block, BlockId, BlockKind, Code, CreditPlace, Document, Figure, Heading, Listing, Part,
+    Theorem,
+};
 use decker_layout::FloatPlace;
 use decker_text::language::has_decimal_comma;
 use decker_text::nesting::brackets;
 use decker_text::Change;
 
 use super::inline::{with_change, wrap};
-use super::{credit_line, language_call, math, Changes, Writer, DEFINITIONS_NAME};
+use super::{credit_line, keep, language_call, math, Changes, Writer, DEFINITIONS_NAME};
 use crate::source::{Call, Content, Piece, Value};
 
 /// How many brackets inside one another raw Typst may have.
@@ -28,7 +31,13 @@ pub(crate) const BLOCK_LABEL: &str = "decker-b-";
 /// not be typeset (`failed`): its label is not on the page either.
 pub(crate) fn referable_labels(document: &Document, failed: &BTreeMap<BlockId, String>) -> BTreeSet<String> {
     let mut labels = BTreeSet::new();
-    for block in document.blocks().iter().filter(|block| !failed.contains_key(&block.id)) {
+    let mut parts = ApartParts::of(&document.meta);
+    for block in document.blocks() {
+        // A heading that is counted apart has no number.
+        let without_number = parts.next(block).is_some() && matches!(block.kind, BlockKind::Heading(_));
+        if failed.contains_key(&block.id) || without_number {
+            continue;
+        }
         if let (Some(label), true) = (&block.attrs.label, has_number(&block.kind)) {
             labels.insert(label.clone());
         }
@@ -39,6 +48,12 @@ pub(crate) fn referable_labels(document: &Document, failed: &BTreeMap<BlockId, S
         }
     }
     labels
+}
+
+/// Whether a block cites an entry.
+pub(super) fn cites(block: &Block) -> bool {
+    let texts = block.kind.parts();
+    texts.iter().filter_map(|part| block.kind.text(part)).any(|text| !decker_doc::citations(text).is_empty())
 }
 
 /// Whether a block of this kind is numbered, so that it can be referred to.
@@ -54,8 +69,46 @@ fn has_number(kind: &BlockKind) -> bool {
 }
 
 impl Writer<'_> {
-    /// Writes a block and the blocks that belong to it (`inside`).
+    /// Writes a block and the blocks that belong to it (`inside`). What a part counted apart numbers has its own
+    /// numbers, S1, S2…, which are written: Typst is told to forget it after.
     pub(super) fn write_block(&mut self, block: &Block, inside: &[Block], out: &mut Content) {
+        self.cite_before_apart(block, inside, out);
+        let notes = self.enter_apart(block);
+        self.write_one(block, inside, out);
+        if let Some(back) = self.leave_apart(notes, block, inside) {
+            out.pieces.push(Piece::Markup(back));
+        }
+    }
+
+    /// Before the first part counted apart that cites, cites the entries of the text unseen, for the numbers they have.
+    pub(super) fn cite_before_apart(&mut self, block: &Block, inside: &[Block], out: &mut Content) {
+        let is_first = !self.cited_first.is_empty() && self.alone.is_none() && self.letters.contains_key(&block.id);
+        if is_first && (cites(block) || inside.iter().any(cites)) {
+            let first = std::mem::take(&mut self.cited_first);
+            self.cite_unseen(&first, out);
+        }
+    }
+
+    /// Notes that a block is written which starts a part counted apart, and gives how many notes there are before; `None`
+    /// for any other block.
+    pub(super) fn enter_apart(&mut self, block: &Block) -> Option<usize> {
+        let letter = self.letters.get(&block.id).filter(|_| self.letter.is_none())?.clone();
+        let notes = self.notes_apart.get(&letter).copied().unwrap_or_default();
+        self.letter = Some(letter);
+        Some(notes)
+    }
+
+    /// Notes the end of a part counted apart, given what [`Writer::enter_apart`] gave at its start. The answer is the
+    /// Typst that takes what it numbers off the counters.
+    pub(super) fn leave_apart(&mut self, notes: Option<usize>, block: &Block, inside: &[Block]) -> Option<String> {
+        let (notes, letter) = (notes?, self.letter.take()?);
+        let written = self.notes_apart.get(&letter).copied().unwrap_or_default() - notes;
+        let whole = std::iter::once(block).chain(inside);
+        Some(super::alone::Counted::taken_back(whole, written, &self.layout)).filter(|back| !back.is_empty())
+    }
+
+    /// Writes a block, counted apart or not.
+    fn write_one(&mut self, block: &Block, inside: &[Block], out: &mut Content) {
         let tag = self.tag(block.id);
         if let Some(message) = self.options.failed.get(&block.id) {
             let mut broken = Content::new();
@@ -67,7 +120,7 @@ impl Writer<'_> {
         // A heading that starts the appendices changes how all that follows is numbered:
         // the rule is written before it, outside anything that wraps the block. Only the
         // first starts them: another one marked so is the next appendix, not A again.
-        let counts = !self.is_uncounted(block);
+        let counts = self.letter.is_none() && !self.is_uncounted(block);
         if counts && !self.appendices && matches!(&block.kind, BlockKind::Heading(heading) if heading.appendix) {
             self.appendices = true;
             rules.rule(super::setup::numbered_as_appendices("decker.appendices", &self.layout));
@@ -89,6 +142,9 @@ impl Writer<'_> {
         }
         if self.place_of(block) == FloatPlace::Page {
             content = content.inside("decker.own-page");
+        }
+        if block.kind.holds_blocks() && keep::holds_space(inside) {
+            content = self.kept(content);
         }
         // Inside another block there is no page to turn.
         if block.attrs.landscape && !self.nested {
@@ -149,13 +205,13 @@ impl Writer<'_> {
             }
             BlockKind::Heading(heading) => {
                 let title = body(self, &heading.text);
-                let counts = heading.numbered && !self.is_uncounted(block);
+                let counts = heading.numbered && self.letter.is_none() && !self.is_uncounted(block);
                 out.value(self.with_held_heading(heading_call(heading, counts), block).arg(title));
             }
             // The items of a list are written together (`lists.rs`); one alone is a list.
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
             BlockKind::Equation(equation) => {
-                let printed = math::printed(&equation.source, has_decimal_comma(&self.language));
+                let printed = math::printed(&equation.source, has_decimal_comma(&self.language), &self.options.values);
                 self.mark_first_uses(&equation.source, &mut out);
                 self.equation(block, equation, &printed, &mut out);
             }
@@ -174,10 +230,7 @@ impl Writer<'_> {
             BlockKind::Theorem(theorem) => {
                 let text = body(self, &theorem.text);
                 let whole = self.with_inside(text, inside);
-                if theorem.is_plain() {
-                    return whole;
-                }
-                out.value(self.with_held_number(self.theorem_call(theorem), block).arg(whole));
+                return self.theorem(block, theorem, whole);
             }
             BlockKind::Quote(quote) => {
                 let text = body(self, &quote.text);
@@ -187,6 +240,7 @@ impl Writer<'_> {
                 let text = body(self, &styled.text);
                 out.value(self.styled_call(&styled.style).arg(self.with_inside(text, inside)));
             }
+            BlockKind::Answer(answer) => out.value(self.answer(block, answer)),
             BlockKind::PageBreak => out.value(Call::new("pagebreak").named("weak", true)),
             BlockKind::Listing(listing) => self.boxed_listing(block, *listing, &mut out),
             // Nested without end, it would fill the stack of Typst's parser, which ends the
@@ -258,14 +312,28 @@ impl Writer<'_> {
     /// The first paragraph of a block, then the blocks that belong to it.
     pub(super) fn with_inside(&mut self, mut first: Content, inside: &[Block]) -> Content {
         if !inside.is_empty() {
+            let inside = &*from_inside(inside);
+            if !first.is_empty() && decker_doc::leads_to_answer(inside) {
+                first = first.inside("decker.with-next");
+            }
             first.paragraph_break();
-            self.write_inside(&without_continues(inside), &mut first);
+            self.write_inside(inside, &mut first);
             // A paragraph ended here would put the sign at the end of a proof on a line of its own.
             if first.pieces.last() == Some(&Piece::Break) {
                 first.pieces.pop();
             }
         }
         first
+    }
+
+    /// A theorem, or what is only grouped as one is and prints nothing of its own; `whole` is all it holds.
+    fn theorem(&self, block: &Block, theorem: &Theorem, whole: Content) -> Content {
+        if theorem.is_plain() {
+            return whole;
+        }
+        let mut out = Content::new();
+        out.value(self.with_held_number(self.theorem_call(theorem), block).arg(whole));
+        out
     }
 
     /// The call that prints a theorem, without its body yet.
@@ -377,16 +445,6 @@ impl Writer<'_> {
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
             .named("long", super::tables::is_much(height, &self.layout))
     }
-}
-
-/// The blocks that belong to another, as blocks of their own: none continues anything
-/// any more, so that each is written by itself.
-pub(super) fn without_continues(inside: &[Block]) -> Vec<Block> {
-    let mut blocks = inside.to_vec();
-    for block in &mut blocks {
-        block.attrs.continues = false;
-    }
-    blocks
 }
 
 /// Whether a block starts a page in a layout with chapters: a chapter, or a list, whose title

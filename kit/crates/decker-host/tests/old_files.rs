@@ -88,6 +88,8 @@ const MENDED: &[(&str, &str)] = &[
     // The title of an entry as it prints: `\TeX` and `\LaTeX` were left out of it.
     (" book The book ", " book The TeXbook "),
     (" book : A Document ", " book LaTeX: A Document "),
+    // Where a slide is shown is said by its tags, and a slide without tags is in every edition.
+    (" Cut Everywhere ", " Cut "),
     // A paragraph of a slide on the left, a text at the top of its box were those that had no place of their
     // own: they say none now.
     (" Text Top ", " Text "),

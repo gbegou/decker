@@ -1,6 +1,7 @@
 // What the Insert menu of decker Write puts in a document besides text: the lists the
 // document builds from itself, a page break, a block of raw Typst, an index mark.
 
+import type { AnswerForm } from "../wire/AnswerForm";
 import type { BlockKind } from "../wire/BlockKind";
 import type { OpenDocument } from "./open.svelte";
 import type { Listing } from "../wire/Listing";
@@ -22,6 +23,12 @@ export const LISTINGS: { id: CommandId; listing: Listing }[] = [
 export function listingBlock(listing: Listing): BlockKind {
   return { type: "Listing", value: listing };
 }
+
+/** The sizes of a new space for an answer: lines, or centimeters. */
+export const usualSize = (form: AnswerForm): number => (form === "Lines" ? 6 : form === "None" ? 0 : 5);
+
+/** A new space for an answer: six ruled lines. */
+export const ANSWER: BlockKind = { type: "Answer", value: { form: "Lines", size: usualSize("Lines"), points: null } };
 
 /** A new block of raw Typst: empty, to be written in its panel. */
 export const RAW: BlockKind = { type: "Raw", value: { typst: "", latex: "", from_here: false } };

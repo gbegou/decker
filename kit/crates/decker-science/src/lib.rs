@@ -41,8 +41,10 @@ pub mod bib;
 pub mod complete;
 pub mod csl;
 pub mod notations;
+pub mod values;
 pub mod words;
 
 pub use bib::{BibError, BibFile};
 pub use complete::Candidate;
 pub use notations::{NotationError, NotationSet};
+pub use values::Values;

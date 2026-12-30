@@ -6,7 +6,7 @@ How decker Stage edits, how a slide becomes a page, and what builds are.
 
 decker Stage (`kit/apps/stage/`) has a start screen (new, open, recent, import of a
 .pptx) and the window of a presentation: the sorter on the left (a right click on a thumbnail, or its "⋯" button, opens the
-slide's menu, `SlideMenu.svelte`: duplicate, draft, delete, new slide, its visibility,
+slide's menu, `SlideMenu.svelte`: duplicate, draft, delete, new slide, where it is shown,
 and a new slide after it with each layout), the canvas with the
 notes under it, the inspector and the problems on the right, the source of
 `presentation.toml` beside the canvas when asked. Its commands are in
@@ -217,7 +217,7 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
    `slides.element(x:, y:, width:, height:, rotation:, [what it is])`; a group's
    elements are placed inside its box. The layout's elements (the theme's footer)
    come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`; numbers
-   count the slides of the output made, see "Visibility" below). With
+   count the slides of the output made, see "Editions" below). With
    `Options::output`, only the slides of the talk or of the handout are written. The style
    of a text box comes from its paragraph, then its placeholder, then the layout and
    theme (`text.rs`).
@@ -313,29 +313,39 @@ last click. PowerPoint has the reveal by paragraph as its own; a table or a draw
 part by part comes whole there, and is reported. A resized box with words fades from the
 words at one size to the words at the other: they are set again, not stretched.
 
-## Visibility: the talk and the handout
+## Editions: the talk, the handout, and one's own
 
-A slide's visibility (`decker_slides::Visibility`, `SlideAttrs::visibility`) says
-where it is shown. A presentation is made into two outputs (`decker_slides::Output`):
-the **talk** (decker Talk, Stage's present mode, the PDF of one page a click) and the
-**handout** (the PDF of one page a slide).
+A slide has tags (`SlideAttrs::only`), as a block of a document has, and an edition shows some of them
+(`decker-slides/src/editions.rs`). A slide without tags is in every edition. Two editions are there without being
+written: the **talk** (decker Talk, Stage's present mode, the PDF of one page a click), which shows the tag `talk`, and the
+**handout** (the PDF of one page a slide), which shows `handout`. `decker_slides::Output` names these two.
 
-| Visibility | In the talk | In the handout | In `presentation.toml` |
+| **Show in** | In the talk | In the handout | In `presentation.toml` |
 |---|---|---|---|
-| `Everywhere` (the default) | yes | yes | no key |
-| `TalkOnly` | yes | no | `visibility = "talk"` |
-| `HandoutOnly` | no | yes | `visibility = "handout"` |
-| `Draft` | no | no | `visibility = "draft"` |
+| Talk and handout (the default) | yes | yes | no key |
+| Talk only | yes | no | `only = ["talk"]` |
+| Handout only | no | yes | `only = ["handout"]` |
+| Draft | no | no | `only = ["draft"]` |
 
-A file of before, with `hidden = true`, still opens: the slide is a draft, written back
-with the new key.
+**An edition of one's own** is in the title block (`[editions.short]`, read by the code that reads those of a document).
+`Presentation::in_edition` gives a presentation with its slides alone, without their tags, and everything
+downstream works on that: nothing of a slide left out can reach a file, its speaker notes included
+(`decker-host/tests/editions.rs` looks for them in every export). Its slides are numbered 1, 2, 3. For the talk and the handout, the
+whole presentation stays and `Options::output` chooses, because the numbers of one follow from the slides of the other.
+`Options::left_out` names the slides that are not written, so that their entries and notations stay out of a Typst
+project.
 
-**A slide has one number, that of the talk** (`Settings::slide_numbers`, `slide_label` in `visibility.rs`). The
+A window presents an edition with `Call::SlidesPresentEdition`: the session then gives its pages (`SlidesPresent`,
+`SlidesLayers`), and the host tells every window (`WindowRequest::PresentsEdition`), so that decker Talk's
+audience window asks for them again. `values`, `answers` and `question_text` say nothing about slides: Problems notes them.
+Two people's versions of a presentation are not merged slide by slide, so there is no choice of tags to receive.
+
+**A slide has one number, that of the talk** (`Settings::slide_numbers`, `slide_label` in `editions.rs`). The
 handout prints it too. A slide that is only in the handout has a number between two others, "12.1"; one that is only
 in the talk leaves a gap on paper; `{{slides}}` counts the slides of the talk. With `slide_numbers = "each"`, the talk
 and the handout count their own slides, and a slide can have two numbers. In both, the editor (the canvas, the
 thumbnails) shows a slide's talk number when it is in the talk, else its handout number, in the footer and in the mark
-"H 12.1" of its thumbnail; a draft shows none (`slideNumbers` in `slides/visibility.ts`). When the two differ, the
+"H 12.1" of its thumbnail; a draft shows none (`slideNumbers` in `slides/editions.ts`). When the two differ, the
 status bar says both.
 
 **How it is typeset: the output is an option of the compile.**
@@ -378,16 +388,18 @@ Talk reads beside a PDF). The same outputs are written as pictures or as a Typst
 
 **In Stage**, the slide's menu in the sorter and the slide's inspector offer the four
 values ("Talk and handout", "Talk only", "Handout only", "Draft"); a thumbnail of a
-slide not shown everywhere has a small mark (T, H or D, with a tooltip), and a draft is
-drawn pale. "Draft" in the menu toggles between draft and everywhere.
+slide not in both has a small mark (T, H or D, with a tooltip), and a draft is
+drawn pale. **Only in** has the tags themselves. A slide only in editions of one's own has
+its tags for a mark. **View, Edition…** (`OpenPresentation.edition`) draws the slides it leaves out pale, and presenting from Stage
+presents it.
 
 **PowerPoint** has one switch, a hidden slide (`show="0"`), skipped when presenting and
-printed by default. The export hides the slides not in the talk (`HandoutOnly`,
-`Draft`); the import reads a hidden slide as `HandoutOnly`. So a draft comes back in
+printed by default. The export hides the slides not in the talk (in the handout only, or
+drafts) and leaves out those only in editions of one's own; the import reads a hidden slide as in the handout only. So a draft comes back in
 the handout only, and a slide in the talk only comes back everywhere.
 
 **A drawing** in Write is a presentation of one slide: it is typeset with no output, so
-its visibility never matters, and nothing in Write offers it.
+its tags never matter, and nothing in Write offers it.
 
 ## Slides and layouts from another presentation
 

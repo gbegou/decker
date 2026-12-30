@@ -133,6 +133,8 @@ pub(super) struct Reader<'a> {
     /// `None` for one that never does. A `RefCell` lets the reader note it while it is only
     /// lent for looking.
     pub(super) closers: RefCell<HashMap<(usize, usize), Option<usize>>>,
+    /// The same of the parentheses around the addresses of links.
+    pub(super) parens: RefCell<HashMap<(usize, usize), Option<usize>>>,
     /// The first place from which a sign was looked for up to an end and not found: it is not
     /// looked for again further on, or a text full of stars would be gone through for each.
     unclosed: RefCell<HashMap<(char, usize), usize>>,
@@ -141,7 +143,13 @@ pub(super) struct Reader<'a> {
 impl<'a> Reader<'a> {
     /// A reader of `source`, with nothing read yet.
     pub fn new(source: &str, names: &'a Names) -> Reader<'a> {
-        Reader { chars: source.chars().collect(), names, closers: RefCell::default(), unclosed: RefCell::default() }
+        Reader {
+            chars: source.chars().collect(),
+            names,
+            closers: RefCell::default(),
+            parens: RefCell::default(),
+            unclosed: RefCell::default(),
+        }
     }
 
     /// Reads a whole source.
@@ -351,7 +359,7 @@ impl<'a> Reader<'a> {
         }
         let next = self.chars.get(at + 1).filter(|_| at + 1 < end);
         if next == Some(&'[') && !scope.is_deepest() {
-            if let Some(close) = self.matching(at + 1, end, '[', ']') {
+            if let Some(close) = self.matching(at + 1, end) {
                 // A note starts afresh: it has neither the style nor the tracked change
                 // of the text its mark stands in.
                 let inside = Scope::new(&CharStyle::default(), &None, &[]).inside(scope);
@@ -405,7 +413,7 @@ impl<'a> Reader<'a> {
     /// the place after it; an empty locator and `after` itself when there is none.
     fn locator(&self, after: usize, end: usize) -> (String, usize) {
         let opens = self.starts_with(after, end, " [");
-        let close = if opens { self.matching(after + 1, end, '[', ']') } else { None };
+        let close = if opens { self.matching(after + 1, end) } else { None };
         match close {
             Some(close) if !self.is_marked(close, end) && !self.cites(after + 2, close) => {
                 (self.unescaped(after + 2, close).trim().to_string(), close + 1)

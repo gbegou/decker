@@ -48,6 +48,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod apart;
 mod awaited;
 mod chapters;
 mod citations;
@@ -181,6 +182,9 @@ pub enum EditError {
     /// The row, the column or the cells named are not in the table.
     #[error("the table {0:?} has no such row, column or cells")]
     OutOfTable(BlockId),
+    /// Words would go from a block to one that is not in the same editions, where others read them.
+    #[error("These two paragraphs are not in the same editions.")]
+    OtherEditions,
     /// A selection across blocks must start before it ends.
     #[error("the selection ends before it starts")]
     Backwards,

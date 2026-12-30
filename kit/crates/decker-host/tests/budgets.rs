@@ -223,7 +223,8 @@ fn timed(host: &Host, received: &Receiver<Value>, path: &std::path::Path) -> Tim
     let equation =
         decker_doc::Equation { source: String::from("z = 1"), numbered: true, ..decker_doc::Equation::default() };
     let kind = Box::new(decker_doc::BlockKind::Equation(equation));
-    let command = Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false };
+    let command =
+        Command::InsertBlock { after: Some(decker_doc::BlockId(block)), kind, continues: false, deeper: None };
     let formula = |revision| {
         let started = Instant::now();
         call(host, "Run", json!({"session": 1, "command": command, "before": null}));

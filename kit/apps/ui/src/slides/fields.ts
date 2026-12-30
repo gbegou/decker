@@ -10,7 +10,7 @@ import type { SlideChange } from "../wire/SlideChange";
 import type { SlideParagraph } from "../wire/SlideParagraph";
 import type { SlideShape } from "../wire/SlideShape";
 import type { SlideSelection } from "../wire/SlideSelection";
-import { VISIBILITIES } from "./visibility";
+import { ownTags, PLACES, placeOf, tagsAt, type Place } from "./editions";
 
 /** The place, size and rotation of any element: fields of `ElementAttrs`. */
 export const PLACE: Group[] = [
@@ -338,18 +338,29 @@ export const HIDES_THEME: Group = {
   fields: [{ kind: "check", path: "hide_theme_elements", words: "design.hideTheme" }],
 };
 
-/** A slide: fields of `SlideAttrs` (its layout has a list of its own). */
-export const SLIDE: Group[] = [
-  {
+/** The attributes of a slide, with where it is shown said in one word (`place`), as its panel has it. */
+export type PlacedAttrs = SlideAttrs & { place: Place };
+
+/** The attributes of a slide as its panel shows them. */
+export const placed = (attrs: SlideAttrs): PlacedAttrs => ({ ...attrs, place: placeOf(attrs.only) });
+
+/** A slide: fields of `PlacedAttrs` (its layout has a list of its own, and its tags a field of their own). */
+export function slideFields(only: readonly string[]): Group {
+  const own = { value: "own", words: "inspect.showInOwn" } as const;
+  return {
     title: "inspect.slide",
     fields: [
       { kind: "text", path: "name", words: "inspect.slideName" },
       { kind: "text", path: "section", words: "inspect.section", nullable: true },
       { kind: "text", path: "subsection", words: "inspect.subsection", nullable: true },
       { kind: "color", path: "background", words: "inspect.background", blends: true },
-      { kind: "choice", path: "visibility", words: "inspect.visibility", choices: VISIBILITIES },
+      { kind: "choice", path: "place", words: "inspect.showIn", choices: ownTags(only).length > 0 ? [...PLACES, own] : PLACES },
     ],
-  },
+  };
+}
+
+/** How a slide comes in: fields of `SlideAttrs`. */
+export const TRANSITION: Group[] = [
   {
     title: "inspect.transition",
     fields: [
@@ -372,14 +383,14 @@ export const SLIDE: Group[] = [
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The changes of slides that turn the attributes of a slide into others. */
-export function slideChanges(before: SlideAttrs, after: SlideAttrs): SlideChange[] {
+export function slideChanges(before: PlacedAttrs, after: PlacedAttrs): SlideChange[] {
   const changes: SlideChange[] = [];
   if (before.name !== after.name) changes.push({ type: "Name", value: after.name });
   if (before.section !== after.section) changes.push({ type: "Section", value: after.section });
   if (before.subsection !== after.subsection) changes.push({ type: "Subsection", value: after.subsection });
   if (!same(before.background, after.background)) changes.push({ type: "Background", value: after.background });
   if (!same(before.transition, after.transition)) changes.push({ type: "Transition", value: after.transition });
-  if (before.visibility !== after.visibility) changes.push({ type: "Visibility", value: after.visibility });
+  if (before.place !== after.place) changes.push({ type: "Only", value: tagsAt(after.only, after.place) });
   return changes;
 }
 

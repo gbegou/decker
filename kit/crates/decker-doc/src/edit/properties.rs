@@ -21,6 +21,7 @@ fn says(kind: &BlockKind) -> Vec<&str> {
             std::iter::once("figure").chain(figure.pictures.iter().map(|picture| picture.source.as_str())).collect()
         }
         BlockKind::Table(_) => vec!["table"],
+        BlockKind::Answer(_) => vec!["answer"],
         BlockKind::PageBreak => vec!["break"],
         BlockKind::Listing(_) => vec!["list"],
         _ => Vec::new(),
@@ -120,5 +121,21 @@ impl Editor<'_> {
         let mut attrs = self.find(block)?.1.attrs.clone();
         attrs.language = language;
         self.commit("Change language", vec![Operation::SetAttrs { block, attrs }], None)
+    }
+
+    /// Sets the tags of the editions these blocks are in; none for all of them. What a block holds goes with it.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoBlock`] when the document has no such block.
+    pub fn set_only(&mut self, blocks: &[BlockId], only: &[String]) -> Result<Change, EditError> {
+        let mut operations = Vec::new();
+        let only = crate::tags_in(only);
+        for block in blocks {
+            let mut attrs = self.find(*block)?.1.attrs.clone();
+            attrs.only.clone_from(&only);
+            operations.push(Operation::SetAttrs { block: *block, attrs });
+        }
+        self.commit("Change editions", operations, None)
     }
 }

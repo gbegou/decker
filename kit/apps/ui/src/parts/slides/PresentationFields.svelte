@@ -2,16 +2,18 @@
   What the whole presentation says of itself, under the panel of a slide: its title and its
   date, which the footers and the title slide show (`{{presentation}}`, `{{date}}`) and which go
   in the exported PDF. A new one is called by the name of its file, which is seldom its title.
-  Then the size of its slides, and how they are numbered.
+  Then the size of its slides, how they are numbered, and its own editions.
 -->
 <script lang="ts">
   import { keptFields } from "../../document/kept.svelte";
   import { plainOf, textOf } from "../../document/plain";
+  import type { Edition } from "../../wire/Edition";
   import type { Metadata } from "../../wire/Metadata";
   import type { Settings } from "../../wire/Settings";
   import type { SlideNumbers } from "../../wire/SlideNumbers";
   import type { SlideCommand } from "../../wire/SlideCommand";
   import { say } from "../../words/words";
+  import Editions from "../inspect/Editions.svelte";
   import SlideSize from "./SlideSize.svelte";
 
   interface Props {
@@ -32,6 +34,12 @@
   function change(changed: Partial<Metadata>): void {
     now = { ...now, ...changed };
     run({ type: "SetMetadata", value: now });
+  }
+
+  function changeEditions(edit: (copy: Edition[]) => void): void {
+    const editions = structuredClone(now.editions);
+    edit(editions);
+    change({ editions });
   }
 </script>
 
@@ -61,6 +69,7 @@
       <option value="each">{say("whole.numbersEach")}</option>
     </select>
   </label>
+  <Editions slides editions={now.editions} onchange={changeEditions} />
 </section>
 
 <style>

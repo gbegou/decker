@@ -56,8 +56,13 @@ pub fn export(
     to: &Path,
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     log::info!("writing a Typst project in {}", to.display());
-    let exported = typeset_for_export(engine, document, files, options)?;
-    write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, Cleaner::new(&document.meta)))
+    let mut cleaner = Cleaner::of(document);
+    if let Some(alone) = &options.alone {
+        // The whole document says what its papers cite, not one of its chapters.
+        cleaner.left_out.clone_from(&alone.left_out);
+    }
+    let exported = typeset_for_export(engine, &document.as_printed(), files, options)?;
+    write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, cleaner))
 }
 
 /// Writes `presentation` as a Typst project in the folder `to`, as [`export`] does a
@@ -76,7 +81,9 @@ pub fn export_presentation(
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     let exported = slides_for_export(engine, presentation, files, options)?;
     let templates = [(TEMPLATE_FILE, template()), (SLIDES_TEMPLATE_FILE, slides_template())];
-    write(exported, &templates, &options.texts, files, (to, Cleaner::new(&presentation.meta)))
+    let mut cleaner = Cleaner::new(&presentation.meta);
+    cleaner.left_out.clone_from(&options.left_out);
+    write(exported, &templates, &options.texts, files, (to, cleaner))
 }
 
 /// Writes the files of a project: the source, decker's templates, the person's own Typst

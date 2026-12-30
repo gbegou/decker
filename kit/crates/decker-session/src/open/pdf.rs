@@ -1,9 +1,12 @@
 //! An open document as a PDF: the file that is exported, and what can be asked of it before.
 
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use decker_doc::Document;
 use decker_typeset::{Compiled, Engine, Geometry, Moment, PdfError, PdfRequest, SymbolLinks};
 
-use super::OpenDocument;
+use super::{ForFile, OpenDocument};
 use crate::companions::read_template;
 use crate::pdf_choices::PdfChoices;
 
@@ -30,47 +33,76 @@ impl OpenDocument {
     /// Pages typeset a chapter at a time give the same file. Only when a link in them leads
     /// nowhere is the document typeset again as one, which takes some seconds when it is long.
     ///
-    /// Nor are the pages those shown when the authors are hidden for this file only.
+    /// Nor are the pages those shown when the authors are hidden for this file only, when the edition leaves
+    /// something out, or when the values are those of another file.
     pub fn pdf(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<Vec<u8>, String>> {
+        Some(self.pdf_and_pages(engine, choices)?.map(|(pdf, _)| pdf))
+    }
+
+    /// [`OpenDocument::pdf`], and how many pages it has.
+    pub fn pdf_and_pages(&self, engine: &Engine, choices: &PdfChoices) -> Option<Result<(Vec<u8>, usize), String>> {
         let (compiled, shown) = (self.view.compiled()?, self.view.document()?);
         let changed = choices.applied_to(&self.document.meta);
-        let same_pages = changed.as_ref().is_none_or(|meta| meta.hide_authors == self.document.meta.hide_authors);
-        let metadata = changed.as_ref().unwrap_or(&self.document.meta).written();
+        let meta = changed.as_ref().unwrap_or(&self.document.meta);
+        let file = match self.for_file(choices.edition.as_deref(), choices.values.as_deref()) {
+            Ok(file) => file,
+            Err(why) => return Some(Err(why)),
+        };
+        let same_pages = self.is_as_shown(&file) && meta.hide_authors == self.document.meta.hide_authors;
+        let values = file.values;
+        let mut named = meta.clone();
+        named.put_values(&values);
+        let metadata = named.written();
         let standard = choices.standard.clone().unwrap_or_else(|| self.document.layout.output.pdf_standard.clone());
         let symbols = SymbolLinks::of(shown, &self.companions.options_for(&self.document));
-        let write = |compiled: &Compiled, geometry: Option<&Geometry>| {
+        let write = |compiled: &Compiled, geometry: Option<&Geometry>, symbols: Option<&SymbolLinks>| {
             let pages = match (&choices.chapter, geometry) {
                 (Some(file), Some(geometry)) => Some(pages_of_chapter(&self.document, geometry, file)?),
                 _ => choices.ranks(compiled.page_count())?,
             };
+            let count = pages.as_ref().map_or(compiled.page_count(), Vec::len);
             let (pages, metadata, now) = (pages.as_deref(), Some(&metadata), Moment::now());
-            let symbols = symbols.as_ref();
             let asked = PdfRequest { standard: &standard, tagged: choices.tagged, pages, metadata, now, symbols };
-            Ok(compiled.pdf_as(&asked))
+            Ok(compiled.pdf_as(&asked).map(|pdf| (pdf, count)))
         };
         // Numbers that wait are not exported.
         if same_pages && !self.view.has_waiting_numbers() {
-            match write(compiled, self.view.geometry()) {
+            match write(compiled, self.view.geometry(), symbols.as_ref()) {
                 Ok(Err(PdfError::Unlinked)) => {}
                 done => return Some(done.and_then(|pdf| pdf.map_err(|error| error.to_string()))),
             }
         }
-        let mut document = shown.clone();
+        let edition = shown.in_edition(choices.edition.as_deref(), self.others().with(shown));
+        let mut document = edition.unwrap_or(Cow::Borrowed(shown)).into_owned();
         let files = self.files();
-        let mut options = self.companions.options_for(&self.document);
+        document.meta = choices.applied_to(&document.meta).unwrap_or(document.meta);
+        let mut options = self.companions.options_in_file(&self.whole_in_file(&document));
         options.template = read_template(&self.folder, &self.document.layout.output.typst_template);
-        options.alone = self.alone_for_pages();
-        document.meta = changed.unwrap_or(document.meta);
+        options.alone = self.alone_in_file(&document);
+        options.values = values;
+        let document = document.as_printed();
+        let symbols = SymbolLinks::of(&document, &options);
         let whole = decker_typeset::typeset(engine, &document, &files, &options).ok()?;
         let geometry = Geometry::read(&whole.compiled, &whole.written);
-        Some(write(&whole.compiled, Some(&geometry)).and_then(|pdf| pdf.map_err(|error| error.to_string())))
+        Some(
+            write(&whole.compiled, Some(&geometry), symbols.as_ref())
+                .and_then(|pdf| pdf.map_err(|error| error.to_string())),
+        )
+    }
+
+    /// Whether the pages of a file are those of the window, which shows all. They are others when the edition leaves
+    /// something out, when the numbers of a block have the letter of another of its tags, and with other values.
+    pub(super) fn is_as_shown(&self, file: &ForFile<'_>) -> bool {
+        let has_choice = self.document.blocks().iter().any(|block| block.attrs.only.len() > 1);
+        !has_choice && !file.document.leaves_out() && *file.values == *self.options_on_pages(&self.document).values
     }
 
     /// What a Typst project of the document is written with. A chapter that is open alone keeps the numbers it has in
     /// the whole, and says those of the others.
-    pub fn export_options(&self) -> decker_typeset::Options {
-        let mut options = self.companions.options_for(&self.document);
-        options.alone = self.alone_for_pages();
+    pub fn export_options(&self, file: &ForFile<'_>) -> decker_typeset::Options {
+        let mut options = self.companions.options_in_file(&self.whole_in_file(&file.document));
+        options.values = Arc::clone(&file.values);
+        options.alone = self.alone_in_file(&file.document);
         options
     }
 

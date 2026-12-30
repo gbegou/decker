@@ -83,7 +83,7 @@ fn carry_files(
             }
             continue;
         };
-        let new = if found.is_dir() { take_in_folder(to, &found)? } else { to.take_in(&found)? };
+        let new = take_in(to, &found)?;
         if new != *name {
             renamed.insert(name.clone(), new);
         }
@@ -94,11 +94,20 @@ fn carry_files(
 /// The file or the drawing a name means in a folder. `None` when there is none, and when the
 /// name leads out of the folder: a presentation received from someone could name any file of
 /// this computer, which would then travel with the talk.
-pub(super) fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
     let folder = folder.canonicalize().ok()?;
     let found = folder.join(name).canonicalize().ok()?;
     let drawing = found.is_dir() && decker_doc::is_drawing(name);
     (found.starts_with(&folder) && (found.is_file() || drawing)).then_some(found)
+}
+
+/// Copies a picture or a drawing into a folder, and gives its name there.
+pub(crate) fn take_in(to: &Folder, found: &Path) -> Result<String, FolderError> {
+    if found.is_dir() {
+        take_in_folder(to, found)
+    } else {
+        to.take_in(found)
+    }
 }
 
 /// Copies a drawing, which is a folder, under the first name that is free. Gives its path as
@@ -209,13 +218,13 @@ fn carry_entries(
 }
 
 /// The names a Typst source defines at the start of a line: `#let speed(x) = …`.
-fn defined(source: &str) -> BTreeSet<String> {
+pub(crate) fn defined(source: &str) -> BTreeSet<String> {
     let names = source.lines().filter_map(|line| line.trim_start().trim_start_matches('#').strip_prefix("let "));
     names.map(|rest| rest.trim_start().chars().take_while(|letter| is_name(*letter)).collect()).collect()
 }
 
 /// Whether a letter can be in a Typst name.
-fn is_name(letter: char) -> bool {
+pub(crate) fn is_name(letter: char) -> bool {
     letter.is_alphanumeric() || letter == '-' || letter == '_'
 }
 

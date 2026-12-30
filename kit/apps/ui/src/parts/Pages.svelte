@@ -172,6 +172,15 @@
     return () => clearTimeout(timer);
   });
 
+  // So is what the edition the pages are seen in leaves out.
+  $effect(() => {
+    void document.revision;
+    const range = visible;
+    if (!range || document.edition.chosen === null) return;
+    const timer = setTimeout(() => void document.edition.refresh(range[0], range[1]), 60);
+    return () => clearTimeout(timer);
+  });
+
   // So are the marks under what the find bar found.
   $effect(() => {
     void document.revision;
@@ -471,6 +480,21 @@
             ></div>
           {/if}
         {/each}
+        {#if document.edition.spots.some((spot) => spot.page === index)}
+          <!-- One veil for all: a block in another would else be dimmed twice. -->
+          <div class="left-out" data-left-out>
+            {#each document.edition.spots as spot}
+              {#if spot.page === index}
+                <div
+                  style:left="{spot.left * scale}px"
+                  style:top="{spot.top * scale}px"
+                  style:width="{(spot.right - spot.left) * scale}px"
+                  style:height="{(spot.bottom - spot.top) * scale}px"
+                ></div>
+              {/if}
+            {/each}
+          </div>
+        {/if}
         {#if document.labels.on && onlabel}
           <PageLabels marks={document.labels.marks} page={index} {scale} onopen={onlabel} />
         {/if}
@@ -565,6 +589,16 @@
 {/if}
 
 <style>
+  .left-out {
+    position: absolute;
+    inset: 0;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .left-out > div {
+    position: absolute;
+    background: var(--paper);
+  }
   .area {
     /* The hidden field is placed from the corner of this area. */
     position: relative;

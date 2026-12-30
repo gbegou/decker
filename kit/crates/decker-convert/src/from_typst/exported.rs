@@ -357,7 +357,7 @@ impl Importer<'_> {
         self.push(make(text));
         let start = self.blocks.len();
         self.row(&exprs[first..]);
-        self.blocks[start..].iter_mut().for_each(|(attrs, _)| attrs.continues = true);
+        self.blocks[start..].iter_mut().for_each(|(attrs, _)| *attrs = std::mem::take(attrs).within());
         self.owner = start.checked_sub(1);
         true
     }

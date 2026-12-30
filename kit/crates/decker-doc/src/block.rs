@@ -14,6 +14,7 @@ use decker_text::{Change, Revision, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::answers::AnswerSpace;
 use crate::figure::Figure;
 use crate::table::Table;
 
@@ -61,11 +62,16 @@ pub struct BlockAttrs {
     pub label: Option<String>,
     /// The block belongs to the one before it: a second paragraph of a theorem, an
     /// equation inside a list item, the next paragraph of a quotation. The document stays
-    /// a flat list of blocks; this is all the nesting there is.
+    /// a flat list of blocks; this, with `deeper`, is all the nesting there is.
     ///
     /// It has a meaning after a [`Theorem`], a [`Quote`], a [`Styled`] block or a
     /// [`ListItem`], and after another block that continues one of those.
     pub continues: bool,
+    /// How much deeper than that it is: 1 for the second paragraph of a solution that is itself in a
+    /// list item, 0 for most blocks (see [`BlockAttrs::depth`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[ts(as = "Option<u8>", optional)]
+    pub deeper: u8,
     /// On a page of its own turned sideways, for a wide table or figure.
     pub landscape: bool,
     /// Across all the columns of a page in columns.
@@ -80,11 +86,22 @@ pub struct BlockAttrs {
     /// do not check". `None` is the language of the document. A language on a run of
     /// words wins over this one.
     pub language: Option<String>,
+    /// The tags of the editions it is in, `only="teacher"`; empty for all of them (see [`crate::Edition`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub only: Vec<String>,
     /// The attributes decker does not know, as they are written: `.boxed level="3"`. They change nothing on the pages.
     /// They are kept, for the program or the newer decker that wrote them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub unread: Option<String>,
+}
+
+/// Whether a depth is nothing to write.
+// `serde` gives the value by reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(depth: &u8) -> bool {
+    *depth == 0
 }
 
 /// What a block is.
@@ -115,6 +132,8 @@ pub enum BlockKind {
     Quote(Quote),
     /// A paragraph in a named style of the document.
     Styled(Styled),
+    /// The space left for an answer.
+    Answer(AnswerSpace),
     /// The page ends here.
     PageBreak,
     /// A list built from the document: its table of contents, its figures, its index…
@@ -239,6 +258,10 @@ pub struct Theorem {
 }
 
 impl Theorem {
+    /// The kind of a solution, which the files leave out unless the document shows them (see
+    /// [`crate::Edition`]).
+    pub const SOLUTION: &'static str = "solution";
+
     /// The kinds people know, which the file names with a class: `::: {.lemma}`.
     pub const KINDS: [&'static str; 19] = [
         "theorem",
@@ -275,8 +298,8 @@ impl Theorem {
         self.undeclared && !Theorem::KINDS.contains(&self.kind.as_str())
     }
 
-    /// Whether it takes a number, so that it can be referred to: a proof, a remark and an
-    /// example do not.
+    /// Whether it takes a number, so that it can be referred to: a proof, a remark, an example and a
+    /// solution do not.
     ///
     /// ```
     /// use decker_doc::Theorem;
@@ -285,7 +308,7 @@ impl Theorem {
     /// assert!(!Theorem { kind: "remark".into(), ..Theorem::default() }.is_numbered());
     /// ```
     pub fn is_numbered(&self) -> bool {
-        !self.is_plain() && !matches!(self.kind.as_str(), "proof" | "remark" | "example")
+        !self.is_plain() && !matches!(self.kind.as_str(), "proof" | "remark" | "example" | Theorem::SOLUTION)
     }
 }
 
@@ -463,7 +486,8 @@ impl BlockKind {
                 parts.push(Part::Caption);
                 parts
             }
-            BlockKind::Equation(_) | BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => Vec::new(),
+            BlockKind::Equation(_) | BlockKind::Answer(_) => Vec::new(),
+            BlockKind::PageBreak | BlockKind::Listing(_) | BlockKind::Raw(_) => Vec::new(),
         }
     }
 }
