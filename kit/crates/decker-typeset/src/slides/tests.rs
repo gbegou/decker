@@ -1,7 +1,7 @@
 //! Tests of the presentation path: each kind of element is written, compiles, and is
 //! where it should be.
 
-use decker_doc::{Crop, Picture, Table};
+use decker_doc::{Crop, Picture, Severity, Table};
 use decker_slides::{
     Changes, Container, ElementAttrs, ElementId, ElementKind, Formula, Group, Layout, Mask, Outline, Paragraph,
     PathNode, PictureBox, Placeholder, PlaceholderStyle, Point, Presentation, Rect, References, Shape, ShapeKind,
@@ -499,6 +499,13 @@ fn a_broken_element_is_set_aside_named_and_the_rest_typeset() {
         .unwrap();
     let typeset = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).unwrap();
     assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [wrong, gone]);
+    // Code that only takes long is not wrong.
+    let mut slow = typeset.clone();
+    slow.failed.insert(wrong, "its Typst code is still tried, as it takes long".into());
+    let severities =
+        |done: &Typeset| done.diagnostics(&presentation).iter().map(|one| one.severity).collect::<Vec<_>>();
+    assert_eq!(severities(&typeset), [Severity::Error, Severity::Error]);
+    assert_eq!(severities(&slow), [Severity::Warning, Severity::Error]);
     assert!(typeset.written.source.contains("slides.broken(\"unknown variable: no-such-function\")"));
     let diagnostics = typeset.diagnostics(&presentation);
     assert_eq!(diagnostics.len(), 2);

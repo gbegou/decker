@@ -81,6 +81,19 @@ impl Rehearsed {
     }
 }
 
+/// What is said of code that is not wrong: it takes long, and the pages are shown without it meanwhile.
+const STILL_TRIED: &str = "its Typst code is still tried, as it takes long";
+
+/// What to tell of a block, an element or a file the pages are without, from what was `said` of it: an error,
+/// or a warning when its code is only still tried.
+pub fn left_out(code: &'static str, place: decker_doc::Place, said: &str, message: String) -> decker_doc::Diagnostic {
+    if said == STILL_TRIED {
+        decker_doc::Diagnostic::warning(code, place, message)
+    } else {
+        decker_doc::Diagnostic::error(code, place, message)
+    }
+}
+
 /// How long one piece is tried before the document is shown without it meanwhile.
 const SLOW: Duration = Duration::from_secs(1);
 
@@ -282,7 +295,7 @@ impl Trials<'_> {
             return CompileError(Vec::new());
         }
         self.files.puts_stand_ins();
-        CompileError(pieces.map(|piece| told(piece, "its Typst code is still tried, as it takes long")).collect())
+        CompileError(pieces.map(|piece| told(piece, STILL_TRIED)).collect())
     }
 
     /// Whether the document was closed meanwhile.

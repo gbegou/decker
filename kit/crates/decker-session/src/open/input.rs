@@ -9,7 +9,7 @@
 //! This keeps every rule of editing in one place, tested without a window.
 
 use decker_doc::edit::{Command, EditError, Shape, Span};
-use decker_doc::{word_around, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
+use decker_doc::{word_around, Block, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
 use decker_text::{InlineKind, StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -452,14 +452,16 @@ impl OpenDocument {
     }
 
     /// Selects everything: the whole document when the caret is in the body of a
-    /// block, else the whole of the text it is in (a cell, a caption).
+    /// block, else the whole of the text it is in (a cell, a caption). A list decker writes, a figure or a
+    /// formula before the first text or after the last one stays out: a selection starts and ends in a text.
     fn select_all(&mut self) -> bool {
         let in_body = self.selection.focus().is_none_or(|focus| focus.part == Part::Body);
-        let ends = |document: &Document| match (document.first_stop()?, document.last_stop()?) {
-            (Stop::At(first), Stop::At(last)) if first.part == Part::Body && last.part == Part::Body => {
-                Some((first, last))
-            }
-            _ => None,
+        let ends = |document: &Document| {
+            let mut bodies = document.blocks().iter().filter(|block| block.kind.text(&Part::Body).is_some());
+            let first = bodies.next()?;
+            let last = bodies.next_back().unwrap_or(first);
+            let edge = |block: &Block, start| document.text_edge(&Position::body(block.id, 0), start);
+            Some((edge(first, true), edge(last, false)))
         };
         if let Some((anchor, focus)) = ends(&self.document).filter(|_| in_body) {
             self.selection = Selection::Text { anchor, focus };

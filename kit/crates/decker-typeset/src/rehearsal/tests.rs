@@ -191,7 +191,7 @@ fn a_document_is_typeset_without_the_code_that_is_tried_for_long() {
             assert!(seen.recv_timeout(Duration::from_millis(100)).is_err(), "not yet");
             assert!(goes_on(SLOW));
             let (failed, stands_in, had_to_wait) = seen.recv().expect("shown");
-            assert_eq!(failed, ["its Typst code is still tried, as it takes long"]);
+            assert_eq!(failed, [STILL_TRIED]);
             assert!(stands_in && !had_to_wait);
             Rehearsed::Done
         }

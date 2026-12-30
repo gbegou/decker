@@ -92,7 +92,7 @@ pub use own_code::surely_ends;
 pub use packages::bundled as bundled_packages;
 pub use picture::typeset_picture;
 pub use pictures_clean::clean_photograph;
-pub use rehearsal::{Elsewhere, Patience, Rehearsal, Rehearsed};
+pub use rehearsal::{left_out, Elsewhere, Patience, Rehearsal, Rehearsed};
 pub use spoken::say_formula;
 pub use symbol_links::SymbolLinks;
 pub use timing::{timings, typst_version, Timings};

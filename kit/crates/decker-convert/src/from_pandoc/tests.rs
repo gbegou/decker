@@ -336,3 +336,13 @@ fn a_theorem_that_starts_in_bold_keeps_its_words() {
     let back = decker_doc::format::write(&read(text, "paper.md").document).expect("written");
     assert!(back.contains("**Every wave breaks.**\nAlways."), "{back}");
 }
+
+#[test]
+fn a_bracket_in_attributes_or_an_address_does_not_end_the_link_around() {
+    let link = "[http]: http://a.org\n";
+    for inside in ["[old]{.smallcaps lang=\"[\"} text", "[old]{.mark lang=\"]\"} text", "![a](b[.png) text"] {
+        let written = clean(&format!("See [{inside}][http] here.\n\n{link}"));
+        assert!(written.contains("](http://a.org)"), "{written}");
+        assert!(!written.contains("[http]"), "{written}");
+    }
+}

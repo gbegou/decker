@@ -190,8 +190,8 @@ fn said(done: &Typeset) -> Vec<Diagnostic> {
         .iter()
         .map(|(block, message)| {
             let hint = hint_for_name(message);
-            let message = format!("Could not typeset this block: {message}.");
-            let said = Diagnostic::error("typeset.block", Place::Block(*block), message);
+            let sentence = format!("Could not typeset this block: {message}.");
+            let said = decker_typeset::left_out("typeset.block", Place::Block(*block), message, sentence);
             match hint {
                 Some(hint) => said.with_hint(hint),
                 None => said,

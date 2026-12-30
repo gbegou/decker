@@ -278,7 +278,7 @@ impl Typeset {
             let hint = hint_for_name(message);
             // An element that was not written cannot have been refused; should it happen,
             // its label says which it is.
-            let message = match &place {
+            let sentence = match &place {
                 Place::Slide { .. } => format!("Could not typeset this element: {message}."),
                 _ => {
                     let label = presentation.element(*element).map_or_else(String::new, |found| found.label());
@@ -286,7 +286,7 @@ impl Typeset {
                 }
             };
             found.push(
-                Diagnostic::error("slides.element-refused", place, message)
+                crate::left_out("slides.element-refused", place, message, sentence)
                     .with_hint(hint.as_deref().unwrap_or("A box with this message takes its place on the slide.")),
             );
         }
@@ -301,7 +301,8 @@ impl Typeset {
         found.extend(self.file_problems.iter().map(|problem| {
             let place = Place::File { name: problem.file.clone(), line: problem.line };
             let message = format!("Could not use {}: {}.", problem.file, problem.message);
-            Diagnostic::error("typeset.file", place, message).with_hint("The presentation is shown without this file.")
+            crate::left_out("typeset.file", place, &problem.message, message)
+                .with_hint("The presentation is shown without this file.")
         }));
         if let Some(message) = &self.preamble_problem {
             found.push(

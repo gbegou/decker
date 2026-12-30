@@ -416,6 +416,18 @@ fn everything_is_selected_and_made_bold_in_one_go() {
 }
 
 #[test]
+fn everything_goes_to_the_last_text_before_a_list_decker_writes() {
+    let (_place, mut open) = open("::: {.contents}\n:::\n\nOne.\n\n![A](a.png)\n\nTwo.\n\n::: {.symbols}\n:::\n");
+    caret_at(&mut open, 1, 1);
+    open.input(Input::SelectAll).expect("selected");
+    assert_eq!(caret(&open), Some((3, 4)));
+    assert!(press(&mut open, Key::Delete));
+    let texts: Vec<_> = open.document().blocks().iter().filter_map(|block| block.kind.text(&Part::Body)).collect();
+    assert_eq!(texts.iter().map(|text| text.to_plain()).collect::<Vec<_>>(), [""]);
+    assert_eq!(open.document().blocks().len(), 3, "the two lists stay, with an empty paragraph");
+}
+
+#[test]
 fn a_link_is_changed_and_removed_from_a_bare_caret_inside_it() {
     let (_place, mut open) = open("See [the site](https://a.org) now.\n");
     let link = |open: &OpenDocument, offset: usize| {

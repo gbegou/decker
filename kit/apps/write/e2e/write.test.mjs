@@ -408,6 +408,20 @@ test("words are copied and pasted, text from elsewhere is pasted plain, and a cu
   await page.close();
 });
 
+test("everything is selected in a document that ends with a list decker writes, which stays", async () => {
+  const { page, file } = await rig.open("One.\n\nTwo words.\n\n::: {.contents}\n:::\n\n::: {.symbols}\n:::\n");
+  await page.locator(".sheet img").first().click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("Control+a");
+  await page.locator(".selected").first().waitFor();
+  await page.keyboard.press("Control+x");
+  await until(async () => (await status(page, "words")) === "0 words", "the cut of both paragraphs");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.ok(!/One|Two/.test(text) && /\.contents[^]*\.symbols/.test(text), text);
+  await page.close();
+});
+
 test("words are found one after the other, and replaced one by one or all at once", async () => {
   const { page, file } = await rig.open(`+++\ntitle = "Tides"\n+++\n\n${TEXT}`);
   await page.locator(".sheet img").first().click();

@@ -355,7 +355,8 @@ fn closing_underscores(scan: &Scan, from: usize, count: usize) -> Option<usize> 
 }
 
 /// The bracket that closes the one at `at`: brackets in between count in pairs, those
-/// after a backslash or in code do not count.
+/// after a backslash or in code do not count, nor do those in the attributes of a span or
+/// the address of a link in between (`[a]{author="Ana [Lab"}`).
 fn closing_bracket(scan: &Scan, at: usize) -> Option<usize> {
     let mut depth = 0;
     let mut index = at;
@@ -369,7 +370,36 @@ fn closing_bracket(scan: &Scan, at: usize) -> Option<usize> {
                 if depth == 0 {
                     return Some(index);
                 }
+                index = after_bracket(scan, index + 1).unwrap_or(index);
             }
+            _ => {}
+        }
+        index += 1;
+    }
+    None
+}
+
+/// The end of the attributes or the address that starts at `at`, right after a closing bracket; `None` when
+/// there is neither, or it is not closed.
+fn after_bracket(scan: &Scan, at: usize) -> Option<usize> {
+    let opener = scan.get(at)?;
+    let is_address = opener == '(';
+    if !is_address && opener != '{' {
+        return None;
+    }
+    let (mut depth, mut in_quotes, mut index) = (0, false, at);
+    while let Some(c) = scan.get(index) {
+        match c {
+            '\\' => index += 1,
+            '"' if !is_address => in_quotes = !in_quotes,
+            '(' if is_address => depth += 1,
+            ')' if is_address => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            '}' if !is_address && !in_quotes => return Some(index),
             _ => {}
         }
         index += 1;
