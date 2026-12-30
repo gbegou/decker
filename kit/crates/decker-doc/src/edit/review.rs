@@ -16,6 +16,7 @@ use crate::document::Document;
 use crate::operation::Operation;
 use crate::table::Table;
 
+use super::guard::Moved;
 use super::typing::replace_text;
 use super::{Change, EditError, Editor, Span};
 
@@ -120,7 +121,7 @@ impl Editor<'_> {
             Decision::Accept => "Accept changes",
             Decision::Reject => "Reject changes",
         };
-        self.commit(name, operations, None)
+        self.commit_moved(name, operations, None, Moved { may_hide: true, ..Moved::default() })
     }
 
     /// The operation that decides a stretch of text, or the one that takes the row away with it: the last words of a

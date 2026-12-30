@@ -44,12 +44,12 @@ pub enum AnswerForm {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Answers {
-    /// Each is under its question: one booklet for all.
+    /// Under each question: one booklet for all.
     #[default]
     Space,
     /// Only they are printed, each with the number and the points of its question.
     Booklet,
-    /// None is printed: the students answer in another booklet.
+    /// None: the students answer in another booklet.
     None,
 }
 
@@ -139,7 +139,7 @@ pub(crate) fn answered(blocks: &[Block]) -> BTreeSet<BlockId> {
     let beside = |at: usize, others: &mut dyn Iterator<Item = &Block>| {
         let depth = blocks[at].attrs.depth();
         let level = others.take_while(|other| other.attrs.depth() >= depth).filter(|one| one.attrs.depth() == depth);
-        level.map_while(|one| one.tags().next().map(|_| one)).any(|one| one.kind.is_solution())
+        level.map_while(|one| (!one.readers().are_all()).then_some(one)).any(|one| one.kind.is_solution())
     };
     let spaces = blocks.iter().enumerate().filter(|(_, block)| block.kind.answer().is_some());
     let answered = spaces
@@ -154,7 +154,7 @@ pub fn leads_to_answer(blocks: &[Block]) -> bool {
     const NEAR: usize = 3;
     let ends = |block: &&Block| {
         matches!(block.kind, BlockKind::Heading(_) | BlockKind::PageBreak | BlockKind::Listing(_))
-            || block.tags().next().is_some()
+            || !block.readers().are_all()
     };
     blocks.iter().take(NEAR).take_while(|block| !ends(block)).any(|block| block.kind.answer().is_some())
 }

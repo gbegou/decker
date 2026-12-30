@@ -17,8 +17,8 @@ pub(super) type Three<'a> = (&'a Block, &'a Block, &'a Block);
 
 /// The block, or the two blocks, that stand for one both copies have.
 pub(super) fn merged(by: &By, (base, ours, theirs): Three, tally: &mut Tally) -> Vec<Draft> {
-    let (was, is, asked) = (&base.attrs.only, &ours.attrs.only, &theirs.attrs.only);
-    if is != was && asked != was && is != asked {
+    let same = |one: &Block, other: &Block| one.attrs.has_tags_of(&other.attrs);
+    if !same(ours, base) && !same(theirs, base) && !same(ours, theirs) {
         tally.choices += 1;
         return side_by_side(by, ours, (theirs.attrs.clone(), theirs.kind.clone()));
     }
@@ -132,6 +132,7 @@ fn attrs((base, ours, theirs): (&BlockAttrs, &BlockAttrs, &BlockAttrs), tally: &
         wide: fields::one(&base.wide, &ours.wide, &theirs.wide, &mut clash),
         language: fields::one(&base.language, &ours.language, &theirs.language, &mut clash),
         only: fields::one(&base.only, &ours.only, &theirs.only, &mut clash),
+        around: fields::one(&base.around, &ours.around, &theirs.around, &mut clash),
         unread: fields::one(&base.unread, &ours.unread, &theirs.unread, &mut clash),
         revision,
     };

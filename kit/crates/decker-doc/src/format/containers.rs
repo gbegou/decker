@@ -34,7 +34,7 @@ use crate::chapter_files::unread_heading;
 use super::blocks::{read_blocks, read_blocks_numbered, text_lines, Draft, Reader};
 use super::lists::Numbers;
 use super::scan::closing_colons;
-use super::syntax::{only_in, only_of, read_common, read_unread, write_common, COMMON_CLASSES};
+use super::syntax::{only_of, read_common, read_unread, write_common, COMMON_CLASSES};
 use super::{answer, figure};
 
 /// The line that ends a page.
@@ -229,7 +229,7 @@ pub(super) fn read_fenced(
             let start = drafts.len();
             read_chapter(reader, inside, file, drafts);
             let only = only_of(&attrs);
-            drafts[start..].iter_mut().filter(|(own, _)| own.depth() == 0).for_each(|(own, _)| only_in(&only, own));
+            drafts[start..].iter_mut().filter(|(own, _)| own.depth() == 0).for_each(|(own, _)| own.put_in(&only));
             // What the line says and decker does not know goes on the title.
             if let Some((title, _)) = drafts.get_mut(start) {
                 read_unread(&attrs, &[CHAPTER, FILE], title);
@@ -279,7 +279,7 @@ fn read_wrapper(reader: &Reader, inside: &[&str], attrs: &Attrs, numbers: &mut N
     // The tags are for all there is inside, the rest for the first block.
     let (only, depth) = (only_of(attrs), inner.iter().map(|(own, _)| own.depth()).min());
     let others = inner.iter_mut().skip(1).filter(|(own, _)| Some(own.depth()) == depth);
-    others.for_each(|(own, _)| only_in(&only, own));
+    others.for_each(|(own, _)| own.put_in(&only));
     if let Some((block, _)) = inner.first_mut() {
         read_common(attrs, &[], block);
     }

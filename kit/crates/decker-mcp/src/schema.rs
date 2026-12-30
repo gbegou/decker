@@ -98,10 +98,6 @@ pub fn head() -> Value {
         *place = file();
         place["description"] = own;
     }
-    if let Some(edition) = schema.pointer_mut("/properties/editions/additionalProperties") {
-        // What an edition says of answers is for documents.
-        *edition = without(edition.take(), &["values", "answers", "question_text"]);
-    }
     schema
 }
 

@@ -159,6 +159,7 @@ impl OpenDocument {
                 language: block.attrs.language.clone(),
                 // As the script says, where a person typing here goes on with the tags of the block before.
                 only: block.attrs.only.clone(),
+                around: block.attrs.around.clone(),
                 ..made.clone()
             };
             if wanted != made {

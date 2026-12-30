@@ -8,7 +8,7 @@
 import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
 import type { Element } from "../wire/Element";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SlideId } from "../wire/SlideId";
 import type { SlideMisspelt } from "../wire/SlideMisspelt";
 import type { SlideMisspellings } from "../wire/SlideMisspellings";
@@ -171,7 +171,7 @@ export interface Found {
  * Every misspelled word in reading order: slide by slide, the elements as they are listed,
  * each element's texts in order, the notes last.
  */
-export function inOrder(words: SlideWords, model: Presentation | null): Found[] {
+export function inOrder(words: SlideWords, model: SlidesModel | null): Found[] {
   const list: { found: Found; key: number[] }[] = [];
   model?.slides.forEach((slide, rank) => {
     const elements = flatten(slide.elements);
@@ -197,7 +197,7 @@ export function stepFrom(
   list: Found[],
   caret: { slide: SlideId; position: SlidePosition | null } | null,
   forward: boolean,
-  model: Presentation | null,
+  model: SlidesModel | null,
 ): Found | null {
   if (list.length === 0) return null;
   const rankOf = (slide: SlideId) => model?.slides.findIndex((one) => one.id === slide) ?? 0;

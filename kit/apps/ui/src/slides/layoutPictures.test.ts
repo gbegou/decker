@@ -1,11 +1,11 @@
 import { expect, test, vi } from "vitest";
 import type { Backend } from "../backend/backend";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import { LayoutPictures } from "./layoutPictures.svelte";
 
 /** A presentation whose layout has a name, and whose slide says something. */
 const model = (layout: string, slide: string) =>
-  ({ layouts: [{ name: layout }], themes: [], settings: {}, meta: { title: [] }, slides: [{ name: slide }] }) as unknown as Presentation;
+  ({ layouts: [{ name: layout }], themes: [], settings: {}, meta: { title: [] }, slides: [{ name: slide }] }) as unknown as SlidesModel;
 
 test("the pictures are asked for once, and again only when a layout changed", async () => {
   vi.useFakeTimers();

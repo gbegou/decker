@@ -28,7 +28,7 @@ use decker_session::{
     SlideSquiggle, SlidesCompared, SlidesOverview, SourceView, Squiggle, Suggestion, ValuesView,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
-use decker_slides::Presentation;
+use decker_slides::{Presentation, SlidesShown};
 use decker_typeset::Spot;
 use serde::Serialize;
 use ts_rs::TS;
@@ -45,6 +45,23 @@ pub struct Bank {
     pub questions: Vec<Question>,
     /// The documents in the same folder, this one included: a bank can be several.
     pub beside: Vec<String>,
+}
+
+/// A presentation, whole, and what a window would have to work out of it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, schemars::JsonSchema)]
+pub struct SlidesModel {
+    /// The presentation: its fields are beside `shown`.
+    #[serde(flatten)]
+    pub presentation: Presentation,
+    /// Which slides each edition has, and their numbers.
+    pub shown: SlidesShown,
+}
+
+impl SlidesModel {
+    /// The one of a presentation.
+    pub(crate) fn of(presentation: &Presentation) -> SlidesModel {
+        SlidesModel { presentation: presentation.clone(), shown: presentation.shown() }
+    }
 }
 
 /// The answer to a [`Call`].
@@ -187,7 +204,7 @@ pub enum Reply {
     /// A Word file was merged into the document. Boxed because it is large.
     Merged(Box<MergedWord>),
     /// A presentation, whole. Boxed because it is large.
-    SlidesModel(Box<Presentation>),
+    SlidesModel(Box<SlidesModel>),
     /// A slide or an element, as the fields `presentation.toml` would hold.
     SlideFields(#[ts(type = "Record<string, unknown>")] serde_json::Value),
     /// What is selected in a presentation, copied.

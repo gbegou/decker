@@ -14,7 +14,7 @@ use decker_text::{CharStyle, Inline, InlineKind, Text};
 
 use crate::block::{Block, BlockId, BlockKind, Heading, Part};
 use crate::document::Document;
-use crate::editions::Edition;
+use crate::edition::Edition;
 use crate::format::ItemNumbers as Numbering;
 use crate::numbers::{numbers, Numbers};
 
@@ -120,7 +120,7 @@ fn kept(blocks: &[Block]) -> Kept {
     for block in blocks {
         let depth = block.attrs.depth();
         if open.is_none_or(|open| depth <= open) {
-            open = block.tags().next().is_some().then_some(depth);
+            open = (!block.readers().are_all()).then_some(depth);
         }
         let is_listed = |answer: &crate::AnswerSpace| answer.height() > 0.0 || answer.points.is_some();
         if open.is_some() || block.kind.answer().is_some_and(is_listed) {
@@ -190,7 +190,7 @@ impl Document {
         self.leave_out(&gone, &before);
         // The abstract is for the paper.
         self.meta.summary = Text::new();
-        if !edition.question_text {
+        if !edition.exam.question_text {
             let questions = self.blocks_mut().iter_mut().filter(|block| !kept.whole.contains(&block.id));
             for text in questions.filter(|one| one.kind.holds_blocks()).filter_map(|one| one.kind.text_mut(&Part::Body))
             {

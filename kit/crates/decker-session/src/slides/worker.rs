@@ -334,13 +334,13 @@ impl Worker {
                 // The page may take seconds, the first time a package is read: the place of what is new shows now.
                 if is_new && done.is_ok() {
                     let shown = self.open.shown();
-                    self.emit(Event::SlideShown(shown));
+                    self.emit(Event::SlideShown(Box::new(shown)));
                 }
                 self.did(done);
             }
             SlideRequest::Select(selection) => {
                 let shown = self.open.select(&selection);
-                self.emit(Event::SlideShown(shown));
+                self.emit(Event::SlideShown(Box::new(shown)));
                 // The page of a layout or a theme comes with the next delta.
                 self.stale |= self.open.shown_design().is_some();
             }
@@ -393,7 +393,7 @@ impl Worker {
         let done = self.open.input(input).map_err(|error| error.to_string());
         self.did(done);
         let shown = self.open.shown();
-        self.emit(Event::SlideShown(shown));
+        self.emit(Event::SlideShown(Box::new(shown)));
     }
 
     /// Runs a function that may change the presentation, and shows what it changed.

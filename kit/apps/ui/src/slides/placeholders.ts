@@ -5,7 +5,7 @@
 import type { Container } from "../wire/Container";
 import type { Placeholder } from "../wire/Placeholder";
 import type { PlaceholderStyle } from "../wire/PlaceholderStyle";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Rect } from "../wire/Rect";
 import type { Slide } from "../wire/Slide";
 import type { Size } from "../wire/Size";
@@ -76,7 +76,7 @@ export function hasOwn(own: Placeholder, base: Placeholder | null): boolean {
 }
 
 /** The placeholders the slides of a layout or a theme have, with where each stands. */
-export function placeholdersOf(model: Presentation | null, design: Container | null): { name: string; rect: Rect }[] {
+export function placeholdersOf(model: SlidesModel | null, design: Container | null): { name: string; rect: Rect }[] {
   if (!model || !design) return [];
   const layout = design.type === "Layout" ? model.layouts.find((one) => one.name === design.value) : undefined;
   const themeName = design.type === "Theme" ? design.value : layout?.theme;
@@ -90,7 +90,7 @@ export function placeholdersOf(model: Presentation | null, design: Container | n
 }
 
 /** Whether a text box of a slide is not where the layout of the slide puts it: it was moved by hand. */
-export function isOffLayout(model: Presentation | null, slide: Slide): boolean {
+export function isOffLayout(model: SlidesModel | null, slide: Slide): boolean {
   const name = slide.attrs.layout;
   if (!model || name === null) return false;
   const design: Container = { type: model.layouts.some((one) => one.name === name) ? "Layout" : "Theme", value: name };

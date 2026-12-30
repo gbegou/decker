@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use decker_session::{OpenPresentation, SlidesPdf};
+use decker_session::{CopyOf, OpenPresentation, SlidesPdf};
 use decker_typeset::slides;
 
 /// Opens the presentation at a path (its folder or its file). The recovery copy, if
@@ -25,8 +25,8 @@ pub fn open(path: &Path) -> Result<OpenPresentation, String> {
 /// # Errors
 ///
 /// A sentence: there is no such edition, or no slide in it.
-pub fn source(open: &OpenPresentation, of: SlidesPdf, edition: Option<&str>) -> Result<String, String> {
-    open.typesetting_of(of, edition).map(|(made, _, options)| slides::write(&made, &options).source)
+pub fn source(open: &OpenPresentation, of: SlidesPdf, copied: CopyOf<'_>) -> Result<String, String> {
+    open.typesetting_of(of, copied).map(|(made, _, options)| slides::write(&made, &options).source)
 }
 
 #[cfg(test)]
@@ -50,6 +50,6 @@ mod tests {
         assert_eq!(made.pages, 5);
         assert!(made.pdf.starts_with(b"%PDF"));
         assert_eq!(made.notes, "# 1\n\nStart with the photograph.\n");
-        assert!(source(&opened, SlidesPdf::Handout, None).unwrap().contains("slides.presentation"));
+        assert!(source(&opened, SlidesPdf::Handout, CopyOf::default()).unwrap().contains("slides.presentation"));
     }
 }

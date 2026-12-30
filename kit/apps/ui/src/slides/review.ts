@@ -6,7 +6,7 @@ import type { CommentOn } from "../wire/CommentOn";
 import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
 import type { Point } from "../wire/Point";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Proposal } from "../wire/Proposal";
 import type { Size } from "../wire/Size";
 import type { Slide } from "../wire/Slide";
@@ -27,12 +27,12 @@ export function slideOf(proposal: Proposal): SlideId | null {
 }
 
 /** The rank of a slide from 1; 0 when it is not in the presentation. */
-export function rankOf(model: Presentation, slide: SlideId | null): number {
+export function rankOf(model: SlidesModel, slide: SlideId | null): number {
   return model.slides.findIndex((one) => one.id === slide) + 1;
 }
 
 /** What a proposal would do, in a few words: "Slide 3 changes". */
-export function headline(model: Presentation, proposal: Proposal): string {
+export function headline(model: SlidesModel, proposal: Proposal): string {
   const number = rankOf(model, slideOf(proposal));
   switch (proposal.what.type) {
     case "Add": {
@@ -64,7 +64,7 @@ export function commentedNow(selection: SlideSelection | null | undefined, slide
 }
 
 /** What a comment is about, in words. */
-export function aboutInWords(model: Presentation, on: CommentOn): string {
+export function aboutInWords(model: SlidesModel, on: CommentOn): string {
   if (on.slide === null) return say("review.onAll");
   const number = rankOf(model, on.slide);
   if (number === 0) return say("review.slideGone");
@@ -74,7 +74,7 @@ export function aboutInWords(model: Presentation, on: CommentOn): string {
 }
 
 /** What to select to show what a comment is about; `null` when it is gone, or is about everything. */
-export function selectionOn(model: Presentation, on: CommentOn): SlideSelection | null {
+export function selectionOn(model: SlidesModel, on: CommentOn): SlideSelection | null {
   if (on.slide === null) return null;
   const slide = model.slides.find((one) => one.id === on.slide);
   if (!slide) return null;

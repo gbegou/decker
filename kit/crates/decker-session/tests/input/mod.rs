@@ -1,11 +1,11 @@
 //! Keys and clicks on an open document: the rules of editing, without a window.
 
 mod bank;
+mod editions;
 mod labels;
 mod pasting;
 mod review;
 mod shapes;
-mod solutions;
 mod style;
 mod values;
 

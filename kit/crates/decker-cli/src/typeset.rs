@@ -161,7 +161,9 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     let mut open = presentation::open(named.folder())?;
     let pages = arguments.slides()?;
     if arguments.typst {
-        println!("{}", presentation::source(&open, pages, arguments.pdf.edition.as_deref())?);
+        let (edition, values) = (arguments.pdf.edition.as_deref(), arguments.pdf.values.as_deref());
+        let copied = decker_session::CopyOf { edition, values };
+        println!("{}", presentation::source(&open, pages, copied)?);
         return Ok(());
     }
     let engine = Engine::new();

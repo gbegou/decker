@@ -316,7 +316,8 @@ words at one size to the words at the other: they are set again, not stretched.
 ## Editions: the talk, the handout, and one's own
 
 A slide has tags (`SlideAttrs::only`), as a block of a document has, and an edition shows some of them
-(`decker-slides/src/editions.rs`). A slide without tags is in every edition. Two editions are there without being
+(the model is that of documents, `decker-doc/src/edition/mod.rs`; what is only for slides is in
+`decker-slides/src/editions.rs`). A slide without tags is in every edition. Two editions are there without being
 written: the **talk** (decker Talk, Stage's present mode, the PDF of one page a click), which shows the tag `talk`, and the
 **handout** (the PDF of one page a slide), which shows `handout`. `decker_slides::Output` names these two.
 
@@ -338,7 +339,8 @@ project.
 
 A window presents an edition with `Call::SlidesPresentEdition`: the session then gives its pages (`SlidesPresent`,
 `SlidesLayers`), and the host tells every window (`WindowRequest::PresentsEdition`), so that decker Talk's
-audience window asks for them again. `values`, `answers` and `question_text` say nothing about slides: Problems notes them.
+audience window asks for them again. An edition of one's own prints the values of its own file, if it names one, in every
+file and when it is presented (`OpenPresentation::values_of`).
 Two people's versions of a presentation are not merged slide by slide, so there is no choice of tags to receive.
 
 **A slide has one number, that of the talk** (`Settings::slide_numbers`, `slide_label` in `editions.rs`). The
@@ -346,8 +348,9 @@ handout prints it too. A slide that is only in the handout has a number between 
 in the talk leaves a gap on paper; `{{slides}}` counts the slides of the talk. With `slide_numbers = "each"`, the talk
 and the handout count their own slides, and a slide can have two numbers. In both, the editor (the canvas, the
 thumbnails) shows a slide's talk number when it is in the talk, else its handout number, in the footer and in the mark
-"H 12.1" of its thumbnail; a draft shows none (`slideNumbers` in `slides/editions.ts`). When the two differ, the
-status bar says both.
+"H 12.1" of its thumbnail; a draft shows none. When the two differ, the
+status bar says both. Windows work out none of this: `Reply::SlidesModel` sends the presentation with `shown`, which has
+the slides of each edition and the numbers of each slide (`Presentation::shown`).
 
 **How it is typeset: the output is an option of the compile.**
 `decker_typeset::slides::Options::output` is `None` for every slide, numbered as in

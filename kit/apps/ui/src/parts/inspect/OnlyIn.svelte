@@ -12,6 +12,9 @@
   }
   let { document }: Props = $props();
 
+  /** The tags what is selected needs as well, being inside something that has them. */
+  const around = $derived((document.shown?.around ?? []).map((tags) => tags.join(", ")).join(" + "));
+
   let known: string[] = $state.raw([]);
   $effect(() => {
     void document.revision;
@@ -29,3 +32,12 @@
   hint={say("only.hint")}
   onchange={(value) => document.input({ type: "SetOnly", value })}
 />
+{#if around}<p class="hint" data-around>{say("only.around", { tags: around })}</p>{/if}
+
+<style>
+  .hint {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
+</style>

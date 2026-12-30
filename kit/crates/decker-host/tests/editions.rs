@@ -145,3 +145,57 @@ fn an_edition_is_presented_in_every_window_until_the_talk_is_again() {
     assert_eq!(present(json!(null)), "Done");
     assert_eq!(shown(), [true, true, false, false]);
 }
+
+#[test]
+fn an_edition_of_a_presentation_prints_its_own_values() {
+    let place = tempfile::tempdir().expect("a folder");
+    let write = |name: &str, text: &str| std::fs::write(place.path().join(name), text).expect("written");
+    let deck = "format = 7\n[editions.b]\nvalues = \"values-B.toml\"\n[editions.gone]\nvalues = \"values-C.toml\"\n\
+                [[slides]]\n[[slides.elements]]\ntype = \"text\"\nrect = [60, 30, 840, 80]\n\
+                paragraphs = [{ text = \"It is $val.depth$.\" }]\n";
+    write("presentation.toml", deck);
+    write("values.toml", "[values]\ndepth = 1111\n");
+    write("values-B.toml", "[values]\ndepth = 2222\n");
+    let host = Host::new(|_| {}).with_area(place::away());
+    call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
+    call(&host, json!({"type": "Settle", "value": {"session": 1}}));
+
+    // In a file, by the edition.
+    let printed = |edition: Option<&str>| {
+        let out = tempfile::tempdir().expect("a folder");
+        let to = out.path().join("project");
+        let asked = json!({"session": 1, "format": "TypstProject", "path": to, "edition": edition});
+        let reply = call(&host, json!({"type": "Export", "value": asked}));
+        assert_eq!(reply["type"], "Exported", "{reply}");
+        let files = std::fs::read_dir(&to).expect("a project").flatten();
+        let text: String = files.filter_map(|file| std::fs::read_to_string(file.path()).ok()).collect();
+        (text.contains("1111"), text.contains("2222"))
+    };
+    assert_eq!((printed(None), printed(Some("b"))), ((true, false), (false, true)));
+
+    // In a PDF, by the edition or by the file a person chooses.
+    let path = place.path().join("out.pdf");
+    let pdf = |choices: Value| {
+        let asked = json!({"session": 1, "path": path, "of": "Handout", "choices": choices});
+        call(&host, json!({"type": "SlidesExportPdf", "value": asked}))
+    };
+    assert_eq!(pdf(json!({"values": "values-B.toml"}))["type"], "Done");
+    let said = pdf(json!({"edition": "gone"}));
+    assert_eq!(said["value"], "values-C.toml is not in the document folder.");
+    let check = call(&host, json!({"type": "PdfCheck", "value": {"session": 1, "choices": {}}}));
+    assert_eq!(check["value"]["value_files"], json!(["values.toml", "values-B.toml"]));
+
+    // On the screen, in every window.
+    let model = call(&host, json!({"type": "SlidesModel", "value": {"session": 1}}));
+    let slide = &model["value"]["slides"][0]["id"];
+    let page = || call(&host, json!({"type": "SlidesPresent", "value": {"session": 1, "slide": slide, "click": 0}}));
+    let present = |edition: Value| {
+        call(&host, json!({"type": "SlidesPresentEdition", "value": {"session": 1, "edition": edition}}))
+    };
+    let talk = page();
+    assert_eq!(present(json!("b"))["type"], "Done");
+    assert_ne!(page()["value"]["page"]["svg"], talk["value"]["page"]["svg"]);
+    assert_eq!(present(json!("gone"))["type"], "Failed");
+    assert_eq!(present(Value::Null)["type"], "Done");
+    assert_eq!(page()["value"]["page"]["svg"], talk["value"]["page"]["svg"]);
+}

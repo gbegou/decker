@@ -6,7 +6,7 @@ use decker_text::Text;
 use super::fields::one;
 use super::{words, By, Tally};
 use crate::difference::{Difference, DifferenceOf};
-use crate::editions::Edition;
+use crate::edition::Edition;
 use crate::format::field;
 use crate::meta::Metadata;
 use crate::picture_info::PictureInfo;

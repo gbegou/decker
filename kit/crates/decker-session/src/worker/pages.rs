@@ -203,6 +203,6 @@ impl Worker {
     /// Sends what to draw of the selection.
     pub(super) fn emit_shown(&mut self) {
         let shown = self.open.shown();
-        self.emit(Event::Shown(shown));
+        self.emit(Event::Shown(Box::new(shown)));
     }
 }

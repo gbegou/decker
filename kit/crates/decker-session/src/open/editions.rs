@@ -2,7 +2,7 @@
 //! leaves out.
 
 use decker_doc::edit::EditError;
-use decker_doc::{Block, Edition};
+use decker_doc::{Block, BlockAttrs, Edition};
 use decker_typeset::Spot;
 
 use super::{OpenDocument, Selection};
@@ -15,7 +15,7 @@ impl OpenDocument {
 
     /// Where on the pages `first` to `last` (both included) is what an edition leaves out, to dim it. Nothing for an
     /// edition the document has not, or while the pages are not typeset.
-    pub fn left_out_spots(&self, edition: &str, first: usize, last: usize) -> Vec<Spot> {
+    pub fn hidden_spots(&self, edition: &str, first: usize, last: usize) -> Vec<Spot> {
         let Some(geometry) = self.view.geometry() else { return Vec::new() };
         let editions = self.editions();
         let Some(edition) = editions.iter().find(|one| one.id == edition) else { return Vec::new() };
@@ -57,17 +57,16 @@ impl OpenDocument {
     }
 
     /// The tags of the selected blocks, `None` when they have not the same.
-    pub(super) fn only_here(&self) -> Option<Vec<String>> {
+    pub(super) fn tags_here(&self) -> Option<BlockAttrs> {
         let blocks = self.blocks_selected();
-        let first = blocks.first().map(|block| &block.attrs.only);
-        let is_same = blocks.iter().all(|block| Some(&block.attrs.only) == first);
-        is_same.then(|| first.cloned().unwrap_or_default())
+        let Some(first) = blocks.first() else { return Some(BlockAttrs::default()) };
+        blocks.iter().all(|block| block.attrs.has_tags_of(&first.attrs)).then(|| first.attrs.tags_alone())
     }
 
     /// Gives the selected blocks these tags.
     pub(super) fn set_only_here(&mut self, only: Vec<String>) -> Result<bool, EditError> {
         let blocks: Vec<_> = self.blocks_selected().iter().map(|block| block.id).collect();
-        if blocks.is_empty() || self.only_here().as_ref() == Some(&only) {
+        if blocks.is_empty() || self.tags_here().is_some_and(|tags| tags.only == only) {
             return Ok(false);
         }
         self.command(decker_doc::edit::Command::SetOnly { blocks, only })?;

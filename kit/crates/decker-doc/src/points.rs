@@ -1,7 +1,7 @@
 //! The points of an exam, added up for each of its editions.
 
 use crate::block::Block;
-use crate::editions::left_out;
+use crate::edition::hidden_from;
 
 /// The points among these blocks that an edition showing the tags `shows` prints, added up; `None` when none says
 /// points.
@@ -21,8 +21,8 @@ pub fn points_among<'a>(blocks: impl IntoIterator<Item = &'a Block>, shows: &[St
     /// Tenths and hundredths added up are not whole for a computer: 0.1 + 0.2 is 0.30000000000000004.
     const PRECISION: f64 = 1e6;
     let blocks: Vec<&Block> = blocks.into_iter().collect();
-    let hidden = left_out(blocks.iter().copied(), shows);
-    let printed = blocks.into_iter().filter(|block| !hidden.contains(&block.id) && !block.is_struck());
+    let hidden = hidden_from(blocks.iter().copied(), shows);
+    let printed = blocks.into_iter().filter(|block| !hidden.contains_key(&block.id) && !block.is_struck());
     let points: Vec<f64> = printed.filter_map(|block| block.kind.answer()?.points).collect();
     (!points.is_empty()).then(|| (points.iter().sum::<f64>() * PRECISION).round() / PRECISION)
 }

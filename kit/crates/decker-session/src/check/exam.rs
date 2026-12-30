@@ -3,15 +3,15 @@
 //! The editions that print one file of values are compared: they are the copies of one variant. Their order is always
 //! the same, since they are made from one text.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{left_out, points_among, Block, BlockId, Diagnostic, Edition, Place, Theorem};
+use decker_doc::{hidden_from, points_among, Block, BlockId, Diagnostic, Edition, Place, Theorem, Why};
 use decker_science::values::VALUES_FILE;
 
 use super::Checked;
 
 /// An edition, and the blocks it leaves out.
-type Copy<'a> = (&'a Edition, BTreeSet<BlockId>);
+type Copy<'a> = (&'a Edition, BTreeMap<BlockId, Why>);
 
 /// Finds the questions that only some copies of a variant print, those whose points are not the same in each, and the
 /// solutions that a key leaves out.
@@ -20,7 +20,7 @@ pub(super) fn agrees(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let mut variants: Vec<(&str, Vec<Copy<'_>>)> = Vec::new();
     for edition in &checked.document.meta.editions {
         let file = if edition.values.is_empty() { VALUES_FILE } else { edition.values.as_str() };
-        let copy = (edition, left_out(blocks, &edition.shows));
+        let copy = (edition, hidden_from(blocks, &edition.shows));
         match variants.iter_mut().find(|(values, _)| *values == file) {
             Some((_, copies)) => copies.push(copy),
             None => variants.push((file, vec![copy])),
@@ -46,7 +46,7 @@ pub(super) fn agrees(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 fn differs(question: &[Block], copies: &[Copy<'_>]) -> Option<Diagnostic> {
     let place = Place::Block(question.first()?.id);
     let (with, without): (Vec<&Copy<'_>>, Vec<&Copy<'_>>) =
-        copies.iter().partition(|(_, hidden)| !hidden.contains(&question[0].id));
+        copies.iter().partition(|(_, hidden)| !hidden.contains_key(&question[0].id));
     if with.is_empty() {
         return None;
     }
@@ -81,14 +81,14 @@ fn names(copies: &[&Copy<'_>]) -> String {
 }
 
 /// The solutions a key leaves out, while it prints the question and no other solution of it.
-fn solutions_left_out(blocks: &[Block], key: &Edition, hidden: &BTreeSet<BlockId>, found: &mut Vec<Diagnostic>) {
+fn solutions_left_out(blocks: &[Block], key: &Edition, hidden: &BTreeMap<BlockId, Why>, found: &mut Vec<Diagnostic>) {
     let solutions = blocks.iter().enumerate().filter(|(_, block)| block.kind.is_solution());
     let (out, printed): (Vec<usize>, Vec<usize>) =
-        solutions.map(|(at, _)| at).partition(|at| hidden.contains(&blocks[*at].id));
+        solutions.map(|(at, _)| at).partition(|at| hidden.contains_key(&blocks[*at].id));
     let answered: BTreeSet<usize> = printed.into_iter().filter_map(|at| asked_before(blocks, at)).collect();
     for at in out {
         let Some(question) = asked_before(blocks, at) else { continue };
-        if hidden.contains(&blocks[question].id) || answered.contains(&question) {
+        if hidden.contains_key(&blocks[question].id) || answered.contains(&question) {
             continue;
         }
         let message = format!("{} prints this question without its solution.", key.title());
@@ -102,7 +102,7 @@ fn solutions_left_out(blocks: &[Block], key: &Edition, hidden: &BTreeSet<BlockId
 fn asked_before(blocks: &[Block], at: usize) -> Option<usize> {
     let depth = blocks[at].attrs.depth();
     let is_asked = |block: &Block| {
-        let is_beside = block.attrs.depth() == depth && block.kind.answer().is_none() && block.tags().next().is_none();
+        let is_beside = block.attrs.depth() == depth && block.kind.answer().is_none() && block.readers().are_all();
         block.attrs.depth() < depth || is_beside
     };
     blocks[..at].iter().rposition(is_asked)

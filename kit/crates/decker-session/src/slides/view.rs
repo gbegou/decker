@@ -31,7 +31,8 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use decker_doc::Diagnostic;
+use decker_doc::{usual_of_slides, Audience, Diagnostic};
+use decker_science::Values;
 use decker_slides::{Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId, SlidesPdf};
 use decker_typeset::slides::{
     geometry, stands_alone, typeset, typeset_after, Options, Pages, SlideGeometry, Typeset, LAYER_MARGIN,
@@ -300,7 +301,8 @@ impl SlideView {
     /// The pages of an output of the presentation. The talk's are those kept for presenting
     /// (made then if needed); those of every slide are the editor's; the
     /// handout's and the notes' are typeset then and not kept: they are made only on export,
-    /// and their numbers differ from the editor's. So are the pages of an edition that is asked for.
+    /// and their numbers differ from the editor's. So are the pages of an edition that is asked for, and those with
+    /// values that are not the presentation's.
     ///
     /// The answer is a `Cow` ("clone on write"): a loan of the pages that are kept, or pages
     /// of its own.
@@ -316,7 +318,7 @@ impl SlideView {
         edition: Option<&str>,
     ) -> Result<Cow<'_, Typeset>, String> {
         let Printed { presentation, pages, output } = printed(asked.presentation, of, edition)?;
-        if edition.is_some() {
+        if edition.is_some() || asked.edition.values.is_some() {
             let failed = self.still_failed(&presentation);
             let options = Options { pages, output, failed, ..asked.options.clone() };
             return Asked { presentation: &presentation, ..asked }.typeset(&options).map(Cow::Owned);
@@ -451,17 +453,23 @@ pub(crate) struct Asked<'a> {
 }
 
 /// The edition that is presented: the talk, unless another is asked for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct PresentedEdition {
     /// Its id.
     pub id: String,
     /// Which slides of the presentation given with it are presented; `None` for all of them.
     pub output: Option<Output>,
+    /// The values of its own file; `None` for those of the presentation, which its state says.
+    pub values: Option<Arc<Values>>,
 }
 
 impl Default for PresentedEdition {
     fn default() -> Self {
-        PresentedEdition { id: Output::Talk.id().to_string(), output: Some(Output::Talk) }
+        PresentedEdition {
+            id: usual_of_slides(Audience::Watches).to_string(),
+            output: Some(Output::Talk),
+            values: None,
+        }
     }
 }
 

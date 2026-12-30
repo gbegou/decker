@@ -1,5 +1,5 @@
-//! Solutions, which hold several blocks: what is typed, pasted and inserted there stays there, or a paper would
-//! print it.
+//! Blocks that only some editions have, a solution among them: what is typed, pasted and inserted in one stays there, or
+//! everybody would read it.
 
 use decker_session::PdfChoices;
 
@@ -149,7 +149,7 @@ fn an_edition_prints_its_own_values() {
 fn what_an_edition_leaves_out_is_dimmed_on_the_pages_asked_for() {
     let (_place, mut open) = open("All.\n\n::: {only=\"internal\"}\n$$ x = 1 $$\n:::\n\n::: {.solution}\nSo.\n:::\n");
     open.refresh(&Engine::new());
-    let dimmed = |edition, page| open.left_out_spots(edition, page, page).len();
+    let dimmed = |edition, page| open.hidden_spots(edition, page, page).len();
     assert_eq!((dimmed("", 0), dimmed("", 1), dimmed("all", 0), dimmed("other", 0)), (2, 0, 0, 0));
 }
 

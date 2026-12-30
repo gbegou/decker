@@ -289,7 +289,7 @@ impl Drafting<'_> {
             Edit::Move { blocks, after } => self.shift(&blocks, after),
             Edit::SetOnly { blocks, only } => blocks.iter().try_for_each(|id| {
                 let mut attrs = self.draft.document().blocks()[self.rank(*id)?].attrs.clone();
-                attrs.only = decker_doc::tags_in(&only);
+                attrs.set_only(decker_doc::tags_in(&only));
                 self.apply(Operation::SetAttrs { block: BlockId(*id), attrs })
             }),
             Edit::KeepChapters { in_files, blocks } => {
@@ -358,13 +358,13 @@ impl Drafting<'_> {
         let rest = blocks.split_off(1);
         let old = self.draft.document().blocks()[at].attrs.clone();
         for (attrs, kind) in blocks {
+            // Its tags are not lost by an answer that does not say them: it would be in every edition.
+            let attrs = if attrs.only.is_empty() { attrs.with_tags_of(&old) } else { attrs };
             let attrs = BlockAttrs {
                 label: attrs.label.or_else(|| old.label.clone()),
                 continues: old.continues,
                 deeper: old.deeper,
                 revision: old.revision.clone(),
-                // Its tags are not lost by an answer that does not say them: it would be in every edition.
-                only: if attrs.only.is_empty() { old.only.clone() } else { attrs.only },
                 ..attrs
             };
             self.apply(Operation::SetKind { block: BlockId(id), kind })?;

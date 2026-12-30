@@ -233,12 +233,13 @@ impl OpenDocument {
     pub(super) fn paragraph_after(&mut self, block: BlockId) -> Result<bool, EditError> {
         let depth = self.document.block(block).map_or(0, decker_doc::depth_next_to);
         let before = self.document.block(block).filter(|before| before.attrs.depth() == depth);
-        let only = before.map(|before| before.attrs.only.clone()).unwrap_or_default();
+        let tags = before.map(|before| before.attrs.tags_alone()).unwrap_or_default();
         let steps = self.history.depth();
         self.command(insertion(Some(block), BlockKind::Paragraph(Paragraph::default()), depth))?;
         let made = self.document.index_of(block).and_then(|rank| self.document.blocks().get(rank + 1));
-        if let Some(made) = made.filter(|made| made.attrs.only != only).map(|made| made.id) {
-            self.command(Command::SetOnly { blocks: vec![made], only })?;
+        if let Some(made) = made.filter(|made| !made.attrs.has_tags_of(&tags)) {
+            let (block, attrs) = (made.id, made.attrs.clone().with_tags_of(&tags));
+            self.command(Command::ChangeAttrs { block, attrs })?;
             self.join_gesture(steps);
         }
         Ok(true)

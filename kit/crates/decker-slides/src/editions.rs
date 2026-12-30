@@ -1,14 +1,16 @@
 //! Editions of a presentation: the talk, the handout, and those of its own.
 //!
-//! A slide can carry **tags** ([`SlideAttrs::only`]), as a block of a document can: it is then only in the editions
-//! that show one of them. Every presentation has two editions without saying so: the **talk** (what decker Talk and
-//! Stage's present mode show, and the PDF of clicks), which shows the tag `talk`, and the **handout** (the PDF of one
-//! page a slide), which shows the tag `handout`. A slide without tags is in both; one with the tag `draft`, which no
-//! edition shows, stays in the editor.
+//! The model is that of `decker_doc`, whose `edition` folder states it: a slide has [`Readers`] as a block has. Every
+//! presentation has two editions without saying so: the **talk** (what decker Talk and Stage's present mode show, and
+//! the PDF of clicks), which shows the tag `talk`, and the **handout** (the PDF of one page a slide), which shows the
+//! tag `handout`. A slide without tags is in both; one with the tag `draft`, which no edition shows, stays in the
+//! editor.
 //!
-//! A presentation can have editions of its own beside them, a short version or one for the students. Such an edition
-//! is a presentation with its slides alone ([`Presentation::in_edition`]): nothing of the others is in any file made of
-//! it, their notes included.
+//! An edition of its own is a presentation with its slides alone ([`Presentation::in_edition`]): nothing of the others
+//! is in any file made of it, their notes included.
+//!
+//! A window does not work any of this out: [`Presentation::shown`] tells it which slides each edition has, and their
+//! numbers.
 //!
 //! # Numbers
 //!
@@ -41,7 +43,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use decker_doc::{Edition, EVERYTHING};
+use decker_doc::{Edition, Readers, EVERYTHING, HANDOUT, TALK};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -66,18 +68,9 @@ impl Output {
     /// Its id, which is also the tag it shows.
     pub fn id(self) -> &'static str {
         match self {
-            Output::Talk => "talk",
-            Output::Handout => "handout",
+            Output::Talk => TALK,
+            Output::Handout => HANDOUT,
         }
-    }
-
-    /// The edition it is.
-    fn edition(self) -> Edition {
-        let name = match self {
-            Output::Talk => "Talk",
-            Output::Handout => "Handout",
-        };
-        Edition { id: self.id().into(), name: name.into(), shows: vec![self.id().into()], ..Edition::default() }
     }
 }
 
@@ -92,15 +85,44 @@ pub enum SlideNumbers {
     Each,
 }
 
+/// The slides of each edition and their numbers, as a window shows them.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct SlidesShown {
+    /// Each edition a person can choose with its slides, in order: the talk and the handout first, everything last.
+    pub editions: Vec<EditionSlides>,
+    /// The numbers of each slide, in the order of the slides.
+    pub numbers: Vec<SlideNumber>,
+}
+
+/// An edition and the slides it has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct EditionSlides {
+    /// The edition.
+    pub edition: Edition,
+    /// Its slides, in order.
+    pub slides: Vec<SlideId>,
+}
+
+/// The numbers of a slide.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct SlideNumber {
+    /// The slide.
+    pub slide: SlideId,
+    /// Its number in the talk; `None` when it is not in it.
+    pub talk: Option<String>,
+    /// Its number in the handout; `None` when it is not in it.
+    pub handout: Option<String>,
+}
+
 impl SlideAttrs {
-    /// Whether a slide is in the talk, or in the handout.
-    pub fn is_in(&self, output: Output) -> bool {
-        self.only.is_empty() || self.only.iter().any(|tag| tag == output.id())
+    /// Who sees the slide.
+    pub fn readers(&self) -> Readers<'_> {
+        Readers::default().and(&self.only)
     }
 
-    /// Whether a slide is in an edition that shows these tags.
-    fn is_shown(&self, shows: &[String]) -> bool {
-        self.only.is_empty() || self.only.iter().any(|tag| shows.contains(tag))
+    /// Whether a slide is in the talk, or in the handout.
+    pub fn is_in(&self, output: Output) -> bool {
+        self.readers().are_of(&[output.id().to_string()])
     }
 }
 
@@ -108,10 +130,43 @@ impl Presentation {
     /// The editions a person can choose: the talk, the handout, those of the presentation, then every slide. One of the
     /// presentation's own that takes the id of another is not among them.
     pub fn editions(&self) -> Vec<Edition> {
-        let all = Edition { id: EVERYTHING.into(), name: "Every slide".into(), ..Edition::default() };
-        let built_in = [Output::Talk.edition(), Output::Handout.edition()];
+        let built_in = [Output::Talk.id(), Output::Handout.id()].map(|id| Edition::built_in(id, [id]));
+        let all = Edition::built_in(EVERYTHING, [] as [&str; 0]);
         let own = self.own_editions().cloned();
         built_in.into_iter().chain(own).chain([all]).collect()
+    }
+
+    /// The slides each of these editions has, and the numbers of the slides.
+    ///
+    /// ```
+    /// use decker_slides::{Presentation, SlideAttrs};
+    ///
+    /// let mut presentation = Presentation::new();
+    /// let only = ["", "handout", "draft"].map(|tag| decker_doc::tags_in([tag]));
+    /// let ids = only.map(|only| presentation.push_slide(SlideAttrs { only, ..SlideAttrs::default() }));
+    /// let shown = presentation.shown();
+    /// let of = |rank: usize| (shown.editions[rank].edition.id.as_str(), shown.editions[rank].slides.len());
+    /// assert_eq!([of(0), of(1), of(2)], [("talk", 1), ("handout", 2), ("all", 3)]);
+    /// assert_eq!((shown.numbers[1].talk.clone(), shown.numbers[1].handout.as_deref()), (None, Some("1.1")));
+    /// ```
+    pub fn shown(&self) -> SlidesShown {
+        let slides = self.slides();
+        let editions = self.editions().into_iter().map(|edition| {
+            let is_shown = |slide: &&Slide| edition.id == EVERYTHING || slide.attrs.readers().are_of(&edition.shows);
+            let slides = slides.iter().filter(is_shown).map(|slide| slide.id).collect();
+            EditionSlides { edition, slides }
+        });
+        let numbers = slides.iter().enumerate().map(|(rank, slide)| SlideNumber {
+            slide: slide.id,
+            talk: slide_label(self, rank, Some(Output::Talk)),
+            handout: slide_label(self, rank, Some(Output::Handout)),
+        });
+        SlidesShown { editions: editions.collect(), numbers: numbers.collect() }
+    }
+
+    /// The edition of its own with this id.
+    pub fn own_edition(&self, id: &str) -> Option<&Edition> {
+        self.own_editions().find(|edition| edition.id == id)
     }
 
     /// The editions of its own.
@@ -149,11 +204,11 @@ impl Presentation {
                 return Ok((Cow::Borrowed(self), Some(output)));
             }
         }
-        let Some(edition) = self.own_editions().find(|edition| edition.id == id) else {
+        let Some(edition) = self.own_edition(id) else {
             let known: Vec<String> = self.editions().into_iter().map(|edition| edition.id).collect();
             return Err(format!("The presentation has no edition \"{id}\". It has: {}.", known.join(", ")));
         };
-        let mut made = self.keeping(|slide| slide.attrs.is_shown(&edition.shows));
+        let mut made = self.keeping(|slide| slide.attrs.readers().are_of(&edition.shows));
         for slide in made.slides_mut() {
             slide.attrs.only.clear();
         }

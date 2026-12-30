@@ -118,7 +118,7 @@ impl Writer<'_> {
         let first = if first.is_empty() { first } else { format!("\\nocite{{{first}}}\n") };
         let has_numbers = ["\\begin{", "\\footnote", "\\caption"].iter().any(|sign| written.contains(sign));
         // A solution has an environment of its own, which counts apart too.
-        if block.kind.is_solution() || !has_numbers {
+        if block.kind.is_solution() && self.solution_letter.as_ref() == Some(&letter) || !has_numbers {
             return first + &written;
         }
         self.has_apart = true;

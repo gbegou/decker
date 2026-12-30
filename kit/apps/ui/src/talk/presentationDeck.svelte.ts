@@ -13,7 +13,7 @@ import { clicksOf, momentsOf, type Moment } from "../slides/present";
 import type { Edition } from "../wire/Edition";
 import type { InkPlace } from "../wire/InkPlace";
 import type { PageView } from "../wire/PageView";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SessionId } from "../wire/SessionId";
 import type { Showing } from "../wire/Showing";
 import type { Size } from "../wire/Size";
@@ -26,7 +26,7 @@ import type { Deck, DeckLink, DeckNotes } from "./deck";
 export interface PresentationSource {
   readonly session: SessionId;
   /** The presentation, whole, once it has come. */
-  readonly model: Presentation | null;
+  readonly model: SlidesModel | null;
   /** The edition presented; `null` for the talk. */
   readonly presented: string | null;
   /** Presents an edition in every window. */
@@ -47,7 +47,7 @@ export class PresentationDeck implements Deck {
   /** The slides whose picture was asked for the strip. */
   private asked = new Set<SlideId>();
   /** The model the pictures of the strip are of: another (an edit in Stage) asks them again. */
-  private pictured: Presentation | null = null;
+  private pictured: SlidesModel | null = null;
   /** The layers asked for, by the slide as it was then: an edit makes another slide, asked again. */
   private layered = new WeakMap<Slide, Promise<SlideLayers | null>>();
   /** Every moment of the talk, following the model. */
@@ -126,8 +126,8 @@ export class PresentationDeck implements Deck {
   private prepare(after: SlideId): void {
     const { model, presented } = this.source;
     const slides = model ? slidesIn(model, presented) : [];
-    const rank = slides.findIndex((slide) => slide.id === after);
-    const next = slides.slice(rank + 1).find((slide) => clicksOf(slide) > 0);
+    const following = slides.slice(slides.indexOf(after) + 1).map((id) => findSlide(model, id));
+    const next = following.find((slide) => slide !== null && clicksOf(slide) > 0);
     if (next && !this.layered.has(next)) this.layered.set(next, this.source.layers(next.id));
   }
 

@@ -152,7 +152,7 @@ impl Cleaner {
     /// document is the whole one, not what is left of it.
     #[must_use]
     pub fn of(document: &Document) -> Cleaner {
-        Cleaner { left_out: document.entries_left_out(), ..Cleaner::new(&document.meta) }
+        Cleaner { left_out: document.hidden_entries(), ..Cleaner::new(&document.meta) }
     }
 
     /// A file as it is to be exported. `name` tells its kind by its ending.

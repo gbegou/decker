@@ -74,7 +74,7 @@ name = "Short version"
 shows = ["short"]
 ```
 
-The `values`, `answers` and `question_text` that an edition of a document can have do nothing for slides.
+Add `values = "values-short.toml"` if this edition prints other [named values](write/values.md#make-a-variant).
 
 Each author is an `[[authors]]` table with `name`, `email`, `orcid`, `corresponding`, and `affiliations`: `[1, 2]` means
 the first and second institution in your list. Each `[[pictures]]` table holds the [caption and credit](stage/elements.md#captions-and-credits)

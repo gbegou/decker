@@ -1,7 +1,7 @@
 // Tests of what the review panel of a presentation says.
 
 import { describe, expect, it } from "vitest";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Proposal } from "../wire/Proposal";
 import type { Proposed } from "../wire/Proposed";
 import type { ElementFrame } from "../wire/ElementFrame";
@@ -10,7 +10,7 @@ import type { SlideComment } from "../wire/SlideComment";
 import { aboutInWords, commentedNow, commentMarks, headline, selectionOn } from "./review";
 
 /** A presentation of two slides, 1 and 2, the first with an element, 10. */
-const model = { slides: [{ id: 1, elements: [{ id: 10, attrs: { name: "Tank" }, kind: { type: "Picture" } }] }, { id: 2, elements: [] }], layouts: [], themes: [] } as unknown as Presentation;
+const model = { slides: [{ id: 1, elements: [{ id: 10, attrs: { name: "Tank" }, kind: { type: "Picture" } }] }, { id: 2, elements: [] }], layouts: [], themes: [] } as unknown as SlidesModel;
 
 /** A proposal that does something. */
 const proposal = (what: unknown): Proposal => ({ id: 1, label: "", author: "", date: "", what: what as Proposed });

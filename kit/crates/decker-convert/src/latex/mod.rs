@@ -48,7 +48,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::Path;
 
-use decker_doc::{Block, BlockId, BlockKind, Diagnostic, Document, Listing, Place};
+use decker_doc::{Block, BlockId, BlockKind, Diagnostic, Document, Listing, Place, Theorem};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -111,6 +111,8 @@ struct Writer<'a> {
     theorems: BTreeSet<String>,
     /// The letters of the blocks counted apart (see `decker_doc::ApartParts`).
     letters: BTreeMap<BlockId, String>,
+    /// The letter of the solutions; `None` when they are counted with the rest.
+    solution_letter: Option<String>,
     /// The ranks of the equations that share a number with others (see `Document::equation_ranks`).
     ranks: BTreeMap<BlockId, usize>,
     /// Whether the blocks being written are in a part counted apart.
@@ -174,6 +176,7 @@ impl<'a> Writer<'a> {
             listings: false,
             theorems: BTreeSet::new(),
             letters,
+            solution_letter: decker_doc::ApartParts::letter_of(&document.meta, Theorem::SOLUTION),
             ranks: document.equation_ranks(),
             in_apart: false,
             has_apart: false,

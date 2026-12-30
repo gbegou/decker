@@ -93,8 +93,9 @@ impl OpenDocument {
     /// Whether the pages of a file are those of the window, which shows all. They are others when the edition leaves
     /// something out, when the numbers of a block have the letter of another of its tags, and with other values.
     pub(super) fn is_as_shown(&self, file: &ForFile<'_>) -> bool {
-        let has_choice = self.document.blocks().iter().any(|block| block.attrs.only.len() > 1);
-        !has_choice && !file.document.leaves_out() && *file.values == *self.options_on_pages(&self.document).values
+        let has_choice =
+            self.document.blocks().iter().any(|block| block.readers().conditions().any(|any| any.len() > 1));
+        !has_choice && !file.document.hides_any() && *file.values == *self.options_on_pages(&self.document).values
     }
 
     /// What a Typst project of the document is written with. A chapter that is open alone keeps the numbers it has in

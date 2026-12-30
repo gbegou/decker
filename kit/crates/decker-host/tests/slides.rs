@@ -116,9 +116,11 @@ fn a_window_opens_a_presentation_types_a_title_undoes_and_saves_all_in_json() {
 fn a_presentation_and_its_rectangles_come_back_from_json_exactly() {
     let (host, received, _place, session) = opened();
     next(&received, "SlideDelta");
-    let sent = model(&host, session);
+    let mut sent = model(&host, session);
+    let shown = sent.as_object_mut().and_then(|model| model.remove("shown")).expect("the slides of each edition");
     let read: Presentation = serde_json::from_value(sent.clone()).expect("a presentation");
     assert_eq!(serde_json::to_value(&read).expect("JSON"), sent);
+    assert_eq!(serde_json::to_value(read.shown()).expect("JSON"), shown);
 
     // An element dragged to where its frame says it is: nothing moves, to the bit.
     let delta = {

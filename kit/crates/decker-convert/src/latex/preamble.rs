@@ -61,7 +61,7 @@ const APART_BLOCK: &str = r"\newenvironment{apart}[1]{\startapart{#1}\ignorespac
 ";
 
 /// The environment of a solution: upright.
-const SOLUTION: &str = r"\newenvironment{solution}[1][]{\par\addvspace{\medskipamount}\startapart{S}%
+const SOLUTION: &str = r"\newenvironment{solution}[1][]{\par\addvspace{\medskipamount}\startapart{LETTER}%
   \noindent\textbf{WORD\if\relax\detokenize{#1}\relax\else\ (#1)\fi.}\ \ignorespaces}%
   {\par\stopapart\addvspace{\medskipamount}}
 ";
@@ -286,12 +286,21 @@ impl Writer<'_> {
             Numeral::Arabic => String::new(),
             other => format!("\\renewcommand{{\\thefootnote}}{{\\apartletter {}}}%\n  ", count(other, "footnote")),
         };
-        let mut out = APART.replace("COUNTERS", &counters.join(",")).replace("MARK", &mark);
+        let mut out = String::new();
+        if self.has_apart || self.solution_letter.is_some() {
+            out = APART.replace("COUNTERS", &counters.join(",")).replace("MARK", &mark);
+        }
         if self.has_apart {
             out.push_str(APART_BLOCK);
         }
         if self.theorems.contains(Theorem::SOLUTION) {
-            out.push_str(&SOLUTION.replace("WORD", &escape(&self.layout.words.theorem(Theorem::SOLUTION))));
+            let word = escape(&self.layout.words.theorem(Theorem::SOLUTION));
+            let solution = SOLUTION.replace("WORD", &word);
+            out.push_str(&match &self.solution_letter {
+                Some(letter) => solution.replace("LETTER", &escape(letter)),
+                // Counted with the rest: there is nothing to start nor to stop.
+                None => solution.replace("\\startapart{LETTER}", "").replace("\\stopapart", ""),
+            });
         }
         out
     }

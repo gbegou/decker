@@ -6,7 +6,7 @@ use std::path::Path;
 use decker_doc::Document;
 
 use crate::docx::tests::PICTURE;
-use crate::tests_solutions::{everything_in, says, unpacked};
+use crate::tests_editions::{everything_in, says, unpacked};
 
 /// A paper with a space of each form.
 const PAPER: &str = "+++

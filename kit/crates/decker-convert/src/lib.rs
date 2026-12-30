@@ -271,9 +271,9 @@ pub fn import_presentation(
 #[cfg(test)]
 mod tests_answers;
 #[cfg(test)]
-mod tests_notation_languages;
+mod tests_editions;
 #[cfg(test)]
-mod tests_solutions;
+mod tests_notation_languages;
 
 #[cfg(test)]
 mod tests {

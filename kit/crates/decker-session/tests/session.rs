@@ -48,7 +48,7 @@ fn until_delta(received: &Receiver<Event>) -> (Vec<Event>, Delta) {
 fn until_shown(received: &Receiver<Event>) -> Shown {
     loop {
         if let Event::Shown(shown) = received.recv_timeout(Duration::from_secs(60)).expect("the session answers") {
-            return shown;
+            return *shown;
         }
     }
 }

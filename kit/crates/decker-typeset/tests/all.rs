@@ -14,6 +14,7 @@ mod citations;
 mod common;
 mod damaged;
 mod definitions;
+mod edition_numbers;
 mod edition_rows;
 mod floated;
 mod heads;
@@ -33,7 +34,6 @@ mod room;
 mod samples;
 mod section_language;
 mod slides;
-mod solution_numbers;
 mod spoken;
 mod symbols;
 

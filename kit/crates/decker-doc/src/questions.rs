@@ -109,7 +109,7 @@ impl Document {
                 text: first_words(own),
                 section: heading(place.start).unwrap_or_default(),
                 points: (!points.is_empty()).then(|| points.iter().sum()),
-                tags: own[0].attrs.only.clone(),
+                tags: own[0].readers().tags().map(String::from).collect(),
                 values,
                 has_solution: own.iter().any(|block| block.kind.is_solution()),
             }
@@ -129,7 +129,7 @@ impl Document {
                 let (mut attrs, mut kind) = (block.attrs.clone(), block.kind.clone());
                 attrs.revision = None;
                 if at == 0 {
-                    attrs.only.clear();
+                    (attrs.only, attrs.around) = (Vec::new(), Vec::new());
                 }
                 if let BlockKind::ListItem(item) = &mut kind {
                     item.start = None;

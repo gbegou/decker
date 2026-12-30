@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideParagraph } from "../wire/SlideParagraph";
 import type { SlideSelection } from "../wire/SlideSelection";
@@ -18,20 +18,20 @@ const presentation = (dash: string) =>
     slides: [{ id: 1, attrs: { only: [] }, elements: [{ id: 3, attrs: {}, kind: { type: "Group", value: { elements: [shape(dash)] } } }, text, table] }],
     layouts: [{ name: "Title", style: { size: 20 }, elements: [], placeholders: [{ name: "title", rect: null }] }],
     themes: [],
-  }) as unknown as Presentation;
+  }) as unknown as SlidesModel;
 
 const on = (...elements: number[]): SlideSelection => ({ type: "Elements", value: { container: { type: "Slide", value: 1 }, elements } });
-const kindIn = (model: Presentation, id = 2) => findElement(model, id)?.kind;
+const kindIn = (model: SlidesModel, id = 2) => findElement(model, id)?.kind;
 
 /** What a panel sends for a line drawn otherwise. */
-function drawn(from: Presentation, dash: string, asks: number | null): Sent {
+function drawn(from: SlidesModel, dash: string, asks: number | null): Sent {
   const command = changeFields({ type: "Content" }, kindIn(from), kindIn(presentation(dash)));
   if (!command) throw new Error("nothing is sent");
   return { command, selection: on(2), asks };
 }
 
 /** The presentation with one command laid over it. */
-function after(command: SlideCommand, selection: SlideSelection): Presentation {
+function after(command: SlideCommand, selection: SlideSelection): SlidesModel {
   const laid = withSent(presentation("solid"), { command, selection, asks: 0 });
   if (!laid) throw new Error("nothing is laid");
   return laid;
@@ -71,7 +71,7 @@ describe("what was sent and not answered", () => {
   it("is laid over the paragraphs selected, and over all of them when the element is", () => {
     const command: SlideCommand = { type: "FormatParagraphs", value: { type: "Align", value: "Center" } };
     const place = { element: 4, part: { type: "Paragraph" as const, value: 1 }, offset: 0 };
-    const paragraphs = (model: Presentation) => (kindIn(model, 4) as { value: { body: { paragraphs: SlideParagraph[] } } }).value.body.paragraphs;
+    const paragraphs = (model: SlidesModel) => (kindIn(model, 4) as { value: { body: { paragraphs: SlideParagraph[] } } }).value.body.paragraphs;
     const one = paragraphs(after(command, { type: "Text", value: { from: place, to: place } }));
     expect(one.map((paragraph) => paragraph.align)).toEqual([null, "Center"]);
     expect(paragraphs(after(command, on(4))).map((paragraph) => paragraph.align)).toEqual(["Center", "Center"]);

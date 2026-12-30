@@ -24,7 +24,7 @@
   <label class="row">
     <span>{say("edition.edition")}</span>
     <select data-field="edition" value={now.id} onchange={(event) => (chosen = event.currentTarget.value || null)} aria-describedby="edition-hint">
-      {#each editions as edition}<option value={edition.id}>{editionName(edition)}</option>{/each}
+      {#each editions as edition}<option value={edition.id}>{editionName(edition, slides)}</option>{/each}
     </select>
   </label>
   {#if hint}<p class="hint" id="edition-hint">{hint}</p>{/if}

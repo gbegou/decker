@@ -91,4 +91,8 @@ language: string | null,
 /**
  * The tags of the selected blocks, which say the editions they are in; `None` when they have not the same.
  */
-only: Array<string> | null, };
+only: Array<string> | null, 
+/**
+ * The tags they need as well, being written inside something that has them (`BlockAttrs::around`).
+ */
+around: Array<Array<string>>, };

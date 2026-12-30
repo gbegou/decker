@@ -20,12 +20,11 @@ use decker_doc::edit::Query;
 use decker_history::{Signer, VersionId};
 use decker_session::{check_slides_pdf, PdfChoices, PictureFormat, SlidesPdf};
 use decker_session::{create_presentation_with, is_presentation, OpenPresentation, SlideRequest, SlideSession};
-use decker_slides::Presentation;
 use decker_typeset::Engine;
 
 use crate::exchange;
 use crate::host::Host;
-use crate::messages::{Call, ExportFormat, Now, OpenedKind, Push, Reply, SessionId};
+use crate::messages::{Call, ExportFormat, Now, OpenedKind, Push, Reply, SessionId, SlidesModel};
 
 /// A presentation's session and what is kept beside it.
 pub(crate) struct OpenedSlides {
@@ -80,7 +79,7 @@ impl Host {
         let engine = Arc::clone(&self.engine);
         let (session, question): (SessionId, Question) = match call {
             Call::SlidesModel { session } => {
-                (session, Box::new(|open| Reply::SlidesModel(Box::new(open.presentation().clone()))))
+                (session, Box::new(|open| Reply::SlidesModel(Box::new(SlidesModel::of(open.presentation())))))
             }
             Call::SlidesCopy { session } => (
                 session,
@@ -174,7 +173,7 @@ impl Host {
             }
             Call::SayFormula { session, formula } => self.say_formula(session, formula),
             Call::PdfCheck { session, choices } => {
-                self.ask_slides(session, Box::new(move |open| pdf_check(open.presentation(), &choices)))
+                self.ask_slides(session, Box::new(move |open| pdf_check(open, &choices)))
             }
             Call::Editions { session } => {
                 let editions = |open: &mut OpenPresentation| open.presentation().editions();
@@ -371,7 +370,7 @@ fn exported(
     let done = match format {
         ExportFormat::PowerPoint => {
             let notations = open.companions().notations.as_ref();
-            open.for_powerpoint(edition).and_then(|made| {
+            open.for_powerpoint(edition.into()).and_then(|made| {
                 decker_convert::pptx::export(&made, notations, open.folder().path(), to)
                     .map_err(|error| error.to_string())
             })
@@ -379,7 +378,7 @@ fn exported(
         ExportFormat::Svg => pictures(open, engine, edition, (PictureFormat::Svg, to)),
         ExportFormat::Png => pictures(open, engine, edition, (PictureFormat::Png, to)),
         ExportFormat::TypstProject => {
-            open.typesetting_of(SlidesPdf::Handout, edition).and_then(|(made, files, options)| {
+            open.typesetting_of(SlidesPdf::Handout, edition.into()).and_then(|(made, files, options)| {
                 decker_convert::typst_project::export_presentation(engine, &made, &files, &options, to)
                     .map(|(_, problems)| problems)
                     .map_err(|error| error.to_string())
@@ -403,18 +402,21 @@ fn pictures(
     (format, to): (PictureFormat, &Path),
 ) -> Result<Vec<decker_doc::Diagnostic>, String> {
     let mut cleaner = decker_convert::Cleaner::new(&open.presentation().meta);
-    open.pictures(engine, (SlidesPdf::Handout, edition), format, to, &mut |name, content| cleaner.file(name, content))?;
+    open.pictures(engine, (SlidesPdf::Handout, edition.into()), format, to, &mut |name, content| {
+        cleaner.file(name, content)
+    })?;
     Ok(cleaner.finish())
 }
 
 /// What keeps a presentation from being the PDF chosen, and the metadata it would have.
-fn pdf_check(presentation: &Presentation, choices: &PdfChoices) -> Reply {
+fn pdf_check(open: &OpenPresentation, choices: &PdfChoices) -> Reply {
+    let presentation = open.presentation();
     let problems = check_slides_pdf(presentation, choices);
     Reply::PdfCheck {
         problems,
         written: Box::new(choices.written(&presentation.meta)),
         editions: presentation.editions(),
-        value_files: vec![],
+        value_files: open.folder().value_files(),
     }
 }
 

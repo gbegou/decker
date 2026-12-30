@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 
 use decker_doc::format::{ChapterFault, FormatError};
 use decker_doc::{BlockKind, Document, Paragraph};
+use decker_science::values::VALUES_FILE;
 use decker_text::Text;
 
 use crate::on_disk::OnDisk;
@@ -337,6 +338,16 @@ impl Folder {
         fonts.sort();
         stamps.extend(fonts.iter().map(|path| Written::dated(path)));
         stamps
+    }
+
+    /// The files of values in the folder, `values.toml` first when it is there: those a file can be exported with.
+    pub fn value_files(&self) -> Vec<String> {
+        let entries = std::fs::read_dir(self.path()).into_iter().flatten().flatten();
+        let names = entries.filter_map(|entry| entry.file_name().into_string().ok());
+        let mut found: Vec<String> =
+            names.filter(|name| name.starts_with("values") && name.ends_with(".toml")).collect();
+        found.sort_by_key(|name| (name != VALUES_FILE, name.clone()));
+        found
     }
 
     /// The text of a file beside the document (a bibliography), `None` when it is not

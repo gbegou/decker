@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{OpenPresentation, PictureFormat, SlidesPdf};
+use decker_session::{CopyOf, OpenPresentation, PictureFormat, SlidesPdf};
 use decker_typeset::Engine;
 
 use crate::export::{Arguments, Format};
@@ -14,7 +14,7 @@ use crate::{presentation, report};
 /// could not be written as the presentation has it.
 pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
     let mut open = presentation::open(named.folder())?;
-    let of = (arguments.of.pdf(), arguments.edition.as_deref());
+    let of = (arguments.of.pdf(), arguments.copied());
     // `unwrap_or_else` cannot pass an error on, so the place is chosen by a `match`.
     let to = |ending: &str| -> Result<PathBuf, String> {
         match &arguments.output {
@@ -43,8 +43,8 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
 }
 
 /// Writes the PowerPoint file.
-fn powerpoint(open: &OpenPresentation, edition: Option<&str>, to: &Path) -> Result<(), String> {
-    let (made, folder) = (open.for_powerpoint(edition)?, open.folder().path());
+fn powerpoint(open: &OpenPresentation, copied: CopyOf<'_>, to: &Path) -> Result<(), String> {
+    let (made, folder) = (open.for_powerpoint(copied)?, open.folder().path());
     let problems = decker_convert::pptx::export(&made, open.companions().notations.as_ref(), folder, to)
         .map_err(|error| error.to_string())?;
     report::print_presentation(&made, &problems);
@@ -55,7 +55,7 @@ fn powerpoint(open: &OpenPresentation, edition: Option<&str>, to: &Path) -> Resu
 /// Writes a picture of each page in a folder.
 fn pictures(
     open: &mut OpenPresentation,
-    of: (SlidesPdf, Option<&str>),
+    of: (SlidesPdf, CopyOf<'_>),
     format: PictureFormat,
     to: &Path,
 ) -> Result<(), String> {

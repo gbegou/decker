@@ -11,9 +11,11 @@
 //! frames, the caret), at once; a [`SlideDelta`] with the pages that differ, after typesetting.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 use std::time::Instant;
 
 use decker_doc::Diagnostic;
+use decker_science::Values;
 use decker_slides::edit::{Clipboard, Command, EditError, Editor, NewElement, Selection, Stamp};
 use decker_slides::{format, Container, Presentation, SlideId};
 use decker_typeset::slides::{design_frames, frames};
@@ -298,7 +300,7 @@ impl OpenPresentation {
         diagnostics.extend_from_slice(self.view.said());
         diagnostics.extend(unseen(&self.presentation));
         diagnostics.extend(unread(&self.presentation));
-        diagnostics.extend(editions(&self.presentation));
+        diagnostics.extend(editions(&self.presentation, Some(&self.folder)));
         // A stable sort keeps the order of the slides among equals.
         diagnostics.sort_by_key(|one| one.severity);
         let slides: Vec<SlideId> = self.presentation.slides().iter().map(|slide| slide.id).collect();
@@ -358,8 +360,10 @@ impl OpenPresentation {
     ///
     /// A sentence, when Typst refused the presentation.
     pub fn presented(&mut self, engine: &Engine, slide: SlideId, click: u32) -> Result<Option<SlidePage>, String> {
-        let (files, options) = self.typesetting();
-        let (made, edition) = presented_edition(&self.presentation, self.presented.as_deref());
+        let (files, mut options) = self.typesetting();
+        let values = self.values_of(self.presented.as_deref().into())?;
+        let (made, edition) = presented_edition(&self.presentation, self.presented.as_deref(), values);
+        options.texts.values = edition.values.clone().unwrap_or(options.texts.values);
         let asked = Asked {
             engine,
             presentation: &made,
@@ -378,12 +382,14 @@ impl OpenPresentation {
     ///
     /// A sentence, when Typst refused the presentation.
     pub fn layers(&mut self, engine: &Engine, slide: SlideId) -> Result<Option<SlideLayers>, String> {
-        let (files, options) = self.typesetting();
-        let (mut made, mut edition) = presented_edition(&self.presentation, self.presented.as_deref());
+        let (files, mut options) = self.typesetting();
+        let values = self.values_of(self.presented.as_deref().into())?;
+        let (mut made, mut edition) = presented_edition(&self.presentation, self.presented.as_deref(), values);
         if made.slide(slide).is_none() {
             // A slide that is not in the edition presented can still be played in the editor.
             (made, edition) = (Cow::Borrowed(&self.presentation), PresentedEdition::default());
         }
+        options.texts.values = edition.values.clone().unwrap_or(options.texts.values);
         let asked = Asked {
             engine,
             presentation: &made,
@@ -424,10 +430,11 @@ impl OpenPresentation {
     ///
     /// # Errors
     ///
-    /// A sentence, when the presentation has no such edition.
+    /// A sentence, when the presentation has no such edition, or the values of the edition cannot be read.
     pub fn present_edition(&mut self, id: Option<String>) -> Result<(), String> {
         if let Some(id) = &id {
             self.presentation.in_edition(id)?;
+            self.values_of(Some(id.as_str()).into())?;
         }
         self.presented = id;
         Ok(())
@@ -439,14 +446,16 @@ impl OpenPresentation {
     }
 }
 
-/// The presentation as the edition presented has it. One that was taken out since is the talk again.
+/// The presentation as the edition presented has it, with the values it prints. One that was taken out since is the
+/// talk again.
 fn presented_edition<'a>(
     presentation: &'a Presentation,
     id: Option<&str>,
+    values: Option<Arc<Values>>,
 ) -> (Cow<'a, Presentation>, PresentedEdition) {
     let of = |id: &str| {
         let (made, output) = presentation.in_edition(id).ok()?;
-        Some((made, PresentedEdition { id: id.to_string(), output }))
+        Some((made, PresentedEdition { id: id.to_string(), output, values }))
     };
     id.and_then(of).unwrap_or_else(|| (Cow::Borrowed(presentation), PresentedEdition::default()))
 }

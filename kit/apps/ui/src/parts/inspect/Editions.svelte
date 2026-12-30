@@ -18,7 +18,7 @@
     hasAnswers?: boolean;
     /** The points each prints, added up, by its id. */
     points?: Partial<Record<string, number>>;
-    /** Whether they are those of a presentation: they choose slides, and nothing else. */
+    /** Whether they are those of a presentation: they choose slides. */
     slides?: boolean;
     /** Changes them: `change` gets a copy to modify. */
     onchange: (change: (copy: Edition[]) => void) => void;
@@ -94,36 +94,36 @@
         spellcheck="false"
         {@attach kept(() => edition.shows.join(" "), (typed, of) => changeOne(of, (one) => (one.shows = tagsOf(typed))), { of: () => edition.id })}
       />
-      {#if !slides}<input
+      <input
         aria-label={say("edition.values")}
         placeholder={say("edition.values")}
         data-tip={say("edition.values")}
         autocomplete="off"
         spellcheck="false"
         {@attach kept(() => edition.values, (typed, of) => changeOne(of, (one) => (one.values = typed.trim())), { of: () => edition.id })}
-      />{/if}
-      {#if !slides && (hasAnswers || edition.answers !== "space")}
+      />
+      {#if hasAnswers || edition.exam.answers !== "space"}
         <label class="answers">
           <span>{say("edition.answers")}</span>
           <select
             data-edition-answers
-            value={edition.answers}
+            value={edition.exam.answers}
             onchange={(event) => {
               const answers = event.currentTarget.value as Answers;
-              changeOne(edition.id, (one) => (one.answers = answers));
+              changeOne(edition.id, (one) => (one.exam.answers = answers));
             }}
           >
             {#each ANSWERS as answers}<option value={answers}>{say(`edition.answers.${answers}`)}</option>{/each}
           </select>
         </label>
-        {#if edition.answers === "booklet"}
+        {#if edition.exam.answers === "booklet"}
           <label class="check">
             <input
               type="checkbox"
-              checked={edition.question_text}
+              checked={edition.exam.question_text}
               onchange={(event) => {
                 const shown = event.currentTarget.checked;
-                changeOne(edition.id, (one) => (one.question_text = shown));
+                changeOne(edition.id, (one) => (one.exam.question_text = shown));
               }}
             />
             <span>{say("edition.questionText")}</span>

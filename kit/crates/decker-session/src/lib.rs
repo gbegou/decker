@@ -82,6 +82,7 @@ mod source_view;
 mod spelling;
 mod spelling_document;
 mod spelling_text;
+mod tag_checks;
 mod typesetting;
 mod view;
 mod whole;
@@ -146,8 +147,8 @@ pub use bib_entries::{
     bib_entries, bib_entries_of, bib_entries_with, BibEntries, BibEntryEdit, BibEntryField, BibEntryRow,
 };
 pub use requests::{Event, Request, Settled, Typeset};
+pub use slides::{CopyOf, FieldsOf, MadePdf, PictureFormat};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
-pub use slides::{FieldsOf, MadePdf, PictureFormat};
 pub use source_view::{SourceFile, SourceForm, SourcePlace, SourceView};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};

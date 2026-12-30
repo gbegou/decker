@@ -3,7 +3,7 @@
 
 use decker_doc::edit::Command;
 use decker_doc::Edition;
-use decker_science::values::{with_value, Amount, Value, Values, Wrong, VALUES_FILE};
+use decker_science::values::{with_value, Amount, Value, VALUES_FILE};
 
 use super::values::{acceptable, Changed, ValueChange, Written};
 use super::OpenDocument;
@@ -12,17 +12,6 @@ use super::OpenDocument;
 pub(crate) const VARIANT: &str = "variant";
 
 impl OpenDocument {
-    /// The values a variant prints, from its file, with what is wrong there.
-    ///
-    /// # Errors
-    ///
-    /// A sentence, when the file is not there or is not TOML.
-    pub(super) fn variant(&self, file: &str) -> Result<(Values, Vec<Wrong>), String> {
-        let text = self.folder.read_beside(file).map_err(|error| error.to_string())?;
-        let text = text.ok_or_else(|| format!("{file} is not in the document folder."))?;
-        self.companions.values.variant(&text).map_err(|why| format!("Could not read {file}: {why}."))
-    }
-
     /// Works out a change of the file of a variant: the number of a value, or that it is as in `values.toml` again.
     pub(super) fn changed_variant(&self, file: &str, change: ValueChange) -> Result<Changed, String> {
         let before = self.folder.read_beside(file).map_err(|error| error.to_string())?;
@@ -57,7 +46,7 @@ impl OpenDocument {
     /// Works out a new variant: its file, which has its letter, the letter A in `values.toml` (`main` is its text)
     /// when that has none, and an edition for each that prints `values.toml`.
     pub(super) fn new_variant(&self, main: Option<String>) -> Result<Changed, String> {
-        let files = self.value_files();
+        let files = self.folder.value_files();
         let letter = ('B'..='Z').find(|letter| !files.contains(&file_of(*letter)));
         let letter = letter.ok_or("There are variants up to Z already.")?;
         let named = |letter: char| Value {

@@ -93,7 +93,10 @@ pub use colors::{contrast, Colors, BLACK, DEFAULT_ACCENT, DEFAULT_QUIET, WHITE};
 pub use compare::{compare_slides, without_ids, SlidePair};
 pub use credits::picture_credits;
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
-pub use editions::{is_built_in, slide_count, slide_label, slides_in, Output, SlideNumbers, DRAFT};
+pub use editions::{
+    is_built_in, slide_count, slide_label, slides_in, EditionSlides, Output, SlideNumber, SlideNumbers, SlidesShown,
+    DRAFT,
+};
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};
 pub use kinds::{

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SlideMisspelt } from "../wire/SlideMisspelt";
 import {
   applySlideMisspellings,
@@ -78,7 +78,7 @@ describe("the next misspelt word", () => {
       { id: 1, elements: [element(5), element(6)] },
       { id: 2, elements: [element(7)] },
     ],
-  } as unknown as Presentation;
+  } as unknown as SlidesModel;
   const words = new Map([
     [1, [word(6, 0, 2), word(5, 4, 6), word(5, 0, 2, 1)]],
     [2, [word(7, 3, 5), { site: { type: "Notes" as const, value: { slide: 2 } }, start: 0, end: 2 }]],

@@ -92,7 +92,7 @@ impl OpenDocument {
     pub fn values(&self, file: Option<&str>) -> Result<ValuesView, String> {
         let own = &self.companions.values;
         let file = file.filter(|file| *file != VALUES_FILE);
-        let read = file.map(|file| self.variant(file)).transpose()?;
+        let read = file.map(|file| self.companions.variant(&self.folder, file)).transpose()?;
         let mut uses: BTreeMap<String, usize> = BTreeMap::new();
         let in_text = self.document.value_uses().into_iter().map(|(name, _)| name);
         for name in in_text.chain(self.document.values_in_title()) {
@@ -107,7 +107,7 @@ impl OpenDocument {
         };
         let values = read.as_ref().map_or(own.as_ref(), |(values, _)| values);
         let rows = values.list.iter().map(row).collect();
-        Ok(ValuesView { files: self.value_files(), file: file.unwrap_or(VALUES_FILE).to_string(), rows })
+        Ok(ValuesView { files: self.folder.value_files(), file: file.unwrap_or(VALUES_FILE).to_string(), rows })
     }
 
     /// Changes the values of a file of the folder, `values.toml` when none is asked: the file is written, and the
@@ -178,7 +178,7 @@ impl OpenDocument {
 
     /// The files of values other than `values.toml`, each with a change of its text.
     fn others_with(&self, change: impl Fn(&str) -> String) -> Result<Vec<Written>, String> {
-        let others = self.value_files().into_iter().filter(|name| name != VALUES_FILE);
+        let others = self.folder.value_files().into_iter().filter(|name| name != VALUES_FILE);
         let written = others.map(|name| {
             let before = self.values_text(&name)?;
             let after = change(before.as_deref().unwrap_or(""));
@@ -221,31 +221,6 @@ impl OpenDocument {
         Ok(Changed { step, files, command })
     }
 
-    /// The files of values in the folder, `values.toml` first when it is there: those a file can be exported with.
-    pub fn value_files(&self) -> Vec<String> {
-        let entries = std::fs::read_dir(self.folder.path()).into_iter().flatten().flatten();
-        let names = entries.filter_map(|entry| entry.file_name().into_string().ok());
-        let mut found: Vec<String> =
-            names.filter(|name| name.starts_with("values") && name.ends_with(".toml")).collect();
-        found.sort_by_key(|name| (name != VALUES_FILE, name.clone()));
-        found
-    }
-
-    /// The values a file is written with: those of the document, or those of another file of its folder.
-    ///
-    /// # Errors
-    ///
-    /// A sentence, when the other file is not there or cannot be read, or when something in it is wrong: a paper is
-    /// not to be printed with a hole in it.
-    fn values_from(&self, file: Option<&str>) -> Result<Arc<Values>, String> {
-        let Some(file) = file.filter(|file| *file != VALUES_FILE) else { return Ok(self.companions.values.clone()) };
-        let (values, wrong) = self.variant(file)?;
-        match wrong.iter().find(|one| !one.is_unknown_field) {
-            Some(one) => Err(format!("{file}: could not read the value {:?}: {}.", one.name, one.message)),
-            None => Ok(Arc::new(values)),
-        }
-    }
-
     /// These values and the points that the first edition of `document` prints, added up, when it has some.
     fn with_points(&self, document: &Document, values: Arc<Values>) -> Arc<Values> {
         match points_among(self.others().with(document), document.shown_tags()) {
@@ -274,12 +249,12 @@ impl OpenDocument {
     ///
     /// # Errors
     ///
-    /// A sentence, when there is no such edition, and as `values_from`.
+    /// A sentence, when there is no such edition, and when that file cannot be used.
     pub fn for_file(&self, edition: Option<&str>, values: Option<&str>) -> Result<ForFile<'_>, String> {
         let document = self.document.in_edition(edition, self.others().with(&self.document))?;
         let own = document.meta.editions.first().map(|edition| edition.values.clone());
         let file = values.map(String::from).or(own).filter(|file| !file.is_empty());
-        let values = self.with_points(&document, self.values_from(file.as_deref())?);
+        let values = self.with_points(&document, self.companions.values_from(&self.folder, file.as_deref())?);
         Ok(ForFile { document, values })
     }
 }

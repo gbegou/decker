@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "d4941aaa19e85330"
+SCHEMA_FINGERPRINT = "22933bfd0e994c0e"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -382,6 +382,7 @@ class Block(t.TypedDict):
 
 
 class _BlockAttrs_Optional(t.TypedDict, total=False):
+    around: t.List[t.List[str]]
     deeper: int
     label: t.Optional[str]
     language: t.Optional[str]
@@ -2945,9 +2946,8 @@ class EchoPage(t.TypedDict):
 
 
 class _Edition_Optional(t.TypedDict, total=False):
-    answers: "Answers"
+    exam: "ExamPart"
     name: str
-    question_text: bool
     shows: t.List[str]
     unread: t.Dict[str, str]
     values: str
@@ -2955,6 +2955,11 @@ class _Edition_Optional(t.TypedDict, total=False):
 
 class Edition(_Edition_Optional):
     id: str
+
+
+class EditionSlides(t.TypedDict):
+    edition: "Edition"
+    slides: t.List["SlideId"]
 
 
 Effect = t.Literal["Cut", "Fade", "Push"]
@@ -3216,6 +3221,15 @@ class Event_TakesLong(t.TypedDict):
 
 
 Event = t.Union["Event_Done", "Event_Refused", "Event_Delta", "Event_Echo", "Event_Pages", "Event_Shown", "Event_Saved", "Event_Outside", "Event_ChaptersRead", "Event_SlideDelta", "Event_SlideShown", "Event_Presenting", "Event_Ink", "Event_Library", "Event_Macro", "Event_Assistant", "Event_Window", "Event_Closed", "Event_FileChanged", "Event_LeftBehind", "Event_MadeAgain", "Event_TakesLong"]
+
+
+class _ExamPart_Optional(t.TypedDict, total=False):
+    answers: "Answers"
+    question_text: bool
+
+
+class ExamPart(_ExamPart_Optional):
+    pass
 
 
 ExportForm = t.Literal["Bibtex", "BibtexWhole", "Notations", "LatexPreamble", "TypstModule", "LatexTable", "TypstTable"]
@@ -5530,19 +5544,6 @@ class Position(t.TypedDict):
     part: "Part"
 
 
-class _Presentation_Optional(t.TypedDict, total=False):
-    review: "SlidesReview"
-
-
-class Presentation(_Presentation_Optional):
-    layouts: t.List["SlideLayout"]
-    meta: "Metadata"
-    next_id: int
-    settings: "Settings"
-    slides: t.List["Slide"]
-    themes: t.List["Theme"]
-
-
 class _Presenting_Optional(t.TypedDict, total=False):
     pointer: t.Optional["Pointer"]
 
@@ -6044,7 +6045,7 @@ class Reply_Merged(t.TypedDict):
 
 class Reply_SlidesModel(t.TypedDict):
     type: t.Literal["SlidesModel"]
-    value: "Presentation"
+    value: "SlidesModel"
 
 
 class Reply_SlideFields(t.TypedDict):
@@ -6592,6 +6593,7 @@ class _Shown_Optional(t.TypedDict, total=False):
 
 
 class Shown(_Shown_Optional):
+    around: t.List[t.List[str]]
     boxes: t.List["Spot"]
     cells: t.List["CellPlace"]
     empty_caption: bool
@@ -7317,6 +7319,15 @@ class SlideMisspelt(t.TypedDict):
     start: int
 
 
+class _SlideNumber_Optional(t.TypedDict, total=False):
+    handout: t.Optional[str]
+    talk: t.Optional[str]
+
+
+class SlideNumber(_SlideNumber_Optional):
+    slide: "SlideId"
+
+
 SlideNumbers = t.Literal["talk", "each"]
 
 
@@ -7472,6 +7483,20 @@ class SlidesCompared(t.TypedDict):
     design: bool
 
 
+class _SlidesModel_Optional(t.TypedDict, total=False):
+    review: "SlidesReview"
+
+
+class SlidesModel(_SlidesModel_Optional):
+    layouts: t.List["SlideLayout"]
+    meta: "Metadata"
+    next_id: int
+    settings: "Settings"
+    shown: "SlidesShown"
+    slides: t.List["Slide"]
+    themes: t.List["Theme"]
+
+
 class SlidesOverview(t.TypedDict):
     layouts: t.List[str]
     slides: t.List["OverviewSlide"]
@@ -7488,6 +7513,11 @@ SlidesPdf = t.Union[t.Literal["Talk"], t.Literal["Handout"], "SlidesPdf2", t.Lit
 class SlidesReview(t.TypedDict):
     comments: t.List["SlideComment"]
     proposals: t.List["Proposal"]
+
+
+class SlidesShown(t.TypedDict):
+    editions: t.List["EditionSlides"]
+    numbers: t.List["SlideNumber"]
 
 
 class SourceFile(t.TypedDict):

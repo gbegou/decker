@@ -48,13 +48,13 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-mod apart;
 mod awaited;
 mod chapters;
 mod citations;
 mod command;
 mod draft;
 mod find;
+mod guard;
 mod labels;
 mod notations;
 mod pictures;
@@ -72,6 +72,7 @@ use decker_text::{Change as Tracked, Revision, Text, TextError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use self::guard::Moved;
 use crate::block::{Block, BlockId, Part};
 use crate::comment::CommentId;
 use crate::document::{Document, Position};
@@ -276,8 +277,25 @@ impl<'a> Editor<'a> {
 
     /// Applies the operations of a command together and gives what the command did.
     fn commit(&mut self, name: &str, operations: Vec<Operation>, caret: Option<Position>) -> Result<Change, EditError> {
+        self.commit_moved(name, operations, caret, Moved::default())
+    }
+
+    /// The same for a command that joins two blocks, or that decides a change. Every command ends here, so here is where
+    /// one that would give words other readers is refused (`guard.rs`).
+    fn commit_moved(
+        &mut self,
+        name: &str,
+        operations: Vec<Operation>,
+        caret: Option<Position>,
+        moved: Moved,
+    ) -> Result<Change, EditError> {
         let labels = awaited::labels_given(&operations);
+        let before = self.readers_before(&operations, moved);
         let mut undo = self.document.apply_all(Transaction { name: name.to_string(), operations })?;
+        if let Err(refused) = self.same_readers(&before, moved) {
+            self.document.apply_all(undo)?;
+            return Err(refused);
+        }
         let settled = awaited::references_to(self.document, &labels);
         if !settled.is_empty() {
             let mut first = self.document.apply_all(Transaction { name: name.to_string(), operations: settled })?;

@@ -1,7 +1,7 @@
 //! Answer spaces: written and read, and what each edition of a paper makes of them.
 
 use decker_doc::format::{read, write};
-use decker_doc::{AnswerForm, AnswerSpace, Answers, Document, Edition};
+use decker_doc::{AnswerForm, AnswerSpace, Answers, Document, Edition, ExamPart};
 
 /// A document read from its text.
 fn document(text: &str) -> Document {
@@ -182,8 +182,11 @@ fn an_entry_that_only_the_questions_cite_is_not_in_the_booklet() {
                 ::: {only=\"booklet\"}\nWrite here [@bob].\n:::\n";
     let mut document = document(text);
     let shows = vec!["booklet".to_string()];
-    document.meta.editions = vec![Edition { shows, answers: Answers::Booklet, ..Edition::default() }];
-    assert_eq!(document.entries_left_out().into_iter().collect::<Vec<_>>(), ["ada"]);
-    document.meta.editions[0].answers = Answers::Space;
-    assert!(document.entries_left_out().is_empty());
+    document.meta.editions = vec![{
+        let exam = ExamPart { answers: Answers::Booklet, ..ExamPart::default() };
+        Edition { shows, exam, ..Edition::default() }
+    }];
+    assert_eq!(document.hidden_entries().into_iter().collect::<Vec<_>>(), ["ada"]);
+    document.meta.editions[0].exam.answers = Answers::Space;
+    assert!(document.hidden_entries().is_empty());
 }

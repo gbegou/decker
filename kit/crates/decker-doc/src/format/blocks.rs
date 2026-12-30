@@ -87,12 +87,13 @@ fn write_numbered(blocks: &[Block], numbers: &mut lists::Numbers) -> (Vec<String
                 lines.push(String::new());
             }
             let mut bare = blocks[at..same].to_vec();
-            bare.iter_mut()
-                .filter(|one| one.attrs.depth() == head.attrs.depth())
-                .for_each(|one| one.attrs.only.clear());
+            let mut only = Vec::new();
+            for one in bare.iter_mut().filter(|one| one.attrs.depth() == head.attrs.depth()) {
+                only = one.attrs.take_out();
+            }
             let (inside, inner_places) = write_numbered(&bare, numbers);
             let mut attrs = Attrs::default();
-            attrs.pair(ONLY, &head.attrs.only.join(" "));
+            attrs.pair(ONLY, &only.join(" "));
             // The line that opens it comes first.
             let first = lines.len() + 1;
             lines.extend(containers::fenced(&attrs, inside));
@@ -122,13 +123,14 @@ fn write_numbered(blocks: &[Block], numbers: &mut lists::Numbers) -> (Vec<String
 /// The rank after the last of the blocks that go in one `::: {only="…"}` with the one at `at`; `at` when that block is
 /// alone with its tags, and carries them itself.
 fn same_tags(blocks: &[Block], at: usize) -> usize {
-    let only = &blocks[at].attrs.only;
+    let outermost = |block: &Block| block.attrs.around.first().unwrap_or(&block.attrs.only).clone();
+    let only = outermost(&blocks[at]);
     let (mut end, mut count) = (at, 0);
-    while !only.is_empty() && end < blocks.len() && blocks[end].attrs.only == *only {
+    while !only.is_empty() && end < blocks.len() && outermost(&blocks[end]) == only {
         end = group_end(blocks, end);
         count += 1;
     }
-    if count > 1 {
+    if count > 1 || !blocks[at].attrs.around.is_empty() {
         end
     } else {
         at

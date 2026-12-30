@@ -59,7 +59,8 @@ fn said(host: &Host, file: &Path) -> String {
     };
     if opened["kind"] == "Presentation" {
         let model = asked(host, "SlidesModel", json!({"session": session}));
-        for (name, value) in model.as_object().expect("an object") {
+        // What the file says, without what is worked out of it.
+        for (name, value) in model.as_object().expect("an object").iter().filter(|(name, _)| *name != "shown") {
             match value.as_array() {
                 Some(items) => items.iter().for_each(|one| line(name, one)),
                 None => line(name, value),

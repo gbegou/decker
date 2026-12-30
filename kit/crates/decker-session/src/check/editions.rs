@@ -1,64 +1,43 @@
-//! The editions of a document: what refers to something they leave out, the tags and the files they name, and how much
+//! The editions of a document: what is wrong with its tags, what refers to something an edition leaves out, and how much
 //! a file leaves out.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use decker_doc::{left_out, tags_of, Block, BlockId, BlockKind, Diagnostic, Document, Edition, Place, Theorem};
+use decker_doc::{hidden_from, tags_of, Block, BlockId, BlockKind, Diagnostic, Document, Edition, Place, Theorem, Why};
 use decker_text::InlineKind;
 
 use super::{atoms, Checked};
+use crate::tag_checks::{Tagged, Tags};
 
 /// What is wrong with the editions of a document.
 pub(super) fn editions(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let document = checked.document;
     let blocks: Vec<&Block> = checked.others.with(document).collect();
-    let used = tags_of(blocks.iter().copied());
     let editions = &document.meta.editions;
-    if used.is_empty() && editions.is_empty() {
+    let elsewhere = tags_of(blocks.iter().copied());
+    if elsewhere.is_empty() && editions.is_empty() {
         return;
     }
     if editions.is_empty() {
         found.extend(references_to(document, &blocks, &Edition::default()));
     }
     editions.iter().for_each(|edition| found.extend(references_to(document, &blocks, edition)));
-    unshown_tags(document, &used, found);
-    for edition in editions {
-        for tag in edition.shows.iter().filter(|tag| !used.contains(*tag)) {
-            let message = format!("The edition {} shows the tag \"{tag}\", which nothing has.", edition.title());
-            found.push(Diagnostic::note("edition.unused-tag", Place::Document, message));
-        }
-        let is_there = |file: &str| checked.folder.is_none_or(|folder| folder.path().join(file).is_file());
-        if !edition.values.is_empty() && !is_there(&edition.values) {
-            let message = format!(
-                "The edition {} takes its values from {}, which is not in the document folder.",
-                edition.title(),
-                edition.values
-            );
-            found.push(Diagnostic::error("edition.no-values", Place::Document, message));
-        }
-    }
-}
-
-/// The tags that no edition shows, each at the first block that has it. The solutions of a document without editions
-/// are left out of its files, and that needs no word.
-fn unshown_tags(document: &Document, used: &BTreeSet<String>, found: &mut Vec<Diagnostic>) {
-    let editions = &document.meta.editions;
-    let is_shown = |tag: &str| editions.iter().any(|edition| edition.shows.iter().any(|shown| shown == tag));
-    for tag in used.iter().filter(|tag| !is_shown(tag)) {
-        if editions.is_empty() && tag == Theorem::SOLUTION {
-            continue;
-        }
-        let Some(first) = document.blocks().iter().find(|block| block.tags().any(|own| own == tag)) else { continue };
-        let message = format!("No edition shows the tag \"{tag}\": what has only this tag is left out of every file.");
-        let hint = "Add the tag to an edition in Document, Editions, or change it in Only in.";
-        found.push(Diagnostic::warning("edition.unshown-tag", Place::Block(first.id), message).with_hint(hint));
-    }
+    let things = document.blocks().iter();
+    let tags = Tags {
+        editions: editions.iter().collect(),
+        things: things.map(|block| Tagged { place: Place::Block(block.id), readers: block.readers() }).collect(),
+        elsewhere,
+        // Without editions, the files have no solution, and that needs no word.
+        known: if editions.is_empty() { &[Theorem::SOLUTION] } else { &[] },
+        folder: checked.folder,
+    };
+    tags.check(found);
 }
 
 /// The references of a document to what an edition leaves out, from what it prints: its readers would see `?` there.
 /// `blocks` are those of the whole document, of which this may be a chapter.
 fn references_to(document: &Document, blocks: &[&Block], edition: &Edition) -> Vec<Diagnostic> {
-    let hidden = left_out(blocks.iter().copied(), &edition.shows);
+    let hidden = hidden_from(blocks.iter().copied(), &edition.shows);
     let labels = labels_of(blocks, &hidden);
     if labels.is_empty() {
         return Vec::new();
@@ -68,8 +47,10 @@ fn references_to(document: &Document, blocks: &[&Block], edition: &Edition) -> V
     let atoms = atoms(document).into_iter().filter(|atom| !absent.contains(&atom.block));
     let wrong = atoms.filter_map(|atom| match atom.kind {
         InlineKind::Reference(reference) => {
-            let is_solution = labels.get(reference.label.as_str())?;
-            let what = if *is_solution { "is in a solution, which" } else { "is in a part that" };
+            let what = match labels.get(reference.label.as_str())? {
+                Why::Solution => "is in a solution, which",
+                Why::Tags => "is in a part that",
+            };
             let who = match edition.title() {
                 "" => String::from("exported files leave out"),
                 title => format!("the edition {title} leaves out"),
@@ -83,22 +64,15 @@ fn references_to(document: &Document, blocks: &[&Block], edition: &Edition) -> V
     wrong.collect()
 }
 
-/// The labels of the blocks left out, and whether each is in a solution.
-fn labels_of<'a>(blocks: &[&'a Block], hidden: &BTreeSet<BlockId>) -> BTreeMap<&'a str, bool> {
+/// The labels of the blocks left out, each with why it is.
+fn labels_of<'a>(blocks: &[&'a Block], hidden: &BTreeMap<BlockId, Why>) -> BTreeMap<&'a str, Why> {
     let mut labels = BTreeMap::new();
-    let mut solution: Option<u8> = None;
     for block in blocks {
-        let depth = block.attrs.depth();
-        if solution.is_none_or(|open| depth <= open) {
-            solution = block.kind.is_solution().then_some(depth);
-        }
-        if !hidden.contains(&block.id) {
-            continue;
-        }
-        labels.extend(block.attrs.label.as_deref().map(|label| (label, solution.is_some())));
+        let Some(why) = hidden.get(&block.id) else { continue };
+        labels.extend(block.attrs.label.as_deref().map(|label| (label, *why)));
         if let BlockKind::Figure(figure) = &block.kind {
             let panels = figure.pictures.iter().filter_map(|picture| picture.label.as_deref());
-            labels.extend(panels.map(|label| (label, solution.is_some())));
+            labels.extend(panels.map(|label| (label, *why)));
         }
     }
     labels
@@ -120,11 +94,11 @@ fn labels_of<'a>(blocks: &[&'a Block], hidden: &BTreeSet<BlockId>) -> BTreeMap<&
 /// ```
 pub fn parts_left_out(document: &Document) -> Vec<Diagnostic> {
     let blocks: Vec<&Block> = document.blocks().iter().collect();
-    let hidden = document.blocks_left_out();
+    let hidden = hidden_from(document.blocks(), document.shown_tags());
     // Of the blocks inside others, the outer one is the part.
     let mut open: Option<u8> = None;
     let parts = blocks.iter().filter(|block| {
-        let is_out = hidden.contains(&block.id);
+        let is_out = hidden.contains_key(&block.id);
         let starts = is_out && open.is_none_or(|open| block.attrs.depth() <= open);
         if starts || !is_out {
             open = is_out.then_some(block.attrs.depth());
@@ -132,7 +106,9 @@ pub fn parts_left_out(document: &Document) -> Vec<Diagnostic> {
         starts
     });
     let (mut count, mut solutions) = (0, 0);
-    parts.for_each(|block| (count, solutions) = (count + 1, solutions + usize::from(block.kind.is_solution())));
+    parts.for_each(|block| {
+        (count, solutions) = (count + 1, solutions + usize::from(hidden.get(&block.id) == Some(&Why::Solution)))
+    });
     let word = if solutions == count { "solution" } else { "part" };
     let message = match count {
         0 => return Vec::new(),

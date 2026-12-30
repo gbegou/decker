@@ -147,7 +147,7 @@ pub(super) fn letters(document: &Document) -> BTreeMap<BlockId, String> {
 /// The numbers of what is counted apart, which are written: Typst would count it with the rest. `alone` has those
 /// of the whole document, for a chapter typeset alone.
 pub(super) fn numbers_apart(document: &Document, alone: Option<&Numbers>) -> BTreeMap<BlockId, String> {
-    if document.blocks().iter().all(|block| block.tags().next().is_none()) {
+    if document.blocks().iter().all(|block| block.readers().are_all()) {
         return BTreeMap::new();
     }
     let own;

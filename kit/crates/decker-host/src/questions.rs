@@ -29,7 +29,7 @@ impl Host {
                 (session, Box::new(move |open| Reply::LabelMarks(open.label_marks(first, last))))
             }
             Call::LeftOut { session, edition, first, last } => {
-                (session, Box::new(move |open| Reply::LeftOut(open.left_out_spots(&edition, first, last))))
+                (session, Box::new(move |open| Reply::LeftOut(open.hidden_spots(&edition, first, last))))
             }
             Call::Whole { session } => (
                 session,

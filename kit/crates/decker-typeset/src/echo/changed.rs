@@ -71,7 +71,7 @@ pub(super) fn can_stand_alone(blocks: &[Block], layout: &ResolvedLayout) -> bool
     let mut is_apart = |block: &Block| {
         let depth = block.attrs.depth();
         if open.is_none_or(|open| depth <= open) {
-            open = block.tags().next().is_some().then_some(depth);
+            open = (!block.readers().are_all()).then_some(depth);
         }
         open.is_some()
     };

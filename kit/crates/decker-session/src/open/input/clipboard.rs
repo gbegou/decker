@@ -9,7 +9,7 @@
 //! The window says which: it knows whether the text comes from decker.
 
 use decker_doc::edit::{Command, EditError};
-use decker_doc::{Block, BlockId, BlockKind, Document, Paragraph, Part, Position};
+use decker_doc::{Block, BlockAttrs, BlockId, BlockKind, Document, Paragraph, Part, Position};
 use decker_text::markdown::Names;
 use decker_text::Text;
 
@@ -124,7 +124,7 @@ impl OpenDocument {
                 self.paste_cells(table.rows.clone())?
             }
             // One with tags stays a block: its words are not for every edition.
-            [Pasted { kind: BlockKind::Paragraph(paragraph), only, .. }] if only.is_empty() => {
+            [Pasted { kind: BlockKind::Paragraph(paragraph), tags, .. }] if tags.only.is_empty() => {
                 self.put(paragraph.text.clone())?
             }
             _ if self.in_small_text() => {
@@ -152,7 +152,7 @@ impl OpenDocument {
         let fragment = decker_doc::format::read(text, &self.companions.acronyms()).ok()?;
         let pasted = |block: &Block| Pasted {
             depth: block.attrs.depth(),
-            only: block.attrs.only.clone(),
+            tags: block.attrs.tags_alone(),
             kind: block.kind.clone(),
         };
         Some(fragment.blocks().iter().map(pasted).collect())
@@ -169,23 +169,24 @@ impl OpenDocument {
         self.delete_range()?;
         let Room { mut after, emptied, depth } = self.make_room()?;
         // The tags of the place, for the blocks that have none of their own.
-        let mut place = emptied.and_then(|id| self.document.block(id)).map(|block| block.attrs.only.clone());
-        for Pasted { depth: own, only, kind } in blocks {
+        let mut place = emptied.and_then(|id| self.document.block(id)).map(|block| block.attrs.tags_alone());
+        for Pasted { depth: own, tags, kind } in blocks {
             self.command(super::insertion(after, kind, depth.saturating_add(own)))?;
             // The new block is the one after `after`, or the first of the document.
             let rank = after.and_then(|id| self.document.index_of(id)).map_or(0, |rank| rank + 1);
             let Some(made) = self.document.blocks().get(rank) else { continue };
             after = Some(made.id);
-            let given = &made.attrs.only;
+            let given = made.attrs.clone();
             // The first one is made between what was there.
-            let place = place.get_or_insert_with(|| given.clone());
+            let place = place.get_or_insert_with(|| given.tags_alone());
             let wanted = match own {
-                _ if !only.is_empty() => only,
+                _ if !tags.only.is_empty() => tags,
                 0 => place.clone(),
-                _ => Vec::new(),
+                _ => BlockAttrs::default(),
             };
-            if wanted != *given {
-                self.command(Command::SetOnly { blocks: vec![made.id], only: wanted })?;
+            if !given.has_tags_of(&wanted) {
+                let attrs = given.with_tags_of(&wanted);
+                self.command(Command::ChangeAttrs { block: made.id, attrs })?;
             }
         }
         if let Some(empty) = emptied {
@@ -238,7 +239,7 @@ struct Pasted {
     /// How many of the pasted ones it is inside of.
     depth: u8,
     /// The tags it had where it was copied.
-    only: Vec<String>,
+    tags: BlockAttrs,
     /// What it is.
     kind: BlockKind,
 }
@@ -246,13 +247,13 @@ struct Pasted {
 impl Pasted {
     /// Whether only some editions print it.
     fn has_tags(&self) -> bool {
-        self.kind.is_solution() || !self.only.is_empty()
+        self.kind.is_solution() || !self.tags.only.is_empty()
     }
 }
 
 impl From<BlockKind> for Pasted {
     fn from(kind: BlockKind) -> Pasted {
-        Pasted { depth: 0, only: Vec::new(), kind }
+        Pasted { depth: 0, tags: BlockAttrs::default(), kind }
     }
 }
 

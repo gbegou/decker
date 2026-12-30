@@ -10,6 +10,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use decker_doc::Diagnostic;
+use decker_doc::{usual_of_slides, Audience, EVERYTHING};
 use decker_slides::edit::Selection;
 use decker_slides::{slides_in, ElementId, Output, Presentation, Rect, Size, SlideId, SlidesPdf};
 use decker_text::{CharStyle, InlineKind};
@@ -162,14 +163,30 @@ pub struct SlideDelta {
     pub redo: Option<String>,
 }
 
-/// The pages and the output a PDF of these slides is typeset with; no output for every slide.
-pub(crate) fn typesetting(of: SlidesPdf) -> (Pages, Option<Output>) {
+/// The pages a PDF of these slides has, and who it is for, which says its edition without a choice; nobody for every
+/// slide.
+pub(crate) fn typesetting(of: SlidesPdf) -> (Pages, Option<Audience>) {
     match of {
-        SlidesPdf::Talk => (Pages::Clicks, Some(Output::Talk)),
-        SlidesPdf::Handout => (Pages::Slides, Some(Output::Handout)),
-        SlidesPdf::Sheets(sheets) => (Pages::Sheets(sheets), Some(Output::Handout)),
+        SlidesPdf::Talk => (Pages::Clicks, Some(Audience::Watches)),
+        SlidesPdf::Handout => (Pages::Slides, Some(Audience::Reads)),
+        SlidesPdf::Sheets(sheets) => (Pages::Sheets(sheets), Some(Audience::Reads)),
         SlidesPdf::Everything => (Pages::Slides, None),
-        SlidesPdf::Notes => (Pages::Notes, Some(Output::Talk)),
+        SlidesPdf::Notes => (Pages::Notes, Some(Audience::Watches)),
+    }
+}
+
+/// What a person chooses of a file: an edition, and other values than its own. An edition alone turns into one.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CopyOf<'a> {
+    /// The id of the edition; `None` or empty for what the kind of file says.
+    pub edition: Option<&'a str>,
+    /// The file of the values; `None` for that of the edition.
+    pub values: Option<&'a str>,
+}
+
+impl<'a> From<Option<&'a str>> for CopyOf<'a> {
+    fn from(edition: Option<&'a str>) -> CopyOf<'a> {
+        CopyOf { edition, values: None }
     }
 }
 
@@ -183,7 +200,7 @@ pub(crate) struct Printed<'a> {
     pub output: Option<Output>,
 }
 
-/// What a file is typeset from: the slides `of` says, or those of an edition, on the pages `of` says.
+/// What a file is typeset from: the slides of an edition, or without one those `of` says, on the pages `of` says.
 ///
 /// # Errors
 ///
@@ -193,17 +210,15 @@ pub(crate) fn printed<'a>(
     of: SlidesPdf,
     edition: Option<&str>,
 ) -> Result<Printed<'a>, String> {
-    let (pages, usual) = typesetting(of);
-    let Some(id) = edition.filter(|id| !id.is_empty()) else {
-        some_slide(presentation, usual)?;
-        return Ok(Printed { presentation: Cow::Borrowed(presentation), pages, output: usual });
-    };
+    let (pages, audience) = typesetting(of);
+    let chosen = edition.filter(|id| !id.is_empty());
+    let id = chosen.unwrap_or(audience.map_or(EVERYTHING, usual_of_slides));
     let (mut made, output) = presentation.in_edition(id)?;
-    if made.slides().is_empty() {
+    if chosen.is_some() && made.slides().is_empty() {
         return Err(format!("No slide is in the edition \"{id}\"."));
     }
     some_slide(&made, output)?;
-    if pages == Pages::Notes && output == Some(Output::Talk) {
+    if chosen.is_some() && pages == Pages::Notes && output == Some(Output::Talk) {
         // The notes of the talk have those of the handout's slides between them, which are not in this edition.
         made = Cow::Owned(made.keeping(|slide| slide.attrs.is_in(Output::Talk)));
     }

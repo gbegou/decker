@@ -11,7 +11,7 @@ use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::editions::{Edition, TagSettings};
+use crate::edition::{Edition, TagSettings};
 use crate::picture_info::PictureInfo;
 use crate::properties::FileMetadata;
 

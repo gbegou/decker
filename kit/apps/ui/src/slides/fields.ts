@@ -10,7 +10,7 @@ import type { SlideChange } from "../wire/SlideChange";
 import type { SlideParagraph } from "../wire/SlideParagraph";
 import type { SlideShape } from "../wire/SlideShape";
 import type { SlideSelection } from "../wire/SlideSelection";
-import { ownTags, PLACES, placeOf, tagsAt, type Place } from "./editions";
+import { ownTags, PLACES, placeOf, tagsAt, type Place } from "./showIn";
 
 /** The place, size and rotation of any element: fields of `ElementAttrs`. */
 export const PLACE: Group[] = [

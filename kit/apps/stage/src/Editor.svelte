@@ -63,10 +63,10 @@
   import { slidesFinder } from "$ui/slides/finder";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
-  import { EVERYTHING } from "$ui/document/editions.svelte";
+  import { EVERYTHING, TALK } from "$ui/document/editions.svelte";
   import EditionBox from "$ui/parts/EditionBox.svelte";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
-  import { editionsOf, isIn, shownNumber } from "$ui/slides/editions";
+  import { editionsOf, shownNumber, slidesIn } from "$ui/slides/editions";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { PdfChoices } from "$ui/wire/PdfChoices";
@@ -391,11 +391,12 @@
   const counts = $derived.by(() => {
     const count = presentation.slides.length;
     // "Slide 3 of 4" counts the talk: when some slides are not in it, that is said.
-    const talk = (presentation.model?.slides ?? []).filter((slide) => isIn(slide.attrs.only, "talk")).length;
+    const model = presentation.model;
+    const talk = model ? slidesIn(model, TALK).length : count;
     const slides = say(talk === count ? "slideStatus.slides" : "slideStatus.slidesTalk", { count, talk });
     const all = [{ name: "slides", text: slides }];
     // The talk's number, and the handout's when it differs (see `shownNumber`).
-    const shown = presentation.slide === null ? null : shownNumber(presentation.model?.slides ?? [], presentation.model?.settings.slide_numbers ?? "talk", presentation.slide);
+    const shown = model && presentation.slide !== null ? shownNumber(model, presentation.slide) : null;
     if (shown) all.push({ name: "shown", text: say(shown.words, shown.values) });
     // A talk just imported takes seconds before its first page: a white slide alone would look like a failure.
     if (presentation.slide !== null && !presentation.page) all.push({ name: "laying", text: say("status.laying") });
@@ -613,6 +614,7 @@
   <EditionBox {work} slides />
   {#if view.editions}
     <EditionMenu
+      slides
       find={() => Promise.resolve(editionsOf(presentation.model))}
       chosen={presentation.seen ?? EVERYTHING}
       onchoose={(id) => (presentation.edition = id)}

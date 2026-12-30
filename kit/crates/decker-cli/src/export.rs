@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, parts_left_out, OpenDocument};
+use decker_session::{is_presentation, parts_left_out, CopyOf, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::place::Named;
@@ -88,6 +88,13 @@ pub struct Arguments {
     /// those of the edition, or `values.toml`]
     #[arg(long, value_name = "FILE")]
     pub values: Option<String>,
+}
+
+impl Arguments {
+    /// The edition and the values of a file of a presentation.
+    pub fn copied(&self) -> CopyOf<'_> {
+        CopyOf { edition: self.edition.as_deref(), values: self.values.as_deref() }
+    }
 }
 
 /// Runs the command: opens the document as an app does, writes it, and prints what

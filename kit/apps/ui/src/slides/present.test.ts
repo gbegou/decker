@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Element } from "../wire/Element";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Slide } from "../wire/Slide";
 import {
   appearSteps,
@@ -51,6 +51,10 @@ const slide = (id: number, elements: Element[], only: string[] = []): Slide => (
   notes: [],
 });
 
+/** A presentation as the session sends it, with the slides that are in the talk. */
+const sent = (inTalk: number[], slides: Slide[]): SlidesModel =>
+  ({ slides, shown: { editions: [{ edition: { id: "talk" }, slides: inTalk }], numbers: [] } }) as unknown as SlidesModel;
+
 test("a slide has as many clicks as its last build, those inside groups too", () => {
   expect(clicksOf(slide(1, []))).toBe(0);
   expect(clicksOf(slide(1, [element(1, [1]), element(2, [2])]))).toBe(2);
@@ -62,15 +66,12 @@ test("a slide has as many clicks as its last build, those inside groups too", ()
 });
 
 test("presenting goes through every click of every slide of the talk", () => {
-  const presentation = {
-    meta: { editions: [] },
-    slides: [
+  const presentation = sent([1, 3], [
       slide(1, [element(1, [1])]),
       slide(2, [], ["handout"]),
       slide(3, [], ["talk"]),
       slide(4, [], ["draft"]),
-    ],
-  } as unknown as Presentation;
+  ]);
   const moments = momentsOf(presentation);
   expect(moments).toEqual([
     { slide: 1, click: 0 },
@@ -97,10 +98,7 @@ test("appearing at a click is hidden at first, then shown at that click", () => 
 });
 
 /** Four slides: the first with two clicks, the second a draft. */
-const talk = {
-  meta: { editions: [] },
-  slides: [slide(1, [element(1, [1, 2])]), slide(2, [], ["draft"]), slide(3, []), slide(4, [element(2, [1])])],
-} as unknown as Presentation;
+const talk = sent([1, 3, 4], [slide(1, [element(1, [1, 2])]), slide(2, [], ["draft"]), slide(3, []), slide(4, [element(2, [1])])]);
 
 test("the presenter sees where a moment is and what comes next, slides not in the talk left out", () => {
   const moments = momentsOf(talk);

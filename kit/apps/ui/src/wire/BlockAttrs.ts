@@ -53,6 +53,11 @@ language: string | null,
  */
 only?: Array<string>, 
 /**
+ * The tags of the `::: {only="…"}` it is written inside of, the outermost first, when it needs those as well as its
+ * own. Empty for nearly every block.
+ */
+around?: Array<Array<string>>, 
+/**
  * The attributes decker does not know, as they are written: `.boxed level="3"`. They change nothing on the pages.
  * They are kept, for the program or the newer decker that wrote them.
  */

@@ -5,7 +5,7 @@
 import { getContext, setContext } from "svelte";
 import { colorOf, hexOf, type Rgb } from "../document/fields";
 import type { Paint } from "../wire/Paint";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Role } from "../wire/Role";
 import type { SlideLayout } from "../wire/SlideLayout";
 import type { Theme } from "../wire/Theme";
@@ -114,7 +114,7 @@ function chosenColors(theme: Theme | null, layout: SlideLayout | null): ThemeCol
  * The colors where a layout or a theme of a name is used, on a slide with this background if it has one
  * of its own; those of no theme when there is none.
  */
-export function colorsUnder(model: Presentation | null, name: string | null, background: Paint | null = null): ThemeColors {
+export function colorsUnder(model: SlidesModel | null, name: string | null, background: Paint | null = null): ThemeColors {
   const layout = model?.layouts.find((one) => one.name === name) ?? null;
   const theme = model?.themes.find((one) => one.name === (layout ? layout.theme : name)) ?? null;
   return colorsOf(theme, layout, background);

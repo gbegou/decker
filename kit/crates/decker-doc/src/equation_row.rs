@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
-use crate::editions::ApartParts;
+use crate::edition::ApartParts;
 
 /// Goes through the blocks of a document, one after the other, and gives the ranks of the equations that share a
 /// number.

@@ -31,7 +31,7 @@ pub(super) fn stays_with_next(blocks: &[Block], at: Range<usize>, layout: &Resol
     let block = &blocks[at.start];
     // A heading does by itself; a solution is after the space it is beside.
     let is_text = !matches!(block.kind, BlockKind::Heading(_) | BlockKind::Answer(_) | BlockKind::PageBreak);
-    if !is_text || block.tags().next().is_some() {
+    if !is_text || !block.readers().are_all() {
         return false;
     }
     leads_to_answer(&blocks[at.end..]) || layout.headings.keep_figure && is_before_figure(blocks, at)

@@ -3,12 +3,15 @@
 
 use std::borrow::Cow;
 use std::path::Path;
+use std::sync::Arc;
 
+use decker_doc::{usual_of_slides, Audience};
+use decker_science::{values::VALUES_FILE, Values};
 use decker_slides::{Colors, Output, Presentation, SlidesPdf, Style};
 use decker_typeset::slides::{Options, Pages, Typeset};
 use decker_typeset::{Engine, Files, Moment, PdfRequest};
 
-use super::shown::{printed, Printed};
+use super::shown::{printed, CopyOf, Printed};
 use super::view::{Asked, PresentedEdition};
 use super::OpenPresentation;
 use crate::pdf_choices::PdfChoices;
@@ -56,9 +59,11 @@ pub struct MadePdf {
 
 impl OpenPresentation {
     /// Typesets an output of the presentation, or lends its pages when they are kept.
-    fn output(&mut self, engine: &Engine, of: SlidesPdf, edition: Option<&str>) -> Result<Cow<'_, Typeset>, String> {
-        let (files, options) = self.typesetting();
-        let edition_presented = PresentedEdition::default();
+    fn output(&mut self, engine: &Engine, of: SlidesPdf, copied: CopyOf<'_>) -> Result<Cow<'_, Typeset>, String> {
+        let (files, mut options) = self.typesetting();
+        let values = self.values_of(copied)?;
+        options.texts.values = values.clone().unwrap_or(options.texts.values);
+        let edition_presented = PresentedEdition { values, ..PresentedEdition::default() };
         let asked = Asked {
             engine,
             presentation: &self.presentation,
@@ -67,7 +72,20 @@ impl OpenPresentation {
             state: self.state(),
             edition: &edition_presented,
         };
-        self.view.output(asked, of, edition)
+        self.view.output(asked, of, copied.edition)
+    }
+
+    /// The values that a file of an edition prints when they are not those of `values.toml`: those of the file chosen,
+    /// or else of the one the edition names.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when that file cannot be used.
+    pub(crate) fn values_of(&self, copied: CopyOf<'_>) -> Result<Option<Arc<Values>>, String> {
+        let own =
+            copied.edition.and_then(|id| self.presentation.own_edition(id)).map(|edition| edition.values.as_str());
+        let file = copied.values.or(own).filter(|file| !file.is_empty() && *file != VALUES_FILE);
+        file.map(|file| self.companions.values_from(&self.folder, Some(file))).transpose()
     }
 
     /// The presentation, the files Typst may read and the options an output is written with, for a Typst
@@ -75,18 +93,19 @@ impl OpenPresentation {
     ///
     /// # Errors
     ///
-    /// A sentence: there is no such edition, or no slide in it.
+    /// A sentence: there is no such edition, no slide in it, or its values cannot be read.
     pub fn typesetting_of(
         &self,
         of: SlidesPdf,
-        edition: Option<&str>,
+        copied: CopyOf<'_>,
     ) -> Result<(Cow<'_, Presentation>, Files, Options), String> {
         let (files, options) = self.typesetting();
-        let Printed { presentation, pages, output } = printed(&self.presentation, of, edition)?;
+        let Printed { presentation, pages, output } = printed(&self.presentation, of, copied.edition)?;
         let mut made = Options { pages, output, ..options };
         let printed = presentation.named_by(|slide| made.has(slide));
         let left_out = self.presentation.named_by(|_| true).but_for(&printed);
         made.texts = self.companions.options_without(&self.presentation.meta.language, &left_out);
+        made.texts.values = self.values_of(copied)?.unwrap_or(made.texts.values);
         made.left_out = left_out.into_cited();
         Ok((presentation, files, made))
     }
@@ -102,11 +121,12 @@ impl OpenPresentation {
     /// # Errors
     ///
     /// A sentence: there is no such edition, or no slide in it.
-    pub fn for_powerpoint(&self, edition: Option<&str>) -> Result<Presentation, String> {
-        let asked = edition.filter(|id| !id.is_empty()).unwrap_or(Output::Talk.id());
+    pub fn for_powerpoint(&self, copied: CopyOf<'_>) -> Result<Presentation, String> {
+        let asked = copied.edition.filter(|id| !id.is_empty()).unwrap_or(usual_of_slides(Audience::Watches));
         let Printed { presentation, output, .. } = printed(&self.presentation, SlidesPdf::Handout, Some(asked))?;
         let made = presentation.keeping(|slide| output.is_none_or(|output| slide.attrs.is_in(output)));
-        Ok(made.with_values(&self.companions.values).into_owned())
+        let values = self.values_of(copied)?.unwrap_or_else(|| self.companions.values.clone());
+        Ok(made.with_values(&values).into_owned())
     }
 
     /// What came out of the last whole typesetting of the canvas; `None` before the first.
@@ -130,12 +150,10 @@ impl OpenPresentation {
     /// A sentence for the person: no pages yet, no slide in the output, Typst refused the
     /// presentation, the PDF could not be made.
     pub fn pdf(&mut self, engine: &Engine, of: SlidesPdf, choices: &PdfChoices) -> Result<MadePdf, String> {
-        if choices.values.is_some() {
-            return Err(String::from("A presentation always prints the values of values.toml."));
-        }
         let metadata = choices.written(&self.presentation.meta);
         let standard = choices.standard.clone().unwrap_or_else(|| self.presentation.settings.pdf_standard.clone());
-        let done = self.output(engine, of, choices.edition.as_deref())?;
+        let done =
+            self.output(engine, of, CopyOf { edition: choices.edition.as_deref(), values: choices.values.as_deref() })?;
         let ranks = choices.ranks(done.compiled.page_count())?;
         let asked = PdfRequest {
             standard: &standard,
@@ -166,12 +184,12 @@ impl OpenPresentation {
     pub fn pictures(
         &mut self,
         engine: &Engine,
-        (of, edition): (SlidesPdf, Option<&str>),
+        (of, copied): (SlidesPdf, CopyOf<'_>),
         format: PictureFormat,
         to: &Path,
         file: &mut dyn FnMut(&str, Vec<u8>) -> Vec<u8>,
     ) -> Result<Vec<String>, String> {
-        let done = self.output(engine, of, edition)?;
+        let done = self.output(engine, of, copied)?;
         std::fs::create_dir_all(to).map_err(|error| decker_disk::not_saved(to, &error))?;
         let mut names = Vec::new();
         let mut rank = 0;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SlideLayout } from "../wire/SlideLayout";
 import type { Style } from "../wire/Style";
 import type { Theme } from "../wire/Theme";
@@ -20,7 +20,7 @@ const layout: SlideLayout = {
   placeholders: [],
   hide_theme_elements: false,
 };
-const model = { themes: [theme], layouts: [layout] } as unknown as Presentation;
+const model = { themes: [theme], layouts: [layout] } as unknown as SlidesModel;
 
 test("a layout changes the colors it says, and takes the others from its theme", () => {
   expect(colorsUnder(model, "Section")).toMatchObject({ accent: GOLD, color2: NAVY, color3: GOLD, background: NAVY, palette: 2 });

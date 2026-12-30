@@ -303,7 +303,8 @@ class Document(Shared):
         list. ``authors`` is a list of names, or of dicts with ``name`` and any of ``institutions`` (names),
         ``email``, ``orcid`` and ``corresponding``. You can also set ``date``, ``language``, ``hide_authors``,
         ``numbers_on_demand`` (see :meth:`update_numbers`) and ``editions``: a list of dicts with ``id`` and any of
-        ``name``, ``shows`` (tags) and ``values`` (a file). Exports use the first one unless you choose another.
+        ``name``, ``shows`` (tags), ``values`` (a file) and ``exam`` (a dict: ``answers`` is ``"space"``,
+        ``"booklet"`` or ``"none"``, ``question_text`` a bool). Exports use the first one unless you choose another.
 
         If exported PDFs should say something different from the title block, put it in ``file``: a dict with
         any of ``anonymous``, ``title``, ``authors``, ``subject``, ``keywords`` and ``date`` (see

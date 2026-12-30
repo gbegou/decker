@@ -1,5 +1,5 @@
 //! The editions and the tags of the header: a table for each, named after it. A presentation writes its editions the
-//! same way.
+//! same way, but for what is about an exam.
 //!
 //! ```toml
 //! [editions.client]
@@ -20,9 +20,9 @@ use serde::{Deserialize, Serialize};
 use toml::{Table, Value};
 
 use crate::answers::Answers;
-use crate::editions::{Edition, TagSettings};
+use crate::edition::{Edition, ExamPart, TagSettings};
 
-/// An edition as written: its id is the name of the table.
+/// An edition of a presentation as written: its id is the name of the table.
 #[derive(Default, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
 pub struct EditionEntry {
@@ -35,16 +35,43 @@ pub struct EditionEntry {
     /// The file of its named values.
     #[serde(skip_serializing_if = "String::is_empty")]
     values: String,
+    /// The fields decker does not know.
+    #[serde(flatten)]
+    #[schemars(skip)]
+    unread: Table,
+}
+
+/// An edition of a document as written: the same fields, and what it does with an exam.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct ExamEditionEntry {
+    /// What a presentation has too.
+    #[serde(flatten)]
+    entry: EditionEntry,
     /// What it does with the answer spaces.
     #[serde(skip_serializing_if = "Option::is_none")]
     answers: Option<Answers>,
     /// Whether an answer booklet has the words of the questions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     question_text: bool,
-    /// The fields decker does not know.
-    #[serde(flatten)]
-    #[schemars(skip)]
-    unread: Table,
+}
+
+impl EditionEntry {
+    /// An edition as its table.
+    fn of(edition: &Edition) -> EditionEntry {
+        EditionEntry {
+            name: edition.name.clone(),
+            shows: edition.shows.clone(),
+            values: edition.values.clone(),
+            unread: unread::table(&edition.unread),
+        }
+    }
+
+    /// The edition of a table with this name.
+    fn into_edition(self, id: String, exam: ExamPart) -> Edition {
+        let unread = unread::kept(&self.unread);
+        Edition { id, name: self.name, shows: self.shows, values: self.values, exam, unread }
+    }
 }
 
 /// How a tag is numbered, as written.
@@ -72,37 +99,41 @@ fn tables<T: Serialize>(entries: impl Iterator<Item = (String, T)>) -> Table {
     entries.filter_map(|(name, entry)| Some((name, Value::try_from(entry).ok()?))).collect()
 }
 
-/// Writes the editions.
+/// Writes the editions of a presentation.
 pub fn written(editions: &[Edition]) -> Table {
-    tables(editions.iter().map(|edition| {
-        let entry = EditionEntry {
-            name: edition.name.clone(),
-            shows: edition.shows.clone(),
-            values: edition.values.clone(),
-            answers: Some(edition.answers).filter(|answers| *answers != Answers::default()),
-            question_text: edition.question_text,
-            unread: unread::table(&edition.unread),
-        };
-        (edition.id.clone(), entry)
-    }))
+    tables(editions.iter().map(|edition| (edition.id.clone(), EditionEntry::of(edition))))
 }
 
-/// Reads the editions.
+/// Reads the editions of a presentation.
 ///
 /// # Errors
 ///
 /// When one has a value that is not what its field takes.
 pub fn read(tables: Table) -> Result<Vec<Edition>, toml::de::Error> {
-    let editions = each::<EditionEntry>(tables)?.into_iter().map(|(id, entry)| Edition {
-        id,
-        name: entry.name,
-        shows: entry.shows,
-        values: entry.values,
-        answers: entry.answers.unwrap_or_default(),
-        question_text: entry.question_text,
-        unread: unread::kept(&entry.unread),
+    let entries = each::<EditionEntry>(tables)?.into_iter();
+    Ok(entries.map(|(id, entry)| entry.into_edition(id, ExamPart::default())).collect())
+}
+
+/// Writes the editions of a document.
+pub(super) fn written_with_exam(editions: &[Edition]) -> Table {
+    tables(editions.iter().map(|edition| {
+        let ExamPart { answers, question_text } = edition.exam;
+        let answers = Some(answers).filter(|answers| *answers != Answers::default());
+        (edition.id.clone(), ExamEditionEntry { entry: EditionEntry::of(edition), answers, question_text })
+    }))
+}
+
+/// Reads the editions of a document.
+///
+/// # Errors
+///
+/// As [`read`].
+pub(super) fn read_with_exam(tables: Table) -> Result<Vec<Edition>, toml::de::Error> {
+    let entries = each::<ExamEditionEntry>(tables)?.into_iter().map(|(id, one)| {
+        let exam = ExamPart { answers: one.answers.unwrap_or_default(), question_text: one.question_text };
+        one.entry.into_edition(id, exam)
     });
-    Ok(editions.collect())
+    Ok(entries.collect())
 }
 
 /// Writes how the tags are numbered.

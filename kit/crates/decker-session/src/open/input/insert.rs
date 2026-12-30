@@ -243,7 +243,7 @@ impl OpenDocument {
         let held = head + 1..decker_doc::group_end(blocks, head);
         let is_over = |block: &Block| {
             block.attrs.depth() == inside
-                && (block.tags().next().is_some() || matches!(block.kind, BlockKind::ListItem(_)))
+                && (!block.readers().are_all() || matches!(block.kind, BlockKind::ListItem(_)))
         };
         let last = held.take_while(|rank| !is_over(&blocks[*rank])).last().unwrap_or(head);
         Some((blocks[last].id, inside))

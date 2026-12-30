@@ -90,6 +90,11 @@ pub struct BlockAttrs {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<String>>", optional)]
     pub only: Vec<String>,
+    /// The tags of the `::: {only="…"}` it is written inside of, the outermost first, when it needs those as well as its
+    /// own. Empty for nearly every block.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Vec<String>>>", optional)]
+    pub around: Vec<Vec<String>>,
     /// The attributes decker does not know, as they are written: `.boxed level="3"`. They change nothing on the pages.
     /// They are kept, for the program or the newer decker that wrote them.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -141,14 +141,14 @@ impl OpenDocument {
     pub(super) fn alone_in_file(&self, document: &Document) -> Option<Arc<ChapterAlone>> {
         let alone = self.alone.as_ref()?;
         let whole = self.whole_in_file(document);
-        if !whole.leaves_out() {
+        if !whole.hides_any() {
             return self.alone_for_pages();
         }
         let printed = |blocks: &[Block]| document.excerpt(blocks).as_printed().blocks().to_vec();
         let places = alone.places.clone().map(|places| places.for_chapter(&alone.file)).unwrap_or_default();
         let (before, after) = (printed(&alone.before), printed(&alone.after));
         let mut told = ChapterAlone::new(&before, &document.as_printed(), &after, places);
-        told.left_out = whole.entries_left_out();
+        told.left_out = whole.hidden_entries();
         Some(Arc::new(told))
     }
 

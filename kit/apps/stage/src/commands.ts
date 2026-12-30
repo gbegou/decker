@@ -12,7 +12,7 @@ import type { WayBack } from "$ui/commands/panes";
 import { opensOf, Registry, type Command, type CommandId } from "$ui/commands/registry";
 import { toggled } from "$ui/document/format";
 import { designToEdit, findSlide, layoutAfter } from "$ui/slides/model";
-import { placeOf, tagsAt, type Place } from "$ui/slides/editions";
+import { placeOf, tagsAt, type Place } from "$ui/slides/showIn";
 import type { OpenPresentation } from "$ui/slides/open.svelte";
 import { chosenElements, chosenSlides, isCaret, nothingIn } from "$ui/slides/selection";
 import type { Container } from "$ui/wire/Container";

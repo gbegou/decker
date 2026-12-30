@@ -157,6 +157,18 @@
   {/if}
 {/snippet}
 
+{#snippet valueFiles()}
+  {#if followed && followed.value_files.length > 1}
+    <label class="row">
+      <span>{say("pdf.values")}</span>
+      <select value={values ?? usualValues} onchange={(event) => (values = event.currentTarget.value)} data-field="values" aria-describedby="pdf-values">
+        {#each followed.value_files as name}<option value={name}>{name}</option>{/each}
+      </select>
+    </label>
+    {@render hint("pdf-values", say("pdf.valuesHint"))}
+  {/if}
+{/snippet}
+
 {#snippet hint(id: string, words: string)}
   <p class="hint" {id}>{words}</p>
 {/snippet}
@@ -181,7 +193,8 @@
             </select>
           </label>
           {@render hint("pdf-slides", say(perPage > 1 && of === "Handout" ? "pdf.paperHint" : slidesHint))}
-          {#if slideEditions.length > 0}<EditionField editions={slideEditions} slides bind:chosen={edition} />{/if}
+          {#if slideEditions.length > 0}<EditionField editions={slideEditions} slides bind:chosen={() => edition, (id) => ([edition, values] = [id, null])} />{/if}
+          {@render valueFiles()}
           {#if of === "Handout"}
             <label class="row">
               <span>{say("pdf.perPage")}</span>
@@ -211,15 +224,7 @@
             <!-- Another edition has its own values again. -->
             <EditionField editions={followed.editions} bind:chosen={() => edition, (id) => ([edition, values] = [id, null])} />
           {/if}
-          {#if followed && followed.value_files.length > 1}
-            <label class="row">
-              <span>{say("pdf.values")}</span>
-              <select value={values ?? usualValues} onchange={(event) => (values = event.currentTarget.value)} data-field="values" aria-describedby="pdf-values">
-                {#each followed.value_files as name}<option value={name}>{name}</option>{/each}
-              </select>
-            </label>
-            {@render hint("pdf-values", say("pdf.valuesHint"))}
-          {/if}
+          {@render valueFiles()}
           {#if !alone}
             <label class="row">
               <span>{say("pdf.pages")}</span>

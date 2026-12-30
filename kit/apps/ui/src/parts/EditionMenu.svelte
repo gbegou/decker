@@ -13,6 +13,8 @@
     find: () => Promise<Edition[]>;
     /** The id of the one chosen now. */
     chosen: string;
+    /** Whether they are those of a presentation. */
+    slides?: boolean;
     /** Chooses one. */
     onchoose: (id: string) => void;
     /** Whether one has nothing to show: it cannot be chosen. */
@@ -25,7 +27,7 @@
     /** Called when the list closes. */
     onclose: () => void;
   }
-  let { find, chosen, onchoose, isEmpty = () => false, onnone = () => {}, x, y, onclose }: Props = $props();
+  let { find, chosen, slides = false, onchoose, isEmpty = () => false, onnone = () => {}, x, y, onclose }: Props = $props();
 
   let editions = $state.raw<Edition[] | null>(null);
   // Asked once, when the list opens.
@@ -41,7 +43,7 @@
   const lines = $derived(
     (editions ?? []).map(
       (edition): Line => ({
-        label: editionName(edition),
+        label: editionName(edition, slides),
         note: isEmpty(edition) ? say("edition.empty") : edition.shows.join(", "),
         enabled: !isEmpty(edition),
         name: edition.id || "untagged",

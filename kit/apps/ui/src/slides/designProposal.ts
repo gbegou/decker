@@ -2,7 +2,7 @@
 // would change, in the words of the panels that set them, and the slides that can show it.
 
 import { shown, type Shown, type ShownChange } from "../document/proposedFields";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { ProposedField } from "../wire/ProposedField";
 import type { SlideId } from "../wire/SlideId";
 import { ROLES } from "./colors";
@@ -79,7 +79,7 @@ export function headInWords(changes: ProposedField[]): ShownChange[] {
 }
 
 /** The slides that use a design, the one the person looks at first. */
-export function slidesUsing(model: Presentation, name: string, looking: SlideId | null): SlideId[] {
+export function slidesUsing(model: SlidesModel, name: string, looking: SlideId | null): SlideId[] {
   const theme = model.themes.some((one) => one.name === name);
   const layouts = model.layouts.filter((one) => one.name === name || (theme && one.theme === name)).map((one) => one.name);
   const using = model.slides.filter(({ attrs: { layout } }) => layout !== null && (layout === name || layouts.includes(layout)));

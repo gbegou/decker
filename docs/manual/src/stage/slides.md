@@ -121,7 +121,8 @@ the tag `talk` and the handout shows `handout`: that's what **Show in** writes f
 Choose **View, Edition…** to see which slides an edition leaves out: they turn pale in the strip. If you present from there, you present
 that edition. When you [export](outputs.md#export-an-edition), decker asks which edition you want.
 
-An edition numbers its own slides 1, 2, 3. If no edition shows a tag, **View, Problems** tells you, in case it's a typo.
+An edition numbers its own slides 1, 2, 3. It can also have a **Values file**, if it prints other
+[named values](../write/values.md#make-a-variant). If no edition shows a tag, **View, Problems** tells you, in case it's a typo.
 
 Documents have [editions](../write/editions.md) too.
 

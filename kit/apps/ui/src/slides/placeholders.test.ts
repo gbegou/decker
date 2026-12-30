@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Slide } from "../wire/Slide";
 import type { SlideLayout } from "../wire/SlideLayout";
 import { asTheme, baseOf, changedFrom, hasOwn, isOffLayout, kindOf, placeholdersOf, shownOver, withPlaceholder } from "./placeholders";
@@ -9,7 +9,7 @@ const model = {
   slides: [],
   themes: [{ name: "Ocean", placeholders: [{ name: "title", rect: rect(1) }, { name: "body", rect: null }] }],
   layouts: [{ name: "Two", theme: "Ocean", placeholders: [{ name: "title", rect: null }, { name: "body2", rect: rect(5) }] }],
-} as unknown as Presentation;
+} as unknown as SlidesModel;
 
 test("a placeholder without a rectangle stands where the theme's of its kind does", () => {
   const placeholders = placeholdersOf(model, { type: "Layout", value: "Two" });

@@ -64,7 +64,7 @@
     });
     // An answer booklet is offered for a document with answer spaces.
     void document.editionsAndPoints().then((offered) => {
-      hasAnswers = offered.editions.some((edition) => edition.answers !== "space");
+      hasAnswers = offered.editions.some((edition) => edition.exam.answers !== "space");
       points = offered.points;
     });
   });

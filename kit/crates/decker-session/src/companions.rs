@@ -16,7 +16,7 @@ use decker_doc::{Diagnostic, Document, Named, Place};
 use decker_layout::ListOrder;
 use decker_science::bib::{bib_keys, style_needs_words, BibSource};
 use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
-use decker_science::values::VALUES_FILE;
+use decker_science::values::{Wrong, VALUES_FILE};
 use decker_science::{BibFile, NotationSet, Values};
 use decker_typeset::{readable_bib, Earlier, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
 
@@ -164,6 +164,34 @@ impl Companions {
             )
             .with_hint(UNREAD_HINT)
         }));
+    }
+
+    /// The values another file of the folder prints, with what is wrong there. It says only what is not as in
+    /// `values.toml`.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when the file is not there or is not TOML.
+    pub(crate) fn variant(&self, folder: &Folder, file: &str) -> Result<(Values, Vec<Wrong>), String> {
+        let text = folder.read_beside(file).map_err(|error| error.to_string())?;
+        let text = text.ok_or_else(|| format!("{file} is not in the document folder."))?;
+        self.values.variant(&text).map_err(|why| format!("Could not read {file}: {why}."))
+    }
+
+    /// The values a file is written with: those of `values.toml`, or those of another file of the folder, which the
+    /// edition names or a person asks for.
+    ///
+    /// # Errors
+    ///
+    /// A sentence, when the other file is not there or cannot be read, or when something in it is wrong: a paper is
+    /// not to be printed with a hole in it.
+    pub(crate) fn values_from(&self, folder: &Folder, file: Option<&str>) -> Result<Arc<Values>, String> {
+        let Some(file) = file.filter(|file| *file != VALUES_FILE) else { return Ok(self.values.clone()) };
+        let (values, wrong) = self.variant(folder, file)?;
+        match wrong.iter().find(|one| !one.is_unknown_field) {
+            Some(one) => Err(format!("{file}: could not read the value {:?}: {}.", one.name, one.message)),
+            None => Ok(Arc::new(values)),
+        }
     }
 
     /// Reads the named values, and says what is wrong in their file.
@@ -324,7 +352,7 @@ impl Companions {
 
     /// The same for a file made of a document, which has no notation that only the parts left out use.
     pub fn options_in_file(&self, document: &Document) -> Options {
-        if !document.leaves_out() {
+        if !document.hides_any() {
             return self.options_for(document);
         }
         let set = self.mended.as_ref().or(self.notations.as_ref());

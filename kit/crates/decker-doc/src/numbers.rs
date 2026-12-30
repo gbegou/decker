@@ -30,7 +30,7 @@ use decker_text::{Citation, InlineKind, ReferenceForm, Text};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
-use crate::editions::ApartParts;
+use crate::edition::ApartParts;
 use crate::equation_row::EquationRows;
 use crate::figure::Picture;
 use crate::meta::Metadata;

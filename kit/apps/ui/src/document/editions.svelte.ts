@@ -6,16 +6,30 @@ import type { Backend } from "../backend/backend";
 import type { Edition } from "../wire/Edition";
 import type { SessionId } from "../wire/SessionId";
 import type { Spot } from "../wire/Spot";
+import type { Words } from "../words/en";
 import { say } from "../words/words";
 
 /** The id of the edition that leaves nothing out, which every document has. */
 export const EVERYTHING = "all";
+/** The ids of the two editions every presentation has. */
+export const TALK = "talk";
+export const HANDOUT = "handout";
 
-/** What an edition is called. The one without an id is what a document without editions prints. */
-export function editionName(edition: Edition): string {
-  if (edition.name) return edition.name;
-  if (edition.id === EVERYTHING) return say("edition.everything");
-  return edition.id || say("edition.untagged");
+/** What the editions nobody made are called, by their ids. The one without an id is what a document prints by itself. */
+const BUILT_IN: Partial<Record<string, keyof Words>> = {
+  "": "edition.untagged",
+  [EVERYTHING]: "edition.everything",
+  [TALK]: "edition.talk",
+  [HANDOUT]: "edition.handout",
+  questions: "edition.questions",
+  booklet: "edition.booklet",
+};
+
+/** What an edition is called; `slides` for one of a presentation. */
+export function editionName(edition: Edition, slides = false): string {
+  if (slides && edition.id === EVERYTHING) return say("edition.everySlide");
+  const words = BUILT_IN[edition.id];
+  return edition.name || (words ? say(words) : edition.id);
 }
 
 /** What an edition does with the tags, in a sentence. */
@@ -30,9 +44,9 @@ function slidesHint(edition: Edition): string {
   switch (edition.id) {
     case "":
       return "";
-    case "talk":
+    case TALK:
       return say("edition.talkHint");
-    case "handout":
+    case HANDOUT:
       return say("edition.handoutHint");
     case EVERYTHING:
       return say("edition.everySlideHint");
@@ -44,12 +58,12 @@ function slidesHint(edition: Edition): string {
 /** What an edition prints, in a sentence or two; `slides` for one of a presentation. */
 export function editionHint(edition: Edition, slides = false): string {
   if (slides) return slidesHint(edition);
-  const answers = { space: "", booklet: say("edition.answers.bookletHint"), none: say("edition.answers.noneHint") }[edition.answers];
+  const answers = { space: "", booklet: say("edition.answers.bookletHint"), none: say("edition.answers.noneHint") }[edition.exam.answers];
   return [tagsHint(edition), answers].filter(Boolean).join(" ");
 }
 
 /** An edition with a name, which shows no tags. */
-export const newEdition = (id: string): Edition => ({ id, name: "", shows: [], values: "", answers: "space", question_text: false });
+export const newEdition = (id: string): Edition => ({ id, name: "", shows: [], values: "", exam: { answers: "space", question_text: false } });
 
 /** Words of a field as tags, each once. A tag has no space; a comma between two is taken for one. */
 export const tagsOf = (typed: string): string[] => [...new Set(typed.split(/[\s,;]+/).filter((tag) => tag !== ""))];

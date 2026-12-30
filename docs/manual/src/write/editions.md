@@ -12,6 +12,9 @@ A block with tags is only printed in the editions that show one of its tags. A b
 block gets tags by itself in two cases: you press **Enter** at the end of a tagged block, or you insert it between two blocks with the
 same tags.
 
+Tags add up when one block is inside another. A paragraph tagged `long` inside a part tagged `internal` is only in the editions
+that show both. The panel tells you when what you selected is inside a tagged part.
+
 If you press **Backspace** between two paragraphs with different tags, decker doesn't join them: the words of one would end up in
 copies they aren't meant for. It doesn't paste a tagged block into a table cell, a caption or a note either.
 
@@ -91,6 +94,8 @@ letter = "N"
 [tags.draft]
 apart = false
 ```
+
+[Solutions](exams.md) have the letter S, and `[tags.solution]` changes it.
 
 ## What decker checks
 

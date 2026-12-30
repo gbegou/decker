@@ -35,7 +35,7 @@ import type { ElementsOn } from "../wire/ElementsOn";
 import type { Event } from "../wire/Event";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { PageView } from "../wire/PageView";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SessionId } from "../wire/SessionId";
 import type { Size } from "../wire/Size";
 import type { SlideCommand } from "../wire/SlideCommand";
@@ -55,8 +55,8 @@ import { say } from "../words/words";
 import { findElement, findSlide } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
-import { EVERYTHING, newEdition } from "../document/editions.svelte";
-import { editionsOf, isIn, ownEditions } from "./editions";
+import { EVERYTHING, newEdition, TALK } from "../document/editions.svelte";
+import { editionsOf, ownEditions, slidesIn } from "./editions";
 import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
 import { type Sent, stillSent, withSent } from "./sentChanges";
@@ -88,7 +88,7 @@ export class OpenPresentation extends SharedFile implements SlideSource {
   /** What is selected and the frames of the slide shown, as the session last said. */
   shown = $state.raw<SlideShown | null>(null);
   /** The presentation, whole, as it was at the revision `modelRevision`. */
-  model = $state.raw<Presentation | null>(null);
+  model = $state.raw<SlidesModel | null>(null);
   /** The revision the model is of. */
   modelRevision = $state(-1);
   /**
@@ -495,7 +495,7 @@ export class OpenPresentation extends SharedFile implements SlideSource {
   override editions(format: ExportFormat): Promise<Edition[]> {
     const hasOwn = ownEditions(this.model).length > 0;
     if (format === "PowerPoint") {
-      const isTalk = this.model?.slides.every((slide) => isIn(slide.attrs.only, "talk")) ?? true;
+      const isTalk = !this.model || slidesIn(this.model, TALK).length === this.model.slides.length;
       return Promise.resolve(hasOwn || !isTalk ? editionsOf(this.model) : []);
     }
     if (!hasOwn) return Promise.resolve([]);

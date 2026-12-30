@@ -109,11 +109,11 @@ impl Document {
     /// use decker_doc::format::read;
     ///
     /// let document = read("As [@a].\n\n::: {.solution}\nSee [@a; @b].\n:::\n", &Default::default())?;
-    /// assert_eq!(document.entries_left_out().into_iter().collect::<Vec<_>>(), ["b"]);
+    /// assert_eq!(document.hidden_entries().into_iter().collect::<Vec<_>>(), ["b"]);
     /// # Ok::<(), decker_doc::format::FormatError>(())
     /// ```
-    pub fn entries_left_out(&self) -> BTreeSet<String> {
-        if !self.leaves_out() {
+    pub fn hidden_entries(&self) -> BTreeSet<String> {
+        if !self.hides_any() {
             return BTreeSet::new();
         }
         Named::in_document(self).but_for(&Named::in_document(&self.as_printed())).cited
@@ -122,7 +122,7 @@ impl Document {
     /// The notations without those that only what is left out use; the set itself when there are none. One that
     /// nothing uses stays, and so does one that another symbol is made with.
     pub fn notations_as_printed<'s>(&self, set: &'s NotationSet) -> Cow<'s, NotationSet> {
-        if !self.leaves_out() {
+        if !self.hides_any() {
             return Cow::Borrowed(set);
         }
         Cow::Owned(Named::in_document(self).but_for(&Named::in_document(&self.as_printed())).out_of(set))
@@ -134,7 +134,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::Edition;
+    use crate::edition::Edition;
 
     #[test]
     fn a_notation_of_a_hidden_solution_is_left_out_unless_something_else_needs_it() {

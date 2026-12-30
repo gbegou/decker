@@ -11,7 +11,7 @@
 
 import type { Element } from "../wire/Element";
 import type { ElementId } from "../wire/ElementId";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Rect } from "../wire/Rect";
 import type { SessionId } from "../wire/SessionId";
 import type { Slide } from "../wire/Slide";
@@ -33,10 +33,12 @@ export function clicksOf(slide: Slide): number {
 }
 
 /** Every moment of an edition of a presentation (`null` for the talk), in the order a presenter goes through them. */
-export function momentsOf(presentation: Presentation, edition: string | null = null): Moment[] {
+export function momentsOf(model: SlidesModel, edition: string | null = null): Moment[] {
   const moments: Moment[] = [];
-  for (const slide of slidesIn(presentation, edition)) {
-    for (let click = 0; click <= clicksOf(slide); click++) moments.push({ slide: slide.id, click });
+  const slides = new Map(model.slides.map((slide) => [slide.id, slide]));
+  for (const id of slidesIn(model, edition)) {
+    const slide = slides.get(id);
+    for (let click = 0; slide && click <= clicksOf(slide); click++) moments.push({ slide: id, click });
   }
   return moments;
 }

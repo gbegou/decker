@@ -1302,6 +1302,15 @@
     },
     "BlockAttrs": {
       "properties": {
+        "around": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
         "continues": {
           "type": "boolean"
         },
@@ -8921,9 +8930,12 @@
     },
     "Edition": {
       "properties": {
-        "answers": {
-          "$ref": "#/$defs/Answers",
-          "default": "space"
+        "exam": {
+          "$ref": "#/$defs/ExamPart",
+          "default": {
+            "answers": "space",
+            "question_text": false
+          }
         },
         "id": {
           "type": "string"
@@ -8931,10 +8943,6 @@
         "name": {
           "default": "",
           "type": "string"
-        },
-        "question_text": {
-          "default": false,
-          "type": "boolean"
         },
         "shows": {
           "default": [],
@@ -8956,6 +8964,24 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    },
+    "EditionSlides": {
+      "properties": {
+        "edition": {
+          "$ref": "#/$defs/Edition"
+        },
+        "slides": {
+          "items": {
+            "$ref": "#/$defs/SlideId"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "edition",
+        "slides"
       ],
       "type": "object"
     },
@@ -9838,6 +9864,19 @@
           "type": "object"
         }
       ]
+    },
+    "ExamPart": {
+      "properties": {
+        "answers": {
+          "$ref": "#/$defs/Answers",
+          "default": "space"
+        },
+        "question_text": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     },
     "ExportForm": {
       "oneOf": [
@@ -17627,55 +17666,6 @@
       ],
       "type": "object"
     },
-    "Presentation": {
-      "properties": {
-        "layouts": {
-          "items": {
-            "$ref": "#/$defs/SlideLayout"
-          },
-          "type": "array"
-        },
-        "meta": {
-          "$ref": "#/$defs/Metadata"
-        },
-        "next_id": {
-          "format": "uint64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "review": {
-          "$ref": "#/$defs/SlidesReview",
-          "default": {
-            "comments": [],
-            "proposals": []
-          }
-        },
-        "settings": {
-          "$ref": "#/$defs/Settings"
-        },
-        "slides": {
-          "items": {
-            "$ref": "#/$defs/Slide"
-          },
-          "type": "array"
-        },
-        "themes": {
-          "items": {
-            "$ref": "#/$defs/Theme"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "meta",
-        "settings",
-        "themes",
-        "layouts",
-        "slides",
-        "next_id"
-      ],
-      "type": "object"
-    },
     "Presenting": {
       "properties": {
         "cover": {
@@ -19319,7 +19309,7 @@
               "type": "string"
             },
             "value": {
-              "$ref": "#/$defs/Presentation"
+              "$ref": "#/$defs/SlidesModel"
             }
           },
           "required": [
@@ -21105,6 +21095,15 @@
     },
     "Shown": {
       "properties": {
+        "around": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
         "atom": {
           "anyOf": [
             {
@@ -21233,7 +21232,8 @@
         "boxes",
         "style",
         "empty_caption",
-        "cells"
+        "cells",
+        "around"
       ],
       "type": "object"
     },
@@ -23543,6 +23543,29 @@
       ],
       "type": "object"
     },
+    "SlideNumber": {
+      "properties": {
+        "handout": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "slide": {
+          "$ref": "#/$defs/SlideId"
+        },
+        "talk": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "slide"
+      ],
+      "type": "object"
+    },
     "SlideNumbers": {
       "oneOf": [
         {
@@ -24109,6 +24132,59 @@
       ],
       "type": "object"
     },
+    "SlidesModel": {
+      "properties": {
+        "layouts": {
+          "items": {
+            "$ref": "#/$defs/SlideLayout"
+          },
+          "type": "array"
+        },
+        "meta": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "next_id": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "review": {
+          "$ref": "#/$defs/SlidesReview",
+          "default": {
+            "comments": [],
+            "proposals": []
+          }
+        },
+        "settings": {
+          "$ref": "#/$defs/Settings"
+        },
+        "shown": {
+          "$ref": "#/$defs/SlidesShown"
+        },
+        "slides": {
+          "items": {
+            "$ref": "#/$defs/Slide"
+          },
+          "type": "array"
+        },
+        "themes": {
+          "items": {
+            "$ref": "#/$defs/Theme"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "meta",
+        "settings",
+        "themes",
+        "layouts",
+        "slides",
+        "next_id",
+        "shown"
+      ],
+      "type": "object"
+    },
     "SlidesOverview": {
       "properties": {
         "layouts": {
@@ -24184,6 +24260,27 @@
       "required": [
         "comments",
         "proposals"
+      ],
+      "type": "object"
+    },
+    "SlidesShown": {
+      "properties": {
+        "editions": {
+          "items": {
+            "$ref": "#/$defs/EditionSlides"
+          },
+          "type": "array"
+        },
+        "numbers": {
+          "items": {
+            "$ref": "#/$defs/SlideNumber"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "editions",
+        "numbers"
       ],
       "type": "object"
     },

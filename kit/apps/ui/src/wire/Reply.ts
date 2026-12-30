@@ -44,7 +44,6 @@ import type { OutlineEntry } from "./OutlineEntry";
 import type { PageView } from "./PageView";
 import type { PdfTalk } from "./PdfTalk";
 import type { PictureInfo } from "./PictureInfo";
-import type { Presentation } from "./Presentation";
 import type { Received } from "./Received";
 import type { Review } from "./Review";
 import type { RichCopy } from "./RichCopy";
@@ -58,6 +57,7 @@ import type { SlideSelection } from "./SlideSelection";
 import type { SlideSpan } from "./SlideSpan";
 import type { SlideSquiggle } from "./SlideSquiggle";
 import type { SlidesCompared } from "./SlidesCompared";
+import type { SlidesModel } from "./SlidesModel";
 import type { SlidesOverview } from "./SlidesOverview";
 import type { SourceView } from "./SourceView";
 import type { Span } from "./Span";
@@ -151,7 +151,7 @@ editions: Array<Edition>,
 /**
  * The points each prints, added up, by its id; nothing for one without points.
  */
-points: { [key in string]: number }, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
+points: { [key in string]: number }, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": SlidesModel } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).

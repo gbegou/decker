@@ -140,8 +140,8 @@ pub enum Event {
     Pages(Vec<PageView>),
     /// What to draw of the selection: the caret, the boxes behind selected text. Sent
     /// when the selection moves, and after each [`Event::Delta`] and [`Event::Echo`] (the pages
-    /// moved under it).
-    Shown(Shown),
+    /// moved under it). Boxed because it is large.
+    Shown(Box<Shown>),
     /// The document was saved.
     Saved,
     /// The files changed outside decker.
@@ -156,7 +156,7 @@ pub enum Event {
     SlideDelta(Box<SlideDelta>),
     /// What is selected in a presentation moved, and nothing else changed: what to draw
     /// of it.
-    SlideShown(SlideShown),
+    SlideShown(Box<SlideShown>),
     /// The moment a presentation is presented at moved: what the audience is to see.
     /// Not sent by a session but by the host, to every window of the presentation,
     /// when the presenter's window says so (see [`Presenting`]).

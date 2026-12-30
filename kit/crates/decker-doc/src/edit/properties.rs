@@ -133,7 +133,7 @@ impl Editor<'_> {
         let only = crate::tags_in(only);
         for block in blocks {
             let mut attrs = self.find(*block)?.1.attrs.clone();
-            attrs.only.clone_from(&only);
+            attrs.set_only(only.clone());
             operations.push(Operation::SetAttrs { block: *block, attrs });
         }
         self.commit("Change editions", operations, None)

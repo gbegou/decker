@@ -4,7 +4,7 @@
 // The three are the three places a language can be set (a run, an element, the title block),
 // nearest winning, as in a document (run, block, document).
 
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SlideCommand } from "../wire/SlideCommand";
 import type { SlideSelection } from "../wire/SlideSelection";
 import { findElement } from "./model";
@@ -29,7 +29,7 @@ export function slideLanguageChange(
   target: SlideLanguageTarget,
   tag: string | null,
   selection: SlideSelection | null,
-  model: Presentation | null,
+  model: SlidesModel | null,
 ): SlideCommand | null {
   if (target === "selection") {
     return selection?.type === "Text" ? { type: "Restyle", value: { type: "Language", value: tag } } : null;

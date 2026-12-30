@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SlideSelection } from "../wire/SlideSelection";
 import { boxOf, languageAtCaret, slideLanguageChange } from "./languageChoice";
 
@@ -18,7 +18,7 @@ const model = {
   ],
   layouts: [],
   themes: [],
-} as unknown as Presentation;
+} as unknown as SlidesModel;
 
 describe("the language of a presentation's texts", () => {
   it("is the words', else the box's, else the presentation's", () => {

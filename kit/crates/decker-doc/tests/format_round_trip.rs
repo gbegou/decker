@@ -67,9 +67,16 @@ fn attrs() -> impl Strategy<Value = BlockAttrs> {
     let place = proptest::option::weighted(0.2, proptest::sample::select(FloatPlace::ALL.to_vec()));
     let only = prop_oneof![4 => Just(""), 2 => Just("teacher"), 1 => Just("client \"q\"é")]
         .prop_map(|tags| tags.split_whitespace().map(String::from).collect::<Vec<_>>());
+    // What it is written inside of, for one that has tags.
+    let around = one_of(&["", "", "long", "long full|teacher2"]).prop_map(|layers| {
+        let layers = layers.split('|').filter(|layer| !layer.is_empty());
+        layers.map(|layer| layer.split(' ').map(String::from).collect::<Vec<_>>()).collect::<Vec<_>>()
+    });
+    let only = (only, around).prop_map(|(only, around)| if only.is_empty() { (only, vec![]) } else { (only, around) });
     (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), place, revision, language, only).prop_map(
-        |(label, landscape, wide, place, revision, language, only)| BlockAttrs {
+        |(label, landscape, wide, place, revision, language, (only, around))| BlockAttrs {
             only,
+            around,
             label,
             continues: false,
             deeper: 0,

@@ -24,7 +24,8 @@
   import { clicksOf } from "../../slides/present";
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
   import { gapAt, movesAnything, moveTarget, sectionsOf, type Section } from "../../slides/sorter";
-  import { markOf, placeOf, slideNumbers, slidesIn } from "../../slides/editions";
+  import { numbersOf, slidesIn } from "../../slides/editions";
+  import { markOf, placeOf } from "../../slides/showIn";
   import { say } from "../../words/words";
   import SlideMenu from "./SlideMenu.svelte";
   import Icon from "../../icons/Icon.svelte";
@@ -49,9 +50,9 @@
   /** The slides of the edition seen, when one is (View, Edition): the others are pale. */
   const seen = $derived.by(() => {
     const { model, seen } = presentation;
-    return model && seen !== null ? new Set(slidesIn(model, seen).map((slide) => slide.id)) : null;
+    return model && seen !== null ? new Set(slidesIn(model, seen)) : null;
   });
-  const numbers = $derived(slideNumbers(presentation.model?.slides ?? [], presentation.model?.settings.slide_numbers ?? "talk"));
+  const numbers = $derived(numbersOf(presentation.model));
 
   /** The sections, by the slide that starts them, and those folded in this strip. */
   const sections = $derived(sectionsOf(presentation.model?.slides ?? []));

@@ -104,7 +104,7 @@ fn a_pdf_can_print_the_values_of_another_file() {
     let (_place, mut open) = with_files(&text, &files);
     let engine = Engine::new();
     open.refresh(&engine);
-    assert_eq!(open.value_files(), ["values.toml", "values-B.toml", "values-C.toml"]);
+    assert_eq!(open.folder().value_files(), ["values.toml", "values-B.toml", "values-C.toml"]);
     let made = |file: Option<&str>| {
         let choices = PdfChoices { values: file.map(String::from), ..PdfChoices::default() };
         open.pdf_and_pages(&engine, &choices).expect("there are pages").map(|(_, pages)| pages)
@@ -143,7 +143,7 @@ fn a_variant_says_only_its_own_numbers_and_its_answers_follow() {
     let (place, mut open) = with_files(text, &[("values.toml", main)]);
     let read = |name: &str| std::fs::read_to_string(place.path().join("paper").join(name)).unwrap_or_default();
     open.change_values(None, ValueChange::NewVariant).expect("made");
-    assert_eq!(open.value_files(), ["values.toml", "values-B.toml"]);
+    assert_eq!(open.folder().value_files(), ["values.toml", "values-B.toml"]);
     let b = Some("values-B.toml");
     let put = |name: &str, value| ValueChange::Put { old: Some(name.into()), value: meters(name, value) };
     open.change_values(b, put("D", 3.0)).expect("changed");

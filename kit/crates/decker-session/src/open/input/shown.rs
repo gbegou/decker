@@ -58,6 +58,8 @@ pub struct Shown {
     pub language: Option<String>,
     /// The tags of the selected blocks, which say the editions they are in; `None` when they have not the same.
     pub only: Option<Vec<String>>,
+    /// The tags they need as well, being written inside something that has them (`BlockAttrs::around`).
+    pub around: Vec<Vec<String>>,
 }
 
 /// Where a caption can be typed.
@@ -72,21 +74,25 @@ pub struct CaptionPlace {
 impl OpenDocument {
     /// What a window draws of the selection, on the pages as last typeset.
     pub fn shown(&self) -> Shown {
-        let Some(geometry) = self.view.geometry() else {
-            return Shown {
-                selection: self.selection.clone(),
-                style: self.selection_style(),
-                shape: self.selection_shape(),
-                atom: self.selected_atom().map(|(_, kind)| kind),
-                selected: self.selected_counts(),
-                section: self.section_counts(),
-                heading: self.section_heading(),
-                chapter_file: self.chapter_file_here(),
-                language: self.language_here(),
-                only: self.only_here(),
-                ..Shown::default()
-            };
+        let tags = self.tags_here();
+        let around = tags.as_ref().map(|tags| tags.around.clone()).unwrap_or_default();
+        let only = tags.map(|tags| tags.only);
+        let anywhere = Shown {
+            selection: self.selection.clone(),
+            style: self.selection_style(),
+            shape: self.selection_shape(),
+            atom: self.selected_atom().map(|(_, kind)| kind),
+            selected: self.selected_counts(),
+            section: self.section_counts(),
+            heading: self.section_heading(),
+            chapter_file: self.chapter_file_here(),
+            language: self.language_here(),
+            only,
+            around,
+            ..Shown::default()
         };
+        // Before the first pages, nothing has a place.
+        let Some(geometry) = self.view.geometry() else { return anywhere };
         let (caret, boxes) = match &self.selection {
             Selection::Nothing => (None, Vec::new()),
             Selection::Block(block) => {
@@ -102,34 +108,12 @@ impl OpenDocument {
                 (caret, boxes.collect())
             }
         };
-        let (style, shape) = (self.selection_style(), self.selection_shape());
-        let atom = self.selected_atom().map(|(_, kind)| kind);
-        let (selected, section) = (self.selected_counts(), self.section_counts());
         let empty_caption = self.selection.focus().is_some_and(|focus| {
             focus.part == Part::Caption && self.document.text(focus.block, &focus.part).is_none_or(Text::is_empty)
         });
         let caption_place = self.caption_place(geometry).filter(|_| !empty_caption);
-        let cells = self.cells(geometry);
-        let (selection, title_part) = (self.selection.clone(), self.title_part);
-        let (heading, chapter_file) = (self.section_heading(), self.chapter_file_here());
-        Shown {
-            selection,
-            caret,
-            boxes,
-            style,
-            shape,
-            atom,
-            selected,
-            section,
-            empty_caption,
-            caption_place,
-            cells,
-            title_part,
-            heading,
-            chapter_file,
-            language: self.language_here(),
-            only: self.only_here(),
-        }
+        let (cells, title_part) = (self.cells(geometry), self.title_part);
+        Shown { caret, boxes, empty_caption, caption_place, cells, title_part, ..anywhere }
     }
 
     /// Where the caption of the block of the selection would be typed (see [`Shown::caption_place`]).

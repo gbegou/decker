@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import { changesInWords, headInWords, looksOther, slidesUsing } from "./designProposal";
 
 test("the fields are named as in the panel of the design, with their values", () => {
@@ -25,7 +25,7 @@ test("the fields are named as in the panel of the design, with their values", ()
 
 test("the slides that use a design are found through its layouts, the one looked at first", () => {
   const slides = ["Own", "Content", "Content", null].map((layout, rank) => ({ id: rank + 1, attrs: { layout } }));
-  const model = { themes: [{ name: "Ocean" }], layouts: [{ name: "Content", theme: "Ocean" }, { name: "Own", theme: null }], slides } as unknown as Presentation;
+  const model = { themes: [{ name: "Ocean" }], layouts: [{ name: "Content", theme: "Ocean" }, { name: "Own", theme: null }], slides } as unknown as SlidesModel;
   expect(slidesUsing(model, "Ocean", 3)).toEqual([3, 2]);
   expect(slidesUsing(model, "Ocean", 1)).toEqual([2, 3]);
   expect(slidesUsing(model, "Own", 4)).toEqual([1]);

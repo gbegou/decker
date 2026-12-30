@@ -11,7 +11,7 @@
 
 import { CallFailed, type Backend } from "../backend/backend";
 import type { PageView } from "../wire/PageView";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Push } from "../wire/Push";
 import type { SessionId } from "../wire/SessionId";
 import type { SlideId } from "../wire/SlideId";
@@ -19,7 +19,7 @@ import type { SlideLayers } from "../wire/SlideLayers";
 
 export class FollowedPresentation {
   /** The presentation, whole, once it has come. */
-  model = $state.raw<Presentation | null>(null);
+  model = $state.raw<SlidesModel | null>(null);
 
   /** The edition presented; `null` for the talk. */
   presented = $state<string | null>(null);

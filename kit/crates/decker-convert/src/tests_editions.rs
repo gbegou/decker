@@ -198,6 +198,21 @@ fn what_a_solution_numbers_leaves_the_other_numbers_as_they_are() {
     assert!(body.contains(">S1<"));
 }
 
+#[test]
+fn solutions_have_the_letter_that_the_document_gives_them() {
+    let latex = |tag: &str| {
+        let text = format!("+++\n[tags.solution]\n{tag}\n+++\n\n::: {{.solution}}\nSo $$ a $$ {{#eq:a}}\n:::\n");
+        let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("a document");
+        let all = document.in_edition(Some("all"), document.blocks()).expect("an edition");
+        crate::latex::write(&all.as_printed(), None).tex
+    };
+    let own = latex("letter = \"A\"");
+    assert!(own.contains("\\begin{solution}") && own.contains("\\startapart{A}"), "{own}");
+    assert!(!own.contains("\\startapart{S}") && !own.contains("\\begin{apart}"), "{own}");
+    let counted = latex("apart = false");
+    assert!(counted.contains("\\begin{solution}") && !counted.contains("apart"), "{counted}");
+}
+
 /// A question and its solution, which cites, uses a notation and has a note that the question has not.
 const CITING: &str = "+++
 bibliography = [\"refs.bib\"]

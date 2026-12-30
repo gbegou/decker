@@ -85,7 +85,9 @@ pub use presenting::{
 };
 pub use reuse::{create_with_layouts, OverviewSlide, ReuseError, SlidesOverview};
 pub use samples::{LayoutPicture, LayoutSamples};
-pub use shown::{ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, TextShown};
+pub use shown::{
+    CopyOf, ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, TextShown,
+};
 pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};

@@ -6,7 +6,7 @@ import type { Element } from "../wire/Element";
 import type { SlideLayout } from "../wire/SlideLayout";
 import type { Theme } from "../wire/Theme";
 import type { ElementId } from "../wire/ElementId";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Rect } from "../wire/Rect";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
@@ -27,7 +27,7 @@ export function findIn(elements: readonly Element[], id: ElementId): Element | n
 }
 
 /** An element of a slide, a layout or a theme of a presentation; `null` when none has it. */
-export function findElement(presentation: Presentation | null, id: ElementId): Element | null {
+export function findElement(presentation: SlidesModel | null, id: ElementId): Element | null {
   const all = [...(presentation?.slides ?? []), ...(presentation?.layouts ?? []), ...(presentation?.themes ?? [])];
   for (const holder of all) {
     const found = findIn(holder.elements, id);
@@ -40,7 +40,7 @@ export function findElement(presentation: Presentation | null, id: ElementId): E
  * The rectangle on the page of the group an element is in: its own is in fractions of that
  * one. `null` for an element in no group.
  */
-export function groupRect(presentation: Presentation | null, id: ElementId): Rect | null {
+export function groupRect(presentation: SlidesModel | null, id: ElementId): Rect | null {
   /** The same among some elements, whose own group stands at a rectangle. */
   const among = (elements: readonly Element[], around: Rect | null): Rect | null | undefined => {
     for (const element of elements) {
@@ -61,19 +61,19 @@ export function groupRect(presentation: Presentation | null, id: ElementId): Rec
 }
 
 /** The layout or the theme a container names; `null` for a slide, a group, or one not there. */
-export function findDesign(presentation: Presentation | null, container: Container | null): SlideLayout | Theme | null {
+export function findDesign(presentation: SlidesModel | null, container: Container | null): SlideLayout | Theme | null {
   if (container?.type === "Layout") return presentation?.layouts.find((layout) => layout.name === container.value) ?? null;
   if (container?.type === "Theme") return presentation?.themes.find((theme) => theme.name === container.value) ?? null;
   return null;
 }
 
 /** A slide of a presentation by its id; `null` when it has none such. */
-export function findSlide(presentation: Presentation | null, id: SlideId | null): Slide | null {
+export function findSlide(presentation: SlidesModel | null, id: SlideId | null): Slide | null {
   return presentation?.slides.find((slide) => slide.id === id) ?? null;
 }
 
 /** The names a slide can take its style from: the layouts, then the themes. */
-export function layoutNames(presentation: Presentation | null): string[] {
+export function layoutNames(presentation: SlidesModel | null): string[] {
   if (!presentation) return [];
   return [...presentation.layouts.map((layout) => layout.name), ...presentation.themes.map((theme) => theme.name)];
 }
@@ -82,7 +82,7 @@ export function layoutNames(presentation: Presentation | null): string[] {
  * What the slide's **Layout** offers: the layouts. A theme used as a layout looks like one of
  * them, so it is offered only when a slide has it already, or when no layout belongs to it.
  */
-export function layoutChoices(presentation: Presentation | null, used: string | null): string[] {
+export function layoutChoices(presentation: SlidesModel | null, used: string | null): string[] {
   const { layouts = [], themes = [] } = presentation ?? {};
   const alone = themes.filter(({ name }) => name === used || !layouts.some((layout) => layout.theme === name));
   return [...layouts, ...alone].map(({ name }) => name);
@@ -92,7 +92,7 @@ export function layoutChoices(presentation: Presentation | null, used: string | 
  * The layout or the theme to edit first: the one a slide uses (its layout names a
  * layout, or a theme used as one), else the first layout, else the first theme.
  */
-export function designToEdit(model: Presentation | null, used: string | null): Container | null {
+export function designToEdit(model: SlidesModel | null, used: string | null): Container | null {
   if (!model) return null;
   if (used !== null && model.layouts.some((layout) => layout.name === used)) return { type: "Layout", value: used };
   if (used !== null && model.themes.some((theme) => theme.name === used)) return { type: "Theme", value: used };
@@ -103,7 +103,7 @@ export function designToEdit(model: Presentation | null, used: string | null): C
 }
 
 /** A name no layout and no theme has: `name`, else "name 2", "name 3"… */
-export function freeName(model: Presentation | null, name: string): string {
+export function freeName(model: SlidesModel | null, name: string): string {
   const taken = new Set(layoutNames(model));
   let free = name;
   for (let number = 2; taken.has(free); number += 1) free = `${name} ${number}`;
@@ -120,7 +120,7 @@ function hasPlace(layout: SlideLayout, kind: string): boolean {
  * opens something (a title slide, the start of a section: a title and a subtitle, no text),
  * which is rarely followed by another. Then it is the first layout with a title and a text.
  */
-export function layoutAfter(model: Presentation | null, slide: SlideId | null): string | null {
+export function layoutAfter(model: SlidesModel | null, slide: SlideId | null): string | null {
   const used = findSlide(model, slide)?.attrs.layout ?? null;
   const layout = model?.layouts.find((one) => one.name === used);
   if (!model || (layout && !(hasPlace(layout, "subtitle") && !hasPlace(layout, "body")))) return used;

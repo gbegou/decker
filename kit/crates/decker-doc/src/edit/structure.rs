@@ -21,6 +21,7 @@ use crate::document::Position;
 use crate::nesting::{depth_next_to, group_end};
 use crate::operation::Operation;
 
+use super::guard::Moved;
 use super::{Change, EditError, Editor, Span};
 
 /// The deepest a list item can be nested.
@@ -124,7 +125,7 @@ impl Editor<'_> {
         // What is inside a theorem or a quotation stays inside.
         let depth = depth_next_to(block);
         let kind = kind_after(&block.kind, tail);
-        let attrs = BlockAttrs { only: self.document.only_beside(index + 1, depth), ..BlockAttrs::default() };
+        let attrs = self.document.tagged_beside(index + 1, depth);
         let new = self.document.new_block(attrs.at_depth(depth), kind);
         let caret = Position::body(new.id, 0);
         self.commit("New paragraph", vec![cut, Operation::InsertBlock { index: index + 1, block: new }], Some(caret))
@@ -173,26 +174,21 @@ impl Editor<'_> {
     fn join(&mut self, first: BlockId, second: BlockId) -> Result<Change, EditError> {
         let moved = self.text(second, &Part::Body).map_err(|_| EditError::NothingToJoin(second))?.clone();
         let remove = Operation::RemoveBlock { block: second };
-        let (at_first, at_second) = (self.find(first)?.0, self.find(second)?.0);
-        let gone = at_second..at_second + 1;
         match self.text(first, &Part::Body) {
             // An empty line before words of other editions goes, and they stay as they are.
-            Ok(text) if text.is_empty() && !moved.is_empty() && !self.same_editions(at_first, at_second) => {
-                self.keep_editions(&(at_first..at_first + 1), None)?;
+            Ok(text) if text.is_empty() && !moved.is_empty() && !self.read_by_the_same(first, second) => {
                 let remove = Operation::RemoveBlock { block: first };
                 self.commit("Join paragraphs", vec![remove], Some(Position::body(second, 0)))
             }
             Ok(text) => {
-                self.keep_editions(&gone, (!moved.is_empty()).then_some((at_second, at_first)))?;
+                let words = (!moved.is_empty()).then_some((second, first));
                 let end = text.len();
                 let add = Operation::ReplaceText { block: first, part: Part::Body, start: end, end, with: moved };
-                self.commit("Join paragraphs", vec![add, remove], Some(Position::body(first, end)))
+                let caret = Some(Position::body(first, end));
+                self.commit_moved("Join paragraphs", vec![add, remove], caret, Moved { words, ..Moved::default() })
             }
             // After a figure or a formula, an empty paragraph simply goes away.
-            Err(_) if moved.is_empty() => {
-                self.keep_editions(&gone, None)?;
-                self.commit("Join paragraphs", vec![remove], None)
-            }
+            Err(_) if moved.is_empty() => self.commit("Join paragraphs", vec![remove], None),
             Err(_) => Err(EditError::NothingToJoin(second)),
         }
     }
@@ -309,8 +305,7 @@ impl Editor<'_> {
         let inferred = || beside.map_or(1, |block| block.attrs.depth() + u8::from(block.kind.holds_blocks())).max(1);
         let depth = deeper.map_or_else(inferred, |deeper| deeper.saturating_add(1));
         let depth = if continues { depth } else { 0 };
-        let only = self.document.only_between(index, depth);
-        let attrs = BlockAttrs { revision, only, ..BlockAttrs::default() }.at_depth(depth);
+        let attrs = BlockAttrs { revision, ..self.document.tagged_between(index, depth) }.at_depth(depth);
         let block = self.document.new_block(attrs, kind);
         let caret = block.kind.parts().into_iter().next().map(|part| Position { block: block.id, part, offset: 0 });
         self.commit("Insert", vec![Operation::InsertBlock { index, block }], caret)
@@ -391,11 +386,7 @@ impl Editor<'_> {
         let head = self.text(from.block, &Part::Body)?;
         let tail = self.text(to.block, &Part::Body)?;
         let (head_end, tail_end) = (head.len(), tail.len());
-        if self.tracking() {
-            self.keep_editions(&(first + 1..last), None)?;
-        } else {
-            self.keep_editions(&(first + 1..last + 1), (to.offset < tail_end).then_some((last, first)))?;
-        }
+        let words = (!self.tracking() && to.offset < tail_end).then_some((to.block, from.block));
         let between = &self.document.blocks()[first + 1..last];
         let author = (&self.stamp.author, &self.stamp.date);
         let mut operations = Vec::new();
@@ -422,7 +413,7 @@ impl Editor<'_> {
             operations.extend(between.iter().map(|block| Operation::RemoveBlock { block: block.id }));
             operations.push(Operation::RemoveBlock { block: to.block });
         }
-        self.commit("Delete", operations, Some(from.clone()))
+        self.commit_moved("Delete", operations, Some(from.clone()), Moved { words, ..Moved::default() })
     }
 }
 

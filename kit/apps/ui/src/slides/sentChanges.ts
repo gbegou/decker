@@ -12,7 +12,7 @@ import type { ElementAttrs } from "../wire/ElementAttrs";
 import type { ElementId } from "../wire/ElementId";
 import type { FieldChange } from "../wire/FieldChange";
 import type { ParagraphChange } from "../wire/ParagraphChange";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { Slide } from "../wire/Slide";
 import type { SlideAttrs } from "../wire/SlideAttrs";
 import type { SlideChange } from "../wire/SlideChange";
@@ -135,7 +135,7 @@ function onElement(command: SlideCommand, selection: SlideSelection | null): ((e
 }
 
 /** What a command makes of the layouts, the slides or the whole; `null` for one that is not laid there. */
-function onWhole(presentation: Presentation, command: SlideCommand, selection: SlideSelection | null): Presentation | null {
+function onWhole(presentation: SlidesModel, command: SlideCommand, selection: SlideSelection | null): SlidesModel | null {
   switch (command.type) {
     case "SetMetadata":
       return { ...presentation, meta: command.value };
@@ -169,7 +169,7 @@ function changedSlides(selection: SlideSelection | null): SlideId[] {
 }
 
 /** The presentation with a command laid over it; `null` when it is not one of those that are. */
-export function withSent(presentation: Presentation, { command, selection }: Sent): Presentation | null {
+export function withSent(presentation: SlidesModel, { command, selection }: Sent): SlidesModel | null {
   const whole = onWhole(presentation, command, selection);
   if (whole) return whole;
   const change = onElement(command, selection);
@@ -185,7 +185,7 @@ export function withSent(presentation: Presentation, { command, selection }: Sen
 }
 
 /** The presentation received at the `ask`-th time it was asked for, with what it cannot have yet; and what that is. */
-export function stillSent(received: Presentation, sent: readonly Sent[], ask: number): { model: Presentation; sent: Sent[] } {
+export function stillSent(received: SlidesModel, sent: readonly Sent[], ask: number): { model: SlidesModel; sent: Sent[] } {
   const left = sent.filter((one) => one.asks === null || one.asks >= ask);
   return { model: left.reduce((model, one) => withSent(model, one) ?? model, received), sent: left };
 }

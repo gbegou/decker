@@ -5,7 +5,7 @@
 
 import type { Backend } from "../backend/backend";
 import type { PageView } from "../wire/PageView";
-import type { Presentation } from "../wire/Presentation";
+import type { SlidesModel } from "../wire/SlidesModel";
 import type { SampleWords } from "../wire/SampleWords";
 import type { SessionId } from "../wire/SessionId";
 import { say } from "../words/words";
@@ -21,7 +21,7 @@ function words(): SampleWords {
 }
 
 /** All that the pictures depend on, as a text to compare. */
-export function designKey(model: Pick<Presentation, "layouts" | "themes" | "settings" | "meta">): string {
+export function designKey(model: Pick<SlidesModel, "layouts" | "themes" | "settings" | "meta">): string {
   return JSON.stringify([model.layouts, model.themes, model.settings, model.meta.title]);
 }
 
@@ -43,7 +43,7 @@ export class LayoutPictures {
   }
 
   /** A list of layouts shows, of this state of the presentation: its pictures are wanted. */
-  look(model: Presentation | null): void {
+  look(model: SlidesModel | null): void {
     if (!model) return;
     const key = designKey(model);
     if (key === this.of) return;

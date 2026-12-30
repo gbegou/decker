@@ -4,23 +4,17 @@ import type { Settings } from "./Settings";
 import type { Slide } from "./Slide";
 import type { SlideLayout } from "./SlideLayout";
 import type { SlidesReview } from "./SlidesReview";
+import type { SlidesShown } from "./SlidesShown";
 import type { Theme } from "./Theme";
 
 /**
- * A presentation.
- *
- * The slides, layouts and themes are private: they change only through the operations
- * (`operation.rs`), which keep every id unique, or while the presentation is built
- * ([`Presentation::push_slide`] and the like). Read them with [`Presentation::slides`],
- * [`Presentation::layouts`] and [`Presentation::themes`].
- *
- * Two presentations are equal when they say the same: the count that gives new ids is
- * not compared, since undoing a change does not give its ids back.
- *
- * A presentation travels to a window as JSON, whole, when it is opened; after that the
- * window follows the operations.
+ * A presentation, whole, and what a window would have to work out of it.
  */
-export type Presentation = { 
+export type SlidesModel = { 
+/**
+ * Which slides each edition has, and their numbers.
+ */
+shown: SlidesShown, 
 /**
  * The title block: title, authors, date, language, bibliography. It is the document's
  * own, so that a talk and its paper say who wrote them the same way.
