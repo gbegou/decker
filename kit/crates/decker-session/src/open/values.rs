@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use decker_doc::edit::Command;
-use decker_doc::{Document, Transaction};
-use decker_science::values::{renamed, valid_name, with_value, For, Value, Values, VALUES_FILE};
+use decker_doc::{points_among, Document, Edition, Transaction};
+use decker_science::values::{renamed, valid_name, with_value, For, Value, Values, POINTS, VALUES_FILE};
 use decker_text::language::has_decimal_comma;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -246,6 +246,29 @@ impl OpenDocument {
         }
     }
 
+    /// These values and the points that the first edition of `document` prints, added up, when it has some.
+    fn with_points(&self, document: &Document, values: Arc<Values>) -> Arc<Values> {
+        match points_among(self.others().with(document), document.shown_tags()) {
+            Some(points) => Arc::new(values.with_number(POINTS, points)),
+            None => values,
+        }
+    }
+
+    /// What the typesetter is told of the companions for the pages of the window, which have the numbers of the edition
+    /// used by itself. `document` is what is typeset: this one, or a part of it.
+    pub(crate) fn options_on_pages(&self, document: &Document) -> decker_typeset::Options {
+        let mut options = self.companions.options_for(document);
+        options.values = self.with_points(&self.document, options.values);
+        options
+    }
+
+    /// The points that each edition prints, added up, by its name in the file; nothing for one without points.
+    pub fn points(&self) -> BTreeMap<String, f64> {
+        let of =
+            |edition: Edition| Some((edition.id, points_among(self.others().with(&self.document), &edition.shows)?));
+        self.editions().into_iter().filter_map(of).collect()
+    }
+
     /// The document as one file is written: its edition may be chosen for that file only, and the file of its values,
     /// which is that of the edition when it is not given.
     ///
@@ -256,7 +279,7 @@ impl OpenDocument {
         let document = self.document.in_edition(edition, self.others().with(&self.document))?;
         let own = document.meta.editions.first().map(|edition| edition.values.clone());
         let file = values.map(String::from).or(own).filter(|file| !file.is_empty());
-        let values = self.values_from(file.as_deref())?;
+        let values = self.with_points(&document, self.values_from(file.as_deref())?);
         Ok(ForFile { document, values })
     }
 }

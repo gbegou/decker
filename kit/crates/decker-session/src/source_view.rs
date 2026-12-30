@@ -165,7 +165,7 @@ impl OpenDocument {
             .map_err(|error| error.to_string()),
             SourceForm::Typst => {
                 let typeset = self.view().typeset().ok_or(NO_PAGES)?;
-                let options = self.companions().options_for(self.document());
+                let options = self.options_on_pages(self.document());
                 Ok(decker_typeset::source_to_show(engine, typeset, self.document(), &options))
             }
             SourceForm::Latex => Err(NO_LATEX.to_string()),

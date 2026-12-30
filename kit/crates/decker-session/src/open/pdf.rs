@@ -52,7 +52,7 @@ impl OpenDocument {
         // a block have the letter of another of its tags.
         let has_choice = self.document.blocks().iter().any(|block| block.attrs.only.len() > 1);
         let (is_other, values) = (has_choice || file.document.leaves_out(), file.values);
-        let same_values = *values == *self.companions.values;
+        let same_values = *values == *self.options_on_pages(&self.document).values;
         let same_pages = !is_other && same_values && meta.hide_authors == self.document.meta.hide_authors;
         let mut named = meta.clone();
         named.put_values(&values);

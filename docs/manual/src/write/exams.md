@@ -90,6 +90,16 @@ points. If you forget a question, **View, Problems** tells you: it warns about e
 
 In the copy with the solutions, each solution replaces the space.
 
+## Add up the points
+
+Choose **Insert, Points total** where you want the total, or type `$val.points$`. If your questions add up to 20, it prints 20, so
+you can write "Total: `$val.points$` points" or "/ `$val.points$`". It follows when you change a question, and each edition adds up
+only the questions it shows. You also see each edition's total in **View, Document and layout**, under **Editions**.
+
+If a question has parts, give points to the parts or to the question, not to both: decker would count them twice.
+
+**View, Problems** lists the questions without points as soon as others have some.
+
 ## Print an answer booklet
 
 Some teachers hand out the questions, and a second booklet to write in. As soon as your exam has answer spaces, the **Edition**
@@ -163,6 +173,16 @@ When you export, the **Edition** list has a copy of each edition for B, such as 
 `$val.variant$`. An exam made with **New exam…** has it in the title, so it's on the paper, the booklet and the key.
 
 To draw the questions and the numbers at random, use [Python](../python.md#make-an-exam-from-a-bank).
+
+## Check that the paper and the key agree
+
+**View, Problems** compares your editions, separately for each variant. It warns you when:
+
+- a question is in one edition and not in another,
+- a question's points aren't the same everywhere,
+- a key prints a question but leaves out its solution, because of a tag you gave the solution.
+
+A question you never wrote a solution for isn't in the list.
 
 ## Numbers are the same in both copies
 

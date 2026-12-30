@@ -226,9 +226,14 @@ export class OpenDocument extends DocumentCalls {
   }
 
   override async editions(): Promise<Edition[]> {
-    if (this.sourceOnly) return [];
+    return (await this.editionsAndPoints()).editions;
+  }
+
+  /** The same, with the points each prints, added up, by its id. */
+  async editionsAndPoints(): Promise<{ editions: Edition[]; points: Partial<Record<string, number>> }> {
+    if (this.sourceOnly) return { editions: [], points: {} };
     const reply = await this.backend.call({ type: "Editions", value: { session: this.session } });
-    return reply.type === "Editions" ? reply.value : [];
+    return reply.type === "Editions" ? reply.value : { editions: [], points: {} };
   }
 
   /** Says which pages are on the screen, first and last: only their pictures are sent. */

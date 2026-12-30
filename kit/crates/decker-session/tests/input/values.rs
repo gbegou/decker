@@ -167,3 +167,24 @@ fn a_variant_says_only_its_own_numbers_and_its_answers_follow() {
     open.undo(None).expect("undone");
     assert_eq!((read("values.toml").as_str(), open.document().meta.editions.len()), (main, 2));
 }
+
+#[test]
+fn the_points_are_added_up_for_the_edition_that_is_printed() {
+    let text =
+        "+++\ntitle = \"Out of $val.points$\"\n\n[editions.short]\n\n[editions.long]\nshows = [\"long\"]\n+++\n\n\
+                Out of $val.points$.\n\n::: {.answer points=\"2\"}\n:::\n\n\
+                ::: {.answer points=\"1.5\" only=\"long\"}\n:::\n";
+    let (_place, mut open) = with_files(text, &[]);
+    let points = open.points();
+    assert_eq!([points["short"], points["long"], points["all"]], [2.0, 3.5, 3.5]);
+    let printed = |edition| saved(&open.for_file(edition, None).expect("an edition").with_numbers().as_printed());
+    assert!(printed(None).contains("Out of $2$."), "{}", printed(None));
+    assert!(printed(Some("long")).contains("Out of $3.5$."), "{}", printed(Some("long")));
+    assert_eq!(said(&mut open), []);
+
+    // A file that has the name says what it is; without points there is nothing to print.
+    let (_place, open) = with_files(text, &[("values.toml", "[values.points]\nvalue = 20\n")]);
+    assert!(saved(&open.for_file(None, None).expect("a file").with_numbers()).contains("Out of $20$."));
+    let (_place, mut open) = with_files("Out of $val.points$.\n", &[]);
+    assert_eq!(said(&mut open), [("values.missing".to_string(), "There are no points to add up.".to_string())]);
+}

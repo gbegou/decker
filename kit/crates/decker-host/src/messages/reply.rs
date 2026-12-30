@@ -3,6 +3,8 @@
 //! The comment of each call names the reply it gets. TypeScript has the same list, written from
 //! this file.
 
+use std::collections::BTreeMap;
+
 use super::{Now, OpenedKind, OutlineEntry, SessionId};
 use crate::chapter::OpenedChapter;
 use crate::clipboard::{LatexFormula, RichCopy};
@@ -172,7 +174,12 @@ pub enum Reply {
         value_files: Vec<String>,
     },
     /// The editions of a document, the one used by itself first; empty when there is nothing to choose.
-    Editions(Vec<Edition>),
+    Editions {
+        /// The editions.
+        editions: Vec<Edition>,
+        /// The points each prints, added up, by its id; nothing for one without points.
+        points: BTreeMap<String, f64>,
+    },
     /// A file of another format was read as a new document: what was not understood,
     /// and what was done instead. Empty when all of it was.
     Imported(Vec<Diagnostic>),

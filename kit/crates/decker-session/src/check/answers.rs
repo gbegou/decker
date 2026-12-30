@@ -1,4 +1,4 @@
-//! The questions of an exam that were given no answer space, while those beside them have one.
+//! The questions of an exam that were given no answer space or no points, while others have some.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,7 +9,7 @@ use super::Checked;
 /// Questions beside each other: the items of a list, or the exercises of the document.
 #[derive(Default)]
 struct Beside {
-    /// Those without an answer space, by their rank in the document.
+    /// Those without what is looked for, by their rank in the document.
     without: Vec<usize>,
     /// Whether some have one.
     has_some: bool,
@@ -17,10 +17,37 @@ struct Beside {
 
 /// Finds the questions without a space. One that needs none says so, with a space whose form is `None`.
 pub(super) fn missing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
-    if !checked.document.has_answers() {
+    let blocks = checked.document.blocks();
+    for at in without(blocks, |block| block.kind.answer().is_some()) {
+        let message = "This question has no answer space, and others beside it have one.";
+        let hint = "Insert an answer space. If the question needs none, set its form to None.";
+        found.push(Diagnostic::warning("answer.no-space", Place::Block(blocks[at].id), message).with_hint(hint));
+    }
+}
+
+/// Finds the questions without points: those beside others that have some, and those with an answer space anywhere in
+/// a document that gives points.
+pub(super) fn without_points(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
+    let gives = |block: &Block| block.kind.answer().is_some_and(|answer| answer.points.is_some());
+    if !checked.others.with(checked.document).any(gives) {
         return;
     }
     let blocks = checked.document.blocks();
+    let mut ranks = without(blocks, gives);
+    for question in checked.document.question_blocks() {
+        if question.iter().any(|block| block.kind.answer().is_some()) && !question.iter().any(gives) {
+            ranks.extend(checked.document.index_of(question[0].id));
+        }
+    }
+    for at in ranks {
+        let message = "This question has no points, and others have some.";
+        let hint = "Type its points in the panel of its answer space.";
+        found.push(Diagnostic::warning("answer.no-points", Place::Block(blocks[at].id), message).with_hint(hint));
+    }
+}
+
+/// The ranks of the questions that hold no block that `is_it`, while one beside them does.
+fn without(blocks: &[Block], is_it: impl Fn(&Block) -> bool) -> BTreeSet<usize> {
     let mut all: Vec<Beside> = Vec::new();
     // The lists being read, by the depth of their items and the level.
     let mut lists: BTreeMap<(u8, u8), usize> = BTreeMap::new();
@@ -42,19 +69,13 @@ pub(super) fn missing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
             }
             _ => continue,
         };
-        if has_space(&blocks[at + 1..], depth, level) {
+        if holds(&blocks[at + 1..], (depth, level), &is_it) {
             all[rank].has_some = true;
         } else {
             all[rank].without.push(at);
         }
     }
-    let without: BTreeSet<usize> =
-        all.into_iter().filter(|beside| beside.has_some).flat_map(|beside| beside.without).collect();
-    for block in without.into_iter().map(|at| blocks[at].id) {
-        let message = "This question has no answer space, and others beside it have one.";
-        let hint = "Insert an answer space. If the question needs none, set its form to None.";
-        found.push(Diagnostic::warning("answer.no-space", Place::Block(block), message).with_hint(hint));
-    }
+    all.into_iter().filter(|beside| beside.has_some).flat_map(|beside| beside.without).collect()
 }
 
 /// The level of an item of a list.
@@ -65,13 +86,13 @@ fn level(block: &Block) -> Option<u8> {
     }
 }
 
-/// Whether a question at a depth and a level has an answer space, or one of its parts has. `after` are the blocks that
-/// come after its first line.
-fn has_space(after: &[Block], depth: u8, of: Option<u8>) -> bool {
+/// Whether a question at a depth and a level, or one of its parts, has a block that `is_it`. `after` are the blocks
+/// that come after its first line.
+fn holds(after: &[Block], (depth, of): (u8, Option<u8>), is_it: impl Fn(&Block) -> bool) -> bool {
     let is_inside = |block: &&Block| {
         block.attrs.depth() > depth || of.is_some() && block.attrs.depth() == depth && level(block) > of
     };
-    after.iter().take_while(is_inside).any(|block| block.kind.answer().is_some())
+    after.iter().take_while(is_inside).any(is_it)
 }
 
 #[cfg(test)]
@@ -80,13 +101,18 @@ mod tests {
     use crate::companions::Companions;
     use crate::others::Others;
 
-    /// The ranks of the questions Problems warns about.
+    /// The ranks of the questions Problems warns about, for want of a space.
     fn warned(text: &str) -> Vec<usize> {
+        told(text, missing)
+    }
+
+    /// The ranks of the questions one of the checks finds.
+    fn told(text: &str, check: super::super::Check) -> Vec<usize> {
         let document = decker_doc::format::read(text, &Default::default()).expect("a document");
         let companions = Companions::default();
         let checked = Checked { document: &document, others: Others::default(), companions: &companions, folder: None };
         let mut found = Vec::new();
-        missing(&checked, &mut found);
+        check(&checked, &mut found);
         let ranks = found.iter().map(|one| match one.place {
             Place::Block(block) => document.index_of(block).expect("a block"),
             _ => panic!("no block"),
@@ -107,6 +133,16 @@ mod tests {
     fn a_question_whose_parts_have_their_spaces_needs_none() {
         let parts = "    1.  Why?\n\n        ::: {.answer}\n        :::\n\n    2.  How?\n\n";
         assert_eq!(warned(&format!("1.  One.\n\n{parts}2.  Two.\n")), [3, 4]);
+    }
+
+    #[test]
+    fn a_question_without_points_is_told_when_others_have_some() {
+        let with = "    ::: {.answer points=\"2\"}\n    :::\n\n";
+        let space = "    ::: {.answer}\n    :::\n\n";
+        // The list after the words has an answer space, so it asks something; the last one does not.
+        let text = format!("1.  One.\n\n{with}2.  Two.\n\n{space}Words.\n\n1.  A.\n\n{space}Words.\n\n1.  No phone.\n");
+        assert_eq!(told(&text, without_points), [2, 5]);
+        assert_eq!(told(&text.replace(" points=\"2\"", ""), without_points), [] as [usize; 0]);
     }
 
     #[test]

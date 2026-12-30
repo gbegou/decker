@@ -98,6 +98,47 @@ test("a new exam takes questions from a bank and gets a variant whose answers fo
   await page.close();
 });
 
+test("the points are added up in the text and in the panel, and Problems says what disagrees", async () => {
+  const text = `+++
+[editions.paper]
+name = "Paper"
+
+[editions.key]
+name = "Key"
+shows = ["solution", "bonus"]
++++
+
+Out of
+
+1.  Why?
+
+    ::: {.answer points="2"}
+    :::
+
+::: {.exercise only="bonus"}
+How?
+
+::: {.answer points="1.5"}
+:::
+:::
+`;
+  const { page, file } = await rig.open(text);
+  await page.locator("[data-page]").first().waitFor();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("End");
+  await menu(page, "Insert", "insertPoints");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await readFile(file, "utf8")).includes("$val.points$"), "the total in the file");
+  await menu(page, "View", "toggleDocument");
+  const totals = page.locator("[data-edition-points]");
+  await totals.nth(1).waitFor();
+  assert.deepEqual(await totals.allInnerTexts(), ["Total: 2 points", "Total: 3.5 points"]);
+  await shoot(page, "points-total");
+  await menu(page, "View", "toggleProblems");
+  await page.getByText("This question is in Key, but not in Paper.").waitFor();
+  await page.close();
+});
+
 test("a value is computed from the others, and a mistake is said", async () => {
   const { page, folder } = await rig.open("$val.A$\n");
   await menu(page, "View", "toggleNotations");

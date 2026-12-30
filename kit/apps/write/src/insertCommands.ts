@@ -33,6 +33,10 @@ export function insertCommands(document: OpenDocument, window: InsertWindow): Co
       run: () => document.input({ type: "PutBlock", value: { type: "PageBreak" } }),
     },
     { id: "insertAnswer", run: () => document.input({ type: "PutBlock", value: ANSWER }) },
+    {
+      id: "insertPoints",
+      run: () => document.putInline([{ kind: { type: "Math", value: { source: "val.points" } }, revision: null, comments: [] }]),
+    },
     ...LISTINGS.map(
       ({ id, listing }): Command => ({ id, run: () => document.input({ type: "PutBlock", value: listingBlock(listing) }) }),
     ),

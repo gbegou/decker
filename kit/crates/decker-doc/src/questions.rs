@@ -71,6 +71,12 @@ impl Document {
         starts.map(|at| at..end_from(blocks, at)).collect()
     }
 
+    /// The blocks of each question, in order: a numbered item of an outermost list, an exercise or a problem, with all
+    /// it holds.
+    pub fn question_blocks(&self) -> Vec<&[Block]> {
+        self.question_places().into_iter().map(|place| &self.blocks()[place]).collect()
+    }
+
     /// The questions, in order.
     ///
     /// ```

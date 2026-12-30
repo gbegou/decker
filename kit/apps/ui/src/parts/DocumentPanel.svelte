@@ -39,6 +39,8 @@
   let layout: Layout | null = $state(null);
   /** Whether the document has answer spaces. */
   let hasAnswers = $state(false);
+  /** The points each edition prints, added up, by its id. */
+  let points = $state.raw<Partial<Record<string, number>>>({});
   /** The layouts a document can start from. They do not change: asked once. */
   let bases: Layout[] = $state([]);
 
@@ -61,7 +63,10 @@
       layout = whole?.layout ?? null;
     });
     // An answer booklet is offered for a document with answer spaces.
-    void document.editions().then((offered) => (hasAnswers = offered.some((edition) => edition.answers !== "space")));
+    void document.editionsAndPoints().then((offered) => {
+      hasAnswers = offered.editions.some((edition) => edition.answers !== "space");
+      points = offered.points;
+    });
   });
   $effect(() => {
     void document.bases().then((found) => (bases = found));
@@ -265,7 +270,7 @@
     <!-- The language with its region: the dictionary, the hyphenation and the quotes follow it. -->
     <LanguageSelect label={say("whole.language")} value={meta.language || "en"} onchoose={(tag) => setLanguage(tag ?? "en")} />
 
-    <Editions editions={meta.editions} {hasAnswers} onchange={(change) => changeMeta((copy) => change(copy.editions))} />
+    <Editions editions={meta.editions} {hasAnswers} {points} onchange={(change) => changeMeta((copy) => change(copy.editions))} />
 
     <h2>{say("layout.title")}</h2>
     <label>

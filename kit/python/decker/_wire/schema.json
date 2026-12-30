@@ -19157,10 +19157,26 @@
               "type": "string"
             },
             "value": {
-              "items": {
-                "$ref": "#/$defs/Edition"
+              "properties": {
+                "editions": {
+                  "items": {
+                    "$ref": "#/$defs/Edition"
+                  },
+                  "type": "array"
+                },
+                "points": {
+                  "additionalProperties": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "object"
+                }
               },
-              "type": "array"
+              "required": [
+                "editions",
+                "points"
+              ],
+              "type": "object"
             }
           },
           "required": [

@@ -12,7 +12,7 @@ use decker_doc::edit::{Command, Editor, Stamp};
 use decker_doc::{Block, BlockId, BlockKind, Document, Question, Transaction};
 use decker_science::bib::BibSource;
 use decker_science::notations::{formula_words, NOTATIONS_FILE};
-use decker_science::values::{with_value, Value, Values, VALUES_FILE};
+use decker_science::values::{with_value, Value, Values, POINTS, VALUES_FILE};
 use decker_text::InlineKind;
 use decker_typeset::DEFINITIONS_FILE;
 use serde::Serialize;
@@ -162,6 +162,8 @@ impl OpenDocument {
                     wanted.extend(words(&value.compute).filter(|word| theirs.get(word).is_some()));
                 }
                 Some(_) => {}
+                // The points are added up for each document.
+                None if name == POINTS => {}
                 None => brought.missing.push(format!("val.{name}")),
             }
         }

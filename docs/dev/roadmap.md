@@ -98,8 +98,8 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
   left.
 - **New exam, bank of questions, variants**: done ([Exercises and exams](../manual/src/write/exams.md)). Questions are picked from any
   document, with what they need; a variant has its own numbers and its letter, and computed values give its answers; Python draws from a
-  seed ([its example](../manual/src/python.md#make-an-exam-from-a-bank) is run by the checks). Left: the total of the points, a marking
-  grid, a check that the paper and its key agree, and picking questions for assistants.
+  seed ([its example](../manual/src/python.md#make-an-exam-from-a-bank) is run by the checks). The points are added up
+  (`$val.points$`), and Problems says where the paper and its key disagree. Left: a marking grid, and picking questions for assistants.
 
 ### Later, by decision
 

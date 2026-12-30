@@ -97,7 +97,9 @@ impl Host {
                 let reply = |page: Option<_>| Reply::LayoutPage(page.map(Box::new));
                 (session, Box::new(move |open| page(open).map_or_else(Reply::Failed, reply)))
             }
-            Call::Editions { session } => (session, Box::new(|open| Reply::Editions(open.editions()))),
+            Call::Editions { session } => {
+                (session, Box::new(|open| Reply::Editions { editions: open.editions(), points: open.points() }))
+            }
             Call::Versions { session } => {
                 self.recall_places(session);
                 (session, Box::new(|open| versions::listed(open.folder())))

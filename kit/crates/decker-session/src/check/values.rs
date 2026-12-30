@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Diagnostic, Place};
-use decker_science::values::{uses, VALUES_FILE};
+use decker_doc::{points_among, Diagnostic, Place};
+use decker_science::values::{uses, POINTS, VALUES_FILE};
 use decker_text::InlineKind;
 
 use super::Checked;
@@ -18,11 +18,18 @@ pub(super) fn missing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
         let is_it = |one: &str| ["val.", "num."].iter().any(|prefix| one.strip_prefix(prefix) == Some(name));
         notations.is_some_and(|set| set.notations.iter().any(|one| is_it(&one.name)))
     };
+    let has_points = points_among(checked.others.with(checked.document), checked.document.shown_tags()).is_some();
     for (name, at) in checked.document.value_uses() {
-        if values.get(&name).is_some() || is_notation(&name) {
+        if name == POINTS && has_points || values.get(&name).is_some() || is_notation(&name) {
             continue;
         }
         let place = Place::Text { block: at.block, part: at.part, start: at.offset, end: at.offset + 1 };
+        if name == POINTS {
+            let message = "There are no points to add up.";
+            let hint = "Give your questions points, in the panels of their answer spaces.";
+            found.push(Diagnostic::error("values.missing", place, message).with_hint(hint));
+            continue;
+        }
         let hint = match values.list.as_slice() {
             [] => format!("Add it to {VALUES_FILE}, in the document folder."),
             list => {

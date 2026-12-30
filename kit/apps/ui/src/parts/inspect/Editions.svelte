@@ -15,10 +15,12 @@
     editions: Edition[];
     /** Whether the document has answer spaces, which an edition does something with. */
     hasAnswers: boolean;
+    /** The points each prints, added up, by its id. */
+    points: Partial<Record<string, number>>;
     /** Changes them: `change` gets a copy to modify. */
     onchange: (change: (copy: Edition[]) => void) => void;
   }
-  let { editions, hasAnswers, onchange }: Props = $props();
+  let { editions, hasAnswers, points, onchange }: Props = $props();
   const kept = keptFields();
   const ANSWERS = ["space", "booklet", "none"] as const satisfies readonly Answers[];
   let group: HTMLElement | undefined = $state();
@@ -56,8 +58,14 @@
   }
 </script>
 
+{#snippet total(id: string)}
+  {@const count = points[id]}
+  {#if count !== undefined}<p class="hint" data-edition-points>{say("edition.points", { count })}</p>{/if}
+{/snippet}
+
 <fieldset bind:this={group} data-field="editions">
   <legend>{say("edition.title")}</legend>
+  {#if editions.length === 0}{@render total("")}{/if}
   {#each editions as edition, rank (rank)}
     <div class="edition" role="group" aria-label={editionName(edition)}>
       <input
@@ -111,6 +119,7 @@
           </label>
         {/if}
       {/if}
+      {@render total(edition.id)}
       {#if rank === 0}
         <p class="hint">{say("edition.default")}</p>
       {:else}

@@ -47,6 +47,7 @@ mod notation_uses;
 mod numbers;
 mod operation;
 mod picture_info;
+mod points;
 mod properties;
 mod proposed_field;
 mod questions;
@@ -87,6 +88,7 @@ pub use numbers::{
 };
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};
+pub use points::points_among;
 pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};
 pub use proposed_field::{ChangedSince, ProposedField};
 pub use questions::Question;

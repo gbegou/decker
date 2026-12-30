@@ -149,7 +149,7 @@ impl OpenDocument {
     /// The files of the document, and what the typesetter is told besides its text.
     pub(super) fn sources(&mut self) -> (Files, Options) {
         let files = self.files();
-        let mut options = self.companions.options_for(&self.document);
+        let mut options = self.options_on_pages(&self.document);
         let named = decker_layout::resolve(&self.document.layout, &self.document.meta.language).typst_template;
         options.template = self.companions.template(&self.folder, &named);
         options.held = self.held_numbers();

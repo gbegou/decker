@@ -143,7 +143,15 @@ editions: Array<Edition>,
 /**
  * The files of values in the folder of the document, its own first: one is chosen when there are several.
  */
-value_files: Array<string>, } } | { "type": "Editions", "value": Array<Edition> } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
+value_files: Array<string>, } } | { "type": "Editions", "value": { 
+/**
+ * The editions.
+ */
+editions: Array<Edition>, 
+/**
+ * The points each prints, added up, by its id; nothing for one without points.
+ */
+points: { [key in string]: number }, } } | { "type": "Imported", "value": Array<Diagnostic> } | { "type": "Merged", "value": MergedWord } | { "type": "SlidesModel", "value": Presentation } | { "type": "SlideFields", "value": Record<string, unknown> } | { "type": "SlidesCopied", "value": { 
 /**
  * The copy: the window keeps it on the clipboard as its JSON, and sends it
  * back to paste ([`decker_slides::edit::Command::Paste`]).

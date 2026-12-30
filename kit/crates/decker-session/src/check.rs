@@ -9,6 +9,7 @@
 
 mod answers;
 mod editions;
+mod exam;
 mod unread;
 mod values;
 
@@ -39,12 +40,14 @@ pub struct Checked<'a> {
 type Check = fn(&Checked<'_>, &mut Vec<Diagnostic>);
 
 /// Every check, in the order their findings are listed.
-const CHECKS: [Check; 15] = [
+const CHECKS: [Check; 17] = [
     differences,
     unknown_citations,
     unknown_references,
     editions::editions,
     answers::missing,
+    answers::without_points,
+    exam::agrees,
     labels_used_twice,
     unusable_labels,
     missing_pictures,

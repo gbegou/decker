@@ -119,6 +119,9 @@ pub fn valid_name(name: &str) -> bool {
     name.starts_with(|first: char| first.is_ascii_alphabetic()) && name.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+/// The value that has the points of an exam, added up: `$val.points$` prints them. No file needs to say it.
+pub const POINTS: &str = "points";
+
 impl Value {
     /// Whether it is worked out from others.
     pub fn is_computed(&self) -> bool {
@@ -260,6 +263,23 @@ impl Values {
             wrong.push(Wrong { name: String::new(), message: name.clone(), is_unknown_field: true });
         }
         Ok((Values { list, others }, wrong))
+    }
+
+    /// These values and a number that decker works out from the document; as they are when the file has that name.
+    #[must_use]
+    pub fn with_number(&self, name: &str, number: f64) -> Values {
+        let mut values = self.clone();
+        if self.get(name).is_none() {
+            values.list.push(Value {
+                name: name.into(),
+                value: Amount::Number(number),
+                unit: String::new(),
+                digits: None,
+                description: String::new(),
+                compute: String::new(),
+            });
+        }
+        values
     }
 
     /// The value with a name.
