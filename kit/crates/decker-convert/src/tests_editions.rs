@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::io::{Cursor, Read as _};
 use std::path::Path;
 
-use decker_doc::Document;
+use decker_doc::{Asked, Document, Printed};
 
 use crate::docx::tests::PICTURE;
 
@@ -78,8 +78,12 @@ impl Copy {
             text = text.replace(".solution", "only=\"tutoring\"");
         }
         let document = decker_doc::format::read(&text, acronyms).expect("a document");
-        let edition = document.in_edition(self.is_key.then_some("zulu"), document.blocks());
-        edition.expect("an edition").into_owned()
+        if !self.is_key {
+            return document;
+        }
+        let asked = Asked { edition: Some("zulu"), ..Default::default() };
+        let printed = Printed::new(&document, asked).expect("an edition");
+        printed.with_names().clone()
     }
 }
 
@@ -151,21 +155,21 @@ fn hides_and_shows(export: impl Fn(&Document, &Path, &Path)) {
 #[test]
 fn a_word_file_has_no_hidden_solution_nor_in_the_copy_it_keeps() {
     hides_and_shows(|document, from, to| {
-        crate::docx::export(document, None, None, from, &to.join("paper.docx")).expect("exported");
+        crate::docx::export(&Printed::of(document), from, &to.join("paper.docx")).expect("exported");
     });
 }
 
 #[test]
 fn a_latex_folder_has_no_hidden_solution() {
     hides_and_shows(|document, from, to| {
-        crate::latex::export(document, None, from, to).expect("exported");
+        crate::latex::export(&Printed::of(document), from, to).expect("exported");
     });
 }
 
 #[test]
 fn the_markdown_for_pandoc_has_no_hidden_solution() {
     hides_and_shows(|document, from, to| {
-        crate::pandoc::export(document, None, from, &to.join("main.md")).expect("exported");
+        crate::pandoc::export(&Printed::of(document), from, &to.join("main.md")).expect("exported");
     });
 }
 
@@ -174,20 +178,21 @@ fn a_typst_project_has_no_hidden_solution() {
     hides_and_shows(|document, from, to| {
         let files = decker_typeset::Files::folder(from);
         let options = decker_typeset::Options::default();
-        crate::typst_project::export(&decker_typeset::Engine::new(), document, &files, &options, to).expect("exported");
+        crate::typst_project::export(&decker_typeset::Engine::new(), &Printed::of(document), &files, &options, to)
+            .expect("exported");
     });
 }
 
 #[test]
 fn what_a_solution_numbers_leaves_the_other_numbers_as_they_are() {
     let (document, folder) = paper(COPIES[1]);
-    let latex = crate::latex::write(&document, None).tex;
+    let latex = crate::latex::write(&Printed::of(&document)).tex;
     assert!(latex.contains("\\newenvironment{solution}"), "{latex}");
     assert!(latex.contains("\\begin{solution}[Bernoulli]\nBernoulli.\n\\end{solution}"), "{latex}");
-    let markdown = crate::pandoc::write(&document, None).markdown;
+    let markdown = crate::pandoc::write(&Printed::of(&document)).markdown;
     assert!(markdown.contains("\\tag{S1}") && markdown.contains("Figure S1: Bernoulli"), "{markdown}");
     assert!(markdown.contains("{#eq:q}") && markdown.contains("{#fig:q}"), "{markdown}");
-    let word = crate::docx::write(&document, None, folder.path()).expect("written").bytes;
+    let word = crate::docx::write(&Printed::of(&document), folder.path()).expect("written").bytes;
     let mut parts = Vec::new();
     unpacked("paper.docx".into(), word, &mut parts);
     let body = parts.iter().find(|(name, _)| name == "word/document.xml").expect("the body");
@@ -203,8 +208,8 @@ fn solutions_have_the_letter_that_the_document_gives_them() {
     let latex = |tag: &str| {
         let text = format!("+++\n[tags.solution]\n{tag}\n+++\n\n::: {{.solution}}\nSo $$ a $$ {{#eq:a}}\n:::\n");
         let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("a document");
-        let all = document.in_edition(Some("all"), document.blocks()).expect("an edition");
-        crate::latex::write(&all.as_printed(), None).tex
+        let asked = Asked { edition: Some("all"), ..Default::default() };
+        crate::latex::write(&Printed::new(&document, asked).expect("an edition")).tex
     };
     let own = latex("letter = \"A\"");
     assert!(own.contains("\\begin{solution}") && own.contains("\\startapart{A}"), "{own}");
@@ -261,15 +266,21 @@ fn what_only_hidden_solutions_cite_or_use_is_in_no_file() {
         let (document, set, from) = citing(copy);
         let (from, to) = (from.path(), tempfile::tempdir().expect("a folder"));
         let place = |name: &str| to.path().join(name);
-        crate::docx::export(&document, None, Some(&set), from, &place("word/paper.docx")).expect("exported");
-        crate::latex::export(&document, Some(&set), from, &place("latex")).expect("exported");
-        crate::pandoc::export(&document, Some(&set), from, &place("pandoc/main.md")).expect("exported");
+        crate::docx::export(&Printed::beside(&document, &set), from, &place("word/paper.docx")).expect("exported");
+        crate::latex::export(&Printed::beside(&document, &set), from, &place("latex")).expect("exported");
+        crate::pandoc::export(&Printed::beside(&document, &set), from, &place("pandoc/main.md")).expect("exported");
         let options = decker_typeset::Options::default()
-            .with_notations(&document.notations_as_printed(&set), "en")
+            .with_notations(&Printed::of(&document).still_named(&set), "en")
             .with_bibliography(ENTRIES);
         let files = decker_typeset::Files::folder(from);
-        crate::typst_project::export(&decker_typeset::Engine::new(), &document, &files, &options, &place("typst"))
-            .expect("exported");
+        crate::typst_project::export(
+            &decker_typeset::Engine::new(),
+            &Printed::of(&document),
+            &files,
+            &options,
+            &place("typst"),
+        )
+        .expect("exported");
         for format in ["word", "latex", "pandoc", "typst"] {
             let written = everything_in(&place(format));
             for secret in ["Answers", "loss factor", "losses", "net positive"] {
@@ -286,12 +297,12 @@ fn what_only_hidden_solutions_cite_or_use_is_in_no_file() {
 #[test]
 fn a_note_and_an_entry_of_a_solution_move_no_other_number() {
     let (document, set, from) = citing(COPIES[1]);
-    let latex = crate::latex::write(&document, Some(&set)).tex;
+    let latex = crate::latex::write(&Printed::beside(&document, &set)).tex;
     assert!(latex.contains("\\nocite{zoe,bob}\n\\begin{solution}"), "{latex}");
     assert!(latex.contains("lstlisting,footnote"), "{latex}");
-    let written = crate::pandoc::write(&document, Some(&set));
+    let written = crate::pandoc::write(&Printed::beside(&document, &set));
     assert_eq!(written.diagnostics.iter().filter(|one| one.code == "pandoc.edition-numbers").count(), 1);
-    let word = crate::docx::write(&document, Some(&set), from.path()).expect("written").bytes;
+    let word = crate::docx::write(&Printed::beside(&document, &set), from.path()).expect("written").bytes;
     let mut parts = Vec::new();
     unpacked("paper.docx".into(), word, &mut parts);
     let part = |name: &str| {
@@ -319,16 +330,17 @@ const ROWS: &str =
 #[test]
 fn the_letters_of_a_row_are_those_of_the_pages() {
     let document = decker_doc::format::read(ROWS, &BTreeSet::new()).expect("a document");
-    let all = document.in_edition(Some("all"), document.blocks()).expect("an edition");
-    let latex = crate::latex::write(&all.as_printed(), None).tex;
+    let asked = Asked { edition: Some("all"), ..Default::default() };
+    let all = Printed::new(&document, asked).expect("an edition");
+    let latex = crate::latex::write(&all).tex;
     assert!(latex.contains("\\begin{apart}{I}\n\\begin{subequations}\n\\begin{align}\nc & = d"), "{latex}");
     // The row of the text goes on after it: 1b.
     let goes_on =
         "\\addtocounter{equation}{-1}\n\\begin{subequations}\n\\setcounter{equation}{1}\n\\begin{equation}\ng = h";
     assert!(latex.contains(goes_on), "{latex}");
     let folder = tempfile::tempdir().expect("a folder");
-    for (printed, wanted) in [(&all, [1, 1, 1]), (&std::borrow::Cow::Borrowed(&document), [0, 0, 1])] {
-        let word = crate::docx::write(&printed.as_printed(), None, folder.path()).expect("written").bytes;
+    for (printed, wanted) in [(&all, [1, 1, 1]), (&Printed::of(&document), [0, 0, 1])] {
+        let word = crate::docx::write(printed, folder.path()).expect("written").bytes;
         let mut parts = Vec::new();
         unpacked("rows.docx".into(), word, &mut parts);
         let body = parts.iter().find(|(name, _)| name == "word/document.xml").expect("the body");
@@ -349,7 +361,7 @@ fn a_picture_left_out_is_not_painted_for_word() {
     let text = "![Shown.](shown.svg)\n\n::: {only=\"internal\"}\n![WHISPER.](whisper.svg)\n:::\n";
     let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
     let to = tempfile::tempdir().expect("a folder");
-    crate::docx::export(&document, None, None, folder.path(), &to.path().join("out.docx")).expect("exported");
+    crate::docx::export(&Printed::of(&document), folder.path(), &to.path().join("out.docx")).expect("exported");
     let written = everything_in(to.path());
     assert!(!says(&written, "WHISPER") && !says(&written, "whisper"));
     let media: Vec<&str> =

@@ -15,7 +15,9 @@
 
 use std::path::{Path, PathBuf};
 
-use decker_session::{is_presentation, parts_left_out, CopyOf, OpenDocument};
+use decker_convert::latex::{self, Drawings};
+use decker_convert::{docx, pandoc, typst_project};
+use decker_session::{is_presentation, CopyOf, OpenDocument};
 use decker_typeset::Engine;
 
 use crate::place::Named;
@@ -91,7 +93,7 @@ pub struct Arguments {
 }
 
 impl Arguments {
-    /// The edition and the values of a file of a presentation.
+    /// The edition and the values chosen.
     pub fn copied(&self) -> CopyOf<'_> {
         CopyOf { edition: self.edition.as_deref(), values: self.values.as_deref() }
     }
@@ -105,12 +107,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         return export_slides::run(arguments, &named);
     }
     let (open, chapter) = named.open()?;
-    let companions = open.companions();
-    let file = open.for_file(arguments.edition.as_deref(), arguments.values.as_deref())?;
-    let numbered = file.with_numbers();
-    let document = numbered.as_ref();
+    let printed = open.for_file(arguments.copied(), chapter.as_deref())?;
     let folder = open.folder().path();
-    report::print(document, &parts_left_out(document));
+    report::print(printed.with_names(), printed.left_out());
     let output = match &arguments.output {
         Some(output) => output.clone(),
         None => match &chapter {
@@ -120,12 +119,8 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     };
     let files = match arguments.to {
         Format::Latex => {
-            let notations = companions.notations.as_ref();
-            let asked = decker_convert::latex::Asked {
-                chapter: chapter.as_deref(),
-                typeset_drawings: arguments.typeset_drawings,
-            };
-            let exported = decker_convert::latex::export_for(document, notations, folder, &output, asked);
+            let drawings = if arguments.typeset_drawings { Drawings::Typeset } else { Drawings::Listed };
+            let exported = latex::export_for(&printed, folder, &output, drawings);
             let (written, files) = exported.map_err(|error| error.to_string())?;
             named.print(&open, &written.diagnostics);
             files
@@ -134,16 +129,14 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             // One file, not a folder: `report-word` becomes `report.docx` when no
             // place is given.
             let to = if arguments.output.is_some() { output.clone() } else { word_file(&output) };
-            let problems =
-                decker_convert::docx::export(document, chapter.as_deref(), companions.notations.as_ref(), folder, &to)
-                    .map_err(|error| error.to_string())?;
+            let problems = docx::export(&printed, folder, &to).map_err(|error| error.to_string())?;
             named.print(&open, &problems);
             println!("{}", to.display());
             return Ok(());
         }
         Format::Pandoc => {
-            let to = output.join(decker_convert::pandoc::MAIN_FILE);
-            let exported = decker_convert::pandoc::export(document, companions.notations.as_ref(), folder, &to);
+            let to = output.join(pandoc::MAIN_FILE);
+            let exported = pandoc::export(&printed, folder, &to);
             let (written, files) = exported.map_err(|error| error.to_string())?;
             named.print(&open, &written.diagnostics);
             files
@@ -161,11 +154,11 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
 fn typst_project(arguments: &Arguments, named: &Named, output: &Path) -> Result<Vec<String>, String> {
     // A chapter is written as it is when it's open alone.
     let alone = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?.0;
-    let file = alone.for_file(arguments.edition.as_deref(), arguments.values.as_deref())?;
-    let (files, options) = (alone.files(), alone.export_options(&file));
-    let exported = decker_convert::typst_project::export(&Engine::new(), &file.document, &files, &options, output);
+    let printed = alone.for_file(arguments.copied(), None)?;
+    let (files, options) = (alone.files(), alone.export_options(&printed));
+    let exported = typst_project::export(&Engine::new(), &printed, &files, &options, output);
     let (files, problems) = exported.map_err(|error| error.to_string())?;
-    report::print(&file.document, &problems);
+    report::print(printed.with_names(), &problems);
     Ok(files)
 }
 

@@ -7,8 +7,8 @@
 
 use std::process::Command;
 
-use decker_doc::Align;
-use decker_slides::{ElementKind, ShapeKind};
+use decker_doc::{Align, Asked};
+use decker_slides::{ElementKind, ShapeKind, SlidesPdf};
 
 use super::read;
 use crate::pptx::tests::{color, PICTURE};
@@ -492,7 +492,12 @@ fn a_file_libreoffice_wrote_is_read() {
     let first = place.path().join("first");
     std::fs::create_dir_all(&first).expect("a folder");
     let file = first.join("talk.pptx");
-    crate::pptx::export(&presentation, None, place.path(), &file).expect("exported");
+    crate::pptx::export(
+        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
+        place.path(),
+        &file,
+    )
+    .expect("exported");
     // LibreOffice opens decker's file and writes it again as its own.
     let out = place.path().join("again");
     let profile = format!("-env:UserInstallation=file://{}", place.path().join("profile").display());

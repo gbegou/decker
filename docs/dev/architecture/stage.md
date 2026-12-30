@@ -217,9 +217,8 @@ same words (`write`, `Written`, `typeset`, `Typeset`, `Options`):
    `slides.element(x:, y:, width:, height:, rotation:, [what it is])`; a group's
    elements are placed inside its box. The layout's elements (the theme's footer)
    come first, their `{{slide}}`, `{{section}}`… filled in (`variables.rs`; numbers
-   count the slides of the output made, see "Editions" below). With
-   `Options::output`, only the slides of the talk or of the handout are written. The style
-   of a text box comes from its paragraph, then its placeholder, then the layout and
+   count the slides of the talk, see "Editions" below). The presentation it is given has only the slides
+   to write. The style of a text box comes from its paragraph, then its placeholder, then the layout and
    theme (`text.rs`).
 2. The texts inside elements are written by the document's own writer of texts
    (`write::TextWriter`), so citations, notes, formulas and acronyms are printed as in
@@ -329,18 +328,17 @@ written: the **talk** (decker Talk, Stage's present mode, the PDF of one page a 
 | Draft | no | no | `only = ["draft"]` |
 
 **An edition of one's own** is in the title block (`[editions.short]`, read by the code that reads those of a document).
-`Presentation::in_edition` gives a presentation with its slides alone, without their tags, and everything
-downstream works on that: nothing of a slide left out can reach a file, its speaker notes included
+`Presentation::printed` (`decker-slides/src/printed.rs`) gives the slides of an edition alone, without their tags, in a
+`Printed<Presentation>`, and every exporter takes this and nothing else: nothing of a slide left out can reach a file, its speaker notes included
 ([Where content leaves decker](ways-out.md) lists the exports, and `decker-host/tests/ways_out.rs` looks for them in each). An outline
-does not name a section whose slides are all left out. Its slides are numbered 1, 2, 3. For the talk and the handout, the
-whole presentation stays and `Options::output` chooses, because the numbers of one follow from the slides of the other.
-`Options::left_out` names the slides that are not written, so that their entries and notations stay out of a Typst
-project.
+does not name a section whose slides are all left out. Its slides are numbered 1, 2, 3. The talk and
+the handout are made the same way, but their slides keep the numbers they have among all
+(`Presentation::kept_numbers`), because the numbers of one follow from the slides of the other.
 
 A window presents an edition with `Call::SlidesPresentEdition`: the session then gives its pages (`SlidesPresent`,
 `SlidesLayers`), and the host tells every window (`WindowRequest::PresentsEdition`), so that decker Talk's
 audience window asks for them again. An edition of one's own prints the values of its own file, if it names one, in every
-file and when it is presented (`OpenPresentation::values_of`).
+file and when it is presented (`Companions::values_for`).
 Two people's versions of a presentation are not merged slide by slide, so there is no choice of tags to receive.
 
 **A slide has one number, that of the talk** (`Settings::slide_numbers`, `slide_label` in `editions.rs`). The
@@ -352,10 +350,8 @@ thumbnails) shows a slide's talk number when it is in the talk, else its handout
 status bar says both. Windows work out none of this: `Reply::SlidesModel` sends the presentation with `shown`, which has
 the slides of each edition and the numbers of each slide (`Presentation::shown`).
 
-**How it is typeset: the output is an option of the compile.**
-`decker_typeset::slides::Options::output` is `None` for every slide, numbered as in
-the editor, or `Some(output)`: then only the slides of that output are written (`Variables::of` gives their numbers). There are three compiles of the whole, each kept as
-long as it is worth it (`decker-session/src/slides/view.rs`):
+**How it is typeset.** The typesetter writes the slides it is given, and does not know of editions. There are three
+compiles of the whole, each kept as long as it is worth it (`decker-session/src/slides/view.rs`):
 
 | Pages | Output | Kept | Used by |
 |---|---|---|---|

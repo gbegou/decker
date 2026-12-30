@@ -3,12 +3,11 @@
 use decker_doc::{CreditList, Credited};
 use decker_science::words::slide_word;
 
-use crate::editions::{slide_label, Output};
+use crate::editions::slide_label;
 use crate::element::{Element, ElementKind};
 use crate::presentation::Presentation;
 
-/// The credits of the pictures of the slides an output has, with the numbers of the slides there; for the
-/// editor (`None`), those of all the slides but the drafts, with the numbers it shows. A credit is there once.
+/// The credits of the pictures of all the slides that have a number, with these numbers. A credit is there once.
 /// Those of the pictures of the layouts (a logo) come last, without a slide.
 ///
 /// ```
@@ -22,13 +21,13 @@ use crate::presentation::Presentation;
 /// let picture = Picture { source: "tank.png".into(), ..Picture::default() };
 /// let picture = ElementKind::Picture(PictureBox { picture, ..PictureBox::default() });
 /// presentation.push_element(&slide, ElementAttrs::default(), picture);
-/// assert_eq!(picture_credits(&presentation, None)[0].text().to_plain(), "Slide 1. Ana");
+/// assert_eq!(picture_credits(&presentation)[0].text().to_plain(), "Slide 1. Ana");
 /// ```
-pub fn picture_credits(presentation: &Presentation, output: Option<Output>) -> Vec<Credited> {
+pub fn picture_credits(presentation: &Presentation) -> Vec<Credited> {
     let word = slide_word(&presentation.meta.language);
     let (mut list, mut everywhere) = (CreditList::default(), CreditList::default());
     for (rank, slide) in presentation.slides().iter().enumerate() {
-        let Some(number) = slide_label(presentation, rank, output) else { continue };
+        let Some(number) = slide_label(presentation, rank) else { continue };
         gather(presentation, &slide.elements, word, &number, &mut list);
         gather(presentation, &presentation.look_of(slide).layout.elements, word, "", &mut everywhere);
     }

@@ -51,12 +51,12 @@ mod tests {
     #[test]
     fn latex_and_pandoc_have_the_credits_as_text() {
         let (_folder, mut document) = tanks();
-        let tex = crate::latex::write(&document, None).tex;
+        let tex = crate::latex::write(&decker_doc::Printed::of(&document)).tex;
         let line = "\\par{\\footnotesize \\href{https://example.org/a}{A. Le Gall, CC BY 4.0}\\par}";
         assert_eq!(tex.matches(line).count(), 1, "{tex}");
         assert!(tex.contains("\\section*{Picture Credits}"), "{tex}");
         assert!(tex.contains("Figure 2. Ben Ito\\par"), "{tex}");
-        let markdown = crate::pandoc::write(&document, None).markdown;
+        let markdown = crate::pandoc::write(&decker_doc::Printed::of(&document)).markdown;
         assert!(
             markdown.contains("![The tank. ([A. Le Gall, CC BY 4.0](https://example.org/a))](tank.png)"),
             "{markdown}"
@@ -64,7 +64,10 @@ mod tests {
         assert!(markdown.contains("Figure 2.\nBen Ito"), "{markdown}");
         // The name of an author who is hidden is not told by the credit of a picture.
         document.meta.hide_authors = true;
-        for written in [crate::latex::write(&document, None).tex, crate::pandoc::write(&document, None).markdown] {
+        for written in [
+            crate::latex::write(&decker_doc::Printed::of(&document)).tex,
+            crate::pandoc::write(&decker_doc::Printed::of(&document)).markdown,
+        ] {
             assert!(!written.contains("Le Gall") && written.contains("Ben Ito"), "{written}");
         }
     }
@@ -72,7 +75,7 @@ mod tests {
     #[test]
     fn a_word_file_gives_the_credits_back() {
         let (folder, document) = tanks();
-        let written = crate::docx::write(&document, None, folder.path()).expect("a Word file");
+        let written = crate::docx::write(&decker_doc::Printed::of(&document), folder.path()).expect("a Word file");
         let back = crate::from_docx::read(&written.bytes).expect("read").document;
         assert_eq!(back.meta.pictures[0], document.meta.pictures[0]);
         let kinds: Vec<&BlockKind> = back.blocks().iter().map(|block| &block.kind).collect();
@@ -104,7 +107,11 @@ mod tests {
                 }
             }
         }
-        let written = crate::pptx::write(presentation, None, folder).expect("a PowerPoint file");
+        let written = crate::pptx::write(
+            &presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default()).expect("slides"),
+            folder,
+        )
+        .expect("a PowerPoint file");
         let back = crate::from_pptx::read(&written.bytes).expect("read").presentation;
         assert_eq!(back.meta.pictures.first().map(|info| info.caption.to_plain()), Some("The tank.".into()));
         let (mut texts, mut pictures) = (Vec::new(), Vec::new());

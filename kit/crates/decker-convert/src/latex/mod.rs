@@ -44,11 +44,11 @@ mod references;
 mod styles;
 mod title;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::Path;
 
-use decker_doc::{Block, BlockId, BlockKind, Diagnostic, Document, Listing, Place, Theorem};
+use decker_doc::{Block, BlockId, BlockKind, Diagnostic, Document, Listing, Numbers, Place, Printed, Theorem};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::{LatexTarget, NotationSet};
 
@@ -109,19 +109,17 @@ struct Writer<'a> {
     packages: BTreeSet<&'static str>,
     /// The kinds of theorems the body uses: each is declared in the preamble.
     theorems: BTreeSet<String>,
-    /// The letters of the blocks counted apart (see `decker_doc::ApartParts`).
-    letters: BTreeMap<BlockId, String>,
+    /// The numbers of the document.
+    numbers: Numbers,
     /// The letter of the solutions; `None` when they are counted with the rest.
     solution_letter: Option<String>,
-    /// The ranks of the equations that share a number with others (see `Document::equation_ranks`).
-    ranks: BTreeMap<BlockId, usize>,
     /// Whether the blocks being written are in a part counted apart.
     in_apart: bool,
     /// Whether the environment `apart` is used.
     has_apart: bool,
     /// The forms of the answer spaces written, each a command of the preamble (`crate::answers`).
     answers: BTreeSet<crate::answers::Macro>,
-    /// The entries to cite unseen before the first part counted apart that cites (`decker_doc::cited_before_apart`).
+    /// The entries to cite unseen before the first part counted apart that cites (`Numbers::cited_first`).
     cited_first: Vec<String>,
     /// Whether the blocks being written come before the first numbered section, on pages numbered i, ii, iii.
     front: bool,
@@ -160,10 +158,8 @@ impl<'a> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         // The class of a journal numbers the pages its own way.
         let front = layout.latex_class.name.is_empty() && document.main_matter().is_some();
-        let names = references::Names::of(document, &layout);
-        let mut parts = decker_doc::ApartParts::of(&document.meta);
-        let letter = |block: &decker_doc::Block| Some((block.id, parts.next(block)?.to_string()));
-        let letters = document.blocks().iter().filter_map(letter).collect();
+        let numbers = decker_doc::numbers(document, &layout);
+        let names = references::Names::of(document, &numbers, &layout);
         Writer {
             document,
             layout,
@@ -175,13 +171,12 @@ impl<'a> Writer<'a> {
             packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
             listings: false,
             theorems: BTreeSet::new(),
-            letters,
-            solution_letter: decker_doc::ApartParts::letter_of(&document.meta, Theorem::SOLUTION),
-            ranks: document.equation_ranks(),
+            solution_letter: decker_doc::Letters::of_tag(&document.meta, Theorem::SOLUTION),
             in_apart: false,
             has_apart: false,
             answers: BTreeSet::new(),
-            cited_first: decker_doc::cited_before_apart(document),
+            cited_first: numbers.cited_first.clone(),
+            numbers,
             front,
             appendix: false,
             opener: String::new(),
@@ -204,15 +199,17 @@ impl<'a> Writer<'a> {
 /// ```
 /// use std::collections::BTreeSet;
 ///
+/// use decker_doc::Printed;
+///
 /// let document = decker_doc::format::read("# Waves\n\nDeep *water*.\n", &BTreeSet::new())?;
-/// let written = decker_convert::latex::write(&document, None);
+/// let written = decker_convert::latex::write(&Printed::of(&document));
 /// assert!(written.tex.contains("\\section{Waves}"));
 /// assert!(written.tex.contains("Deep \\emph{water}."));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
-    let in_paper = notations.map(|set| spelled(&document.notations_as_printed(set)));
-    write_with(&crate::anonymous::document(document), in_paper.as_ref(), &Beside::default())
+pub fn write(printed: &Printed<'_, Document>) -> Written {
+    let notations = printed.notations().map(spelled);
+    write_with(&crate::anonymous::document(printed), notations.as_ref(), &Beside::default())
 }
 
 /// As [`write()`], with what the files beside the document say of its citations. The file is written for
@@ -262,21 +259,19 @@ fn write_for(
     (Written { tex, diagnostics: writer.diagnostics, languages, engine, chapters, has_chapters }, writer.beyond)
 }
 
-/// Writes `document` as LaTeX in the folder `to`, with its notations, its bibliography
+/// Writes a document as LaTeX in the folder `to`, with its notations, its bibliography
 /// and its pictures, which are copied from `from`, the folder of the document. Gives
 /// what [`write()`] gives, and the names of the files written, the main one first.
+///
+/// When one chapter is to be written, all are, and a line of `main.tex` says to print this one only, with the numbers it
+/// has in the whole.
 ///
 /// # Errors
 ///
 /// [`ConvertError::Io`] when a file cannot be written. A picture or a bibliography
 /// that is not there is not an error: it is a diagnostic, and the rest is exported.
-pub fn export(
-    document: &Document,
-    notations: Option<&NotationSet>,
-    from: &Path,
-    to: &Path,
-) -> Result<(Written, Vec<String>), ConvertError> {
-    export_for(document, notations, from, to, Asked::default())
+pub fn export(printed: &Printed<'_, Document>, from: &Path, to: &Path) -> Result<(Written, Vec<String>), ConvertError> {
+    export_for(printed, from, to, Drawings::default())
 }
 
 /// What to say of the list of references, which BibTeX prints in a style of its own; nothing without one.
@@ -289,22 +284,21 @@ fn looks_of_the_references(document: &Document, tex: &str) -> Option<Diagnostic>
     tex.contains("\\bibliography{").then(|| Diagnostic::note("latex.references", Place::Document, message))
 }
 
-/// What is asked of an export besides the document.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Asked<'a> {
-    /// The file of the chapter the person writes: all is written, and a line of `main.tex` says to print
-    /// this chapter only, with the numbers it has in the whole.
-    pub chapter: Option<&'a str>,
-    /// Whether the drawings in LaTeX's own words (TikZ) that have no PDF are typeset with the LaTeX of this
-    /// computer. They may come from anybody: the person is to agree. The PDFs are put in the document too, whose
-    /// pages then show them.
-    pub typeset_drawings: bool,
+/// What an export does with the drawings in LaTeX's own words (TikZ) that have no PDF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Drawings {
+    /// It says which they are.
+    #[default]
+    Listed,
+    /// It typesets them with the LaTeX of this computer. They may come from anybody: the person is to agree. The PDFs
+    /// are put in the document too, whose pages then show them.
+    Typeset,
 }
 
 /// The drawings in LaTeX's own words an export could typeset: those without a PDF, when this computer has a
 /// LaTeX. `from` is the folder of the document.
-pub fn drawings_to_typeset(document: &Document, from: &Path) -> Vec<String> {
-    let names = crate::files::companions(document);
+pub fn drawings_to_typeset(printed: &Printed<'_, Document>, from: &Path) -> Vec<String> {
+    let names = crate::files::companions(printed.with_names());
     let sources: Vec<String> = names.iter().filter_map(|name| crate::tikz::source_of(from, name)).collect();
     if sources.is_empty() || !crate::tikz::has_latex() {
         Vec::new()
@@ -313,21 +307,20 @@ pub fn drawings_to_typeset(document: &Document, from: &Path) -> Vec<String> {
     }
 }
 
-/// As [`export`], with what else is asked.
+/// As [`export`], with what to do of the drawings.
 ///
 /// # Errors
 ///
 /// As [`export`].
 pub fn export_for(
-    document: &Document,
-    notations: Option<&NotationSet>,
+    printed: &Printed<'_, Document>,
     from: &Path,
     to: &Path,
-    asked: Asked<'_>,
+    drawings: Drawings,
 ) -> Result<(Written, Vec<String>), ConvertError> {
-    let mut cleaner = Cleaner::of(document);
-    let notations = notations.map(|set| spelled(&document.notations_as_printed(set)));
-    let shown = crate::anonymous::document(document);
+    let mut cleaner = Cleaner::of(printed);
+    let notations = printed.notations().map(spelled);
+    let shown = crate::anonymous::document(printed);
     let shown = crate::drawings::by_postscript(shown.as_ref(), from);
     let document = shown.as_ref();
     // LaTeX knows no drawing of decker, nor an SVG: each is written as a PDF beside it.
@@ -337,13 +330,13 @@ pub fn export_for(
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "latex.definitions"));
     written.diagnostics.extend(looks_of_the_references(document, &written.tex));
-    if asked.chapter.is_some() && !written.has_chapters {
+    if printed.chapter().is_some() && !written.has_chapters {
         let message = "The PDF has the whole document: a LaTeX class without chapters can't leave some out.";
         written.diagnostics.push(Diagnostic::note("latex.chapter", Place::Document, message));
     }
     log::info!("writing a LaTeX project in {}", to.display());
     let mut files = Vec::new();
-    for (name, text) in written.in_files(asked.chapter.and_then(|file| files::rank_of(document, file))) {
+    for (name, text) in written.in_files(printed.chapter().and_then(|file| files::rank_of(document, file))) {
         crate::files::write(to, &name, text.as_bytes())?;
         files.push(name);
     }
@@ -358,7 +351,7 @@ pub fn export_for(
         Some(Err(why)) => written.diagnostics.push(Diagnostic::error("latex.notations", Place::Document, why)),
         None => {}
     }
-    let typeset = typeset_drawings(document, (from, to), asked.typeset_drawings, &mut written.diagnostics)?;
+    let typeset = typeset_drawings(document, (from, to), drawings == Drawings::Typeset, &mut written.diagnostics)?;
     let made = pictured.pictures.iter().map(|(name, _)| name).chain(&typeset.made).map(String::as_str).collect();
     copy_companions(
         document,
@@ -406,16 +399,12 @@ fn prepared(document: &Document, notations: Option<&Spelled>, from: &Path, clean
     Prepared { written, beside, commands }
 }
 
-/// The source [`export`] writes for `document`, as one text, and where each block is in it, in bytes: for a
+/// The source [`export`] writes, as one text, and where each block is in it, in bytes: for a
 /// person who reads it. No file is written, nor any picture made; `from` is the folder of the document.
-pub fn source_to_show(
-    document: &Document,
-    notations: Option<&NotationSet>,
-    from: &Path,
-) -> (String, Vec<(BlockId, Range<usize>)>) {
-    let cleaner = Cleaner::of(document);
-    let notations = notations.map(|set| spelled(&document.notations_as_printed(set)));
-    let shown = crate::anonymous::document(document);
+pub fn source_to_show(printed: &Printed<'_, Document>, from: &Path) -> (String, Vec<(BlockId, Range<usize>)>) {
+    let cleaner = Cleaner::of(printed);
+    let notations = printed.notations().map(spelled);
+    let shown = crate::anonymous::document(printed);
     let shown = crate::drawings::by_postscript(shown.as_ref(), from);
     let document = crate::drawings::named(shown.as_ref(), from, crate::drawings::Kind::Latex);
     let done = prepared(&document, notations.as_ref(), from, &cleaner);

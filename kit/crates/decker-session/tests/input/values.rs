@@ -1,6 +1,6 @@
 //! The named values: a number is written once in `values.toml` and printed wherever a formula has its name.
 
-use decker_session::{PdfChoices, ValueChange};
+use decker_session::{CopyOf, PdfChoices, ValueChange};
 
 use super::*;
 
@@ -47,11 +47,11 @@ fn meters(name: &str, value: f64) -> decker_science::values::Value {
 #[test]
 fn a_file_has_the_numbers_and_never_the_names_nor_what_nothing_prints() {
     let (_place, open) = with_files(TEXT, &[("values.toml", VALUES)]);
-    let file = open.for_file(None, None).expect("written");
-    let source = decker_typeset::write(&file.document.as_printed(), &open.export_options(&file)).source;
+    let file = open.for_file(CopyOf::default(), None).expect("written");
+    let source = decker_typeset::write(file.with_names(), &open.export_options(&file)).source;
     assert!(source.contains("0.250 thin \"m\"") && source.contains("0.250^2 / 4"), "{source}");
     assert!(!source.contains("val.") && !source.contains("0.0491"), "{source}");
-    let numbered = saved(&file.with_numbers().as_printed());
+    let numbered = saved(&file.with_numbers());
     assert!(!numbered.contains("val.") && !numbered.contains("0.0491"), "{numbered}");
 }
 
@@ -107,7 +107,7 @@ fn a_pdf_can_print_the_values_of_another_file() {
     assert_eq!(open.folder().value_files(), ["values.toml", "values-B.toml", "values-C.toml"]);
     let made = |file: Option<&str>| {
         let choices = PdfChoices { values: file.map(String::from), ..PdfChoices::default() };
-        open.pdf_and_pages(&engine, &choices).expect("there are pages").map(|(_, pages)| pages)
+        open.pdf_and_pages(&engine, &choices).expect("there are pages").map(|made| made.pages)
     };
     assert!(made(Some("values-B.toml")).expect("a PDF") > made(None).expect("a PDF"));
     let unknown = "values-C.toml: could not read the value \"x\": values.toml has no such value.";
@@ -129,7 +129,7 @@ fn a_file_has_no_symbol_that_only_a_hidden_solution_uses() {
     let set = "[notations.speed]\nsymbol = 'U'\n[notations.answer]\nsymbol = 'K'\n";
     let (_place, open) = with_files(text, &[("notations.toml", set)]);
     for (edition, is_there) in [(None, false), (Some("all"), true)] {
-        let options = open.export_options(&open.for_file(edition, None).expect("written"));
+        let options = open.export_options(&open.for_file(edition.into(), None).expect("written"));
         assert!(options.symbols.contains("speed"));
         assert_eq!(options.symbols.contains("answer"), is_there);
         assert_eq!(options.notations.expect("a module").contains("answer"), is_there);
@@ -149,7 +149,10 @@ fn a_variant_says_only_its_own_numbers_and_its_answers_follow() {
     open.change_values(b, put("D", 3.0)).expect("changed");
     assert_eq!(read("values-B.toml"), "[values]\nvariant = \"B\"\n\n[values.D]\nvalue = 3\n");
     let shown = |open: &OpenDocument, edition: &str| {
-        saved(&open.for_file(Some(edition), None).expect("a file").with_numbers()).lines().last().map(String::from)
+        saved(&open.for_file(Some(edition).into(), None).expect("a file").with_numbers())
+            .lines()
+            .last()
+            .map(String::from)
     };
     assert_eq!(shown(&open, "key").as_deref(), Some("Paper $\"A\"$: $2 thin \"m\"$, $4.00$."));
     assert_eq!(shown(&open, "key-b").as_deref(), Some("Paper $\"B\"$: $3 thin \"m\"$, $9.00$."));
@@ -177,7 +180,8 @@ fn the_points_are_added_up_for_the_edition_that_is_printed() {
     let (_place, mut open) = with_files(text, &[]);
     let points = open.points();
     assert_eq!([points["short"], points["long"], points["all"]], [2.0, 3.5, 3.5]);
-    let printed = |edition| saved(&open.for_file(edition, None).expect("an edition").with_numbers().as_printed());
+    let printed =
+        |edition: Option<&str>| saved(&open.for_file(edition.into(), None).expect("an edition").with_numbers());
     assert!(printed(None).contains("Out of $2$."), "{}", printed(None));
     assert!(printed(Some("long")).contains("Out of $3.5$."), "{}", printed(Some("long")));
     assert_eq!(said(&mut open), []);
@@ -186,7 +190,7 @@ fn the_points_are_added_up_for_the_edition_that_is_printed() {
     let (_place, mut open) = with_files(text, &[("values.toml", "[values.points]\nvalue = 20\n")]);
     let expected = "points in values.toml is printed in place of the total of your points.";
     assert_eq!(said(&mut open), [("values.total".to_string(), expected.to_string())]);
-    assert!(saved(&open.for_file(None, None).expect("a file").with_numbers()).contains("Out of $20$."));
+    assert!(saved(&open.for_file(CopyOf::default(), None).expect("a file").with_numbers()).contains("Out of $20$."));
     let (_place, mut open) = with_files("Out of $val.points$.\n", &[]);
     assert_eq!(said(&mut open), [("values.missing".to_string(), "There are no points to add up.".to_string())]);
 }

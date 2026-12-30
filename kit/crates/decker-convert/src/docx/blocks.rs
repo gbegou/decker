@@ -13,7 +13,7 @@
 //! starts on a page on the right, and Word leaves a blank page before it when it must. And the notes kept for the end are
 //! printed at the end of the section before the list of entries, as on decker's own pages.
 
-use decker_doc::{ApartParts, Block, BlockKind, Heading, ListItem, Listing, Theorem};
+use decker_doc::{Block, BlockKind, Heading, ListItem, Listing, Theorem};
 use decker_text::{InlineKind, Revision, Text};
 
 use super::answers::with_next;
@@ -119,11 +119,10 @@ impl Writer<'_> {
         if !out.is_empty() && self.layout.page.title_page && !asked {
             out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
         }
-        let mut parts = ApartParts::of(&document.meta);
         for (rank, block) in document.blocks().iter().enumerate() {
             self.block = block.id;
             self.keep_next = decker_doc::leads_to_answer(&document.blocks()[rank + 1..]);
-            self.letter = parts.next(block).map(String::from);
+            self.letter = self.numbers.letters.get(block.id).map(String::from);
             let before = self.before_block(block, &mut flow, out.is_empty());
             out.push_str(&before);
             let written = self.write_block(block, &mut flow);

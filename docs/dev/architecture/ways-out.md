@@ -4,9 +4,14 @@ A part with a tag is not for everyone (see the [editions](../../manual/src/write
 [those of a presentation](stage.md#editions-the-talk-the-handout-and-ones-own)). This is every way something of a document or a
 presentation can reach another person or program, and what happens there to the parts an edition leaves out.
 
-The test `decker-host/tests/ways_out.rs` reads the two tables. It puts a secret word in each kind of content of a tagged
+The test `decker-host/tests/ways_out.rs` reads the tables of what the windows ask for, and `decker/tests/ways_out.rs`
+those of the command line. Each puts a secret word in each kind of content of a tagged
 part, makes every file marked **Left out**, and looks for the words in it: the formula, the caption, the alt text, the outline
 of a PDF, the comment, the entry of the bibliography. A new export needs a line here, and the test fails until it has a line there too.
+
+An exporter cannot forget the edition by mistake: it takes a `Printed<Document>` or a `Printed<Presentation>`, which is
+made from the edition with the hidden parts already gone. The top of `decker-doc/src/edition/printed.rs` says how
+to write a new one.
 
 - **Left out**: nothing of it is there.
 - **Everything**: it is all there, by nature. The person has to know.
@@ -28,6 +33,15 @@ of a PDF, the comment, the entry of the bibliography. A new export needs a line 
 | Clipboard | Open | a selection is copied whole, the dimmed parts too |
 | Source panel | Open | the sources of decker and Typst have everything, that of LaTeX what the first edition shows |
 
+## Documents, at the command line
+
+| Way out | Tagged parts | Why |
+|---|---|---|
+| `decker typeset` | Left out | |
+| `decker typeset --chapter` | Left out | the chapter built alone too |
+| `decker typeset --typst` | Left out | |
+| `decker export` | Left out | each format, for the whole and for a chapter |
+
 ## Presentations
 
 | Way out | Tagged parts | Why |
@@ -39,6 +53,14 @@ of a PDF, the comment, the entry of the bibliography. A new export needs a line 
 | Presenting | Left out | the slides and the notes of decker Talk; tested in `decker-host/tests/editions.rs` |
 | Clipboard | Open | |
 | Source panel | Open | |
+
+## Presentations, at the command line
+
+| Way out | Tagged parts | Why |
+|---|---|---|
+| `decker typeset` | Left out | each form, and the file of notes |
+| `decker typeset --typst` | Left out | |
+| `decker export` | Left out | each format |
 
 ## Both
 

@@ -7,7 +7,7 @@ use std::io::Read as _;
 use std::path::Path;
 use std::process::Command;
 
-use decker_doc::Document;
+use decker_doc::{Document, Printed};
 
 use super::{export, write, Written};
 
@@ -131,7 +131,7 @@ pub(crate) fn parts(bytes: &[u8]) -> HashMap<String, Vec<u8>> {
 /// A document written in a folder with its files, and its parts.
 pub(crate) fn exported(text: &str) -> (Written, HashMap<String, Vec<u8>>) {
     let place = folder();
-    let written = write(&read(text), None, place.path()).expect("written");
+    let written = write(&Printed::of(&read(text)), place.path()).expect("written");
     let parts = parts(&written.bytes);
     (written, parts)
 }
@@ -186,7 +186,7 @@ fn the_package_has_its_parts_and_each_is_well_formed() {
 
 #[test]
 fn an_empty_document_is_a_whole_file() {
-    let written = write(&Document::new(), None, Path::new(".")).expect("written");
+    let written = write(&Printed::of(&Document::new()), Path::new(".")).expect("written");
     let parts = parts(&written.bytes);
     let document = part(&parts, "word/document.xml");
     assert!(document.contains("<w:body><w:sectPr>"), "{document}");
@@ -203,7 +203,7 @@ fn libreoffice_opens_the_file_and_makes_a_pdf_of_it() {
     let place = folder();
     let out = place.path().join("out");
     let file = out.join("paper.docx");
-    let diagnostics = export(&read(PAPER), None, None, place.path(), &file).expect("exported");
+    let diagnostics = export(&Printed::of(&read(PAPER)), place.path(), &file).expect("exported");
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     // A profile of its own, so that a LibreOffice already open does not take the work.
     let profile = format!("-env:UserInstallation=file://{}", place.path().join("profile").display());

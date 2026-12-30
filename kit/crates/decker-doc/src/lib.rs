@@ -22,6 +22,7 @@
 //! of [`Diagnostic`]s.
 
 mod answers;
+mod atoms;
 mod block;
 mod booklet;
 mod chapter_files;
@@ -62,6 +63,7 @@ mod values;
 mod walk;
 
 pub use answers::{leads_to_answer, AnswerForm, AnswerSpace, Answers};
+pub use atoms::{atoms, Atom};
 pub use block::{
     Block, BlockAttrs, BlockId, BlockKind, Code, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Raw,
     Styled, Theorem,
@@ -77,19 +79,17 @@ pub use diff::{
 pub use difference::{Difference, DifferenceOf, ShownDifference};
 pub use document::{Document, Position};
 pub use edition::{
-    hidden_from, tags_in, tags_of, usual_of_slides, ApartParts, Audience, Edition, ExamPart, Named, Readers,
-    TagSettings, Why, EVERYTHING, HANDOUT, TALK,
+    hidden_from, references_left_out, tags_in, tags_of, usual_of_slides, Asked, Audience, Edition, ExamPart, Kept,
+    Letters, Named, Printed, Prints, Readers, TagSettings, ValuesOf, Why, EVERYTHING, HANDOUT, TALK,
 };
-pub use equation_row::{row_length, EquationRows};
+pub use equation_row::row_length;
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};
 pub use label::{folded, label_fault, slug, usable_label, words_of_label};
 pub use layout_proposal::{LayoutProposal, ProposedLayout};
 pub use meta::{Author, Metadata};
 pub use nesting::{depth_next_to, from_inside, group_end};
 pub use notation_uses::{short_formula, NotationUse, UseKind};
-pub use numbers::{
-    citations, citations_of, cited_before_apart, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target,
-};
+pub use numbers::{citations, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target};
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};
 pub use points::points_among;

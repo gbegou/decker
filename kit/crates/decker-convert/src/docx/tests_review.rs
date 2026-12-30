@@ -2,6 +2,7 @@
 //! notes.
 
 use super::tests::{exported, part};
+use decker_doc::Printed;
 
 #[test]
 fn tracked_changes_are_word_s_with_their_author_and_date() {
@@ -33,7 +34,7 @@ fn a_block_added_as_a_tracked_change_has_its_paragraph_mark_added() {
     rebuilt.push(document.blocks()[0].kind.clone());
     rebuilt.insert(1, attrs, kind);
     document = rebuilt;
-    let written = super::write(&document, None, std::path::Path::new(".")).expect("written");
+    let written = super::write(&Printed::of(&document), std::path::Path::new(".")).expect("written");
     let parts = super::tests::parts(&written.bytes);
     let body = part(&parts, "word/document.xml");
     assert!(body.contains("<w:pPr><w:rPr><w:ins w:id="), "{body}");

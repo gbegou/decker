@@ -3,8 +3,7 @@
 //! A [`Presentation`] goes the same way as a document, with the same vocabulary:
 //!
 //! 1. [`write()`]: the presentation becomes Typst source, one page a slide (or a click,
-//!    see [`Pages`]), of every slide or of the slides of one output (the talk or the
-//!    handout, [`Options::output`]). Each element is placed at its rectangle, rotated by its rotation;
+//!    see [`Pages`]), of every slide it has. Each element is placed at its rectangle, rotated by its rotation;
 //!    what it is (`slides.text-box(..)`, `slides.picture(..)`…) is a call of a function
 //!    of the template. The texts inside are written by the document's own writer of
 //!    texts, so a citation, a formula or an acronym is printed as in a document.
@@ -60,12 +59,12 @@ mod tests_outputs;
 #[cfg(test)]
 mod tests_spacing;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use decker_doc::{BlockId, Document};
 use decker_science::notations::NOTATIONS_MODULE;
-use decker_slides::{Dash, ElementId, Output, Part, Presentation, Sheets, Slide, SlideId, Stroke};
+use decker_slides::{Dash, ElementId, Part, Presentation, Sheets, SlideId, Stroke};
 use decker_text::{Paint, Way};
 
 use crate::source::{Arg, Call, Content, Piece, Placed, Value};
@@ -92,7 +91,7 @@ pub enum Pages {
     /// from holds.
     Clicks,
     /// One page of paper a slide: the slide, smaller, and the speaker's notes under it. What
-    /// a speaker prints. With the output of the talk, a slide that is only in the handout has its page too.
+    /// a speaker prints.
     Notes,
     /// The handout on paper: several slides on a page, with lines to write on or not.
     Sheets(Sheets),
@@ -114,11 +113,10 @@ pub struct Options {
     pub texts: crate::Options,
     /// One page a slide, or one a click.
     pub pages: Pages,
-    /// The output made: only its slides are written, numbered among themselves. `None`
-    /// (the editor's pages, and a drawing) writes every slide, drafts included.
-    pub output: Option<Output>,
-    /// The keys of the entries that only the slides left out cite: a file made of the rest is without them.
-    pub left_out: BTreeSet<String>,
+    /// Whether these are pages of the editor, where an empty list says what comes there. Every slide of the
+    /// presentation has its pages: whoever makes a file gives the copy it is made of
+    /// ([`Presentation::printed`]).
+    pub in_editor: bool,
     /// Writes the pages of this slide only, with the numbers it has among the others: much
     /// quicker than all of them, and the same pages when it [`stands_alone`]. `None` writes them all.
     pub only: Option<SlideId>,
@@ -461,29 +459,11 @@ fn on_last_page(content: &mut Content, call: Call) {
     }
 }
 
-impl Options {
-    /// Whether a slide has pages.
-    pub fn has(&self, slide: &Slide) -> bool {
-        self.output.is_none() || self.output_of(slide).is_some()
-    }
-
-    /// The output a slide is written for: `None` when it is left out, or for the pages of the editor. The
-    /// speaker's notes are on paper: they have the slides of the talk, and those of the handout between them.
-    fn output_of(&self, slide: &Slide) -> Option<Output> {
-        let output = self.output?;
-        let on_paper = (self.pages == Pages::Notes).then_some(Output::Handout);
-        [Some(output), on_paper].into_iter().flatten().find(|output| slide.attrs.is_in(*output))
-    }
-}
-
 impl Writer<'_> {
     /// Writes the pages of the slides asked for.
     fn write_slides(&mut self, content: &mut Content) {
         let only = self.options.only;
-        // A slide keeps its rank among all: its section and numbers are worked out from it.
-        let written = |slide: &&Slide| self.options.has(slide);
-        let slides = self.presentation.slides().iter().enumerate().filter(|(_, slide)| written(slide));
-        for (index, slide) in slides {
+        for (index, slide) in self.presentation.slides().iter().enumerate() {
             match only {
                 Some(only) if only != slide.id => self.pass_slide(slide),
                 _ => self.write_slide(index, slide, content),

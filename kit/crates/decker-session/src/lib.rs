@@ -45,6 +45,7 @@ mod check;
 mod clock;
 mod companions;
 mod complete;
+mod copied;
 mod count;
 mod exam;
 mod folder;
@@ -92,10 +93,11 @@ mod written;
 
 pub use assistants::{AssistantQuestion, AssistantStanding, AssistantState, PersonSaid};
 pub use chapter_at::ChapterAt;
-pub use check::{check, parts_left_out, Checked};
+pub use check::{check, Checked};
 pub use clock::now;
 pub use companions::{Bibliography, Companions};
 pub use complete::{Citable, EntrySummary, Names, Offer, Offered};
+pub use copied::CopyOf;
 pub use count::{count, count_block, count_section, count_text, Counts};
 pub use decker_container::{existing_path, full_path, future_path};
 pub use exam::create_exam;
@@ -119,7 +121,7 @@ pub use notations::{
 };
 pub use open::{
     with_both, BibChange, BibEntriesChanged, BibliographyError, BroughtQuestions, CaptionPlace, Copied, Delta, Done,
-    EchoDelta, ForFile, FoundAgain, FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged,
+    EchoDelta, FoundAgain, FoundChange, Input, Keep, Key, LabelHints, LabelMark, LeftAt, NotationsChanged,
     NotationsError, OnClash, OpenDocument, Outside, Selection, Shown, SourceError, Squiggle, TitlePart, ValueChange,
     ValueRow, ValuesView,
 };
@@ -147,8 +149,8 @@ pub use bib_entries::{
     bib_entries, bib_entries_of, bib_entries_with, BibEntries, BibEntryEdit, BibEntryField, BibEntryRow,
 };
 pub use requests::{Event, Request, Settled, Typeset};
-pub use slides::{CopyOf, FieldsOf, MadePdf, PictureFormat};
 pub use slides::{Cover, Ink, InkChange, InkEdit, InkPlace, InkPoint, InkStroke, InkTool, PlaceInk, Showing};
+pub use slides::{FieldsOf, MadePdf, PictureFormat};
 pub use source_view::{SourceFile, SourceForm, SourcePlace, SourceView};
 pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};

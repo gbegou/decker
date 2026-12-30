@@ -4,8 +4,9 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::Document;
+use decker_doc::{Asked, Document, Printed};
 use decker_science::NotationSet;
+use decker_slides::SlidesPdf;
 use decker_text::markdown::Names;
 use decker_text::Text;
 
@@ -33,7 +34,8 @@ fn document() -> Document {
 #[test]
 fn latex_switches_by_babel_language() {
     let place = tempfile::tempdir().expect("a folder");
-    let (written, _) = crate::latex::export(&document(), Some(&set()), place.path(), place.path()).expect("exported");
+    let (written, _) =
+        crate::latex::export(&Printed::beside(&document(), &set()), place.path(), place.path()).expect("exported");
     // The formula of the French passage is in French, so `\iflanguage` takes the French branch.
     assert!(written.tex.contains(r"\foreignlanguage{french}{$\ratio$}"), "{}", written.tex);
     assert!(written.tex.contains(r"English $\ratio$"), "{}", written.tex);
@@ -45,7 +47,7 @@ fn latex_switches_by_babel_language() {
 #[test]
 fn word_writes_each_formula_with_the_symbol_of_its_place() {
     let place = tempfile::tempdir().expect("a folder");
-    let written = crate::docx::write(&document(), Some(&set()), place.path()).expect("written");
+    let written = crate::docx::write(&Printed::beside(&document(), &set()), place.path()).expect("written");
     let body = crate::docx::tests::part(&crate::docx::tests::parts(&written.bytes), "word/document.xml");
     let symbols: Vec<&str> = body.match_indices(['α', 'β']).map(|(_, found)| found).collect();
     assert_eq!(symbols, ["α", "β", "β"], "English, the French passage, the French block");
@@ -61,7 +63,13 @@ fn powerpoint_follows_the_passage_and_the_text_box() {
                 [[slides.elements.paragraphs]]\ntext = '$ratio$'\n";
     let presentation = decker_slides::format::read(toml, &BTreeSet::new()).expect("a presentation");
     let place = tempfile::tempdir().expect("a folder");
-    let written = crate::pptx::write(&presentation, Some(&set()), place.path()).expect("written");
+    let written = crate::pptx::write(
+        &presentation
+            .printed(SlidesPdf::Everything, Asked { notations: Some(&set()), ..Default::default() })
+            .expect("slides"),
+        place.path(),
+    )
+    .expect("written");
     let xml = crate::pptx::tests::part(&crate::pptx::tests::parts(&written.bytes), "ppt/slides/slide1.xml");
     let symbols: Vec<&str> = xml.match_indices(['α', 'β']).map(|(_, found)| found).collect();
     // The formulas are Office math, each shape written again as a stand-in with sources.
@@ -71,7 +79,7 @@ fn powerpoint_follows_the_passage_and_the_text_box() {
 
 #[test]
 fn pandoc_writes_out_what_differs_in_another_language() {
-    let written = crate::pandoc::write(&document(), Some(&set()));
+    let written = crate::pandoc::write(&Printed::beside(&document(), &set()));
     let markdown = &written.markdown;
     assert!(markdown.contains(r"\newcommand{\ratio}{\ensuremath{\alpha}}"), "{markdown}");
     assert!(markdown.contains(r"English $\ratio$"), "{markdown}");

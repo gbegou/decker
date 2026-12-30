@@ -3,13 +3,14 @@
 
 use std::collections::BTreeSet;
 
+use decker_doc::{Asked, Printed};
 use decker_typeset::{typeset, Engine, Files, Options};
 
 /// The text of the pages of an edition, without the spaces.
 fn printed(text: &str, edition: Option<&str>) -> String {
     let document = decker_doc::format::read(text, &BTreeSet::new()).expect("read");
-    let document = document.in_edition(edition, document.blocks()).expect("an edition");
-    let done = typeset(&Engine::new(), &document.as_printed(), &Files::none(), &Options::default()).expect("typeset");
+    let printed = Printed::new(&document, Asked { edition, ..Asked::default() }).expect("an edition");
+    let done = typeset(&Engine::new(), printed.with_names(), &Files::none(), &Options::default()).expect("typeset");
     assert!(done.failed.is_empty(), "{:?}", done.failed);
     let pages = (0..done.compiled.page_count()).filter_map(|page| done.compiled.page_text(page));
     pages.collect::<String>().split_whitespace().collect()

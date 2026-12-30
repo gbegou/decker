@@ -2,6 +2,7 @@
 //! tables, numbers and references, citations, the title block and the page.
 
 use super::tests::{body, exported, folder, part, parts, read, PAPER};
+use decker_doc::Printed;
 
 #[test]
 fn characters_keep_their_styles() {
@@ -132,7 +133,8 @@ fn an_svg_goes_with_a_png_of_it() {
     let drawing =
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\"/></svg>";
     std::fs::write(place.path().join("figures/plan.svg"), drawing).expect("written");
-    let written = super::write(&read("![A drawing.](figures/plan.svg)\n"), None, place.path()).expect("written");
+    let written =
+        super::write(&Printed::of(&read("![A drawing.](figures/plan.svg)\n")), place.path()).expect("written");
     assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
     let parts = parts(&written.bytes);
     assert!(parts["word/media/image1.png"].starts_with(b"\x89PNG"));

@@ -295,7 +295,8 @@ impl Sheet {
 /// let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 300.0, 40.0), ..ElementAttrs::default() };
 /// presentation.push_element(&Container::Slide(slide), attrs, text);
 ///
-/// let written = decker_convert::pptx::write(&presentation, None, std::path::Path::new("."))?;
+/// let printed = presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default())?;
+/// let written = decker_convert::pptx::write(&printed, std::path::Path::new("."))?;
 /// let imported = decker_convert::from_pptx::read(&written.bytes)?;
 /// // The file's slide master comes back as a theme; the slides as they were.
 /// assert_eq!(imported.presentation.renumbered().slides(), presentation.renumbered().slides());

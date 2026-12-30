@@ -20,15 +20,15 @@ use super::Writer;
 pub(super) fn counted_alike(presentation: &Presentation) -> bool {
     let count = presentation.slides().len();
     let mut ranks = 0..count;
-    ranks.all(|rank| slide_label(presentation, rank, None) == Some((rank + 1).to_string()))
-        && slide_count(presentation, 0, None) == count
+    ranks.all(|rank| slide_label(presentation, rank) == Some((rank + 1).to_string()))
+        && slide_count(presentation, 0) == count
 }
 
 impl Writer<'_> {
     /// The values for the slide of rank `rank`; for a layout (`None`), those that no slide changes. The
     /// number of the slide is left, as it is a field of PowerPoint's.
     pub(super) fn variables(&self, rank: Option<usize>) -> Variables {
-        let of_slide = Variables::of(self.presentation, rank.unwrap_or(0), None);
+        let of_slide = Variables::of(self.presentation, rank.unwrap_or(0));
         let blank = |value: String| if rank.is_some() { value } else { String::new() };
         Variables {
             section: blank(of_slide.section),
@@ -36,7 +36,7 @@ impl Writer<'_> {
             title: blank(of_slide.title),
             credits: blank(of_slide.credits),
             keeps_slide: true,
-            slides: slide_count(self.presentation, rank.unwrap_or(0), None),
+            slides: slide_count(self.presentation, rank.unwrap_or(0)),
             ..of_slide
         }
     }

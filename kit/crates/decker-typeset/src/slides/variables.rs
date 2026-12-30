@@ -28,12 +28,10 @@
 //! mistake shows on the slide. The date is the one the presentation gives, never the
 //! day it is typeset on: a PDF made twice is the same.
 //!
-//! The numbers are those of the talk, or each output ([`Options::output`]) has its own, as the presentation chose
-//! ([`decker_slides::SlideNumbers`]).
-//!
-//! [`Options::output`]: super::Options::output
+//! The numbers are those of the talk, or each output has its own, as the presentation chose
+//! ([`decker_slides::SlideNumbers`]). The copy that a file is made of has the numbers of that file.
 
-use decker_slides::{slide_count, slide_label, Output, Presentation};
+use decker_slides::{slide_count, slide_label, Presentation};
 use decker_text::{Inline, InlineKind, Text};
 
 use super::credits::slide_credits;
@@ -62,14 +60,13 @@ pub struct Variables {
 }
 
 impl Variables {
-    /// The values for the slide of a rank (from 0) of a presentation, in an output; with
-    /// `None`, as the editor shows it (see the top of this module).
-    pub fn of(presentation: &Presentation, index: usize, output: Option<Output>) -> Variables {
+    /// The values for the slide of a rank (from 0) of a presentation (see the top of this module).
+    pub fn of(presentation: &Presentation, index: usize) -> Variables {
         let (section, subsection) = presentation.section_of(index);
         let slides = presentation.slides();
         Variables {
-            slide: slide_label(presentation, index, output).unwrap_or_default(),
-            slides: slide_count(presentation, index, output),
+            slide: slide_label(presentation, index).unwrap_or_default(),
+            slides: slide_count(presentation, index),
             section: section.unwrap_or_default().to_string(),
             subsection: subsection.unwrap_or_default().to_string(),
             title: presentation.slides().get(index).map(decker_slides::Slide::title).unwrap_or_default(),

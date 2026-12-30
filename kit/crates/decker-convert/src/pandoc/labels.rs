@@ -16,7 +16,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{numbers, Block, Counted, Diagnostic, Document, Number, Numbers, Place, Theorem};
 use decker_layout::{resolve, Words};
-use decker_text::{CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference, ReferenceForm, Run};
+use decker_text::{
+    CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference, ReferenceForm, Run, Text,
+};
 
 /// What the labels of a document stand for, and their names in the file.
 pub(super) struct Labels {
@@ -62,6 +64,23 @@ impl Labels {
         };
         let titles = document.blocks().iter().filter_map(title).collect();
         Labels { numbers, words: layout.words.clone(), names, titles }
+    }
+
+    /// Whether a block is counted apart from the text.
+    pub(super) fn is_apart(&self, block: &Block) -> bool {
+        self.numbers.letters.get(block.id).is_some()
+    }
+
+    /// What to say of a document where parts counted apart cite or have notes: pandoc has no footnote with a mark of
+    /// its own, and numbers the entries as they come.
+    pub(super) fn counted_together(&self, document: &Document) -> Option<Diagnostic> {
+        let has_note = |text: &Text| text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Note(_)));
+        let counts = |text: &Text| has_note(text) || !decker_doc::citations(text).is_empty();
+        let texts = |block: &Block| block.kind.parts().iter().filter_map(|part| block.kind.text(part)).any(counts);
+        let first = document.blocks().iter().find(|block| self.is_apart(block) && texts(block))?;
+        let message = "pandoc numbers the footnotes and the citations of every part together: their numbers may \
+                       differ from those in another edition.";
+        Some(Diagnostic::note("pandoc.edition-numbers", Place::Block(first.id), message))
     }
 
     /// The name of a label in the file.

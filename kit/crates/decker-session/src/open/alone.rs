@@ -11,13 +11,12 @@
 //! The files are always read together and then cut: whether `@tank` is a reference or a citation
 //! depends on the labels of every chapter.
 
-use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use decker_doc::edit::{Command, EditError, Editor, LabelError, Stamp};
 use decker_doc::format::{blocks_of_chapter, comments_of_chapter, Texts};
-use decker_doc::{Block, BlockId, BlockKind, Comment, CutOut, Document, Operation};
+use decker_doc::{Block, BlockId, BlockKind, Comment, CutOut, Document, Operation, Printed};
 use decker_typeset::ChapterAlone;
 
 use super::{OpenDocument, Outside, SourceError};
@@ -26,7 +25,7 @@ use crate::folder::{Folder, FolderError};
 use crate::history::History;
 use crate::on_disk::{main_name, Changed, OnDisk};
 use crate::others::Others;
-use crate::places::Places;
+use crate::places::{OnPages, Places};
 
 /// What a refusal calls the captions and the credits of the pictures (see [`EditError::InMain`]).
 const PICTURES: &str = "the credits of the pictures";
@@ -95,7 +94,7 @@ fn cut(
     // It is one chapter: its numbers are right at each key.
     chapter.meta.numbers_on_demand = false;
     disk.only(file);
-    let alone = Alone { file: file.to_string(), before, after, places: Places::read(folder) };
+    let alone = Alone { file: file.to_string(), before, after, places: OnPages::read(folder).map(|kept| kept.window) };
     Ok(Read { document: chapter, alone, disk })
 }
 
@@ -136,29 +135,19 @@ impl OpenDocument {
         Some(Arc::new(ChapterAlone::new(&alone.before, &self.document, &alone.after, places)))
     }
 
-    /// The same for a file made of `document`, the open one in some edition. What that edition leaves out of
-    /// the other chapters is not told either.
-    pub(super) fn alone_in_file(&self, document: &Document) -> Option<Arc<ChapterAlone>> {
+    /// The same for a file, whose edition may leave out something of the other chapters.
+    pub(super) fn alone_in_file(&self, printed: &Printed<'_, Document>) -> Option<Arc<ChapterAlone>> {
         let alone = self.alone.as_ref()?;
-        let whole = self.whole_in_file(document);
-        if !whole.hides_any() {
-            return self.alone_for_pages();
-        }
-        let printed = |blocks: &[Block]| document.excerpt(blocks).as_printed().blocks().to_vec();
         let places = alone.places.clone().map(|places| places.for_chapter(&alone.file)).unwrap_or_default();
-        let (before, after) = (printed(&alone.before), printed(&alone.after));
-        let mut told = ChapterAlone::new(&before, &document.as_printed(), &after, places);
-        told.left_out = whole.hidden_entries();
-        Some(Arc::new(told))
+        let (before, after) = printed.around();
+        Some(Arc::new(ChapterAlone::new(before, printed.with_names(), after, places)))
     }
 
-    /// The whole document around `document`, which is the open chapter as a file has it.
-    pub(super) fn whole_in_file<'a>(&self, document: &'a Document) -> Cow<'a, Document> {
-        if self.alone.is_none() {
-            return Cow::Borrowed(document);
+    /// Has the pages of a chapter open alone go on from these.
+    pub(super) fn go_on_from(&mut self, places: Places) {
+        if let Some(alone) = &mut self.alone {
+            alone.places = Some(places);
         }
-        let blocks: Vec<Block> = self.others().with(document).cloned().collect();
-        Cow::Owned(document.excerpt(&blocks))
     }
 
     /// The text of the file of the chapter, with its name and that of the file of the document.
@@ -173,11 +162,11 @@ impl OpenDocument {
             return;
         }
         if self.document.chapter_files().is_empty() {
-            return Places::forget(&self.folder);
+            return OnPages::forget(&self.folder);
         }
         let (Some(compiled), Some(geometry)) = (self.view.compiled(), self.view.geometry()) else { return };
         if let Some(places) = Places::of(&self.document, compiled, geometry) {
-            places.keep(&self.folder);
+            OnPages { window: places, ..OnPages::default() }.keep(&self.folder);
         }
     }
 
@@ -342,7 +331,7 @@ impl OpenDocument {
     /// them.
     pub(super) fn read_places(&mut self) {
         let Some(alone) = &mut self.alone else { return };
-        let places = Places::read(&self.folder);
+        let places = OnPages::read(&self.folder).map(|kept| kept.window);
         if places != alone.places {
             alone.places = places;
             self.files_changed();

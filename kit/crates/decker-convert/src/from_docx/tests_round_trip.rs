@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::Document;
+use decker_doc::{Document, Printed};
 
 use super::{read, Imported};
 
@@ -26,7 +26,7 @@ fn round_trip(text: &str) -> (Document, Imported) {
     std::fs::create_dir_all(place.path().join("figures")).expect("made");
     std::fs::write(place.path().join("figures/tank.png"), PICTURE).expect("written");
     let original = document(text);
-    let written = crate::docx::write(&original, None, place.path()).expect("written");
+    let written = crate::docx::write(&Printed::of(&original), place.path()).expect("written");
     let imported = read(&written.bytes).expect("read");
     (original, imported)
 }
@@ -149,7 +149,7 @@ fn everything_else_comes_back() {
     std::fs::write(place.path().join("figures/tank.png"), PICTURE).expect("written");
     std::fs::write(place.path().join("references.bib"), REFERENCES).expect("written");
     let original = document(text);
-    let written = crate::docx::write(&original, None, place.path()).expect("written");
+    let written = crate::docx::write(&Printed::of(&original), place.path()).expect("written");
     let imported = read(&written.bytes).expect("read");
     let back = decker_doc::format::write(&imported.document).unwrap_or_default();
     let went = decker_doc::format::write(&original).unwrap_or_default();
@@ -181,7 +181,7 @@ fn the_bibliography_and_the_exact_labels_come_back() {
     std::fs::write(place.path().join("figures/tank.png"), PICTURE).expect("written");
     std::fs::write(place.path().join("references.bib"), entries).expect("written");
     let original = document(text);
-    let written = crate::docx::write(&original, None, place.path()).expect("written");
+    let written = crate::docx::write(&Printed::of(&original), place.path()).expect("written");
     let imported = read(&written.bytes).expect("read");
     assert_eq!(imported.document, original, "{:?}", imported.diagnostics);
     let file = imported.files.iter().find(|file| file.name == "references.bib").expect("the bibliography");
@@ -207,7 +207,7 @@ fn cited(style: &str, citations: &str) -> String {
     let text = format!(
         "+++\nlanguage = \"en\"\nbibliography = [\"w.bib\"]\n[layout.citations]\nstyle = \"{style}\"\n+++\n\n{first}\n\n{citations}\n"
     );
-    let written = crate::docx::write(&document(&text), None, place.path()).expect("written");
+    let written = crate::docx::write(&Printed::of(&document(&text)), place.path()).expect("written");
     assert_eq!(written.diagnostics, [], "{style}");
     let back = decker_doc::format::write(&read(&written.bytes).expect("read").document).expect("text");
     let paragraphs: Vec<&str> = back.split("\n\n").collect();

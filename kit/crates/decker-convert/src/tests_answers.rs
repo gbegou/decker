@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use decker_doc::Document;
+use decker_doc::{Asked, Document, Printed};
 
 use crate::docx::tests::PICTURE;
 use crate::tests_editions::{everything_in, says, unpacked};
@@ -49,8 +49,9 @@ Archimedes, for the last time.
 /// An edition of the paper.
 fn paper(edition: &str) -> Document {
     let document = decker_doc::format::read(PAPER, &Default::default()).expect("a document");
-    let edition = document.in_edition(Some(edition), document.blocks());
-    edition.expect("an edition").into_owned()
+    let asked = Asked { edition: Some(edition), ..Default::default() };
+    let printed = Printed::new(&document, asked).expect("an edition");
+    printed.with_names().clone()
 }
 
 /// Exports an edition in every format, each in a folder of this one named after it.
@@ -58,12 +59,13 @@ fn exported(edition: &str, to: &Path) {
     let (document, folder) = (paper(edition), tempfile::tempdir().expect("a folder"));
     let from = folder.path();
     std::fs::write(from.join("pump.png"), PICTURE).expect("written");
-    crate::docx::export(&document, None, None, from, &to.join("word/paper.docx")).expect("exported");
-    crate::latex::export(&document, None, from, &to.join("latex")).expect("exported");
-    crate::pandoc::export(&document, None, from, &to.join("pandoc/main.md")).expect("exported");
+    crate::docx::export(&Printed::of(&document), from, &to.join("word/paper.docx")).expect("exported");
+    crate::latex::export(&Printed::of(&document), from, &to.join("latex")).expect("exported");
+    crate::pandoc::export(&Printed::of(&document), from, &to.join("pandoc/main.md")).expect("exported");
     let (engine, options) = (decker_typeset::Engine::new(), decker_typeset::Options::default());
     let files = decker_typeset::Files::folder(from);
-    crate::typst_project::export(&engine, &document, &files, &options, &to.join("typst")).expect("exported");
+    crate::typst_project::export(&engine, &Printed::of(&document), &files, &options, &to.join("typst"))
+        .expect("exported");
 }
 
 #[test]
@@ -87,7 +89,7 @@ fn a_booklet_has_the_points_and_none_of_the_words_in_every_format() {
 
 #[test]
 fn latex_draws_the_spaces_with_commands_of_its_own() {
-    let latex = crate::latex::write(&paper("single"), None).tex;
+    let latex = crate::latex::write(&Printed::of(&paper("single"))).tex;
     for name in ["answerlines", "answersquares", "answerbox"] {
         assert_eq!(latex.matches(&format!("\\newcommand{{\\{name}}}")).count(), 1, "{latex}");
     }
@@ -95,14 +97,14 @@ fn latex_draws_the_spaces_with_commands_of_its_own() {
     // More lines than a page has are cut in two.
     assert!(latex.contains("\\answerlines{16.01cm}\n\\answerlines{4.01cm}"), "{latex}");
     // The key has the solution in the place of the space.
-    let key = crate::latex::write(&paper("key"), None).tex;
+    let key = crate::latex::write(&Printed::of(&paper("key"))).tex;
     assert!(!key.contains("answersquares") && key.contains("\\begin{solution}"), "{key}");
 }
 
 #[test]
 fn word_keeps_the_question_on_the_page_of_its_space() {
     let folder = tempfile::tempdir().expect("a folder");
-    let word = crate::docx::write(&paper("booklet"), None, folder.path()).expect("written").bytes;
+    let word = crate::docx::write(&Printed::of(&paper("booklet")), folder.path()).expect("written").bytes;
     let mut parts = Vec::new();
     unpacked("paper.docx".into(), word, &mut parts);
     let body = parts.iter().find(|(name, _)| name == "word/document.xml").expect("the body");

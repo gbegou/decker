@@ -11,8 +11,8 @@ use std::borrow::Cow;
 use decker_doc::{Align, CreditPlace, Credited, Picture};
 use decker_science::notations::NotationSet;
 use decker_slides::{
-    picture_credits, Container, Credits, Element, ElementAttrs, ElementKind, Group, Operation, Output, Paragraph,
-    PictureBox, Presentation, Rect, SlideId, TextBody, TextBox, VerticalAlign,
+    picture_credits, Container, Credits, Element, ElementAttrs, ElementKind, Group, Operation, Paragraph, PictureBox,
+    Presentation, Rect, SlideId, TextBody, TextBox, VerticalAlign,
 };
 use decker_text::{Paint, Text};
 use decker_typeset::slides::{corner_height, credits_away};
@@ -83,7 +83,7 @@ impl Maker<'_, '_, '_> {
                 None => false,
             },
             ElementKind::Credits(credits) => {
-                *kind = list(&picture_credits(self.spelled, Some(Output::Talk)), credits);
+                *kind = list(&picture_credits(self.spelled), credits);
                 true
             }
             ElementKind::Symbols(symbols) => {

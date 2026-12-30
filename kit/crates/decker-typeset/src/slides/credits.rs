@@ -98,7 +98,7 @@ pub fn corner_height(presentation: &Presentation, layout: &Layout, slide: &Slide
 impl Writer<'_> {
     /// Writes the list of the credits of the pictures of the presentation.
     pub(super) fn credits_list(&self, scene: &Scene, credits: &Credits) -> Content {
-        let entries = picture_credits(self.presentation, self.options.output);
+        let entries = picture_credits(self.presentation);
         let mut out = Content::new();
         let mut call = Call::new("slides.picture-credits")
             .arg(Value::Array(entries.iter().map(listed).collect()))
@@ -114,7 +114,7 @@ impl Writer<'_> {
     pub(super) fn symbols_list(&self, scene: &Scene, symbols: &SymbolList) -> Content {
         let texts = &self.options.texts;
         let known = |name: &str| texts.notations.is_some() && texts.symbols.contains(name);
-        let used = shown_notations(self.presentation, self.options.output, &known);
+        let used = shown_notations(self.presentation, &known);
         let list = if used.is_empty() {
             Value::None
         } else {
@@ -128,7 +128,7 @@ impl Writer<'_> {
         let mut call = Call::new("slides.symbols")
             .arg(list)
             .named("size", Value::Pt(symbols.size.unwrap_or(LIST_SIZE)))
-            .named("explained", self.options.output.is_none());
+            .named("explained", self.options.in_editor);
         if let Some(chosen) = scene.layout.style.color {
             call = call.named("color", color(chosen));
         }

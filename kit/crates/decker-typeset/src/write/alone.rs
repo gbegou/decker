@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{ApartParts, Block, BlockKind, Document, EquationRows, Metadata};
+use decker_doc::{Block, BlockKind, Document, Numbers};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -100,15 +100,13 @@ pub(crate) struct Counted {
 }
 
 impl Counted {
-    /// What there is once these blocks come after it.
+    /// What there is once these blocks come after it; `numbers` are those of the document they are in.
     #[must_use]
-    pub(crate) fn and(mut self, blocks: &[Block], meta: &Metadata, layout: &ResolvedLayout) -> Counted {
-        let (mut parts, mut rows) = (ApartParts::of(meta), EquationRows::default());
+    pub(crate) fn and(mut self, blocks: &[Block], numbers: &Numbers, layout: &ResolvedLayout) -> Counted {
         for block in blocks {
-            let apart = parts.next(block);
-            let rank = rows.next(block, apart);
+            let rank = numbers.ranks.get(&block.id).copied();
             // Of what is counted apart, only the notes are counted by whoever writes.
-            if let Some(letter) = apart {
+            if let Some(letter) = numbers.letters.get(block.id) {
                 *self.notes_apart.entry(letter.to_string()).or_default() += notes_of(block);
             } else {
                 self.count(block, rank, layout);

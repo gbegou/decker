@@ -6,6 +6,7 @@ use std::process::Command;
 
 use super::tests::{read, run};
 use super::{export, Engine, Written};
+use decker_doc::Printed;
 
 /// A bibliography as Zotero and JabRef write it: for BibLaTeX, with a key given twice and signs in titles.
 const ENTRIES: &str = "@article{smith, author = {Smith, John}, title = {Waves of H₂O with α ≤ 1}, \
@@ -19,7 +20,7 @@ fn exported(folder: &Path, body: &str) -> (Written, Vec<String>) {
     std::fs::create_dir_all(&from).expect("made");
     std::fs::write(from.join("references.bib"), ENTRIES).expect("written");
     let text = format!("+++\ntitle = \"Tides\"\nbibliography = [\"references.bib\"]\n+++\n{body}\n");
-    export(&read(&text), None, &from, &folder.join("exported")).expect("exported")
+    export(&Printed::of(&read(&text)), &from, &folder.join("exported")).expect("exported")
 }
 
 /// Whether the machine has a program.

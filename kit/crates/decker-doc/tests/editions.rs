@@ -3,7 +3,7 @@
 
 use decker_doc::edit::{Command, EditError, Editor, Shape, Stamp};
 use decker_doc::format::{read, write};
-use decker_doc::{BlockId, BlockKind, Document, Paragraph, Position};
+use decker_doc::{Asked, BlockId, BlockKind, Document, Edition, Paragraph, Position, Printed};
 use decker_text::Text;
 
 /// A document read from its text.
@@ -42,8 +42,12 @@ fn what_is_inside_needs_the_tags_around_it_and_its_own() {
     assert_eq!(each, ["Outer.", "Outer. Inner.", "", "Outer. Inner.", ""]);
     // The file says what it said, and no tag that nobody wrote.
     assert_eq!(write(&document).expect("written"), text);
-    let printed = document.in_edition(Some("all"), document.blocks()).expect("everything").as_printed().into_owned();
-    assert!(printed.blocks().iter().all(|block| block.attrs.only == ["a"] && block.attrs.around.is_empty()));
+    // A copy says none of the tags that its edition does not show.
+    let mut document = document;
+    document.meta.editions = vec![Edition { shows: vec!["b".into()], ..Edition::default() }];
+    let printed = Printed::of(&document);
+    let blocks = printed.with_names().blocks();
+    assert!(blocks.len() == 2 && blocks.iter().all(|block| block.attrs.only == ["b"] && block.attrs.around.is_empty()));
 }
 
 #[test]
@@ -66,8 +70,8 @@ fn the_letter_of_the_solutions_is_in_the_table_of_tags() {
     let numbers = |tags: &str| {
         let text = format!("+++\n{tags}\n+++\n\n$$ a $$ {{#eq:a}}\n\n::: {{.solution}}\nSo:\n\n$$ b $$ {{#eq:b}}\n:::\n\n$$ c $$ {{#eq:c}}\n");
         let document = document(&text);
-        let mut parts = decker_doc::ApartParts::of(&document.meta);
-        document.blocks().iter().map(|block| parts.next(block).unwrap_or("-").to_string()).collect::<String>()
+        let letters = decker_doc::Letters::of(document.blocks(), &document.meta);
+        document.blocks().iter().map(|block| letters.get(block.id).unwrap_or("-")).collect::<String>()
     };
     assert_eq!(numbers(""), "-SS-");
     assert_eq!(numbers("[tags.solution]\nletter = \"K\""), "-KK-");
@@ -109,4 +113,26 @@ fn a_person_changes_the_readers_of_a_block_by_saying_so() {
     assert_eq!(untagged.expect("one level out"), "::: {only=\"a\"}\nOne.\n:::\n");
     let remark = after(PAPER, |id| Command::Reshape { block: id(1), shape: Shape::Theorem("remark".into()) });
     assert!(remark.expect("another kind").contains("::: {.remark}"));
+}
+
+#[test]
+fn a_chapter_alone_is_printed_as_in_the_whole() {
+    let whole =
+        document("One.\n\n::: {.solution}\nBy [@a].\n:::\n\nTwo.\n\n::: {.solution}\nBy [@b].\n:::\n\nThree [@b].\n");
+    let (before, own) = whole.blocks().split_at(2);
+    let (own, after) = own.split_at(2);
+    let chapter = whole.excerpt(own);
+    let printed = Printed::new(&chapter, Asked { around: (before, after), ..Asked::default() }).expect("printed");
+    let texts = |blocks: &[decker_doc::Block]| {
+        blocks
+            .iter()
+            .filter_map(|block| block.kind.text(&decker_doc::Part::Body))
+            .map(Text::to_plain)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(texts(printed.with_names().blocks()), ["Two."]);
+    assert_eq!((texts(printed.around().0), printed.around().1.len()), (vec!["One.".to_string()], 1));
+    // The entry b is cited in another chapter, by what is printed.
+    assert_eq!(printed.entries_left_out().iter().collect::<Vec<_>>(), ["a"]);
+    assert_eq!(printed.left_out().len(), 1, "one solution of this chapter");
 }

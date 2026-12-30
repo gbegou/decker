@@ -223,7 +223,7 @@ mod tests {
     fn latex_gets_each_drawing_as_a_pdf_beside_its_folder() {
         let (place, from, document) = folder();
         let to = place.path().join("latex");
-        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        let (written, files) = crate::latex::export(&decker_doc::Printed::of(&document), &from, &to).expect("exported");
         assert!(written.tex.contains("figures/pump.drawing.pdf"), "{}", written.tex);
         assert!(files.contains(&"figures/pump.drawing.pdf".to_string()), "{files:?}");
         let pdf = std::fs::read(to.join("figures/pump.drawing.pdf")).expect("the picture is there");
@@ -239,7 +239,7 @@ mod tests {
         std::fs::write(from.join("flux.svg"), svg).expect("written");
         let document = decker_doc::format::read("![Flux.](flux.svg)\n", &BTreeSet::new()).expect("read");
         let to = place.path().join("latex");
-        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        let (written, files) = crate::latex::export(&decker_doc::Printed::of(&document), &from, &to).expect("exported");
         assert!(written.tex.contains("{flux.svg.pdf}"), "{}", written.tex);
         assert_eq!(files, ["main.tex", "flux.svg.pdf"]);
         assert!(std::fs::read(to.join("flux.svg.pdf")).expect("there").starts_with(b"%PDF"));
@@ -252,13 +252,13 @@ mod tests {
         std::fs::write(from.join("tank.eps"), "%!PS-Adobe-3.0 EPSF-3.0\n").expect("written");
         let document = decker_doc::format::read("![Tank.](tank.pdf)\n", &BTreeSet::new()).expect("read");
         let to = place.path().join("latex");
-        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        let (written, files) = crate::latex::export(&decker_doc::Printed::of(&document), &from, &to).expect("exported");
         assert!(written.tex.contains("{tank.eps}"), "{}", written.tex);
         assert_eq!(files, ["main.tex", "tank.eps"]);
-        assert!(crate::latex::source_to_show(&document, None, &from).0.contains("{tank.eps}"));
+        assert!(crate::latex::source_to_show(&decker_doc::Printed::of(&document), &from).0.contains("{tank.eps}"));
         // Once the PDF is made, it is the picture.
         std::fs::write(from.join("tank.pdf"), "%PDF-1.7\n").expect("written");
-        assert!(crate::latex::source_to_show(&document, None, &from).0.contains("{tank.pdf}"));
+        assert!(crate::latex::source_to_show(&decker_doc::Printed::of(&document), &from).0.contains("{tank.pdf}"));
     }
 
     #[test]
@@ -270,7 +270,7 @@ mod tests {
         let document =
             decker_doc::format::read("![A line.](drawings/drawing-1.pdf)\n", &BTreeSet::new()).expect("read");
         let to = place.path().join("latex");
-        let (written, files) = crate::latex::export(&document, None, &from, &to).expect("exported");
+        let (written, files) = crate::latex::export(&decker_doc::Printed::of(&document), &from, &to).expect("exported");
         assert!(written.tex.contains("{drawings/drawing-1.pdf}"), "{}", written.tex);
         if to.join("drawings/drawing-1.pdf").exists() {
             assert!(files.contains(&"drawings/drawing-1.pdf".to_string()), "{files:?}");
@@ -286,7 +286,8 @@ mod tests {
     fn pandoc_gets_each_drawing_as_a_pdf() {
         let (place, from, document) = folder();
         let to = place.path().join("pandoc/paper.md");
-        let (written, files) = crate::pandoc::export(&document, None, &from, &to).expect("exported");
+        let (written, files) =
+            crate::pandoc::export(&decker_doc::Printed::of(&document), &from, &to).expect("exported");
         assert!(written.markdown.contains("](figures/pump.drawing.pdf)"), "{}", written.markdown);
         assert!(files.contains(&"figures/pump.drawing.pdf".to_string()), "{files:?}");
         assert!(place.path().join("pandoc/figures/pump.drawing.pdf").exists());
@@ -296,7 +297,7 @@ mod tests {
     fn word_gets_each_drawing_as_a_png() {
         let (place, from, document) = folder();
         let to = place.path().join("paper.docx");
-        let said = crate::docx::export(&document, None, None, &from, &to).expect("exported");
+        let said = crate::docx::export(&decker_doc::Printed::of(&document), &from, &to).expect("exported");
         let bytes = std::fs::read(&to).expect("the file is there");
         let holds = |name: &[u8]| bytes.windows(name.len()).any(|window| window == name);
         assert!(holds(b"word/media/image1.png"), "the drawing is a picture of the file");
@@ -310,7 +311,8 @@ mod tests {
         let files = decker_typeset::Files::folder(&from);
         let options = decker_typeset::Options::default();
         let (written, _) =
-            crate::typst_project::export(&Engine::new(), &document, &files, &options, &to).expect("exported");
+            crate::typst_project::export(&Engine::new(), &decker_doc::Printed::of(&document), &files, &options, &to)
+                .expect("exported");
         assert!(written.contains(&"figures/pump.drawing.svg".to_string()), "{written:?}");
         assert!(to.join("figures/pump.drawing.svg").exists());
     }

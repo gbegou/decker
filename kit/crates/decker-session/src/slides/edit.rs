@@ -10,19 +10,18 @@
 //! What a window is then told is in two sizes: a [`SlideShown`] for what a mere selection changes (the
 //! frames, the caret), at once; a [`SlideDelta`] with the pages that differ, after typesetting.
 
-use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Instant;
 
-use decker_doc::Diagnostic;
-use decker_science::Values;
+use decker_doc::{Diagnostic, EVERYTHING};
 use decker_slides::edit::{Clipboard, Command, EditError, Editor, NewElement, Selection, Stamp};
-use decker_slides::{format, Container, Presentation, SlideId};
+use decker_slides::{format, Container, SlideId, SlidesPdf};
 use decker_typeset::slides::{design_frames, frames};
 use decker_typeset::Engine;
 
 use super::called::{as_first_slide, follow_first_slide};
 use super::editions::editions;
+use super::outputs::asked;
 use super::shown::{ElementFrame, SlideDelta, SlideLayers, SlidePage, SlideShown};
 use super::typing::follows;
 use super::unread::unread;
@@ -30,6 +29,7 @@ use super::unseen::unseen;
 use super::view::{Asked, PresentedEdition, SlideView};
 use super::whole::{SlideJob, SlideWhole};
 use super::{parse, OpenPresentation, SlideStepped, Typing};
+use crate::copied::CopyOf;
 use crate::folder::FolderError;
 use crate::history::may_step;
 use crate::open::TYPING_PAUSE;
@@ -360,19 +360,37 @@ impl OpenPresentation {
     ///
     /// A sentence, when Typst refused the presentation.
     pub fn presented(&mut self, engine: &Engine, slide: SlideId, click: u32) -> Result<Option<SlidePage>, String> {
-        let (files, mut options) = self.typesetting();
-        let values = self.values_of(self.presented.as_deref().into())?;
-        let (made, edition) = presented_edition(&self.presentation, self.presented.as_deref(), values);
-        options.texts.values = edition.values.clone().unwrap_or(options.texts.values);
-        let asked = Asked {
-            engine,
-            presentation: &made,
-            files: &files,
-            options: &options,
-            state: self.state(),
-            edition: &edition,
+        let id = self.presented.clone();
+        self.played(engine, (id.as_deref(), slide), |view, asked| view.presented(asked, slide, click))
+            .unwrap_or(Ok(None))
+    }
+
+    /// Does something with the slides of an edition, by its id, the talk for `None`; `None` when the slide is not among
+    /// them.
+    fn played<T>(
+        &mut self,
+        engine: &Engine,
+        (id, slide): (Option<&str>, SlideId),
+        play: impl FnOnce(&mut SlideView, Asked<'_>) -> Result<T, String>,
+    ) -> Option<Result<T, String>> {
+        let (state, (files, mut options)) = (self.state(), self.typesetting());
+        let editions = self.presentation.editions();
+        // One that was taken out since is the talk again, which is the first.
+        let edition = editions.iter().find(|edition| Some(edition.id.as_str()) == id).or(editions.first())?;
+        let is_in = edition.id == EVERYTHING;
+        self.presentation.slide(slide).filter(|slide| is_in || slide.attrs.readers().are_of(&edition.shows))?;
+        let asked = asked(&self.companions, &self.folder, CopyOf::from(Some(edition.id.as_str())));
+        let printed = match self.presentation.printed(SlidesPdf::Talk, asked) {
+            Ok(printed) => printed,
+            Err(why) => return Some(Err(why)),
         };
-        self.view.presented(asked, slide, click)
+        options.in_editor = is_in;
+        options.texts.values = Arc::clone(printed.values());
+        let own = Some(printed.values()).filter(|values| **values != self.companions.values).cloned();
+        let edition = PresentedEdition { id: edition.id.clone(), values: own };
+        let presentation = printed.with_names();
+        let asked = Asked { engine, presentation, files: &files, options: &options, state, edition: &edition };
+        Some(play(&mut self.view, asked))
     }
 
     /// The layers of a slide, to play its builds; `Ok(None)` when it has none, or when
@@ -382,23 +400,11 @@ impl OpenPresentation {
     ///
     /// A sentence, when Typst refused the presentation.
     pub fn layers(&mut self, engine: &Engine, slide: SlideId) -> Result<Option<SlideLayers>, String> {
-        let (files, mut options) = self.typesetting();
-        let values = self.values_of(self.presented.as_deref().into())?;
-        let (mut made, mut edition) = presented_edition(&self.presentation, self.presented.as_deref(), values);
-        if made.slide(slide).is_none() {
-            // A slide that is not in the edition presented can still be played in the editor.
-            (made, edition) = (Cow::Borrowed(&self.presentation), PresentedEdition::default());
-        }
-        options.texts.values = edition.values.clone().unwrap_or(options.texts.values);
-        let asked = Asked {
-            engine,
-            presentation: &made,
-            files: &files,
-            options: &options,
-            state: self.state(),
-            edition: &edition,
-        };
-        self.view.layers(asked, slide)
+        // A slide that is not in the edition presented can still be played in the editor.
+        let id = self.presented.clone();
+        let own = self.played(engine, (id.as_deref(), slide), |view, asked| view.layers(asked, slide));
+        let all = || self.played(engine, (Some(EVERYTHING), slide), |view, asked| view.layers(asked, slide));
+        own.or_else(all).unwrap_or(Ok(None))
     }
 
     /// The page that shows a slide at a click (see [`OpenPresentation::presented`]), as a
@@ -414,16 +420,8 @@ impl OpenPresentation {
         click: u32,
         pixels: f32,
     ) -> Result<Option<Vec<u8>>, String> {
-        let (files, options) = self.typesetting();
-        let asked = Asked {
-            engine,
-            presentation: &self.presentation,
-            files: &files,
-            options: &options,
-            state: self.state(),
-            edition: &PresentedEdition::default(),
-        };
-        self.view.presented_png(asked, slide, click, pixels)
+        self.played(engine, (None, slide), |view, asked| view.presented_png(asked, slide, click, pixels))
+            .unwrap_or(Ok(None))
     }
 
     /// Presents an edition from now on, in every window; `None` for the talk.
@@ -433,8 +431,7 @@ impl OpenPresentation {
     /// A sentence, when the presentation has no such edition, or the values of the edition cannot be read.
     pub fn present_edition(&mut self, id: Option<String>) -> Result<(), String> {
         if let Some(id) = &id {
-            self.presentation.in_edition(id)?;
-            self.values_of(Some(id.as_str()).into())?;
+            self.for_file(SlidesPdf::Talk, Some(id.as_str()).into())?;
         }
         self.presented = id;
         Ok(())
@@ -444,18 +441,4 @@ impl OpenPresentation {
     pub fn edition_presented(&self) -> Option<&str> {
         self.presented.as_deref()
     }
-}
-
-/// The presentation as the edition presented has it, with the values it prints. One that was taken out since is the
-/// talk again.
-fn presented_edition<'a>(
-    presentation: &'a Presentation,
-    id: Option<&str>,
-    values: Option<Arc<Values>>,
-) -> (Cow<'a, Presentation>, PresentedEdition) {
-    let of = |id: &str| {
-        let (made, output) = presentation.in_edition(id).ok()?;
-        Some((made, PresentedEdition { id: id.to_string(), output, values }))
-    };
-    id.and_then(of).unwrap_or_else(|| (Cow::Borrowed(presentation), PresentedEdition::default()))
 }

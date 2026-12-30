@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::Document;
+use decker_doc::{Asked, Document, Printed};
 use decker_typeset::{typeset, ChapterAlone, Engine, Files, Options};
 
 const REFS: &str = "@book{ada, title = {Answers}, author = {Ada, A.}, year = 2001}\n\
@@ -14,9 +14,11 @@ const TEXT: &str = "+++\nbibliography = [\"refs.bib\"]\n+++\n\n# One\n\nFirst [@
                     ::: {.solution}\nBy [@ada; @bob], noted.^[Beta.]\n\nAgain.^[Gamma.]\n:::\n\n\
                     # Two\n\nThen [@bob], noted.^[Delta.]\n";
 
+/// The document as the files of the paper, or of everything, have it.
 fn read(text: &str, is_key: bool) -> Document {
     let document = decker_doc::format::read(text, &BTreeSet::new()).expect("read");
-    document.in_edition(is_key.then_some("all"), document.blocks()).expect("an edition").into_owned()
+    let asked = Asked { edition: is_key.then_some("all"), ..Asked::default() };
+    Printed::new(&document, asked).expect("an edition").with_names().clone()
 }
 
 /// The text of the pages, without the spaces.
@@ -36,7 +38,7 @@ fn a_note_and_an_entry_that_only_a_solution_has_move_no_other_number() {
     {
         let text = TEXT.replacen("+++\n\n#", &format!("{notes}+++\n\n#"), 1).replace(".solution", block);
         let document = read(&text, false);
-        let (paper, key) = (printed(&document.as_printed(), None), printed(&read(&text, true), None));
+        let (paper, key) = (printed(&document, None), printed(&read(&text, true), None));
         for said in ["First[1],noted.1", "Then[2],noted.2", "1Alpha.", "2Delta."] {
             assert!(paper.contains(said) && key.contains(said), "{said}\n{paper}\n{key}");
         }

@@ -7,11 +7,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
 
-use decker_doc::{Align, Crop, Picture, Table};
+use decker_doc::{Align, Asked, Crop, Picture, Table};
 use decker_slides::{
     CellFill, Changes, Container, Effect, ElementAttrs, ElementKind, Formula, Group, Layout, Paragraph, PathNode,
-    PictureBox, Placeholder, Point, Presentation, Preset, Rect, Shape, ShapeKind, SlideAttrs, Step, Stroke, TableBox,
-    TextBody, TextBox, Theme, Transition, VerticalAlign,
+    PictureBox, Placeholder, Point, Presentation, Preset, Rect, Shape, ShapeKind, SlideAttrs, SlidesPdf, Step, Stroke,
+    TableBox, TextBody, TextBox, Theme, Transition, VerticalAlign,
 };
 use decker_text::{CharStyle, Color, Inline, Text};
 
@@ -249,7 +249,8 @@ pub(crate) fn part(parts: &HashMap<String, Vec<u8>>, name: &str) -> String {
 /// [`sample`] written, with its parts.
 fn written() -> (Written, HashMap<String, Vec<u8>>) {
     let (presentation, place) = sample();
-    let written = write(&presentation, None, place.path()).expect("written");
+    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path())
+        .expect("written");
     let parts = parts(&written.bytes);
     (written, parts)
 }
@@ -313,7 +314,8 @@ fn an_svg_goes_with_a_png_of_it() {
         PictureBox { picture: Picture { source: "plan.svg".into(), ..Picture::default() }, ..PictureBox::default() };
     let slide = Container::Slide(presentation.slides()[2].id);
     presentation.push_element(&slide, ElementAttrs::default(), ElementKind::Picture(picture));
-    let written = write(&presentation, None, place.path()).expect("written");
+    let written = write(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path())
+        .expect("written");
     let parts = parts(&written.bytes);
     let svg = parts.iter().find(|(_, content)| *content == drawing.as_bytes()).expect("the drawing").0;
     assert!(parts[&svg.replace(".svg", ".png")].starts_with(b"\x89PNG"), "{:?}", parts.keys());
@@ -345,7 +347,9 @@ fn the_master_and_the_layouts_come_from_the_theme_and_the_layouts() {
 
 #[test]
 fn an_empty_presentation_is_a_whole_file() {
-    let written = write(&Presentation::new(), None, Path::new(".")).expect("written");
+    let written =
+        write(&Presentation::new().printed(SlidesPdf::Everything, Asked::default()).expect("slides"), Path::new("."))
+            .expect("written");
     let parts = parts(&written.bytes);
     assert!(parts.contains_key("ppt/slideLayouts/slideLayout1.xml"), "the blank layout");
     assert!(!part(&parts, "ppt/presentation.xml").contains("sldIdLst"));
@@ -362,7 +366,9 @@ fn libreoffice_opens_the_file_and_makes_a_pdf_of_it() {
     let (presentation, place) = sample();
     let out = place.path().join("out");
     let file = out.join("talk.pptx");
-    let diagnostics = export(&presentation, None, place.path(), &file).expect("exported");
+    let diagnostics =
+        export(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path(), &file)
+            .expect("exported");
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     // A profile of its own, so that a LibreOffice already open does not take the work.
     let profile = format!("-env:UserInstallation=file://{}", place.path().join("profile").display());

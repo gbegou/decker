@@ -1,7 +1,7 @@
 //! Blocks that only some editions have, a solution among them: what is typed, pasted and inserted in one stays there, or
 //! everybody would read it.
 
-use decker_session::PdfChoices;
+use decker_session::{CopyOf, PdfChoices};
 
 use super::*;
 
@@ -25,7 +25,7 @@ fn what_is_typed_and_pasted_in_a_solution_stays_in_it() {
     let depths = depths(&open);
     assert_eq!((depths[0], depths[1], *depths.last().expect("a block")), (0, 1, 0));
     assert!(depths[2..depths.len() - 1].iter().all(|depth| *depth == 2), "{depths:?}");
-    assert_eq!(open.document().as_printed().blocks().len(), 2);
+    assert_eq!(decker_doc::Printed::of(open.document()).with_names().blocks().len(), 2);
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn a_pdf_has_the_solutions_only_when_asked() {
     let engine = Engine::new();
     let pages = |open: &OpenDocument, edition: Option<&str>| {
         let choices = PdfChoices { edition: edition.map(String::from), ..PdfChoices::default() };
-        open.pdf_and_pages(&engine, &choices).expect("there are pages").expect("a PDF").1
+        open.pdf_and_pages(&engine, &choices).expect("there are pages").expect("a PDF").pages
     };
     // The window has them; the file does not, unless it is asked.
     assert_eq!(open.view().page_count(), 2);
@@ -136,13 +136,13 @@ fn an_edition_prints_its_own_values() {
         &[("values.toml", "[values.D]\nvalue = 1\n"), ("values-B.toml", "[values.D]\nvalue = 2\n")],
     );
     let value = |edition, file| {
-        let made = open.for_file(edition, file).expect("a file");
-        made.values.get("D").map(|value| format!("{value:?}")).unwrap_or_default()
+        let made = open.for_file(CopyOf { edition, values: file }, None).expect("a file");
+        made.values().get("D").map(|value| format!("{value:?}")).unwrap_or_default()
     };
     assert_ne!(value(Some("a"), None), value(Some("b"), None));
     // A file given for one export comes before that of the edition.
     assert_eq!(value(Some("a"), None), value(Some("b"), Some("values.toml")));
-    assert!(open.for_file(Some("c"), None).expect_err("no such edition").contains("It has: a, b, all."));
+    assert!(open.for_file(Some("c").into(), None).expect_err("no such edition").contains("It has: a, b, all."));
 }
 
 #[test]

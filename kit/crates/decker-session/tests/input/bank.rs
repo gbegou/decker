@@ -1,6 +1,6 @@
 //! Questions picked from a bank, and the exam they go in.
 
-use decker_session::create_exam;
+use decker_session::{create_exam, CopyOf};
 
 use super::values::with_files;
 use super::*;
@@ -87,12 +87,12 @@ fn a_new_exam_prints_its_letter_and_computes_its_answer() {
         assert!(open.refresh(&Engine::new()).diagnostics.is_empty(), "{:?}", open.refresh(&Engine::new()).diagnostics);
         assert!(open.values(None).expect("read").rows.iter().all(|row| row.uses > 0));
         open.change_values(None, decker_session::ValueChange::NewVariant).expect("made");
-        let file = open.for_file(Some("key-b"), None).expect("a file");
+        let file = open.for_file(Some("key-b").into(), None).expect("a file");
         let written = decker_doc::format::write(&file.with_numbers()).expect("written");
         assert!(written.contains(&format!("{title}$\"B\"$")), "{written}");
         assert_eq!(file.with_numbers().meta.written().title, format!("{title}B"));
-        let paper = open.for_file(None, None).expect("a file");
-        let printed = decker_doc::format::write(&paper.with_numbers().as_printed()).expect("written");
+        let paper = open.for_file(CopyOf::default(), None).expect("a file");
+        let printed = decker_doc::format::write(&paper.with_numbers()).expect("written");
         assert!(
             !printed.contains("4.9") && !printed.contains("4,9") && !printed.contains(".answer lines"),
             "{printed}"

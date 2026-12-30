@@ -1,6 +1,6 @@
 //! Tests of the Typst importer, on documents as people write them.
 
-use decker_doc::{BlockKind, Document, Listing};
+use decker_doc::{BlockKind, Document, Listing, Printed};
 
 use super::{import, read};
 
@@ -190,8 +190,14 @@ fn there_and_back(text: &str) -> (Document, crate::Imported) {
         decker_typeset::Options::default().with_notations(&notations, &document.meta.language).with_bibliography(&bib);
     let place = tempfile::tempdir().expect("a folder");
     let files = decker_typeset::Files::folder(&paper);
-    crate::typst_project::export(&decker_typeset::Engine::new(), &document, &files, &options, place.path())
-        .expect("exported");
+    crate::typst_project::export(
+        &decker_typeset::Engine::new(),
+        &Printed::of(&document),
+        &files,
+        &options,
+        place.path(),
+    )
+    .expect("exported");
     let source = std::fs::read_to_string(place.path().join("main.typ")).expect("the source");
     (document, read(&source, "main.typ"))
 }
@@ -289,7 +295,7 @@ fn equations_in_a_row_come_back() {
     let place = tempfile::tempdir().expect("a folder");
     let engine = decker_typeset::Engine::new();
     let (files, options) = (decker_typeset::Files::none(), decker_typeset::Options::default());
-    crate::typst_project::export(&engine, &document, &files, &options, place.path()).expect("exported");
+    crate::typst_project::export(&engine, &Printed::of(&document), &files, &options, place.path()).expect("exported");
     let source = std::fs::read_to_string(place.path().join("main.typ")).expect("read");
     assert!(imported(&source).0.contains(text), "{source}");
 }
@@ -302,8 +308,14 @@ fn the_widths_of_panels_and_a_page_of_its_own_come_back() {
     let files = decker_typeset::Files::none().with("a.svg", svg.as_bytes().to_vec());
     let place = tempfile::tempdir().expect("a folder");
     let engine = decker_typeset::Engine::new();
-    crate::typst_project::export(&engine, &document, &files, &decker_typeset::Options::default(), place.path())
-        .expect("exported");
+    crate::typst_project::export(
+        &engine,
+        &Printed::of(&document),
+        &files,
+        &decker_typeset::Options::default(),
+        place.path(),
+    )
+    .expect("exported");
     let source = std::fs::read_to_string(place.path().join("main.typ")).expect("read");
     assert!(imported(&source).0.contains(text), "{source}");
 }

@@ -38,10 +38,11 @@ mod units;
 pub use tables::is_long;
 pub(crate) use tables::{empty_column_width, INSET_ACROSS, INSET_ALONG};
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
-use decker_doc::{cited_before_apart, group_end, Block, BlockId, BlockKind, Document, Part, Target};
+use decker_doc::{group_end, Block, BlockId, BlockKind, Document, Numbers, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_text::{InlineKind, Text};
@@ -177,16 +178,12 @@ struct Writer<'a> {
     labels: BTreeSet<String>,
     /// Those of what a tracked change removes alone, with the words of a reference to them.
     uncounted: BTreeMap<String, Target>,
-    /// The numbers of what is counted apart, S1, S2… (see `decker_doc::ApartParts`).
-    apart: BTreeMap<BlockId, String>,
+    /// The numbers of the document; for a chapter typeset alone, those of the whole.
+    numbers: Cow<'a, Numbers>,
     /// How many notes counted apart are written, by the letter before their numbers.
     notes_apart: BTreeMap<String, usize>,
-    /// The entries to cite unseen before the first part counted apart that cites (`decker_doc::cited_before_apart`).
+    /// The entries to cite unseen before the first part counted apart that cites (`Numbers::cited_first`).
     cited_first: Vec<String>,
-    /// The letters of the blocks counted apart.
-    letters: BTreeMap<BlockId, String>,
-    /// The ranks of the equations that share a number with others (see `Document::equation_ranks`).
-    ranks: BTreeMap<BlockId, usize>,
     /// The letter of the part counted apart that is being written; `None` outside one.
     letter: Option<String>,
     /// The comments that are dealt with.
@@ -384,7 +381,11 @@ impl<'a> Writer<'a> {
     fn new(document: &'a Document, options: &'a Options) -> Writer<'a> {
         let layout = resolve(&document.layout, &document.meta.language);
         let spanned = tables::has_spanning(document, &layout);
-        let labels = blocks::referable_labels(document, &options.failed);
+        let numbers = match &options.alone {
+            Some(alone) => Cow::Borrowed(&alone.numbers),
+            None => Cow::Owned(decker_doc::numbers(document, &layout)),
+        };
+        let labels = blocks::referable_labels(document, &numbers.letters, &options.failed);
         let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
         let symbol_links = symbols::links(document, &layout, options);
         Writer {
@@ -394,13 +395,11 @@ impl<'a> Writer<'a> {
             options,
             language: document.meta.language.clone(),
             labels,
-            uncounted: held::uncounted_references(document, options.changes),
-            apart: held::numbers_apart(document, options.alone.as_ref().map(|alone| &alone.numbers)),
+            uncounted: held::uncounted_references(document, &numbers, options.changes),
             notes_apart: BTreeMap::new(),
-            letters: held::letters(document),
-            ranks: document.equation_ranks(),
             // A chapter alone is told the order of the whole.
-            cited_first: if options.alone.is_some() { Vec::new() } else { cited_before_apart(document) },
+            cited_first: if options.alone.is_some() { Vec::new() } else { numbers.cited_first.clone() },
+            numbers,
             resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
             labelled,
             texts,

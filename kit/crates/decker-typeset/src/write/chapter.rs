@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{numbers_of, ApartParts, Block, Document, Numbers, Target};
+use decker_doc::{numbers_of, Block, Document, Numbers, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_text::{AcronymForm, InlineKind, ReferenceForm, Text};
 
@@ -62,8 +62,6 @@ pub struct ChapterAlone {
     acronyms: BTreeSet<String>,
     /// What each label of another chapter stands for.
     outside: BTreeMap<String, Target>,
-    /// The entries that only what is left out cites, in the whole document: they are not to be exported.
-    pub left_out: BTreeSet<String>,
     /// The numbers of the whole document.
     pub(super) numbers: Numbers,
     /// The pages.
@@ -96,23 +94,20 @@ impl ChapterAlone {
         let outside = outside.filter(|(_, target)| !target.number.text.is_empty());
         let outside = outside.map(|(label, target)| (label.clone(), target.clone())).collect();
         // With parts counted apart that cite, the order is not that of the text: all are cited before.
-        let mut parts = ApartParts::of(&chapter.meta);
-        let is_other = whole().filter(|block| parts.next(block).is_some()).any(super::blocks::cites);
         let cited_before = || numbers_of(before.iter(), &chapter.meta, &layout).cited.len();
-        let earlier = if is_other { numbers.cited.len() } else { cited_before() };
+        let earlier = if numbers.cited_first.is_empty() { cited_before() } else { numbers.cited.len() };
         let mut first = numbers.cited.clone();
         // Those of the chapter are cited where they are, before being cited unseen with the others.
         let last = first.split_off(earlier.min(first.len()));
         let starts = |block: &Block| block.kind.starts_main_matter() && !block.is_struck();
         let roman = chapter.layout.numbering.roman_front_matter;
         ChapterAlone {
-            counted: Counted::default().and(before, &chapter.meta, &layout),
+            counted: Counted::default().and(before, &numbers, &layout),
             front: roman && whole().any(starts),
             in_main_matter: roman && before.iter().chain(chapter.blocks().first()).any(starts),
             cited: (first, last),
             acronyms: spelled_out(before),
             outside,
-            left_out: BTreeSet::new(),
             numbers,
             places,
         }
@@ -121,6 +116,11 @@ impl ChapterAlone {
     /// How many of each numbered thing come before the chapter.
     pub(crate) fn counted(&self) -> &Counted {
         &self.counted
+    }
+
+    /// The numbers of the whole document.
+    pub(crate) fn numbers(&self) -> &Numbers {
+        &self.numbers
     }
 
     /// The words of a reference to a label of another chapter; `None` for any other label. `layout`

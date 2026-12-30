@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use decker_doc::{numbers, ApartParts, Block, BlockId, Document, Numbers, Target};
+use decker_doc::{numbers, Block, BlockId, Document, Numbers, Target};
 use decker_text::ReferenceForm;
 
 use super::{Changes, Writer};
@@ -98,7 +98,8 @@ impl Writer<'_> {
         if let Some(printed) = self.options.held.as_ref().and_then(|held| held.number(block.id)) {
             return Some(Value::string(printed.text));
         }
-        self.apart.get(&block.id).map(|number| Value::string(number))
+        // Typst would count what is counted apart with the rest.
+        self.numbers.blocks.get(&block.id).filter(|number| number.apart).map(|number| Value::string(&number.text))
     }
 
     /// Whether a block is shown as removed: the others are numbered without it.
@@ -137,37 +138,17 @@ impl Writer<'_> {
     }
 }
 
-/// The letter of each block that is counted apart.
-pub(super) fn letters(document: &Document) -> BTreeMap<BlockId, String> {
-    let mut parts = ApartParts::of(&document.meta);
-    let blocks = document.blocks().iter();
-    blocks.filter_map(|block| Some((block.id, parts.next(block)?.to_string()))).collect()
-}
-
-/// The numbers of what is counted apart, which are written: Typst would count it with the rest. `alone` has those
-/// of the whole document, for a chapter typeset alone.
-pub(super) fn numbers_apart(document: &Document, alone: Option<&Numbers>) -> BTreeMap<BlockId, String> {
-    if document.blocks().iter().all(|block| block.readers().are_all()) {
-        return BTreeMap::new();
-    }
-    let own;
-    let numbers = match alone {
-        Some(numbers) => numbers,
-        None => {
-            own = numbers_of(document);
-            &own
-        }
-    };
-    let apart = numbers.blocks.iter().filter(|(_, number)| number.apart);
-    apart.map(|(id, number)| (*id, number.text.clone())).collect()
-}
-
 /// The words of the references to what a tracked change removes, with the numbers it had before:
 /// Typst counts none of it, and refuses a reference to what has no number.
-pub(super) fn uncounted_references(document: &Document, changes: Changes) -> BTreeMap<String, Target> {
+pub(super) fn uncounted_references(
+    document: &Document,
+    numbers: &Numbers,
+    changes: Changes,
+) -> BTreeMap<String, Target> {
     if changes != Changes::Marked || !document.blocks().iter().any(Block::is_struck) {
         return BTreeMap::new();
     }
     let struck = |target: &Target| document.block(target.block).is_some_and(Block::is_struck);
-    numbers_of(document).labels.into_iter().filter(|(_, target)| struck(target)).collect()
+    let labels = numbers.labels.iter().filter(|(_, target)| struck(target));
+    labels.map(|(label, target)| (label.clone(), target.clone())).collect()
 }

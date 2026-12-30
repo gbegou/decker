@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{BlockKind, Document};
+use decker_doc::{BlockKind, Document, Printed};
 
 use super::read;
 
@@ -105,7 +105,7 @@ fn the_export_is_read_back() {
     let source = "+++\nlanguage = \"en-GB\"\n+++\n\nAs [la pensée]{lang=\"fr\"} and [more]{lang=\"de-AT\"} said.\n\n\
                   ::: {lang=\"fr\"}\nNous étudions [the waves]{lang=\"en-GB\"} ici.\n:::\n\nEnd.\n";
     let original = decker_doc::format::read(source, &BTreeSet::new()).expect("a document");
-    let latex = crate::latex::write(&original, None).tex;
+    let latex = crate::latex::write(&Printed::of(&original)).tex;
     let back = read(&latex, "main.tex").document;
     assert_eq!(back.meta.language, "en-GB", "{latex}");
     // The words are the same, with the same languages around them.

@@ -5,7 +5,7 @@
 //! without typesetting, so that a window can list what to do while the options are chosen. What
 //! only the pages tell (a letter no font has, a picture inside Typst code) stays for Typst to say.
 
-use decker_doc::{BlockKind, Diagnostic, Document, Edition, FileDate, Picture, Place, WrittenMetadata};
+use decker_doc::{BlockKind, Diagnostic, Document, FileDate, Picture, Place, Printed, WrittenMetadata};
 use decker_slides::{Element, ElementKind, Presentation, SlideId};
 
 use crate::pdf_choices::PdfChoices;
@@ -92,30 +92,29 @@ impl Demands {
 ///
 /// ```
 /// use std::collections::BTreeSet;
+///
+/// use decker_doc::Printed;
 /// use decker_session::{check_pdf, PdfChoices};
 ///
 /// let document = decker_doc::format::read("![A wave](wave.png)\n", &BTreeSet::new())?;
 /// let choices = |standard: &str| PdfChoices { standard: Some(standard.into()), ..PdfChoices::default() };
-/// assert!(check_pdf(&document, &choices("")).is_empty());
-/// assert!(check_pdf(&document, &choices("a-2b")).is_empty());
+/// assert!(check_pdf(&Printed::of(&document), &choices("")).is_empty());
+/// assert!(check_pdf(&Printed::of(&document), &choices("a-2b")).is_empty());
 /// // No title, and a picture nobody described.
-/// assert_eq!(check_pdf(&document, &choices("ua-1")).len(), 2);
+/// assert_eq!(check_pdf(&Printed::of(&document), &choices("ua-1")).len(), 2);
 /// // No title, and a section missing above the subsection.
 /// let document = decker_doc::format::read("## Tides\n\n### Spring\n\n# Waves\n", &BTreeSet::new())?;
-/// assert_eq!(check_pdf(&document, &choices("ua-1")).len(), 2);
+/// assert_eq!(check_pdf(&Printed::of(&document), &choices("ua-1")).len(), 2);
 /// # Ok::<(), decker_doc::format::FormatError>(())
 /// ```
-pub fn check_pdf(document: &Document, choices: &PdfChoices) -> Vec<Diagnostic> {
+pub fn check_pdf(printed: &Printed<'_, Document>, choices: &PdfChoices) -> Vec<Diagnostic> {
+    let document = printed.with_names();
     let standard = choices.standard.as_deref().unwrap_or(&document.layout.output.pdf_standard);
     let Some(demands) = Demands::of(standard) else { return Vec::new() };
     let mut found = demands.of_file(&choices.written(&document.meta), choices);
     // The level of the heading before.
     let mut above = 0;
-    // What the file leaves out needs nothing.
-    let edition = document.in_edition(choices.edition.as_deref(), document.blocks());
-    let hidden = edition.map(|one| one.not_printed(one.meta.editions.first().unwrap_or(&Edition::default())));
-    let hidden = hidden.unwrap_or_default();
-    for block in document.blocks().iter().filter(|block| !hidden.contains(&block.id)) {
+    for block in document.blocks() {
         match &block.kind {
             BlockKind::Figure(figure) => {
                 for picture in &figure.pictures {
@@ -133,7 +132,8 @@ pub fn check_pdf(document: &Document, choices: &PdfChoices) -> Vec<Diagnostic> {
 }
 
 /// What keeps a presentation from being the PDF chosen; nothing for a plain PDF.
-pub fn check_slides_pdf(presentation: &Presentation, choices: &PdfChoices) -> Vec<Diagnostic> {
+pub fn check_slides_pdf(printed: &Printed<'_, Presentation>, choices: &PdfChoices) -> Vec<Diagnostic> {
+    let presentation = printed.with_names();
     let standard = choices.standard.as_deref().unwrap_or(&presentation.settings.pdf_standard);
     let Some(demands) = Demands::of(standard) else { return Vec::new() };
     let mut found = demands.of_file(&choices.written(&presentation.meta), choices);

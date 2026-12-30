@@ -1,219 +1,296 @@
-//! A document as the files of its edition have it.
+//! What a file is made from: a document, a chapter or a presentation as one edition has it.
 //!
-//! The exports start from [`Document::as_printed`], which has none of what the edition hides. So no exporter has to
-//! know that there are editions.
+//! # Why this is a type
+//!
+//! A file must have nothing of what its edition leaves out: no block, no credit of a picture, no entry of the
+//! bibliography, no symbol that only a hidden solution uses. The first exporters each had to remember to take all this
+//! out, and each new one could forget some of it.
+//!
+//! [`Printed`] makes that a mistake the compiler finds. It is a small box around a [`Document`] or a presentation. In
+//! Rust the fields of a type that are not marked `pub` can only be reached in the module that defines it, so the only
+//! way to get a `Printed` is [`Printed::new`] (or `Presentation::printed`, for slides), which does all the leaving out
+//! at once. A function that takes a `&Printed<Document>` can not be called with a `&Document`: whoever forgets the
+//! edition reads "expected `&Printed<Document>`, found `&Document`" and the program is not built.
+//!
+//! `Printed<'a, T>` is read "a printed `T`". `T` is what is in the box, a document or a presentation. `'a` says that
+//! the box may borrow the original instead of copying it, which it does when the edition leaves nothing out: such a file
+//! costs no copy.
+//!
+//! # How to write a new exporter
+//!
+//! Take a `&Printed<Document>`, or a `&Printed<Presentation>`, and no other document beside it. Then:
+//!
+//! 1. Start from [`Printed::with_numbers`], where the formulas have the numbers of the named values. Only a file that
+//!    Typst reads starts from [`Printed::with_names`], and must be given [`Printed::values`] too.
+//! 2. Take the symbols and the acronyms from [`Printed::notations`]. Never read `notations.toml`.
+//! 3. When the file has the bibliography beside it, leave out [`Printed::entries_left_out`]. In `decker-convert`,
+//!    `Cleaner::of` does it for every file that is copied.
+//! 4. Say [`Printed::left_out`] to the person, after what the exporter has to say itself.
+//! 5. Add a line to `docs/dev/architecture/ways-out.md`. The test that reads this list then looks for hidden words in
+//!    the new file.
+//!
+//! ```
+//! use decker_doc::{format::read, Asked, Document, Printed};
+//!
+//! /// Writes the words of a document, a block on each line.
+//! fn as_words(printed: &Printed<Document>) -> String {
+//!     let document = printed.with_numbers();
+//!     let words = |block: &decker_doc::Block| block.kind.text(&decker_doc::Part::Body).map(|text| text.to_plain());
+//!     document.blocks().iter().filter_map(words).collect::<Vec<_>>().join("\n")
+//! }
+//!
+//! let document = read("Question.\n\n::: {.solution}\nAnswer.\n:::\n", &Default::default())?;
+//! assert_eq!(as_words(&Printed::of(&document)), "Question.");
+//! let all = Printed::new(&document, Asked { edition: Some("all"), ..Asked::default() })?;
+//! assert_eq!(as_words(&all), "Question.\nAnswer.");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use crate::answers::{answered, AnswerForm, Answers};
-use crate::block::{Block, BlockAttrs, BlockId, BlockKind, Part};
+use decker_science::values::POINTS;
+use decker_science::{NotationSet, Values};
+
+use crate::block::{Block, BlockId};
+use crate::diagnostic::Diagnostic;
 use crate::document::Document;
+use crate::meta::Metadata;
+use crate::points::points_among;
 
-use super::tags::letter;
-use super::{hidden_from, tags_of, Edition, TagSettings, EVERYTHING};
+use super::report::parts_left_out;
+use super::{Edition, Named};
 
-/// The edition of a document that is itself what one edition shows: the reader is not told which one.
-const PRINTED: &str = "printed";
+/// What finds the values an edition prints, which may be in a file of the folder: a function given by the caller. The
+/// `Box` holds it, so that it lives as long as what is asked.
+pub type ValuesOf<'a> = Box<dyn Fn(&Edition) -> Result<Arc<Values>, String> + 'a>;
 
-/// The files of the pictures that the blocks of a document show.
-fn pictures_of(document: &Document) -> BTreeSet<String> {
-    let figures = document.blocks().iter().filter_map(|block| match &block.kind {
-        BlockKind::Figure(figure) => Some(&figure.pictures),
-        _ => None,
-    });
-    figures.flatten().map(|picture| picture.source.clone()).collect()
+/// What a file is asked to be. `Asked::default()` is the edition used by itself, with nothing beside the document.
+#[derive(Default)]
+pub struct Asked<'a> {
+    /// The id of the edition; `None` or empty for the one used by itself.
+    pub edition: Option<&'a str>,
+    /// What finds its named values; `None` when there are none.
+    pub values: Option<ValuesOf<'a>>,
+    /// The notations and the acronyms of the folder, if it has some.
+    pub notations: Option<&'a NotationSet>,
+    /// The file of the only chapter to write, when one is.
+    pub chapter: Option<&'a str>,
+    /// The blocks before and after those of the document, when it is a chapter open alone.
+    pub around: (&'a [Block], &'a [Block]),
 }
 
-/// The tags a block still says in what an edition shows. The reader sees the letter of the first one, when it is
-/// counted apart; any other would only tell that there are other editions.
-fn told(attrs: &BlockAttrs, shows: &[String], settings: &[TagSettings]) -> Vec<String> {
-    let shown = |any: &Vec<String>| any.iter().find(|tag| shows.contains(tag)).cloned();
-    let mut first = attrs.around.iter().chain([&attrs.only]).filter_map(shown);
-    first.find(|tag| letter(tag, settings).is_some()).into_iter().collect()
-}
-
-impl Document {
-    /// The tags that the edition used by itself shows.
-    pub fn shown_tags(&self) -> &[String] {
-        self.meta.editions.first().map(|edition| edition.shows.as_slice()).unwrap_or_default()
-    }
-
-    /// The document with the edition `id` in the place of the one used by itself, for one file; as it is for `None`.
-    /// `blocks` are those of the whole document, when this is a chapter.
+impl Asked<'_> {
+    /// The values that an edition prints; none when nobody says where they are.
     ///
     /// # Errors
     ///
-    /// A sentence, when the document has no such edition.
+    /// A sentence, when they cannot be read.
+    pub fn values_of(&self, edition: &Edition) -> Result<Arc<Values>, String> {
+        self.values.as_ref().map_or_else(|| Ok(Arc::default()), |find| find(edition))
+    }
+}
+
+/// What can be in a [`Printed`]: a document, or a presentation (`decker-slides`).
+pub trait Prints: Clone {
+    /// Its title block.
+    fn title_block(&self) -> &Metadata;
+
+    /// It with numbers in the place of the names of the values; itself when it uses none.
+    fn numbered(&self, values: &Values) -> Cow<'_, Self>;
+}
+
+impl Prints for Document {
+    fn title_block(&self) -> &Metadata {
+        &self.meta
+    }
+
+    fn numbered(&self, values: &Values) -> Cow<'_, Document> {
+        self.with_values(values)
+    }
+}
+
+/// What an edition keeps of something, before the box is closed: what [`Printed::from_kept`] is made of.
+pub struct Kept<'a, T: Clone> {
+    /// What stays, or the original when all of it does.
+    pub content: Cow<'a, T>,
+    /// The entries and the notations that only what is left out names; `None` when nothing is left out.
+    pub only_there: Option<Named>,
+    /// What to say of what is left out.
+    pub said: Vec<Diagnostic>,
+}
+
+/// A document or a presentation as the files of one edition have it: all that an exporter may know of it. The top of
+/// this file says why it is a type, and how to write an exporter with it.
+#[derive(Debug, Clone)]
+pub struct Printed<'a, T: Prints> {
+    /// What the edition shows; its formulas have the names of the values.
+    content: Cow<'a, T>,
+    /// The values, with the points of the edition added up.
+    values: Arc<Values>,
+    /// The notations, without those that only what is left out uses.
+    notations: Option<Cow<'a, NotationSet>>,
+    /// The entries and the notations that only what is left out names.
+    only_there: Named,
+    /// Whether something is left out.
+    has_less: bool,
+    /// The file of the only chapter to write.
+    chapter: Option<String>,
+    /// The blocks before and after, for a chapter open alone.
+    around: (Vec<Block>, Vec<Block>),
+    /// What to say of what is left out.
+    said: Vec<Diagnostic>,
+}
+
+impl<'a, T: Prints> Printed<'a, T> {
+    /// Closes the box on what an edition keeps. For the crate that knows how to leave things out of a `T`: any other
+    /// one calls [`Printed::new`] or `Presentation::printed`.
+    pub fn from_kept(kept: Kept<'a, T>, values: Arc<Values>, asked: &Asked<'a>) -> Printed<'a, T> {
+        let Kept { content, only_there, said } = kept;
+        let (has_less, only_there) = (only_there.is_some(), only_there.unwrap_or_default());
+        let chapter = asked.chapter.map(String::from);
+        let mut made = Printed {
+            content,
+            values,
+            notations: None,
+            only_there,
+            has_less,
+            chapter,
+            around: Default::default(),
+            said,
+        };
+        made.notations = asked.notations.map(|set| made.still_named(set));
+        made
+    }
+
+    /// What is printed, with the names of the values in its formulas: for Typst, which is given [`Printed::values`]
+    /// beside it.
+    pub fn with_names(&self) -> &T {
+        &self.content
+    }
+
+    /// What is printed, with the numbers in its formulas: for every other format.
+    pub fn with_numbers(&self) -> Cow<'_, T> {
+        self.content.numbered(&self.values)
+    }
+
+    /// The named values, and the points of the edition added up.
+    pub fn values(&self) -> &Arc<Values> {
+        &self.values
+    }
+
+    /// The notations and the acronyms of the folder, without those that only what is left out uses.
+    pub fn notations(&self) -> Option<&NotationSet> {
+        self.notations.as_deref()
+    }
+
+    /// The same for another form of these notations, such as the one mended for Typst; the set itself when nothing is
+    /// to be taken out.
+    pub fn still_named<'s>(&self, set: &'s NotationSet) -> Cow<'s, NotationSet> {
+        if self.has_less {
+            Cow::Owned(self.only_there.out_of(set))
+        } else {
+            Cow::Borrowed(set)
+        }
+    }
+
+    /// The keys of the entries that only what is left out cites: a bibliography beside the file must not have them.
+    pub fn entries_left_out(&self) -> &BTreeSet<String> {
+        self.only_there.cited()
+    }
+
+    /// Whether something is left out.
+    pub fn has_less(&self) -> bool {
+        self.has_less
+    }
+
+    /// The file of the only chapter to write; `None` for all of them. A chapter keeps the numbers it has in the whole,
+    /// so what is in the box is still the whole.
+    pub fn chapter(&self) -> Option<&str> {
+        self.chapter.as_deref()
+    }
+
+    /// The blocks before and after, as they are printed, when this is a chapter open alone: its numbers go on from
+    /// theirs.
+    pub fn around(&self) -> (&[Block], &[Block]) {
+        (&self.around.0, &self.around.1)
+    }
+
+    /// What to say of what is left out: how much, and what refers to it.
+    pub fn left_out(&self) -> &[Diagnostic] {
+        &self.said
+    }
+}
+
+impl<'a> Printed<'a, Document> {
+    /// A document as the files of the edition asked for have it. All that a file needs is worked out here, once.
     ///
-    /// ```
-    /// use decker_doc::format::read;
+    /// # Errors
     ///
-    /// let text = "+++\n[editions.client]\n\n[editions.internal]\nshows = [\"cost\"]\n+++\n\nAll.\n\n\
-    ///             ::: {only=\"cost\"}\nThe cost.\n:::\n";
-    /// let document = read(text, &Default::default())?;
-    /// let blocks = |id| document.in_edition(id, document.blocks()).map(|one| one.as_printed().blocks().len());
-    /// assert_eq!((blocks(None), blocks(Some("internal")), blocks(Some("all"))), (Ok(1), Ok(2), Ok(2)));
-    /// assert_eq!(blocks(Some("press")).unwrap_err(),
-    ///            "The document has no edition \"press\". It has: client, internal, all.");
-    /// # Ok::<(), decker_doc::format::FormatError>(())
-    /// ```
-    pub fn in_edition<'a>(
-        &self,
-        id: Option<&str>,
-        blocks: impl IntoIterator<Item = &'a Block>,
-    ) -> Result<Cow<'_, Document>, String> {
-        let Some(id) = id.filter(|id| !id.is_empty()) else { return Ok(Cow::Borrowed(self)) };
-        let mut offered = self.editions_among(blocks);
-        let Some(at) = offered.iter().position(|edition| edition.id == id) else {
-            // On a document where nothing has a tag, everything is what it is.
-            if id == EVERYTHING {
-                return Ok(Cow::Borrowed(self));
+    /// A sentence, when the document has no such edition, or its values cannot be read.
+    pub fn new(document: &'a Document, asked: Asked<'a>) -> Result<Printed<'a, Document>, String> {
+        let (before, after) = asked.around;
+        let all = || before.iter().chain(document.blocks()).chain(after);
+        let chosen = document.in_edition(asked.edition, all())?;
+        let edition = chosen.meta.editions.first().cloned().unwrap_or_default();
+        let values = asked.values_of(&edition)?;
+        let values = match points_among(all(), &edition.shows) {
+            Some(points) => Arc::new(values.with_number(POINTS, points)),
+            None => values,
+        };
+        let said = parts_left_out(&chosen, &all().collect::<Vec<_>>());
+        if before.is_empty() && after.is_empty() {
+            return Ok(Printed::from_kept(Kept { said, ..kept(chosen) }, values, &asked));
+        }
+        // A symbol that another chapter prints stays, and so do its numbers: the edition is made of the whole document,
+        // and the chapter is cut out of it then.
+        let mut whole = chosen.excerpt(&all().cloned().collect::<Vec<_>>());
+        whole.comments.clone_from(&chosen.comments);
+        let Kept { content, only_there, .. } = kept(Cow::Borrowed(&whole));
+        let is_in = |blocks: &[Block]| {
+            let ids: BTreeSet<BlockId> = blocks.iter().map(|block| block.id).collect();
+            move |block: &Block| ids.contains(&block.id)
+        };
+        let part = |blocks| content.blocks().iter().filter(|block| is_in(blocks)(block)).cloned().collect();
+        let around = (part(before), part(after));
+        let own = match &content {
+            Cow::Borrowed(_) => chosen,
+            Cow::Owned(printed) => {
+                let mut own = printed.clone();
+                own.keep_blocks(is_in(document.blocks()));
+                Cow::Owned(own)
             }
-            let named = offered.iter().map(|edition| edition.id.as_str()).filter(|id| !id.is_empty());
-            let known = named.collect::<Vec<_>>().join(", ");
-            let known = if known.is_empty() { String::from("It has none.") } else { format!("It has: {known}.") };
-            return Err(format!("The document has no edition \"{id}\". {known}"));
         };
-        let chosen = offered.remove(at);
-        offered.insert(0, chosen);
-        let mut document = self.clone();
-        document.meta.editions = offered;
-        Ok(Cow::Owned(document))
+        let printed = Printed::from_kept(Kept { content: own, only_there, said }, values, &asked);
+        Ok(Printed { around, ..printed })
     }
 
-    /// What a new block has when it comes after what is at a rank and a depth, as Enter makes one: the tags of the block
-    /// before it at that depth.
-    pub(crate) fn tagged_beside(&self, index: usize, depth: u8) -> BlockAttrs {
-        let before = self.blocks()[..index].iter().rev().find(|block| block.attrs.depth() <= depth);
-        before.filter(|block| block.attrs.depth() == depth).map(|block| block.attrs.tags_alone()).unwrap_or_default()
+    /// A document as the files of the edition used by itself have it, with nothing beside it.
+    pub fn of(document: &'a Document) -> Printed<'a, Document> {
+        Printed::closed(document, Asked::default())
     }
 
-    /// What a new block has when it is put at a rank and a depth between two others: the tags they have, when they have
-    /// the same.
-    pub(crate) fn tagged_between(&self, index: usize, depth: u8) -> BlockAttrs {
-        let before = self.tagged_beside(index, depth);
-        let after = self.blocks().get(index).filter(|block| block.attrs.depth() == depth);
-        after.filter(|after| after.attrs.has_tags_of(&before)).map(|_| before).unwrap_or_default()
+    /// The same with the notations of the folder.
+    pub fn beside(document: &'a Document, notations: &'a NotationSet) -> Printed<'a, Document> {
+        Printed::closed(document, Asked { notations: Some(notations), ..Asked::default() })
     }
 
-    /// The blocks that its files leave out, with all they hold.
-    fn hidden(&self) -> BTreeSet<BlockId> {
-        hidden_from(self.blocks(), self.shown_tags()).into_keys().collect()
+    /// A document in the edition used by itself, without values.
+    fn closed(document: &'a Document, asked: Asked<'a>) -> Printed<'a, Document> {
+        let said = parts_left_out(document, &document.blocks().iter().collect::<Vec<_>>());
+        Printed::from_kept(Kept { said, ..kept(Cow::Borrowed(document)) }, Arc::default(), &asked)
     }
+}
 
-    /// Whether its files leave something out.
-    pub fn hides_any(&self) -> bool {
-        let is_booklet = self.meta.editions.first().is_some_and(|edition| edition.exam.answers == Answers::Booklet);
-        is_booklet && self.has_answers() || !self.hidden().is_empty()
-    }
-
-    /// The blocks that a file of this edition does not print, or prints as a number alone: what it leaves out, the answer
-    /// spaces it closes, and in an answer booklet the questions.
-    ///
-    /// ```
-    /// use decker_doc::{format::read, Answers, Edition, ExamPart};
-    ///
-    /// let document = read("Read this.\n\n1. Why?\n\n    ::: {.answer}\n    :::\n", &Default::default())?;
-    /// let exam = |answers| ExamPart { answers, ..ExamPart::default() };
-    /// let left = |answers| document.not_printed(&Edition { exam: exam(answers), ..Edition::default() }).len();
-    /// assert_eq!((left(Answers::Space), left(Answers::Booklet), left(Answers::None)), (0, 2, 1));
-    /// # Ok::<(), decker_doc::format::FormatError>(())
-    /// ```
-    pub fn not_printed(&self, edition: &Edition) -> BTreeSet<BlockId> {
-        if !self.has_answers() {
-            return hidden_from(self.blocks(), &edition.shows).into_keys().collect();
-        }
-        let mut asked = self.clone();
-        asked.meta.editions = vec![edition.clone()];
-        let printed = asked.as_printed();
-        let still: BTreeMap<BlockId, &Block> = printed.blocks().iter().map(|block| (block.id, block)).collect();
-        let is_same = |block: &Block| {
-            let Some(now) = still.get(&block.id) else { return false };
-            let has_words = |block: &Block| block.kind.text(&Part::Body).is_some_and(|text| !text.is_empty());
-            let is_open = |block: &Block| block.kind.answer().is_some_and(|answer| answer.form != AnswerForm::None);
-            has_words(block) == has_words(now) && is_open(block) == is_open(now)
-        };
-        self.blocks().iter().filter(|block| !is_same(block)).map(|block| block.id).collect()
-    }
-
-    /// The document as its files show it: without what its edition leaves out, nor the comments on it, and without
-    /// the names of the editions.
-    ///
-    /// ```
-    /// use decker_doc::format::{read, write};
-    ///
-    /// let text = "Question.\n\n::: {.solution}\nAnswer.\n:::\n\n::: {only=\"teacher ideas\"}\nHint.\n:::\n";
-    /// let mut document = read(text, &Default::default())?;
-    /// assert_eq!(write(&document.as_printed())?, "Question.\n");
-    /// document.meta.editions = vec![decker_doc::Edition { shows: vec!["ideas".into()], ..Default::default() }];
-    /// let printed = write(&document.as_printed())?;
-    /// assert!(printed.ends_with("Question.\n\n::: {only=\"ideas\"}\nHint.\n:::\n"), "{printed}");
-    /// # Ok::<(), decker_doc::format::FormatError>(())
-    /// ```
-    #[must_use]
-    pub fn as_printed(&self) -> Cow<'_, Document> {
-        let has_none = self.meta.editions.is_empty() && self.meta.tags.is_empty();
-        // Without editions, the answer spaces are printed as they are.
-        if has_none && self.blocks().iter().all(|block| block.readers().are_all()) {
-            return Cow::Borrowed(self);
-        }
-        let hidden = self.hidden();
-        let mut printed = self.clone();
-        if !hidden.is_empty() {
-            printed.leave_out(&hidden, self);
-        }
-        printed.lay_out_answers(self.meta.editions.first().unwrap_or(&Edition::default()));
-        let shows = self.shown_tags();
-        printed.each_attrs(|attrs| {
-            attrs.only = told(attrs, shows, &self.meta.tags);
-            attrs.around.clear();
-        });
-        let still = tags_of(printed.blocks());
-        printed.meta.tags.retain(|one| still.contains(&one.tag));
-        printed.meta.editions.clear();
-        if !still.is_empty() {
-            printed.meta.editions.push(Edition::built_in(PRINTED, still));
-        }
-        // What waits for a choice may hold what is left out, and is for those who write the document.
-        printed.proposals.clear();
-        printed.differences.clear();
-        Cow::Owned(printed)
-    }
-
-    /// Does with the answer spaces what an edition says. A solution that is there takes the place of the space.
-    fn lay_out_answers(&mut self, edition: &Edition) {
-        if !self.has_answers() {
-            return;
-        }
-        let closed = match edition.exam.answers {
-            Answers::None => self.blocks().iter().map(|block| block.id).collect(),
-            _ => answered(self.blocks()),
-        };
-        if edition.exam.answers == Answers::Booklet {
-            self.as_booklet(edition);
-        }
-        self.close_answers(&closed);
-    }
-
-    /// Takes blocks out of the document `whole`, of which this is a copy, and what is known of them alone.
-    pub(crate) fn leave_out(&mut self, hidden: &BTreeSet<BlockId>, whole: &Document) {
-        let before = pictures_of(whole);
-        self.keep_blocks(|block| !hidden.contains(&block.id));
-        // Nor what the title block knows of the pictures that only they show.
-        let still = pictures_of(self);
-        self.meta.pictures.retain(|one| still.contains(&one.file) || !before.contains(&one.file));
-        // What is said of them would tell it. A comment stays only with the words it is on.
-        let shown = self.commented();
-        self.comments.retain(|comment| shown.contains(&comment.id.0));
-    }
-
-    /// The ids of the comments whose passage is in the title block or in the blocks.
-    pub fn commented(&self) -> BTreeSet<u64> {
-        let mut texts = vec![&self.meta.title, &self.meta.summary];
-        for block in self.blocks() {
-            texts.extend(block.kind.parts().iter().filter_map(|part| block.kind.text(part)));
-        }
-        texts.into_iter().flat_map(|text| text.inlines()).flat_map(|inline| inline.comments.iter().copied()).collect()
-    }
+/// What the edition used by itself keeps of a document.
+fn kept(document: Cow<'_, Document>) -> Kept<'_, Document> {
+    let has_less = document.hides_any();
+    let only_there =
+        has_less.then(|| Named::in_document(&document).but_for(&Named::in_document(&document.as_printed())));
+    let content = match document {
+        Cow::Borrowed(document) => document.as_printed(),
+        Cow::Owned(document) => Cow::Owned(document.as_printed().into_owned()),
+    };
+    Kept { content, only_there, said: Vec::new() }
 }

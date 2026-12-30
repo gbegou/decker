@@ -74,6 +74,7 @@ mod look;
 mod notations;
 mod operation;
 mod presentation;
+mod printed;
 mod reuse;
 mod reveal;
 mod review;
@@ -94,8 +95,7 @@ pub use compare::{compare_slides, without_ids, SlidePair};
 pub use credits::picture_credits;
 pub use drawing::{new_drawing, DRAWING_MIN_SIDE, DRAWING_SIZE};
 pub use editions::{
-    is_built_in, slide_count, slide_label, slides_in, EditionSlides, Output, SlideNumber, SlideNumbers, SlidesShown,
-    DRAFT,
+    is_built_in, slide_count, slide_label, EditionSlides, Output, SlideNumber, SlideNumbers, SlidesShown, DRAFT,
 };
 pub use element::{Element, ElementAttrs, ElementId, ElementKind, Part};
 pub use geometry::{Axis, Point, Rect, Size};

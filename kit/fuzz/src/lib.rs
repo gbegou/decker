@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use decker_convert::{from_docx, from_latex, from_pandoc, from_pptx, from_typst, html, latex, pandoc};
+use decker_doc::Printed;
 
 /// A reader: its name, which is that of its target and of its folder of seeds, and what it does with bytes.
 pub type Reader = (&'static str, fn(&[u8]));
@@ -71,7 +72,7 @@ pub fn word_parts() -> &'static Parts {
     PARTS.get_or_init(|| {
         let text = std::fs::read_to_string(samples().join("everything.md")).expect("the sample is there");
         let document = decker_doc::format::read(&text, &Default::default()).expect("a document");
-        parts(&decker_convert::docx::write(&document, None, &samples()).expect("written").bytes)
+        parts(&decker_convert::docx::write(&Printed::of(&document), &samples()).expect("written").bytes)
     })
 }
 
@@ -82,7 +83,8 @@ pub fn powerpoint_parts() -> &'static Parts {
         let folder = samples().join("talk");
         let text = std::fs::read_to_string(folder.join("presentation.toml")).expect("the sample is there");
         let presentation = decker_slides::format::read(&text, &Default::default()).expect("a presentation");
-        parts(&decker_convert::pptx::write(&presentation, None, &folder).expect("written").bytes)
+        let printed = presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default());
+        parts(&decker_convert::pptx::write(&printed.expect("slides"), &folder).expect("written").bytes)
     })
 }
 
@@ -202,8 +204,8 @@ fn from_a_web_page(data: &[u8]) {
 fn document(data: &[u8]) {
     let Ok(document) = decker_doc::format::read(&String::from_utf8_lossy(data), &Default::default()) else { return };
     kept(&document);
-    let _ = latex::write(&document, None);
-    let _ = pandoc::write(&document, None);
+    let _ = latex::write(&Printed::of(&document));
+    let _ = pandoc::write(&Printed::of(&document));
 }
 
 /// A presentation.

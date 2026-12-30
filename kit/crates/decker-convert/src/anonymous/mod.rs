@@ -21,7 +21,8 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use decker_doc::{
-    BlockAttrs, BlockKind, Credit, Diagnostic, Document, FileMetadata, Message, Metadata, Operation, Place,
+    BlockAttrs, BlockKind, Credit, Diagnostic, Document, FileMetadata, Message, Metadata, Operation, Place, Printed,
+    Prints,
 };
 use decker_science::bib::BibSource;
 use decker_text::{Inline, Text};
@@ -31,12 +32,13 @@ use decker_typeset::{typeset_picture, Engine, PdfRequest};
 /// when it is told to remove personal information.
 const NOBODY: &str = "Author";
 
-/// The document as its files may show it: without what its edition leaves out, without its authors when they are
-/// hidden, and signed by nobody when the file is anonymous. The document itself when it asks for neither. Also with the blocks
-/// that are printed as plain text made of paragraphs, and the language of a section on each of its blocks: every export starts here.
-pub(crate) fn document(document: &Document) -> Cow<'_, Document> {
-    let printed = document.as_printed();
-    let spoken = match printed {
+/// The document as the other formats may show it: with the numbers of the values, without its authors when they are
+/// hidden, and signed by nobody when the file is anonymous. The document itself when it asks for none. Also with the
+/// blocks that are printed as plain text made of paragraphs, and the language of a section on each of its blocks: every
+/// export but that of a Typst project starts here.
+pub(crate) fn document<'p>(printed: &'p Printed<'_, Document>) -> Cow<'p, Document> {
+    let document = printed.with_names();
+    let spoken = match printed.with_numbers() {
         Cow::Borrowed(document) => document.with_section_languages(),
         Cow::Owned(document) => Cow::Owned(document.with_section_languages().into_owned()),
     };
@@ -134,7 +136,7 @@ pub struct Cleaner {
     /// Whether the export is anonymous.
     anonymous: bool,
     /// The entries of the bibliography that are not to be in it: only what is left out cites them.
-    pub(crate) left_out: BTreeSet<String>,
+    left_out: BTreeSet<String>,
     /// What writes the PDF drawings anew, made for the first of them.
     engine: Option<Engine>,
     /// The files that could not be cleaned.
@@ -142,17 +144,17 @@ pub struct Cleaner {
 }
 
 impl Cleaner {
-    /// A cleaner for a document or a presentation with this title block.
+    /// A cleaner for files beside a document or a presentation with this title block that name no entry, such as
+    /// pictures.
     #[must_use]
     pub fn new(meta: &Metadata) -> Cleaner {
         Cleaner { anonymous: meta.file.anonymous, ..Cleaner::default() }
     }
 
-    /// A cleaner for a document, which also takes out of its bibliography what only the parts left out cite. The
-    /// document is the whole one, not what is left of it.
+    /// A cleaner for what is printed, which also takes out of its bibliography what only the parts left out cite.
     #[must_use]
-    pub fn of(document: &Document) -> Cleaner {
-        Cleaner { left_out: document.hidden_entries(), ..Cleaner::new(&document.meta) }
+    pub fn of<T: Prints>(printed: &Printed<'_, T>) -> Cleaner {
+        Cleaner { left_out: printed.entries_left_out().clone(), ..Cleaner::new(printed.with_names().title_block()) }
     }
 
     /// A file as it is to be exported. `name` tells its kind by its ending.

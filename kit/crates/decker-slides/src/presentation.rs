@@ -7,13 +7,13 @@
 //! An element is found by its number wherever it is: on a slide, on a layout, on a theme, or
 //! inside a group. [`Container`] says which.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use decker_doc::{Diagnostic, Metadata};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::editions::SlideNumbers;
+use crate::editions::{OfAll, SlideNumbers};
 use crate::element::{Element, ElementAttrs, ElementId, ElementKind};
 use crate::geometry::{Rect, Size};
 use crate::review::Review;
@@ -100,13 +100,17 @@ pub struct Presentation {
     /// is used instead: for the person to see. Empty for a presentation that was not just read.
     #[serde(skip)]
     pub put_right: Vec<Diagnostic>,
+    /// In a copy made for a file, the numbers its slides have there: they are counted over slides that the copy has
+    /// not. Empty in any other presentation (see `printed.rs`).
+    #[serde(skip)]
+    pub(crate) kept_numbers: BTreeMap<SlideId, OfAll>,
     /// The last id given to a slide or an element. It travels with the rest, so that a
     /// presentation sent and received back still gives ids nothing has.
     next_id: u64,
 }
 
 impl PartialEq for Presentation {
-    /// Compares what the presentations hold; `next_id` and `put_right` are left out.
+    /// Compares what the presentations hold; `next_id`, `put_right` and `kept_numbers` are left out.
     fn eq(&self, other: &Presentation) -> bool {
         self.meta == other.meta
             && self.settings == other.settings

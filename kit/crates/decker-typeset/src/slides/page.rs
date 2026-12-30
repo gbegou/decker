@@ -110,7 +110,7 @@ impl Writer<'_> {
         let layout = layout.painted(&colors);
         let slide = &slide.painted(&colors);
         let theme = layout.theme.as_deref().and_then(|name| self.presentation.theme(name));
-        let variables = Variables::of(self.presentation, index, self.options.output_of(slide));
+        let variables = Variables::of(self.presentation, index);
         self.number_notes(&layout, slide);
         let scene = Scene {
             slide: slide.id,

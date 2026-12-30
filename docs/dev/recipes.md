@@ -523,11 +523,13 @@ place, and write something that typesets.
 An exporter is a module of `decker-convert` (`latex/`, `docx/`, `pandoc/` are the
 models to read first).
 
-1. `write(document, notations, …) -> Written { text or bytes, diagnostics }`: the
-   document in the format, nothing written to disk. Numbers and cross-references come
+1. `write(&printed, …) -> Written { text or bytes, diagnostics }`: the
+   document in the format, nothing written to disk. It takes a `&Printed<Document>` (or a `&Printed<Presentation>`) and
+   no other document, so what the edition hides cannot come out: read the top of
+   `decker-doc/src/edition/printed.rs` first, it says why and how. Numbers and cross-references come
    from the shared walk (`decker_doc::numbers`; `docx/mod.rs` shows its use); lengths and names from the
    resolved layout (`decker_layout::resolve`). Formulas go through `math/`.
-2. `export(document, notations, from, to)`: calls `write`, writes the result at `to`
+2. `export(&printed, from, to)`: calls `write`, writes the result at `to`
    and copies the companions (pictures, bibliography) with `files::write`, which
    refuses a path that leaves the folder. Drawings are folders, not pictures: turn
    them into pictures first with `drawings::as_pictures` (PDF or PNG, as the format
@@ -541,6 +543,8 @@ models to read first).
    [the types of the window](#change-a-type-that-travels-to-a-window); `--to` in
    `decker-cli/src/export.rs`; a command in Write
    ([Add a command of the interface](#add-a-command-of-the-interface-toolbar-shortcut)).
+6. Add its line to [Where content leaves decker](architecture/ways-out.md), and the same to `decker-host/tests/ways_out.rs`
+   and `decker/tests/ways_out.rs`, which look for hidden words in its file.
 
 An importer is the mirror: `read` gives a document and diagnostics, `import` writes the
 folder; add its ending to `SourceFormat` in `decker-convert/src/lib.rs` and both the

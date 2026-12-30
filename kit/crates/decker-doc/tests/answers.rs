@@ -1,7 +1,7 @@
 //! Answer spaces: written and read, and what each edition of a paper makes of them.
 
 use decker_doc::format::{read, write};
-use decker_doc::{AnswerForm, AnswerSpace, Answers, Document, Edition, ExamPart};
+use decker_doc::{AnswerForm, AnswerSpace, Answers, Asked, Document, Edition, ExamPart, Printed};
 
 /// A document read from its text.
 fn document(text: &str) -> Document {
@@ -10,8 +10,8 @@ fn document(text: &str) -> Document {
 
 /// The blocks of an edition of a document, as text.
 fn printed(document: &Document, edition: &str) -> String {
-    let one = document.in_edition(Some(edition), document.blocks()).expect("an edition");
-    let text = write(&one.as_printed()).expect("written");
+    let one = Printed::new(document, Asked { edition: Some(edition), ..Asked::default() }).expect("an edition");
+    let text = write(one.with_names()).expect("written");
     text.rsplit_once("+++\n").map_or(text.as_str(), |(_, blocks)| blocks).trim().to_string()
 }
 
@@ -186,7 +186,7 @@ fn an_entry_that_only_the_questions_cite_is_not_in_the_booklet() {
         let exam = ExamPart { answers: Answers::Booklet, ..ExamPart::default() };
         Edition { shows, exam, ..Edition::default() }
     }];
-    assert_eq!(document.hidden_entries().into_iter().collect::<Vec<_>>(), ["ada"]);
+    assert_eq!(Printed::of(&document).entries_left_out().iter().collect::<Vec<_>>(), ["ada"]);
     document.meta.editions[0].exam.answers = Answers::Space;
-    assert!(document.hidden_entries().is_empty());
+    assert!(Printed::of(&document).entries_left_out().is_empty());
 }

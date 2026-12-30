@@ -19,7 +19,7 @@ numbered: boolean,
 alt: string, 
 /**
  * Whether it goes with the equation right above it, the `=` of both in one column
- * ([`crate::EquationRows`]).
+ * (`equation_row.rs`).
  */
 aligned: boolean, 
 /**

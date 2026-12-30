@@ -20,7 +20,7 @@ pub struct Others<'a> {
 
 impl<'a> Others<'a> {
     /// All the blocks of the document, those of `open` in their place.
-    pub(crate) fn with(self, open: &'a Document) -> impl Iterator<Item = &'a Block> {
+    pub(crate) fn with(self, open: &'a Document) -> impl Iterator<Item = &'a Block> + Clone {
         self.before.iter().chain(open.blocks()).chain(self.after)
     }
 

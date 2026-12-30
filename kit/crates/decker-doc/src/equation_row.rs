@@ -4,29 +4,17 @@
 //! itself: three in a row are one row. Each keeps its own number and its own label. When the first
 //! one is `lettered`, the row has a single number and each equation a letter: 3a, 3b, 3c.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
-use crate::block::{Block, BlockId, BlockKind};
-use crate::document::Document;
-use crate::edition::ApartParts;
+use crate::block::{Block, BlockKind};
 
 /// Goes through the blocks of a document, one after the other, and gives the ranks of the equations that share a
 /// number.
 ///
 /// What is counted apart, such as a solution, has rows of its own, and does not cut a row of the text: an edition that
 /// leaves it out has the same numbers.
-///
-/// ```
-/// use decker_doc::{format, EquationRows};
-///
-/// let source = "$$ a = b $$ {.lettered}\n\n$$ c = d $$ {.aligned}\n\n$$ e = f $$\n";
-/// let document = format::read(source, &Default::default()).unwrap();
-/// let mut rows = EquationRows::default();
-/// let ranks: Vec<_> = document.blocks().iter().map(|block| rows.next(block, None)).collect();
-/// assert_eq!(ranks, [Some(0), Some(1), None]);
-/// ```
 #[derive(Debug, Clone, Default)]
-pub struct EquationRows {
+pub(crate) struct EquationRows {
     /// The row being read in the text.
     text: OpenRow,
     /// Those being read in what is counted apart, by the letter before its numbers.
@@ -46,7 +34,7 @@ struct OpenRow {
 
 impl EquationRows {
     /// Takes the next block, and gives the rank of its letter, from 0, when it has one. `apart` is what
-    /// [`crate::ApartParts`] says of the block.
+    /// [`crate::Letters`] says of the block.
     pub fn next(&mut self, block: &Block, apart: Option<&str>) -> Option<usize> {
         // What a tracked change removes takes no letter.
         self.take(block, apart, !block.is_struck())
@@ -77,15 +65,6 @@ impl OpenRow {
         let letter = (self.lettered && equation.numbered && counted).then_some(self.letters);
         self.letters += usize::from(letter.is_some());
         letter
-    }
-}
-
-impl Document {
-    /// The rank of each equation among those of its row that share a number, from 0: 3a, 3b. Those of no such row have
-    /// none.
-    pub fn equation_ranks(&self) -> BTreeMap<BlockId, usize> {
-        let (mut parts, mut rows) = (ApartParts::of(&self.meta), EquationRows::default());
-        self.blocks().iter().filter_map(|block| Some((block.id, rows.next(block, parts.next(block))?))).collect()
     }
 }
 

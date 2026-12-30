@@ -1,8 +1,9 @@
 //! Tests of the outputs of a presentation: which slides each has, their numbers, and the notes.
 
+use decker_doc::Asked;
 use decker_slides::{
-    Container, ElementAttrs, ElementKind, Layout, Output, Paragraph, Presentation, Rect, Sheets, SlideAttrs, SlideId,
-    TextBody, TextBox,
+    Container, ElementAttrs, ElementKind, Layout, Paragraph, Presentation, Rect, Sheets, SlideAttrs, SlideId,
+    SlidesPdf, TextBody, TextBox,
 };
 
 use super::tests::sound;
@@ -31,31 +32,34 @@ fn four_slides() -> Presentation {
 #[test]
 fn the_handout_has_the_numbers_of_the_talk() {
     let presentation = four_slides();
-    let numbers = |output| -> Vec<String> {
-        let of = |index| super::Variables::of(&presentation, index, output).fill("{{slide}}/{{slides}}");
-        (0..4).map(of).collect()
+    let numbers = |of: SlidesPdf| -> Vec<String> {
+        let printed = presentation.printed(of, Asked::default()).expect("slides");
+        let made = printed.with_names();
+        let of = |index| super::Variables::of(made, index).fill("{{slide}}/{{slides}}");
+        (0..made.slides().len()).map(of).collect()
     };
-    assert_eq!(numbers(Some(Output::Talk)), ["1/2", "/2", "/2", "2/2"]);
+    assert_eq!(numbers(SlidesPdf::Talk), ["1/2", "2/2"]);
     // The numbers of the talk on paper too: the slide that is only there comes between two of them.
-    assert_eq!(numbers(Some(Output::Handout)), ["/2", "1.1/2", "/2", "2/2"]);
-    assert_eq!(numbers(None), ["1/2", "1.1/2", "/2", "2/2"]);
+    assert_eq!(numbers(SlidesPdf::Handout), ["1.1/2", "2/2"]);
+    assert_eq!(numbers(SlidesPdf::Everything), ["1/2", "1.1/2", "/2", "2/2"]);
 }
 
 #[test]
 fn an_output_has_only_its_slides_and_the_editor_has_them_all() {
     let presentation = four_slides();
     let ids: Vec<SlideId> = presentation.slides().iter().map(|slide| slide.id).collect();
-    let pages = |output| {
-        let typeset = sound(&presentation, &Options { output, ..Options::default() });
+    let pages = |of: SlidesPdf| {
+        let printed = presentation.printed(of, Asked::default()).expect("slides");
+        let typeset = sound(printed.with_names(), &Options::default());
         let slides: Vec<SlideId> = typeset.written.pages.iter().map(|page| page.slide).collect();
         (typeset.compiled.page_count(), slides, typeset.written.source)
     };
-    let (count, slides, source) = pages(Some(Output::Talk));
+    let (count, slides, source) = pages(SlidesPdf::Talk);
     assert_eq!((count, slides), (2, vec![ids[0], ids[3]]));
     assert!(source.contains("Page 1 of 2") && source.contains("Page 2 of 2"), "{source}");
-    let (count, slides, _) = pages(Some(Output::Handout));
+    let (count, slides, _) = pages(SlidesPdf::Handout);
     assert_eq!((count, slides), (2, vec![ids[1], ids[3]]));
-    let (count, slides, _) = pages(None);
+    let (count, slides, _) = pages(SlidesPdf::Everything);
     assert_eq!((count, slides), (4, ids));
 }
 
@@ -63,8 +67,9 @@ fn an_output_has_only_its_slides_and_the_editor_has_them_all() {
 fn the_notes_have_the_slides_of_the_talk_and_those_of_the_handout() {
     let presentation = four_slides();
     let ids: Vec<_> = presentation.slides().iter().map(|slide| slide.id).collect();
-    let options = Options { pages: Pages::Notes, output: Some(Output::Talk), ..Options::default() };
-    let written = sound(&presentation, &options).written;
+    let options = Options { pages: Pages::Notes, ..Options::default() };
+    let printed = presentation.printed(SlidesPdf::Notes, Asked::default()).expect("slides");
+    let written = sound(printed.with_names(), &options).written;
     let slides: Vec<_> = written.pages.iter().map(|page| page.slide).collect();
     assert_eq!(slides, [ids[0], ids[1], ids[3]], "all but the draft");
     for number in ["Page 1 of 2", "Page 1\\.1 of 2", "Page 2 of 2"] {

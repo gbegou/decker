@@ -138,6 +138,14 @@ impl BlockAttrs {
         self.set_layers(layers);
     }
 
+    /// Leaves out the tags that are not among these.
+    pub(super) fn keep_tags(&mut self, shown: &[String]) {
+        let mut layers = std::mem::take(&mut self.around);
+        layers.push(std::mem::take(&mut self.only));
+        layers.iter_mut().for_each(|layer| layer.retain(|tag| shown.contains(tag)));
+        self.set_layers(layers);
+    }
+
     /// Its tags, and nothing else that it has.
     #[must_use]
     pub fn tags_alone(&self) -> BlockAttrs {

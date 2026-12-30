@@ -26,7 +26,9 @@ pub fn open(path: &Path) -> Result<OpenPresentation, String> {
 ///
 /// A sentence: there is no such edition, or no slide in it.
 pub fn source(open: &OpenPresentation, of: SlidesPdf, copied: CopyOf<'_>) -> Result<String, String> {
-    open.typesetting_of(of, copied).map(|(made, _, options)| slides::write(&made, &options).source)
+    let printed = open.for_file(of, copied)?;
+    let (_, options) = open.export_options(&printed, of);
+    Ok(slides::write(printed.with_names(), &options).source)
 }
 
 #[cfg(test)]

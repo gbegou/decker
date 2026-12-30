@@ -4,13 +4,14 @@
 //! T2…. The editions then number everything else alike. A tag can be counted with the rest instead
 //! ([`TagSettings::with_the_rest`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use decker_layout::unread::Unread;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::block::Block;
+use crate::block::{Block, BlockAttrs, BlockId};
+use crate::document::Document;
 use crate::meta::Metadata;
 
 /// How what has a tag is numbered: `[tags.teacher]` in the file. A tag needs none of this to be used.
@@ -32,7 +33,7 @@ pub struct TagSettings {
 }
 
 /// The letter before the numbers of what has a tag, S for `solution`; `None` when it is counted with the rest.
-pub(super) fn letter(tag: &str, settings: &[TagSettings]) -> Option<String> {
+fn letter(tag: &str, settings: &[TagSettings]) -> Option<String> {
     let own = settings.iter().find(|one| one.tag == tag);
     if own.is_some_and(|own| own.with_the_rest) {
         return None;
@@ -42,28 +43,42 @@ pub(super) fn letter(tag: &str, settings: &[TagSettings]) -> Option<String> {
     Some(chosen.map(String::from).or_else(first).unwrap_or_else(|| "X".to_string()))
 }
 
+/// The letter of each block that is counted apart. It is worked out once for a document and kept in
+/// [`crate::Numbers::letters`]: whoever writes the document reads it there.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Letters(BTreeMap<BlockId, String>);
+
+impl Letters {
+    /// Those of some blocks, in the order of the text, of a document with this title block.
+    pub fn of<'a>(blocks: impl IntoIterator<Item = &'a Block>, meta: &Metadata) -> Letters {
+        let mut parts = ApartParts { settings: &meta.tags, open: None };
+        let letter = |block: &Block| Some((block.id, parts.next(block)?.to_string()));
+        Letters(blocks.into_iter().filter_map(letter).collect())
+    }
+
+    /// The letter before the numbers of a block, when it has a tag or is in such a block; `None` for one that is
+    /// counted with the text.
+    pub fn get(&self, block: BlockId) -> Option<&str> {
+        self.0.get(&block).map(String::as_str)
+    }
+
+    /// The letter of a tag in a document with this title block; `None` when it is counted with the rest.
+    pub fn of_tag(meta: &Metadata, tag: &str) -> Option<String> {
+        letter(tag, &meta.tags)
+    }
+}
+
 /// Says of each block whether what it numbers is counted apart, while the blocks are read one after the other.
-#[derive(Debug, Clone, Default)]
-pub struct ApartParts {
+struct ApartParts<'a> {
     /// How the tags are numbered.
-    settings: Vec<TagSettings>,
+    settings: &'a [TagSettings],
     /// How deep the block being read that is counted apart is, and its letter; `None` outside one.
     open: Option<(u8, String)>,
 }
 
-impl ApartParts {
-    /// For the blocks of a document with this title block.
-    pub fn of(meta: &Metadata) -> ApartParts {
-        ApartParts { settings: meta.tags.clone(), open: None }
-    }
-
-    /// The letter of a tag in a document with this title block; `None` when it is counted with the rest.
-    pub fn letter_of(meta: &Metadata, tag: &str) -> Option<String> {
-        letter(tag, &meta.tags)
-    }
-
+impl ApartParts<'_> {
     /// The letter before the numbers of the next block, when it has a tag or is in such a block.
-    pub fn next(&mut self, block: &Block) -> Option<&str> {
+    fn next(&mut self, block: &Block) -> Option<&str> {
         let depth = block.attrs.depth();
         if self.open.as_ref().is_none_or(|(open, _)| depth <= *open) {
             self.open = self.starts(block).map(|letter| (depth, letter));
@@ -74,7 +89,24 @@ impl ApartParts {
     /// The letter of a block by what it is itself: that of the outermost of its conditions that is counted apart. Of
     /// several tags in one, the first counts.
     fn starts(&self, block: &Block) -> Option<String> {
-        block.readers().conditions().find_map(|any| letter(any.first()?, &self.settings))
+        block.readers().conditions().find_map(|any| letter(any.first()?, self.settings))
+    }
+}
+
+impl Document {
+    /// What a new block has when it comes after what is at a rank and a depth, as Enter makes one: the tags of the block
+    /// before it at that depth.
+    pub(crate) fn tagged_beside(&self, index: usize, depth: u8) -> BlockAttrs {
+        let before = self.blocks()[..index].iter().rev().find(|block| block.attrs.depth() <= depth);
+        before.filter(|block| block.attrs.depth() == depth).map(|block| block.attrs.tags_alone()).unwrap_or_default()
+    }
+
+    /// What a new block has when it is put at a rank and a depth between two others: the tags they have, when they have
+    /// the same.
+    pub(crate) fn tagged_between(&self, index: usize, depth: u8) -> BlockAttrs {
+        let before = self.tagged_beside(index, depth);
+        let after = self.blocks().get(index).filter(|block| block.attrs.depth() == depth);
+        after.filter(|after| after.attrs.has_tags_of(&before)).map(|_| before).unwrap_or_default()
     }
 }
 

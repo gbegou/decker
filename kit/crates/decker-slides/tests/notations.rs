@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use decker_doc::UseKind;
 use decker_slides::edit::{Command, Editor, NewSlide, Position, Selection, Stamp};
 use decker_slides::{
-    shown_notations, Container, ElementAttrs, ElementKind, Formula, Group, Output, Paragraph, Presentation, SlideAttrs,
+    shown_notations, Container, ElementAttrs, ElementKind, Formula, Group, Paragraph, Presentation, SlideAttrs,
     TextBody, TextBox,
 };
 use decker_text::markdown::{self, Names};
@@ -77,9 +77,8 @@ fn the_uses_are_found_with_what_shows_them() {
 #[test]
 fn the_list_of_symbols_has_the_notations_the_slides_of_the_output_show() {
     let talk = talk();
-    let names = |output| shown_notations(&talk, output, &known).into_iter().collect::<Vec<_>>();
-    assert_eq!(names(Some(Output::Talk)), ["depth", "speed"]);
-    assert_eq!(names(None), ["depth", "speed"], "a draft is in no output");
+    let names = shown_notations(&talk, &known).into_iter().collect::<Vec<_>>();
+    assert_eq!(names, ["depth", "speed"], "a draft is in no output");
 }
 
 #[test]

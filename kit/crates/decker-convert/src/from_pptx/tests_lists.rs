@@ -1,9 +1,9 @@
 //! Lists and gradients that go to PowerPoint and come back, and lists as PowerPoint writes them.
 
-use decker_doc::{Align, Table};
+use decker_doc::{Align, Asked, Table};
 use decker_slides::{
     cell, Container, ElementAttrs, ElementKind, Layout, LevelStyle, Paragraph, Presentation, Preset, Rect, Shape, Size,
-    SlideAttrs, TableBox, TextBody, TextBox, Theme,
+    SlideAttrs, SlidesPdf, TableBox, TextBody, TextBox, Theme,
 };
 use decker_text::{Paint, Text};
 
@@ -42,7 +42,11 @@ fn talk(paragraphs: Vec<Paragraph>) -> Presentation {
 
 /// The presentation as PowerPoint has it, read again.
 fn back(presentation: &Presentation) -> Presentation {
-    let written = write(presentation, None, std::path::Path::new(".")).expect("written");
+    let written = write(
+        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
+        std::path::Path::new("."),
+    )
+    .expect("written");
     read(&written.bytes).expect("read").presentation
 }
 
@@ -133,7 +137,11 @@ fn a_table_keeps_the_lists_of_its_cells_and_the_heights_of_its_rows() {
     let slide = Container::Slide(presentation.slides()[0].id);
     let attrs = ElementAttrs { rect: Rect::new(10.0, 10.0, 300.0, 200.0), ..ElementAttrs::default() };
     presentation.push_element(&slide, attrs, ElementKind::Table(boxed.clone()));
-    let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+    let written = write(
+        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
+        std::path::Path::new("."),
+    )
+    .expect("written");
     let xml = String::from_utf8_lossy(&crate::pptx::tests::parts(&written.bytes)["ppt/slides/slide1.xml"]).into_owned();
     assert!(xml.contains("<a:buAutoNum type=\"alphaLcParenR\"/>") && xml.contains("<a:t>deep</a:t>"), "{xml}");
     let back = back(&presentation);
@@ -153,7 +161,11 @@ fn a_paragraph_keeps_its_side_and_the_way_it_is_written() {
         aligned(Some(Align::Center), "Middle"),
     ]);
     assert_eq!(points(&back(&presentation)), points(&presentation));
-    let written = write(&presentation, None, std::path::Path::new(".")).expect("written");
+    let written = write(
+        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
+        std::path::Path::new("."),
+    )
+    .expect("written");
     let xml = String::from_utf8_lossy(&crate::pptx::tests::parts(&written.bytes)["ppt/slides/slide1.xml"]).into_owned();
     assert_eq!(xml.matches("algn=\"r\" rtl=\"1\"").count(), 1, "{xml}");
     assert_eq!(xml.matches("algn=\"l\" rtl=\"1\"").count(), 1, "{xml}");

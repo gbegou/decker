@@ -23,14 +23,14 @@
 //!
 //! A cross-reference is a lookup in [`Numbers::labels`].
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
 use decker_text::{Citation, InlineKind, ReferenceForm, Text};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
-use crate::edition::ApartParts;
+use crate::edition::Letters;
 use crate::equation_row::EquationRows;
 use crate::figure::Picture;
 use crate::meta::Metadata;
@@ -125,6 +125,29 @@ pub struct Numbers {
     /// The keys of the entries cited, each once, in the order of their first citation
     /// (notes included), those that only solutions cite last: what a numbered style numbers them by.
     pub cited: Vec<String>,
+    /// The entries to cite unseen, in this order, before the first part counted apart that cites something: those of
+    /// the text. Whoever counts them as they come then gives them the numbers they have without that part. Empty when
+    /// no such part cites anything.
+    pub cited_first: Vec<String>,
+    /// The letters of the blocks counted apart.
+    pub letters: Letters,
+    /// The rank of each equation among those of its row that share a number, from 0: 3a, 3b. Those of no such row have
+    /// none.
+    pub ranks: BTreeMap<BlockId, usize>,
+}
+
+impl Numbers {
+    /// The citations of a document that has these numbers, in the order they are numbered by: those of the text, then
+    /// those of what is counted apart.
+    pub fn citations<'d>(&self, document: &'d Document) -> Vec<&'d Citation> {
+        let (mut found, mut apart) = (Vec::new(), Vec::new());
+        for block in document.blocks() {
+            let to = if self.letters.get(block.id).is_some() { &mut apart } else { &mut found };
+            to.extend(block.kind.parts().iter().filter_map(|part| block.kind.text(part)).flat_map(citations));
+        }
+        found.append(&mut apart);
+        found
+    }
 }
 
 /// The counters while the document is walked.
@@ -195,11 +218,14 @@ pub fn numbers(document: &Document, layout: &ResolvedLayout) -> Numbers {
 
 /// As [`numbers`], for blocks that are not in one document: a chapter open alone and the others. `meta` is the title
 /// block of the whole.
-pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, meta: &Metadata, layout: &ResolvedLayout) -> Numbers {
-    let mut numbers = Numbers::default();
+pub fn numbers_of<'a>(
+    blocks: impl Iterator<Item = &'a Block> + Clone,
+    meta: &Metadata,
+    layout: &ResolvedLayout,
+) -> Numbers {
+    let mut numbers = Numbers { letters: Letters::of(blocks.clone(), meta), ..Numbers::default() };
     // What a tracked change removes is counted apart, among the blocks there were before the changes.
     let (mut now, mut before) = (Counting::default(), Counting::default());
-    let mut parts = ApartParts::of(meta);
     // The labels found so far on nothing but blocks that a tracked change removes: another block takes them.
     let mut struck: HashSet<String> = HashSet::new();
     // The words of the block: those of its language, "Table" in an English chapter of a French thesis.
@@ -216,9 +242,11 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, meta: &Metadata, 
             }
             _ => whole,
         };
-        let letter = parts.next(block);
+        let letter = numbers.letters.get(block.id).map(String::from);
+        let letter = letter.as_deref();
         // Its place in a row of equations that share a number: 3a, 3b.
         let rank = rows.next(block, letter);
+        numbers.ranks.extend(rank.map(|rank| (block.id, rank)));
         let was = if block.is_added() {
             None
         } else {
@@ -241,6 +269,9 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, meta: &Metadata, 
                 cite(text, if letter.is_some() { &mut cited_apart } else { &mut numbers.cited });
             }
         }
+    }
+    if !cited_apart.is_empty() {
+        numbers.cited_first.clone_from(&numbers.cited);
     }
     for key in cited_apart {
         if !numbers.cited.contains(&key) {
@@ -444,41 +475,6 @@ pub fn citations(text: &Text) -> Vec<&Citation> {
     found
 }
 
-/// The citations of a document, in the order they are numbered by: those of the text, then those of the solutions.
-pub fn citations_of(document: &Document) -> Vec<&Citation> {
-    let mut parts = ApartParts::of(&document.meta);
-    let (mut found, mut apart) = (Vec::new(), Vec::new());
-    for block in document.blocks() {
-        let to = if parts.next(block).is_some() { &mut apart } else { &mut found };
-        to.extend(block.kind.parts().iter().filter_map(|part| block.kind.text(part)).flat_map(citations));
-    }
-    found.append(&mut apart);
-    found
-}
-
-/// The entries to cite unseen, in this order, before the first solution of a document that cites something: those of
-/// the text. Whoever counts them as they come then gives them the numbers they have without the solutions. Empty when
-/// no solution cites anything.
-///
-/// ```
-/// let text = "As [@a].\n\n::: {.solution}\nSee [@c].\n:::\n\nAnd [@b].\n";
-/// let document = decker_doc::format::read(text, &Default::default())?;
-/// assert_eq!(decker_doc::cited_before_apart(&document), ["a", "b"]);
-/// # Ok::<(), decker_doc::format::FormatError>(())
-/// ```
-pub fn cited_before_apart(document: &Document) -> Vec<String> {
-    let mut parts = ApartParts::of(&document.meta);
-    let (mut cited, mut apart) = (Vec::new(), Vec::new());
-    for block in document.blocks() {
-        let to = if parts.next(block).is_some() { &mut apart } else { &mut cited };
-        block.kind.parts().iter().filter_map(|part| block.kind.text(part)).for_each(|text| cite(text, to));
-    }
-    if apart.is_empty() {
-        cited.clear();
-    }
-    cited
-}
-
 /// Adds the keys a text cites, notes included, to `cited`, each once.
 fn cite(text: &Text, cited: &mut Vec<String>) {
     for item in citations(text).into_iter().flat_map(|citation| &citation.items) {
@@ -511,6 +507,16 @@ mod tests {
         let numbers = numbered(&format!("{removed}\n![New.](b.png){{#fig:a}}\n"));
         assert_eq!(text(&numbers, "fig:a"), "1");
         assert_eq!(text(&numbered(removed), "fig:a"), "1", "alone, it still has it");
+    }
+
+    #[test]
+    fn the_entries_of_the_text_are_cited_before_those_of_a_solution() {
+        let numbers = numbered("As [@a].\n\n::: {.solution}\nSee [@c].\n:::\n\nAnd [@b].\n");
+        assert_eq!(
+            (numbers.cited, numbers.cited_first),
+            (["a", "b", "c"].map(String::from).into(), vec!["a".into(), "b".into()])
+        );
+        assert!(numbered("As [@a].\n").cited_first.is_empty());
     }
 
     #[test]
@@ -558,8 +564,8 @@ mod tests {
         assert_eq!(texts, ["1.1", "S1", "1.2", "S1", "1"]);
         assert!(key.labels["eq:s"].number.apart);
         let document = crate::format::read(source, &BTreeSet::new()).expect("a document");
-        let printed = document.as_printed();
-        let paper = numbers(&printed, &decker_layout::resolve(&document.layout, "en"));
+        let printed = crate::Printed::of(&document);
+        let paper = numbers(printed.with_names(), &decker_layout::resolve(&document.layout, "en"));
         assert_eq!((text(&paper, "eq:b"), text(&paper, "fig:b")), ("1.2".into(), "1".into()));
         assert!(!paper.labels.contains_key("eq:s"));
     }

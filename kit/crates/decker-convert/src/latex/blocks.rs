@@ -63,10 +63,10 @@ impl Writer<'_> {
                 continue;
             }
             // What is counted apart has rows of its own.
-            let apart = |one: &Block| self.letters.get(&one.id);
+            let apart = |one: &Block| self.numbers.letters.get(one.id);
             let row = decker_doc::row_length(&blocks[index..]);
             let row = blocks[index..index + row].iter().take_while(|one| apart(one) == apart(block)).count();
-            if row > 1 || starts_lettered(block) || self.ranks.contains_key(&block.id) {
+            if row > 1 || starts_lettered(block) || self.numbers.ranks.contains_key(&block.id) {
                 out.push_str(&self.equations(&blocks[index..index + row]));
                 index += row;
                 continue;
@@ -108,7 +108,7 @@ impl Writer<'_> {
     /// What `write` gives for a block that may start a part counted apart: then in the environment that counts so, when
     /// something in it has a number. The entries of the text are cited before, for the numbers they have without it.
     pub(super) fn counted(&mut self, block: &Block, write: impl FnOnce(&mut Self) -> String) -> String {
-        let letter = self.letters.get(&block.id).filter(|_| !self.in_apart).cloned();
+        let letter = self.numbers.letters.get(block.id).filter(|_| !self.in_apart).map(String::from);
         let Some(letter) = letter else { return write(self) };
         self.in_apart = true;
         let written = write(self);

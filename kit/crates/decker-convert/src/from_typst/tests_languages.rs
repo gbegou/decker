@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use decker_doc::Printed;
 use decker_typeset::{Engine, Files, Options};
 
 use super::read;
@@ -56,7 +57,8 @@ fn there_and_back(source: &str) -> (String, String) {
     let to = place.path().join("exported");
     let document = decker_doc::format::read(source, &BTreeSet::new()).expect("a document");
     let files = Files::folder(place.path());
-    crate::typst_project::export(&Engine::new(), &document, &files, &Options::default(), &to).expect("exported");
+    crate::typst_project::export(&Engine::new(), &Printed::of(&document), &files, &Options::default(), &to)
+        .expect("exported");
     let main = std::fs::read_to_string(to.join("main.typ")).expect("read");
     let text = imported(&main);
     (main, text)

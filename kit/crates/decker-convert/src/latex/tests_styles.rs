@@ -5,11 +5,12 @@ use std::process::Command;
 
 use super::tests::run;
 use super::{write, Written};
+use decker_doc::Printed;
 
 /// A document with these lines under its title, and this text, as LaTeX.
 fn written(layout: &str, body: &str) -> Written {
     let text = format!("+++\ntitle = \"Midterm & more\"\nlanguage = \"en\"\n\n{layout}\n+++\n\n{body}");
-    write(&decker_doc::format::read(&text, &BTreeSet::new()).expect("a document"), None)
+    write(&Printed::of(&decker_doc::format::read(&text, &BTreeSet::new()).expect("a document")))
 }
 
 /// The words of the PDF LaTeX makes of it, one space between them, its pages apart; `None` on a computer that

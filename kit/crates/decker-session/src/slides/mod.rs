@@ -85,9 +85,7 @@ pub use presenting::{
 };
 pub use reuse::{create_with_layouts, OverviewSlide, ReuseError, SlidesOverview};
 pub use samples::{LayoutPicture, LayoutSamples};
-pub use shown::{
-    CopyOf, ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, TextShown,
-};
+pub use shown::{ElementFrame, LayerPicture, SlideDelta, SlideLayer, SlideLayers, SlidePage, SlideShown, TextShown};
 pub use spell::{MisspeltSlide, SlideMisspellings, SlideMisspelt, SlideSpelling, SlideSquiggle};
 pub use typing::SlideInput;
 pub use worker::{SlideRequest, SlideSession};
@@ -462,7 +460,7 @@ impl OpenPresentation {
         if let Some(patience) = &self.patience {
             files = files.waited_for_by(Arc::clone(patience));
         }
-        (files, decker_typeset::slides::Options { texts, ..Default::default() })
+        (files, decker_typeset::slides::Options { texts, in_editor: true, ..Default::default() })
     }
 
     /// Says who is asked when the presentation's own Typst code takes long.

@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{
-    from_inside, ApartParts, Block, BlockId, BlockKind, Code, CreditPlace, Document, Figure, Heading, Listing, Part,
+    from_inside, Block, BlockId, BlockKind, Code, CreditPlace, Document, Figure, Heading, Letters, Listing, Part,
     Theorem,
 };
 use decker_layout::FloatPlace;
@@ -29,12 +29,15 @@ pub(crate) const BLOCK_LABEL: &str = "decker-b-";
 /// The labels a cross-reference can name: those of blocks that have a number. Typst
 /// refuses a reference to anything else, and to a block set aside because it could
 /// not be typeset (`failed`): its label is not on the page either.
-pub(crate) fn referable_labels(document: &Document, failed: &BTreeMap<BlockId, String>) -> BTreeSet<String> {
+pub(crate) fn referable_labels(
+    document: &Document,
+    letters: &Letters,
+    failed: &BTreeMap<BlockId, String>,
+) -> BTreeSet<String> {
     let mut labels = BTreeSet::new();
-    let mut parts = ApartParts::of(&document.meta);
     for block in document.blocks() {
         // A heading that is counted apart has no number.
-        let without_number = parts.next(block).is_some() && matches!(block.kind, BlockKind::Heading(_));
+        let without_number = letters.get(block.id).is_some() && matches!(block.kind, BlockKind::Heading(_));
         if failed.contains_key(&block.id) || without_number {
             continue;
         }
@@ -82,7 +85,8 @@ impl Writer<'_> {
 
     /// Before the first part counted apart that cites, cites the entries of the text unseen, for the numbers they have.
     pub(super) fn cite_before_apart(&mut self, block: &Block, inside: &[Block], out: &mut Content) {
-        let is_first = !self.cited_first.is_empty() && self.alone.is_none() && self.letters.contains_key(&block.id);
+        let is_first =
+            !self.cited_first.is_empty() && self.alone.is_none() && self.numbers.letters.get(block.id).is_some();
         if is_first && (cites(block) || inside.iter().any(cites)) {
             let first = std::mem::take(&mut self.cited_first);
             self.cite_unseen(&first, out);
@@ -92,7 +96,7 @@ impl Writer<'_> {
     /// Notes that a block is written which starts a part counted apart, and gives how many notes there are before; `None`
     /// for any other block.
     pub(super) fn enter_apart(&mut self, block: &Block) -> Option<usize> {
-        let letter = self.letters.get(&block.id).filter(|_| self.letter.is_none())?.clone();
+        let letter = self.numbers.letters.get(block.id).filter(|_| self.letter.is_none())?.to_string();
         let notes = self.notes_apart.get(&letter).copied().unwrap_or_default();
         self.letter = Some(letter);
         Some(notes)

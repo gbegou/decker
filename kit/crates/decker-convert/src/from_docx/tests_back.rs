@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
 
-use decker_doc::Document;
+use decker_doc::{Document, Printed};
 
 use super::back;
 
@@ -53,7 +53,7 @@ fn edited(file: &[u8], from: &str, to: &str, by: &str) -> Vec<u8> {
 fn only_what_the_co_author_changed_differs_from_the_base() {
     let place = tempfile::tempdir().expect("a folder");
     let ours = document(TEXT);
-    let file = crate::docx::write(&ours, None, place.path()).expect("written").bytes;
+    let file = crate::docx::write(&Printed::of(&ours), place.path()).expect("written").bytes;
     let file = edited(&file, "The last paragraph.", "The last paragraph, made longer.", "Ben");
 
     let back = back(&file, None, place.path()).expect("read");
@@ -87,7 +87,7 @@ fn a_file_decker_did_not_write_has_no_base() {
 fn changes_tracked_in_word_are_taken_as_made() {
     let place = tempfile::tempdir().expect("a folder");
     let ours = document("The first paragraph.\n");
-    let file = crate::docx::write(&ours, None, place.path()).expect("written").bytes;
+    let file = crate::docx::write(&Printed::of(&ours), place.path()).expect("written").bytes;
     // A word the co-author added with Word's change tracking on.
     let tracked = "paragraph</w:t></w:r><w:ins w:id=\"90\" w:author=\"Ben\" w:date=\"2026-12-09T10:00:00Z\">\
                    <w:r><w:t xml:space=\"preserve\"> of all</w:t></w:r></w:ins><w:r><w:t>";
@@ -102,7 +102,7 @@ fn chapters_stay_in_their_files_when_the_word_file_comes_back() {
     let text = "::: {.chapter file=\"chapters/waves.md\"}\n# Waves\n\nThey rise.\n:::\n\n\
                 ::: {.chapter file=\"chapters/tides.md\"}\n# Tides\n\nThey fall.\n:::\n\n# Last\n\nWords.\n";
     let ours = document(text);
-    let file = crate::docx::write(&ours, None, place.path()).expect("written").bytes;
+    let file = crate::docx::write(&Printed::of(&ours), place.path()).expect("written").bytes;
     // A title of a chapter, and a paragraph of the other.
     let file = edited(&edited(&file, "Tides", "Tides at sea", "Ben"), "They rise.", "They rise and break.", "Ben");
     let back = back(&file, None, place.path()).expect("read");
@@ -118,7 +118,7 @@ fn a_notation_stays_one_in_a_sentence_the_co_author_changed() {
     let notations = "[notations.speed]\nsymbol = \"u\"\n";
     let notations = decker_science::NotationSet::from_toml(notations).expect("notations");
     let ours = document("The speed $speed$ is low.\n\n| Of | Value |\n| --- | --- |\n| $speed$ | 2 |\n");
-    let file = crate::docx::write(&ours, Some(&notations), place.path()).expect("written").bytes;
+    let file = crate::docx::write(&Printed::beside(&ours, &notations), place.path()).expect("written").bytes;
     let file = edited(&edited(&file, "is low", "is very low", "Ben"), ">2<", ">3<", "Ben");
     let back = back(&file, Some(&notations), place.path()).expect("read");
     let merged = accepted(&document(&back.base.expect("a base")), &ours, &document(&back.theirs));
@@ -130,7 +130,7 @@ fn a_notation_stays_one_in_a_sentence_the_co_author_changed() {
 fn a_change_tracked_in_word_is_signed_by_who_made_it() {
     let place = tempfile::tempdir().expect("a folder");
     let ours = document("The first paragraph.\n");
-    let file = crate::docx::write(&ours, None, place.path()).expect("written").bytes;
+    let file = crate::docx::write(&Printed::of(&ours), place.path()).expect("written").bytes;
     let tracked = "paragraph</w:t></w:r><w:ins w:id=\"90\" w:author=\"Eve\" w:date=\"2026-12-09T10:00:00Z\">\
                    <w:r><w:t xml:space=\"preserve\"> of all</w:t></w:r></w:ins><w:r><w:t>";
     // The file does not say who saved it: who tracked the changes did.

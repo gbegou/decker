@@ -5,12 +5,12 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use decker_doc::BlockId;
-use decker_slides::{ElementId, SlideId};
+use decker_slides::{ElementId, SlideId, SlidesPdf};
 use decker_typeset::Engine;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{OpenDocument, OpenPresentation};
+use crate::{CopyOf, OpenDocument, OpenPresentation};
 
 /// Which source of a document or a presentation is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -187,8 +187,9 @@ impl OpenPresentation {
                 .map_err(|error| error.to_string()),
             SourceForm::Typst => {
                 let typeset = self.last_typeset().ok_or(NO_PAGES)?;
-                let options = self.handout_options();
-                let shown = decker_typeset::slides_source_to_show(engine, typeset, self.presentation(), &options);
+                let printed = self.for_file(SlidesPdf::Handout, CopyOf::default())?;
+                let options = self.export_options(&printed, SlidesPdf::Handout).1;
+                let shown = decker_typeset::slides_source_to_show(engine, typeset, printed.with_names(), &options);
                 // What a layout puts on a slide is not on that slide to select: it is of the slide.
                 let presentation = self.presentation();
                 let own = |place: &Option<ElementId>| place.is_none_or(|id| presentation.is_on_a_slide(id));

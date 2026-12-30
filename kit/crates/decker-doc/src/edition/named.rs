@@ -1,7 +1,6 @@
 //! What an edition must not carry of the parts it leaves out: the entries of the bibliography that only they cite, and
 //! the notations and acronyms that only they use. Any of these in a file beside the pages would tell of them.
 
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use decker_science::notations::formula_words;
@@ -13,7 +12,7 @@ use crate::document::Document;
 use crate::numbers::citations;
 
 /// The words of a document or of some slides that may name a notation or an acronym, and the keys they cite.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Named {
     /// The words of the formulas and of the Typst code, and the keys of the acronyms.
     words: BTreeSet<String>,
@@ -23,7 +22,7 @@ pub struct Named {
 
 impl Named {
     /// What a document names, its title and its summary included.
-    fn in_document(document: &Document) -> Named {
+    pub(super) fn in_document(document: &Document) -> Named {
         let mut named = Named::default();
         named.text(&document.meta.title);
         named.text(&document.meta.summary);
@@ -51,8 +50,8 @@ impl Named {
     }
 
     /// The keys of the entries cited.
-    pub fn into_cited(self) -> BTreeSet<String> {
-        self.cited
+    pub fn cited(&self) -> &BTreeSet<String> {
+        &self.cited
     }
 
     /// The notations without those named here. One that another symbol is made with stays.
@@ -102,39 +101,12 @@ impl Named {
     }
 }
 
-impl Document {
-    /// The keys of the entries that only what is left out cite. An entry that nothing cites is not one of them.
-    ///
-    /// ```
-    /// use decker_doc::format::read;
-    ///
-    /// let document = read("As [@a].\n\n::: {.solution}\nSee [@a; @b].\n:::\n", &Default::default())?;
-    /// assert_eq!(document.hidden_entries().into_iter().collect::<Vec<_>>(), ["b"]);
-    /// # Ok::<(), decker_doc::format::FormatError>(())
-    /// ```
-    pub fn hidden_entries(&self) -> BTreeSet<String> {
-        if !self.hides_any() {
-            return BTreeSet::new();
-        }
-        Named::in_document(self).but_for(&Named::in_document(&self.as_printed())).cited
-    }
-
-    /// The notations without those that only what is left out use; the set itself when there are none. One that
-    /// nothing uses stays, and so does one that another symbol is made with.
-    pub fn notations_as_printed<'s>(&self, set: &'s NotationSet) -> Cow<'s, NotationSet> {
-        if !self.hides_any() {
-            return Cow::Borrowed(set);
-        }
-        Cow::Owned(Named::in_document(self).but_for(&Named::in_document(&self.as_printed())).out_of(set))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::edition::Edition;
+    use crate::edition::{Edition, Printed};
 
     #[test]
     fn a_notation_of_a_hidden_solution_is_left_out_unless_something_else_needs_it() {
@@ -148,10 +120,17 @@ mod tests {
                     ::: {.solution}\n$speed = answer + part + code$, the @npsh.\n:::\n";
         let mut document = crate::format::read(text, &BTreeSet::from(["npsh".to_string()])).expect("a document");
         let names = |set: &NotationSet| set.notations.iter().map(|one| one.name.clone()).collect::<Vec<_>>();
-        let printed = document.notations_as_printed(&set).into_owned();
+        let printed = Printed::beside(&document, &set).notations().cloned().expect("a set");
         assert_eq!(names(&printed), ["speed", "part", "whole", "spare", "code"]);
         assert!(printed.acronyms.is_empty());
         document.meta.editions = vec![Edition { shows: vec!["solution".into()], ..Edition::default() }];
-        assert_eq!(names(&document.notations_as_printed(&set)).len(), 6);
+        assert_eq!(names(Printed::beside(&document, &set).notations().expect("a set")).len(), 6);
+    }
+
+    #[test]
+    fn an_entry_that_only_a_solution_cites_is_left_out() {
+        let text = "As [@a].\n\n::: {.solution}\nSee [@a; @b].\n:::\n";
+        let document = crate::format::read(text, &BTreeSet::new()).expect("a document");
+        assert_eq!(Printed::of(&document).entries_left_out().iter().collect::<Vec<_>>(), ["b"]);
     }
 }

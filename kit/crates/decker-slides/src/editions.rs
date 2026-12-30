@@ -6,8 +6,8 @@
 //! tag `handout`. A slide without tags is in both; one with the tag `draft`, which no edition shows, stays in the
 //! editor.
 //!
-//! An edition of its own is a presentation with its slides alone ([`Presentation::in_edition`]): nothing of the others
-//! is in any file made of it, their notes included.
+//! A file has the slides of its edition alone ([`Presentation::printed`], in `printed.rs`): nothing of the others is in
+//! it, their notes included.
 //!
 //! A window does not work any of this out: [`Presentation::shown`] tells it which slides each edition has, and their
 //! numbers.
@@ -25,30 +25,25 @@
 //! An edition of the presentation's own counts its own slides, 1, 2, 3, on the screen as on paper.
 //!
 //! ```
-//! use decker_slides::{slide_label, Output, Presentation, SlideAttrs, SlideNumbers};
+//! use decker_slides::{Presentation, SlideAttrs, SlideNumbers};
 //!
 //! let mut presentation = Presentation::new();
 //! for only in [vec![], vec!["handout".to_string()], vec![]] {
 //!     presentation.push_slide(SlideAttrs { only, ..SlideAttrs::default() });
 //! }
 //!
-//! let number = |presentation: &Presentation, rank| slide_label(presentation, rank, Some(Output::Handout));
-//! assert_eq!(number(&presentation, 1).as_deref(), Some("1.1"));
-//! assert_eq!(number(&presentation, 2).as_deref(), Some("2"));
+//! let on_paper = |presentation: &Presentation, rank: usize| presentation.shown().numbers[rank].handout.clone();
+//! assert_eq!(on_paper(&presentation, 1).as_deref(), Some("1.1"));
+//! assert_eq!(on_paper(&presentation, 2).as_deref(), Some("2"));
 //!
 //! presentation.settings.slide_numbers = SlideNumbers::Each;
-//! assert_eq!(number(&presentation, 2).as_deref(), Some("3"));
+//! assert_eq!(on_paper(&presentation, 2).as_deref(), Some("3"));
 //! ```
-
-use std::borrow::Cow;
-use std::collections::BTreeSet;
 
 use decker_doc::{Edition, Readers, EVERYTHING, HANDOUT, TALK};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::element::{Element, ElementKind};
-use crate::operation::Operation;
 use crate::presentation::Presentation;
 use crate::slide::{Slide, SlideAttrs, SlideId};
 
@@ -158,8 +153,8 @@ impl Presentation {
         });
         let numbers = slides.iter().enumerate().map(|(rank, slide)| SlideNumber {
             slide: slide.id,
-            talk: slide_label(self, rank, Some(Output::Talk)),
-            handout: slide_label(self, rank, Some(Output::Handout)),
+            talk: number_in(self, rank, Output::Talk).map(|number| number.label),
+            handout: number_in(self, rank, Output::Handout).map(|number| number.label),
         });
         SlidesShown { editions: editions.collect(), numbers: numbers.collect() }
     }
@@ -173,90 +168,6 @@ impl Presentation {
     fn own_editions(&self) -> impl Iterator<Item = &Edition> {
         self.meta.editions.iter().filter(|edition| !is_built_in(&edition.id))
     }
-
-    /// The presentation to make an edition from, and which of its slides that is, `None` for all of them. An edition of
-    /// its own is a presentation with nothing but its slides, without their tags.
-    ///
-    /// # Errors
-    ///
-    /// A sentence, when it has no such edition.
-    ///
-    /// ```
-    /// use decker_doc::Edition;
-    /// use decker_slides::{Presentation, SlideAttrs};
-    ///
-    /// let mut talk = Presentation::new();
-    /// for only in [vec![], vec!["short".to_string()], vec!["talk".to_string()]] {
-    ///     talk.push_slide(SlideAttrs { only, ..SlideAttrs::default() });
-    /// }
-    /// talk.meta.editions = vec![Edition { id: "short".into(), shows: vec!["short".into()], ..Edition::default() }];
-    /// assert_eq!(talk.in_edition("short").unwrap().0.slides().len(), 2);
-    /// assert_eq!(talk.in_edition("long").unwrap_err(),
-    ///            "The presentation has no edition \"long\". It has: talk, handout, short, all.");
-    /// ```
-    pub fn in_edition(&self, id: &str) -> Result<(Cow<'_, Presentation>, Option<Output>), String> {
-        if id == EVERYTHING {
-            return Ok((Cow::Borrowed(self), None));
-        }
-        for output in [Output::Talk, Output::Handout] {
-            if id == output.id() {
-                // The slides that are not in it stay, without a page: the numbers are counted over them.
-                return Ok((Cow::Borrowed(self), Some(output)));
-            }
-        }
-        let Some(edition) = self.own_edition(id) else {
-            let known: Vec<String> = self.editions().into_iter().map(|edition| edition.id).collect();
-            return Err(format!("The presentation has no edition \"{id}\". It has: {}.", known.join(", ")));
-        };
-        let mut made = self.keeping(|slide| slide.attrs.readers().are_of(&edition.shows));
-        for slide in made.slides_mut() {
-            slide.attrs.only.clear();
-        }
-        // Their names would tell that there are others.
-        made.meta.editions.clear();
-        // Each slide is in both now: the numbers are the same.
-        Ok((Cow::Owned(made), Some(Output::Talk)))
-    }
-
-    /// A copy with some of its slides alone, and nothing that is said of the others.
-    #[must_use]
-    pub fn keeping(&self, is_kept: impl Fn(&Slide) -> bool) -> Presentation {
-        let mut made = self.clone();
-        let gone: Vec<SlideId> = self.slides().iter().filter(|slide| !is_kept(slide)).map(|slide| slide.id).collect();
-        if gone.is_empty() {
-            return made;
-        }
-        for slide in gone {
-            // It is there: it was just found.
-            let _ = made.apply(Operation::RemoveSlide { slide });
-        }
-        // Nor what the title block knows of the pictures that only they show.
-        let (before, still) = (self.picture_files(), made.picture_files());
-        made.meta.pictures.retain(|one| still.contains(&one.file) || !before.contains(&one.file));
-        // Comments and proposals are for those who write the presentation.
-        made.review = crate::review::Review::default();
-        made.put_right.clear();
-        made
-    }
-
-    /// The files of the pictures its slides, its layouts and its themes show.
-    fn picture_files(&self) -> BTreeSet<String> {
-        let mut found = BTreeSet::new();
-        self.slides().iter().for_each(|slide| gather_pictures(&slide.elements, &mut found));
-        self.layouts().iter().for_each(|layout| gather_pictures(&layout.elements, &mut found));
-        self.themes().iter().for_each(|theme| gather_pictures(&theme.elements, &mut found));
-        found
-    }
-}
-
-/// Adds the files of the pictures among some elements, those in groups too.
-fn gather_pictures(elements: &[Element], found: &mut BTreeSet<String>) {
-    for element in elements {
-        if let ElementKind::Picture(picture) = &element.kind {
-            found.insert(picture.picture.source.clone());
-        }
-        gather_pictures(element.kind.children(), found);
-    }
 }
 
 /// Whether an id is that of an edition every presentation has.
@@ -265,48 +176,62 @@ pub fn is_built_in(id: &str) -> bool {
 }
 
 /// How many of some slides are in an output.
-pub fn slides_in(slides: &[Slide], output: Output) -> usize {
+fn slides_in(slides: &[Slide], output: Output) -> usize {
     slides.iter().filter(|slide| slide.attrs.is_in(output)).count()
 }
 
-/// The output whose slides are counted for the number of a slide in `output` (`None` for the editor); `None` for a
-/// slide without one: a draft, or a slide that is not in the output.
-fn counted(presentation: &Presentation, attrs: &SlideAttrs, output: Option<Output>) -> Option<Output> {
-    let shown = match output {
-        Some(output) => Some(output).filter(|output| attrs.is_in(*output)),
-        None => [Output::Talk, Output::Handout].into_iter().find(|output| attrs.is_in(*output)),
-    }?;
-    let of_talk = presentation.settings.slide_numbers == SlideNumbers::Talk && attrs.is_in(Output::Talk);
-    Some(if of_talk { Output::Talk } else { shown })
+/// The number of a slide, and how many there are: "2 / 12".
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct OfAll {
+    /// Its number.
+    label: String,
+    /// The count beside it.
+    count: usize,
 }
 
-/// The number of the slide of a rank (from 0) in an output, or as the editor shows it (`None`), in the way the
-/// presentation chose (see the top of this module); `None` when the slide has none.
+/// The number of the slide of a rank (from 0) in an output, in the way the presentation chose (see the top of this
+/// module); `None` when the slide is not in it.
 ///
 /// A presentation without a slide in its talk is a handout alone: its slides are counted.
-pub fn slide_label(presentation: &Presentation, rank: usize, output: Option<Output>) -> Option<String> {
+pub(crate) fn number_in(presentation: &Presentation, rank: usize, output: Output) -> Option<OfAll> {
     let slides = presentation.slides();
-    let counted = counted(presentation, &slides.get(rank)?.attrs, output)?;
+    let attrs = &slides.get(rank)?.attrs;
+    if !attrs.is_in(output) {
+        return None;
+    }
+    let by_talk = presentation.settings.slide_numbers == SlideNumbers::Talk;
+    let counted = if by_talk && attrs.is_in(Output::Talk) { Output::Talk } else { output };
     let until = &slides[..=rank];
-    let between = presentation.settings.slide_numbers == SlideNumbers::Talk && counted == Output::Handout;
-    if !between || slides_in(slides, Output::Talk) == 0 {
-        return Some(slides_in(until, counted).to_string());
+    let talk = slides_in(slides, Output::Talk);
+    let count = if by_talk && talk > 0 { talk } else { slides_in(slides, output) };
+    if !by_talk || counted == Output::Talk || talk == 0 {
+        return Some(OfAll { label: slides_in(until, counted).to_string(), count });
     }
     // After the last slide of the talk before it, the ones that are only on paper.
     let start = until.iter().rposition(|slide| slide.attrs.is_in(Output::Talk)).map_or(0, |at| at + 1);
-    Some(format!("{}.{}", slides_in(until, Output::Talk), slides_in(&until[start..], Output::Handout)))
+    let label = format!("{}.{}", slides_in(until, Output::Talk), slides_in(&until[start..], Output::Handout));
+    Some(OfAll { label, count })
 }
 
-/// How many slides there are beside the number of one in an output, or in the editor (`None`): those of the talk, or
-/// those of the output where each counts its own.
-pub fn slide_count(presentation: &Presentation, rank: usize, output: Option<Output>) -> usize {
-    let slides = presentation.slides();
-    let talk = slides_in(slides, Output::Talk);
-    if presentation.settings.slide_numbers == SlideNumbers::Talk && talk > 0 {
-        return talk;
+/// The number that the slide of a rank (from 0) shows: in the talk, or in the handout for a slide that is only there.
+/// `None` for a draft. A copy made for a file ([`Presentation::printed`]) has the numbers of that file.
+pub fn slide_label(presentation: &Presentation, rank: usize) -> Option<String> {
+    Some(shown_number(presentation, rank)?.label)
+}
+
+/// How many slides there are beside the number of one: those of the talk, or those of the handout where it counts its
+/// own.
+pub fn slide_count(presentation: &Presentation, rank: usize) -> usize {
+    let talk = || slides_in(presentation.slides(), Output::Talk);
+    shown_number(presentation, rank).map_or_else(talk, |number| number.count)
+}
+
+/// See [`slide_label`] and [`slide_count`].
+fn shown_number(presentation: &Presentation, rank: usize) -> Option<OfAll> {
+    if let Some(kept) = presentation.kept_numbers.get(&presentation.slides().get(rank)?.id) {
+        return Some(kept.clone());
     }
-    let shown = output.or_else(|| counted(presentation, &slides.get(rank)?.attrs, None));
-    slides_in(slides, shown.unwrap_or(Output::Talk))
+    [Output::Talk, Output::Handout].into_iter().find_map(|output| number_in(presentation, rank, output))
 }
 
 #[cfg(test)]
@@ -350,22 +275,15 @@ mod tests {
         talk.meta.editions = vec![edition("short", "short"), edition("talk", "short")];
         let ids: Vec<String> = talk.editions().into_iter().map(|one| one.id).collect();
         assert_eq!(ids, ["talk", "handout", "short", "all"]);
-        let (made, output) = talk.in_edition("short").expect("an edition");
-        assert_eq!((numbers(&made, output), numbers(&made, None)), ("1 2 3".to_string(), "1 2 3".to_string()));
-        let kept: Vec<_> = made.slides().iter().map(|slide| slide.id).collect();
-        assert_eq!(kept, [0, 4, 5].map(|rank| talk.slides()[rank].id));
-        assert!(made.meta.editions.is_empty() && made.slides().iter().all(|slide| slide.attrs.only.is_empty()));
-        // The others keep the slides that have no page in them, for the numbers.
-        assert_eq!(
-            talk.in_edition("handout").map(|(made, output)| (made.slides().len(), output)),
-            Ok((6, Some(Output::Handout)))
-        );
-        assert_eq!(talk.in_edition("all").map(|(_, output)| output), Ok(None));
     }
 
     /// The numbers of all the slides in an output, a hyphen for none.
     fn numbers(presentation: &Presentation, output: Option<Output>) -> String {
-        let of = |rank| slide_label(presentation, rank, output).unwrap_or_else(|| "-".into());
+        let label = |rank| match output {
+            Some(output) => number_in(presentation, rank, output).map(|number| number.label),
+            None => slide_label(presentation, rank),
+        };
+        let of = |rank| label(rank).unwrap_or_else(|| "-".into());
         (0..presentation.slides().len()).map(of).collect::<Vec<_>>().join(" ")
     }
 
@@ -375,14 +293,12 @@ mod tests {
         assert_eq!(numbers(&presentation, Some(Output::Talk)), "- 1 2 - - - 3");
         assert_eq!(numbers(&presentation, Some(Output::Handout)), "0.1 1 - 2.1 - 2.2 3");
         assert_eq!(numbers(&presentation, None), "0.1 1 2 2.1 - 2.2 3");
-        for output in [None, Some(Output::Talk), Some(Output::Handout)] {
-            assert_eq!(slide_count(&presentation, 3, output), 3);
-        }
-        assert_eq!(slide_label(&presentation, 9, None), None);
+        assert_eq!((0..7).map(|rank| slide_count(&presentation, rank)).collect::<Vec<_>>(), [3; 7]);
+        assert_eq!(slide_label(&presentation, 9), None);
         // With nothing to present, the handout counts its own.
         let paper = slides(&[PAPER, DRAFT, PAPER]);
         assert_eq!(numbers(&paper, Some(Output::Handout)), "1 - 2");
-        assert_eq!(slide_count(&paper, 0, Some(Output::Handout)), 2);
+        assert_eq!(slide_count(&paper, 0), 2);
     }
 
     #[test]
@@ -393,7 +309,7 @@ mod tests {
         assert_eq!(numbers(&presentation, Some(Output::Handout)), "- 1 2 - 3");
         // The editor: the number in the talk, else that in the handout.
         assert_eq!(numbers(&presentation, None), "1 1 2 - 2");
-        assert_eq!(slide_count(&presentation, 4, Some(Output::Handout)), 3);
-        assert_eq!((slide_count(&presentation, 4, None), slide_count(&presentation, 1, None)), (2, 3));
+        assert_eq!(number_in(&presentation, 4, Output::Handout).map(|number| number.count), Some(3));
+        assert_eq!((slide_count(&presentation, 4), slide_count(&presentation, 1)), (2, 3));
     }
 }

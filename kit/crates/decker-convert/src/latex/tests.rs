@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 
-use decker_doc::Document;
+use decker_doc::{Document, Printed};
 
 use super::{export, write, Written};
 
@@ -107,12 +107,12 @@ pub(super) fn read(text: &str) -> Document {
 
 /// Writes a document given as its file format.
 fn written(text: &str) -> Written {
-    write(&read(text), None)
+    write(&Printed::of(&read(text)))
 }
 
 #[test]
 fn an_empty_document_is_a_whole_file() {
-    let written = write(&Document::new(), None);
+    let written = write(&Printed::of(&Document::new()));
     assert!(written.tex.starts_with("\\documentclass[11pt]{article}\n"), "{}", written.tex);
     assert!(written.tex.ends_with("\\begin{document}\n\n\\end{document}\n"), "{}", written.tex);
     assert!(written.diagnostics.is_empty());
@@ -244,7 +244,7 @@ fn notations_are_the_commands_of_their_file() {
     let notations = "[notations.velocity]\nsymbol = 'bold(u)'\ndescription = 'Velocity'\n";
     let set = decker_science::notations::NotationSet::from_toml(notations).expect("notations");
     let document = read("The flow $velocity$.\n");
-    let tex = write(&document, Some(&set)).tex;
+    let tex = write(&Printed::beside(&document, &set)).tex;
     assert!(tex.contains(r"The flow $\velocity$."), "{tex}");
     assert!(tex.contains("\\makenomenclature\n\\input{notations}\n"), "{tex}");
 }
@@ -263,7 +263,7 @@ fn latex_typesets_the_exported_folder() {
     std::fs::write(from.join("figures/tank.png"), PICTURE).expect("written");
     std::fs::write(from.join("references.bib"), REFERENCES).expect("written");
 
-    let (written, files) = export(&read(PAPER), None, &from, &to).expect("exported");
+    let (written, files) = export(&Printed::of(&read(PAPER)), &from, &to).expect("exported");
     assert_eq!(files, ["main.tex", "references.bib", "figures/tank.png"]);
     let codes: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
     assert_eq!(codes, ["latex.references"], "{:?}", written.diagnostics);
@@ -291,7 +291,7 @@ fn what_the_export_writes_the_importer_reads_back() {
     let notations = include_str!("../../../../apps/manual/samples/pendulum/notations.toml");
     let before = decker_doc::format::read(source, &std::collections::BTreeSet::new()).expect("a document");
     let set = decker_science::notations::NotationSet::from_toml(notations).expect("notations");
-    let written = write(&before, Some(&set));
+    let written = write(&Printed::beside(&before, &set));
     // What the file of the notations defines.
     let defined = "\\newcommand{\\period}{T}\\newcommand{\\length}{\\ell}\\newcommand{\\amplitude}{\\theta_0}\
                    \\DeclareAcronym{agm}{short = {AGM}, long = {arithmetic-geometric mean}}";
@@ -320,7 +320,7 @@ fn a_table_longer_than_a_page_goes_on_the_next_one() {
     for header in ["", "[layout.captions]\ntable_above = false\n", "[layout]\nbase = \"Thesis\"\nbase_version = 1\n"] {
         let place = tempfile::tempdir().expect("a folder");
         let document = read(&long(header, 90));
-        let (written, _) = export(&document, None, place.path(), &place.path().join("out")).expect("exported");
+        let (written, _) = export(&Printed::of(&document), place.path(), &place.path().join("out")).expect("exported");
         let tex = &written.tex;
         assert!(tex.contains("\\begin{longtable}{ll}") && !tex.contains("\\begin{table}"), "{tex}");
         assert_eq!(tex.matches("\\caption{The runs.}\\label{tab:runs} \\\\").count(), 1, "{tex}");

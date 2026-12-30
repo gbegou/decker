@@ -11,10 +11,9 @@ use decker_science::notations::{formula_words, rename_in_formula};
 use decker_text::{InlineKind, Text};
 
 use crate::edit::{Position, Selection};
-use crate::editions::{slide_label, Output};
+use crate::editions::slide_label;
 use crate::element::{Element, ElementKind};
 use crate::presentation::{Container, Presentation};
-use crate::slide::Slide;
 
 /// One use of a notation or an acronym in a presentation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,12 +59,12 @@ impl Presentation {
         finder.uses
     }
 
-    /// What some of its slides name, with their notes, and what the title block, the layouts and the themes do: the
+    /// What its slides name, with their notes, and what the title block, the layouts and the themes do: the
     /// notations, the acronyms and the entries that a file of these slides needs.
-    pub fn named_by(&self, is_printed: impl Fn(&Slide) -> bool) -> Named {
+    pub(crate) fn named(&self) -> Named {
         let mut named = Named::default();
         [&self.meta.title, &self.meta.summary].into_iter().for_each(|text| named.text(text));
-        for slide in self.slides().iter().filter(|slide| is_printed(slide)) {
+        for slide in self.slides() {
             name_elements(&slide.elements, &mut named);
             named.text(&slide.notes);
         }
@@ -89,17 +88,12 @@ fn name_elements(elements: &[Element], named: &mut Named) {
     }
 }
 
-/// The notations that the slides of an output use, for its list of symbols: on the slides themselves
-/// and on their layouts, not in the notes, which nobody sees beside the list. For the editor
-/// (`None`), those of all the slides but the drafts.
-pub fn shown_notations(
-    presentation: &Presentation,
-    output: Option<Output>,
-    known: &dyn Fn(&str) -> bool,
-) -> BTreeSet<String> {
+/// The notations that the slides that have a number use, for the list of symbols: on the slides themselves
+/// and on their layouts, not in the notes, which nobody sees beside the list.
+pub fn shown_notations(presentation: &Presentation, known: &dyn Fn(&str) -> bool) -> BTreeSet<String> {
     let mut finder = Finder { known, shown: true, uses: Vec::new() };
     for (rank, slide) in presentation.slides().iter().enumerate() {
-        if slide_label(presentation, rank, output).is_some() {
+        if slide_label(presentation, rank).is_some() {
             let container = Container::Slide(slide.id);
             finder.in_elements(&container, &slide.elements);
             finder.in_elements(&container, &presentation.look_of(slide).layout.elements);

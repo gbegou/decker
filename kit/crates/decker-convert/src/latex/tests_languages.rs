@@ -4,11 +4,12 @@
 use std::collections::BTreeSet;
 
 use super::write;
+use decker_doc::Printed;
 
 /// Writes a document given in decker's file format.
 fn tex(source: &str) -> super::Written {
     let document = decker_doc::format::read(source, &BTreeSet::new()).expect("a document");
-    write(&document, None)
+    write(&Printed::of(&document))
 }
 
 /// The main language is the last option of `babel`; the others come before it.

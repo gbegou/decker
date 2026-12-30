@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use decker_corpus::long::{Filling, Long};
-use decker_doc::Document;
+use decker_doc::{Document, Printed};
 
 use super::{export, source_to_show};
 
@@ -11,8 +11,8 @@ use super::{export, source_to_show};
 /// the blocks are in the order of the document.
 fn cut(document: &Document) -> Vec<String> {
     let folder = tempfile::tempdir().expect("a folder");
-    let (tex, places) = source_to_show(document, None, folder.path());
-    let (written, _) = export(document, None, folder.path(), &folder.path().join("to")).expect("exported");
+    let (tex, places) = source_to_show(&Printed::of(document), folder.path());
+    let (written, _) = export(&Printed::of(document), folder.path(), &folder.path().join("to")).expect("exported");
     assert_eq!(tex, written.tex);
     let ids: Vec<_> = places.iter().map(|(block, _)| *block).collect();
     let of_document = document.blocks().iter().map(|block| block.id).filter(|id| ids.contains(id));
@@ -82,7 +82,7 @@ fn a_picture_has_the_name_it_gets_in_the_export() {
     std::fs::write(folder.path().join("flux.svg"), "<svg/>").expect("written");
     let source = "![Flux.](flux.svg)\n\n![Lost.](lost.svg)\n";
     let document = decker_doc::format::read(source, &BTreeSet::new()).expect("a document");
-    let (tex, _) = source_to_show(&document, None, folder.path());
+    let (tex, _) = source_to_show(&Printed::of(&document), folder.path());
     assert!(tex.contains("{flux.svg.pdf}") && tex.contains("{lost.svg}"), "{tex}");
 }
 

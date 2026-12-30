@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::Document;
+use decker_doc::{Document, Printed};
 
 use super::read;
 use super::tests::{import, p, r, styled, written};
@@ -19,7 +19,7 @@ fn body_of(document: &Document) -> String {
 fn round_trip(text: &str) -> (Document, Document) {
     let place = tempfile::tempdir().expect("a folder");
     let original = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
-    let written = crate::docx::write(&original, None, place.path()).expect("written");
+    let written = crate::docx::write(&Printed::of(&original), place.path()).expect("written");
     (original, read(&written.bytes).expect("read").document)
 }
 

@@ -26,7 +26,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use decker_doc::edit::{Decision, Editor, Scope, Stamp};
-use decker_doc::{resaved, signed_words, translated, Diagnostic, Document, Place, SignedWords};
+use decker_doc::{resaved, signed_words, translated, Asked, Diagnostic, Document, Place, Printed, SignedWords};
 use decker_science::NotationSet;
 
 use super::package::Package;
@@ -68,7 +68,8 @@ pub fn back(bytes: &[u8], notations: Option<&NotationSet>, folder: &Path) -> Res
     diagnostics.retain(|said| said.code != super::UNSIGNED);
     let sent = imported.original.as_ref().and_then(|original| {
         let sent = settled(decker_doc::format::read(original, &acronyms(notations)).ok()?);
-        let file = crate::docx::write(&sent, notations, folder).ok()?;
+        let printed = Printed::new(&sent, Asked { notations, ..Asked::default() }).ok()?;
+        let file = crate::docx::write(&printed, folder).ok()?;
         Some((sent, settled(read(&file.bytes).ok()?.document)))
     });
     if imported.original.is_some() && sent.is_none() {

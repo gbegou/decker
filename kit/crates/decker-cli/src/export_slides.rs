@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use decker_convert::{pptx, typst_project, Cleaner};
 use decker_session::{CopyOf, OpenPresentation, PictureFormat, SlidesPdf};
 use decker_typeset::Engine;
 
@@ -28,11 +29,12 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
         Format::Svg => pictures(&mut open, of, PictureFormat::Svg, &to(&folder)?),
         Format::Png => pictures(&mut open, of, PictureFormat::Png, &to(&folder)?),
         Format::Typst => {
-            let (made, files, options) = open.typesetting_of(of.0, of.1)?;
+            let printed = open.for_file(of.0, of.1)?;
+            let (files, options) = open.export_options(&printed, of.0);
             let (engine, to) = (Engine::new(), to(&folder)?);
-            let written = decker_convert::typst_project::export_presentation(&engine, &made, &files, &options, &to);
+            let written = typst_project::export_presentation(&engine, &printed, &files, &options, &to);
             let (files, problems) = written.map_err(|error| error.to_string())?;
-            report::print_presentation(&made, &problems);
+            report::print_presentation(printed.with_names(), &problems);
             said(&to, files.len());
             Ok(())
         }
@@ -44,10 +46,9 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
 
 /// Writes the PowerPoint file.
 fn powerpoint(open: &OpenPresentation, copied: CopyOf<'_>, to: &Path) -> Result<(), String> {
-    let (made, folder) = (open.for_powerpoint(copied)?, open.folder().path());
-    let problems = decker_convert::pptx::export(&made, open.companions().notations.as_ref(), folder, to)
-        .map_err(|error| error.to_string())?;
-    report::print_presentation(&made, &problems);
+    let printed = open.for_powerpoint(copied)?;
+    let problems = pptx::export(&printed, open.folder().path(), to).map_err(|error| error.to_string())?;
+    report::print_presentation(printed.with_names(), &problems);
     println!("{}", to.display());
     Ok(())
 }
@@ -63,7 +64,7 @@ fn pictures(
     // The pages of every slide are the editor's: typeset first. It also says what is wrong.
     let delta = open.refresh(&engine);
     report::print_presentation(open.presentation(), &delta.diagnostics);
-    let mut cleaner = decker_convert::Cleaner::new(&open.presentation().meta);
+    let mut cleaner = Cleaner::of(&open.for_file(of.0, of.1)?);
     let files = open.pictures(&engine, of, format, to, &mut |name, content| cleaner.file(name, content))?;
     report::print_presentation(open.presentation(), &cleaner.finish());
     said(to, files.len());

@@ -85,10 +85,11 @@ pub use left_at::{FoundAgain, LeftAt};
 pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};
 pub use notations::{NotationsChanged, NotationsError};
 pub use pages::{Delta, EchoDelta};
+pub use pdf::BuiltPdf;
 pub use receive::Keep;
 pub use source::SourceError;
 pub use spell::Squiggle;
-pub use values::{ForFile, ValueChange, ValueRow, ValuesView};
+pub use values::{ValueChange, ValueRow, ValuesView};
 pub(crate) use variants::VARIANT;
 
 /// Typing goes on as one step of undo until the person stops for this long.

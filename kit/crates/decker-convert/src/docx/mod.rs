@@ -102,7 +102,7 @@ mod title;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
-use decker_doc::{BlockId, Diagnostic, Document, Numbers, Place};
+use decker_doc::{BlockId, Diagnostic, Document, Numbers, Place, Printed};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NotationSet;
 use decker_text::Revision;
@@ -202,43 +202,33 @@ struct Writer<'a> {
 }
 
 /// Writes a document as a Word file. `folder` is the document's folder, where its
-/// pictures and bibliography are read.
+/// pictures and bibliography are read. When one chapter is to be written, it is alone in the file: its numbers are those
+/// it has in the whole, and a reference to another chapter is plain words.
 ///
 /// ```
 /// use std::collections::BTreeSet;
 ///
+/// use decker_doc::Printed;
+///
 /// let document = decker_doc::format::read("# Waves\n\nDeep *water*.\n", &BTreeSet::new())?;
-/// let written = decker_convert::docx::write(&document, None, std::path::Path::new("."))?;
+/// let written = decker_convert::docx::write(&Printed::of(&document), std::path::Path::new("."))?;
 /// assert!(written.bytes.starts_with(b"PK"), "a zip archive");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
 ///
-/// [`ConvertError::Zip`] if the archive cannot be made, which no document is known to
-/// cause. A picture or a bibliography that is not there is not an error: it is a
+/// [`ConvertError::NoChapter`] when no chapter is in the file asked for, [`ConvertError::Zip`] if the archive cannot be
+/// made, which no document is known to cause. A picture or a bibliography that is not there is not an error: it is a
 /// diagnostic, and the rest is written.
-pub fn write(document: &Document, notations: Option<&NotationSet>, folder: &Path) -> Result<Written, ConvertError> {
-    write_part(document, None, notations, folder)
-}
-
-/// Writes a document as [`write()`] does or, with the file of a chapter, that chapter alone: its numbers are those
-/// it has in the whole, and a reference to another chapter is plain words.
-fn write_part(
-    document: &Document,
-    chapter: Option<&str>,
-    notations: Option<&NotationSet>,
-    folder: &Path,
-) -> Result<Written, ConvertError> {
-    let mut cleaner = Cleaner::of(document);
-    let in_paper = notations.map(|set| document.notations_as_printed(set));
-    let notations = in_paper.as_deref();
-    let shown = crate::anonymous::document(document);
-    let only = chapter.map(|file| crate::chapter_only::cut(shown.as_ref(), file)).transpose()?;
+pub fn write(printed: &Printed<'_, Document>, folder: &Path) -> Result<Written, ConvertError> {
+    let mut cleaner = Cleaner::of(printed);
+    let shown = crate::anonymous::document(printed);
+    let only = printed.chapter().map(|file| crate::chapter_only::cut(shown.as_ref(), file)).transpose()?;
     let document = only.as_ref().map_or(shown.as_ref(), |only| &only.document);
     // Word takes no drawing of decker, nor a vector picture: each drawing is a PNG.
     let pictured = crate::drawings::as_pictures(document, folder, crate::drawings::Kind::Word, "word.drawing");
-    let mut writer = Writer::new(&pictured.document, only.as_ref(), notations, folder, &mut cleaner);
+    let mut writer = Writer::new(&pictured.document, only.as_ref(), printed.notations(), folder, &mut cleaner);
     for (source, bytes) in pictured.pictures {
         let name = format!("image{}.png", writer.media.len() + 1);
         writer.media.push(pictures::Media { source, name, bytes, svg: None });
@@ -251,23 +241,14 @@ fn write_part(
     Ok(Written { bytes: package::zip(&parts)?, diagnostics })
 }
 
-/// Writes `document`, whose folder is `from`, as the Word file `to`, making the folders
-/// it is in. With the file of a chapter (`chapters/tank.md`), only that chapter is written, with the numbers it has
-/// in the document. Gives the diagnostics of [`write()`].
+/// Writes a document, whose folder is `from`, as the Word file `to`, making the folders
+/// it is in. Gives the diagnostics of [`write()`].
 ///
 /// # Errors
 ///
-/// [`ConvertError::NoChapter`] when no chapter is in that file,
-/// [`ConvertError::Io`] when the file cannot be written, [`ConvertError::Zip`] as for
-/// [`write()`].
-pub fn export(
-    document: &Document,
-    chapter: Option<&str>,
-    notations: Option<&NotationSet>,
-    from: &Path,
-    to: &Path,
-) -> Result<Vec<Diagnostic>, ConvertError> {
-    let written = write_part(document, chapter, notations, from)?;
+/// [`ConvertError::Io`] when the file cannot be written, and those of [`write()`].
+pub fn export(printed: &Printed<'_, Document>, from: &Path, to: &Path) -> Result<Vec<Diagnostic>, ConvertError> {
+    let written = write(printed, from)?;
     let io = |source| ConvertError::Io { path: to.display().to_string(), source };
     if let Some(parent) = to.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(io)?;
@@ -306,8 +287,7 @@ impl<'a> Writer<'a> {
             language: &document.meta.language,
             code: "docx.bibliography",
         };
-        let (bibliography, mut diagnostics) =
-            crate::cited::Bibliography::read(&sources, &decker_doc::citations_of(document));
+        let (bibliography, mut diagnostics) = crate::cited::Bibliography::read(&sources, &numbers.citations(document));
         let bookmarks = label_bookmarks(&numbers);
         let marks = comments::Marks::new(document, &mut diagnostics);
         diagnostics.extend(only.iter().flat_map(|only| only.diagnostics.clone()));

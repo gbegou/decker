@@ -16,6 +16,8 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use decker_convert::{from_docx, from_latex, from_pandoc, from_pptx, from_typst, html};
+use decker_doc::{Asked, Printed};
+use decker_slides::SlidesPdf;
 
 /// The readers as `cargo fuzz` calls them, with what damages their files.
 #[path = "../../../fuzz/src/lib.rs"]
@@ -50,7 +52,7 @@ fn samples() -> PathBuf {
 fn word_file() -> Vec<u8> {
     let text = std::fs::read_to_string(samples().join("everything.md")).expect("the sample is there");
     let document = decker_doc::format::read(&text, &Default::default()).expect("a document");
-    decker_convert::docx::write(&document, None, &samples()).expect("written").bytes
+    decker_convert::docx::write(&Printed::of(&document), &samples()).expect("written").bytes
 }
 
 /// The sample presentation as a PowerPoint file, written by our own exporter.
@@ -58,7 +60,12 @@ fn powerpoint_file() -> Vec<u8> {
     let folder = samples().join("talk");
     let text = std::fs::read_to_string(folder.join("presentation.toml")).expect("the sample is there");
     let presentation = decker_slides::format::read(&text, &Default::default()).expect("a presentation");
-    decker_convert::pptx::write(&presentation, None, &folder).expect("written").bytes
+    decker_convert::pptx::write(
+        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
+        &folder,
+    )
+    .expect("written")
+    .bytes
 }
 
 /// An Office file made of these parts.
@@ -162,8 +169,8 @@ fn brackets_opened_by_thousands_take_a_time_that_grows_with_their_number() {
 fn a_text_cut_or_scrambled_anywhere_is_read_without_a_crash() {
     let text = std::fs::read_to_string(samples().join("everything.md")).expect("the sample is there");
     let document = decker_doc::format::read(&text, &Default::default()).expect("a document");
-    let latex = decker_convert::latex::write(&document, None).tex;
-    let pandoc = decker_convert::pandoc::write(&document, None).markdown;
+    let latex = decker_convert::latex::write(&Printed::of(&document)).tex;
+    let pandoc = decker_convert::pandoc::write(&Printed::of(&document)).markdown;
     let page = html::write_blocks(&document.blocks().iter().map(|block| block.kind.clone()).collect::<Vec<_>>());
     let talk = std::fs::read_to_string(samples().join("talk/presentation.toml")).expect("the sample is there");
     let typst = "#set page(width: 10cm)\n= Tides <a>\nThe *sea* $x^2 + sum_(i=0)^n a_i$ @a #figure(image(\"a.png\"), \
@@ -427,9 +434,9 @@ fn links_and_whole_paths_lead_to_no_file_of_the_person() {
     let text = "---\nbibliography: refs.bib\n---\n\n![A.](far.png){#fig:a}\n\nAs @fig:a.\n";
     let document = decker_doc::format::read(text, &Default::default()).expect("a document");
     let out = deep.join("out");
-    decker_convert::latex::export(&document, None, &own, &out).expect("exported");
-    decker_convert::pandoc::export(&document, None, &own, &deep.join("pandoc")).expect("exported");
-    let word = decker_convert::docx::write(&document, None, &own).expect("written").bytes;
+    decker_convert::latex::export(&Printed::of(&document), &own, &out).expect("exported");
+    decker_convert::pandoc::export(&Printed::of(&document), &own, &deep.join("pandoc")).expect("exported");
+    let word = decker_convert::docx::write(&Printed::of(&document), &own).expect("written").bytes;
     let mut files: Vec<(String, Vec<u8>)> = parts(&word);
     let mut left = vec![out, deep.join("pandoc")];
     while let Some(path) = left.pop() {

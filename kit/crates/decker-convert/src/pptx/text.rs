@@ -176,7 +176,7 @@ impl Writer<'_> {
     /// decker does, the number itself, as text.
     fn number_field(&mut self, part: &mut Part, style: &CharStyle, defaults: &RunDefaults) -> String {
         if let Some(rank) = part.slide.filter(|_| !self.counted_alike) {
-            let number = decker_slides::slide_label(self.presentation, rank, None).unwrap_or_default();
+            let number = decker_slides::slide_label(self.presentation, rank).unwrap_or_default();
             return self.plain_run(part, &number, style, defaults);
         }
         self.fields += 1;

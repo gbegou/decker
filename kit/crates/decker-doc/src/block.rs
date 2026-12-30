@@ -217,7 +217,7 @@ pub struct Equation {
     #[serde(default)]
     pub alt: String,
     /// Whether it goes with the equation right above it, the `=` of both in one column
-    /// ([`crate::EquationRows`]).
+    /// (`equation_row.rs`).
     #[serde(default)]
     pub aligned: bool,
     /// Whether it shares its number with those aligned under it, each with a letter: 3a, 3b.

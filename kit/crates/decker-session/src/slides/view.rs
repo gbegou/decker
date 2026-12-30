@@ -33,13 +33,13 @@ use std::sync::Arc;
 
 use decker_doc::{usual_of_slides, Audience, Diagnostic};
 use decker_science::Values;
-use decker_slides::{Container, Element, ElementId, Output, Presentation, SlideAttrs, SlideId, SlidesPdf};
+use decker_slides::{Container, Element, ElementId, Presentation, SlideAttrs, SlideId, SlidesPdf};
 use decker_typeset::slides::{
     geometry, stands_alone, typeset, typeset_after, Options, Pages, SlideGeometry, Typeset, LAYER_MARGIN,
 };
 use decker_typeset::{Engine, Files};
 
-use super::shown::{printed, LayerPicture, Printed, SlideLayer, SlideLayers, SlidePage};
+use super::shown::{LayerPicture, SlideLayer, SlideLayers, SlidePage};
 use super::whole::{failed_in, fingerprint, Reported, SlideJob, SlideWhole, SlidesLaid};
 use crate::view::{page, PageView};
 use crate::whole::State;
@@ -72,9 +72,9 @@ pub(crate) struct SlideView {
     /// changed.
     clicks: Option<(PlayedOf, Typeset)>,
     /// The slides in layers, for the windows that play their builds, with the state and the
-    /// output they were typeset at: made and made again as `clicks`, when a slide cannot be
+    /// edition they were typeset at: made and made again as `clicks`, when a slide cannot be
     /// typeset alone.
-    layers: Option<(PlayedOf, Option<Output>, Typeset)>,
+    layers: Option<(PlayedOf, Typeset)>,
     /// The slides typeset alone to be presented, at one state.
     played: Played,
     /// The preamble of the presentation at the last run: when it changes, what Typst
@@ -280,8 +280,7 @@ impl SlideView {
     }
 
     /// The talk typeset one page a click, or the edition presented: kept, and made again only when the presentation
-    /// changed. Only its slides are in it, numbered among
-    /// themselves. The elements refused on the canvas are set aside here too.
+    /// changed. The elements refused on the canvas are set aside here too.
     ///
     /// # Errors
     ///
@@ -290,8 +289,7 @@ impl SlideView {
         let fresh = self.clicks.as_ref().is_some_and(|(at, _)| *at == asked.played());
         if !fresh {
             let failed = self.still_failed(asked.presentation);
-            let output = asked.edition.output;
-            let options = Options { pages: Pages::Clicks, output, failed, ..asked.options.clone() };
+            let options = Options { pages: Pages::Clicks, failed, ..asked.options.clone() };
             self.clicks = Some((asked.played(), asked.typeset(&options)?));
         }
         // `as_ref` lends what is inside the `Option`; it was set just above if missing.
@@ -301,43 +299,33 @@ impl SlideView {
     /// The pages of an output of the presentation. The talk's are those kept for presenting
     /// (made then if needed); those of every slide are the editor's; the
     /// handout's and the notes' are typeset then and not kept: they are made only on export,
-    /// and their numbers differ from the editor's. So are the pages of an edition that is asked for, and those with
-    /// values that are not the presentation's.
+    /// and their numbers differ from the editor's. So are the pages when an edition or other values were chosen.
     ///
     /// The answer is a `Cow` ("clone on write"): a loan of the pages that are kept, or pages
     /// of its own.
     ///
     /// # Errors
     ///
-    /// A sentence: there are no pages yet, the output has no slide, or Typst refused the
-    /// presentation.
-    pub fn output(
-        &mut self,
-        asked: Asked<'_>,
-        of: SlidesPdf,
-        edition: Option<&str>,
-    ) -> Result<Cow<'_, Typeset>, String> {
-        let Printed { presentation, pages, output } = printed(asked.presentation, of, edition)?;
-        if edition.is_some() || asked.edition.values.is_some() {
-            let failed = self.still_failed(&presentation);
-            let options = Options { pages, output, failed, ..asked.options.clone() };
-            return Asked { presentation: &presentation, ..asked }.typeset(&options).map(Cow::Owned);
-        }
+    /// A sentence: there are no pages yet, or Typst refused the presentation.
+    pub fn output(&mut self, asked: Asked<'_>, of: SlidesPdf, is_chosen: bool) -> Result<Cow<'_, Typeset>, String> {
         match of {
+            _ if is_chosen => {
+                let failed = self.still_failed(asked.presentation);
+                asked.typeset(&Options { failed, ..asked.options.clone() }).map(Cow::Owned)
+            }
             SlidesPdf::Everything if self.shows(asked.state) => {
                 let kept = self.typeset.as_deref();
                 kept.map(Cow::Borrowed).ok_or_else(|| String::from("The presentation has no pages yet."))
             }
             // The pages of the canvas are not all up to date: those of the PDF are made.
             SlidesPdf::Everything => {
-                let options = self.canvas_options(&presentation, asked.options);
+                let options = self.canvas_options(asked.presentation, asked.options);
                 asked.typeset(&options).map(Cow::Owned)
             }
             SlidesPdf::Talk => self.clicks(asked).map(Cow::Borrowed),
             SlidesPdf::Handout | SlidesPdf::Sheets(_) | SlidesPdf::Notes => {
-                let failed = self.still_failed(&presentation);
-                let options = Options { pages, output, failed, ..asked.options.clone() };
-                asked.typeset(&options).map(Cow::Owned)
+                let failed = self.still_failed(asked.presentation);
+                asked.typeset(&Options { failed, ..asked.options.clone() }).map(Cow::Owned)
             }
         }
     }
@@ -362,34 +350,30 @@ impl SlideView {
             return self.clicks(asked);
         }
         let failed = self.still_failed(asked.presentation);
-        let options = Options { pages: Pages::Clicks, output: asked.edition.output, failed, ..asked.options.clone() };
+        let options = Options { pages: Pages::Clicks, failed, ..asked.options.clone() };
         self.played.slide(asked, slide, options)
     }
 
     /// The layers of a slide, to play its builds: typeset when first asked for, then kept
     /// until the next change. `Ok(None)` when the slide has no builds, or does not exist.
     ///
-    /// The numbers are those of the talk; a slide that is not in the talk (a draft whose
-    /// builds are being made) is typeset with every slide, as the editor's pages are.
-    ///
     /// # Errors
     ///
     /// As [`SlideView::clicks`].
     pub fn layers(&mut self, asked: Asked<'_>, slide: SlideId) -> Result<Option<SlideLayers>, String> {
-        let Some(found) = asked.presentation.slide(slide).filter(|slide| slide.last_step() > 0) else {
+        if asked.presentation.slide(slide).is_none_or(|slide| slide.last_step() == 0) {
             return Ok(None);
-        };
-        let output = asked.edition.output.filter(|output| found.attrs.is_in(*output));
+        }
         let failed = self.still_failed(asked.presentation);
-        let options = Options { pages: Pages::Layers, output, failed, ..asked.options.clone() };
+        let options = Options { pages: Pages::Layers, failed, ..asked.options.clone() };
         if stands_alone(asked.presentation, slide, asked.options) {
             return self.played.slide(asked, slide, options).map(|done| Some(layers_of(done, slide)));
         }
-        let fresh = self.layers.as_ref().is_some_and(|(at, of, _)| (at, *of) == (&asked.played(), output));
+        let fresh = self.layers.as_ref().is_some_and(|(at, _)| *at == asked.played());
         if !fresh {
-            self.layers = Some((asked.played(), output, asked.typeset(&options)?));
+            self.layers = Some((asked.played(), asked.typeset(&options)?));
         }
-        Ok(self.layers.as_ref().map(|(_, _, done)| layers_of(done, slide)))
+        Ok(self.layers.as_ref().map(|(_, done)| layers_of(done, slide)))
     }
 
     /// The same page as [`SlideView::presented`], as a PNG picture `pixels` pixels to the
@@ -440,7 +424,7 @@ fn layers_of(done: &Typeset, slide: SlideId) -> SlideLayers {
 pub(crate) struct Asked<'a> {
     /// The typesetter.
     pub engine: &'a Engine,
-    /// The presentation.
+    /// The presentation, or what the edition has of it.
     pub presentation: &'a Presentation,
     /// The files of its folder.
     pub files: &'a Files,
@@ -457,19 +441,13 @@ pub(crate) struct Asked<'a> {
 pub(crate) struct PresentedEdition {
     /// Its id.
     pub id: String,
-    /// Which slides of the presentation given with it are presented; `None` for all of them.
-    pub output: Option<Output>,
-    /// The values of its own file; `None` for those of the presentation, which its state says.
+    /// Its values; `None` for those of the presentation, which its state says.
     pub values: Option<Arc<Values>>,
 }
 
 impl Default for PresentedEdition {
     fn default() -> Self {
-        PresentedEdition {
-            id: usual_of_slides(Audience::Watches).to_string(),
-            output: Some(Output::Talk),
-            values: None,
-        }
+        PresentedEdition { id: usual_of_slides(Audience::Watches).to_string(), values: None }
     }
 }
 

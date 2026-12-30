@@ -33,7 +33,7 @@ mod place;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use decker_doc::{BlockId, Document, Part};
+use decker_doc::{BlockId, Document, Letters, Part};
 use decker_layout::{resolve, ResolvedLayout};
 use serde::Serialize;
 use ts_rs::TS;
@@ -167,7 +167,7 @@ impl Ground {
         let refused = wrong.map(|wrong| (wrong.source.trim().to_string(), wrong.message.clone())).collect();
         Ground {
             blocks: written.blocks.iter().map(|(range, id)| (*id, range.start)).collect(),
-            labels: referable_labels(&document, &typeset.failed),
+            labels: referable_labels(&document, &Letters::of(document.blocks(), &document.meta), &typeset.failed),
             geometry,
             starts,
             printed,
@@ -238,8 +238,11 @@ impl Ground {
         let counted = known.as_ref().map(|last| Arc::clone(&last.counted));
         let counted = counted.unwrap_or_else(|| {
             Arc::new({
-                let start = options.alone.as_ref().map(|alone| alone.counted().clone()).unwrap_or_default();
-                start.and(&shown.blocks()[..changed.old.start], &shown.meta, &layout)
+                let before = &shown.blocks()[..changed.old.start];
+                match &options.alone {
+                    Some(alone) => alone.counted().clone().and(before, alone.numbers(), &layout),
+                    None => Counted::default().and(before, &decker_doc::numbers(shown, &layout), &layout),
+                }
             })
         });
         let asked =

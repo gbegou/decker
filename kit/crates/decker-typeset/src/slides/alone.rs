@@ -68,7 +68,6 @@ mod tests {
     use super::*;
     use crate::slides::{typeset, Pages};
     use crate::{Engine, Files};
-    use decker_slides::Output;
 
     #[test]
     fn a_slide_typeset_alone_has_the_pages_it_has_among_the_others() {
@@ -81,8 +80,8 @@ mod tests {
         presentation.meta.title = Text::plain("Waves");
         let files = Files::folder(folder.path());
         let engine = Engine::new();
-        for (pages, output) in [(Pages::Slides, None), (Pages::Clicks, Some(Output::Talk)), (Pages::Layers, None)] {
-            let options = Options { pages, output, ..Options::default() };
+        for pages in [Pages::Slides, Pages::Clicks, Pages::Layers] {
+            let options = Options { pages, ..Options::default() };
             let all = typeset(&engine, &presentation, &files, &options).unwrap();
             assert!(all.written.texts.iter().filter(|text| text.part.is_none()).count() >= 12, "the notes");
             for slide in presentation.slides() {

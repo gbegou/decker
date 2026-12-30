@@ -36,10 +36,31 @@ pub(crate) struct Places {
     lines: BTreeMap<String, usize>,
     /// The page of each label.
     labels: BTreeMap<String, usize>,
-    /// The files these pages were made from, each with a print of what it held (`open/last_build.rs`). Only the
-    /// command line writes them.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) made_from: BTreeMap<String, String>,
+}
+
+/// The pages of the last file that `decker typeset` made, whose edition may have others than the window.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Built {
+    /// The id of its edition; empty for a document without editions.
+    pub edition: String,
+    /// The file of its values, when it was not that of the edition.
+    pub values: String,
+    /// The files it was made from, each with a print of what it held (`open/last_build.rs`).
+    pub made_from: BTreeMap<String, String>,
+    /// Its pages.
+    pub places: Places,
+}
+
+/// What the file holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct OnPages {
+    /// The pages of the window, which show every edition.
+    pub window: Places,
+    /// Those of the last file; `None` when the command line made none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub built: Option<Built>,
 }
 
 impl Places {
@@ -72,29 +93,41 @@ impl Places {
             }
         }
         let pages = compiled.page_number(compiled.page_count().checked_sub(1)?)?;
-        Some(Places { pages, chapters, lines, labels, made_from: BTreeMap::new() })
+        Some(Places { pages, chapters, lines, labels })
     }
 
+    /// Whether the chapter of a file is on a page.
+    pub fn has(&self, file: &str) -> bool {
+        self.chapters.contains_key(file)
+    }
+
+    /// What the chapter of a file is told.
+    pub fn for_chapter(self, file: &str) -> ChapterPlaces {
+        let first = self.chapters.get(file).copied();
+        let lines = self.lines.get(file).copied().unwrap_or(0);
+        ChapterPlaces { first, pages: Some(self.pages), lines, labels: self.labels }
+    }
+}
+
+impl OnPages {
     /// Those that the last build left; none when there is no such file, or when it cannot be read:
     /// the next build writes it again.
-    pub fn read(folder: &Folder) -> Option<Places> {
+    pub fn read(folder: &Folder) -> Option<OnPages> {
         let text = std::fs::read_to_string(folder.path().join(PLACES_FILE)).ok()?;
         toml::from_str(&text).ok()
     }
 
-    /// Writes them, when they are not those of the last build. A folder that cannot be written in
+    /// Writes them, when they are not those that are there. Without a last file, the one known stays. A folder that cannot be written in
     /// is no matter: a chapter alone then starts on page 1.
-    pub fn keep(&self, folder: &Folder) {
+    pub fn keep(mut self, folder: &Folder) {
         let path = folder.path().join(PLACES_FILE);
         // Not the place to make the folder: it comes with the first chapter saved in it.
-        let same = Places::read(folder).is_some_and(|kept| {
-            // The same pages, from files whose prints are known: those stay.
-            kept == *self || (self.made_from.is_empty() && Places { made_from: BTreeMap::new(), ..kept } == *self)
-        });
-        if same || !path.parent().is_some_and(std::path::Path::is_dir) {
+        let kept = OnPages::read(folder);
+        self.built = self.built.or_else(|| kept.as_ref()?.built.clone());
+        if kept.as_ref() == Some(&self) || !path.parent().is_some_and(std::path::Path::is_dir) {
             return;
         }
-        let written = toml::to_string(self).map_err(std::io::Error::other);
+        let written = toml::to_string(&self).map_err(std::io::Error::other);
         let kept = written.and_then(|text| put_whole(&path, format!("{ABOUT}{text}").as_bytes(), true));
         if let Err(error) = kept {
             log::debug!("the pages of the chapters are not kept: {error}");
@@ -109,12 +142,5 @@ impl Places {
             Err(error) if error.kind() != ErrorKind::NotFound => log::debug!("{PLACES_FILE} stays: {error}"),
             Err(_) => {}
         }
-    }
-
-    /// What the chapter of a file is told.
-    pub fn for_chapter(self, file: &str) -> ChapterPlaces {
-        let first = self.chapters.get(file).copied();
-        let lines = self.lines.get(file).copied().unwrap_or(0);
-        ChapterPlaces { first, pages: Some(self.pages), lines, labels: self.labels }
     }
 }

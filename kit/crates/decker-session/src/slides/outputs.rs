@@ -3,17 +3,18 @@
 
 use std::borrow::Cow;
 use std::path::Path;
-use std::sync::Arc;
 
-use decker_doc::{usual_of_slides, Audience};
-use decker_science::{values::VALUES_FILE, Values};
-use decker_slides::{Colors, Output, Presentation, SlidesPdf, Style};
-use decker_typeset::slides::{Options, Pages, Typeset};
+use decker_doc::{self as doc, Printed};
+use decker_slides::{Colors, Presentation, SlidesPdf, Style};
+use decker_typeset::slides::{Options, Typeset};
 use decker_typeset::{Engine, Files, Moment, PdfRequest};
 
-use super::shown::{printed, CopyOf, Printed};
+use super::shown::pages_of;
 use super::view::{Asked, PresentedEdition};
 use super::OpenPresentation;
+use crate::companions::Companions;
+use crate::copied::CopyOf;
+use crate::folder::Folder;
 use crate::pdf_choices::PdfChoices;
 use crate::pdf_notes;
 
@@ -60,59 +61,40 @@ pub struct MadePdf {
 impl OpenPresentation {
     /// Typesets an output of the presentation, or lends its pages when they are kept.
     fn output(&mut self, engine: &Engine, of: SlidesPdf, copied: CopyOf<'_>) -> Result<Cow<'_, Typeset>, String> {
-        let (files, mut options) = self.typesetting();
-        let values = self.values_of(copied)?;
-        options.texts.values = values.clone().unwrap_or(options.texts.values);
-        let edition_presented = PresentedEdition { values, ..PresentedEdition::default() };
+        let state = self.state();
+        let is_chosen = copied.edition.is_some() || copied.values.is_some();
+        let files = self.typesetting().0;
+        // Not `for_file`, which would lend the whole of `self`: its pages are changed below.
+        let asked = asked(&self.companions, &self.folder, copied);
+        let printed = self.presentation.printed(of, asked)?;
+        let options = self.companions.options_of_slides(&printed);
+        let options = Options { pages: pages_of(of), texts: options, ..Options::default() };
+        let of_talk = PresentedEdition::default();
         let asked = Asked {
             engine,
-            presentation: &self.presentation,
+            presentation: printed.with_names(),
             files: &files,
             options: &options,
-            state: self.state(),
-            edition: &edition_presented,
+            state,
+            edition: &of_talk,
         };
-        self.view.output(asked, of, copied.edition)
+        self.view.output(asked, of, is_chosen)
     }
 
-    /// The values that a file of an edition prints when they are not those of `values.toml`: those of the file chosen,
-    /// or else of the one the edition names.
-    ///
-    /// # Errors
-    ///
-    /// A sentence, when that file cannot be used.
-    pub(crate) fn values_of(&self, copied: CopyOf<'_>) -> Result<Option<Arc<Values>>, String> {
-        let own =
-            copied.edition.and_then(|id| self.presentation.own_edition(id)).map(|edition| edition.values.as_str());
-        let file = copied.values.or(own).filter(|file| !file.is_empty() && *file != VALUES_FILE);
-        file.map(|file| self.companions.values_from(&self.folder, Some(file))).transpose()
-    }
-
-    /// The presentation, the files Typst may read and the options an output is written with, for a Typst
-    /// project of it, as an edition has it when one is asked for.
+    /// The presentation as a file has it: the edition asked for, or else the one that `of` is made of, with its values
+    /// or those of another file.
     ///
     /// # Errors
     ///
     /// A sentence: there is no such edition, no slide in it, or its values cannot be read.
-    pub fn typesetting_of(
-        &self,
-        of: SlidesPdf,
-        copied: CopyOf<'_>,
-    ) -> Result<(Cow<'_, Presentation>, Files, Options), String> {
-        let (files, options) = self.typesetting();
-        let Printed { presentation, pages, output } = printed(&self.presentation, of, copied.edition)?;
-        let mut made = Options { pages, output, ..options };
-        let printed = presentation.named_by(|slide| made.has(slide));
-        let left_out = self.presentation.named_by(|_| true).but_for(&printed);
-        made.texts = self.companions.options_without(&self.presentation.meta.language, &left_out);
-        made.texts.values = self.values_of(copied)?.unwrap_or(made.texts.values);
-        made.left_out = left_out.into_cited();
-        Ok((presentation, files, made))
+    pub fn for_file<'a>(&'a self, of: SlidesPdf, copied: CopyOf<'a>) -> Result<Printed<'a, Presentation>, String> {
+        self.presentation.printed(of, asked(&self.companions, &self.folder, copied))
     }
 
-    /// The options the handout is written with, though no slide may be in it.
-    pub(crate) fn handout_options(&self) -> Options {
-        Options { pages: Pages::Slides, output: Some(Output::Handout), ..self.typesetting().1 }
+    /// The files Typst may read and the options a file is written with, for a Typst project of it.
+    pub fn export_options(&self, printed: &Printed<'_, Presentation>, of: SlidesPdf) -> (Files, Options) {
+        let texts = self.companions.options_of_slides(printed);
+        (self.typesetting().0, Options { pages: pages_of(of), texts, ..Options::default() })
     }
 
     /// The presentation a PowerPoint file is made of: the talk, unless another edition is asked for. PowerPoint shows a
@@ -120,13 +102,9 @@ impl OpenPresentation {
     ///
     /// # Errors
     ///
-    /// A sentence: there is no such edition, or no slide in it.
-    pub fn for_powerpoint(&self, copied: CopyOf<'_>) -> Result<Presentation, String> {
-        let asked = copied.edition.filter(|id| !id.is_empty()).unwrap_or(usual_of_slides(Audience::Watches));
-        let Printed { presentation, output, .. } = printed(&self.presentation, SlidesPdf::Handout, Some(asked))?;
-        let made = presentation.keeping(|slide| output.is_none_or(|output| slide.attrs.is_in(output)));
-        let values = self.values_of(copied)?.unwrap_or_else(|| self.companions.values.clone());
-        Ok(made.with_values(&values).into_owned())
+    /// As [`OpenPresentation::for_file`].
+    pub fn for_powerpoint<'a>(&'a self, copied: CopyOf<'a>) -> Result<Printed<'a, Presentation>, String> {
+        self.for_file(SlidesPdf::Talk, copied)
     }
 
     /// What came out of the last whole typesetting of the canvas; `None` before the first.
@@ -152,8 +130,7 @@ impl OpenPresentation {
     pub fn pdf(&mut self, engine: &Engine, of: SlidesPdf, choices: &PdfChoices) -> Result<MadePdf, String> {
         let metadata = choices.written(&self.presentation.meta);
         let standard = choices.standard.clone().unwrap_or_else(|| self.presentation.settings.pdf_standard.clone());
-        let done =
-            self.output(engine, of, CopyOf { edition: choices.edition.as_deref(), values: choices.values.as_deref() })?;
+        let done = self.output(engine, of, choices.copied())?;
         let ranks = choices.ranks(done.compiled.page_count())?;
         let asked = PdfRequest {
             standard: &standard,
@@ -211,6 +188,16 @@ impl OpenPresentation {
             names.push(name);
         }
         Ok(names)
+    }
+}
+
+/// What is asked of a file with these choices.
+pub(super) fn asked<'a>(companions: &'a Companions, folder: &'a Folder, copied: CopyOf<'a>) -> doc::Asked<'a> {
+    doc::Asked {
+        edition: copied.edition,
+        values: Some(companions.values_for(folder, copied)),
+        notations: companions.notations.as_ref(),
+        ..doc::Asked::default()
     }
 }
 

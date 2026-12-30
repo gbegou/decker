@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{BlockKind, Document};
+use decker_doc::{BlockKind, Document, Printed};
 
 use super::{import, read};
 
@@ -291,7 +291,7 @@ fn document(text: &str) -> Document {
 #[test]
 fn the_pandoc_export_comes_back_as_it_was() {
     let original = document(PAPER);
-    let exported = crate::pandoc::write(&original, None);
+    let exported = crate::pandoc::write(&Printed::of(&original));
     let imported = read(&exported.markdown, "paper.md");
     // The packages LaTeX needs are in `header-includes`, which is left out with a note.
     let codes: Vec<&str> = imported.diagnostics.iter().map(|diagnostic| diagnostic.code).collect();
@@ -308,7 +308,7 @@ fn the_pandoc_export_comes_back_as_it_was() {
 #[test]
 fn the_blocks_of_the_way_back_are_those_of_the_document() {
     let original = document(PAPER);
-    let imported = read(&crate::pandoc::write(&original, None).markdown, "paper.md");
+    let imported = read(&crate::pandoc::write(&Printed::of(&original)).markdown, "paper.md");
     let kinds = |document: &Document| -> Vec<String> {
         document.blocks().iter().map(|block| format!("{:?}", std::mem::discriminant(&block.kind))).collect()
     };
@@ -322,7 +322,7 @@ fn what_the_export_says_for_pandoc_crossref_comes_back() {
         "+++\nlanguage = \"fr\"\n+++\n\n::: {.figures}\n:::\n\n# Méthode {#sec:method}\n\nVoir @thm:a, -@thm:a, \
                 -@tab:runs et -@sec:method.\n\n| a |\n| --- |\n| 1 |\n\n: Les essais. {#tab:runs}\n\n\
                 ::: {#thm:a .theorem name=\"Lagrange\"}\n**Toujours** vrai.\n:::\n\n::: {.proof}\nVoilà.\n:::\n";
-    let exported = crate::pandoc::write(&document(text), None);
+    let exported = crate::pandoc::write(&Printed::of(&document(text)));
     let imported = read(&exported.markdown, "paper.md");
     assert!(imported.diagnostics.is_empty(), "{:?}", imported.diagnostics);
     let back = decker_doc::format::write(&imported.document).expect("written");

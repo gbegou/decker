@@ -3,18 +3,18 @@
 //! A change is one step of undo, as a change of the notations is (`notations.rs`): the file is written at once, and
 //! the formulas follow a new name.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use decker_doc::edit::Command;
-use decker_doc::{points_among, Document, Edition, Transaction};
+use decker_doc::{points_among, Asked, Document, Edition, Printed, Transaction};
 use decker_science::values::{renamed, valid_name, with_value, For, Value, Values, POINTS, VALUES_FILE};
 use decker_text::language::has_decimal_comma;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{Done, OpenDocument, Selection};
+use crate::copied::CopyOf;
 use crate::history::FileEdit;
 
 /// A value as a window lists it.
@@ -244,34 +244,37 @@ impl OpenDocument {
         self.editions().into_iter().filter_map(of).collect()
     }
 
-    /// The document as one file is written: its edition may be chosen for that file only, and the file of its values,
-    /// which is that of the edition when it is not given.
+    /// The document as one file has it: its edition may be chosen for that file only, and the file of its values,
+    /// which is that of the edition when it is not given. `chapter` is the file of the only chapter to write, when one
+    /// is.
     ///
     /// # Errors
     ///
     /// A sentence, when there is no such edition, and when that file cannot be used.
-    pub fn for_file(&self, edition: Option<&str>, values: Option<&str>) -> Result<ForFile<'_>, String> {
-        let document = self.document.in_edition(edition, self.others().with(&self.document))?;
-        let own = document.meta.editions.first().map(|edition| edition.values.clone());
-        let file = values.map(String::from).or(own).filter(|file| !file.is_empty());
-        let values = self.with_points(&document, self.companions.values_from(&self.folder, file.as_deref())?);
-        Ok(ForFile { document, values })
+    pub fn for_file<'a>(
+        &'a self,
+        copied: CopyOf<'a>,
+        chapter: Option<&'a str>,
+    ) -> Result<Printed<'a, Document>, String> {
+        self.printed(&self.document, copied, chapter)
     }
-}
 
-/// A document as one file is written: see [`OpenDocument::for_file`].
-#[derive(Debug)]
-pub struct ForFile<'a> {
-    /// The document; its formulas have the names of the values.
-    pub document: Cow<'a, Document>,
-    /// The values.
-    pub values: Arc<Values>,
-}
-
-impl ForFile<'_> {
-    /// The document with the numbers in its formulas, for a file that decker does not typeset.
-    pub fn with_numbers(&self) -> Cow<'_, Document> {
-        self.document.with_values(&self.values)
+    /// The same for `document`, this one as it was last typeset or with another title block.
+    pub(super) fn printed<'a>(
+        &'a self,
+        document: &'a Document,
+        copied: CopyOf<'a>,
+        chapter: Option<&'a str>,
+    ) -> Result<Printed<'a, Document>, String> {
+        let others = self.others();
+        let asked = Asked {
+            edition: copied.edition,
+            values: Some(self.companions.values_for(&self.folder, copied)),
+            notations: self.companions.notations.as_ref(),
+            chapter,
+            around: (others.before, others.after),
+        };
+        Printed::new(document, asked)
     }
 }
 

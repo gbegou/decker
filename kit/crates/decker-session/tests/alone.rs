@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use decker_doc::edit::Command;
 use decker_doc::{BlockId, BlockKind, Equation, Part, Position};
-use decker_session::{FolderError, Offered, OpenDocument, Outside, Session};
+use decker_session::{FolderError, Offered, OpenDocument, Outside, PdfChoices, Session};
 use decker_text::Text;
 use decker_typeset::Engine;
 
@@ -22,6 +22,12 @@ const THEORY: &str =
 
 /// The second.
 const TANK: &str = "+++\nmain = \"../document.md\"\n+++\n\n# Tank {#sec:tank}\n\nDeep, by @eq:first.\n\n$$ c = d $$\n";
+
+/// Makes a PDF as `decker typeset` does, and keeps on which pages its chapters are.
+fn built(open: &OpenDocument, engine: &Engine, choices: &PdfChoices) {
+    let made = open.pdf_and_pages(engine, choices).expect("there are pages").expect("a PDF");
+    open.keep_build(&made, choices);
+}
 
 /// The document, in a folder that is removed when the value is dropped.
 fn thesis() -> tempfile::TempDir {
@@ -322,12 +328,12 @@ fn a_chapter_is_built_alone_while_nothing_else_changed() {
     let place = thesis();
     let engine = Engine::new();
     let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
-    let choices = decker_session::PdfChoices::default();
+    let choices = PdfChoices::default();
     let alone = || open().chapter_as_built("chapters/tank.md", &choices);
     assert!(alone().is_none(), "nothing was built");
     let mut whole = open();
     whole.refresh(&engine);
-    whole.keep_build();
+    built(&whole, &engine, &PdfChoices::default());
     let first = |mut open: OpenDocument| {
         open.refresh(&engine);
         open.view().compiled().and_then(|compiled| compiled.page_number(0))
@@ -366,10 +372,10 @@ fn a_chapter_built_alone_has_the_pages_it_has_in_the_whole() {
     };
     let mut whole = open();
     whole.refresh(&engine);
-    whole.keep_build();
+    built(&whole, &engine, &PdfChoices::default());
     let pages = texts(&whole);
     let start = pages.iter().rposition(|page| page.contains("Tank")).expect("the chapter");
-    let mut alone = open().chapter_as_built("chapters/tank.md", &decker_session::PdfChoices::default()).expect("alone");
+    let mut alone = open().chapter_as_built("chapters/tank.md", &PdfChoices::default()).expect("alone");
     alone.refresh(&engine);
     let got = texts(&alone);
     assert!(got.len() > 1);
@@ -382,44 +388,56 @@ fn a_chapter_built_alone_leaves_out_what_its_edition_does() {
     let engine = Engine::new();
     let write = |name: &str, text: &str| std::fs::write(place.path().join(name), text).expect("written");
     let long = "Said between us.\n\n".repeat(80);
-    // The first chapter is two pages longer for those who have it all, the second one page.
+    // Both chapters have more pages for those who have it all.
     write("chapters/theory.md", &format!("{THEORY}\n::: {{only=\"internal\"}}\n{long}\n{long}:::\n"));
     write("chapters/tank.md", &format!("{TANK}\n::: {{only=\"internal\"}}\n{long}:::\n"));
     let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
     let mut whole = open();
     whole.refresh(&engine);
-    whole.keep_build();
-    let choices = |edition: &str| decker_session::PdfChoices {
+    let choices = |edition: &str| PdfChoices {
         chapter: Some(String::from("chapters/tank.md")),
         edition: Some(edition.to_string()),
         ..Default::default()
     };
-    let pages = |open: &OpenDocument, choices: &decker_session::PdfChoices| {
-        open.pdf_and_pages(&engine, choices).expect("there are pages").expect("a PDF").1
+    let pages = |open: &OpenDocument, choices: &PdfChoices| {
+        open.pdf_and_pages(&engine, choices).expect("there are pages").expect("a PDF").pages
     };
     assert_eq!((pages(&whole, &choices("")), pages(&whole, &choices("all"))), (1, 3));
-    // The pages of the last build are those that show all: only with these is the chapter built alone.
-    let alone = |edition| open().chapter_as_built("chapters/tank.md", &choices(edition));
-    assert!(alone("").is_none(), "its first page is another");
-    let mut all = alone("all").expect("the pages of the last build");
-    all.refresh(&engine);
-    assert_eq!(pages(&all, &decker_session::PdfChoices { chapter: None, ..choices("all") }), 3);
+    // The chapter is built alone in the edition of the last build, and in no other.
+    let alone = |edition: &str| open().chapter_as_built("chapters/tank.md", &choices(edition));
+    let made = |edition: &str| {
+        let mut alone = alone(edition).expect("the pages of the last build");
+        alone.refresh(&engine);
+        let choices = PdfChoices { chapter: None, ..choices(edition) };
+        (alone.view().compiled().and_then(|pages| pages.page_number(0)), pages(&alone, &choices))
+    };
+    built(&whole, &engine, &PdfChoices { chapter: None, ..choices("") });
+    assert!(alone("all").is_none(), "its first page is another");
+    assert_eq!(made(""), (Some(3), 1));
+    built(&whole, &engine, &choices("all"));
+    assert!(alone("").is_none());
+    // The pages of the window show all: the chapter is where it is there.
+    let compiled = whole.view().compiled().expect("pages");
+    let is_tank = |page: &usize| compiled.page_text(*page).is_some_and(|text| text.contains("Deep, by"));
+    let first = (0..compiled.page_count()).find(is_tank).and_then(|page| compiled.page_number(page));
+    assert!(first > Some(3));
+    assert_eq!(made("all"), (first, 3));
 }
 
 #[test]
 fn a_chapter_that_asks_something_of_the_others_is_built_with_them() {
     let place = thesis();
     let engine = Engine::new();
-    let built = |more: &str| {
+    let is_alone = |more: &str| {
         std::fs::write(place.path().join("chapters/tank.md"), format!("{TANK}\n{more}")).expect("written");
         let mut open = OpenDocument::open(place.path(), "Ana").expect("opens").0;
         open.refresh(&engine);
-        open.keep_build();
-        open.chapter_as_built("chapters/tank.md", &decker_session::PdfChoices::default()).is_some()
+        built(&open, &engine, &PdfChoices::default());
+        open.chapter_as_built("chapters/tank.md", &PdfChoices::default()).is_some()
     };
-    assert!(built("Words.\n"));
-    assert!(!built("::: {.contents}\n:::\n"));
-    assert!(!built("```{=typst}\nSee @sec:theory.\n```\n"));
+    assert!(is_alone("Words.\n"));
+    assert!(!is_alone("::: {.contents}\n:::\n"));
+    assert!(!is_alone("```{=typst}\nSee @sec:theory.\n```\n"));
 }
 
 #[test]
@@ -431,7 +449,7 @@ fn the_page_of_a_section_is_not_that_of_a_list_written_by_hand() {
         .expect("written");
     let mut open = OpenDocument::open(place.path(), "Ana").expect("opens").0;
     open.refresh(&engine);
-    open.keep_build();
+    built(&open, &engine, &PdfChoices::default());
     let places = text_of(place.path(), "chapters/.places");
     // The chapter starts on page 3, with the list; the section is on the next.
     assert!(places.contains("\"sec:tank\" = 3") && places.contains("\"sec:runs\" = 4"), "{places}");

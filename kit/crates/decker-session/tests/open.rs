@@ -382,8 +382,11 @@ fn a_pdf_is_as_the_document_says_and_as_is_chosen_for_it_alone() {
 
     // What the check says beforehand is what the export refuses.
     let accessible = PdfChoices { standard: Some("ua-1".into()), ..anonymous };
-    let codes = |choices| -> Vec<String> {
-        check_pdf(open.document(), choices).into_iter().map(|one| one.code.into()).collect()
+    let codes = |choices: &PdfChoices| -> Vec<String> {
+        check_pdf(&open.for_file(choices.copied(), None).expect("a file"), choices)
+            .into_iter()
+            .map(|one| one.code.into())
+            .collect()
     };
     assert_eq!(codes(&accessible), ["pdf.anonymous"]);
     let part = PdfChoices { pages: "1".into(), metadata: None, ..accessible.clone() };

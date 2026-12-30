@@ -4,6 +4,8 @@ use decker_doc::{FileDate, FileMetadata, Metadata, WrittenMetadata};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::copied::CopyOf;
+
 /// The choices of one export as PDF. What is `None` is as the document says; what is given
 /// here changes this file only, not the document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -50,6 +52,11 @@ impl Default for PdfChoices {
 }
 
 impl PdfChoices {
+    /// The edition and the values chosen.
+    pub fn copied(&self) -> CopyOf<'_> {
+        CopyOf { edition: self.edition.as_deref(), values: self.values.as_deref() }
+    }
+
     /// The title block with what is chosen here, when that changes it.
     pub(crate) fn applied_to(&self, meta: &Metadata) -> Option<Metadata> {
         let changed = Metadata {

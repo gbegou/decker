@@ -15,14 +15,12 @@ mod values;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Part, Place};
-use decker_text::{kind_of_label, InlineKind, Text};
+use decker_doc::{atoms, label_fault, BlockId, BlockKind, Diagnostic, DifferenceOf, Document, Place};
+use decker_text::{kind_of_label, InlineKind};
 
 use crate::companions::Companions;
 use crate::folder::Folder;
 use crate::others::Others;
-
-pub use editions::parts_left_out;
 
 /// What a check may look at.
 pub struct Checked<'a> {
@@ -68,56 +66,6 @@ pub fn check(checked: &Checked<'_>) -> Vec<Diagnostic> {
         one(checked, &mut found);
     }
     found
-}
-
-/// One element of a text that is not characters, with where it is.
-pub(crate) struct Atom<'a> {
-    /// The block.
-    block: BlockId,
-    /// The text of the block it stands in.
-    part: Part,
-    /// Its offset in that text.
-    offset: usize,
-    /// The element.
-    pub(crate) kind: &'a InlineKind,
-}
-
-impl Atom<'_> {
-    /// The place of the atom, for a diagnostic: the one place it takes in its text.
-    pub(crate) fn place(&self) -> Place {
-        Place::Text { block: self.block, part: self.part.clone(), start: self.offset, end: self.offset + 1 }
-    }
-}
-
-/// Every atom of the document (formulas, citations, references…), those inside notes
-/// included, in reading order.
-pub(crate) fn atoms(document: &Document) -> Vec<Atom<'_>> {
-    let mut found = Vec::new();
-    for block in document.blocks() {
-        for part in block.kind.parts() {
-            if let Some(text) = block.kind.text(&part) {
-                atoms_of(block.id, &part, text, &mut found);
-            }
-        }
-    }
-    found
-}
-
-/// The atoms of one text, and of the notes whose marks stand in it.
-fn atoms_of<'a>(block: BlockId, part: &Part, text: &'a Text, found: &mut Vec<Atom<'a>>) {
-    let mut offset = 0;
-    for inline in text.inlines() {
-        if !matches!(inline.kind, InlineKind::Run(_)) {
-            found.push(Atom { block, part: part.clone(), offset, kind: &inline.kind });
-        }
-        // A note holds a text of its own, named by where its mark stands. The function
-        // calls itself for it: a note in a note is found the same way.
-        if let InlineKind::Note(note) = &inline.kind {
-            let inner = Part::Note { of: Box::new(part.clone()), at: offset };
-            atoms_of(block, &inner, &note.content, found);
-        }
-        offset += inline.len();
-    }
 }
 
 /// What a co-author changed otherwise than we did, and nobody chose yet: the document has ours meanwhile.
@@ -290,6 +238,7 @@ fn rules_for_nothing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use decker_doc::Part;
     use std::collections::BTreeSet;
 
     /// The codes of what the checks find in a document given as its text, with the

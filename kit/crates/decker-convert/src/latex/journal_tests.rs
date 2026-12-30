@@ -8,6 +8,7 @@ use std::process::Command;
 
 use super::export;
 use super::tests::{read, run, PAPER, PICTURE, REFERENCES};
+use decker_doc::Printed;
 
 /// `PAPER` with an abstract, written for a class with its options.
 fn paper_for(class: &str, options: &[&str]) -> String {
@@ -21,7 +22,7 @@ fn paper_for(class: &str, options: &[&str]) -> String {
 
 /// The LaTeX of `PAPER` written for a class with its options.
 fn tex_for(class: &str, options: &[&str]) -> String {
-    super::write(&read(&paper_for(class, options)), None).tex
+    super::write(&Printed::of(&read(&paper_for(class, options)))).tex
 }
 
 #[test]
@@ -72,7 +73,7 @@ fn ieee_writes_a_block_for_each_author() {
 
 #[test]
 fn astronomy_and_astrophysics_declares_a_theorem_with_its_fonts() {
-    let tex = super::write(&read(&format!("{}{THEOREMS}", paper_for("aa", &[]))), None).tex;
+    let tex = super::write(&Printed::of(&read(&format!("{}{THEOREMS}", paper_for("aa", &[]))))).tex;
     assert!(tex.contains("\\newtheorem{claim}{Claim}{\\bfseries}{\\itshape}\n"), "{tex}");
 }
 
@@ -80,7 +81,7 @@ fn astronomy_and_astrophysics_declares_a_theorem_with_its_fonts() {
 fn jhep_is_found_by_its_package() {
     let text =
         paper_for("article", &[]).replace("options = []", "options = []\npreamble = \"\\\\usepackage{jheppub}\"");
-    let tex = super::write(&read(&text), None).tex;
+    let tex = super::write(&Printed::of(&read(&text))).tex;
     assert!(tex.contains("\\author[1,2]{Ana Le Gall}\n\\emailAdd{ana@example.org}"), "{tex}");
     assert!(tex.contains("\\abstract{We measure waves.}\n\\keywords{waves, tanks}\n\\maketitle"), "{tex}");
     assert!(!tex.contains("\\usepackage{hyperref}"), "{tex}");
@@ -110,7 +111,7 @@ fn a_footnote_of_the_title_is_written_as_the_class_takes_it() {
         let head = format!(
             "+++\ntitle = \"Waves^[A grant.] at sea\"\n[layout.output.latex_class]\nname = \"{class}\"\n+++\n\nText.\n"
         );
-        super::write(&read(&head), None)
+        super::write(&Printed::of(&read(&head)))
     };
     for (class, title) in [
         ("article", "\\title{Waves\\footnote{A grant.} at sea}\n"),
@@ -130,7 +131,7 @@ fn a_footnote_of_the_title_is_written_as_the_class_takes_it() {
 fn a_class_that_numbers_no_heading_gets_neither_stars_nor_an_appendix_nor_their_numbers() {
     let headings = "# Tank\n\n### Depth\n\n# Data {#sec:data .appendix}\n\n## Runs {.unnumbered}\n\nSee @sec:data.\n";
     let paper = read(&format!("+++\n[layout.output.latex_class]\nname = \"epl2\"\n+++\n\n{headings}"));
-    let tex = super::write(&paper, None).tex;
+    let tex = super::write(&Printed::of(&paper)).tex;
     let body = tex.split("\\begin{document}").nth(1).unwrap_or_default();
     assert!(body.contains("\\section{Tank}") && body.contains("\\subsection{Depth}"), "{tex}");
     assert!(body.contains("\\section{Data}\\label{sec:data}") && body.contains("\\subsection{Runs}"), "{tex}");
@@ -180,7 +181,7 @@ fn typesets(class: &str, options: &[&str]) {
     std::fs::write(from.join("references.bib"), REFERENCES).expect("written");
     let notations = decker_science::notations::NotationSet::from_toml(NOTATIONS).expect("a valid set");
     let paper = read(&format!("{}{MORE}{THEOREMS}", paper_for(class, options)));
-    let (written, _) = export(&paper, Some(&notations), &from, &to).expect("exported");
+    let (written, _) = export(&Printed::beside(&paper, &notations), &from, &to).expect("exported");
     let codes: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
     assert_eq!(codes, ["latex.references"], "{:?}", written.diagnostics);
     let passed = run("pdflatex", "main.tex", &to);

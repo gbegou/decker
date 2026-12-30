@@ -22,7 +22,7 @@
 
 use std::path::Path;
 
-use decker_doc::{Diagnostic, Document, Place};
+use decker_doc::{Diagnostic, Document, Place, Printed};
 use decker_science::notations::NOTATIONS_MODULE;
 use decker_slides::Presentation;
 use decker_typeset::{
@@ -36,9 +36,9 @@ use crate::ConvertError;
 /// The name decker's template of slides has in a project: what the source imports.
 const SLIDES_TEMPLATE_FILE: &str = "slides.typ";
 
-/// Writes `document` as a Typst project in the folder `to`, which is made if it is not
+/// Writes a document as a Typst project in the folder `to`, which is made if it is not
 /// there. `files` and `options` are those the document is typeset with (the files of
-/// its folder, its notations and bibliography). Gives the names of the files written,
+/// its folder, its notations and bibliography): the notations and the values must be those of `printed`. Gives the names of the files written,
 /// the main one first, and what could not be made anonymous when the document asks for it.
 ///
 /// The files to copy are not guessed from the document: it is typeset once, and what
@@ -50,40 +50,32 @@ const SLIDES_TEMPLATE_FILE: &str = "slides.typ";
 /// [`ConvertError::Io`] when a file cannot be written.
 pub fn export(
     engine: &Engine,
-    document: &Document,
+    printed: &Printed<'_, Document>,
     files: &Files,
     options: &Options,
     to: &Path,
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
     log::info!("writing a Typst project in {}", to.display());
-    let mut cleaner = Cleaner::of(document);
-    if let Some(alone) = &options.alone {
-        // The whole document says what its papers cite, not one of its chapters.
-        cleaner.left_out.clone_from(&alone.left_out);
-    }
-    let exported = typeset_for_export(engine, &document.as_printed(), files, options)?;
-    write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, cleaner))
+    let exported = typeset_for_export(engine, printed.with_names(), files, options)?;
+    write(exported, &[(TEMPLATE_FILE, template())], options, files, (to, Cleaner::of(printed)))
 }
 
-/// Writes `presentation` as a Typst project in the folder `to`, as [`export`] does a
-/// document. `options` also says which pages are made (one a slide or one a click) and of
-/// which slides.
+/// Writes a presentation as a Typst project in the folder `to`, as [`export`] does a
+/// document. `options` also says which pages are made (one a slide or one a click).
 ///
 /// # Errors
 ///
 /// As [`export`].
 pub fn export_presentation(
     engine: &Engine,
-    presentation: &Presentation,
+    printed: &Printed<'_, Presentation>,
     files: &Files,
     options: &slides::Options,
     to: &Path,
 ) -> Result<(Vec<String>, Vec<Diagnostic>), ConvertError> {
-    let exported = slides_for_export(engine, presentation, files, options)?;
+    let exported = slides_for_export(engine, printed.with_names(), files, options)?;
     let templates = [(TEMPLATE_FILE, template()), (SLIDES_TEMPLATE_FILE, slides_template())];
-    let mut cleaner = Cleaner::new(&presentation.meta);
-    cleaner.left_out.clone_from(&options.left_out);
-    write(exported, &templates, &options.texts, files, (to, cleaner))
+    write(exported, &templates, &options.texts, files, (to, Cleaner::of(printed)))
 }
 
 /// Writes the files of a project: the source, decker's templates, the person's own Typst
@@ -172,7 +164,9 @@ mod tests {
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let engine = Engine::new();
 
-        let (files, _) = export(&engine, &document, &Files::folder(&from), &Options::default(), &to).expect("exported");
+        let (files, _) =
+            export(&engine, &decker_doc::Printed::of(&document), &Files::folder(&from), &Options::default(), &to)
+                .expect("exported");
         assert_eq!(files, ["main.typ", "decker.typ", "figures/square.svg"]);
         assert!(!to.join("unused.txt").exists());
 
@@ -193,7 +187,9 @@ mod tests {
         let place = tempfile::tempdir().expect("a folder");
         let document = decker_doc::format::read("![A letter.](a.svg)\n", &BTreeSet::new()).expect("a document");
         let files = Files::none().with("a.svg", svg.as_bytes().to_vec());
-        let done = export(&Engine::new(), &document, &files, &Options::default(), place.path()).expect("exported");
+        let done =
+            export(&Engine::new(), &decker_doc::Printed::of(&document), &files, &Options::default(), place.path())
+                .expect("exported");
         let written = std::fs::read_to_string(place.path().join("a.svg")).expect("read");
         assert!(done.0.iter().any(|name| name.starts_with("fonts/")), "Typst alone has not this font: {:?}", done.0);
         assert!(written.contains(r#"font-family="Arial, Fira Sans""#), "{written}");
@@ -209,12 +205,14 @@ mod tests {
         let document = decker_doc::format::read("Value $double(3)$.\n", &BTreeSet::new()).expect("a document");
         let options = Options { definitions: Some(definitions.into()), ..Options::default() };
         let engine = Engine::new();
-        let (files, _) = export(&engine, &document, &Files::folder(&from), &options, &to).expect("exported");
+        let (files, _) = export(&engine, &decker_doc::Printed::of(&document), &Files::folder(&from), &options, &to)
+            .expect("exported");
         assert_eq!(files, ["main.typ", "decker.typ", "definitions.typ"]);
         let main = std::fs::read_to_string(to.join("main.typ")).expect("read");
         engine.compile(&main, &Files::folder(&to)).expect("typeset from the export alone");
 
-        let (written, _) = crate::latex::export(&document, None, &from, &place.path().join("tex")).expect("exported");
+        let (written, _) = crate::latex::export(&decker_doc::Printed::of(&document), &from, &place.path().join("tex"))
+            .expect("exported");
         let codes: Vec<&str> = written.diagnostics.iter().map(|one| one.code).collect();
         assert_eq!(codes.iter().filter(|code| **code == "latex.definitions").count(), 1, "{codes:?}");
     }
@@ -230,19 +228,24 @@ mod tests {
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let (engine, to) = (Engine::new(), place.path().join("typst"));
         let options = Options::default().with_notations(&set, "en");
-        let (files, _) = export(&engine, &document, &Files::none(), &options, &to).expect("exported");
+        let (files, _) =
+            export(&engine, &decker_doc::Printed::of(&document), &Files::none(), &options, &to).expect("exported");
         let modules = ["notations.typ", "notations-one-word.typ", "notations-blq.typ"];
         assert_eq!(files, [&["main.typ", "decker.typ"], &modules[..]].concat());
         let main = std::fs::read_to_string(to.join("main.typ")).expect("read");
         assert!(main.contains("$blq.thickness + blq.re(x)$"), "{main}");
         engine.compile(&main, &Files::folder(&to)).expect("typeset from the export alone");
 
-        let (written, _) =
-            crate::latex::export(&document, Some(&set), place.path(), &place.path().join("tex")).expect("exported");
+        let (written, _) = crate::latex::export(
+            &decker_doc::Printed::beside(&document, &set),
+            place.path(),
+            &place.path().join("tex"),
+        )
+        .expect("exported");
         assert!(written.tex.contains(r"\blqthickness") && written.tex.contains(r"\blqre{x}"), "{}", written.tex);
-        let markdown = crate::pandoc::write(&document, Some(&set)).markdown;
+        let markdown = crate::pandoc::write(&decker_doc::Printed::beside(&document, &set)).markdown;
         assert!(markdown.contains(r"\newcommand{\blqthickness}") && markdown.contains(r"\blqre{x}"), "{markdown}");
-        let word = crate::docx::write(&document, Some(&set), place.path()).expect("written");
+        let word = crate::docx::write(&decker_doc::Printed::beside(&document, &set), place.path()).expect("written");
         let body = crate::docx::tests::part(&crate::docx::tests::parts(&word.bytes), "word/document.xml");
         assert!(body.contains('δ') && body.contains("<m:sSub>") && !body.contains("blq"), "{body}");
         for diagnostics in [&written.diagnostics, &word.diagnostics] {
@@ -259,7 +262,14 @@ mod tests {
         let options = super::slides::Options { pages: super::slides::Pages::Clicks, ..Default::default() };
         let engine = Engine::new();
         let files = Files::folder(&sample);
-        super::export_presentation(&engine, &presentation, &files, &options, place.path()).expect("exported");
+        super::export_presentation(
+            &engine,
+            &presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default()).expect("slides"),
+            &files,
+            &options,
+            place.path(),
+        )
+        .expect("exported");
         let main = std::fs::read_to_string(place.path().join("main.typ")).expect("read");
         let alone = engine.compile(&main, &Files::folder(place.path())).expect("typeset from the export alone");
         assert_eq!(alone.page_count(), 5);
@@ -276,8 +286,14 @@ mod tests {
         let look = decker_slides::SlideAttrs { layout: Some("Plain".into()), ..decker_slides::SlideAttrs::default() };
         presentation.push_slide(look);
         let options = super::slides::Options::default();
-        super::export_presentation(&Engine::new(), &presentation, &Files::none(), &options, place.path())
-            .expect("exported");
+        super::export_presentation(
+            &Engine::new(),
+            &presentation.printed(decker_slides::SlidesPdf::Everything, decker_doc::Asked::default()).expect("slides"),
+            &Files::none(),
+            &options,
+            place.path(),
+        )
+        .expect("exported");
         for name in ["FiraSans-Regular.ttf", "FiraMath-Regular.otf", "FiraSans-OFL.txt"] {
             assert!(place.path().join("fonts").join(name).exists(), "{name}");
         }

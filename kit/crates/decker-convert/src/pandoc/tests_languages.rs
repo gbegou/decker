@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::write;
+use decker_doc::Printed;
 
 /// A document with a language of its own, a passage, a block and a heading in others.
 const SOURCE: &str = "+++\nlanguage = \"en-GB\"\n+++\n\n\
@@ -14,7 +15,7 @@ const SOURCE: &str = "+++\nlanguage = \"en-GB\"\n+++\n\n\
 #[test]
 fn the_markdown_says_its_languages() {
     let document = decker_doc::format::read(SOURCE, &BTreeSet::new()).expect("a document");
-    let markdown = write(&document, None).markdown;
+    let markdown = write(&Printed::of(&document)).markdown;
     assert!(markdown.contains("lang: \"en-GB\"\n"), "{markdown}");
     assert!(markdown.contains("[la pensée]{lang=\"fr-CA\"}"), "{markdown}");
     assert!(markdown.contains("[a name]{lang=\"zxx\"}"), "{markdown}");
@@ -26,7 +27,7 @@ fn the_markdown_says_its_languages() {
 #[test]
 fn the_languages_come_back() {
     let document = decker_doc::format::read(SOURCE, &BTreeSet::new()).expect("a document");
-    let markdown = write(&document, None).markdown;
+    let markdown = write(&Printed::of(&document)).markdown;
     let back = crate::from_pandoc::read(&markdown, "main.md").document;
     assert_eq!(back.meta.language, "en-GB");
     let body = |document: &decker_doc::Document| {
@@ -54,7 +55,7 @@ fn pandocs_own_spelling_is_read() {
 fn a_chapter_in_another_language_keeps_its_lists() {
     let source = "# Two {section-lang=\"en\"}\n\nFirst.\n\n1. One\n2. Two\n\nLast.\n\n# Trois\n\nFin.\n";
     let document = decker_doc::format::read(&format!("+++\nlanguage = \"fr\"\n+++\n\n{source}"), &BTreeSet::new());
-    let markdown = write(&document.expect("a document"), None).markdown;
+    let markdown = write(&Printed::of(&document.expect("a document"))).markdown;
     let expected = "::: {lang=\"en\"}\nFirst.\n\n1. One\n2. Two\n\nLast.\n:::\n\n# Trois\n\nFin.\n";
     assert!(markdown.ends_with(expected), "{markdown}");
 }

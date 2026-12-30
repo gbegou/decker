@@ -38,15 +38,7 @@ impl Writer<'_> {
     /// The lines of the list of the credits of the document. The numbers of its figures are those that are
     /// printed: held back until they are updated, or those of the whole document for a chapter alone.
     pub(super) fn credits(&self) -> Vec<Value> {
-        let own;
-        let numbers = match (&self.options.held, &self.options.alone) {
-            (Some(held), _) => held.printed(),
-            (None, Some(alone)) => &alone.numbers,
-            (None, None) => {
-                own = decker_doc::numbers(self.document, &self.layout);
-                &own
-            }
-        };
+        let numbers = self.options.held.as_ref().map_or(self.numbers.as_ref(), |held| held.printed());
         picture_credits(self.document, numbers).iter().map(listed).collect()
     }
 }

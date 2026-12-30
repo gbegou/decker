@@ -1,7 +1,10 @@
 //! Tests of the languages of PowerPoint files: `lang` and `noProof` on runs, the language of
 //! the presentation, and the round trip of what the export writes.
 
-use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
+use decker_doc::Asked;
+use decker_slides::{
+    Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, SlidesPdf, TextBody, TextBox,
+};
 use decker_text::{CharStyle, Inline, Text};
 
 use super::read;
@@ -48,7 +51,8 @@ fn languages(presentation: &Presentation) -> Vec<Option<String>> {
 fn runs_say_their_language() {
     let made = presentation("en-GB", &[("The ", None), ("la mer ", Some("fr")), ("Ada", Some("zxx"))]);
     let place = tempfile::tempdir().expect("a folder");
-    let written = write(&made, None, place.path()).expect("written");
+    let written =
+        write(&made.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path()).expect("written");
     let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
     assert!(slide.contains("<a:rPr lang=\"en-GB\""), "{slide}");
     assert!(slide.contains("<a:rPr lang=\"fr-FR\""), "{slide}");
@@ -60,7 +64,8 @@ fn runs_say_their_language() {
 fn the_languages_come_back() {
     let made = presentation("en-GB", &[("The ", None), ("la mer ", Some("fr-CA")), ("Ada", Some("zxx"))]);
     let place = tempfile::tempdir().expect("a folder");
-    let written = write(&made, None, place.path()).expect("written");
+    let written =
+        write(&made.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path()).expect("written");
     let back = read(&written.bytes).expect("read").presentation;
     assert_eq!(back.meta.language, "en-GB");
     assert_eq!(languages(&back), [None, Some("fr-CA".to_string()), Some("zxx".to_string())]);
@@ -71,7 +76,8 @@ fn the_languages_come_back() {
 fn the_most_common_language_is_the_presentations() {
     let made = presentation("", &[("A long sentence in English. ", Some("en-GB")), ("un mot", Some("fr"))]);
     let place = tempfile::tempdir().expect("a folder");
-    let written = write(&made, None, place.path()).expect("written");
+    let written =
+        write(&made.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), place.path()).expect("written");
     let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
     assert!(slide.contains("lang=\"en-GB\"") && slide.contains("lang=\"fr-FR\""), "{slide}");
     let back = read(&written.bytes).expect("read").presentation;

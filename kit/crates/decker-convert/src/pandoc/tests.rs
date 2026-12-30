@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::process::Command;
 
-use decker_doc::Document;
+use decker_doc::{Document, Printed};
 use decker_science::notations::NotationSet;
 
 use super::{export, write, Written};
@@ -75,12 +75,12 @@ fn read_with(text: &str, acronyms: &[&str]) -> Document {
 
 /// Writes a document given as its file format.
 fn written(text: &str) -> Written {
-    write(&read_with(text, &[]), None)
+    write(&Printed::of(&read_with(text, &[])))
 }
 
 #[test]
 fn an_empty_document_is_an_empty_file() {
-    let written = write(&Document::new(), None);
+    let written = write(&Printed::of(&Document::new()));
     assert_eq!(written.markdown, "");
     assert!(written.diagnostics.is_empty());
 }
@@ -142,11 +142,11 @@ fn acronyms_are_words_and_index_marks_are_dropped() {
     let notations = "[acronyms.dns]\nshort = 'DNS'\nlong = 'direct numerical simulation'\n";
     let set = NotationSet::from_toml(notations).expect("notations");
     let document = read_with("A @dns, [@dns]{.long} and [@dns]{.plural}.[]{.index entry=\"tide\"}\n", &["dns"]);
-    let written = write(&document, Some(&set));
+    let written = write(&Printed::beside(&document, &set));
     assert!(written.markdown.contains("A DNS, direct numerical simulation and DNSs."), "{}", written.markdown);
     assert!(!written.markdown.contains("index"), "{}", written.markdown);
     // Without the notations, the key is written, and said.
-    let written = write(&document, None);
+    let written = write(&Printed::of(&document));
     assert!(written.markdown.contains("A dns, dns and dns."), "{}", written.markdown);
     assert_eq!(written.diagnostics.len(), 3);
     assert!(written.diagnostics.iter().all(|diagnostic| diagnostic.code == "pandoc.acronym"));
@@ -157,7 +157,7 @@ fn notations_are_defined_before_the_header() {
     let notations = "[notations.velocity]\nsymbol = 'bold(u)'\ndescription = 'Velocity'\n";
     let set = NotationSet::from_toml(notations).expect("notations");
     let document = read_with("+++\ntitle = \"The $velocity$\"\n+++\n\nThe flow $velocity$.\n", &[]);
-    let markdown = write(&document, Some(&set)).markdown;
+    let markdown = write(&Printed::beside(&document, &set)).markdown;
     assert!(markdown.starts_with("\\newcommand{\\velocity}{"), "{markdown}");
     assert!(markdown.contains("}\n\n---\ntitle: \"The $\\\\velocity$\"\n"), "{markdown}");
     assert!(markdown.contains("The flow $\\velocity$."), "{markdown}");
@@ -181,7 +181,7 @@ fn pandoc_reads_the_exported_file() {
     std::fs::write(from.join("references.bib"), REFERENCES).expect("written");
 
     let file = to.join("paper.md");
-    let (written, files) = export(&read_with(PAPER, &[]), None, &from, &file).expect("exported");
+    let (written, files) = export(&Printed::of(&read_with(PAPER, &[])), &from, &file).expect("exported");
     assert_eq!(files, ["paper.md", "references.bib", "figures/tank.png"]);
     assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
     assert!(to.join("figures/tank.png").exists());

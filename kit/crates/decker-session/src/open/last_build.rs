@@ -1,9 +1,9 @@
 //! A chapter typeset from the command line, without laying out the others again.
 //!
 //! The numbers of a chapter come from the text of the others, but its first page is known only once all before
-//! it is laid out. `decker typeset` writes the pages of the chapters in `chapters/.places`, with a print of each
-//! file they were made from. While no other file has changed, the pages are right, and the chapter is typeset
-//! alone (`alone.rs`): a chapter of a thesis then takes the time of a chapter.
+//! it is laid out. `decker typeset` writes the pages of the chapters in `chapters/.places`, with the edition and the values
+//! it was asked for, and a print of each file they were made from. While no other file has changed, the pages are right
+//! for this edition, and the chapter is typeset alone (`alone.rs`): a chapter of a thesis then takes the time of a chapter.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::BTreeMap;
@@ -13,9 +13,9 @@ use std::path::Path;
 use decker_doc::{BlockKind, Document};
 use decker_text::{InlineKind, ReferenceForm, Text};
 
-use super::OpenDocument;
+use super::{BuiltPdf, OpenDocument};
 use crate::pdf_choices::PdfChoices;
-use crate::places::Places;
+use crate::places::{Built, OnPages, Places};
 
 /// The most files and bytes looked at: beyond, the document is typeset whole.
 const MOST: (usize, u64) = (3000, 300_000_000);
@@ -89,40 +89,48 @@ fn names_pages(chapter: &Document) -> bool {
 }
 
 impl OpenDocument {
-    /// Keeps on which pages the chapters are, and what these pages were made from, once the document was
-    /// [refreshed](OpenDocument::refresh).
-    pub fn keep_build(&self) {
-        if self.alone.is_some() || self.document.chapter_files().is_empty() {
+    /// Keeps on which pages the chapters are in a PDF just made, and what this file was made from, once the document
+    /// was [refreshed](OpenDocument::refresh).
+    pub fn keep_build(&self, pdf: &BuiltPdf, choices: &PdfChoices) {
+        if self.alone.is_some() {
             return;
         }
         let (Some(compiled), Some(geometry)) = (self.view.compiled(), self.view.geometry()) else { return };
-        if let Some(mut places) = Places::of(&self.document, compiled, geometry) {
-            places.made_from = prints(self.folder.path()).unwrap_or_default();
-            places.keep(&self.folder);
-        }
+        let Some(window) = Places::of(&self.document, compiled, geometry) else { return };
+        let built = pdf.places.clone().filter(|_| choices.hide_authors.is_none()).map(|places| {
+            let made_from = prints(self.folder.path()).unwrap_or_default();
+            let (edition, values) = self.built_as(choices);
+            Built { edition, values, made_from, places }
+        });
+        OnPages { window, built }.keep(&self.folder);
     }
 
-    /// The chapter kept in `file`, open alone, when its pages are then those it has in the whole document: nothing but
-    /// the chapter changed since the last [`OpenDocument::keep_build`]. `None` otherwise, and for a PDF of a standard,
-    /// which may be refused for a part of a document.
+    /// How a file is known in [`Built`]: by its edition, and by the file of its values.
+    fn built_as(&self, choices: &PdfChoices) -> (String, String) {
+        let copied = choices.copied();
+        let first = self.document.meta.editions.first().map(|edition| edition.id.as_str());
+        let edition = copied.edition.filter(|id| !id.is_empty()).or(first).unwrap_or_default();
+        (edition.to_string(), copied.values.unwrap_or_default().to_string())
+    }
+
+    /// The chapter kept in `file`, open alone, when its pages are then those it has in the whole document: the last
+    /// [`OpenDocument::keep_build`] was for the same edition and the same values, and nothing but the chapter changed
+    /// since. `None` otherwise, and for a PDF of a standard, which may be refused for a part of a document.
     pub fn chapter_as_built(&self, file: &str, choices: &PdfChoices) -> Option<OpenDocument> {
         let standard = choices.standard.as_deref().unwrap_or(&self.document.layout.output.pdf_standard);
-        // The pages kept are those that show all: an edition that leaves something out has others.
-        let file_asked = self.for_file(choices.edition.as_deref(), choices.values.as_deref()).ok()?;
-        if !self.is_as_shown(&file_asked) {
-            return None;
-        }
-        let built = Places::read(&self.folder)?.made_from;
-        if !standard.is_empty() || choices.hide_authors.is_some() || built.is_empty() {
+        let built = OnPages::read(&self.folder)?.built?;
+        let is_of = self.built_as(choices) == (built.edition, built.values) && built.places.has(file);
+        if !is_of || !standard.is_empty() || choices.hide_authors.is_some() || built.made_from.is_empty() {
             return None;
         }
         let mut now = prints(self.folder.path())?;
-        let mut before = built;
+        let mut before = built.made_from;
         let same = before.remove(file) == now.remove(file);
         if before != now {
             return None;
         }
-        let (alone, _) = OpenDocument::open(&self.folder.path().join(file), &self.author).ok()?;
+        let (mut alone, _) = OpenDocument::open(&self.folder.path().join(file), &self.author).ok()?;
+        alone.go_on_from(built.places);
         // Longer or shorter than it was, it moves the pages of the others.
         (stands_alone(&alone.document) && (same || !names_pages(&alone.document))).then_some(alone)
     }

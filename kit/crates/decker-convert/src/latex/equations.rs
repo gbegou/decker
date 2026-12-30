@@ -39,9 +39,10 @@ impl Writer<'_> {
     pub(super) fn equations(&mut self, blocks: &[Block]) -> String {
         let shown: Vec<&Block> = blocks.iter().filter(|block| !removed(&block.attrs)).collect();
         let Some(first) = shown.first() else { return String::new() };
-        let shares = starts_lettered(&blocks[0]) || shown.iter().any(|block| self.ranks.contains_key(&block.id));
+        let shares =
+            starts_lettered(&blocks[0]) || shown.iter().any(|block| self.numbers.ranks.contains_key(&block.id));
         // The letters already given, when a part counted apart cuts the row.
-        let given = shown.iter().find_map(|block| self.ranks.get(&block.id)).copied().unwrap_or_default();
+        let given = shown.iter().find_map(|block| self.numbers.ranks.get(&block.id)).copied().unwrap_or_default();
         let written = self.counted(first, |writer| {
             let lines = writer.in_block_language(first, |writer| writer.lines_of_row(&shown));
             match given {

@@ -11,6 +11,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use decker_doc::Printed;
 /// A piece of a document: what a person would miss if it did not come back.
 struct Piece {
     /// Its name, for the message.
@@ -130,7 +131,7 @@ const KNOWN_PANDOC: &[(&str, &str)] = &[
 #[test]
 fn a_document_comes_back_from_latex() {
     check("LaTeX", KNOWN_LATEX, &|document, from, to| {
-        decker_convert::latex::export(document, None, from, to).expect("exported");
+        decker_convert::latex::export(&Printed::of(document), from, to).expect("exported");
         to.join("main.tex")
     });
 }
@@ -139,7 +140,7 @@ fn a_document_comes_back_from_latex() {
 fn a_document_comes_back_from_pandoc_markdown() {
     check("pandoc", KNOWN_PANDOC, &|document, from, to| {
         let file = to.join("paper.md");
-        decker_convert::pandoc::export(document, None, from, &file).expect("exported");
+        decker_convert::pandoc::export(&Printed::of(document), from, &file).expect("exported");
         file
     });
 }

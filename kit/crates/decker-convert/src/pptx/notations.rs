@@ -4,7 +4,7 @@
 
 use decker_doc::{Align, Column, Merge, Table};
 use decker_science::notations::{flat_name, units_formula, NotationSet, TextPiece, Translated};
-use decker_slides::{shown_notations, ElementKind, Output, Presentation, Rect, SymbolList, TableBox};
+use decker_slides::{shown_notations, ElementKind, Presentation, Rect, SymbolList, TableBox};
 use decker_text::{CharStyle, Inline, InlineKind, Math, Text};
 
 use crate::docx::listings::pieces_in;
@@ -62,7 +62,7 @@ pub(super) fn table(
 ) -> Option<ElementKind> {
     let set = set?;
     let known = |name: &str| set.notations.iter().any(|notation| notation.name == name);
-    let used = shown_notations(presentation, Some(Output::Talk), &known);
+    let used = shown_notations(presentation, &known);
     let from = Rows { set, language: set.language_at(None, &presentation.meta.language) };
     let (mut rows, mut merges) = (Vec::new(), Vec::new());
     for section in set.list(true) {

@@ -46,9 +46,8 @@ mod prepare;
 
 use std::path::Path;
 
-use decker_doc::{ApartParts, Diagnostic, Document, Place};
+use decker_doc::{Diagnostic, Document, Place, Printed};
 use decker_science::notations::{LatexTarget, NotationSet};
-use decker_text::{InlineKind, Text};
 
 use crate::anonymous::Cleaner;
 use crate::ConvertError;
@@ -71,23 +70,26 @@ pub struct Written {
 /// ```
 /// use std::collections::BTreeSet;
 ///
+/// use decker_doc::Printed;
+///
 /// let source = "+++\ntitle = \"Waves\"\n+++\n\nDeep $alpha$ water.\n";
 /// let document = decker_doc::format::read(source, &BTreeSet::new())?;
-/// let written = decker_convert::pandoc::write(&document, None);
+/// let written = decker_convert::pandoc::write(&Printed::of(&document));
 /// assert!(written.markdown.starts_with("---\ntitle: \"Waves\"\n"));
 /// assert!(written.markdown.contains("Deep $\\alpha$ water."));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
-    let in_paper = notations.map(|set| document.notations_as_printed(set));
-    let notations = in_paper.as_deref();
-    let shown = crate::anonymous::document(document);
-    let document = shown.as_ref();
+pub fn write(printed: &Printed<'_, Document>) -> Written {
+    write_shown(&crate::anonymous::document(printed), printed.notations())
+}
+
+/// Writes a document that is as pandoc may have it: all of it goes in the file.
+fn write_shown(document: &Document, notations: Option<&NotationSet>) -> Written {
     let mut preparer = Preparer::new(notations, document);
     let copy = preparer.document(document);
     let title = preparer.text(document.meta.title.clone(), &Place::Document);
     let summary = preparer.text(document.meta.summary.clone(), &Place::Document);
-    preparer.diagnostics.extend(counted_together(document));
+    preparer.diagnostics.extend(preparer.labels.counted_together(document));
     let mut markdown = definitions(document, notations, &mut preparer.diagnostics);
     let header = header::Header {
         meta: &document.meta,
@@ -119,7 +121,7 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
     Written { markdown: preparer.labels.numbers_alone(markdown), diagnostics: preparer.diagnostics }
 }
 
-/// Writes `document` as pandoc Markdown in the file `to` (`exported/paper.md`), and
+/// Writes a document as pandoc Markdown in the file `to` (`exported/paper.md`), and
 /// copies its bibliography and its pictures from `from`, the folder of the document, to
 /// the folder of `to`. Gives what [`write()`] gives, and the names of the files written,
 /// relative to that folder, the Markdown one first.
@@ -129,12 +131,7 @@ pub fn write(document: &Document, notations: Option<&NotationSet>) -> Written {
 /// [`ConvertError::Io`] when a file cannot be written; [`ConvertError::Outside`] when
 /// `to` names no file. A picture or a bibliography that is not there is not an error:
 /// it is a diagnostic, and the rest is exported.
-pub fn export(
-    document: &Document,
-    notations: Option<&NotationSet>,
-    from: &Path,
-    to: &Path,
-) -> Result<(Written, Vec<String>), ConvertError> {
+pub fn export(printed: &Printed<'_, Document>, from: &Path, to: &Path) -> Result<(Written, Vec<String>), ConvertError> {
     // `to` is a file: the companions go in its folder. `Path::new("")` is the current
     // folder, for a `to` given without one.
     let folder = to.parent().unwrap_or(Path::new(""));
@@ -142,15 +139,12 @@ pub fn export(
         return Err(ConvertError::Outside(to.display().to_string()));
     };
     log::info!("writing Markdown for pandoc: {}", to.display());
-    let mut cleaner = Cleaner::of(document);
-    let in_paper = notations.map(|set| document.notations_as_printed(set));
-    let notations = in_paper.as_deref();
-    let printed = document.as_printed();
-    let document = printed.as_ref();
+    let mut cleaner = Cleaner::of(printed);
+    let shown = crate::anonymous::document(printed);
     // pandoc knows no drawing of decker: each is written as a PDF beside its folder.
-    let pictured = crate::drawings::as_pictures(document, from, crate::drawings::Kind::Pandoc, "pandoc.drawing");
+    let pictured = crate::drawings::as_pictures(&shown, from, crate::drawings::Kind::Pandoc, "pandoc.drawing");
     let document = pictured.document.as_ref();
-    let mut written = write(document, notations);
+    let mut written = write_shown(document, printed.notations());
     written.diagnostics.extend(pictured.diagnostics);
     written.diagnostics.extend(crate::files::definitions_problem(from, "pandoc.definitions"));
     crate::files::write(folder, name, written.markdown.as_bytes())?;
@@ -175,22 +169,6 @@ pub fn export(
     }
     written.diagnostics.extend(cleaner.finish());
     Ok((written, files))
-}
-
-/// What to say of a document where parts counted apart cite or have notes: pandoc has no footnote with a mark of its own, and
-/// numbers the entries as they come.
-fn counted_together(document: &Document) -> Option<Diagnostic> {
-    let mut parts = ApartParts::of(&document.meta);
-    let has_note = |text: &Text| text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Note(_)));
-    let counts = |text: &Text| has_note(text) || !decker_doc::citations(text).is_empty();
-    let first = document
-        .blocks()
-        .iter()
-        .filter(|block| parts.next(block).is_some())
-        .find(|block| block.kind.parts().iter().filter_map(|part| block.kind.text(part)).any(counts))?;
-    let message = "pandoc numbers the footnotes and the citations of every part together: their numbers may \
-                   differ from those in another edition.";
-    Some(Diagnostic::note("pandoc.edition-numbers", Place::Block(first.id), message))
 }
 
 /// The notations as TeX commands, one per line, then an empty line; empty without

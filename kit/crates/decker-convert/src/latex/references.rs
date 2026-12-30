@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
-use decker_doc::{numbers, BlockKind, Counted, Document, Target};
+use decker_doc::{BlockKind, Counted, Document, Numbers, Target};
 use decker_layout::ResolvedLayout;
 use decker_text::{Reference, ReferenceForm};
 
@@ -36,7 +36,7 @@ struct Named {
 
 impl Names {
     /// The names of a document.
-    pub(super) fn of(document: &Document, layout: &ResolvedLayout) -> Names {
+    pub(super) fn of(document: &Document, numbers: &Numbers, layout: &ResolvedLayout) -> Names {
         let named = |target: &Target| {
             let number = &target.number;
             let block = &document.block(target.block)?.kind;
@@ -64,11 +64,8 @@ impl Names {
             let counter = Some(counter).filter(|counter| !counter.is_empty());
             known.then(|| Named { counter, word: number.word.clone(), in_appendix })
         };
-        let labels = numbers(document, layout)
-            .labels
-            .iter()
-            .filter_map(|(label, target)| Some((label.clone(), named(target)?)))
-            .collect();
+        let labels =
+            numbers.labels.iter().filter_map(|(label, target)| Some((label.clone(), named(target)?))).collect();
         let says_appendix = layout.latex_class.journal().latex.says_appendix;
         Names { labels, words: BTreeMap::new(), says_appendix }
     }

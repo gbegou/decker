@@ -28,14 +28,19 @@ impl Writer<'_> {
         let first = blocks.first()?;
         let length = row_length(blocks);
         let name = first.id.0.to_string();
-        (length > 1 || self.ranks.contains_key(&first.id)).then_some(Row { name, length, rank: 0, letter: None })
+        (length > 1 || self.numbers.ranks.contains_key(&first.id)).then_some(Row {
+            name,
+            length,
+            rank: 0,
+            letter: None,
+        })
     }
 
     /// Writes the equations of a row, the first of `blocks`, and gives how many there are.
     pub(super) fn write_row(&mut self, row: Row, blocks: &[Block], out: &mut Content) -> usize {
         let length = row.length;
         for (rank, block) in blocks[..length].iter().enumerate() {
-            let letter = self.ranks.get(&block.id).copied();
+            let letter = self.numbers.ranks.get(&block.id).copied();
             self.row = Some(Row { name: row.name.clone(), length, rank, letter });
             self.write_block(block, &[], out);
             out.paragraph_break();

@@ -12,14 +12,16 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use decker_doc::{Diagnostic, Document, Named, Place};
+use decker_doc::{Diagnostic, Document, Place, Printed, Prints, ValuesOf};
 use decker_layout::ListOrder;
 use decker_science::bib::{bib_keys, style_needs_words, BibSource};
 use decker_science::notations::{flat_name, Problem, NOTATIONS_FILE};
 use decker_science::values::{Wrong, VALUES_FILE};
 use decker_science::{BibFile, NotationSet, Values};
+use decker_slides::Presentation;
 use decker_typeset::{readable_bib, Earlier, Engine, Files, Mended, Options, UserTemplate, DEFINITIONS_FILE};
 
+use crate::copied::CopyOf;
 use crate::folder::Folder;
 
 /// One bibliography file of a document.
@@ -178,14 +180,23 @@ impl Companions {
         self.values.variant(&text).map_err(|why| format!("Could not read {file}: {why}."))
     }
 
-    /// The values a file is written with: those of `values.toml`, or those of another file of the folder, which the
-    /// edition names or a person asks for.
+    /// What finds the values a file is written with: those of `values.toml`, or those of another file of the folder,
+    /// which the edition names or a person asks for.
+    pub(crate) fn values_for<'a>(&'a self, folder: &'a Folder, copied: CopyOf<'a>) -> ValuesOf<'a> {
+        // `move` gives the function the loans it needs: it is called after this one has ended.
+        Box::new(move |edition| {
+            let own = Some(edition.values.as_str());
+            self.values_from(folder, copied.values.or(own).filter(|file| !file.is_empty()))
+        })
+    }
+
+    /// The values of a file of the folder; those of `values.toml` for `None`.
     ///
     /// # Errors
     ///
     /// A sentence, when the other file is not there or cannot be read, or when something in it is wrong: a paper is
     /// not to be printed with a hole in it.
-    pub(crate) fn values_from(&self, folder: &Folder, file: Option<&str>) -> Result<Arc<Values>, String> {
+    fn values_from(&self, folder: &Folder, file: Option<&str>) -> Result<Arc<Values>, String> {
         let Some(file) = file.filter(|file| *file != VALUES_FILE) else { return Ok(self.values.clone()) };
         let (values, wrong) = self.variant(folder, file)?;
         match wrong.iter().find(|one| !one.is_unknown_field) {
@@ -350,20 +361,31 @@ impl Companions {
         self.kept((self.reads, document.meta.language.clone(), names))
     }
 
-    /// The same for a file made of a document, which has no notation that only the parts left out use.
-    pub fn options_in_file(&self, document: &Document) -> Options {
-        if !document.hides_any() {
-            return self.options_for(document);
-        }
-        let set = self.mended.as_ref().or(self.notations.as_ref());
-        let set = set.map(|set| document.as_printed().in_list_order(&document.notations_as_printed(set)).into_owned());
-        self.with(&document.meta.language, set.as_ref())
+    /// The same for a file made of a document, with its values, and without the notations that only what it leaves out
+    /// uses.
+    pub fn options_in_file(&self, printed: &Printed<'_, Document>) -> Options {
+        let document = printed.with_names();
+        let options = match self.set_in_file(printed) {
+            None => self.options_for(document),
+            Some(set) => self.with(&document.meta.language, Some(&document.in_list_order(&set))),
+        };
+        Options { values: Arc::clone(printed.values()), ..options }
     }
 
-    /// The options of a file of some slides, without the notations that only the others name.
-    pub(crate) fn options_without(&self, language: &str, left_out: &Named) -> Options {
-        let set = self.mended.as_ref().or(self.notations.as_ref()).map(|set| left_out.out_of(set));
-        self.with(language, set.as_ref())
+    /// The same for a file made of slides.
+    pub(crate) fn options_of_slides(&self, printed: &Printed<'_, Presentation>) -> Options {
+        let language = &printed.with_names().meta.language;
+        let options = match self.set_in_file(printed) {
+            None => self.options(language),
+            Some(set) => self.with(language, Some(&set)),
+        };
+        Options { values: Arc::clone(printed.values()), ..options }
+    }
+
+    /// The notations of a file, for Typst; `None` when they are all those of the folder.
+    fn set_in_file<T: Prints>(&self, printed: &Printed<'_, T>) -> Option<NotationSet> {
+        let set = self.mended.as_ref().or(self.notations.as_ref()).filter(|_| printed.has_less())?;
+        Some(printed.still_named(set).into_owned())
     }
 
     /// The options kept, when they are for the same thing; else new ones.

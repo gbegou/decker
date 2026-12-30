@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use decker_convert::{docx, from_latex, from_typst, latex, typst_project};
-use decker_doc::Document;
+use decker_doc::{Asked, Document, Printed};
 use decker_typeset::{Engine, Files, Options};
 
 /// A thesis in files: its front matter in the main file, a list at its end, a chapter of an appendix.
@@ -89,7 +89,7 @@ fn chapters(document: &Document) -> Vec<(String, String)> {
 fn a_latex_project_has_a_file_for_each_chapter_that_has_one() {
     let (place, document) = thesis(THESIS);
     let (from, to) = (place.path().join("thesis"), place.path().join("tex"));
-    let (written, files) = latex::export(&document, None, &from, &to).expect("exported");
+    let (written, files) = latex::export(&Printed::of(&document), &from, &to).expect("exported");
     assert_eq!(files[..4], ["main.tex", "chapters/tank.tex", "theory.tex", "chapters/more.tex"]);
     let main = text(&to, "main.tex");
     let body = main.split_once("\\begin{document}").expect("a body").1;
@@ -122,21 +122,15 @@ fn a_latex_project_has_a_file_for_each_chapter_that_has_one() {
 fn a_latex_project_made_for_one_chapter_says_to_print_it_alone() {
     let (place, document) = thesis(THESIS);
     let (from, to) = (place.path().join("thesis"), place.path().join("tex"));
-    latex::export_for(
-        &document,
-        None,
-        &from,
-        &to,
-        latex::Asked { chapter: Some("theory.md"), ..latex::Asked::default() },
-    )
-    .expect("exported");
+    let theory = || Asked { chapter: Some("theory.md"), ..Default::default() };
+    latex::export_for(&Printed::new(&document, theory()).expect("an edition"), &from, &to, latex::Drawings::default())
+        .expect("exported");
     let main = text(&to, "main.tex");
     let wanted = "% Prints this chapter only. Remove the next line to print them all.\n\\includeonly{theory}\n\n\\begin{document}";
     assert!(main.contains(wanted), "{main}");
     // Sections are read with `\input`, which knows nothing of this.
     let (_, paper) = thesis(&THESIS.replace("chapters = true", "chapters = false"));
-    latex::export_for(&paper, None, &from, &to, latex::Asked { chapter: Some("theory.md"), ..latex::Asked::default() })
-        .expect("exported");
+    latex::export(&Printed::new(&paper, theory()).expect("an edition"), &from, &to).expect("exported");
     let main = text(&to, "main.tex");
     assert!(main.contains("\\input{theory}") && !main.contains("\\include"), "{main}");
 }
@@ -145,7 +139,7 @@ fn a_latex_project_made_for_one_chapter_says_to_print_it_alone() {
 fn the_chapters_come_back_from_latex_in_their_files() {
     let (place, document) = thesis(THESIS);
     let (from, to, back) = (place.path().join("thesis"), place.path().join("tex"), place.path().join("back"));
-    latex::export(&document, None, &from, &to).expect("exported");
+    latex::export(&Printed::of(&document), &from, &to).expect("exported");
     let imported = from_latex::import(&to.join("main.tex"), &back).expect("imported");
     assert_eq!(
         chapters(&imported.document),
@@ -166,8 +160,8 @@ fn a_typst_project_has_a_file_for_each_chapter_and_gives_the_same_pages() {
     let (from, to, back) = (place.path().join("thesis"), place.path().join("typst"), place.path().join("back"));
     let engine = Engine::new();
     let options = Options::default().with_bibliography(REFERENCES);
-    let (files, said) =
-        typst_project::export(&engine, &document, &Files::folder(&from), &options, &to).expect("exported");
+    let (files, said) = typst_project::export(&engine, &Printed::of(&document), &Files::folder(&from), &options, &to)
+        .expect("exported");
     assert_eq!(files[..4], ["main.typ", "chapters/tank.typ", "theory.typ", "chapters/more.typ"], "{said:?}");
     assert!(said.is_empty(), "{said:?}");
     let main = text(&to, "main.typ");
@@ -199,7 +193,8 @@ fn a_bibliography_in_a_chapter_is_found_from_its_folder() {
     let (place, document) = thesis(&text_of);
     let (from, to) = (place.path().join("thesis"), place.path().join("typst"));
     let options = Options::default().with_bibliography(REFERENCES);
-    typst_project::export(&Engine::new(), &document, &Files::folder(&from), &options, &to).expect("exported");
+    typst_project::export(&Engine::new(), &Printed::of(&document), &Files::folder(&from), &options, &to)
+        .expect("exported");
     assert!(text(&to, "chapters/tank.typ").contains("\"../refs.bib\""));
     let imported = from_typst::import(&to.join("main.typ"), &place.path().join("back")).expect("imported");
     assert_eq!(imported.document.meta.bibliography, ["refs.bib"]);
@@ -213,7 +208,8 @@ fn chapters_that_need_to_be_in_one_file_are_exported_so_and_it_is_said() {
     let (from, to) = (place.path().join("thesis"), place.path().join("typst"));
     let options = Options::default().with_bibliography(REFERENCES);
     let (files, said) =
-        typst_project::export(&Engine::new(), &document, &Files::folder(&from), &options, &to).expect("exported");
+        typst_project::export(&Engine::new(), &Printed::of(&document), &Files::folder(&from), &options, &to)
+            .expect("exported");
     let codes: Vec<&str> = said.iter().map(|one| one.code).collect();
     assert_eq!((files[0].as_str(), files[1].as_str(), codes), ("main.typ", "decker.typ", vec!["typst.one-file"]));
     assert!(text(&to, "main.typ").contains("= Tank"));
@@ -235,7 +231,13 @@ fn a_chapter_goes_to_word_alone_with_the_numbers_and_the_words_it_has_in_the_who
             "[layout.numbering]\nfigures_by_section = true\nequations_by_section = true",
         ));
     let (from, to) = (place.path().join("thesis"), place.path().join("more.docx"));
-    let problems = docx::export(&document, Some("chapters/more.md"), None, &from, &to).expect("exported");
+    let problems = docx::export(
+        &Printed::new(&document, Asked { chapter: Some("chapters/more.md"), ..Default::default() })
+            .expect("an edition"),
+        &from,
+        &to,
+    )
+    .expect("exported");
     assert!(problems.is_empty(), "{problems:?}");
     let text = words(&to);
     assert!(text.contains("More"), "{text}");
@@ -243,11 +245,21 @@ fn a_chapter_goes_to_word_alone_with_the_numbers_and_the_words_it_has_in_the_who
     assert!(text.contains("Figure 1.1") || text.contains("Figure\u{a0}1.1"), "{text}");
     assert!(!text.contains("Waves") && !text.contains("Words of the main file") && !text.contains("Theory"), "{text}");
 
-    docx::export(&document, Some("theory.md"), None, &from, &to).expect("exported");
+    docx::export(
+        &Printed::new(&document, Asked { chapter: Some("theory.md"), ..Default::default() }).expect("an edition"),
+        &from,
+        &to,
+    )
+    .expect("exported");
     let text = words(&to);
     // The third chapter of the whole.
     assert!(text.contains("3.1"), "the number of its formula: {text}");
-    let refused = docx::export(&document, Some("none.md"), None, &from, &to).expect_err("no such chapter");
+    let refused = docx::export(
+        &Printed::new(&document, Asked { chapter: Some("none.md"), ..Default::default() }).expect("an edition"),
+        &from,
+        &to,
+    )
+    .expect_err("no such chapter");
     assert_eq!(refused.to_string(), "none.md is not a chapter of this document.");
 }
 

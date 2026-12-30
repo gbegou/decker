@@ -6,7 +6,8 @@ use std::io::Read as _;
 use std::path::Path;
 
 use decker_convert::{docx, latex, pandoc, pptx, typst_project};
-use decker_doc::{Diagnostic, Document, FileMetadata};
+use decker_doc::{Asked, Diagnostic, Document, FileMetadata, Printed};
+use decker_slides::SlidesPdf;
 use decker_typeset::{typeset_picture, Engine, Files, Moment, Options};
 
 /// A document with names in the title block, in a comment, in a tracked change, in a comment whose
@@ -85,11 +86,12 @@ fn everything(at: &Path) -> String {
 fn exports(folder: &Path, document: &Document) -> Vec<(&'static str, String, Vec<Diagnostic>)> {
     let to = tempfile::tempdir().expect("a folder");
     let place = |name: &str| to.path().join(name);
-    let word = docx::export(document, None, None, folder, &place("paper.docx")).expect("a Word file");
-    let (tex, _) = latex::export(document, None, folder, &place("latex")).expect("LaTeX");
-    let (markdown, _) = pandoc::export(document, None, folder, &place("pandoc/main.md")).expect("Markdown");
+    let word = docx::export(&Printed::of(document), folder, &place("paper.docx")).expect("a Word file");
+    let (tex, _) = latex::export(&Printed::of(document), folder, &place("latex")).expect("LaTeX");
+    let (markdown, _) = pandoc::export(&Printed::of(document), folder, &place("pandoc/main.md")).expect("Markdown");
     let (files, options) = (Files::folder(folder), Options::default());
-    let project = typst_project::export(&Engine::new(), document, &files, &options, &place("typst")).expect("Typst");
+    let project = typst_project::export(&Engine::new(), &Printed::of(document), &files, &options, &place("typst"))
+        .expect("Typst");
     vec![
         ("word", everything(&place("paper.docx")), word),
         ("latex", everything(&place("latex")), tex.diagnostics),
@@ -152,7 +154,8 @@ fn a_file_that_cannot_be_cleaned_is_named() {
     let (folder, document) = paper(FileMetadata { anonymous: true, ..FileMetadata::default() }, true);
     std::fs::write(folder.path().join("wave.jpg"), "not a photograph").expect("written");
     std::fs::write(folder.path().join("wave.pdf"), "%PDF not really").expect("written");
-    let said = pandoc::export(&document, None, folder.path(), &folder.path().join("out/main.md")).expect("exported").0;
+    let said =
+        pandoc::export(&Printed::of(&document), folder.path(), &folder.path().join("out/main.md")).expect("exported").0;
     let named: Vec<&Diagnostic> = said.diagnostics.iter().filter(|one| one.code == "export.not-anonymous").collect();
     assert_eq!(named.len(), 2, "{named:?}");
     assert!(named.iter().any(|one| one.message.contains("wave.pdf")), "{named:?}");
@@ -161,7 +164,7 @@ fn a_file_that_cannot_be_cleaned_is_named() {
 #[test]
 fn a_co_author_s_changes_come_back_into_an_anonymous_document() {
     let (folder, document) = paper(FileMetadata { anonymous: true, ..FileMetadata::default() }, true);
-    let bytes = docx::write(&document, None, folder.path()).expect("written").bytes;
+    let bytes = docx::write(&Printed::of(&document), folder.path()).expect("written").bytes;
     let back = decker_convert::from_docx::back(&bytes, None, folder.path()).expect("read");
     let read = |text: &str| decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
     let merged =
@@ -178,13 +181,19 @@ fn a_presentation_says_its_metadata_or_nothing() {
     presentation.meta.file.date = decker_doc::FileDate::On { year: 2026, month: 12, day: 24 };
     presentation.push_slide(decker_slides::SlideAttrs::default());
     let to = folder.path().join("talk.pptx");
-    pptx::export(&presentation, None, folder.path(), &to).expect("written");
+    pptx::export(&presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"), folder.path(), &to)
+        .expect("written");
     let all = everything(&to);
     for said in ["<dc:creator>Ana Kervella<", "<dc:subject>Zebulon<", ">2026-12-24T00:00:00Z</dcterms:created>"] {
         assert!(all.contains(said), "{said}");
     }
     presentation.meta.file.anonymous = true;
-    let said = pptx::export(&presentation, None, folder.path(), &to).expect("written");
+    let said = pptx::export(
+        &presentation.printed(SlidesPdf::Everything, Asked::default()).expect("slides"),
+        folder.path(),
+        &to,
+    )
+    .expect("written");
     let all = everything(&to);
     assert!(!all.contains("Kervella") && !all.contains("Zebulon") && !all.contains("2026"), "{said:?}");
 }
@@ -193,7 +202,7 @@ fn a_presentation_says_its_metadata_or_nothing() {
 fn a_pdf_drawing_keeps_its_size_when_it_is_cleaned() {
     let (folder, document) = paper(FileMetadata { anonymous: true, ..FileMetadata::default() }, true);
     let to = folder.path().join("latex");
-    latex::export(&document, None, folder.path(), &to).expect("LaTeX");
+    latex::export(&Printed::of(&document), folder.path(), &to).expect("LaTeX");
     let size = |at: &Path| {
         let page = typeset_picture(&Engine::new(), "pdf", std::fs::read(at).expect("there")).expect("a picture");
         page.page_size(0).expect("a page")

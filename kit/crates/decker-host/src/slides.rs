@@ -18,7 +18,7 @@ use std::sync::{Arc, MutexGuard};
 
 use decker_doc::edit::Query;
 use decker_history::{Signer, VersionId};
-use decker_session::{check_slides_pdf, PdfChoices, PictureFormat, SlidesPdf};
+use decker_session::{check_slides_pdf, CopyOf, PdfChoices, PictureFormat, SlidesPdf};
 use decker_session::{create_presentation_with, is_presentation, OpenPresentation, SlideRequest, SlideSession};
 use decker_typeset::Engine;
 
@@ -369,21 +369,19 @@ fn exported(
     let to = Path::new(path);
     let done = match format {
         ExportFormat::PowerPoint => {
-            let notations = open.companions().notations.as_ref();
-            open.for_powerpoint(edition.into()).and_then(|made| {
-                decker_convert::pptx::export(&made, notations, open.folder().path(), to)
-                    .map_err(|error| error.to_string())
+            let folder = open.folder().path();
+            open.for_powerpoint(edition.into()).and_then(|printed| {
+                decker_convert::pptx::export(&printed, folder, to).map_err(|error| error.to_string())
             })
         }
         ExportFormat::Svg => pictures(open, engine, edition, (PictureFormat::Svg, to)),
         ExportFormat::Png => pictures(open, engine, edition, (PictureFormat::Png, to)),
-        ExportFormat::TypstProject => {
-            open.typesetting_of(SlidesPdf::Handout, edition.into()).and_then(|(made, files, options)| {
-                decker_convert::typst_project::export_presentation(engine, &made, &files, &options, to)
-                    .map(|(_, problems)| problems)
-                    .map_err(|error| error.to_string())
-            })
-        }
+        ExportFormat::TypstProject => open.for_file(SlidesPdf::Handout, edition.into()).and_then(|printed| {
+            let (files, options) = open.export_options(&printed, SlidesPdf::Handout);
+            decker_convert::typst_project::export_presentation(engine, &printed, &files, &options, to)
+                .map(|(_, problems)| problems)
+                .map_err(|error| error.to_string())
+        }),
         ExportFormat::Latex | ExportFormat::Pandoc | ExportFormat::Word => {
             Err("This format is only for documents.".to_string())
         }
@@ -401,7 +399,7 @@ fn pictures(
     edition: Option<&str>,
     (format, to): (PictureFormat, &Path),
 ) -> Result<Vec<decker_doc::Diagnostic>, String> {
-    let mut cleaner = decker_convert::Cleaner::new(&open.presentation().meta);
+    let mut cleaner = decker_convert::Cleaner::of(&open.for_file(SlidesPdf::Handout, edition.into())?);
     open.pictures(engine, (SlidesPdf::Handout, edition.into()), format, to, &mut |name, content| {
         cleaner.file(name, content)
     })?;
@@ -411,9 +409,12 @@ fn pictures(
 /// What keeps a presentation from being the PDF chosen, and the metadata it would have.
 fn pdf_check(open: &OpenPresentation, choices: &PdfChoices) -> Reply {
     let presentation = open.presentation();
-    let problems = check_slides_pdf(presentation, choices);
+    // Without an edition the window has not said yet whether it is the talk or the handout: every slide is looked at. One
+    // that is not there is said by the export itself.
+    let every = SlidesPdf::Everything;
+    let printed = open.for_file(every, choices.copied()).or_else(|_| open.for_file(every, CopyOf::default()));
     Reply::PdfCheck {
-        problems,
+        problems: printed.map(|printed| check_slides_pdf(&printed, choices)).unwrap_or_default(),
         written: Box::new(choices.written(&presentation.meta)),
         editions: presentation.editions(),
         value_files: open.folder().value_files(),

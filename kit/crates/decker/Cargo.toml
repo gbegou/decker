@@ -89,3 +89,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 # The names of the files and folders, which `decker-mode` must know too.
 decker-container.workspace = true
 decker-slides.workspace = true
+# What the test of the ways out opens files with (`decker-host/tests/ways_out/secrets.rs`).
+base64 = "0.22"
+decker-papers.workspace = true
+hayro-syntax = "0.4"

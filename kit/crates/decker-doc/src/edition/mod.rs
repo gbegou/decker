@@ -22,18 +22,20 @@
 //!   blocks. A slide has [`Readers`] too: whatever asks "is this in that edition?", in any program, asks here.
 //! - `built_in.rs`: the editions nobody has to make (the talk, the answer booklet, everything), and which edition is
 //!   used when nobody chooses.
-//! - `printed.rs`: [`Document::as_printed`], the document as the files of its edition have it.
+//! - `printed.rs`: [`Printed`], a document or a presentation as the files of an edition have it. Everything that writes
+//!   a file takes one: **start there to write an exporter.**
+//! - `leaving_out.rs`: the leaving out itself, for a document. For slides it is in `decker-slides/src/editions.rs`.
+//! - `report.rs`: what to say of what a file leaves out.
 //! - `named.rs`: the entries and the notations that only the hidden parts name, which must not be in a file either.
 //!
-//! An edition of a document is chosen by putting it **first** in `meta.editions`: see [`Document::in_edition`].
-//!
-//! [`Document::as_printed`]: crate::Document::as_printed
-//! [`Document::in_edition`]: crate::Document::in_edition
+//! The first edition of `meta.editions` is the one used by itself. Another is chosen for one file: [`Asked::edition`].
 
 mod built_in;
+mod leaving_out;
 mod named;
 mod printed;
 mod readers;
+mod report;
 mod tags;
 
 use decker_layout::unread::Unread;
@@ -42,8 +44,10 @@ use ts_rs::TS;
 
 pub use built_in::{usual_of_slides, Audience, EVERYTHING, HANDOUT, TALK};
 pub use named::Named;
+pub use printed::{Asked, Kept, Printed, Prints, ValuesOf};
 pub use readers::{hidden_from, Readers, Why};
-pub use tags::{tags_in, tags_of, ApartParts, TagSettings};
+pub use report::references_left_out;
+pub use tags::{tags_in, tags_of, Letters, TagSettings};
 
 use crate::answers::Answers;
 

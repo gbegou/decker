@@ -2,8 +2,9 @@
 //! or another format written, a file of another format read as a new document.
 
 use crate::messages::{Call, DrawingsAsked, ExportFormat, OutlineEntry, Reply};
-use decker_doc::{BlockKind, Part};
-use decker_session::{Folder, PdfChoices, SourceForm};
+use decker_convert::{docx, latex, pandoc, typst_project};
+use decker_doc::{BlockKind, Part, Printed};
+use decker_session::{CopyOf, Folder, PdfChoices, SourceForm};
 use decker_typeset::{computer_math_font, families_for_formulas, families_for_text, Engine, Files};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -93,14 +94,13 @@ pub(crate) fn export_pdf(
 
 /// What keeps a document from being the PDF chosen, and the metadata it would be written with.
 pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoices) -> Reply {
-    let document = open.document();
-    let problems = decker_session::check_pdf(document, choices);
-    let (editions, value_files) = (open.editions(), open.folder().value_files());
-    let mut meta = document.meta.clone();
     // An edition or a file that is not there is said by the export itself.
-    if let Ok(file) = open.for_file(choices.edition.as_deref(), choices.values.as_deref()) {
-        meta.put_values(&file.values);
-    }
+    let printed = open.for_file(choices.copied(), None).unwrap_or_else(|_| Printed::of(open.document()));
+    let problems = decker_session::check_pdf(&printed, choices);
+    let (editions, value_files) = (open.editions(), open.folder().value_files());
+    // `mut`: a copy of the title block, which is given the numbers of the values it names.
+    let mut meta = open.document().meta.clone();
+    meta.put_values(printed.values());
     Reply::PdfCheck { problems, written: Box::new(choices.written(&meta)), editions, value_files }
 }
 
@@ -122,43 +122,31 @@ pub(crate) struct Exported {
 
 /// Writes a document in another format.
 pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked: &Exported) -> Reply {
-    let Exported { format, path, drawings, .. } = asked;
-    let (format, drawings, chapter) = (*format, *drawings, asked.chapter.as_deref());
-    let companions = open.companions();
-    let file = match open.for_file(asked.edition.as_deref(), asked.values.as_deref()) {
-        Ok(file) => file,
+    let copied = CopyOf { edition: asked.edition.as_deref(), values: asked.values.as_deref() };
+    let printed = match open.for_file(copied, asked.chapter.as_deref()) {
+        Ok(printed) => printed,
         Err(why) => return Reply::Failed(why),
     };
-    let numbered = file.with_numbers();
-    let document = numbered.as_ref();
-    if format == ExportFormat::Latex && drawings == DrawingsAsked::Ask {
-        let waiting = decker_convert::latex::drawings_to_typeset(document, open.folder().path());
+    let (from, to) = (open.folder().path(), Path::new(&asked.path));
+    if asked.format == ExportFormat::Latex && asked.drawings == DrawingsAsked::Ask {
+        let waiting = latex::drawings_to_typeset(&printed, from);
         if !waiting.is_empty() {
             return Reply::DrawingsNeedConsent(waiting);
         }
     }
-    let done = match format {
+    let done = match asked.format {
         ExportFormat::TypstProject => {
-            let files = open.files();
-            let options = open.export_options(&file);
-            decker_convert::typst_project::export(engine, &file.document, &files, &options, Path::new(path))
+            typst_project::export(engine, &printed, &open.files(), &open.export_options(&printed), to)
                 .map(|(_, problems)| problems)
         }
         ExportFormat::Latex => {
-            let notations = companions.notations.as_ref();
-            let asked = decker_convert::latex::Asked { chapter, typeset_drawings: drawings == DrawingsAsked::Agreed };
-            decker_convert::latex::export_for(document, notations, open.folder().path(), Path::new(path), asked)
-                .map(|(written, _)| written.diagnostics)
+            let is_agreed = asked.drawings == DrawingsAsked::Agreed;
+            let drawings = if is_agreed { latex::Drawings::Typeset } else { latex::Drawings::Listed };
+            latex::export_for(&printed, from, to, drawings).map(|(written, _)| written.diagnostics)
         }
-        ExportFormat::Word => {
-            let notations = companions.notations.as_ref();
-            decker_convert::docx::export(document, chapter, notations, open.folder().path(), Path::new(path))
-        }
+        ExportFormat::Word => docx::export(&printed, from, to),
         ExportFormat::Pandoc => {
-            let (notations, to) =
-                (companions.notations.as_ref(), Path::new(path).join(decker_convert::pandoc::MAIN_FILE));
-            decker_convert::pandoc::export(document, notations, open.folder().path(), &to)
-                .map(|(written, _)| written.diagnostics)
+            pandoc::export(&printed, from, &to.join(pandoc::MAIN_FILE)).map(|(written, _)| written.diagnostics)
         }
         ExportFormat::PowerPoint | ExportFormat::Svg | ExportFormat::Png => {
             return Reply::Failed("This format is only for presentations.".to_string())
@@ -166,7 +154,7 @@ pub(crate) fn export(open: &decker_session::OpenDocument, engine: &Engine, asked
     };
     match done {
         Ok(mut problems) => {
-            problems.extend(decker_session::parts_left_out(document));
+            problems.extend_from_slice(printed.left_out());
             Reply::Exported(problems)
         }
         Err(error) => Reply::Failed(error.to_string()),
@@ -179,8 +167,11 @@ pub(crate) fn source_view(open: &decker_session::OpenDocument, engine: &Engine, 
     if form != SourceForm::Latex {
         return open.source_view(engine, form).map_or_else(Reply::Failed, Reply::SourceView);
     }
-    let notations = open.companions().notations.as_ref();
-    let (text, places) = decker_convert::latex::source_to_show(open.document(), notations, open.folder().path());
+    let printed = match open.for_file(CopyOf::default(), None) {
+        Ok(printed) => printed,
+        Err(why) => return Reply::Failed(why),
+    };
+    let (text, places) = latex::source_to_show(&printed, open.folder().path());
     Reply::SourceView(open.view_of(text, places))
 }
 

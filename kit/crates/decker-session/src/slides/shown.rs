@@ -4,15 +4,12 @@
 //! [`Shown`](crate::Shown): a [`SlideDelta`] after every change, with the pages of the
 //! slides that changed; a [`SlideShown`] when only the selection moved.
 
-use std::borrow::Cow;
-
 use serde::Serialize;
 use ts_rs::TS;
 
 use decker_doc::Diagnostic;
-use decker_doc::{usual_of_slides, Audience, EVERYTHING};
 use decker_slides::edit::Selection;
-use decker_slides::{slides_in, ElementId, Output, Presentation, Rect, Size, SlideId, SlidesPdf};
+use decker_slides::{ElementId, Rect, Size, SlideId, SlidesPdf};
 use decker_text::{CharStyle, InlineKind};
 use decker_typeset::slides::Pages;
 use decker_typeset::{Caret, Spot};
@@ -163,78 +160,12 @@ pub struct SlideDelta {
     pub redo: Option<String>,
 }
 
-/// The pages a PDF of these slides has, and who it is for, which says its edition without a choice; nobody for every
-/// slide.
-pub(crate) fn typesetting(of: SlidesPdf) -> (Pages, Option<Audience>) {
+/// The pages a PDF of these slides has.
+pub(crate) fn pages_of(of: SlidesPdf) -> Pages {
     match of {
-        SlidesPdf::Talk => (Pages::Clicks, Some(Audience::Watches)),
-        SlidesPdf::Handout => (Pages::Slides, Some(Audience::Reads)),
-        SlidesPdf::Sheets(sheets) => (Pages::Sheets(sheets), Some(Audience::Reads)),
-        SlidesPdf::Everything => (Pages::Slides, None),
-        SlidesPdf::Notes => (Pages::Notes, Some(Audience::Watches)),
-    }
-}
-
-/// What a person chooses of a file: an edition, and other values than its own. An edition alone turns into one.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct CopyOf<'a> {
-    /// The id of the edition; `None` or empty for what the kind of file says.
-    pub edition: Option<&'a str>,
-    /// The file of the values; `None` for that of the edition.
-    pub values: Option<&'a str>,
-}
-
-impl<'a> From<Option<&'a str>> for CopyOf<'a> {
-    fn from(edition: Option<&'a str>) -> CopyOf<'a> {
-        CopyOf { edition, values: None }
-    }
-}
-
-/// What a file of an edition is typeset from.
-pub(crate) struct Printed<'a> {
-    /// The presentation, or a copy with the slides of the edition alone.
-    pub presentation: Cow<'a, Presentation>,
-    /// Its pages.
-    pub pages: Pages,
-    /// Which slides have pages; `None` for all of them.
-    pub output: Option<Output>,
-}
-
-/// What a file is typeset from: the slides of an edition, or without one those `of` says, on the pages `of` says.
-///
-/// # Errors
-///
-/// A sentence: the presentation has no such edition, or no slide is in it.
-pub(crate) fn printed<'a>(
-    presentation: &'a Presentation,
-    of: SlidesPdf,
-    edition: Option<&str>,
-) -> Result<Printed<'a>, String> {
-    let (pages, audience) = typesetting(of);
-    let chosen = edition.filter(|id| !id.is_empty());
-    let id = chosen.unwrap_or(audience.map_or(EVERYTHING, usual_of_slides));
-    let (mut made, output) = presentation.in_edition(id)?;
-    if chosen.is_some() && made.slides().is_empty() {
-        return Err(format!("No slide is in the edition \"{id}\"."));
-    }
-    some_slide(&made, output)?;
-    if chosen.is_some() && pages == Pages::Notes && output == Some(Output::Talk) {
-        // The notes of the talk have those of the handout's slides between them, which are not in this edition.
-        made = Cow::Owned(made.keeping(|slide| slide.attrs.is_in(Output::Talk)));
-    }
-    Ok(Printed { presentation: made, pages, output })
-}
-
-/// Refuses an output without a slide: it would still be one empty page, since Typst always makes one.
-fn some_slide(presentation: &Presentation, output: Option<Output>) -> Result<(), String> {
-    match output {
-        Some(output) if slides_in(presentation.slides(), output) == 0 => {
-            let (name, only) = match output {
-                Output::Talk => ("talk", "Talk only"),
-                Output::Handout => ("handout", "Handout only"),
-            };
-            Err(format!("No slide is in the {name}. Set Show in to Talk and handout, or {only}, for a slide."))
-        }
-        _ => Ok(()),
+        SlidesPdf::Talk => Pages::Clicks,
+        SlidesPdf::Handout | SlidesPdf::Everything => Pages::Slides,
+        SlidesPdf::Sheets(sheets) => Pages::Sheets(sheets),
+        SlidesPdf::Notes => Pages::Notes,
     }
 }

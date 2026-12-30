@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use decker_doc::Printed;
 use decker_science::notations::NotationSet;
 
 use super::tests::{body, folder, part, parts, read, PAPER};
@@ -74,7 +75,7 @@ fn the_notations_and_acronyms_are_listed_in_the_language_of_the_document() {
     for (language, velocity) in [("en", "Velocity"), ("fr", "Vitesse")] {
         let text =
             format!("+++\nlanguage = \"{language}\"\n+++\n\nText $velocity$.\n{}{}", list("symbols"), list("acronyms"));
-        let written = write(&read(&text), Some(&set), place.path()).expect("written");
+        let written = write(&Printed::beside(&read(&text), &set), place.path()).expect("written");
         assert!(written.diagnostics.is_empty(), "{:?}", written.diagnostics);
         let document = part(&parts(&written.bytes), "word/document.xml");
         let words = words(&document);
@@ -92,7 +93,7 @@ fn a_symbol_made_of_others_is_a_formula_of_their_symbols() {
                      [notations.ratio]\nsymbol = '2@{speed} / @{flow.depth}'\n";
     let set = NotationSet::from_toml(notations).expect("notations");
     let text = format!("$ratio$\n{}", list("symbols"));
-    let written = write(&read(&text), Some(&set), folder().path()).expect("written");
+    let written = write(&Printed::beside(&read(&text), &set), folder().path()).expect("written");
     let document = part(&parts(&written.bytes), "word/document.xml");
     assert_eq!(document.matches("<m:f>").count(), 2, "{document}");
     assert!(!document.contains('@') && written.diagnostics.is_empty(), "{document}");
@@ -100,7 +101,7 @@ fn a_symbol_made_of_others_is_a_formula_of_their_symbols() {
 
 #[test]
 fn without_notations_their_list_is_left_out_and_said_so() {
-    let written = write(&read(&format!("Text.\n{}", list("symbols"))), None, Path::new(".")).expect("written");
+    let written = write(&Printed::of(&read(&format!("Text.\n{}", list("symbols")))), Path::new(".")).expect("written");
     let codes: Vec<_> = written.diagnostics.iter().map(|one| one.code).collect();
     assert_eq!(codes, ["docx.notations"]);
 }

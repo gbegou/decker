@@ -275,7 +275,7 @@ struct Importer<'p> {
 /// use std::collections::BTreeSet;
 ///
 /// let document = decker_doc::format::read("# Waves\n\nDeep *water*.\n", &BTreeSet::new())?;
-/// let written = decker_convert::docx::write(&document, None, std::path::Path::new("."))?;
+/// let written = decker_convert::docx::write(&decker_doc::Printed::of(&document), std::path::Path::new("."))?;
 /// let imported = decker_convert::from_docx::read(&written.bytes)?;
 /// assert_eq!(imported.document, document);
 /// # Ok::<(), Box<dyn std::error::Error>>(())

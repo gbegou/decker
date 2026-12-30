@@ -115,7 +115,7 @@ mod tests_layouts;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use decker_doc::{Diagnostic, Place};
+use decker_doc::{Diagnostic, Place, Printed};
 use decker_science::notations::NotationSet;
 use decker_slides::{Colors, ElementId, Layout, PlaceholderStyle, Presentation, SlideAttrs};
 use decker_text::Color;
@@ -256,11 +256,14 @@ fn master_look(presentation: &Presentation) -> Layout {
 }
 
 /// Writes a presentation as a PowerPoint file. `folder` is the presentation's folder,
-/// where its pictures are read; `notations` gives the forms of its acronyms and what the
+/// where its pictures are read. Its notations give the forms of its acronyms and what the
 /// names in its formulas stand for.
 ///
 /// ```
-/// use decker_slides::{Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, TextBody, TextBox};
+/// use decker_doc::Asked;
+/// use decker_slides::{
+///     Container, ElementAttrs, ElementKind, Presentation, Rect, SlideAttrs, SlidesPdf, TextBody, TextBox,
+/// };
 ///
 /// let mut presentation = Presentation::new();
 /// let slide = presentation.push_slide(SlideAttrs::default());
@@ -268,10 +271,11 @@ fn master_look(presentation: &Presentation) -> Layout {
 /// let title = ElementKind::Text(TextBox { body: TextBody::plain(&["Why the sea rises"]), ..TextBox::default() });
 /// presentation.push_element(&Container::Slide(slide), attrs, title);
 ///
-/// let written = decker_convert::pptx::write(&presentation, None, std::path::Path::new("."))?;
+/// let printed = presentation.printed(SlidesPdf::Everything, Asked::default())?;
+/// let written = decker_convert::pptx::write(&printed, std::path::Path::new("."))?;
 /// assert!(written.bytes.starts_with(b"PK"), "a zip archive");
 /// assert!(written.diagnostics.is_empty());
-/// # Ok::<(), decker_convert::ConvertError>(())
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
 /// # Errors
@@ -279,12 +283,9 @@ fn master_look(presentation: &Presentation) -> Layout {
 /// [`ConvertError::Zip`] if the archive cannot be made, which no presentation is known to
 /// cause. A picture that is not there is not an error: it is a diagnostic, and a
 /// placeholder stands in its place.
-pub fn write(
-    presentation: &Presentation,
-    notations: Option<&NotationSet>,
-    folder: &Path,
-) -> Result<Written, ConvertError> {
-    let presentation = &credits::spelled_out(presentation, notations);
+pub fn write(printed: &Printed<'_, Presentation>, folder: &Path) -> Result<Written, ConvertError> {
+    let (numbered, notations) = (printed.with_numbers(), printed.notations());
+    let presentation = &credits::spelled_out(&numbered, notations);
     let (bibliography, diagnostics) = cited::bibliography(presentation, folder);
     let mut writer = Writer {
         presentation,
@@ -301,7 +302,7 @@ pub fn write(
         engine: None,
         drawing_texts: None,
         charts: Vec::new(),
-        cleaner: Cleaner::new(&presentation.meta),
+        cleaner: Cleaner::of(printed),
         expanded: BTreeSet::new(),
         fields: 0,
         counted_alike: variables::counted_alike(presentation),
@@ -322,20 +323,15 @@ pub fn write(
     Ok(Written { bytes: crate::docx::package::zip(&parts)?, diagnostics })
 }
 
-/// Writes `presentation`, whose folder is `from`, as the PowerPoint file `to`, making the
+/// Writes a presentation, whose folder is `from`, as the PowerPoint file `to`, making the
 /// folders it is in. Gives the diagnostics of [`write()`].
 ///
 /// # Errors
 ///
 /// [`ConvertError::Io`] when the file cannot be written, [`ConvertError::Zip`] as for
 /// [`write()`].
-pub fn export(
-    presentation: &Presentation,
-    notations: Option<&NotationSet>,
-    from: &Path,
-    to: &Path,
-) -> Result<Vec<Diagnostic>, ConvertError> {
-    let written = write(presentation, notations, from)?;
+pub fn export(printed: &Printed<'_, Presentation>, from: &Path, to: &Path) -> Result<Vec<Diagnostic>, ConvertError> {
+    let written = write(printed, from)?;
     let io = |source| ConvertError::Io { path: to.display().to_string(), source };
     if let Some(parent) = to.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(io)?;
