@@ -169,6 +169,33 @@ fn what_is_pasted_keeps_its_tags_and_gives_them_to_nothing_else() {
 }
 
 #[test]
+fn blocks_with_tags_are_not_pasted_as_the_words_of_a_cell_a_caption_or_a_note() {
+    let document = "| A | B |\n|---|---|\n| 1 | 2 |\n\n![Caption](a.png)\n\nWords.^[Note.]\n";
+    let parts = [
+        (0, Part::Cell { row: 1, column: 0 }),
+        (1, Part::Caption),
+        (2, Part::Note { of: Box::new(Part::Body), at: 6 }),
+    ];
+    for (rank, part) in parts {
+        let (_place, mut open) = open(document);
+        let caret = Position { block: block(&open, rank), part, offset: 1 };
+        open.input(Input::Select(Selection::caret(caret))).expect("selected");
+        let before = open.document().clone();
+        let tagged = [
+            "::: {.solution}\nSo.\n:::\n",
+            "For all.\n\n::: {only=\"internal\"}\nCost.\n:::\n",
+            "::: {only=\"internal\"}\n| Cost | 3 |\n|---|---|\n| a | b |\n:::\n",
+        ];
+        for tagged in tagged {
+            let said = open.input(Input::Paste { text: tagged.into(), source: true }).expect_err("refused").to_string();
+            assert_eq!(said, "These two paragraphs are not in the same editions.");
+            assert_eq!(open.document().blocks(), before.blocks());
+        }
+        assert!(open.input(Input::Paste { text: "One.\n\nTwo.\n".into(), source: true }).expect("pasted"));
+    }
+}
+
+#[test]
 fn an_answer_space_goes_to_the_end_of_the_question_the_caret_is_in() {
     let space = "    ::: {.answer lines=\"6\"}\n    :::\n";
     let solution = "    ::: {.solution}\n    So.\n    :::\n";

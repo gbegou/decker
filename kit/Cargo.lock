@@ -1192,6 +1192,7 @@ dependencies = [
  "decker-spell",
  "decker-text",
  "decker-typeset",
+ "hayro-syntax 0.4.0",
  "log",
  "schemars 1.2.3",
  "serde",

@@ -446,7 +446,7 @@ export abstract class OpenFile {
   }
 
   /** The editions it can be exported in, the one used by itself first; empty when there is nothing to choose. */
-  editions(): Promise<Edition[]> {
+  editions(_format: ExportFormat): Promise<Edition[]> {
     return Promise.resolve([]);
   }
 

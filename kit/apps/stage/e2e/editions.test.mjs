@@ -206,3 +206,26 @@ test("an edition of one's own is named in the panel, dims the other slides, is p
   }, "the edition saved");
   await page.close();
 });
+
+test("a PowerPoint file is the talk; a draft is only in it when every slide is asked for", async () => {
+  const { page } = await rig.open(1);
+  await until(async () => (await slides(page)).length === 3, "the slides");
+  await showIn(page, (await slides(page))[2], "slideDraft");
+  const out = await mkdtemp(join(tmpdir(), "decker-stage-powerpoint-"));
+  const names = async (edition) => {
+    const file = join(out, `${edition}.pptx`);
+    await menu(page, "File", "exportPowerPoint");
+    const asked = page.locator("[data-edition-box]");
+    assert.equal(await asked.locator("select").inputValue(), "talk");
+    await asked.locator("select").selectOption(edition);
+    page.once("dialog", (dialog) => dialog.accept(file));
+    await asked.getByRole("button", { name: "Export…" }).click();
+    await until(() => stat(file).then((found) => found.size > 0, () => false), "the file", 20000);
+    await page.locator(".question", { hasText: file }).getByRole("button", { name: "Close" }).click();
+    // The names of the files of an archive are plain letters in it.
+    const parts = (await readFile(file, "latin1")).match(/ppt\/slides\/slide\d+\.xml/g) ?? [];
+    return new Set(parts).size;
+  };
+  assert.deepEqual([await names("talk"), await names("all")], [2, 3]);
+  await page.close();
+});

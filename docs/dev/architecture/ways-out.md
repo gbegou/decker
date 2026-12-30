@@ -1,0 +1,53 @@
+# Where content leaves decker
+
+A part with a tag is not for everyone (see the [editions](../../manual/src/write/editions.md) of a document and
+[those of a presentation](stage.md#editions-the-talk-the-handout-and-ones-own)). This is every way something of a document or a
+presentation can reach another person or program, and what happens there to the parts an edition leaves out.
+
+The test `decker-host/tests/ways_out.rs` reads the two tables. It puts a secret word in each kind of content of a tagged
+part, makes every file marked **Left out**, and looks for the words in it: the formula, the caption, the alt text, the outline
+of a PDF, the comment, the entry of the bibliography. A new export needs a line here, and the test fails until it has a line there too.
+
+- **Left out**: nothing of it is there.
+- **Everything**: it is all there, by nature. The person has to know.
+- **Open**: not decided yet.
+
+## Documents
+
+| Way out | Tagged parts | Why |
+|---|---|---|
+| PDF | Left out | words, outline, alt text, metadata, attachments |
+| PDF of a chapter | Left out | also what another chapter would tell |
+| Word | Left out | |
+| Word, a chapter | Left out | |
+| LaTeX | Left out | the `.bib` file and the names of the pictures too |
+| LaTeX, a chapter | Left out | |
+| Typst project | Left out | |
+| Typst project, a chapter | Left out | |
+| Markdown for pandoc | Left out | |
+| Clipboard | Open | a selection is copied whole, the dimmed parts too |
+| Source panel | Open | the sources of decker and Typst have everything, that of LaTeX what the first edition shows |
+
+## Presentations
+
+| Way out | Tagged parts | Why |
+|---|---|---|
+| PDF | Left out | each of its forms: talk, handout, several slides a page, notes |
+| PowerPoint | Left out | a hidden slide is one anybody can show: only *Every slide* writes those that are not in the talk |
+| Typst project | Left out | |
+| Pictures | Left out | |
+| Presenting | Left out | the slides and the notes of decker Talk; tested in `decker-host/tests/editions.rs` |
+| Clipboard | Open | |
+| Source panel | Open | |
+
+## Both
+
+| Way out | Tagged parts | Why |
+|---|---|---|
+| The `.dkw` or `.dks` file, or the folder | Everything | it is the document itself, with its versions |
+| Sharing, and the history of versions | Everything | those who write together have it all |
+| Files of values | Everything | they are beside the document, and a value has no tag |
+| Python, and assistants through MCP | Everything | they read the document with its tags |
+| `decker.typ`, a template of one's own, LaTeX definitions | Everything | code is copied as it is written, its comments too |
+| Reusing slides and copying questions | Everything | the tags go with them |
+| The copied diagnostics | Left out | they have no word of the document: what is quoted is replaced by its length (`diagnosis/private.rs`) |

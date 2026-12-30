@@ -31,6 +31,7 @@ export const editions = {
   "edition.asChosen": option("As chosen above"),
   "edition.showsSlides": hint("Shows the slides tagged {tags}, and those without tags."),
   "edition.exportSlidesHint": hint("This presentation has editions. Choose the one to export. None leaves out the slides that are only in your own editions."),
+  "edition.exportPowerPointHint": hint("Choose the slides to export. Every slide also writes those that aren't in the talk, as hidden slides that anyone can show."),
   "edition.exportHint": hint("This document has several editions. Choose the one to export."),
   "edition.export": command("Export…"),
   "edition.answers": label("Answers"),

@@ -33,6 +33,7 @@ import type { ElementFrame } from "../wire/ElementFrame";
 import type { ElementId } from "../wire/ElementId";
 import type { ElementsOn } from "../wire/ElementsOn";
 import type { Event } from "../wire/Event";
+import type { ExportFormat } from "../wire/ExportFormat";
 import type { PageView } from "../wire/PageView";
 import type { Presentation } from "../wire/Presentation";
 import type { SessionId } from "../wire/SessionId";
@@ -55,7 +56,7 @@ import { findElement, findSlide } from "./model";
 import { mergeSlidePages } from "./pages";
 import { placePicture } from "./pictures";
 import { EVERYTHING, newEdition } from "../document/editions.svelte";
-import { editionsOf, ownEditions } from "./editions";
+import { editionsOf, isIn, ownEditions } from "./editions";
 import { clicksOf } from "./present";
 import { designOf, onSlide, sameContainer } from "./selection";
 import { type Sent, stillSent, withSent } from "./sentChanges";
@@ -487,9 +488,17 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     return isThere && this.edition !== EVERYTHING ? this.edition : null;
   }
 
-  /** The editions an export can be of, none chosen first; empty while the presentation has none of its own. */
-  override editions(): Promise<Edition[]> {
-    if (ownEditions(this.model).length === 0) return Promise.resolve([]);
+  /**
+   * The editions an export can be of, none chosen first; empty while the presentation has none of its own. A PowerPoint
+   * file is the talk, unless another is chosen: the question is also asked when some slides are not in it.
+   */
+  override editions(format: ExportFormat): Promise<Edition[]> {
+    const hasOwn = ownEditions(this.model).length > 0;
+    if (format === "PowerPoint") {
+      const isTalk = this.model?.slides.every((slide) => isIn(slide.attrs.only, "talk")) ?? true;
+      return Promise.resolve(hasOwn || !isTalk ? editionsOf(this.model) : []);
+    }
+    if (!hasOwn) return Promise.resolve([]);
     return Promise.resolve([{ ...newEdition(""), name: say("edition.usual") }, ...editionsOf(this.model)]);
   }
 

@@ -60,6 +60,9 @@ export, decker tells you how many it left out.
 To make your own copy, choose *Everything* in the **Edition** list when you export. This only counts for that one file: the next
 time you export, the solutions are out again.
 
+> **Give students the file you exported, never the `.dkw` file.** Your solutions are in it, whatever edition you chose last, and
+> so are its older versions.
+
 From the command line, both copies are one line each:
 
 ```text

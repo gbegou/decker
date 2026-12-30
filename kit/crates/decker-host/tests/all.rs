@@ -30,6 +30,7 @@ mod together;
 mod two_people;
 mod two_people_files;
 mod values;
+mod ways_out;
 mod wire;
 mod word;
 

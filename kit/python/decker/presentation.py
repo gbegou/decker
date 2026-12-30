@@ -421,7 +421,8 @@ class Presentation(Versioned):
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
 
     def export_pptx(self, path: str | os.PathLike[str], *, edition: str | None = None) -> list[Diagnostic]:
-        """Exports to PowerPoint, as :meth:`export` does. Slides that aren't in the talk are hidden slides there."""
+        """Exports the talk to PowerPoint, as :meth:`export` does. With ``edition="all"``, the slides that aren't
+        in the talk are there too, as hidden slides that anyone can show."""
         return self.export(path, "powerpoint", edition=edition)
 
     def export(self, path: str | os.PathLike[str], format: str, *, edition: str | None = None) -> list[Diagnostic]:

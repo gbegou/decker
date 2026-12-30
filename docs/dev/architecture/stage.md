@@ -330,7 +330,8 @@ written: the **talk** (decker Talk, Stage's present mode, the PDF of one page a 
 **An edition of one's own** is in the title block (`[editions.short]`, read by the code that reads those of a document).
 `Presentation::in_edition` gives a presentation with its slides alone, without their tags, and everything
 downstream works on that: nothing of a slide left out can reach a file, its speaker notes included
-(`decker-host/tests/editions.rs` looks for them in every export). Its slides are numbered 1, 2, 3. For the talk and the handout, the
+([Where content leaves decker](ways-out.md) lists the exports, and `decker-host/tests/ways_out.rs` looks for them in each). An outline
+does not name a section whose slides are all left out. Its slides are numbered 1, 2, 3. For the talk and the handout, the
 whole presentation stays and `Options::output` chooses, because the numbers of one follow from the slides of the other.
 `Options::left_out` names the slides that are not written, so that their entries and notations stay out of a Typst
 project.
@@ -394,9 +395,9 @@ its tags for a mark. **View, Edition…** (`OpenPresentation.edition`) draws the
 presents it.
 
 **PowerPoint** has one switch, a hidden slide (`show="0"`), skipped when presenting and
-printed by default. The export hides the slides not in the talk (in the handout only, or
-drafts) and leaves out those only in editions of one's own; the import reads a hidden slide as in the handout only. So a draft comes back in
-the handout only, and a slide in the talk only comes back everywhere.
+printed by default. Anybody can show it, so the export writes the slides of the talk alone; only *Every slide*
+(`--edition all`) writes the others, hidden. The import reads a hidden slide as in the handout only. So a round trip needs *Every
+slide*, a draft comes back in the handout only, and a slide in the talk only comes back everywhere.
 
 **A drawing** in Write is a presentation of one slide: it is typeset with no output, so
 its tags never matter, and nothing in Write offers it.

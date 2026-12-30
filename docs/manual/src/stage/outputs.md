@@ -44,6 +44,13 @@ What an edition leaves out isn't in the file at all, speaker notes included.
 
 ## PowerPoint
 
+The file has your talk's slides. If some slides aren't in it (drafts, or slides for the handout only), decker asks which
+**Edition** you want. *Every slide* writes those too, as hidden slides: PowerPoint skips them when you present, but anyone with the file
+can show them.
+
+If you plan to import the file into decker again, choose *Every slide*, or you'd lose the slides that aren't in the talk. They all come
+back as handout only, drafts too.
+
 Look through the file before you send it. In particular:
 
 - **Fonts.** A PDF contains its fonts, but a PowerPoint file only names them. On a computer without Fira Sans, PowerPoint uses
@@ -59,7 +66,7 @@ Look through the file before you send it. In particular:
   you what to do.
 - **Footers** that show the section or the slide title become ordinary text on each slide, because PowerPoint can't
   fill them in.
-- **Slide numbers** are the same as in the PDF. If your talk has hidden slides, decker writes the numbers as ordinary
+- **Slide numbers** are the same as in the PDF. If the file has hidden slides, decker writes the numbers as ordinary
   text, because PowerPoint counts hidden slides too: its own slide panel may say 14 for your slide 12. The numbers then
   stay as they are if you move slides in PowerPoint.
 - **Charts** are real PowerPoint charts: use **Edit Data** to change the numbers. If you've rotated a chart, or changed more

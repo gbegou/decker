@@ -132,9 +132,9 @@ export class FileWork {
   }
 
   /** Asks which edition is meant when there are several; null for the only one, undefined when the person gave up. */
-  private async whichEdition(): Promise<string | null | undefined> {
+  private async whichEdition(format: ExportFormat): Promise<string | null | undefined> {
     this.file.flush();
-    const editions = await this.file.editions();
+    const editions = await this.file.editions(format);
     if (editions.length === 0) return null;
     return new Promise((resolve) => {
       const answer = (given: string | null | undefined) => {
@@ -147,7 +147,7 @@ export class FileWork {
 
   /** Asks where to write, under a proposed name, and exports in another format there. */
   async exportAs(format: ExportFormat, name: string, chapterOnly = false): Promise<void> {
-    const edition = await this.whichEdition();
+    const edition = await this.whichEdition(format);
     if (edition === undefined) return;
     const ask = (files: string[]) =>
       new Promise<DrawingsAsked | null>((resolve) => {

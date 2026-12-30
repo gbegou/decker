@@ -13,7 +13,7 @@ block gets tags by itself in two cases: you press **Enter** at the end of a tagg
 same tags.
 
 If you press **Backspace** between two paragraphs with different tags, decker doesn't join them: the words of one would end up in
-copies they aren't meant for.
+copies they aren't meant for. It doesn't paste a tagged block into a table cell, a caption or a note either.
 
 ## Add your editions
 
@@ -37,6 +37,10 @@ leaves nothing out.
 
 What an edition leaves out isn't in the file at all: not the text, not its pictures or comments, and not the references that nothing else
 cites. decker tells you how many parts it left out.
+
+> **Send the file you exported, not your document.** The `.dkw` file has every edition in it, and its older versions too. So does a
+> document you [share](versions.md). Your values files and any Typst or LaTeX code of your own have no tags: the code is copied
+> into Typst and LaTeX exports as you wrote it.
 
 From the command line, use the name between the brackets in the file, such as `internal`:
 

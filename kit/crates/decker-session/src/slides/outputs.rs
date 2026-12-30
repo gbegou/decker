@@ -96,20 +96,16 @@ impl OpenPresentation {
         Options { pages: Pages::Slides, output: Some(Output::Handout), ..self.typesetting().1 }
     }
 
-    /// The presentation a PowerPoint file is made of. Without an edition, what is only in the handout and the drafts
-    /// are hidden slides there, and what is only in an edition of its own is left out.
+    /// The presentation a PowerPoint file is made of: the talk, unless another edition is asked for. PowerPoint shows a
+    /// hidden slide to whoever looks for it, so the slides that are not in the talk are there only with every slide.
     ///
     /// # Errors
     ///
     /// A sentence: there is no such edition, or no slide in it.
     pub fn for_powerpoint(&self, edition: Option<&str>) -> Result<Presentation, String> {
-        let made = match edition {
-            None => self.presentation.keeping(|slide| !slide.attrs.is_apart()),
-            Some(_) => {
-                let Printed { presentation, output, .. } = printed(&self.presentation, SlidesPdf::Handout, edition)?;
-                presentation.keeping(|slide| output.is_none_or(|output| slide.attrs.is_in(output)))
-            }
-        };
+        let asked = edition.filter(|id| !id.is_empty()).unwrap_or(Output::Talk.id());
+        let Printed { presentation, output, .. } = printed(&self.presentation, SlidesPdf::Handout, Some(asked))?;
+        let made = presentation.keeping(|slide| output.is_none_or(|output| slide.attrs.is_in(output)));
         Ok(made.with_values(&self.companions.values).into_owned())
     }
 

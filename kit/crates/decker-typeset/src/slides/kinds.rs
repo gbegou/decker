@@ -230,7 +230,8 @@ impl Writer<'_> {
     }
 
     /// Writes an outline: the sections of the presentation, the slide's own stressed, and
-    /// the subsections of that one under it when the outline asks for them.
+    /// the subsections of that one under it when the outline asks for them. A section with no slide on the pages made
+    /// is not named: its title would tell of the slides left out.
     pub(super) fn outline(&mut self, scene: &Scene, outline: &Outline) -> Content {
         let sections = self.presentation.outline();
         // The section and the subsection the slide is in: the last of each that starts
@@ -242,10 +243,16 @@ impl Writer<'_> {
             .rposition(|(rank, section)| section.level == 2 && section.slide <= scene.index && Some(rank) > current);
         let mut entries = Vec::new();
         let mut in_current = false;
+        let slides = self.presentation.slides();
         for (rank, section) in sections.iter().enumerate() {
+            let next = sections[rank + 1..].iter().find(|next| next.level <= section.level);
+            let own = section.slide..next.map_or(slides.len(), |next| next.slide);
             if section.level == 1 {
                 in_current = Some(rank) == current;
             } else if !(outline.subsections && in_current) {
+                continue;
+            }
+            if !slides[own].iter().any(|slide| self.options.has(slide)) {
                 continue;
             }
             let stressed = Some(rank) == current || Some(rank) == current_sub;

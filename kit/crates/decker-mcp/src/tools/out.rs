@@ -69,7 +69,7 @@ struct Exporting {
     /// PDF: for this file only; what is left out is as the document says.
     #[serde(default)]
     pdf: Option<PdfAsked>,
-    /// The edition this file is, by its id; `all` leaves nothing out. Usually the first.
+    /// An edition's id, the first if left out; `all`: everything, hidden slides in PowerPoint.
     #[serde(default)]
     edition: Option<String>,
     /// Document: the file of named values this file is written with, `values-B.toml`; that of the edition if

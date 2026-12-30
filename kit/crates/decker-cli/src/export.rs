@@ -81,7 +81,7 @@ pub struct Arguments {
     #[arg(long)]
     pub typeset_drawings: bool,
     /// Write this edition, such as `key`; `all` leaves nothing out [default: the first edition of a document, the
-    /// handout of a presentation]
+    /// handout of a presentation, its talk for PowerPoint]
     #[arg(long, value_name = "EDITION")]
     pub edition: Option<String>,
     /// Print the named values of another file in the document folder, such as `values-B.toml` [default:

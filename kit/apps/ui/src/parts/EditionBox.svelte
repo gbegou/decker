@@ -30,7 +30,7 @@
   <div class="veil" role="presentation" onclick={(event) => event.target === event.currentTarget && answer(undefined)}>
     <div class="dialog box" role="dialog" tabindex="-1" aria-labelledby="edition-question" data-edition-box use:dialog={() => answer(undefined)}>
       <h2 id="edition-question">{say("edition.edition")}</h2>
-      <p>{say(slides ? "edition.exportSlidesHint" : "edition.exportHint")}</p>
+      <p>{say(!slides ? "edition.exportHint" : editions[0]?.id === "" ? "edition.exportSlidesHint" : "edition.exportPowerPointHint")}</p>
       <form
         bind:this={form}
         onsubmit={(event) => {

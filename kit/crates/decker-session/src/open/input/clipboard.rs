@@ -116,6 +116,8 @@ impl OpenDocument {
     fn paste_kinds(&mut self, blocks: Vec<Pasted>) -> Result<bool, EditError> {
         Ok(match blocks.as_slice() {
             [] => false,
+            // Their words would lose their tags there, and everyone would read them.
+            _ if self.in_small_text() && blocks.iter().any(Pasted::has_tags) => return Err(EditError::OtherEditions),
             // A table pasted where the caret is in a cell of a table: its cells go over
             // the cells from there.
             [Pasted { kind: BlockKind::Table(table), .. }] if self.cell_focus().is_some() => {
@@ -239,6 +241,13 @@ struct Pasted {
     only: Vec<String>,
     /// What it is.
     kind: BlockKind,
+}
+
+impl Pasted {
+    /// Whether only some editions print it.
+    fn has_tags(&self) -> bool {
+        self.kind.is_solution() || !self.only.is_empty()
+    }
 }
 
 impl From<BlockKind> for Pasted {

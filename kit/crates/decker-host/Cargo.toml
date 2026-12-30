@@ -51,6 +51,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 tempfile = "3"
 # The made-up thesis of the tests (`tests/thesis.rs`).
 decker-corpus.workspace = true
+# Opens the compressed parts of a PDF, to look for words in them. In the build already, through decker-typeset.
+hayro-syntax = "0.4"
 
 [lints]
 workspace = true

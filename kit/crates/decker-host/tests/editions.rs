@@ -1,7 +1,5 @@
-//! The files made of an edition of a presentation: what the edition leaves out is in none of them, in any form.
-
-use std::io::Read;
-use std::path::Path;
+//! The editions of a presentation: the pages of its PDFs, and the edition that is presented. What a file must not have is
+//! looked for in `ways_out.rs`.
 
 use decker_host::{Call, Host};
 use serde_json::{json, Value};
@@ -82,26 +80,6 @@ fn call(host: &Host, call: Value) -> Value {
     serde_json::to_value(host.call(call)).expect("a reply is JSON")
 }
 
-/// Every file under a path as text, with its name, the parts of an archive too.
-fn all(path: &Path) -> String {
-    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    if path.is_dir() {
-        let inside = std::fs::read_dir(path).expect("a folder");
-        return inside.map(|one| all(&one.expect("a file").path())).collect();
-    }
-    let bytes = std::fs::read(path).expect("a file");
-    let Ok(mut archive) = zip::ZipArchive::new(std::io::Cursor::new(&bytes)) else {
-        return format!("{name}\n{}\n", String::from_utf8_lossy(&bytes));
-    };
-    let mut parts = String::new();
-    for index in 0..archive.len() {
-        let mut part = Vec::new();
-        archive.by_index(index).expect("a part").read_to_end(&mut part).expect("read");
-        parts.push_str(&String::from_utf8_lossy(&part));
-    }
-    parts
-}
-
 /// A host with the deck open as session 1.
 fn opened() -> (tempfile::TempDir, Host) {
     let place = tempfile::tempdir().expect("a folder");
@@ -117,34 +95,6 @@ fn opened() -> (tempfile::TempDir, Host) {
     call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
     call(&host, json!({"type": "Settle", "value": {"session": 1}}));
     (place, host)
-}
-
-#[test]
-fn no_file_of_a_deck_has_a_word_of_a_slide_left_out() {
-    let (_place, host) = opened();
-    let made = tempfile::tempdir().expect("a folder");
-    let export = |format: &str, edition: Option<&str>| {
-        let path = made.path().join(format!("{format}-{}", edition.unwrap_or("usual")));
-        let asked = json!({"session": 1, "format": format, "path": path, "edition": edition});
-        let reply = call(&host, json!({"type": "Export", "value": asked}));
-        assert_eq!(reply["type"], "Exported", "{format}: {reply}");
-        all(&path)
-    };
-    for format in ["PowerPoint", "TypstProject", "Svg"] {
-        for edition in [None, Some("talk"), Some("handout"), Some("client")] {
-            let written = export(format, edition);
-            assert!(format == "Svg" || written.contains("Forall"), "{format} {edition:?}: {written}");
-            for hidden in ["whisper", "WHISPER", "Whisperer"] {
-                let at = written.find(hidden).map(|at| written[..at].lines().rev().take(3).collect::<Vec<_>>());
-                assert!(at.is_none(), "{format} {edition:?} has {hidden}: {at:?}");
-            }
-            assert!(edition.is_none() || !written.contains("Unfinished"), "{format} {edition:?}");
-        }
-        assert!(format == "Svg" || export(format, Some("internal")).contains("WHISPER"), "{format}");
-    }
-    // The notes of the talk are for its slides, and one page of a drawing is one slide.
-    let slides = |edition| std::fs::read_dir(made.path().join(format!("Svg-{edition}"))).expect("a folder").count();
-    assert_eq!([slides("usual"), slides("talk"), slides("client")], [1, 2, 1]);
 }
 
 #[test]

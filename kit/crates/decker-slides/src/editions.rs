@@ -102,13 +102,6 @@ impl SlideAttrs {
     fn is_shown(&self, shows: &[String]) -> bool {
         self.only.is_empty() || self.only.iter().any(|tag| shows.contains(tag))
     }
-
-    /// Whether a slide is only for editions of the presentation's own: it is in neither the talk nor the handout, and
-    /// is not a draft. The files that are not made for one of those editions leave it out.
-    pub fn is_apart(&self) -> bool {
-        let is_draft = self.only.iter().all(|tag| tag == DRAFT);
-        !is_draft && !self.is_in(Output::Talk) && !self.is_in(Output::Handout)
-    }
 }
 
 impl Presentation {
@@ -288,7 +281,6 @@ mod tests {
         };
         assert_eq!(is(|attrs| attrs.is_in(Output::Talk)), "xx---x-");
         assert_eq!(is(|attrs| attrs.is_in(Output::Handout)), "x-x----");
-        assert_eq!(is(SlideAttrs::is_apart), "----x-x");
     }
 
     #[test]
