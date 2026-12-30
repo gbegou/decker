@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cropField, cropWith, pictureOf } from "./figures";
+import { cropField, cropWith, percentOf, pictureOf, shareOf } from "./figures";
 
 test("a crop is made edge by edge, and one that cuts nothing is none", () => {
   const cut = cropWith(null, "left", "12");
@@ -13,6 +13,14 @@ test("a crop is made edge by edge, and one that cuts nothing is none", () => {
   expect(cropField(null, "top")).toBe("");
 });
 
+test("a width is typed in percent, and an empty field leaves it to decker", () => {
+  expect(shareOf("40")).toBe(0.4);
+  expect(shareOf("400")).toBe(1);
+  expect(shareOf("")).toBeNull();
+  expect(percentOf(0.4)).toBe("40");
+  expect(percentOf(null)).toBe("");
+});
+
 test("a new panel shows its picture and nothing else", () => {
-  expect(pictureOf("figures/b.png")).toEqual({ source: "figures/b.png", caption: [], label: null, alt: "", crop: null, credit: "Hidden" });
+  expect(pictureOf("figures/b.png")).toEqual({ source: "figures/b.png", caption: [], label: null, alt: "", width: null, crop: null, credit: "Hidden" });
 });

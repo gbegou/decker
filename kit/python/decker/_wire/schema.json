@@ -1332,6 +1332,17 @@
           },
           "type": "array"
         },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FloatPlace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "revision": {
           "anyOf": [
             {
@@ -9443,9 +9454,17 @@
     },
     "Equation": {
       "properties": {
+        "aligned": {
+          "default": false,
+          "type": "boolean"
+        },
         "alt": {
           "default": "",
           "type": "string"
+        },
+        "lettered": {
+          "default": false,
+          "type": "boolean"
         },
         "numbered": {
           "type": "boolean"
@@ -10087,6 +10106,10 @@
     "Figures": {
       "additionalProperties": false,
       "properties": {
+        "bottom": {
+          "default": false,
+          "type": "boolean"
+        },
         "top": {
           "default": false,
           "type": "boolean"
@@ -10271,6 +10294,30 @@
         },
         {
           "const": "Rename",
+          "type": "string"
+        }
+      ]
+    },
+    "FloatPlace": {
+      "oneOf": [
+        {
+          "const": "here",
+          "type": "string"
+        },
+        {
+          "const": "top",
+          "type": "string"
+        },
+        {
+          "const": "bottom",
+          "type": "string"
+        },
+        {
+          "const": "nearest",
+          "type": "string"
+        },
+        {
+          "const": "page",
           "type": "string"
         }
       ]
@@ -11730,6 +11777,7 @@
         "figures": {
           "$ref": "#/$defs/Figures",
           "default": {
+            "bottom": false,
             "top": false
           }
         },
@@ -17022,6 +17070,14 @@
         "unread": {
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "width": {
+          "default": null,
+          "format": "double",
+          "type": [
+            "number",
             "null"
           ]
         }

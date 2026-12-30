@@ -28,7 +28,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     }
     let (mut open, _) = named.open()?;
     let delta = open.refresh(&Engine::new());
-    let errors = report::print(open.document(), &delta.diagnostics);
+    let errors = named.print(&open, &delta.diagnostics);
     let words = delta.counts.words;
     println!(
         "{}, {}, {}",

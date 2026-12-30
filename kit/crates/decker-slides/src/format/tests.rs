@@ -207,6 +207,7 @@ fn picture() -> Picture {
         alt: "A breaking wave".into(),
         crop: Some(Crop { left: 1.0, bottom: 2.0, right: 3.0, top: 4.0 }),
         credit: CreditPlace::Corner,
+        width: None,
     }
 }
 

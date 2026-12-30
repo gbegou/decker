@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 use decker_doc::{Diagnostic, Severity};
 use decker_session::{
-    check_pdf, check_slides_pdf, is_presentation, parts_left_out, pdf_notes, PdfChoices, Sheets, SlidesPdf,
+    check_pdf, check_slides_pdf, is_presentation, parts_left_out, pdf_notes, OpenDocument, PdfChoices, Sheets,
+    SlidesPdf,
 };
 use decker_typeset::{write, Engine, Options};
 
@@ -110,21 +111,10 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         return Ok(());
     }
     let engine = Engine::new();
-    let delta = open.refresh(&engine);
-    let mut errors = report::print(open.document(), &delta.diagnostics);
     let chapter = arguments.chapter.as_deref().map(|name| open.chapter_file(name)).transpose()?;
     // The pages of `chapters/tank.md` are those of the chapter.
     let chapter = chapter.or(named_chapter.filter(|_| arguments.pdf.is_whole()));
-    let choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
-    errors |= report::print(open.document(), &check_pdf(open.document(), &choices));
-    // Problems speaks of the editions of the document; this one may be made for this file only.
-    let asked = open.for_file(choices.edition.as_deref(), choices.values.as_deref())?.document;
-    let left_out = parts_left_out(&asked);
-    let is_new = |one: &Diagnostic| matches!(asked, Cow::Owned(_)) || one.severity == Severity::Note;
-    errors |= report::print(open.document(), &left_out.into_iter().filter(is_new).collect::<Vec<_>>());
-    // No pages at all: Typst refused the document, and the diagnostics just printed
-    // say why.
-    let (pdf, count) = open.pdf_and_pages(&engine, &choices).ok_or("Could not typeset the document.")??;
+    let mut choices = PdfChoices { chapter, ..arguments.pdf.choices(&open.document().meta) };
     let output = arguments.output.clone().unwrap_or_else(|| match &choices.chapter {
         // Beside its text, or beside the `.dkw` file under its own name.
         Some(file) => match named.file() {
@@ -133,8 +123,32 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         },
         None => named.pdf(open.folder().file().with_extension("pdf")),
     });
+    // When only the chapter changed since the last build, the others are not laid out again.
+    if let Some(alone) = choices.chapter.as_deref().and_then(|file| open.chapter_as_built(file, &choices)) {
+        open = alone;
+        choices.chapter = None;
+    }
+    let delta = open.refresh(&engine);
+    let mut errors = named.print(&open, &delta.diagnostics);
+    errors |= named.print(&open, &check_pdf(open.document(), &choices));
+    errors |= named.print(&open, &left_out_of_file(&open, &choices)?);
+    // No pages at all: Typst refused the document, and the diagnostics just printed
+    // say why.
+    let (pdf, count) = open.pdf_and_pages(&engine, &choices).ok_or("Could not typeset the document.")??;
+    // A `.dkw` file is read into a folder that is removed after.
+    if named.file().is_none() {
+        open.keep_build();
+    }
     save(&output, &pdf, count)?;
     outcome(errors, WITH_ERRORS)
+}
+
+/// What to say of the parts that the file leaves out, and that Problems did not say already.
+fn left_out_of_file(open: &OpenDocument, choices: &PdfChoices) -> Result<Vec<Diagnostic>, String> {
+    // Problems speaks of the editions of the document; this one may be made for this file only.
+    let asked = open.for_file(choices.edition.as_deref(), choices.values.as_deref())?.document;
+    let is_new = |one: &Diagnostic| matches!(asked, Cow::Owned(_)) || one.severity == Severity::Note;
+    Ok(parts_left_out(&asked).into_iter().filter(is_new).collect())
 }
 
 /// The name of the PDF of the chapter in `file`: `tank.pdf` for `chapters/tank.md`.

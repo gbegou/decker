@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use decker_doc::{Metadata, Part};
-use decker_layout::{HeadPiece, NameStyle, Pattern, ResolvedHeads, ResolvedLayout, Words, HEADING_LEVELS};
+use decker_layout::{FloatPlace, HeadPiece, NameStyle, Pattern, ResolvedHeads, ResolvedLayout, Words, HEADING_LEVELS};
 
 use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Content, Value};
@@ -126,7 +126,7 @@ fn layout(writer: &Writer) -> Value {
         ("list-numbering", numbers_by(&layout.list_numbering)),
         ("captions", captions),
         ("table-grid", layout.table_grid.into()),
-        ("floating", layout.figures_top.into()),
+        ("floating", floats_over_the_title(writer).into()),
         ("spanned", writer.spanned.into()),
         ("header", heads(&layout.header, before.as_ref().map(|layout| &layout.header))),
         ("left-header", heads(&layout.left_header, before.as_ref().map(|layout| &layout.left_header))),
@@ -157,6 +157,13 @@ fn headings_value(headings: &decker_layout::ResolvedHeadings) -> Value {
         ("own-numbers", Value::Array(own)),
         ("chapters", headings.chapters.into()),
     ])
+}
+
+/// Whether a figure may go to the top of the first page: the title then floats there before it.
+fn floats_over_the_title(writer: &Writer) -> bool {
+    let to_top = |place: Option<FloatPlace>| place.is_some_and(FloatPlace::may_be_at_top);
+    let chosen = writer.document.blocks().iter().any(|block| to_top(block.attrs.place));
+    !writer.spanned && (chosen || writer.layout.floats.may_be_at_top())
 }
 
 /// The sheet and the block of text on it.

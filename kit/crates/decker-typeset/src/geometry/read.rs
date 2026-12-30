@@ -26,6 +26,7 @@ use decker_doc::BlockId;
 use typst::introspection::{Location, Tag};
 use typst::layout::{Abs, Frame, FrameItem, Point, Transform};
 use typst::math::EquationElem;
+use typst::model::OutlineEntry;
 use typst::syntax::{LinkedNode, Source, Span};
 use typst::text::TextItem;
 
@@ -154,6 +155,9 @@ struct Reader<'a> {
     seen: Seen,
     /// The formulas being read, outermost first: where each starts in the source.
     formulas: Vec<(Location, usize)>,
+    /// The entry being read of a list Typst makes: also in one that raw Typst asks for (`#outline()`), the
+    /// words are a copy of a heading or a caption.
+    entry: Option<Location>,
 }
 
 impl<'a> Index<'a> {
@@ -186,10 +190,11 @@ impl<'a> Index<'a> {
     pub(super) fn pages(&self, compiled: &Compiled, pages: Range<usize>) -> Seen {
         let (texts, blocks) = (self.written.texts.len(), self.written.blocks.len());
         let seen = Seen { spots: vec![Vec::new(); texts], anchors: vec![None; texts], boxes: vec![Vec::new(); blocks] };
-        let mut reader = Reader { index: self, seen, formulas: Vec::new() };
+        let mut reader = Reader { index: self, seen, formulas: Vec::new(), entry: None };
         for (page, sheet) in compiled.document.pages.iter().enumerate().filter(|(page, _)| pages.contains(page)) {
             reader.frame(&sheet.frame, Transform::identity(), page);
             reader.formulas.clear();
+            reader.entry = None;
         }
         reader.seen
     }
@@ -257,6 +262,9 @@ impl Reader<'_> {
         for (position, item) in frame.items() {
             let here = transform.pre_concat(Transform::translate(position.x, position.y));
             match item {
+                FrameItem::Tag(tag) => self.tag(tag),
+                // What is in a group can end the entry: groups are gone through all the same.
+                FrameItem::Text(_) | FrameItem::Shape(..) | FrameItem::Image(..) if self.entry.is_some() => {}
                 FrameItem::Group(group) => {
                     let mut inside = here.pre_concat(group.transform);
                     let size = Point::new(group.frame.width(), group.frame.height());
@@ -264,7 +272,10 @@ impl Reader<'_> {
                     match label.as_ref().map(|label| label.as_str()) {
                         Some(COPY_LABEL) => continue,
                         Some(label) if label.starts_with(ELEMENT_LABEL) => inside = unrotated(inside, size),
-                        Some(label) => self.labelled(label, spot(page, inside, Point::zero(), size)),
+                        Some(label) if self.entry.is_none() => {
+                            self.labelled(label, spot(page, inside, Point::zero(), size));
+                        }
+                        Some(_) => {}
                         None => {}
                     }
                     self.frame(&group.frame, inside, page);
@@ -291,15 +302,16 @@ impl Reader<'_> {
                     self.drawn(*span, spot(page, here, Point::zero(), size.to_point()));
                 }
                 FrameItem::Image(_, size, span) => self.drawn(*span, spot(page, here, Point::zero(), size.to_point())),
-                FrameItem::Tag(tag) => self.tag(tag),
                 FrameItem::Link(..) => {}
             }
         }
     }
 
-    /// The start or the end of something on the page: only formulas are followed.
+    /// The start or the end of something on the page: only formulas and the entries of lists are followed.
     fn tag(&mut self, tag: &Tag) {
         match tag {
+            Tag::Start(content, _) if content.is::<OutlineEntry>() => self.entry = content.location(),
+            Tag::End(location, ..) if self.entry == Some(*location) => self.entry = None,
             Tag::Start(content, _) if content.is::<EquationElem>() => {
                 if let (Some(location), Some(start)) = (content.location(), self.index.starts.of(content.span())) {
                     self.formulas.push((location, start));
@@ -335,6 +347,8 @@ impl Reader<'_> {
             }
             self.in_block_of_text(text, found);
         } else if let Some((text, place)) = label.strip_prefix(ATOM_LABEL).and_then(|rest| rest.rsplit_once('-')) {
+            // `7.0` is the first word of the acronym at place 7 (`acronym-box` in the template).
+            let place = place.split('.').next().unwrap_or(place);
             let (Some(text), Ok(place)) = (self.index.written.names.get(text).copied(), place.parse::<usize>()) else {
                 return;
             };

@@ -5,8 +5,8 @@
 
 use std::ops::Range;
 
-use decker_doc::{Block, BlockKind, Document, Part};
-use decker_layout::ResolvedLayout;
+use decker_doc::{row_length, Block, BlockKind, Document, Part};
+use decker_layout::{FloatPlace, ResolvedLayout};
 use decker_text::{InlineKind, Text};
 
 /// The blocks that changed: a stretch of the document before, and the stretch that took its
@@ -27,6 +27,9 @@ fn starts_alone(blocks: &[Block], at: usize) -> bool {
         return true;
     }
     if block.attrs.continues {
+        return false;
+    }
+    if row_length(&blocks[at - 1..]) > 1 {
         return false;
     }
     // An item goes on the list before it, or the list of the item its neighbor continues.
@@ -89,7 +92,8 @@ pub(super) fn can_stand_alone(blocks: &[Block], layout: &ResolvedLayout) -> bool
             BlockKind::Figure(figure) => !figure.pictures.iter().any(decker_doc::Picture::is_drawing),
             _ => true,
         };
-        let floats = layout.figures_top && matches!(block.kind, BlockKind::Figure(_) | BlockKind::Table(_));
+        let place = block.attrs.place.unwrap_or(layout.floats);
+        let floats = place != FloatPlace::Here && matches!(block.kind, BlockKind::Figure(_) | BlockKind::Table(_));
         kind && !floats && !block.attrs.landscape && !block.attrs.wide
     })
 }

@@ -86,6 +86,7 @@ impl Writer<'_> {
         }
         parts.push((String::from(super::kept::PART), self.kept().into_bytes()));
         parts.extend(super::kept::beside());
+        self.paint();
         for media in std::mem::take(&mut self.media) {
             parts.extend(media.files().into_iter().map(|(name, bytes)| (format!("word/media/{name}"), bytes)));
         }

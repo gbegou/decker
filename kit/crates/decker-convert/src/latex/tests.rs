@@ -223,6 +223,15 @@ fn formulas_are_latex_math() {
 }
 
 #[test]
+fn equations_in_a_row_are_an_align() {
+    let row = "$$ a = b $$ {#eq:a .lettered}\n\n$$ sqrt(x) + y <= 0 $$ {#eq:b .aligned}\n\n$$ &= z $$ {.unnumbered .aligned}\n";
+    let written = written(row);
+    let expected = "\\begin{subequations}\n\\begin{align}\na & = b \\label{eq:a} \\\\\n\\sqrt{x} + y & \\leq 0 \\label{eq:b} \\\\\n\
+                    &= z \\nonumber\n\\end{align}\n\\end{subequations}\n";
+    assert!(written.tex.contains(expected), "{}", written.tex);
+}
+
+#[test]
 fn a_formula_latex_cannot_be_told_is_reported_and_its_source_kept() {
     let written = written("Here $nothing_known(x)$ stays.\n");
     assert!(written.tex.contains(r"\texttt{nothing\_known(x)}"), "{}", written.tex);
@@ -425,4 +434,17 @@ fn paragraphs_and_numbers_are_those_of_the_pages() {
     .tex;
     assert!(pushed.contains("\\setlength{\\parindent}{12bp}") && !pushed.contains("parskip"), "{pushed}");
     assert!(pushed.contains("\\counterwithin{equation}{section}"), "{pushed}");
+}
+
+#[test]
+fn panels_have_the_widths_they_ask_for() {
+    let panel = |width: &str| format!("![Tank.](a.png){{width=\"{width}\"}}\n");
+    let text =
+        format!("::: {{.subfigures place=\"page\"}}\n{}{}{}\nAll.\n:::\n", panel("30%"), panel("70%"), panel("50%"));
+    let tex = written(&text).tex;
+    assert!(tex.contains("\\begin{figure}[p]"), "{tex}");
+    assert!(tex.contains("\\begin{subfigure}{0.285\\linewidth}"), "{tex}");
+    // The third starts a line, which ends the paragraph of the two others.
+    assert_eq!(tex.matches("\\end{subfigure}\\par\\medskip").count(), 1, "{tex}");
+    assert_eq!(tex.matches("\\end{subfigure}\\hspace{0.02\\linewidth}").count(), 1, "{tex}");
 }

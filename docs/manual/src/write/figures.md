@@ -15,12 +15,19 @@ Click the picture whenever you want its panel back.
   for it.
 - **Crop** trims the edges.
 - **Add panel…** puts another picture beside this one, as figure (a), (b)…
+- **Panel width** makes one panel wider than the others, as a percentage of the figure: 30 and 70 fill a line, and a
+  panel that doesn't fit starts a new line. Leave it empty and decker shares the room.
 - **Width** is a percentage of the text width.
 - **Landscape page** turns the page sideways. **Span all columns** uses the full page width in a two-column layout.
 - **Label** is the name you use to [refer to the figure](references.md).
 
-As in LaTeX, a figure may not land exactly where you put it: decker finds a good spot nearby when it lays out
-the pages.
+### Where a figure goes
+
+A figure stands where you put it, unless your [layout](layout.md) sends them all to the top or the foot. Use
+**Position** to decide for one figure or one table: **In text** (where you put it), **Page top**, **Page foot**, or
+**Separate page**. In the last three, the text closes up around the place it left, so nothing leaves a hole.
+
+The position goes to LaTeX and Typst with your export. In Word, a figure stays where it is written.
 
 Letters in an SVG picture print in the font the picture asks for, if decker comes with it or you put its file in the
 document's `fonts` folder. Otherwise decker picks the closest one it has: a font without serifs for Arial, for example. The PDF always
@@ -59,8 +66,9 @@ rows** there are, or merge the cell with its neighbor. You can add and delete ro
 
 You can also paste cells from a spreadsheet. The table grows if it needs to.
 
-If a table is too wide for the page, decker first adjusts its columns so that each one fits its longest word. If that
-isn't enough, it prints the table smaller, down to 70% of the text size. When a table still doesn't fit, you'll see it
+If a table is too wide for the page, decker first moves its columns closer together. If they still don't fit, cells go
+on several lines and each column stays as wide as its longest word. If that isn't enough, decker prints the table
+smaller, down to 70% of the text size. When a table still doesn't fit, you'll see it
 in **View, Problems**: shorten the longest words, or check **Landscape page**. Column widths you set yourself don't
 change.
 

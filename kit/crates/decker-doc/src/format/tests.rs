@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use decker_layout::FloatPlace;
 use decker_text::markdown::{self, Names};
 use decker_text::{Change, InlineKind, Revision, Text};
 
@@ -100,6 +101,7 @@ fn headings_paragraphs_and_formulas() {
                 source: "a &= b \\\n  &= c".into(),
                 numbered: false,
                 alt: "a is b, which is c".into(),
+                ..Equation::default()
             }),
         ),
         (BlockAttrs::default(), paragraph("")),
@@ -178,6 +180,7 @@ fn figures_alone_and_in_panels() {
         source: "my side.png".into(),
         caption: text("Side"),
         label: Some("fig:side".into()),
+        width: Some(0.4),
         ..Picture::default()
     };
     let above = Picture { source: "above.png".into(), ..Picture::default() };
@@ -200,7 +203,7 @@ fn figures_alone_and_in_panels() {
 ![The [tank]{.smallcaps}.](tank.png){#fig:tank .wide width=\"60%\" alt=\"A tank\" trim=\"1.5 0 2 10\"}
 
 ::: {#fig:both .subfigures}
-![Side](<my side.png>){#fig:side}
+![Side](<my side.png>){#fig:side width=\"40%\"}
 ![](above.png)
 
 Both.
@@ -604,4 +607,14 @@ fn the_language_of_a_section_is_a_name_decker_knows() {
     let BlockKind::Heading(heading) = &block.kind else { panic!("a heading") };
     assert_eq!(heading.section_language.as_deref(), Some("en"));
     assert_eq!(write_block(block).trim(), source.lines().next().unwrap_or_default());
+}
+
+#[test]
+fn a_figure_says_where_it_stands_and_a_place_decker_does_not_know_is_kept() {
+    let source = "![A](a.png){place=\"page\"}\n\n| a |\n|---|\n| b |\n\n: T. {#tab:t place=\"bottom\"}\n\n![B](b.png){place=\"attic\"}\n";
+    let read = read(source, &BTreeSet::new()).expect("a document");
+    let places: Vec<Option<FloatPlace>> = read.blocks().iter().map(|block| block.attrs.place).collect();
+    assert_eq!(places, [Some(FloatPlace::Page), Some(FloatPlace::Bottom), None]);
+    assert_eq!(read.blocks()[2].attrs.unread.as_deref(), Some("place=\"attic\""));
+    assert!(write(&read).expect("written").contains("{place=\"attic\"}"));
 }

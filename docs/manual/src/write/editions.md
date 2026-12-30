@@ -75,8 +75,8 @@ We'll come back in April.
 ## Numbers
 
 Equations, figures, tables, notes and theorems in a tagged block have numbers of their own, starting with the tag's first letter: the cost
-above is Equation (I1). That way, Equation (3) is the same equation in every copy. Headings in a tagged block have no
-number. If a block has several tags, the first one that the edition shows gives the letter.
+above is Equation (I1). Equations that share a number there are (I1a) and (I1b). That way, Equation (3) is the same
+equation in every copy. Headings in a tagged block have no number. If a block has several tags, the first one that the edition shows gives the letter.
 
 To choose another letter, or to number a tag with everything else, add this between the `+++` lines:
 

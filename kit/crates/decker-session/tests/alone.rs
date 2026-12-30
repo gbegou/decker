@@ -318,6 +318,126 @@ fn the_pages_of_a_chapter_alone_are_those_of_the_last_build() {
 }
 
 #[test]
+fn a_chapter_is_built_alone_while_nothing_else_changed() {
+    let place = thesis();
+    let engine = Engine::new();
+    let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    let choices = decker_session::PdfChoices::default();
+    let alone = || open().chapter_as_built("chapters/tank.md", &choices);
+    assert!(alone().is_none(), "nothing was built");
+    let mut whole = open();
+    whole.refresh(&engine);
+    whole.keep_build();
+    let first = |mut open: OpenDocument| {
+        open.refresh(&engine);
+        open.view().compiled().and_then(|compiled| compiled.page_number(0))
+    };
+    assert_eq!(alone().map(first), Some(Some(3)));
+    // Its own text can change, not that of another chapter.
+    std::fs::write(place.path().join("chapters/tank.md"), TANK.replace("Deep", "Very deep")).expect("written");
+    assert_eq!(alone().map(first), Some(Some(3)));
+    std::fs::write(place.path().join("chapters/tank.md"), TANK.replace("Deep", "[@sec:theory]{.page}"))
+        .expect("written");
+    assert!(alone().is_none(), "it names a page, which may have moved");
+    std::fs::write(place.path().join("chapters/tank.md"), TANK).expect("written");
+    assert!(alone().is_some());
+    std::fs::write(place.path().join("chapters/theory.md"), THEORY.replace("Long", "Short")).expect("written");
+    assert!(alone().is_none(), "another chapter changed");
+}
+
+#[test]
+fn a_chapter_built_alone_has_the_pages_it_has_in_the_whole() {
+    let place = thesis();
+    let engine = Engine::new();
+    let write = |name: &str, text: &str| std::fs::write(place.path().join(name), text).expect("written");
+    let words = "Water comes in and goes out, and the sand keeps the marks. ".repeat(200);
+    write("refs.bib", "@book{airy, title = {Tides}, year = 1845}\n@book{lamb, title = {Waves}, year = 1895}\n");
+    write("notations.toml", "[acronyms.dns]\nshort = \"DNS\"\nlong = \"direct numerical simulation\"\n");
+    write("document.md", &MAIN.replace("title = ", "bibliography = [\"refs.bib\"]\ntitle = "));
+    write("chapters/theory.md", &format!("{THEORY}\nBy [@lamb]^[A note.] and @dns.\n\n{words}\n"));
+    write(
+        "chapters/tank.md",
+        &format!("{TANK}\nBy [@airy; @lamb]^[Another.], with @dns, page [@sec:theory]{{.page}}.\n\n{words}\n"),
+    );
+    let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    let texts = |open: &OpenDocument| {
+        let compiled = open.view().compiled().expect("pages");
+        (0..compiled.page_count()).filter_map(|page| compiled.page_text(page)).collect::<Vec<_>>()
+    };
+    let mut whole = open();
+    whole.refresh(&engine);
+    whole.keep_build();
+    let pages = texts(&whole);
+    let start = pages.iter().rposition(|page| page.contains("Tank")).expect("the chapter");
+    let mut alone = open().chapter_as_built("chapters/tank.md", &decker_session::PdfChoices::default()).expect("alone");
+    alone.refresh(&engine);
+    let got = texts(&alone);
+    assert!(got.len() > 1);
+    assert_eq!(got, pages[start..start + got.len()]);
+}
+
+#[test]
+fn a_chapter_built_alone_leaves_out_what_its_edition_does() {
+    let place = thesis();
+    let engine = Engine::new();
+    let write = |name: &str, text: &str| std::fs::write(place.path().join(name), text).expect("written");
+    let long = "Said between us.\n\n".repeat(80);
+    // The first chapter is two pages longer for those who have it all, the second one page.
+    write("chapters/theory.md", &format!("{THEORY}\n::: {{only=\"internal\"}}\n{long}\n{long}:::\n"));
+    write("chapters/tank.md", &format!("{TANK}\n::: {{only=\"internal\"}}\n{long}:::\n"));
+    let open = || OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    let mut whole = open();
+    whole.refresh(&engine);
+    whole.keep_build();
+    let choices = |edition: &str| decker_session::PdfChoices {
+        chapter: Some(String::from("chapters/tank.md")),
+        edition: Some(edition.to_string()),
+        ..Default::default()
+    };
+    let pages = |open: &OpenDocument, choices: &decker_session::PdfChoices| {
+        open.pdf_and_pages(&engine, choices).expect("there are pages").expect("a PDF").1
+    };
+    assert_eq!((pages(&whole, &choices("")), pages(&whole, &choices("all"))), (1, 3));
+    // The pages of the last build are those that show all: only with these is the chapter built alone.
+    let alone = |edition| open().chapter_as_built("chapters/tank.md", &choices(edition));
+    assert!(alone("").is_none(), "its first page is another");
+    let mut all = alone("all").expect("the pages of the last build");
+    all.refresh(&engine);
+    assert_eq!(pages(&all, &decker_session::PdfChoices { chapter: None, ..choices("all") }), 3);
+}
+
+#[test]
+fn a_chapter_that_asks_something_of_the_others_is_built_with_them() {
+    let place = thesis();
+    let engine = Engine::new();
+    let built = |more: &str| {
+        std::fs::write(place.path().join("chapters/tank.md"), format!("{TANK}\n{more}")).expect("written");
+        let mut open = OpenDocument::open(place.path(), "Ana").expect("opens").0;
+        open.refresh(&engine);
+        open.keep_build();
+        open.chapter_as_built("chapters/tank.md", &decker_session::PdfChoices::default()).is_some()
+    };
+    assert!(built("Words.\n"));
+    assert!(!built("::: {.contents}\n:::\n"));
+    assert!(!built("```{=typst}\nSee @sec:theory.\n```\n"));
+}
+
+#[test]
+fn the_page_of_a_section_is_not_that_of_a_list_written_by_hand() {
+    let place = thesis();
+    let engine = Engine::new();
+    let list = "```{=typst}\n#outline(title: none)\n#pagebreak()\n```\n";
+    std::fs::write(place.path().join("chapters/tank.md"), format!("{TANK}\n{list}\n## Runs {{#sec:runs}}\n\nForty.\n"))
+        .expect("written");
+    let mut open = OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    open.refresh(&engine);
+    open.keep_build();
+    let places = text_of(place.path(), "chapters/.places");
+    // The chapter starts on page 3, with the list; the section is on the next.
+    assert!(places.contains("\"sec:tank\" = 3") && places.contains("\"sec:runs\" = 4"), "{places}");
+}
+
+#[test]
 fn a_formula_added_in_a_chapter_alone_has_the_next_number_of_the_document() {
     let place = thesis();
     let mut open = tank(place.path());
@@ -328,4 +448,29 @@ fn a_formula_added_in_a_chapter_alone_has_the_next_number_of_the_document() {
     let offered = open.names().after_at("eq", 10);
     let details: Vec<&str> = offered.iter().map(|offer| offer.candidate.detail.as_str()).collect();
     assert_eq!(details, ["Equation 1: a = b", "Equation 2: c = d", "Equation 3: e = f"]);
+}
+
+#[test]
+fn the_line_of_a_block_is_that_of_its_file() {
+    let place = thesis();
+    // Written by hand: a paragraph over two lines, and empty lines that decker would not leave.
+    let by_hand = TANK.replace("Deep, by @eq:first.", "\n\nDeep and long words, by\n@eq:first.");
+    std::fs::write(place.path().join("chapters/tank.md"), by_hand).expect("written");
+    let (open, _) = OpenDocument::open(place.path(), "Ana").expect("the document opens");
+    let lines = open.lines();
+    let said: Vec<_> = open.document().blocks().iter().map(|block| lines.get(&block.id).cloned()).collect();
+    let at = |file: &str, line: usize| Some((format!("chapters/{file}.md"), line));
+    let theory = [5, 7, 9, 11].map(|line| at("theory", line));
+    let tank = [5, 9, 12].map(|line| at("tank", line));
+    assert_eq!(said, [&theory[..], &tank[..]].concat());
+    // The same lines when the chapter is open alone.
+    let alone = tank_lines(place.path());
+    assert_eq!(alone, [5, 9, 12]);
+}
+
+/// The lines of the blocks of the second chapter, opened alone.
+fn tank_lines(place: &Path) -> Vec<usize> {
+    let open = tank(place);
+    let lines = open.lines();
+    open.document().blocks().iter().filter_map(|block| lines.get(&block.id).map(|(_, line)| *line)).collect()
 }

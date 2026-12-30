@@ -275,6 +275,7 @@ export const LAYOUT: Group[] = [
       { kind: "check", path: "captions.table_above", words: "layout.tableAbove" },
       { kind: "check", path: "tables.grid", words: "layout.tableGrid" },
       { kind: "check", path: "figures.top", words: "layout.figuresTop" },
+      { kind: "check", path: "figures.bottom", words: "layout.figuresBottom" },
     ],
   },
   {

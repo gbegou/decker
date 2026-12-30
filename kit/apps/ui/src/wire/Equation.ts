@@ -16,4 +16,13 @@ numbered: boolean,
  * What it says, in words, for people who listen to the PDF; empty for the words decker
  * makes from the formula (`decker-typeset/src/spoken`).
  */
-alt: string, };
+alt: string, 
+/**
+ * Whether it goes with the equation right above it, the `=` of both in one column
+ * ([`crate::EquationRows`]).
+ */
+aligned: boolean, 
+/**
+ * Whether it shares its number with those aligned under it, each with a letter: 3a, 3b.
+ */
+lettered: boolean, };

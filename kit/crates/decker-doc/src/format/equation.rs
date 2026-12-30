@@ -21,6 +21,12 @@ pub(super) fn write(equation: &Equation, block: &BlockAttrs) -> Vec<String> {
     if !equation.numbered {
         attrs.class("unnumbered");
     }
+    if equation.aligned {
+        attrs.class("aligned");
+    }
+    if equation.lettered {
+        attrs.class("lettered");
+    }
     if !equation.alt.is_empty() {
         attrs.pair("alt", &equation.alt);
     }
@@ -58,10 +64,12 @@ fn add(reader: &Reader, source: &str, after: &str, drafts: &mut Vec<Draft>) {
     let (words, attrs) = split_attrs(after);
     let attrs = attrs.unwrap_or_default();
     let mut block = BlockAttrs::default();
-    read_common(&attrs, &["unnumbered", "-", "alt"], &mut block);
+    read_common(&attrs, &["unnumbered", "-", "alt", "aligned", "lettered"], &mut block);
     let numbered = !(attrs.has("unnumbered") || attrs.has("-"));
     let alt = attrs.get("alt").unwrap_or_default().to_string();
-    drafts.push((block, BlockKind::Equation(Equation { source: source.to_string(), numbered, alt })));
+    let (aligned, lettered) = (attrs.has("aligned"), attrs.has("lettered"));
+    let equation = Equation { source: source.to_string(), numbered, alt, aligned, lettered };
+    drafts.push((block, BlockKind::Equation(equation)));
     if !words.trim().is_empty() {
         let text = reader.text(words.trim());
         drafts.push((BlockAttrs::default(), BlockKind::Paragraph(Paragraph { text })));

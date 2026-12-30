@@ -5,6 +5,7 @@
 //! preamble loads those only. The class of a journal may clash with one: its record says so.
 
 use decker_doc::{Align, Block, Code, Diagnostic, Figure, Picture, Place, Table};
+use decker_layout::FloatPlace;
 
 use super::blocks::label;
 use super::letters::literate;
@@ -16,7 +17,7 @@ impl Writer<'_> {
         self.packages.insert("graphicx");
         // With a star the figure spans both columns of a page that has two.
         let environment = if block.attrs.wide { "figure*" } else { "figure" };
-        let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places());
+        let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places(block));
         let width = figure.width.unwrap_or(1.0);
         if let [picture] = figure.pictures.as_slice() {
             // A picture alone with no width keeps its own size, up to that of the text.
@@ -31,14 +32,13 @@ impl Writer<'_> {
             out.push_str(&format!("  {}\n", self.picture(block, picture, &size)));
             out.push_str(&self.credit(block, picture));
         } else {
-            // The panels share the width of the figure, with a little air between them.
-            let share = number(width * 0.98 / figure.pictures.len().max(1) as f64);
+            let shares = shares(figure, width);
             let clashes = self.layout.latex_class.journal().latex.not_loaded.iter().any(|name| name == "subcaption");
             if clashes {
-                return self.lettered_panels(block, figure, &share, environment, out);
+                return self.lettered_panels(block, figure, &shares, environment, out);
             }
             self.packages.insert("subcaption");
-            for picture in &figure.pictures {
+            for (picture, (share, after)) in figure.pictures.iter().zip(&shares) {
                 out.push_str(&format!("  \\begin{{subfigure}}{{{share}\\linewidth}}\n    \\centering\n"));
                 out.push_str(&format!("    {}\n", self.picture(block, picture, "width=\\linewidth")));
                 out.push_str(&self.credit(block, picture));
@@ -50,7 +50,7 @@ impl Writer<'_> {
                     }
                     out.push('\n');
                 }
-                out.push_str("  \\end{subfigure}\\hfill\n");
+                out.push_str(&format!("  \\end{{subfigure}}{after}\n"));
             }
         }
         out.push_str(&self.caption(block, &figure.caption));
@@ -65,17 +65,17 @@ impl Writer<'_> {
         &mut self,
         block: &Block,
         figure: &Figure,
-        share: &str,
+        shares: &[(String, &str)],
         environment: &str,
         mut out: String,
     ) -> String {
         let mut labels = String::new();
-        for (picture, letter) in figure.pictures.iter().zip(('a'..='z').cycle()) {
+        for ((picture, letter), (share, after)) in figure.pictures.iter().zip(('a'..='z').cycle()).zip(shares) {
             out.push_str(&format!("  \\begin{{minipage}}{{{share}\\linewidth}}\n    \\centering\n"));
             out.push_str(&format!("    {}\\\\\n", self.picture(block, picture, "width=\\linewidth")));
             out.push_str(&self.credit(block, picture));
             let caption = self.text(&picture.caption, block.id);
-            out.push_str(&format!("    ({letter}) {caption}\n  \\end{{minipage}}\\hfill\n"));
+            out.push_str(&format!("    ({letter}) {caption}\n  \\end{{minipage}}{after}\n"));
             if let Some(label) = &picture.label {
                 // `\@currentlabel` is what LaTeX keeps for the next `\label`.
                 let number = format!("\\makeatletter\\edef\\@currentlabel{{\\thefigure {letter}}}\\makeatother");
@@ -122,12 +122,17 @@ impl Writer<'_> {
         format!("  \\caption{{{text}}}{}\n", label(&block.attrs))
     }
 
-    /// Where LaTeX may put a figure: where it is written too, unless the layout moves them all.
-    fn places(&self) -> &'static str {
-        if self.layout.figures_top {
-            "tbp"
-        } else {
-            "htbp"
+    /// Where LaTeX may put a figure or a table: what it says itself, or else what the layout says. In the layout, a
+    /// place is a wish that leaves LaTeX the others, or a figure with no room there would wait for the end.
+    fn places(&self, block: &Block) -> &'static str {
+        match (block.attrs.place, self.layout.floats) {
+            (Some(FloatPlace::Top), _) => "t",
+            (Some(FloatPlace::Bottom), _) => "b",
+            (Some(FloatPlace::Nearest), _) => "tb",
+            (Some(FloatPlace::Page), _) => "p",
+            (None, FloatPlace::Bottom) => "btp",
+            (None, FloatPlace::Top | FloatPlace::Nearest | FloatPlace::Page) => "tbp",
+            (Some(FloatPlace::Here), _) | (None, FloatPlace::Here) => "htbp",
         }
     }
 
@@ -155,7 +160,7 @@ impl Writer<'_> {
         let environment = if block.attrs.wide { "table*" } else { "table" };
         let caption = self.caption(block, &table.caption);
         let above = self.layout.captions.table_above;
-        let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places());
+        let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places(block));
         if above {
             out.push_str(&caption);
         }
@@ -283,6 +288,34 @@ fn letter(align: Align) -> char {
         Align::Right => 'r',
     }
 }
+
+/// The width of each panel of a figure of this width, as a share of the text's, and what comes after it.
+fn shares(figure: &Figure, width: f64) -> Vec<(String, &'static str)> {
+    let Some(rows) = figure.panel_rows() else {
+        // They share the width of the figure, with a little air between them.
+        let share = number(width * 0.98 / figure.pictures.len().max(1) as f64);
+        return figure.pictures.iter().map(|_| (share.clone(), "\\hfill")).collect();
+    };
+    let row = |row: Vec<f64>| {
+        let last = row.len() - 1;
+        let panel = move |(rank, share): (usize, f64)| {
+            // The air between two panels is taken from them, as on decker's pages.
+            let share = number(width * (share * (1.0 + PANEL_GAP) - PANEL_GAP));
+            (share, if rank == last { "\\par\\medskip" } else { "\\hspace{0.02\\linewidth}" })
+        };
+        row.into_iter().enumerate().map(panel).collect::<Vec<_>>()
+    };
+    let mut shares: Vec<_> = rows.into_iter().flat_map(row).collect();
+    // The caption comes after the last: it has its own space.
+    if let Some((_, after)) = shares.last_mut() {
+        *after = "";
+    }
+    shares
+}
+
+/// What is left between two panels, as a share of the figure's width: a little more than the space printed, or
+/// LaTeX, which rounds, would put the last panel of a full row under the others.
+const PANEL_GAP: f64 = 0.022;
 
 /// A number without the zeros a computer adds: `0.5`, `12`, `0.327`.
 pub(super) fn number(value: f64) -> String {

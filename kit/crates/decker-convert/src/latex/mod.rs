@@ -30,6 +30,7 @@
 
 mod blocks;
 mod entries;
+mod equations;
 mod files;
 mod floats;
 mod formula;
@@ -110,6 +111,8 @@ struct Writer<'a> {
     theorems: BTreeSet<String>,
     /// The letters of the blocks counted apart (see `decker_doc::ApartParts`).
     letters: BTreeMap<BlockId, String>,
+    /// The ranks of the equations that share a number with others (see `Document::equation_ranks`).
+    ranks: BTreeMap<BlockId, usize>,
     /// Whether the blocks being written are in a part counted apart.
     in_apart: bool,
     /// Whether the environment `apart` is used.
@@ -171,6 +174,7 @@ impl<'a> Writer<'a> {
             listings: false,
             theorems: BTreeSet::new(),
             letters,
+            ranks: document.equation_ranks(),
             in_apart: false,
             has_apart: false,
             answers: BTreeSet::new(),

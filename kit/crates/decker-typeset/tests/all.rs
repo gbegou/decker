@@ -14,6 +14,8 @@ mod citations;
 mod common;
 mod damaged;
 mod definitions;
+mod edition_rows;
+mod floated;
 mod heads;
 mod held;
 mod labels;

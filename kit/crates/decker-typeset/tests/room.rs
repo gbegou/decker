@@ -84,6 +84,20 @@ fn a_table_too_wide_is_made_to_fit_or_said() {
 }
 
 #[test]
+fn columns_come_closer_before_a_cell_goes_on_two_lines() {
+    let numbers = " | 1.00".repeat(9);
+    let rule = "---|".repeat(10);
+    // The name of the row, one letter longer each time: from four on, the table is wider than the text. Past eleven,
+    // the columns would be too close, and the name goes on two lines.
+    for more in 1..=11 {
+        let name = format!("Case {} of all", "m".repeat(more));
+        let text = format!("| Run | {}\n|{rule}\n| {name}{numbers} |\n\n: C. {{#tab:a}}\n", "Mach | ".repeat(9));
+        let page = made(&text).1.compiled.page_text(0).expect("a page");
+        assert!(page.contains(&name), "{more}: {page}");
+    }
+}
+
+#[test]
 fn a_title_of_a_column_stays_on_one_line_where_the_rest_leaves_room() {
     let cell = "words that can go on several lines of the cell without harm";
     let text = format!(

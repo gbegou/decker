@@ -6,8 +6,10 @@
 //! reads them as a text (`inline.rs`). A `\label` names what came before it.
 
 use decker_doc::{BlockAttrs, BlockKind, Equation, Heading, ListItem, Listing, Paragraph, Part, Quote, Theorem};
-use decker_tex::{find_all, Command, Environment, Math, Node, NodeKind};
+use decker_tex::{find_all, Command, Environment, Math, MathDelimiter, Node, NodeKind};
 use decker_text::Text;
+
+use crate::math::from_latex::FormulaLine;
 
 use super::front::is_front_command;
 use super::{trimmed, Importer};
@@ -229,7 +231,8 @@ impl Importer<'_> {
             // What only places or sizes what it holds is gone through.
             "center" | "flushleft" | "flushright" | "minipage" | "multicols" | "small" | "frontmatter"
             | "sloppypar" | "spacing" | "document" | "tiny" | "footnotesize" | "large" | "Large" | "LARGE"
-            | "framed" | "subequations" | "widetext" | "landscape" => self.blocks(&environment.body, *inside),
+            | "framed" | "widetext" | "landscape" => self.blocks(&environment.body, *inside),
+            "subequations" => self.subequations(&environment.body, *inside),
             "comment" | "CCSXML" => {}
             name if is_drawing(name) => self.drawing(node, inside),
             // A page of its own: what follows starts on the next page.
@@ -378,11 +381,57 @@ impl Importer<'_> {
     /// A formula on a line of its own.
     fn equation(&mut self, math: &Math, node: &Node, inside: &mut Inside) {
         let formula = self.formula(math, node);
+        if !formula.lines.is_empty() {
+            let gathered = matches!(&math.delimiter, MathDelimiter::Environment(name) if name == "gather");
+            return self.row_of_equations(formula.lines, !gathered, inside);
+        }
         let attrs = BlockAttrs { continues: inside.continues, label: formula.label, ..BlockAttrs::default() };
         self.blocks.push((
             attrs,
             BlockKind::Equation(Equation { source: formula.typst, numbered: formula.numbered, ..Equation::default() }),
         ));
+    }
+}
+
+impl Importer<'_> {
+    /// The lines of an `align`, each an equation with its number and its label, lined up with the one above.
+    fn row_of_equations(&mut self, lines: Vec<FormulaLine>, aligned: bool, inside: &mut Inside) {
+        for (rank, line) in lines.into_iter().enumerate() {
+            let label = line.labels.into_iter().find(|label| !label.is_empty());
+            let attrs = BlockAttrs { continues: inside.continues, label, ..BlockAttrs::default() };
+            let equation = Equation {
+                source: line.typst,
+                numbered: line.numbered,
+                aligned: aligned && rank > 0,
+                ..Equation::default()
+            };
+            self.blocks.push((attrs, BlockKind::Equation(equation)));
+        }
+    }
+
+    /// `\begin{subequations}`: its equations share a number, each with a letter. decker does so for equations
+    /// that follow one another. A label of the whole names the first one.
+    fn subequations(&mut self, body: &[Node], inside: Inside) {
+        let label = body.iter().find_map(label_of);
+        let body: Vec<Node> = body.iter().filter(|node| label_of(node).is_none()).cloned().collect();
+        let from = self.blocks.len();
+        self.blocks(&body, inside);
+        let mut follows = false;
+        for (attrs, kind) in &mut self.blocks[from..] {
+            let BlockKind::Equation(equation) = kind else {
+                follows = false;
+                continue;
+            };
+            equation.lettered = !follows;
+            equation.aligned = follows;
+            if let Some(label) = label.as_ref().filter(|_| !follows) {
+                let own = attrs.label.get_or_insert_with(|| label.clone());
+                if own != label {
+                    self.aliases.entry(label.clone()).or_insert_with(|| own.clone());
+                }
+            }
+            follows = true;
+        }
     }
 }
 

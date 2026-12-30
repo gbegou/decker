@@ -9,6 +9,7 @@
 //! A block with several texts (a figure has a caption, a table its cells) names them with
 //! [`Part`]. To add a kind, follow "Add a kind of block" in `docs/dev/recipes.md`.
 
+use decker_layout::FloatPlace;
 use decker_text::{Change, Revision, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -75,6 +76,9 @@ pub struct BlockAttrs {
     pub landscape: bool,
     /// Across all the columns of a page in columns.
     pub wide: bool,
+    /// Where a figure or a table stands on the pages; `None` as the layout says.
+    #[serde(default)]
+    pub place: Option<FloatPlace>,
     /// The tracked change the whole block is part of: it was added or removed by someone,
     /// and that is still to accept or reject.
     pub revision: Option<Revision>,
@@ -207,12 +211,19 @@ pub struct Equation {
     /// makes from the formula (`decker-typeset/src/spoken`).
     #[serde(default)]
     pub alt: String,
+    /// Whether it goes with the equation right above it, the `=` of both in one column
+    /// ([`crate::EquationRows`]).
+    #[serde(default)]
+    pub aligned: bool,
+    /// Whether it shares its number with those aligned under it, each with a letter: 3a, 3b.
+    #[serde(default)]
+    pub lettered: bool,
 }
 
 impl Default for Equation {
     /// An empty numbered formula.
     fn default() -> Equation {
-        Equation { source: String::new(), numbered: true, alt: String::new() }
+        Equation { source: String::new(), numbered: true, alt: String::new(), aligned: false, lettered: false }
     }
 }
 

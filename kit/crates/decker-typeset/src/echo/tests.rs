@@ -366,3 +366,31 @@ fn an_echo_after_a_heading_is_pushed_in_as_the_paragraph_is() {
         desk.exact(&now);
     }
 }
+
+#[test]
+fn an_acronym_spelled_out_is_cut_at_the_end_of_a_line_and_echoed_so() {
+    const NOTATIONS: &str = "[acronyms.lfr]\nshort = 'LFR'\nlong = 'laser focused reflectometry of thin layers'\n";
+    let set = decker_science::NotationSet::from_toml(NOTATIONS).expect("notations");
+    let options = Options::default().with_notations(&set, "en");
+    let names = BTreeSet::from(["lfr".to_string()]);
+    // Words before it, one more each time: it ends up across the end of the line.
+    let mut cut = 0;
+    for count in 4..16 {
+        let text = format!("First.\n\nWe {}use @lfr there, and @lfr after.\n", "also ".repeat(count));
+        let document = decker_doc::format::read(&text, &names).expect("a document");
+        let engine = Engine::new();
+        let done = typeset(&engine, &document, &Files::none(), &options).expect("pages");
+        let page = done.compiled.page_text(0).expect("a page");
+        let words = page.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            words.contains("use laser focused reflectometry of thin layers (LFR) there, and LFR after."),
+            "{words}"
+        );
+        cut += usize::from(page.lines().any(|line| line.contains("laser") && !line.contains("(LFR)")));
+        let desk = Desk { engine, files: Files::none(), options: options.clone(), ground: Ground::new(done, document) };
+        // A letter typed before it moves it in the line, or to the next.
+        let now = desk.with(|blocks| put(&mut blocks[1], 3, "x"));
+        desk.exact(&now);
+    }
+    assert!(cut > 2, "cut {cut} times");
+}

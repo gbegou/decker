@@ -47,6 +47,10 @@ decker typeset thesis --chapter tank          the chapter in chapters/tank.md
 decker typeset thesis/chapters/tank.md        the same
 ```
 
+The first time, decker lays out the whole thesis to know where the chapter starts. After that, as long as you only
+change that chapter, it lays out the chapter alone, which is quicker. It goes back to the whole thesis by itself when
+something else has changed.
+
 For a blind review, use these two options together:
 
 ```text
@@ -114,6 +118,9 @@ decker info talk.dks
 
 `check` lists missing pictures, formulas that don't work, and citations and cross-references that point to nothing. If there
 are errors, it ends with exit code 1, so your script can stop there.
+
+For a folder, each problem comes with its file and line, such as `chapters/tank.md, line 42`. If you cite a missing
+entry in several places, you get one message with every place in it.
 
 `info` prints a document's outline, or a presentation's slides.
 

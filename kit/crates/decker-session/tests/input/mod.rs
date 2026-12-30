@@ -588,6 +588,25 @@ fn an_offer_of_the_completion_replaces_what_was_typed_after_the_at_sign() {
 }
 
 #[test]
+fn an_entry_chosen_after_the_at_sign_is_cited_even_when_its_key_looks_like_a_label() {
+    use decker_session::Offered;
+    let (_place, mut open) = open("As  says.\n");
+    std::fs::write(open.folder().path().join("refs.bib"), "@book{eq:0, title = {Tides}}\n").expect("written");
+    open.set_source("+++\nbibliography = [\"refs.bib\"]\n+++\n\nAs  says.\n").expect("read");
+    caret_at(&mut open, 0, 3);
+    type_in(&mut open, "@eq:0");
+    // What the window does: it takes the offer from the list, and sends it back.
+    let offers = open.names().after_at("eq:0", 5);
+    let entry = offers.into_iter().find(|offer| offer.kind == Offered::Entry).expect("the entry is offered");
+    assert!(open.input(Input::Complete { back: 5, offer: entry }).expect("completed"));
+    let source = open.source().expect("source");
+    assert!(source.contains("As [[@eq:0]]{.cite} says."), "{source}");
+    // It is still that citation once the file is read again.
+    open.set_source(&source).expect("read");
+    assert_eq!(open.source().expect("source"), source);
+}
+
+#[test]
 fn words_typed_before_any_click_go_to_the_start_of_the_document() {
     let (_place, mut fresh) = open("One.\n");
     type_in(&mut fresh, "Hello ");

@@ -100,6 +100,12 @@ fn formulas_and_notes_come_back() {
 }
 
 #[test]
+fn equations_with_letters_come_back() {
+    let text = "$$ a = b $$ {#eq:a .lettered}\n\n$$ c = d $$ {#eq:c .aligned}\n\n$$ e = f $$ {#eq:e}\n\nBy @eq:a, @eq:c and @eq:e.\n";
+    same(&format!("+++\nlanguage = \"en\"\n+++\n\n{text}"));
+}
+
+#[test]
 fn tracked_changes_come_back() {
     let (original, imported) = round_trip(
         "+++\nlanguage = \"en\"\n+++\n\nDeep [shallow]{.deletion author=\"Ana\" date=\"2026-12-07T10:00:00Z\"}\
@@ -224,4 +230,11 @@ fn citations_come_back_as_the_styles_print_them() {
             assert_eq!(cited(style, citations), citations, "{style}");
         }
     }
+}
+
+#[test]
+fn panels_of_their_own_widths_come_back_in_their_rows() {
+    let panel = |width: &str| format!("![A tank.](figures/tank.png){{width=\"{width}\" alt=\"Tank\"}}\n");
+    let panels = panel("30%") + &panel("70%") + &panel("50%");
+    same(&format!("::: {{#fig:a .subfigures}}\n{panels}\nAll of them.\n:::\n"));
 }

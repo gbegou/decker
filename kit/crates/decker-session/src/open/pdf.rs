@@ -48,12 +48,8 @@ impl OpenDocument {
             Ok(file) => file,
             Err(why) => return Some(Err(why)),
         };
-        // The window shows all: the pages of an edition are others when it leaves something out, or when the numbers of
-        // a block have the letter of another of its tags.
-        let has_choice = self.document.blocks().iter().any(|block| block.attrs.only.len() > 1);
-        let (is_other, values) = (has_choice || file.document.leaves_out(), file.values);
-        let same_values = *values == *self.options_on_pages(&self.document).values;
-        let same_pages = !is_other && same_values && meta.hide_authors == self.document.meta.hide_authors;
+        let same_pages = self.is_as_shown(&file) && meta.hide_authors == self.document.meta.hide_authors;
+        let values = file.values;
         let mut named = meta.clone();
         named.put_values(&values);
         let metadata = named.written();
@@ -92,6 +88,13 @@ impl OpenDocument {
             write(&whole.compiled, Some(&geometry), symbols.as_ref())
                 .and_then(|pdf| pdf.map_err(|error| error.to_string())),
         )
+    }
+
+    /// Whether the pages of a file are those of the window, which shows all. They are others when the edition leaves
+    /// something out, when the numbers of a block have the letter of another of its tags, and with other values.
+    pub(super) fn is_as_shown(&self, file: &ForFile<'_>) -> bool {
+        let has_choice = self.document.blocks().iter().any(|block| block.attrs.only.len() > 1);
+        !has_choice && !file.document.leaves_out() && *file.values == *self.options_on_pages(&self.document).values
     }
 
     /// What a Typst project of the document is written with. A chapter that is open alone keeps the numbers it has in

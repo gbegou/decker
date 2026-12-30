@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "8745b0cd26b5255b"
+SCHEMA_FINGERPRINT = "d4941aaa19e85330"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -386,6 +386,7 @@ class _BlockAttrs_Optional(t.TypedDict, total=False):
     label: t.Optional[str]
     language: t.Optional[str]
     only: t.List[str]
+    place: t.Optional["FloatPlace"]
     revision: t.Optional["Revision"]
     unread: t.Optional[str]
 
@@ -3096,7 +3097,9 @@ class EntrySummary(t.TypedDict):
 
 
 class _Equation_Optional(t.TypedDict, total=False):
+    aligned: bool
     alt: str
+    lettered: bool
 
 
 class Equation(_Equation_Optional):
@@ -3295,6 +3298,7 @@ class Figure(_Figure_Optional):
 
 
 class _Figures_Optional(t.TypedDict, total=False):
+    bottom: bool
     top: bool
 
 
@@ -3347,6 +3351,9 @@ class FilesFiled(t.TypedDict):
 
 
 Filing = t.Literal["Store", "Rename"]
+
+
+FloatPlace = t.Literal["here", "top", "bottom", "nearest", "page"]
 
 
 class Focus(t.TypedDict):
@@ -5359,6 +5366,7 @@ class _Picture_Optional(t.TypedDict, total=False):
     crop: t.Optional["Crop"]
     label: t.Optional[str]
     unread: t.Optional[str]
+    width: t.Optional[float]
 
 
 class Picture(_Picture_Optional):

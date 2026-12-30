@@ -10,6 +10,7 @@
 //! - headings by the pattern of the layout (`1.1`), the appendices lettered (A, A.1);
 //! - equations, figures and tables through the document, or within the sections of
 //!   level 1 when the layout says so (2.1, 2.2…); tables in Roman numerals if asked;
+//! - a row of equations with letters by one number (2.1a, 2.1b);
 //! - the panels of a figure by its number and a letter (2a, 2b);
 //! - a table or a listing of code only when it has a caption or a label;
 //! - each kind of theorem apart (Theorem 1, Lemma 1), and proofs, remarks and examples
@@ -30,6 +31,7 @@ use decker_text::{Citation, InlineKind, ReferenceForm, Text};
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
 use crate::editions::ApartParts;
+use crate::equation_row::EquationRows;
 use crate::figure::Picture;
 use crate::meta::Metadata;
 use crate::section_language::SectionLanguages;
@@ -156,16 +158,23 @@ struct Counting {
 }
 
 impl Counting {
-    /// The number of the next block, with the letter of what is counted apart; `None` for one that has none.
-    fn number(&mut self, block: &Block, letter: Option<&str>, layout: &ResolvedLayout) -> Option<Number> {
-        let Some(letter) = letter else { return self.main.number(block, layout) };
+    /// The number of the next block, with the letter of what is counted apart; `None` for one that has none. `rank` is
+    /// that of an equation, as [`Counters::equation`] takes it.
+    fn number(
+        &mut self,
+        block: &Block,
+        letter: Option<&str>,
+        rank: Option<usize>,
+        layout: &ResolvedLayout,
+    ) -> Option<Number> {
+        let Some(letter) = letter else { return self.main.number(block, layout, rank) };
         let counters = self.apart.entry(letter.to_string()).or_default();
         // A heading there starts no section of what every edition has: it has no number.
         if let BlockKind::Heading(heading) = &block.kind {
             return Some(heading_number(counters, layout, heading.level, false, false));
         }
-        let number = counters.number(block, layout)?;
-        let text = format!("{letter}{}", number.count);
+        let number = counters.number(block, layout, rank)?;
+        let text = format!("{letter}{}{}", number.count, rank.map(panel_letter).unwrap_or_default());
         Some(Number { apart: true, ..Number::new(number.kind, text, number.count, number.word) })
     }
 }
@@ -197,6 +206,8 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, meta: &Metadata, 
     let mut sections = SectionLanguages::default();
     let mut others: HashMap<String, ResolvedLayout> = HashMap::new();
     let whole = layout;
+    // The rows of equations as they are, and as they were before the changes.
+    let (mut rows, mut rows_before) = (EquationRows::default(), EquationRows::default());
     let mut cited_apart = Vec::new();
     for block in blocks {
         let layout = match sections.next(block) {
@@ -206,8 +217,15 @@ pub fn numbers_of<'a>(blocks: impl Iterator<Item = &'a Block>, meta: &Metadata, 
             _ => whole,
         };
         let letter = parts.next(block);
-        let was = if block.is_added() { None } else { before.number(block, letter, layout) };
-        let found = if block.is_struck() { was } else { now.number(block, letter, layout) };
+        // Its place in a row of equations that share a number: 3a, 3b.
+        let rank = rows.next(block, letter);
+        let was = if block.is_added() {
+            None
+        } else {
+            let rank = rows_before.take(block, letter, true);
+            before.number(block, letter, rank, layout)
+        };
+        let found = if block.is_struck() { was } else { now.number(block, letter, rank, layout) };
         if let (BlockKind::Figure(figure), Some(number)) = (&block.kind, &found) {
             panels(block, &figure.pictures, number, &mut numbers, &mut struck);
         }
@@ -338,13 +356,14 @@ impl Counters {
         Number::new(Counted::Theorem, count.to_string(), *count, layout.words.theorem(kind))
     }
 
-    /// The number of the next block; `None` for one that has none.
-    fn number(&mut self, block: &Block, layout: &ResolvedLayout) -> Option<Number> {
+    /// The number of the next block; `None` for one that has none. `letter` is that of an equation, as
+    /// [`Counters::equation`] takes it.
+    fn number(&mut self, block: &Block, layout: &ResolvedLayout, letter: Option<usize>) -> Option<Number> {
         match &block.kind {
             BlockKind::Heading(heading) => {
                 Some(heading_number(self, layout, heading.level, heading.numbered, heading.appendix))
             }
-            BlockKind::Equation(equation) if equation.numbered => Some(self.equation(layout)),
+            BlockKind::Equation(equation) if equation.numbered => Some(self.equation(layout, letter)),
             BlockKind::Figure(_) => Some(self.figure(layout)),
             BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => {
                 Some(self.table(layout))
@@ -372,11 +391,15 @@ impl Counters {
         }
     }
 
-    /// The number of the next equation.
-    fn equation(&mut self, layout: &ResolvedLayout) -> Number {
-        self.equations += 1;
-        self.totals[0] += 1;
-        let text = self.within(layout.numbering.equations_by_section, &self.equations.to_string());
+    /// The number of the next equation. `letter` is the rank of its letter in a row that shares one number,
+    /// which its first equation takes.
+    fn equation(&mut self, layout: &ResolvedLayout, letter: Option<usize>) -> Number {
+        if letter.is_none_or(|rank| rank == 0) {
+            self.equations += 1;
+            self.totals[0] += 1;
+        }
+        let letter = letter.map(panel_letter).unwrap_or_default();
+        let text = self.within(layout.numbering.equations_by_section, &format!("{}{letter}", self.equations));
         Number::new(Counted::Equation, text, self.totals[0], layout.words.equation.clone())
     }
 
@@ -398,7 +421,7 @@ impl Counters {
     }
 }
 
-/// The letter of a panel, from its rank in the figure: `a`, `b`.
+/// The letter of a panel from its rank in the figure, or of an equation in its row: `a`, `b`.
 pub fn panel_letter(rank: usize) -> String {
     Numeral::LowerLetter.write(rank + 1)
 }
@@ -488,6 +511,22 @@ mod tests {
         let numbers = numbered(&format!("{removed}\n![New.](b.png){{#fig:a}}\n"));
         assert_eq!(text(&numbers, "fig:a"), "1");
         assert_eq!(text(&numbered(removed), "fig:a"), "1", "alone, it still has it");
+    }
+
+    #[test]
+    fn equations_in_a_row_share_a_number() {
+        let row = "$$ a = b $$ {#eq:a .lettered}\n\n$$ c = d $$ {.aligned .unnumbered}\n\n\
+                   ::: {.deletion author=\"Ben\"}\n$$ x = y $$ {.aligned}\n:::\n\n$$ e = f $$ {#eq:e .aligned}\n\n";
+        let numbers =
+            numbered(&format!("{row}$$ g = h $$ {{#eq:g}}\n\n{row}Text.\n\n$$ i = j $$ {{#eq:i .aligned}}\n"));
+        let of = |label| text(&numbers, label);
+        assert_eq!([of("eq:a"), of("eq:e"), of("eq:g"), of("eq:i")], ["1a", "1b", "2", "4"]);
+        // What is removed keeps the letter it had, and what is added has none among the old ones.
+        let changed =
+            "$$ a = b $$ {.lettered}\n\n::: {.insertion author=\"Ben\"}\n$$ n = m $$ {#eq:new .aligned}\n:::\n\n\
+                       ::: {.deletion author=\"Ben\"}\n$$ x = y $$ {#eq:old .aligned}\n:::\n";
+        let numbers = numbered(changed);
+        assert_eq!([text(&numbers, "eq:new"), text(&numbers, "eq:old")], ["1b", "1b"]);
     }
 
     #[test]

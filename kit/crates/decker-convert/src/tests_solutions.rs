@@ -295,3 +295,49 @@ fn a_note_and_an_entry_of_a_solution_move_no_other_number() {
     let text = std::fs::read_to_string(place.path().join("back/document.md")).expect("read");
     assert!(text.contains("^[Of the solution.]") && !text.contains("S1"), "{text} {problems:?}");
 }
+
+/// Lettered equations in a block with a tag, and one that cuts a row of the text.
+const ROWS: &str =
+    "$$ a = c $$ {.lettered}\n\n::: {only=\"internal\"}\n$$ c = d $$ {.lettered}\n\n$$ e = f $$ {.aligned}\n:::\n\n\
+                    $$ g = h $$ {.aligned}\n\n$$ i = j $$\n";
+
+#[test]
+fn the_letters_of_a_row_are_those_of_the_pages() {
+    let document = decker_doc::format::read(ROWS, &BTreeSet::new()).expect("a document");
+    let all = document.in_edition(Some("all"), document.blocks()).expect("an edition");
+    let latex = crate::latex::write(&all.as_printed(), None).tex;
+    assert!(latex.contains("\\begin{apart}{I}\n\\begin{subequations}\n\\begin{align}\nc & = d"), "{latex}");
+    // The row of the text goes on after it: 1b.
+    let goes_on =
+        "\\addtocounter{equation}{-1}\n\\begin{subequations}\n\\setcounter{equation}{1}\n\\begin{equation}\ng = h";
+    assert!(latex.contains(goes_on), "{latex}");
+    let folder = tempfile::tempdir().expect("a folder");
+    for (printed, wanted) in [(&all, [1, 1, 1]), (&std::borrow::Cow::Borrowed(&document), [0, 0, 1])] {
+        let word = crate::docx::write(&printed.as_printed(), None, folder.path()).expect("written").bytes;
+        let mut parts = Vec::new();
+        unpacked("rows.docx".into(), word, &mut parts);
+        let body = parts.iter().find(|(name, _)| name == "word/document.xml").expect("the body");
+        let body = String::from_utf8_lossy(&body.1);
+        let has = |said: &str| body.matches(said).count();
+        assert_eq!([has(">I1a<"), has(">I1b<"), has(">b<")], wanted, "{body}");
+    }
+}
+
+#[test]
+fn a_picture_left_out_is_not_painted_for_word() {
+    let drawing =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"><rect width=\"9\" height=\"9\"/></svg>";
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("shown.svg"), drawing).expect("written");
+    // It would be warned of, were it painted.
+    std::fs::write(folder.path().join("whisper.svg"), drawing.replace("<rect", "<WHISPER")).expect("written");
+    let text = "![Shown.](shown.svg)\n\n::: {only=\"internal\"}\n![WHISPER.](whisper.svg)\n:::\n";
+    let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
+    let to = tempfile::tempdir().expect("a folder");
+    crate::docx::export(&document, None, None, folder.path(), &to.path().join("out.docx")).expect("exported");
+    let written = everything_in(to.path());
+    assert!(!says(&written, "WHISPER") && !says(&written, "whisper"));
+    let media: Vec<&str> =
+        written.iter().map(|(name, _)| name.as_str()).filter(|name| name.starts_with("word/media/")).collect();
+    assert_eq!(media.len(), 2, "one drawing and its picture: {media:?}");
+}

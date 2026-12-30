@@ -16,6 +16,7 @@ use decker_doc::{
     Message, Metadata, Operation, Paragraph, Picture, PictureInfo, Quote, Raw, Styled, Table, TagSettings, Theorem,
 };
 use decker_layout::unread::Unread;
+use decker_layout::FloatPlace;
 use decker_text::markdown::{self, Names};
 use decker_text::{Change, Revision, Text};
 use proptest::prelude::*;
@@ -63,16 +64,18 @@ fn attrs() -> impl Strategy<Value = BlockAttrs> {
         ),
     );
     let language = proptest::option::weighted(0.2, one_of(&["fr", "en-GB", "zxx"]));
+    let place = proptest::option::weighted(0.2, proptest::sample::select(FloatPlace::ALL.to_vec()));
     let only = prop_oneof![4 => Just(""), 2 => Just("teacher"), 1 => Just("client \"q\"é")]
         .prop_map(|tags| tags.split_whitespace().map(String::from).collect::<Vec<_>>());
-    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), revision, language, only).prop_map(
-        |(label, landscape, wide, revision, language, only)| BlockAttrs {
+    (label, proptest::bool::weighted(0.1), proptest::bool::weighted(0.1), place, revision, language, only).prop_map(
+        |(label, landscape, wide, place, revision, language, only)| BlockAttrs {
             only,
             label,
             continues: false,
             deeper: 0,
             landscape,
             wide,
+            place,
             unread: language.as_ref().map(|_| "level=\"3 a\"".to_string()),
             revision,
             language,
@@ -94,10 +97,11 @@ fn picture() -> impl Strategy<Value = Picture> {
     let source = one_of(&["tank.png", "my fig (1).pdf", "dir/é.svg", "", "a>b\\c.png"]);
     let label = proptest::option::weighted(0.3, (0u8..9).prop_map(|n| format!("P{n}")));
     let credit = proptest::sample::select(vec![CreditPlace::Hidden, CreditPlace::Hidden, CreditPlace::Under]);
-    (source, text(), label, one_of(&["", "A tank", "say \"hi\" {x}"]), crop, credit).prop_map(
-        |(source, caption, label, alt, crop, credit)| Picture {
+    (source, text(), label, one_of(&["", "A tank", "say \"hi\" {x}"]), crop, credit, share()).prop_map(
+        |(source, caption, label, alt, crop, credit, share)| Picture {
             // A picture alone in its figure has none: they are the figure's.
             unread: label.is_some().then(|| format!(".framed note={alt:?}")),
+            width: share.filter(|_| label.is_some()),
             source,
             caption,
             label,

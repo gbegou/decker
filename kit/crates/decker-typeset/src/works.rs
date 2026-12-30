@@ -141,7 +141,8 @@ pub fn works(citing: &Citing<'_>) -> Option<Works> {
             match step {
                 Step::Said(piece) => pieces.push(*piece),
                 Step::Cited(group) => {
-                    let mut made = printed.next().map(|one| group.printed(&one.citation)).unwrap_or_default();
+                    let mut made =
+                        printed.next().map(|one| group.printed(&one.citation, citing.authors)).unwrap_or_default();
                     // The American Physical Society has a space before its bracket; what is before has one already.
                     let is_spaced = pieces.last().is_none_or(|last| last.text.ends_with([' ', '\u{a0}']));
                     if let Some(first) = made.first_mut().filter(|_| is_spaced) {
@@ -335,13 +336,17 @@ fn asked<'a>(group: &Group, entries: &'a Library) -> Vec<Asked<'a, Entry>> {
 }
 
 impl Group {
-    /// What the library printed of the group, as pieces.
-    fn printed(&self, children: &ElemChildren) -> Vec<Printed> {
+    /// What the library printed of the group, as pieces. `authors` is [`Citing::authors`].
+    fn printed(&self, children: &ElemChildren, authors: &dyn Fn(&str) -> String) -> Vec<Printed> {
         let mut out = Vec::new();
         children.0.iter().for_each(|child| walk(child, Some(&self.items), None, &mut out, &mut Vec::new()));
         // Around the year alone, `write/citations.rs` puts its own brackets.
         let is_bare = self.bare || self.purpose == Some(CitePurpose::Year);
-        let pieces = joined(out).into_iter().flat_map(|piece| self.cut(piece)).collect();
+        let mut whole = joined(out);
+        if self.purpose == Some(CitePurpose::Prose) {
+            whole.iter_mut().for_each(|piece| join_by_a_word(piece, authors));
+        }
+        let pieces = whole.into_iter().flat_map(|piece| self.cut(piece)).collect();
         let mut pieces = place_with_its_comma(pieces);
         if is_bare {
             let is_bracket = |piece: &Printed| ["(", ")", "[", "]"].contains(&piece.text.trim());
@@ -375,6 +380,17 @@ impl Group {
         let after = &inside[named.len()..];
         let all = [around(before), Printed { text: named.to_string(), ..piece.clone() }, around(after)];
         all.into_iter().filter(|one| !one.text.is_empty()).collect()
+    }
+}
+
+/// Writes "Roe and Doe (2001)" for the "Roe & Doe (2001)" of APA, which wants that sign between brackets only: see
+/// `decker.joined-by` in the template. The words are those of `authors`, when it names the same two.
+fn join_by_a_word(piece: &mut Printed, authors: &dyn Fn(&str) -> String) {
+    let Some(said) = piece.key.as_deref().map(authors) else { return };
+    let end = piece.text.find(" (").unwrap_or(piece.text.len());
+    let Some((first, second)) = piece.text[..end].split_once(" & ") else { return };
+    if said.starts_with(first) && said.ends_with(second) {
+        piece.text.replace_range(..end, &said);
     }
 }
 

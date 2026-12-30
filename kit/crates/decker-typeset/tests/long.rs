@@ -121,3 +121,35 @@ fn figures_go_to_the_top_of_a_page_when_the_layout_says_so() {
     let (caption, words) = at("[layout.figures]\ntop = true\n");
     assert!(caption < words);
 }
+
+#[test]
+fn a_figure_goes_to_the_foot_of_the_page_or_on_one_of_its_own() {
+    let place = |place: &str| {
+        let text = "First words.\n\n".to_string()
+            + &picture("w", &format!("width=\"30%\" place=\"{place}\""))
+            + "Words after.\n";
+        pages_with_pictures("", &text)
+    };
+    let before = |page: &str, one: &str, other: &str| page.find(one).expect(one) < page.find(other).expect(other);
+    let here = place("here");
+    assert!(before(&here[0], "w caption.", "Words after."), "{here:#?}");
+    let foot = place("bottom");
+    assert!(before(&foot[0], "Words after.", "w caption."), "{foot:#?}");
+    // The text goes on before it: the page of the figure has nothing else.
+    let own = place("page");
+    assert_eq!(own.len(), 2, "{own:#?}");
+    assert!(own[0].contains("Words after.") && own[1].contains("w caption."), "{own:#?}");
+}
+
+#[test]
+fn panels_have_the_widths_they_ask_for_and_go_on_in_rows() {
+    let panel = |width: &str| format!("![](w.svg){{width=\"{width}\"}}\n");
+    let text = format!("::: {{#fig:a .subfigures}}\n{}{}{}\nAll.\n:::\n", panel("30%"), panel("70%"), panel("50%"));
+    let text = format!("+++\n+++\n\n{text}\nSee @fig:a.\n");
+    let document = decker_doc::format::read(&text, &BTreeSet::new()).expect("a document");
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"60\"><rect width=\"100\" height=\"60\"/></svg>";
+    let files = Files::none().with("w.svg", svg.as_bytes().to_vec());
+    let done = typeset(&Engine::new(), &document, &files, &Options::default()).expect("typeset");
+    assert!(done.failed.is_empty(), "{:?}", done.failed);
+    assert!(done.written.source.contains("widths: ((30%, 70%), (50%,))"), "{}", done.written.source);
+}

@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{ApartParts, Block, BlockKind, Document, Metadata};
+use decker_doc::{ApartParts, Block, BlockKind, Document, EquationRows, Metadata};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -33,6 +33,8 @@ pub(crate) struct Printed {
     pub(crate) at: (String, usize),
     /// What was drawn.
     pub(crate) frame: Frame,
+    /// The words before it, each in a box of its own: those of an acronym spelled out.
+    pub(crate) words: Vec<Frame>,
     /// Whether Typst says of the letters drawn that they come from the atom: so it is for a
     /// citation, not for a reference. The place of the atom is then as tall as its letters.
     pub(crate) traced: bool,
@@ -101,13 +103,15 @@ impl Counted {
     /// What there is once these blocks come after it.
     #[must_use]
     pub(crate) fn and(mut self, blocks: &[Block], meta: &Metadata, layout: &ResolvedLayout) -> Counted {
-        let mut parts = ApartParts::of(meta);
+        let (mut parts, mut rows) = (ApartParts::of(meta), EquationRows::default());
         for block in blocks {
+            let apart = parts.next(block);
+            let rank = rows.next(block, apart);
             // Of what is counted apart, only the notes are counted by whoever writes.
-            if let Some(letter) = parts.next(block) {
+            if let Some(letter) = apart {
                 *self.notes_apart.entry(letter.to_string()).or_default() += notes_of(block);
             } else {
-                self.count(block, layout);
+                self.count(block, rank, layout);
             }
         }
         self
@@ -121,7 +125,8 @@ impl Counted {
         layout: &ResolvedLayout,
     ) -> String {
         let mut own = Counted::default();
-        inside.filter(|block| !matches!(block.kind, BlockKind::Heading(_))).for_each(|one| own.count(one, layout));
+        // Typst counts every equation whose number is written, those that share one too.
+        inside.filter(|one| !matches!(one.kind, BlockKind::Heading(_))).for_each(|one| own.count(one, None, layout));
         let back = |counter: &str, count: usize| format!("#counter({counter}).update(n => n - {count})");
         let mut out = String::new();
         if notes > 0 && !layout.notes.endnotes {
@@ -137,7 +142,8 @@ impl Counted {
     }
 
     /// Counts a block. One that a tracked change removes has notes, and no number.
-    fn count(&mut self, block: &Block, layout: &ResolvedLayout) {
+    /// `rank` is that of an equation among those of its row that share a number.
+    fn count(&mut self, block: &Block, rank: Option<usize>, layout: &ResolvedLayout) {
         self.notes += notes_of(block);
         if block.is_struck() {
             return;
@@ -164,7 +170,8 @@ impl Counted {
                 }
             }
             BlockKind::Equation(equation) if equation.numbered && math::is_sound(&equation.source) => {
-                self.equations += 1;
+                // The equations of a row with letters have one number.
+                self.equations += usize::from(rank.is_none_or(|rank| rank == 0));
             }
             BlockKind::Figure(_) => figure("image"),
             BlockKind::Table(table) if !table.caption.is_empty() || block.attrs.label.is_some() => figure("table"),
@@ -236,12 +243,14 @@ impl Alone<'_> {
         let near = same.iter().filter(|one| one.at.0 == at.0).min_by_key(|one| one.at.1.abs_diff(at.1));
         let mut out = Content::new();
         if let Some(one) = near.or(same.first()) {
-            let (size, baseline) = (one.frame.size(), one.frame.baseline());
-            let call = Call::new("box")
-                .named("width", Value::Pt(size.x.to_pt()))
-                .named("height", Value::Pt(size.y.to_pt()))
-                .named("baseline", Value::Pt((size.y - baseline).to_pt()));
-            out.value(call);
+            for (rank, frame) in one.words.iter().enumerate() {
+                let label = format!("{label}.{rank}");
+                out.value(empty_box(frame));
+                out.label(&label);
+                out.text(" ");
+                self.boxes.insert(label, Printed { frame: frame.clone(), words: Vec::new(), ..one.clone() });
+            }
+            out.value(empty_box(&one.frame));
             self.boxes.insert(label.clone(), one.clone());
         } else {
             out.value(Call::new("box").arg("…"));
@@ -255,6 +264,15 @@ impl Alone<'_> {
         self.notes += 1;
         self.notes
     }
+}
+
+/// A box with nothing in it, as large as what was drawn.
+fn empty_box(frame: &Frame) -> Call {
+    let (size, baseline) = (frame.size(), frame.baseline());
+    Call::new("box")
+        .named("width", Value::Pt(size.x.to_pt()))
+        .named("height", Value::Pt(size.y.to_pt()))
+        .named("baseline", Value::Pt((size.y - baseline).to_pt()))
 }
 
 /// Blocks written alone.

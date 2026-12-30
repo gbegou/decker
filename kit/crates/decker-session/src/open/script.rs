@@ -155,6 +155,7 @@ impl OpenDocument {
                 label: block.attrs.label.clone(),
                 landscape: block.attrs.landscape,
                 wide: block.attrs.wide,
+                place: block.attrs.place,
                 language: block.attrs.language.clone(),
                 // As the script says, where a person typing here goes on with the tags of the block before.
                 only: block.attrs.only.clone(),

@@ -22,6 +22,7 @@ mod blocks;
 mod chapter;
 mod citations;
 mod credits;
+mod equations;
 mod held;
 mod inline;
 mod keep;
@@ -184,6 +185,8 @@ struct Writer<'a> {
     cited_first: Vec<String>,
     /// The letters of the blocks counted apart.
     letters: BTreeMap<BlockId, String>,
+    /// The ranks of the equations that share a number with others (see `Document::equation_ranks`).
+    ranks: BTreeMap<BlockId, usize>,
     /// The letter of the part counted apart that is being written; `None` outside one.
     letter: Option<String>,
     /// The comments that are dealt with.
@@ -223,6 +226,8 @@ struct Writer<'a> {
     /// What stands for the rest of the document when a few of its blocks are written alone
     /// (`alone.rs`); `None` when the document is written whole.
     alone: Option<alone::Alone<'a>>,
+    /// The row the equation written now stands in, when it is lined up with others or has a letter.
+    row: Option<equations::Row>,
     /// Whether each symbol links to its line in the list of symbols (`symbols.rs`).
     symbol_links: bool,
     /// Whether the list of symbols is written already.
@@ -377,11 +382,8 @@ pub(crate) fn imports(options: &Options) -> String {
 impl<'a> Writer<'a> {
     /// A writer at the start of a document, with nothing written yet.
     fn new(document: &'a Document, options: &'a Options) -> Writer<'a> {
-        let mut layout = resolve(&document.layout, &document.meta.language);
+        let layout = resolve(&document.layout, &document.meta.language);
         let spanned = tables::has_spanning(document, &layout);
-        // Typst prints what floats in a column shortened by a figure over them all past the foot of
-        // the page when it is higher than that column: there, only what spans the columns floats.
-        layout.figures_top &= !spanned;
         let labels = blocks::referable_labels(document, &options.failed);
         let (labelled, texts, blocks) = (BTreeSet::new(), Vec::new(), Vec::new());
         let symbol_links = symbols::links(document, &layout, options);
@@ -396,6 +398,7 @@ impl<'a> Writer<'a> {
             apart: held::numbers_apart(document, options.alone.as_ref().map(|alone| &alone.numbers)),
             notes_apart: BTreeMap::new(),
             letters: held::letters(document),
+            ranks: document.equation_ranks(),
             // A chapter alone is told the order of the whole.
             cited_first: if options.alone.is_some() { Vec::new() } else { cited_before_apart(document) },
             resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
@@ -415,6 +418,7 @@ impl<'a> Writer<'a> {
             after_heading: false,
             notes: None,
             alone: None,
+            row: None,
             symbol_links,
             symbols_listed: false,
             unused: if symbol_links { options.symbols.as_ref().clone() } else { BTreeSet::new() },
@@ -446,6 +450,8 @@ impl Writer<'_> {
                     end += 1;
                 }
                 self.write_list(&blocks[index..end], &mut written);
+            } else if let Some(row) = self.row_of(&blocks[index..]) {
+                end = index + self.write_row(row, &blocks[index..], &mut written);
             } else {
                 // What follows a block that holds none is beside it.
                 if block.kind.holds_blocks() {

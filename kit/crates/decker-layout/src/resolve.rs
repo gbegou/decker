@@ -7,7 +7,7 @@
 //! outputs only print what they are given and always agree.
 
 use crate::math_fonts::math_fonts_beside;
-use crate::model::{Heads, IndentFirst, LatexClass, Layout, NameStyle, Numbering};
+use crate::model::{FloatPlace, Heads, IndentFirst, LatexClass, Layout, NameStyle, Numbering};
 use crate::numbering::{Numeral, Pattern};
 use crate::words::{words, Words};
 
@@ -34,8 +34,8 @@ pub struct ResolvedLayout {
     pub captions: ResolvedCaptions,
     /// Whether tables are ruled around every cell.
     pub table_grid: bool,
-    /// Whether figures and tables with a caption move to the top of a page or a column.
-    pub figures_top: bool,
+    /// Where figures and tables with a caption stand, when they do not say.
+    pub floats: FloatPlace,
     /// Whether symbols link to their line in the list of symbols.
     pub symbol_links: bool,
     /// The title of the list of symbols.
@@ -365,7 +365,12 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
             panel_size: layout.captions.panel_size,
         },
         table_grid: layout.tables.grid,
-        figures_top: layout.figures.top,
+        floats: match (layout.figures.top, layout.figures.bottom) {
+            (true, true) => FloatPlace::Nearest,
+            (true, false) => FloatPlace::Top,
+            (false, true) => FloatPlace::Bottom,
+            (false, false) => FloatPlace::Here,
+        },
         symbol_links: layout.symbols.links,
         symbols_title: name(&layout.symbols.title, &words.symbols),
         header,

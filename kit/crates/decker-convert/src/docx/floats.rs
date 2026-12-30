@@ -23,6 +23,45 @@ const CODE_FONT: &str = "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:c
 /// The most panels of a figure set side by side in one row.
 const PANELS_PER_ROW: usize = 4;
 
+/// The columns of a table whose rows are cut at different places: Word wants one grid for all the rows, and a cell
+/// says how many of its columns it takes.
+struct Grid {
+    /// Where the columns start and end, from 0 to 1 of the width of the table, in order.
+    edges: Vec<f64>,
+}
+
+impl Grid {
+    /// The grid of rows of panels, each given by its widths. A row that is not full is in the middle, unless
+    /// `filled` says to start at the left.
+    fn of(rows: &[Vec<f64>], filled: bool) -> Grid {
+        let mut edges = vec![0.0, 1.0];
+        for row in rows {
+            let mut at = if filled { 0.0 } else { middle(row) };
+            edges.push(at);
+            for width in row {
+                at += width;
+                edges.push(at);
+            }
+        }
+        edges.sort_by(f64::total_cmp);
+        edges.dedup_by(|one, other| (*one - *other).abs() < CLOSE);
+        Grid { edges }
+    }
+
+    /// The column that starts at a place.
+    fn column(&self, at: f64) -> usize {
+        self.edges.iter().position(|edge| (edge - at).abs() < 2.0 * CLOSE).unwrap_or_default()
+    }
+}
+
+/// Two edges closer than this, as shares of the width, are one: under half a millimeter.
+const CLOSE: f64 = 0.002;
+
+/// Where a row of panels starts when it stands in the middle.
+fn middle(row: &[f64]) -> f64 {
+    ((1.0 - row.iter().sum::<f64>()) / 2.0).max(0.0)
+}
+
 impl Writer<'_> {
     /// The width a block has on the page, in points: a column, the whole width of the
     /// text when it spans the columns, the height of the text when it is turned.
@@ -57,7 +96,15 @@ impl Writer<'_> {
         let mut counted = if number.apart || self.layout.numbering.equations_by_section {
             shown
         } else {
-            self.counted("Equation", number.count, "ARABIC", &shown)
+            // "3b": the count is that of the first of its row, which Word repeats (`\c`), and the letter is text.
+            let digits = number.text.trim_end_matches(|c: char| c.is_ascii_lowercase());
+            let letter = &number.text[digits.len()..];
+            let shown = plain_run("", digits);
+            if letter.is_empty() || letter == "a" {
+                self.counted("Equation", number.count, "ARABIC", &shown) + &plain_run("", letter)
+            } else {
+                self.field("SEQ Equation \\c \\* ARABIC", &shown) + &plain_run("", letter)
+            }
         };
         counted = self.labelled(block.attrs.label.as_ref(), counted);
         let number = format!("{}{counted}{}", plain_run("", "("), plain_run("", ")"));
@@ -119,45 +166,70 @@ impl Writer<'_> {
 
     /// The panels of a figure, in a table without borders.
     fn panels(&mut self, figure: &Figure, width: f64) -> String {
-        let row = figure.pictures.len().min(PANELS_PER_ROW);
-        // `as f64` turns a small count into a number with a fraction, which it can be
-        // exactly.
-        let cell = width / row as f64;
-        let picture_width = figure.width.unwrap_or(1.0) * cell * 0.95;
+        let share = figure.width.unwrap_or(1.0);
+        let own = figure.panel_rows();
+        // Without widths of their own, the panels are all alike, in rows of a few.
+        let alike = || {
+            let row = figure.pictures.len().min(PANELS_PER_ROW);
+            // `as f64` turns a small count into a number with a fraction, which it can be exactly.
+            figure.pictures.chunks(row).map(|chunk| vec![1.0 / row as f64; chunk.len()]).collect()
+        };
+        let filled = own.is_none();
+        let rows: Vec<Vec<f64>> = own.unwrap_or_else(alike);
+        let grid = Grid::of(&rows, filled);
         let mut out = String::from(
             "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:jc w:val=\"center\"/>\
              <w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>",
         );
-        for _ in 0..row {
-            out.push_str(&format!("<w:gridCol w:w=\"{}\"/>", twips(cell)));
+        for column in grid.edges.windows(2) {
+            out.push_str(&format!("<w:gridCol w:w=\"{}\"/>", twips((column[1] - column[0]) * width)));
         }
         out.push_str("</w:tblGrid>");
-        // `chunks` gives the pictures by rows of `row` at most.
-        for (rank, chunk) in figure.pictures.chunks(row).enumerate() {
+        let mut rank = 0;
+        for row in rows {
+            let start = if filled { 0.0 } else { middle(&row) };
+            let before = grid.column(start);
             out.push_str("<w:tr>");
-            for (column, picture) in chunk.iter().enumerate() {
-                let drawing = self.drawing(picture, Some(picture_width), cell);
-                let letter =
-                    plain_run("", &format!("({})", decker_layout::Numeral::LowerLetter.write(rank * row + column + 1)));
-                let letter = self.labelled(picture.label.as_ref(), letter);
-                let text = self.text(&picture.caption);
-                let space = if text.is_empty() { String::new() } else { plain_run("", " ") };
-                let figure = self.paragraph(&style("Figure"), &drawing);
-                let credit = self.credit(picture);
-                let caption = self.paragraph(
-                    &format!("{}<w:jc w:val=\"center\"/>", style("PanelCaption")),
-                    &format!("{letter}{space}{text}"),
-                );
-                out.push_str(&format!(
-                    "<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/><w:vAlign w:val=\"bottom\"/></w:tcPr>\
-                     {figure}{credit}{caption}</w:tc>",
-                    twips(cell)
-                ));
+            if before > 0 {
+                let skipped = format!("<w:gridBefore w:val=\"{before}\"/>");
+                let room = twips(start * width);
+                out.push_str(&format!("<w:trPr>{skipped}<w:wBefore w:w=\"{room}\" w:type=\"dxa\"/></w:trPr>"));
+            }
+            let mut left = start;
+            for own in row {
+                let columns = grid.column(left + own) - grid.column(left);
+                left += own;
+                // The cell takes its columns of the grid, the picture the share the figure has of the text.
+                let (cell, wanted) = (own * width, share * own * width * 0.95);
+                out.push_str(&self.panel(&figure.pictures[rank], rank, (cell, columns), wanted));
+                rank += 1;
             }
             out.push_str("</w:tr>");
         }
         out.push_str("</w:tbl>");
         out
+    }
+
+    /// One panel as the cell of a table: its picture, its credit, then its letter and its caption. `cell` is the
+    /// width of the cell and how many columns of the grid it takes.
+    fn panel(&mut self, picture: &Picture, rank: usize, cell: (f64, usize), width: f64) -> String {
+        let drawing = self.drawing(picture, Some(width), cell.0);
+        let letter = plain_run("", &format!("({})", decker_layout::Numeral::LowerLetter.write(rank + 1)));
+        let letter = self.labelled(picture.label.as_ref(), letter);
+        let text = self.text(&picture.caption);
+        let space = if text.is_empty() { String::new() } else { plain_run("", " ") };
+        let figure = self.paragraph(&style("Figure"), &drawing);
+        let credit = self.credit(picture);
+        let caption = self.paragraph(
+            &format!("{}<w:jc w:val=\"center\"/>", style("PanelCaption")),
+            &format!("{letter}{space}{text}"),
+        );
+        let span = if cell.1 > 1 { format!("<w:gridSpan w:val=\"{}\"/>", cell.1) } else { String::new() };
+        format!(
+            "<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{span}<w:vAlign w:val=\"bottom\"/></w:tcPr>\
+             {figure}{credit}{caption}</w:tc>",
+            twips(cell.0)
+        )
     }
 
     /// A number that Word counts itself: a field of the counter `sequence`, whose number is `count`.

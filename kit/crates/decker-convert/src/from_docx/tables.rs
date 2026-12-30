@@ -130,11 +130,19 @@ impl Importer<'_> {
         let formulas: Vec<&String> = lines.iter().flat_map(|line| &line.display).collect();
         let [source] = formulas.as_slice() else { return false };
         let words: String = lines.iter().map(|line| line.plain()).collect();
-        if !words.is_empty() && !super::floats::is_number_in_brackets(&words) {
+        // "(3b)" is the second of a row that shares the number 3.
+        let letter = words.trim().strip_prefix('(').and_then(|inside| super::fields::letter(inside.strip_suffix(')')?));
+        if !words.is_empty() && letter.is_none() && !super::floats::is_number_in_brackets(&words) {
             return false;
         }
         let bookmarks: Vec<String> = lines.iter().flat_map(|line| line.bookmarks.clone()).collect();
-        let equation = Equation { source: (*source).clone(), numbered: !words.is_empty(), ..Equation::default() };
+        let equation = Equation {
+            source: (*source).clone(),
+            numbered: !words.is_empty(),
+            aligned: letter.is_some_and(|letter| letter != 'a'),
+            lettered: letter == Some('a'),
+            ..Equation::default()
+        };
         let revision = lines.iter().find_map(|line| line.mark.clone());
         let attrs = BlockAttrs { revision, ..BlockAttrs::default() };
         self.push(attrs, BlockKind::Equation(equation), bookmarks);
@@ -154,7 +162,11 @@ impl Importer<'_> {
         if filled.len() < 2 || !all_pictures {
             return false;
         }
-        let room = grid.first().map_or(self.text_width, |width| width * POINTS_PER_TWIP) * 0.95;
+        // Each has the same share of the table, unless cells take several columns of the grid: the panels then have
+        // widths of their own, shares of the whole table.
+        let alike = rows.iter().flat_map(|row| &row.cells).all(|cell| cell.span == 1) && even(grid);
+        let columns = if alike { grid.first().copied() } else { Some(grid.iter().sum()) };
+        let room = columns.map_or(self.text_width, |width| width * POINTS_PER_TWIP) * 0.95;
         let mut figure = Figure { pictures: Vec::new(), caption: Text::new(), width: None };
         let mut panels = Vec::new();
         let mut widths = Vec::new();
@@ -179,6 +191,12 @@ impl Importer<'_> {
         }
         if figure.pictures.is_empty() {
             return false;
+        }
+        if !alike {
+            let hundredths = |share: f64| (share * 100.0).round() / 100.0;
+            for (picture, width) in figure.pictures.iter_mut().zip(widths.drain(..)) {
+                picture.width = width.map(hundredths);
+            }
         }
         let first = widths.first().copied().flatten();
         figure.width = first.filter(|share| (share - 1.0).abs() > 0.01).map(|share| (share * 100.0).round() / 100.0);
@@ -312,6 +330,11 @@ fn common_mark(rows: &[Row]) -> Option<decker_text::Revision> {
 fn panel_width(drawing: &Drawing, natural: f64, room: f64) -> Option<f64> {
     let shown = drawing.width?;
     (natural > 0.0 && room > 0.0).then_some(shown / room)
+}
+
+/// Whether the columns of a table have the same width, but for what is lost in rounding.
+fn even(grid: &[f64]) -> bool {
+    grid.iter().all(|width| (width - grid[0]).abs() < 20.0)
 }
 
 /// The number of characters of a panel's letter, "(a)", at the start of its caption.

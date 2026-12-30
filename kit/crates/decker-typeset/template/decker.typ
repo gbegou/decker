@@ -94,6 +94,13 @@
   cited
 }
 
+// A citation in the sentence, in a style that joins two authors by "&" everywhere: APA wants that sign between
+// brackets only, and the word in the sentence, "Roe and Doe (2001)".
+#let joined-by(word, cited) = {
+  show regex("\\s&\\s"): [ #word ]
+  cited
+}
+
 // A formula Typst cannot read, shown as it was written.
 #let broken-math(source) = text(fill: problem-color, font: mono, size: 0.9em, source)
 
@@ -110,11 +117,23 @@
 // What pushes in the first paragraph after a heading: Typst does it for those that follow another.
 #let indent() = context h(setup.get().layout.text.indent)
 
+// A mark in what floats, for `printed-at`. It prints nothing.
+#let float-mark = [#metadata(none)<decker-float>]
+
+// Where a thing is printed. Typst says of a figure that floats where it is written, which can be a page
+// or two before: the mark inside went with it.
+#let printed-at(it) = {
+  if it.func() != figure or it.placement == none { return it.location() }
+  let marks = query(selector(<decker-float>).after(it.location()))
+  if marks.len() == 0 { it.location() } else { marks.first().location() }
+}
+
 // The page a label is on.
 #let page-of(target) = context {
   let found = query(target)
   if found.len() == 0 { missing(str(target)) } else {
-    link(found.first().location(), numbering("1", ..counter(page).at(found.first().location())))
+    let place = printed-at(found.first())
+    link(place, numbering("1", ..counter(page).at(place)))
   }
 }
 
@@ -133,12 +152,13 @@
 // A mark that sends this place to the index. It prints nothing.
 #let index(..entry) = [#metadata(entry.pos())<decker-index>]
 
-// An acronym. `form` is "auto" (long form at its first use, short after), "short",
-// "long" or "plural".
+// The acronyms printed so far: the first use of one spells it out.
 #let acronym-used = state("decker-acronyms", ())
-#let acronym(key, form: "auto") = context {
+
+// What an acronym prints, in pieces between which a line can end. To be asked in a `context`.
+#let acronym-pieces(key, form) = {
   let known = setup.get().at("acronyms", default: (:))
-  if key not in known { return missing(key) }
+  if key not in known { return (missing(key),) }
   // The forms of the language where the acronym is printed, when the notations have
   // other forms for it; else those of the document's language.
   let entry = known.at(key)
@@ -148,12 +168,46 @@
   let forms = others.at(tag, default: others.at(language, default: entry))
   let (short, long) = (forms.short, forms.long)
   // An abbreviation has no long form: it is never spelled out.
-  if form == "short" or long == "" { short } else if form == "long" { long } else {
-    let first = key not in acronym-used.get()
-    let plural = if form == "plural" { "s" } else { "" }
-    if first [#long#plural (#short#plural)] else [#short#plural]
+  if form == "short" or long == "" { return (short,) }
+  if form == "long" { return long.split(" ") }
+  let plural = if form == "plural" { "s" } else { "" }
+  if key in acronym-used.get() { return (short + plural,) }
+  (long + plural).split(" ") + ("(" + short + plural + ")",)
+}
+
+// Says that an acronym was printed, so that the next is short.
+#let acronym-printed(key, form) = if form == "auto" or form == "plural" {
+  acronym-used.update(used => used + (key,))
+}
+
+// An acronym. `form` is "auto" (long form at its first use, short after), "short",
+// "long" or "plural". The mark tells `acronym-box` which it is.
+#let acronym(key, form: "auto") = [#metadata((key, form))<decker-acronym>#context {
+  acronym-pieces(key, form).join(" ")
+  acronym-printed(key, form)
+}]
+
+// decker prints an acronym in a box, by whose label it finds it again on the page. A box is never cut at the end
+// of a line, and the long form can be half a line: it is given a box for each word, the last with the label, the
+// others with that label and a number. In the source that is exported, the box has no label.
+#let acronym-box(it) = {
+  if it.body == none or not it.body.has("children") { return it }
+  let mark = it.body.children.at(0, default: none)
+  if mark == none or mark.func() != metadata or mark.at("label", default: none) != <decker-acronym> { return it }
+  let (key, form) = mark.value
+  context {
+    let pieces = acronym-pieces(key, form)
+    if pieces.len() == 1 { return it }
+    let last = pieces.pop()
+    if it.has("label") {
+      for (rank, piece) in pieces.enumerate() { [#box(piece)#label(str(it.label) + "." + str(rank)) ] }
+      [#box(last)#it.label]
+    } else {
+      for piece in pieces { [#box(piece) ] }
+      box(last)
+    }
+    acronym-printed(key, form)
   }
-  if form == "auto" or form == "plural" { acronym-used.update(used => used + (key,)) }
 }
 
 // A note printed with the others at the end rather than at the foot of the page. `apart` is the number of a
@@ -245,16 +299,71 @@
 
 // A displayed formula. `alt` says it in words, for a screen reader; `number` is its number
 // when it is not counted.
-#let equation(numbered: true, alt: none, number: none, body) = {
+#let equation(numbered: true, alt: none, number: none, name: none, body) = {
   // Made again with its number, and not under a rule: a label after it is then on the formula, and can be referred to.
   if type(number) == str {
     let said = if alt != none { (alt: alt) }
-    return math.equation(block: true, numbering: held("(" + number + ")"), ..said, body.body)
+    let made = math.equation(block: true, numbering: held("(" + number + ")"), ..said, body.body)
+    return if name == none { made } else [#made#name]
   }
   set math.equation(alt: alt) if alt != none
   set math.equation(numbering: none) if not numbered or number == false
-  body
+  if name == none { body } else [#body#name]
 }
+
+// The signs at which the equations of a row are lined up, when none has an `&`.
+#let relations = ("=", "≠", "≔", "≡", "≈", "≃", "≅", "∼", "∝", "<", ">", "≤", "≥", "≪", "≫", "→", "∈")
+
+// How far a formula goes on both sides of its `=`, over all of its lines. One without any is taken by its middle.
+#let sides(formula) = {
+  let width(pieces) = measure(math.equation(block: true, numbering: none, pieces.join())).width
+  let pieces = formula.body.fields().at("children", default: (formula.body,))
+  let (left, right) = (0pt, 0pt)
+  for line in pieces.split(linebreak()) {
+    let at = line.position(piece => piece == $&$.body)
+    if at == none { at = line.position(piece => piece.fields().at("text", default: none) in relations) }
+    if line.len() == 0 { continue }
+    let whole = width(line)
+    // The room before the `=` is counted on its left.
+    let after = if at == none { whole / 2 } else { width(line.slice(at)) }
+    (left, right) = (calc.max(left, whole - after), calc.max(right, after))
+  }
+  (left: left, right: right)
+}
+
+// A displayed formula lined up with those of the same `row`. `letter` is the one it has when the row shares a
+// number, which the first took: `again` for the others. `name` is its label.
+#let row-equation(
+  row, first: true, last: true, letter: none, again: false,
+  numbered: true, alt: none, number: none, name: none, body,
+) = block(width: 100%, above: if first { 1.2em } else { 0.7em }, below: if last { 1em } else { 0.7em }, layout(room => {
+  let own = sides(body)
+  // Each says how wide it is, and all look at the widest.
+  let mark = label("decker-row-" + row)
+  [#metadata(own)#mark]
+  let all = query(mark).map(one => one.value)
+  let left = calc.max(own.left, ..all.map(one => one.left))
+  let right = calc.max(own.right, ..all.map(one => one.right))
+  // In the middle, but for the room of the numbers.
+  let free = calc.max(0pt, room.width - left - right)
+  let numbers = calc.min(4em.to-absolute(), free)
+  let at-left = math.equation.number-align.x == std.left
+  let start = calc.max(if at-left { numbers } else { 0pt }, calc.min(free / 2, free - if at-left { 0pt } else { numbers }))
+  let counted = math.equation.numbering
+  set math.equation(numbering: (..n) => {
+    let whole = counted(..n)
+    if letter == none { whole } else { whole.slice(0, -1) + letter + ")" }
+  }) if type(counted) == function
+  if again and numbered and number == none { counter(math.equation).update(n => n - 1) }
+  let shown = [#equation(numbered: numbered, alt: alt, number: number, name: name, body)]
+  // Typst puts a formula in the middle whatever is around it, unless a rule says otherwise.
+  show math.equation.where(block: true): set align(if at-left { std.right } else { std.left })
+  if at-left {
+    pad(right: calc.max(0pt, room.width - start - left - own.right), shown)
+  } else {
+    pad(left: start + left - own.left, shown)
+  }
+}))
 
 // How wide a piece of a formula is at the most, in sizes of its letters, counted from its signs and never
 // measured: laying a formula out to know it takes a hundred times longer. Infinite for what may
@@ -288,6 +397,8 @@
   if width <= room - 2 * taken { return it }
   let at-left = it.number-align.x == left
   if width <= room - taken {
+    // One that is not in the middle stays where it was put.
+    if align.alignment.x in (left, right) { return it }
     // As far from the edge as from the number.
     let shift = (room - taken - width) / 2
     return if at-left { pad(right: shift, align(right, it)) } else { pad(left: shift, align(left, it)) }
@@ -349,57 +460,92 @@
   for entry in entries { par(hanging-indent: 1.5em, first-line-indent: 0pt, entry) }
 }
 
+// What is printed under a panel: its letter and its caption. A panel that has a label is a figure of its own kind,
+// so that `@fig:tank-a` can refer to it.
+#let panel-caption(index, panel) = {
+  let mark = numbering("(a)", index + 1)
+  let label-of = panel.at("label", default: none)
+  let captioned = context {
+    let size = setup.get().layout.captions.at("panel-size", default: 1)
+    set text(size: size * 1em)
+    [#mark #panel.at("caption", default: [])]
+  }
+  if label-of == none { return captioned }
+  // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
+  let words = mark + " " + panel.at("words", default: "")
+  [#figure(
+    kind: "decker-panel",
+    supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.captions.figure) },
+    numbering: _ => panel-number(index),
+    outlined: false,
+    alt: words,
+    captioned,
+  )#label-of]
+}
+
+// Pictures side by side, their captions under them. Without `widths` they are alike, in one row. With `widths`, one
+// list of shares for each row, a row narrower than the figure is in its middle.
+#let panel-grid(pictures, panels, widths) = {
+  let captions = panels.enumerate().map(((index, panel)) => panel-caption(index, panel))
+  let gap = 1em
+  let row(columns, first, count) = grid(
+    columns: columns,
+    column-gutter: gap,
+    row-gutter: 0.5em,
+    align: center + bottom,
+    ..pictures.slice(first, first + count),
+    ..captions.slice(first, first + count),
+  )
+  if widths == () { return row(pictures.len(), 0, pictures.len()) }
+  let (first, rows) = (0, ())
+  for shares in widths {
+    // The gaps are taken from the panels, so that 40% and 60% fill the width.
+    let columns = shares.map(share => share * (100% + gap) - gap)
+    rows.push(align(center, row(columns, first, shares.len())))
+    first += shares.len()
+  }
+  stack(spacing: 1em, ..rows)
+}
+
+// The place Typst floats something to, from the name decker gives it; `none` is where it is written. Only what
+// floats can span the columns of a page: when it must and has no place, it is at the top.
+#let float-place(place, spans) = {
+  let named = (top: top, bottom: bottom, nearest: auto)
+  if place != none { named.at(place) } else if spans { top }
+}
+
+// A figure on a page of its own. It floats, and is as high as the page: the text goes on before and after it.
+#let own-page(body) = place(
+  top + center,
+  scope: "parent",
+  float: true,
+  clearance: 0pt,
+  block(width: 100%, height: 100%, align(center + horizon, body)),
+)
+
 // A figure. `pictures` are contents (see `picture`); several are set side by side as
-// panels (a), (b)… with their own captions and labels. It spans the columns when `wide`, but
-// stays in the text on a page of `one-column`, where it would float above the title. It
-// moves to the top of a page or a column when `top`.
+// panels (a), (b)… with their own captions and labels, `widths` wide. It spans the columns when `wide`, but
+// stays in the text on a page of `one-column`, where it would float above the title. `place` is
+// where it floats, see `float-place`.
 #let figure-block(
   pictures,
   caption: none,
   width: auto,
   panels: (),
+  widths: (),
   wide: false,
   one-column: false,
-  top: false,
+  place: none,
   number: none,
 ) = {
-  let body = if pictures.len() == 1 { block(width: width, pictures.first()) } else {
-    block(width: width, grid(
-      columns: pictures.len(),
-      column-gutter: 1em,
-      row-gutter: 0.5em,
-      align: center + bottom,
-      ..pictures,
-      ..panels.enumerate().map(((index, panel)) => {
-        let mark = numbering("(a)", index + 1)
-        let label-of = panel.at("label", default: none)
-        // A panel that has a label is a figure of its own kind, so that `@fig:tank-a`
-        // can refer to it.
-        let captioned = context {
-          let size = setup.get().layout.captions.at("panel-size", default: 1)
-          set text(size: size * 1em)
-          [#mark #panel.at("caption", default: [])]
-        }
-        if label-of == none { captioned } else {
-          // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
-          let words = mark + " " + panel.at("words", default: "")
-          [#figure(
-            kind: "decker-panel",
-            supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.captions.figure) },
-            numbering: _ => panel-number(index),
-            outlined: false,
-            alt: words,
-            captioned,
-          )#label-of]
-        }
-      }),
-    ))
-  }
+  let several = pictures.len() > 1
+  let body = block(width: width, if several { panel-grid(pictures, panels, widths) } else { pictures.first() })
+  let floats = float-place(place, wide and not one-column)
   figure(
-    body,
+    if floats == none { body } else { float-mark + body },
     caption: caption,
     kind: image,
-    placement: if wide and not one-column or top { std.top } else { none },
+    placement: floats,
     scope: if wide and not one-column { "parent" } else { "column" },
     ..held-number(number),
   )
@@ -424,7 +570,8 @@
 // the size of the text it is printed in. Typst alone gives a column less than its longest word, which
 // is then printed over the next column. `words` are the longest words of each column, `gaps` what is
 // left at the sides of a cell. The titles in the first `header` rows stay on one line where the rest leaves
-// them the room. The widths are `none` when the table fits as it is.
+// them the room. The widths are `none` when the table fits as it is. Last comes what is left at the sides of a cell:
+// less than `gaps` when this alone makes the table fit, each cell on one line.
 #let fitting(cells, words, columns, header, gaps, room) = {
   // How wide each column would be on one line, and the least that holds its words.
   let (wanted, least) = ((0pt,) * columns, words.map(of => gaps + calc.max(0pt, ..of.map(word => measure(word).width))))
@@ -445,15 +592,18 @@
     column += cell.colspan
   }
   let all = wanted.sum()
-  if all <= room { return (none, 1) }
+  if all <= room { return (none, 1, gaps) }
+  // A little more than what is missing: a sum rounded down would cut a line.
+  let closer = (all - room) / columns + 0.05pt
+  if closer <= gaps / 2 { return (wanted.map(width => width - closer), 1, gaps - closer) }
   if titled.sum() <= room { least = titled }
   let needed = least.sum()
   if needed <= room {
     // Each has its words, and what is left goes to those that would take more.
     let share = (room - needed) / calc.max(all - needed, 1pt)
-    return (least.zip(wanted).map(((low, high)) => low + calc.max(high - low, 0pt) * share), 1)
+    return (least.zip(wanted).map(((low, high)) => low + calc.max(high - low, 0pt) * share), 1, gaps)
   }
-  (least.map(width => width / needed * 100%), calc.max(smallest-in-table, room / needed))
+  (least.map(width => width / needed * 100%), calc.max(smallest-in-table, room / needed), gaps)
 }
 
 // The words of cells whose columns were made wide enough for them (`fitting`): none is cut, but for the
@@ -478,7 +628,7 @@
   caption: none,
   wide: false,
   one-column: false,
-  top: false,
+  place: none,
   captioned: true,
   grid-lines: false,
   long: false,
@@ -489,8 +639,8 @@
   let cell-of(cell) = table.cell(colspan: cell.colspan, rowspan: cell.rowspan, cell.body)
   let head = cells.filter(cell => cell.row < header).map(cell-of)
   let rest = cells.filter(cell => cell.row >= header).map(cell-of)
-  let printed(widths) = table(
-    inset: (x: 0.7em, y: 0.45em),
+  let printed(widths, side: 0.7em) = table(
+    inset: (x: side, y: 0.45em),
     columns: if widths.len() == columns { widths } else { columns },
     align: if aligns.len() == columns { aligns } else { left },
     stroke: if grid-lines { 0.5pt } else { none },
@@ -503,20 +653,23 @@
   )
   let made = if words.len() != columns { printed(widths) } else {
     std.layout(room => {
-      let (fitted, size) = fitting(cells, words, columns, header, 1.4em.to-absolute(), room.width)
+      let (fitted, size, gaps) = fitting(cells, words, columns, header, 1.4em.to-absolute(), room.width)
       set text(size: size * 1em)
-      if fitted == none { printed(widths) } else { whole-words(printed(fitted)) }
+      // A smaller text has its sides smaller too: they are a share of its size.
+      let side = if size < 1 { 0.7em } else { gaps / 2 }
+      if fitted == none { printed(widths) } else { whole-words(printed(fitted, side: side)) }
     })
   }
   // The line of a cell is not filled up to its end: in so little room, that would leave holes.
   let made = whole-unless(long, { set par(justify: false); made })
   if not captioned { return made }
+  // What floats is never cut.
+  let floats = if long { none } else { float-place(place, wide and not one-column) }
   figure(
-    made,
+    if floats == none { made } else { float-mark + made },
     caption: caption,
     kind: table,
-    // Only what floats can span the columns of a page, and what floats is never cut.
-    placement: if (wide and not one-column or top) and not long { std.top } else { none },
+    placement: floats,
     scope: if wide and not one-column and not long { "parent" } else { "column" },
     ..held-number(number),
   )
@@ -637,6 +790,15 @@
 // A page turned sideways for a wide table or figure.
 #let landscape(body) = page(flipped: true, body)
 
+// An entry of a list of figures or tables, with the page the figure is printed on (`printed-at`).
+#let entry-shown(it) = {
+  let place = printed-at(it.element)
+  if place == it.element.location() { return it }
+  let pattern = place.page-numbering()
+  let page = numbering(if pattern == none { "1" } else { pattern }, ..counter(page).at(place))
+  link(place, it.indented(it.prefix(), [#it.body() #box(width: 1fr, it.fill) #sym.wj#page]))
+}
+
 // The lists a document builds from itself.
 #let listing(kind) = context {
   let words = setup.get().layout.words
@@ -645,7 +807,7 @@
   // The chapters stand out in the contents. The entry itself is only styled: put in anything more
   // (`strong(it)`), it is no entry any more for PDF/UA, which then refuses the document.
   let chapters = kind == "contents" and setup.get().layout.headings.chapters
-  show outline.entry: it => [#block(..if chapters and it.level == 1 { (above: 1.1em) }, it)<decker-copy>]
+  show outline.entry: it => [#block(..if chapters and it.level == 1 { (above: 1.1em) }, entry-shown(it))<decker-copy>]
   if kind == "contents" {
     show outline.entry.where(level: 1): set text(weight: "bold") if chapters
     outline(title: words.contents)
@@ -880,6 +1042,7 @@
 #let document(layout: (:), meta: (:), acronyms: (:), own-template: false, among: (:), body) = {
   setup.update((layout: layout, meta: meta, acronyms: acronyms, among: among))
   if "acronyms" in among { acronym-used.update(among.acronyms) }
+  show box: it => if acronyms.len() == 0 { it } else { acronym-box(it) }
   let (page: sheet, text: words-of-text, headings, numbering: numbers, words) = layout
 
   set std.document(

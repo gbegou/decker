@@ -71,6 +71,9 @@ Some numbered styles (APS, Nature, Elsevier) have no way to show a page. There, 
 number: "[1] (p. 3)". Words you add before a citation go where the style wants them: "(see Smith, 2022)" in most
 styles, "see [1]" in IEEE.
 
+APA joins two authors with "&" in brackets and with a word in your sentence: "Roe and Doe (2001)", or "Roe et Doe
+(2001)" in French.
+
 ## If numbering slows you down
 
 decker renumbers sections, equations, figures and tables as you type. In a document with hundreds of pages, that

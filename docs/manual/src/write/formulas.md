@@ -66,6 +66,19 @@ To remove an equation's number, turn off **Numbered** in the panel. To [refer to
 If a long equation leaves no room for its number, the number moves to the next line, as in LaTeX. If the equation is
 wider than the text itself, you'll see it in **View, Problems**. Type `\` where you'd like a new line to start.
 
+## Several equations in a row
+
+Write each equation on its own line with **Ctrl+Shift+M**. Select the second one, and in its panel turn on **Align with
+previous**: the two move closer together, their equal signs one under the other. Do the same for a third, and so
+on. Each keeps its number and its label. decker lines them up at the first `=`, or `<`, or `≈`. To choose another
+place, type `&` there, as in `a + b &= c`.
+
+If you'd rather have one number with letters, as in (3a) and (3b), turn on **Number with letters (1a, 1b)** in the
+first equation.
+
+In LaTeX, equations in a row become an `align`. In Word, they keep their numbers, but each one is centered, because Word can't
+line up equations that have a number each.
+
 ## Formulas for a screen reader
 
 People who listen to your PDF hear each formula in words. decker writes those words for you if your text is in English,

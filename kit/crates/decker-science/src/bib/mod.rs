@@ -189,6 +189,13 @@ impl BibEntry {
         }
     }
 
+    /// Whether a sentence names both authors, as in "Lamport and Knuth", and neither is a company with "&" in its
+    /// name.
+    pub fn has_two_authors(&self) -> bool {
+        let names = self.authors();
+        names.len() == 2 && names[1] != "others" && !names.iter().any(|name| name.contains('&'))
+    }
+
     /// Where the work appeared: the journal, the book or the series, as plain text.
     pub fn container(&self) -> String {
         let name = ["journal", "journaltitle", "booktitle", "series", "school", "institution", "publisher"]

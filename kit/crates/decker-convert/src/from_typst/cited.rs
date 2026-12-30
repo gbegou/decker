@@ -168,7 +168,7 @@ fn with_own_brackets(block: &ast::ContentBlock) -> Option<(String, String)> {
             words.push_str(&characters);
             continue;
         }
-        match expr {
+        match unjoined(expr) {
             ast::Expr::FuncCall(call) if callee(call) == "cite" => {
                 let mut entry = entry(call)?;
                 let before = after(entries.last_mut(), &std::mem::take(&mut words))?;
@@ -191,6 +191,15 @@ fn with_own_brackets(block: &ast::ContentBlock) -> Option<(String, String)> {
         several => in_brackets(several),
     };
     Some((written, only_key(&entries)))
+}
+
+/// The citation in `decker.joined-by("and", cite(<a>, form: "prose"))`, which only says how two authors are joined.
+fn unjoined(expr: ast::Expr) -> ast::Expr {
+    let ast::Expr::FuncCall(call) = expr else { return expr };
+    if callee(call) != "decker.joined-by" {
+        return expr;
+    }
+    arguments(call).0.get(1).copied().unwrap_or(expr)
 }
 
 /// `#cite(<key>, supplement: [p. 3], form: "prose")`.
@@ -262,6 +271,7 @@ mod tests {
         for (typst, markdown) in [
             ("#box[#cite(<a>)#cite(<b>)]", "[@a; @b]"),
             ("#box[Smith et al.~#cite(<a>)]", "@a"),
+            ("#box[#decker.joined-by(\"et\", cite(<a>, form: \"prose\"))]", "@a"),
             ("#box[Smith~#cite(<a>) (p. 3)]", "@a [p. 3]"),
             ("#box[#cite(<a>) (p. 3), also #cite(<b>)]", "[@a, p. 3; also @b]"),
             ("#box[#cite(<a>, supplement: [p. 3]);; also #cite(<b>)]", "[@a, p. 3; also @b]"),

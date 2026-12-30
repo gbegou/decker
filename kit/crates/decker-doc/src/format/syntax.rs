@@ -4,6 +4,7 @@
 //! They are here once so that each kind writes them in the same way and reads what it wrote: each
 //! `write_…` or `join_…` has beside it the `read_…` or `split_…` that undoes it.
 
+use decker_layout::FloatPlace;
 use decker_text::markdown::{self, Attrs};
 use decker_text::{Change, Revision, Text};
 
@@ -47,6 +48,9 @@ pub(super) fn write_common(block: &BlockAttrs, attrs: &mut Attrs) {
             attrs.class(class);
         }
     }
+    if let Some(place) = block.place {
+        attrs.pair("place", place.word());
+    }
     if let Some(tag) = &block.language {
         attrs.pair("lang", tag);
     }
@@ -82,6 +86,9 @@ pub(super) fn read_common(attrs: &Attrs, own: &[&str], block: &mut BlockAttrs) {
     }
     block.landscape |= attrs.has("landscape");
     block.wide |= attrs.has("wide");
+    if let Some(place) = attrs.get("place").and_then(FloatPlace::of_word) {
+        block.place = Some(place);
+    }
     if let Some(tag) = attrs.get("lang") {
         block.language = Some(tag.to_string());
     }
@@ -105,6 +112,10 @@ pub(super) fn read_unread(attrs: &Attrs, own: &[&str], block: &mut BlockAttrs) {
     let mut attrs = attrs.clone();
     // A class with a brace in it is a slip, and could not be written back.
     attrs.classes.retain(|class| !class.contains(['{', '}']));
+    // A place decker does not know is kept as it is written.
+    let is_place = |word: &str| FloatPlace::of_word(word).is_some();
+    let known: Vec<&str> =
+        known.into_iter().filter(|name| *name != "place" || attrs.get("place").is_none_or(is_place)).collect();
     if let Some(others) = attrs.others(&known) {
         let mut all = Attrs::parse(block.unread.as_deref().unwrap_or_default());
         all.add(&others);
@@ -113,7 +124,7 @@ pub(super) fn read_unread(attrs: &Attrs, own: &[&str], block: &mut BlockAttrs) {
 }
 
 /// The names [`write_common`] writes.
-const COMMON_NAMES: [&str; 4] = ["lang", ONLY, "author", "date"];
+const COMMON_NAMES: [&str; 5] = ["place", "lang", ONLY, "author", "date"];
 
 /// The attribute with the tags of the editions a block is in.
 pub(super) const ONLY: &str = "only";

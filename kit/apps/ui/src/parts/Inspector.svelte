@@ -26,6 +26,7 @@
   import AnswerPanel from "./inspect/AnswerPanel.svelte";
   import AtomPanel from "./inspect/AtomPanel.svelte";
   import FigurePanel from "./inspect/FigurePanel.svelte";
+  import EquationNumber from "./inspect/EquationNumber.svelte";
   import Formula from "./inspect/Formula.svelte";
   import HeadingPanel from "./inspect/HeadingPanel.svelte";
   import ItemPanel from "./inspect/ItemPanel.svelte";
@@ -330,17 +331,7 @@
       ondone={() => onwent?.()}
     />
     {@render labelField(block)}
-    <label class="check">
-      <input
-        type="checkbox"
-        checked={equation.numbered}
-        onchange={(event) =>
-          changeBlock((copy) => {
-            if (copy.kind.type === "Equation") copy.kind.value.numbered = event.currentTarget.checked;
-          })}
-      />
-      <span>{say("equation.numbered")}</span>
-    </label>
+    <EquationNumber {equation} onchange={changeBlock} />
     <Spoken
       alt={equation.alt}
       source={equation.source}

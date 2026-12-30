@@ -267,6 +267,24 @@ class Equation(Block):
         self._change(self._with(numbered=bool(numbered)))
 
     @property
+    def aligned(self) -> bool:
+        """Whether the equation is lined up with the one right above it, on the equal sign."""
+        return bool(self.data.get("aligned", False))
+
+    @aligned.setter
+    def aligned(self, aligned: bool) -> None:
+        self._change(self._with(aligned=bool(aligned)))
+
+    @property
+    def lettered(self) -> bool:
+        """Whether the equation shares its number with those lined up below it, each with a letter: 3a, 3b."""
+        return bool(self.data.get("lettered", False))
+
+    @lettered.setter
+    def lettered(self, lettered: bool) -> None:
+        self._change(self._with(lettered=bool(lettered)))
+
+    @property
     def alt(self) -> str:
         """The equation in words, for a screen reader. If it's empty, decker writes the words itself."""
         return str(self.data["alt"])
@@ -330,6 +348,22 @@ class Figure(Block):
         return [picture["source"] for picture in self.data["pictures"]]
 
     @property
+    def panel_widths(self) -> list[float | None]:
+        """The width of each picture in a figure with several, as a fraction of the figure's width. ``None`` lets
+        decker share the room. You can set it, with one width per picture: ``[0.3, 0.7]`` puts a narrow picture beside
+        a wide one, and pictures that don't fit beside the others start a new row."""
+        return [picture.get("width") for picture in self.data["pictures"]]
+
+    @panel_widths.setter
+    def panel_widths(self, widths: Sequence[float | None]) -> None:
+        pictures = copy.deepcopy(self.data["pictures"])
+        if len(widths) != len(pictures):
+            raise ValueError(f"The figure has {len(pictures)} pictures: give a list of as many widths.")
+        for picture, width in zip(pictures, widths):
+            picture["width"] = width
+        self._change(self._with(pictures=pictures))
+
+    @property
     def alts(self) -> list[str]:
         """The alt text for each picture, for people who can't see it. You can set it, with one text per
         picture."""
@@ -390,7 +424,7 @@ class Figure(Block):
 
 def new_picture(source: str) -> dict[str, Any]:
     """The data for a picture in a figure, for the file ``source``."""
-    return {"source": source, "caption": [], "alt": "", "crop": None, "label": None, "credit": "Hidden"}
+    return {"source": source, "caption": [], "alt": "", "width": None, "crop": None, "label": None, "credit": "Hidden"}
 
 
 class TableColumn:

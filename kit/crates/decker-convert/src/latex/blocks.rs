@@ -2,12 +2,10 @@
 //! and the lists a document prints (contents, entries cited…). Figures, tables and code
 //! are in `floats`.
 
-use decker_doc::{
-    from_inside, Block, BlockAttrs, BlockKind, Diagnostic, Equation, Heading, ListItem, Listing, Place, Theorem,
-};
+use decker_doc::{from_inside, Block, BlockAttrs, BlockKind, Diagnostic, Heading, ListItem, Listing, Place, Theorem};
 use decker_text::{Change, InlineKind, Text};
 
-use super::formula::formula;
+use super::equations::starts_lettered;
 use super::{escape, Writer};
 use crate::answers;
 
@@ -64,6 +62,15 @@ impl Writer<'_> {
                 index += section;
                 continue;
             }
+            // What is counted apart has rows of its own.
+            let apart = |one: &Block| self.letters.get(&one.id);
+            let row = decker_doc::row_length(&blocks[index..]);
+            let row = blocks[index..index + row].iter().take_while(|one| apart(one) == apart(block)).count();
+            if row > 1 || starts_lettered(block) || self.ranks.contains_key(&block.id) {
+                out.push_str(&self.equations(&blocks[index..index + row]));
+                index += row;
+                continue;
+            }
             let mut end = index + 1;
             let list = matches!(block.kind, BlockKind::ListItem(_));
             // A list is its items, whatever their level, and what continues them.
@@ -100,7 +107,7 @@ impl Writer<'_> {
 
     /// What `write` gives for a block that may start a part counted apart: then in the environment that counts so, when
     /// something in it has a number. The entries of the text are cited before, for the numbers they have without it.
-    fn counted(&mut self, block: &Block, write: impl FnOnce(&mut Self) -> String) -> String {
+    pub(super) fn counted(&mut self, block: &Block, write: impl FnOnce(&mut Self) -> String) -> String {
         let letter = self.letters.get(&block.id).filter(|_| !self.in_apart).cloned();
         let Some(letter) = letter else { return write(self) };
         self.in_apart = true;
@@ -208,25 +215,6 @@ impl Writer<'_> {
             out.push_str(&format!("\n\\headingmark{{{}}}{{}}{{{words}}}", heading.level.max(1)));
         }
         out
-    }
-
-    /// A formula on a line of its own.
-    fn equation(&mut self, block: &Block, equation: &Equation) -> String {
-        let written = match formula(&equation.source, &self.language, self.notations) {
-            Ok(written) => written,
-            Err(why) => {
-                self.unwritten_formula(block.id, &why);
-                return format!("\\begin{{verbatim}}\n{}\n\\end{{verbatim}}", equation.source);
-            }
-        };
-        self.packages.extend(written.packages);
-        let environment = if equation.numbered { "equation" } else { "equation*" };
-        // Several lines go in an environment of their own: one number for all.
-        let inside = match written.inside {
-            Some(lines) => format!("\\begin{{{lines}}}\n{}\n\\end{{{lines}}}", written.latex),
-            None => written.latex,
-        };
-        format!("\\begin{{{environment}}}{}\n{inside}\n\\end{{{environment}}}", label(&block.attrs))
     }
 
     /// A theorem, a proof…: an environment named after its kind, which the preamble
@@ -383,7 +371,7 @@ fn nest(items: &[Item], next: &mut usize, level: u8, numbered: usize, out: &mut 
 }
 
 /// Whether a tracked change removed the block: it is then left out.
-fn removed(attrs: &BlockAttrs) -> bool {
+pub(super) fn removed(attrs: &BlockAttrs) -> bool {
     attrs.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted)
 }
 

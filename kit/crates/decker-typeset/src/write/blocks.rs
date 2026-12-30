@@ -7,9 +7,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::{
-    from_inside, ApartParts, Block, BlockId, BlockKind, Code, CreditPlace, Document, Equation, Figure, Heading,
-    Listing, Part, Theorem,
+    from_inside, ApartParts, Block, BlockId, BlockKind, Code, CreditPlace, Document, Figure, Heading, Listing, Part,
+    Theorem,
 };
+use decker_layout::FloatPlace;
 use decker_text::language::has_decimal_comma;
 use decker_text::nesting::brackets;
 use decker_text::Change;
@@ -139,6 +140,9 @@ impl Writer<'_> {
         if let Some(label) = block.attrs.label.as_ref().filter(|label| self.takes_label(block, label)) {
             content.label(label);
         }
+        if self.place_of(block) == FloatPlace::Page {
+            content = content.inside("decker.own-page");
+        }
         if block.kind.holds_blocks() && keep::holds_space(inside) {
             content = self.kept(content);
         }
@@ -209,7 +213,7 @@ impl Writer<'_> {
             BlockKind::Equation(equation) => {
                 let printed = math::printed(&equation.source, has_decimal_comma(&self.language), &self.options.values);
                 self.mark_first_uses(&equation.source, &mut out);
-                equation_content(equation, &printed, self.held_number(block), &mut out);
+                self.equation(block, equation, &printed, &mut out);
             }
             BlockKind::Figure(figure) => {
                 let call = self.figure(block, figure);
@@ -391,15 +395,41 @@ impl Writer<'_> {
         }
         let number = self.text_number(block.id, Part::Caption);
         let caption = self.text(&figure.caption, number);
-        let captioned = !caption.is_empty() || block.attrs.label.is_some();
-        Call::new("decker.figure-block")
+        let place = self.place_of(block);
+        let call = Call::new("decker.figure-block")
             .arg(pictures)
             .named("caption", if caption.is_empty() { Value::None } else { Value::Content(caption) })
             .named("width", figure.width.map_or(Value::Auto, |share| Value::Percent(share * 100.0)))
             .named("panels", panels)
+            .named("widths", figure.panel_rows().map(widths_of).unwrap_or_default())
             .named("wide", block.attrs.wide)
-            .named("one-column", block.attrs.wide && self.layout.page.columns < 2)
-            .named("top", self.layout.figures_top && captioned)
+            .named("one-column", block.attrs.wide && self.layout.page.columns < 2);
+        floating(call, place)
+    }
+
+    /// Where a figure or a table stands. What no caption names stands where it is written, unless it says otherwise;
+    /// so does what is inside another block, and a table of several pages.
+    pub(super) fn place_of(&self, block: &Block) -> FloatPlace {
+        let (captioned, long) = match &block.kind {
+            BlockKind::Figure(figure) => (!figure.caption.is_empty(), false),
+            BlockKind::Table(table) => {
+                (!table.caption.is_empty(), super::tables::is_long(table, block.attrs.wide, &self.layout))
+            }
+            _ => return FloatPlace::Here,
+        };
+        if self.nested || long || block.attrs.landscape {
+            return FloatPlace::Here;
+        }
+        let by_layout = if captioned || block.attrs.label.is_some() { self.layout.floats } else { FloatPlace::Here };
+        let place = block.attrs.place.unwrap_or(by_layout);
+        // Typst prints what floats in a column shortened by a figure over them all past the foot of the page when it
+        // is higher than that column: there, only what spans the columns floats.
+        let in_column = !block.attrs.wide && place != FloatPlace::Page;
+        if self.spanned && in_column {
+            FloatPlace::Here
+        } else {
+            place
+        }
     }
 
     /// The call that prints a listing of code.
@@ -447,28 +477,17 @@ fn heading_call(heading: &Heading, counts: bool) -> Call {
     }
 }
 
-/// A displayed formula; one Typst cannot read is shown as its source. `printed` is the formula as it
-/// is written for Typst, `held` its number, when it is not for Typst to count.
-fn equation_content(equation: &Equation, printed: &str, held: Option<Value>, out: &mut Content) {
-    if !math::is_sound(&equation.source) {
-        out.value(Call::new("decker.broken-math").arg(equation.source.as_str()));
-        return;
+/// The call of a figure or a table with the place it floats to, when it does. A page of its own is around it: it does
+/// not float inside.
+pub(super) fn floating(call: Call, place: FloatPlace) -> Call {
+    match place {
+        FloatPlace::Here | FloatPlace::Page => call,
+        FloatPlace::Top | FloatPlace::Bottom | FloatPlace::Nearest => call.named("place", place.word()),
     }
-    if equation.numbered && equation.alt.is_empty() && held.is_none() {
-        out.math(printed, true);
-        return;
-    }
-    let mut formula = Content::new();
-    formula.math(printed, true);
-    let mut call = Call::new("decker.equation");
-    if !equation.numbered {
-        call = call.named("numbered", false);
-    }
-    if let Some(number) = held {
-        call = call.named("number", number);
-    }
-    if !equation.alt.is_empty() {
-        call = call.named("alt", equation.alt.as_str());
-    }
-    out.value(call.arg(formula));
+}
+
+/// The widths of the panels of a figure, row by row, as the template reads them: `((40%, 60%), (50%,))`.
+fn widths_of(rows: Vec<Vec<f64>>) -> Vec<Value> {
+    let row = |row: Vec<f64>| row.into_iter().map(|share| Value::Percent(share * 100.0)).collect();
+    rows.into_iter().map(|shares| Value::Array(row(shares))).collect()
 }

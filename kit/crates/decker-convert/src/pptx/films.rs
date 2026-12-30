@@ -14,7 +14,7 @@ use super::{Part, Writer};
 use crate::docx::pictures::Media;
 
 /// A picture of one gray point, for a video without a still: PowerPoint wants one.
-const GRAY: [u8; 67] = [
+pub(crate) const GRAY: [u8; 67] = [
     137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0, 58, 126, 155,
     85, 0, 0, 0, 10, 73, 68, 65, 84, 120, 218, 99, 8, 0, 0, 0, 82, 0, 81, 90, 169, 163, 58, 0, 0, 0, 0, 73, 69, 78, 68,
     174, 66, 96, 130,

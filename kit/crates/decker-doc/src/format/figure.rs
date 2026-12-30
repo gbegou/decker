@@ -12,6 +12,8 @@
 //! The tank.
 //! :::
 //! ```
+//!
+//! `width` on the line of a panel is its share of the figure's width: `![From the side](side.png){width=40%}`.
 
 use decker_text::markdown::{self, Attrs};
 use decker_text::Text;
@@ -50,6 +52,9 @@ pub(super) fn write(figure: &Figure, block: &BlockAttrs) -> Vec<String> {
     let mut lines = Vec::new();
     for picture in &figure.pictures {
         let mut own = Attrs { id: picture.label.clone(), ..Attrs::default() };
+        if let Some(width) = picture.width {
+            own.pair("width", &write_percent(width));
+        }
         picture_attrs(picture, &mut own);
         lines.push(picture_line(&picture.caption, &picture.source, &own));
     }
@@ -149,17 +154,18 @@ fn picture_of(parsed: &PictureLine, panel: bool) -> Picture {
         label: if panel { attrs.id.clone() } else { None },
         // `fig-alt` is the name some other tools give it.
         alt: attrs.get("alt").or(attrs.get("fig-alt")).unwrap_or_default().to_string(),
+        width: if panel { attrs.get("width").and_then(read_percent) } else { None },
         crop: attrs.get("trim").and_then(read_crop),
         credit: CreditPlace::of_word(attrs.get("credit").unwrap_or_default()),
-        unread: if panel { attrs.others(&names(attrs, false)) } else { None },
+        unread: if panel { attrs.others(&names(attrs)) } else { None },
     }
 }
 
-/// The names decker knows among the attributes of a picture, and of the figure when `figure` says so. One whose value
-/// cannot be read, such as a width in centimeters, is not among them: it is kept as it is written.
-fn names(attrs: &Attrs, figure: bool) -> Vec<&'static str> {
+/// The names decker knows among the attributes of a picture. One whose value cannot be read, such as a width in
+/// centimeters, is not among them: it is kept as it is written.
+fn names(attrs: &Attrs) -> Vec<&'static str> {
     let is_read = |name: &str| match name {
-        "width" => attrs.get(name).is_none_or(|value| figure && read_percent(value).is_some()),
+        "width" => attrs.get(name).is_none_or(|value| read_percent(value).is_some()),
         "trim" => attrs.get(name).is_none_or(|value| read_crop(value).is_some()),
         "credit" => attrs.get(name).is_none_or(|word| CreditPlace::of_word(word).word() == word),
         _ => true,
@@ -181,7 +187,7 @@ fn read_crop(text: &str) -> Option<Crop> {
 pub(super) fn read_line(reader: &Reader, line: &str) -> Option<Draft> {
     let parsed = parse_line(line)?;
     let mut block = BlockAttrs::default();
-    read_common(&parsed.attrs, &names(&parsed.attrs, true), &mut block);
+    read_common(&parsed.attrs, &names(&parsed.attrs), &mut block);
     let figure = Figure {
         pictures: vec![picture_of(&parsed, false)],
         caption: reader.text(parsed.caption),

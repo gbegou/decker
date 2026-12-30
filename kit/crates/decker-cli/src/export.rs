@@ -120,7 +120,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             };
             let exported = decker_convert::latex::export_for(document, notations, folder, &output, asked);
             let (written, files) = exported.map_err(|error| error.to_string())?;
-            report::print(document, &written.diagnostics);
+            named.print(&open, &written.diagnostics);
             files
         }
         Format::Word => {
@@ -130,7 +130,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             let problems =
                 decker_convert::docx::export(document, chapter.as_deref(), companions.notations.as_ref(), folder, &to)
                     .map_err(|error| error.to_string())?;
-            report::print(document, &problems);
+            named.print(&open, &problems);
             println!("{}", to.display());
             return Ok(());
         }
@@ -138,7 +138,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             let to = output.join(decker_convert::pandoc::MAIN_FILE);
             let exported = decker_convert::pandoc::export(document, companions.notations.as_ref(), folder, &to);
             let (written, files) = exported.map_err(|error| error.to_string())?;
-            report::print(document, &written.diagnostics);
+            named.print(&open, &written.diagnostics);
             files
         }
         Format::Typst => typst_project(arguments, &named, &output)?,
