@@ -1,6 +1,6 @@
 # Exercises and exams
 
-Write your questions and their solutions in one document. decker prints the paper, the answer booklet and the key from it, and
+Write your questions and their solutions in one document. From it, decker makes the paper, the answer booklet and the key, and
 a second variant with other numbers if you want one.
 
 ## Start an exam
@@ -53,15 +53,13 @@ decker Write always shows your solutions, with a gray bar at their left.
 
 ## Give the paper without the solutions
 
-Every file you export leaves the solutions out, whatever its format, and nothing in it says there were any. A reference
-that only a solution cites isn't in the exported `.bib` file, and a symbol that only a solution uses isn't in the list of symbols. When you
-export, decker tells you how many it left out.
+Until you ask for them, the solutions stay out of every file you export, whatever its format, and nothing in it says there were any.
+References and symbols that only a solution uses are left out too. When you export, decker tells you how many solutions it left out.
 
-To make your own copy, choose *Everything* in the **Edition** list when you export. This only counts for that one file: the next
+To make your own copy, choose *Everything* in the **Edition** list when you export. This only applies to that file: the next
 time you export, the solutions are out again.
 
-> **Give students the file you exported, never the `.dkw` file.** Your solutions are in it, whatever edition you chose last, and
-> so are its older versions.
+> **Give students the file you exported, never the `.dkw` file.** The `.dkw` file always has [everything in it](../editions.md#export-an-edition).
 
 From the command line, both copies are one line each:
 
@@ -145,20 +143,20 @@ Word and LaTeX files have the answer spaces too. In Markdown for pandoc, you onl
 
 ## Add notes for whoever marks
 
-Solutions work like any other [edition](../editions.md): they have the tag `solution` without you typing it. So you can add blocks of
-your own, such as marking advice with the tag `marking`, and say who gets what:
+Solutions work like any block that has a [tag](../editions.md): theirs is `solution`, without you typing it. You can give marking advice
+the tag `marking`, and add an edition for each reader:
 
 | Name | Shows tags |
 |---|---|
 | Paper | |
 | Solutions for students | solution |
-| Key | solution marking |
+| Key | solution, marking |
 
 For a textbook that always has its solutions, add one edition that shows `solution`.
 
 ## Make variant B
 
-Your neighbor's paper can have the same questions with other numbers. This works for every number that's a
+Two students sitting side by side can have the same questions with other numbers. This works for every number that's a
 [named value](values.md).
 
 Open **View, Notations**, and click **New variant** next to **Values**. The list now shows variant B. Click **Edit** next to a
@@ -191,12 +189,12 @@ A question you never wrote a solution for isn't in the list.
 
 ## Numbers are the same in both copies
 
-What you number inside a solution has numbers of its own: Equation (S1), Figure S1, Table S1, footnote S1. So a formula that is
-Equation (4) in the key is Equation (4) in the paper too.
+Equations, figures, tables and footnotes inside a solution have [numbers of their own](../editions.md#numbers): Equation (S1),
+Figure S1. So Equation (4) in the key is Equation (4) in the paper too.
 
 If only a solution cites a reference, it comes last in the key's reference list, so the others keep their numbers. That can't work
-in two cases. In a style that sorts its list by author, the key's list has more entries than the paper's, so numbers move, and
-Smith (2001) can become Smith (2001a). And Markdown for pandoc has no footnotes with a mark of their own, so pandoc counts them all together.
+in two cases. If your citation style sorts the list by author, the key's extra entries move the numbers, and
+Smith (2001) can become Smith (2001a). And in Markdown for pandoc, footnotes in solutions are counted with all the others.
 
 If a question refers to something inside a solution, your students would see nothing there. **View, Problems** shows this as an
 error. Take it out of the solution, or remove the cross-reference.

@@ -120,7 +120,7 @@ decker info talk.dks
 are errors, it ends with exit code 1, so your script can stop there.
 
 For a folder, each problem comes with its file and line, such as `chapters/tank.md, line 42`. If you cite a missing
-entry in several places, you get one message with every place in it.
+entry in several places, you get one message that lists them all.
 
 `info` prints a document's outline, or a presentation's slides.
 
@@ -171,7 +171,7 @@ decker export paper.dkw --to pandoc
 decker export paper.dkw --to typst
 decker export exam.dkw --to word --edition all       with the solutions
 decker export exam.dkw --to word --edition booklet   the answer booklet
-decker export talk.dks --to powerpoint        talk.pptx, the slides of the talk
+decker export talk.dks --to powerpoint        talk.pptx, with the slides you present
 decker export talk.dks --to powerpoint --edition all   the others too, as hidden slides
 decker export talk.dks --to png               one picture per slide
 decker export talk.dks --to powerpoint --edition short

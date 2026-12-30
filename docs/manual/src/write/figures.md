@@ -23,11 +23,11 @@ Click the picture whenever you want its panel back.
 
 ### Where a figure goes
 
-A figure stands where you put it, unless your [layout](layout.md) sends them all to the top or the foot. Use
-**Position** to decide for one figure or one table: **In text** (where you put it), **Page top**, **Page foot**, or
-**Separate page**. In the last three, the text closes up around the place it left, so nothing leaves a hole.
+A figure stays where you put it, unless your [layout](layout.md) sends them all to the top or the foot. To decide for a
+single figure or table, use **Position**: **In text** (where you put it), **Page top**, **Page foot** or
+**Separate page**. When a figure moves, the text fills the space it leaves.
 
-The position goes to LaTeX and Typst with your export. In Word, a figure stays where it is written.
+LaTeX and Typst exports keep the position. In Word, a figure stays where you put it.
 
 Letters in an SVG picture print in the font the picture asks for, if decker comes with it or you put its file in the
 document's `fonts` folder. Otherwise decker picks the closest one it has: a font without serifs for Arial, for example. The PDF always

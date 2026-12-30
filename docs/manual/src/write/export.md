@@ -17,8 +17,8 @@ exactly. Click **Open** to see the result, or **Show in folder** to attach it to
 
 The exports read like your PDF: the same numbers, "Equation (2)" and not "Equation 2", the same citations. Word and
 PowerPoint also get the same list of references. In LaTeX, the journal's own style prints that list, so its entries may
-look a little different, and decker says so after the export. A style that cites in footnotes can't do that in Word: you
-get the authors and the year in brackets instead.
+look a little different; decker tells you after the export. If your citation style uses footnotes, Word shows the authors and
+the year in brackets instead.
 
 In a Word file, a table's columns are as wide as what's in them, as in your PDF. If you
 [set a width](figures.md#a-table) yourself, Word keeps it.

@@ -550,6 +550,7 @@ const pictures = {
     await settle(page);
     return page;
   },
+  "stage-pdf": async (rig) => pdfBox(await rig.open("stage", await rig.copy("pendulum-talk"))),
   "stage-slides-from": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
     answer(page, await rig.copy("pendulum-talk"));
@@ -685,6 +686,27 @@ const pictures = {
     await settle(page, 1500);
     return page;
   },
+  // Last: decker Library lists the documents opened before it, and its pictures show the paper alone.
+  "write-only-in": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pier"));
+    // The second paragraph under the heading is the one that is only in one edition.
+    await goTo(page, "Result");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await menu(page, "Format", "onlyIn");
+    await page.locator("[data-field=only]").waitFor();
+    await settle(page);
+    return { page, clip: { x: 0, y: 0, width: 1280, height: 440 } };
+  },
+  "write-editions": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pier"));
+    await menu(page, "View", "toggleDocument");
+    await page.locator("[data-field=editions]").scrollIntoViewIfNeeded();
+    await page.mouse.move(4, 60);
+    await settle(page);
+    return page;
+  },
+  "write-pdf-edition": async (rig) => pdfBox(await rig.open("write", await rig.copy("pier"))),
 };
 
 // ---- Taking them ----

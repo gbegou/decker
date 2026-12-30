@@ -15,8 +15,10 @@ So something without tags is always there, and you only tag the exceptions.
 
 ### Say who gets a block
 
-Click in the paragraph, or select several blocks. Choose **Format, Only in**, and type a tag. If your document has tags already, click one
+Click in the paragraph, or select several blocks. Choose **Format, Only in…**, and type a tag. If your document has tags already, click one
 instead. A block can have several.
+
+![A paragraph that is only in one edition](images/write-only-in.png)
 
 A new block gets tags by itself in two cases: you press **Enter** at the end of a tagged block, or you insert it between two blocks with the
 same tags.
@@ -36,6 +38,8 @@ For the report, you'd have two:
 |---|---|
 | For the client | |
 | Internal | internal |
+
+![The two editions in the document panel](images/write-editions.png)
 
 If you don't choose an edition when you export, you get the first one. So put the copy that's safe to send first. **Make default** moves
 an edition to the top.
@@ -84,26 +88,13 @@ An edition numbers its own slides 1, 2, 3. It can also have a **Values file**, i
 
 ## Exams
 
-[Solutions](write/exams.md) have the tag `solution` without you typing it, so they stay out of the paper your students get. You don't
-have to add any edition for that: the export offers you *Without tagged blocks*, which is the paper, and *Everything*, which has the solutions. If you
-leave [room for the answers](write/exams.md#leave-room-for-the-answers), you also get *Questions* and *Answer booklet*.
-
-Add your own when you need more, such as a marking guide for your colleagues:
-
-| Name | Shows tags |
-|---|---|
-| Paper | |
-| Solutions | solution |
-| Marking guide | solution, marking |
-
-Solutions have the letter S. You can change it in the **Tags** list, like any other.
+Solutions have the tag `solution` without you typing it, so they stay out of the paper your students get. When you export, you can choose
+the paper, the solutions or an answer booklet without adding any edition. [Exercises and exams](write/exams.md) explains how.
 
 ## Presenting
 
-decker Talk presents the talk. To present another edition, click **Edition…** in its toolbar, even in the middle of your talk: you go on
-from the same slide if that edition has it.
-
-If you're looking at an edition in decker Stage when you start, that's the one you present.
+decker Talk presents the talk, unless you're looking at another edition in decker Stage when you start. You can also
+[change editions while you present](talk/presenting.md#presenting-another-edition).
 
 ## Look at an edition
 
@@ -113,15 +104,16 @@ Choose **View, Edition…**. The pages dim what that edition leaves out, and in 
 While you look at an edition:
 
 - **Copy** leaves out what's dimmed, and decker tells you how many parts it left out. If everything you selected is dimmed, you get it
-  anyway. That's also how you copy a few words from a dimmed paragraph. The words lose their tags, and take those of the paragraph you paste
-  them in.
-- **Cut** takes all you selected, so that nothing disappears.
+  anyway. If you copy a few words from a tagged paragraph, they lose its tags and take those of the paragraph you paste them in.
+- **Cut** takes everything you selected, so nothing gets lost.
 - The Typst and LaTeX [sources](source.md) show that edition. The decker source is your file, so it always has everything.
   The panel tells you which one you're reading.
 
 ## Export an edition
 
 decker asks which **Edition** you want when there's a choice, whatever the format. *Everything* leaves nothing out.
+
+![The edition in the PDF box](images/write-pdf-edition.png)
 
 What an edition leaves out isn't in the file at all: not the text, not its pictures, comments or speaker notes, and not the references that
 nothing else cites. decker tells you how many parts it left out.
@@ -174,7 +166,7 @@ We'll come back in April.
 ## What decker checks
 
 **View, Problems** shows an error when a cross-reference points to something an edition leaves out, and it names the edition. Give both
-blocks the same tags, or remove the cross-reference. It also warns you about a tag that no edition shows, since a typing mistake would
+blocks the same tags, or remove the cross-reference. It also warns you about a tag that no edition shows, since a typo would
 leave that block or slide out of every copy.
 
 If you and a co-author put the same block in different editions, decker doesn't guess: you choose when you
