@@ -329,7 +329,8 @@ fn all(name: &str, path: &Path) -> String {
 
 /// The ways out that the table of a chapter of the list has, and what is said of the tagged parts.
 fn listed(chapter: &str) -> Vec<(String, String)> {
-    let list = std::fs::read_to_string(LIST).expect("the list");
+    // On Windows git may check the list out with CR LF line ends: the chapters are found by LF alone.
+    let list = std::fs::read_to_string(LIST).expect("the list").replace("\r\n", "\n");
     let after = list.split(&format!("\n## {chapter}\n")).nth(1).expect("the chapter");
     let table = after.split("\n## ").next().unwrap_or_default().lines().filter(|line| line.starts_with('|')).skip(2);
     let cells = table.map(|line| line.trim_matches('|').split('|').map(str::trim).collect::<Vec<_>>());
