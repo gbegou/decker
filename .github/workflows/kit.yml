@@ -221,6 +221,9 @@ jobs:
         run: npm ci
       - name: Build the installer (npm run installer)
         working-directory: kit/apps
+        # With decker's own Python inside; what that costs is printed (SIZE).
+        env:
+          DECKER_PACKAGE_PYTHON: carry
         run: npm run installer
       - name: Keep the installer
         uses: actions/upload-artifact@v7
@@ -280,6 +283,11 @@ jobs:
       # the owner's), must import the `decker` package installed beside the programs.
       - name: A macro with conda's Python
         run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker_kit"
+
+      # And with decker's own, which the installer carries, on a computer that has no other.
+      - name: A macro with decker's own Python
+        if: (success() || failure()) && steps.install.outcome == 'success'
+        run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker_kit" --own
 
       # The smoke tests drive the apps through WebDriver, with Microsoft's `msedgedriver`,
       # which must be of the same version as the WebView2 runtime the apps show their pages
@@ -443,6 +451,9 @@ jobs:
         run: npm ci
       - name: Build the package (npm run installer)
         working-directory: kit/apps
+        # With decker's own Python inside; what that costs is printed (SIZE).
+        env:
+          DECKER_PACKAGE_PYTHON: carry
         run: npm run installer
       - name: Keep the package
         uses: actions/upload-artifact@v7
@@ -523,6 +534,9 @@ jobs:
       - name: Build the disk image (npm run installer)
         if: success() || failure()
         working-directory: kit/apps
+        # With decker's own Python inside; what that costs is printed (SIZE).
+        env:
+          DECKER_PACKAGE_PYTHON: carry
         run: npm run installer
       # Signatures, each app started, and files opened as the Finder does.
       - name: Look at the disk image

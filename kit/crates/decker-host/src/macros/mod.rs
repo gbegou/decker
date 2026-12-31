@@ -15,7 +15,9 @@
 //! | `types.rs` | the values of the calls: the list, the interpreter, the question of consent |
 //! | `find.rs` | listing the macros of a person and a document, their names, a new macro |
 //! | `ask.rs` | a macro asks the person something, and waits |
-//! | `python.rs` | choosing the Python, the package that comes with the app |
+//! | `python.rs` | which Python runs macros, the package that comes with the app |
+//! | `pythons.rs` | every Python of the computer, for the list to choose from |
+//! | `component.rs` | decker's own Python: getting it, updating it, removing it |
 //! | `run.rs` | starting the interpreter, the listener the script talks to, ending the run |
 //!
 //! While a macro runs, the window may read the document but not change it: its calls that
@@ -23,8 +25,10 @@
 //! be taken back with the macro if it failed. The macro's own connection is not refused.
 
 mod ask;
+mod component;
 mod find;
 pub(crate) mod python;
+mod pythons;
 mod run;
 mod types;
 
@@ -36,7 +40,10 @@ use decker_session::{MacroEnd, Settings};
 
 pub(crate) use find::{entry_of, read_text};
 pub use run::random_word;
-pub use types::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
+pub use types::{
+    Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope, PythonEntry, PythonKind, PythonList,
+    PythonOffer,
+};
 
 use crate::extensions::{self, Beside, Extension};
 use crate::host::{unknown, Host};
@@ -94,9 +101,10 @@ impl Macros {
         self.settings.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// The Python that runs the macros of a document in this folder, or why there is none.
-    fn python_for(&self, folder: &Path) -> python::Found {
-        python::find(&self.settings(), folder, python::package_folder().as_deref(), &self.pythons)
+    /// The Python that runs the macros of a document, or why there is none.
+    fn python_for(&self, place: &Place) -> python::Found {
+        let document = python::ForDocument { key: &place.key, beside: place.folder_seen() };
+        python::find(&self.settings(), &document, python::package_folder().as_deref(), &self.pythons)
     }
 }
 
@@ -113,6 +121,14 @@ struct Place {
 }
 
 impl Place {
+    /// The folder the document is in as the person sees it: its own, or the one that holds its `.dkw` file.
+    fn folder_seen(&self) -> &Path {
+        if self.key == self.folder {
+            return &self.folder;
+        }
+        self.key.parent().unwrap_or(&self.folder)
+    }
+
     /// It, as what looks for extensions takes it.
     fn beside(&self) -> Beside<'_> {
         Beside { folder: &self.folder, key: &self.key, presentation: self.presentation }
@@ -136,7 +152,16 @@ impl Host {
         let reply = match call {
             Call::MacroList { session } => self.macro_list(session),
             Call::MacroInterpreter { session } => self.macro_interpreter(session),
-            Call::SetMacroInterpreter { path } => self.set_interpreter(path),
+            Call::MacroPythons { session } => self.pythons(session),
+            Call::GetPython { session } => self.get_python(session).map_or_else(Reply::Failed, Reply::Path),
+            Call::StopPython => {
+                Host::stop_python();
+                Reply::Done
+            }
+            Call::RemovePython => self.remove_python().map_or_else(Reply::Failed, |()| Reply::Done),
+            Call::SetMacroInterpreter { path, session, for_document } => {
+                self.set_interpreter(path, session, for_document)
+            }
             Call::RunMacro { session, path, consent, language } => {
                 self.run_macro(session, &path, consent, language.as_deref())
             }
@@ -203,21 +228,45 @@ impl Host {
     /// Which Python would run a macro on this session's document, and whether it can.
     fn macro_interpreter(&self, session: SessionId) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
-        Reply::MacroInterpreter(self.macros.python_for(&place.folder).report)
+        Reply::MacroInterpreter(self.macros.python_for(&place).report)
     }
 
-    /// Sets the Python of macros, or clears it so that decker looks for one.
-    fn set_interpreter(&self, path: Option<String>) -> Reply {
+    /// Every Python of this computer that macros could run on.
+    fn pythons(&self, session: SessionId) -> Reply {
+        let Some(place) = self.macro_place(session) else { return unknown(session) };
+        let settings = self.macros.settings();
+        let mut computer = pythons::Computer::here(place.folder_seen(), settings.folder());
+        computer.named = pythons::of_the_launcher();
+        Reply::MacroPythons(PythonList {
+            pythons: computer.list(&self.macros.pythons),
+            offer: component::offer(settings.folder()),
+            removable: component::is_removable(settings.folder()),
+        })
+    }
+
+    /// Sets the Python of macros, or clears it so that decker takes the first it finds: for the document of a session,
+    /// or for all. The choice for all is also that of the document it is made in: one made before for that document
+    /// alone would hide it.
+    fn set_interpreter(&self, path: Option<String>, session: Option<SessionId>, for_document: bool) -> Reply {
         let path = path.map(|path| path.trim().to_string()).filter(|path| !path.is_empty());
-        if let Some(path) = &path {
-            if !Path::new(path).is_file() {
-                return Reply::Failed(format!("{path} is not a file. Choose the Python program."));
+        let settings = self.macros.settings();
+        let set = || -> Result<(), String> {
+            let package = python::package_folder();
+            let path = path
+                .map(|path| python::usable(Path::new(&path), &settings, package.as_deref(), &self.macros.pythons))
+                .transpose()?;
+            let place =
+                session.map(|session| self.macro_place(session).ok_or("The document was closed.")).transpose()?;
+            let own = path.as_deref().filter(|_| for_document);
+            if let Some(place) = &place {
+                settings.set_python_for(&place.key, own).map_err(|error| error.to_string())?;
             }
-        }
-        match self.macros.settings().set_python(path.as_deref().map(Path::new)) {
-            Ok(()) => Reply::Done,
-            Err(error) => Reply::Failed(error.to_string()),
-        }
+            if for_document && place.is_some() {
+                return Ok(());
+            }
+            settings.set_python(path.as_deref()).map_err(|error| error.to_string())
+        };
+        set().map_or_else(Reply::Failed, |()| Reply::Done)
     }
 
     /// Makes a new macro and gives its path.

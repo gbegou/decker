@@ -117,6 +117,12 @@ export interface Backend {
   chooseVideo?(): Promise<string | null>;
 
   /**
+   * Asks the person for the program of a Python, in a file box, and gives its path; `null` when they change their
+   * mind. The windows that run macros offer it.
+   */
+  choosePython?(): Promise<string | null>;
+
+  /**
    * Asks the person for another presentation to take slides or layouts from: a `.dks` file,
    * a file of layouts (`.dkl`), a PowerPoint file, or the file of the text inside a folder.
    * `null` when they change their mind. Only decker Stage offers it.

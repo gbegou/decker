@@ -76,7 +76,7 @@ impl Host {
     /// window of it with pushes. Refused with a sentence when no Python can run it, when
     /// another macro runs on the session, or (as [`Reply::MacroNeedsConsent`]) when the macro
     /// came with the document, or is in an extension that did not come with decker, and the person has not yet agreed
-    /// to run those.
+    /// to run those, or (as [`Reply::MacroNeedsPython`]) when nobody has said yet which Python runs macros.
     pub(crate) fn run_macro(&self, session: SessionId, path: &str, consent: bool, language: Option<&str>) -> Reply {
         let Some(place) = self.macro_place(session) else { return crate::host::unknown(session) };
         let file = PathBuf::from(path);
@@ -102,6 +102,9 @@ impl Host {
                 Some(extension) => extension.agree(&settings),
                 None => settings.trust_macros(&place.key),
             };
+        }
+        if !self.python_is_settled(session, &place) {
+            return Reply::MacroNeedsPython;
         }
         let words = language.and_then(|to| words_for(&file, &text, &place.extensions(&settings), to));
         match self.launch(session, &place, &file, Starting { name, words, has_person: true }) {
@@ -141,7 +144,7 @@ impl Host {
     fn launch(&self, session: SessionId, place: &Place, file: &Path, starting: Starting) -> Result<Arc<Run>, String> {
         let Starting { name, words, has_person } = starting;
         let package = python::package_folder();
-        let found = self.macros.python_for(&place.folder);
+        let found = self.macros.python_for(place);
         let Some(program) = found.program else {
             return Err(found.report.problem.unwrap_or_else(|| "Python was not found.".to_string()));
         };

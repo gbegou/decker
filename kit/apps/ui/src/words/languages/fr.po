@@ -9512,12 +9512,6 @@ msgctxt "macros.pythonChosen"
 msgid "Chosen by you"
 msgstr "Choisi par vous"
 
-#. label
-#: macros
-msgctxt "macros.pythonChoose"
-msgid "Python path"
-msgstr "Chemin de Python"
-
 #. command
 #: macros
 msgctxt "macros.pythonSet"
@@ -9529,6 +9523,126 @@ msgstr "Utiliser"
 msgctxt "macros.pythonAutomatic"
 msgid "Detect automatically"
 msgstr "Détecter automatiquement"
+
+#. heading
+#: macros
+msgctxt "python.title"
+msgid "Python interpreter"
+msgstr "Interpréteur Python"
+
+#. question
+#: macros
+msgctxt "python.ask"
+msgid "Which Python should run your macros?"
+msgstr "Quel Python doit exécuter vos macros ?"
+
+#. example
+#: macros
+msgctxt "python.filter"
+msgid "Type to filter the list"
+msgstr "Saisissez du texte pour filtrer la liste"
+
+#. example
+#: macros
+msgctxt "python.pathHint"
+msgid "Path of a Python program or its folder"
+msgstr "Chemin d’un programme Python ou de son dossier"
+
+#. option
+#: macros
+msgctxt "python.own"
+msgid "decker's Python {version}"
+msgstr "Python de decker {version}"
+
+#. command
+#: macros
+msgctxt "python.get"
+msgid "Get decker's Python (about {size} MB)"
+msgstr "Télécharger le Python de decker (environ {size} Mo)"
+
+#. command
+#: macros
+msgctxt "python.update"
+msgid "Update decker's Python to {version} (about {size} MB)"
+msgstr "Mettre à jour le Python de decker vers {version} (environ {size} Mo)"
+
+#. command
+#: macros
+msgctxt "python.remove"
+msgid "Remove decker's Python"
+msgstr "Supprimer le Python de decker"
+
+#. status
+#: macros
+msgctxt "python.getting"
+msgid "Getting decker's Python: {percent} %"
+msgstr "Téléchargement du Python de decker : {percent} %"
+
+#. status
+#: macros
+msgctxt "python.looking"
+msgid "Looking for Pythons…"
+msgstr "Recherche des Python…"
+
+#. command
+#: macros
+msgctxt "python.enter"
+msgid "Enter path…"
+msgstr "Saisir un chemin…"
+
+#. command
+#: macros
+msgctxt "python.browse"
+msgid "Browse…"
+msgstr "Parcourir…"
+
+#. status
+#: macros
+msgctxt "python.recommended"
+msgid "Recommended"
+msgstr "Recommandé"
+
+#. status
+#: macros
+msgctxt "python.used"
+msgid "In use"
+msgstr "Utilisé"
+
+#. status
+#: macros
+msgctxt "python.missing"
+msgid "No Python"
+msgstr "Aucun Python"
+
+#. status
+#: macros
+msgctxt "python.conda"
+msgid "conda"
+msgstr "conda"
+
+#. status
+#: macros
+msgctxt "python.venv"
+msgid "Virtual environment"
+msgstr "Environnement virtuel"
+
+#. status
+#: macros
+msgctxt "python.pyenv"
+msgid "pyenv"
+msgstr "pyenv"
+
+#. status
+#: macros
+msgctxt "python.system"
+msgid "System"
+msgstr "Système"
+
+#. label
+#: macros
+msgctxt "python.only"
+msgid "Document only"
+msgstr "Ce document seulement"
 
 #. label
 #: macros
@@ -16530,6 +16644,50 @@ msgstr "La macro qui posait la question est terminée."
 msgid "The macro asks nothing now."
 msgstr "La macro ne demande rien pour l’instant."
 
+#: decker-host/src/macros/component.rs
+msgid "decker's Python is not complete. Try again."
+msgstr "Le Python de decker est incomplet. Réessayez."
+
+#: decker-host/src/macros/component.rs
+msgid "decker's Python does not start on this computer."
+msgstr "Le Python de decker ne démarre pas sur cet ordinateur."
+
+#: decker-host/src/macros/component.rs
+msgid "Could not get decker's Python: {why} You can choose another Python in the list."
+msgstr "Impossible de télécharger le Python de decker : {why} Vous pouvez choisir un autre Python dans la liste."
+
+#: decker-host/src/macros/component.rs
+msgid "The connection was lost while getting decker's Python. Try again."
+msgstr "La connexion a été perdue pendant le téléchargement du Python de decker. Réessayez."
+
+#: decker-host/src/macros/component.rs
+msgid "The file of decker's Python is not the one expected (its checksum differs). Nothing was installed."
+msgstr "Le fichier du Python de decker n’est pas celui attendu (sa somme de contrôle diffère). Rien n’a été installé."
+
+#: decker-host/src/macros/component.rs
+msgid "Could not unpack decker's Python in {1}: {error}."
+msgstr "Impossible de décompresser le Python de decker dans {1} : {error}."
+
+#: decker-host/src/macros/component.rs
+msgid "This decker was built without a Python of its own. Choose another in the list."
+msgstr "Ce decker a été compilé sans Python intégré. Choisissez-en un autre dans la liste."
+
+#: decker-host/src/macros/component.rs
+msgid "decker has no settings folder on this computer."
+msgstr "decker n’a pas de dossier de paramètres sur cet ordinateur."
+
+#: decker-host/src/macros/component.rs
+msgid "decker's Python is already on its way."
+msgstr "Le téléchargement du Python de decker est déjà en cours."
+
+#: decker-host/src/macros/component.rs
+msgid "decker's Python is not there."
+msgstr "Le Python de decker n’est pas installé."
+
+#: decker-host/src/macros/component.rs
+msgid "A macro is running. Wait until it ends, or stop it."
+msgstr "Une macro est en cours. Attendez qu’elle se termine, ou arrêtez-la."
+
 #: decker-host/src/macros/find.rs
 msgid "There is no example macro named {id}."
 msgstr "Il n’y a pas de macro d’exemple nommée {id}."
@@ -16551,12 +16709,16 @@ msgid "Only a macro that runs can ask the person."
 msgstr "Seule une macro en cours d’exécution peut poser une question."
 
 #: decker-host/src/macros/mod.rs
-msgid "{path} is not a file. Choose the Python program."
-msgstr "{path} n’est pas un fichier. Choisissez le programme Python."
-
-#: decker-host/src/macros/mod.rs
 msgid "The macro \"{1}\" is already running. Wait until it ends, or stop it in the Macros menu."
 msgstr "La macro « {1} » est déjà en cours. Attendez la fin, ou arrêtez-la dans le menu Macros."
+
+#: decker-host/src/macros/python.rs
+msgid "Macros need Python {1}.{2} or newer."
+msgstr "Les macros ont besoin de Python {1}.{2} ou plus récent."
+
+#: decker-host/src/macros/python.rs
+msgid "There is no Python at {1}. Choose the Python program."
+msgstr "Aucun Python à l’emplacement {1}. Choisissez le programme Python."
 
 #: decker-host/src/macros/python.rs
 msgid "Python was not found. Macros need Python 3.10 or newer. Install it from python.org (or with the package manager of your system), then choose Macros ▸ Python interpreter."
@@ -16571,8 +16733,8 @@ msgid "{name} is not a working Python. Choose another in Macros ▸ Python inter
 msgstr "{name} n’est pas un Python qui fonctionne. Choisissez-en un autre dans Macros ▸ Interpréteur Python."
 
 #: decker-host/src/macros/python.rs
-msgid "{name} is Python {version}; macros need Python {1}.{2} or newer. Install a newer version, then choose Macros ▸ Python interpreter."
-msgstr "{name} est Python {version} ; les macros ont besoin de Python {1}.{2} ou plus récent. Installez une version plus récente, puis choisissez Macros ▸ Interpréteur Python."
+msgid "{name} is Python {version}. {why} Choose another in Macros ▸ Python interpreter."
+msgstr "{name} est Python {version}. {why} Choisissez-en un autre dans Macros ▸ Interpréteur Python."
 
 #: decker-host/src/macros/python.rs
 msgid "{name} (Python {version}) could not import the decker_kit package ({last}). The copy included in decker was {1}."
@@ -16581,6 +16743,14 @@ msgstr "{name} (Python {version}) n’a pas pu importer le paquet decker_kit ({l
 #: decker-host/src/macros/python.rs
 msgid "Could not start {name}: {1}."
 msgstr "Impossible de lancer {name} : {1}."
+
+#: decker-host/src/macros/pythons.rs
+msgid "The Python it was made from is gone."
+msgstr "Le Python à partir duquel il a été créé n’existe plus."
+
+#: decker-host/src/macros/pythons.rs
+msgid "It does not start."
+msgstr "Il ne démarre pas."
 
 #: decker-host/src/macros/run.rs
 msgid "Could not read {path}. Check that the macro still exists."
@@ -16885,6 +17055,22 @@ msgstr "La connexion à doi.org n’est pas sûre ({0}). Rien n’a été lu."
 #: decker-papers/src/lookup.rs
 msgid "doi.org could not give the record ({0}). Try again later."
 msgstr "doi.org n’a pas pu donner la notice ({0}). Réessayez plus tard."
+
+#: decker-papers/src/network.rs
+msgid "the server refused it (answer {code}). Try again later."
+msgstr "le serveur l’a refusé (réponse {code}). Réessayez plus tard."
+
+#: decker-papers/src/network.rs
+msgid "the server took too long to answer. Try again later."
+msgstr "le serveur a mis trop de temps à répondre. Réessayez plus tard."
+
+#: decker-papers/src/network.rs
+msgid "the server could not be reached. Check the network connection, then try again."
+msgstr "le serveur est injoignable. Vérifiez la connexion au réseau, puis réessayez."
+
+#: decker-papers/src/network.rs
+msgid "the connection is not secure ({why})."
+msgstr "la connexion n’est pas sécurisée ({why})."
 
 #: decker-papers/src/pdf.rs
 msgid "This file is not a readable PDF."
