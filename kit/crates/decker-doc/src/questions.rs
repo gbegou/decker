@@ -13,6 +13,10 @@ use ts_rs::TS;
 use crate::block::{Block, BlockId, BlockKind};
 use crate::diff::{each_inline, each_text, without_comments};
 use crate::document::Document;
+use crate::edition::{hidden_from, Edition};
+use crate::format::ItemNumbers;
+use crate::numbers::numbers;
+use crate::points::points_among;
 
 /// A question, as somebody who picks some reads it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -30,6 +34,30 @@ pub struct Question {
     /// The named values it uses.
     pub values: Vec<String>,
     /// Whether it has a solution.
+    pub has_solution: bool,
+}
+
+/// A question of an open document, with what each of its editions prints of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct PaperQuestion {
+    /// Its first block.
+    pub block: BlockId,
+    /// Its number as it is printed: `3` in a list, `Exercise 2` for an exercise.
+    pub number: String,
+    /// The question.
+    pub question: Question,
+    /// The editions that print it, in their order.
+    pub printed: Vec<PrintedQuestion>,
+}
+
+/// What an edition prints of a question.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct PrintedQuestion {
+    /// The edition, by its id.
+    pub edition: String,
+    /// The points it prints, added up; `None` when it prints none.
+    pub points: Option<f64>,
+    /// Whether it prints a solution.
     pub has_solution: bool,
 }
 
@@ -116,6 +144,80 @@ impl Document {
             }
         };
         places.map(question).collect()
+    }
+
+    /// The questions with their numbers (one with tags is counted apart, `B1`), and what each of these editions prints
+    /// of them.
+    ///
+    /// ```
+    /// use decker_doc::{format::read, Edition};
+    ///
+    /// let text = "1.  One?\n\n    ::: {.answer points=\"2\"}\n    :::\n\n    ::: {.solution}\n    Yes.\n    :::\n\n\
+    ///             2.  Two?\n\n::: {.exercise only=\"bonus\"}\nThree?\n:::\n";
+    /// let document = read(text, &Default::default())?;
+    /// let found = document.paper_questions(&[Edition::built_in("paper", [""; 0]), Edition::built_in("key", ["solution"])]);
+    /// assert_eq!(found.iter().map(|one| one.number.as_str()).collect::<Vec<_>>(), ["1", "2", "Exercise B1"]);
+    /// assert_eq!(found[0].printed.iter().map(|one| one.has_solution).collect::<Vec<_>>(), [false, true]);
+    /// assert_eq!((found[0].printed[0].points, found[2].printed.len()), (Some(2.0), 0));
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    pub fn paper_questions(&self, editions: &[Edition]) -> Vec<PaperQuestion> {
+        let blocks = self.blocks();
+        let numbers = numbers(self, &decker_layout::resolve(&self.layout, &self.meta.language));
+        let mut items = ItemNumbers::default();
+        let outer = blocks.iter().filter(|block| block.attrs.depth() == 0);
+        let items: BTreeMap<BlockId, u32> = outer.map(|block| (block.id, items.next(&block.kind))).collect();
+        let hidden: Vec<_> = editions.iter().map(|edition| hidden_from(blocks, &edition.shows)).collect();
+        let printed = |own: &[Block]| {
+            let shown = editions.iter().zip(&hidden).filter(|(_, hidden)| !hidden.contains_key(&own[0].id));
+            let of = |(edition, hidden): (&Edition, &BTreeMap<BlockId, _>)| PrintedQuestion {
+                edition: edition.id.clone(),
+                points: points_among(own, &edition.shows),
+                has_solution: own.iter().any(|block| block.kind.is_solution() && !hidden.contains_key(&block.id)),
+            };
+            shown.map(of).collect()
+        };
+        let number = |block: &Block| match numbers.blocks.get(&block.id) {
+            Some(number) => format!("{} {}", number.word, number.text),
+            None => items.get(&block.id).map(u32::to_string).unwrap_or_default(),
+        };
+        let found = self.question_blocks().into_iter().zip(self.questions());
+        found
+            .map(|(own, question)| PaperQuestion {
+                block: own[0].id,
+                number: number(&own[0]),
+                question,
+                printed: printed(own),
+            })
+            .collect()
+    }
+
+    /// The whole text as another document takes it in: with neither comments nor changes to decide, each part shown
+    /// only by the editions that have one of the tags `only` (no tag: by all, as here). Its empty paragraphs are left.
+    ///
+    /// ```
+    /// use decker_doc::format::read;
+    ///
+    /// let page = read("Name\n\n::: {only=\"b\"}\nSeat\n:::\n", &Default::default())?.to_take_in(&["cover".into()]);
+    /// let tags: Vec<_> = page.blocks().iter().map(|block| block.readers().tags().collect::<Vec<_>>().join(" ")).collect();
+    /// assert_eq!(tags, ["cover", "cover b"]);
+    /// # Ok::<(), decker_doc::format::FormatError>(())
+    /// ```
+    #[must_use]
+    pub fn to_take_in(&self, only: &[String]) -> Document {
+        // A document starts with an empty paragraph, which is often still there.
+        let is_empty = |block: &Block| matches!(&block.kind, BlockKind::Paragraph(one) if one.text.is_empty());
+        let mut document = self.excerpt(&[]);
+        for block in self.blocks().iter().filter(|block| !block.is_struck() && !is_empty(block)) {
+            let (mut attrs, mut kind) = (block.attrs.clone(), block.kind.clone());
+            attrs.revision = None;
+            if !only.is_empty() {
+                attrs.put_in(only);
+            }
+            each_text(&mut kind, |_, text| *text = without_comments(&std::mem::take(text).accepted()));
+            document.insert(document.blocks().len(), attrs, kind);
+        }
+        document
     }
 
     /// A document with copies of these questions alone, in the order they are asked for. They have neither comments nor

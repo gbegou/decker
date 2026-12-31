@@ -2152,6 +2152,12 @@ msgstr "Parties non importées"
 
 #. command
 #: write
+msgctxt "start.template"
+msgid "New from template…"
+msgstr "Nouveau depuis un modèle…"
+
+#. command
+#: write
 msgctxt "start.join"
 msgid "Join shared document…"
 msgstr "Rejoindre un document partagé…"
@@ -9418,6 +9424,36 @@ msgstr "Ce document"
 
 #. status
 #: macros
+msgctxt "macros.outdated"
+msgid "The extension has a newer version of this macro"
+msgstr "L’extension a une version plus récente de cette macro"
+
+#. command
+#: macros
+msgctxt "macros.copy"
+msgid "Make my own copy"
+msgstr "Créer ma propre copie"
+
+#. label
+#: macros
+msgctxt "macros.find"
+msgid "Find in list"
+msgstr "Chercher dans la liste"
+
+#. command
+#: macros
+msgctxt "macros.browse"
+msgid "Choose…"
+msgstr "Choisir…"
+
+#. command
+#: macros
+msgctxt "macros.continue"
+msgid "Continue"
+msgstr "Continuer"
+
+#. status
+#: macros
 msgctxt "macros.running"
 msgid "Running macro {name}. Editing is paused until it ends."
 msgstr "Macro {name} en cours. Les modifications sont suspendues jusqu’à la fin."
@@ -9559,6 +9595,48 @@ msgstr "Exécuter une macro arrivée avec ce document ?"
 msgctxt "macros.consentLead"
 msgid "A macro is a Python program with full access to your files, not only to this document. Run it only if you trust where the document came from. decker asks once for this folder."
 msgstr "Une macro est un programme Python qui a accès à tous vos fichiers, pas seulement à ce document. Ne l’exécutez que si vous avez confiance dans la provenance du document. decker pose la question une fois pour ce dossier."
+
+#. question
+#: macros
+msgctxt "macros.consentExtension"
+msgid "Run a macro from the extension {name}?"
+msgstr "Exécuter une macro de l’extension {name} ?"
+
+#. hint
+#: macros
+msgctxt "macros.consentExtensionLead"
+msgid "A macro is a Python program with full access to your files, not only to what is open. Run it only if you trust where the extension came from. decker asks once for each extension."
+msgstr "Une macro est un programme Python qui a accès à tous vos fichiers, pas seulement à ce qui est ouvert. Ne l’exécutez que si vous avez confiance dans la provenance de l’extension. decker pose la question une fois pour chaque extension."
+
+#. heading
+#: macros
+msgctxt "extensions.title"
+msgid "Extensions"
+msgstr "Extensions"
+
+#. label
+#: macros
+msgctxt "extensions.on"
+msgid "On"
+msgstr "Activée"
+
+#. status
+#: macros
+msgctxt "extensions.version"
+msgid "Version {version}"
+msgstr "Version {version}"
+
+#. status
+#: macros
+msgctxt "extensions.ours"
+msgid "Part of decker"
+msgstr "Fournie avec decker"
+
+#. command
+#: macros
+msgctxt "extensions.newFrom"
+msgid "New from template"
+msgstr "Nouveau depuis un modèle"
 
 #. command
 #: macros
@@ -16192,6 +16270,46 @@ msgstr "Le document n’a pas de pages à exporter."
 msgid "This format is only for presentations."
 msgstr "Ce format est réservé aux présentations."
 
+#: decker-host/src/extensions/copy.rs
+msgid "{1} is not a macro of an extension."
+msgstr "{1} n’est pas une macro d’une extension."
+
+#: decker-host/src/extensions/copy.rs
+msgid "You already have a copy: {1}. Rename it to make another."
+msgstr "Vous avez déjà une copie : {1}. Renommez-la pour en créer une autre."
+
+#: decker-host/src/extensions/find.rs
+msgid "Not used: another extension has the id {1}."
+msgstr "Non utilisée : une autre extension a l’identifiant {1}."
+
+#: decker-host/src/extensions/find.rs
+msgid "There is no template {id}. Check that its extension is on."
+msgstr "Le modèle {id} n’existe pas. Vérifiez que son extension est activée."
+
+#: decker-host/src/extensions/manifest.rs
+msgid "Could not read {MANIFEST}: {1}."
+msgstr "Impossible de lire {MANIFEST} : {1}."
+
+#: decker-host/src/extensions/manifest.rs
+msgid "The id in {MANIFEST} can only have lower case letters, digits and hyphens."
+msgstr "Dans {MANIFEST}, l’identifiant (id) ne peut avoir que des minuscules, des chiffres et des traits d’union."
+
+#: decker-host/src/extensions/manifest.rs
+msgid "The version in {MANIFEST} must have three numbers, such as 1.0.0."
+msgstr "Dans {MANIFEST}, la version doit avoir trois nombres, comme 1.0.0."
+
+#: decker-host/src/extensions/manifest.rs
+msgid "{outside} is outside the extension's folder."
+msgstr "{outside} est en dehors du dossier de l’extension."
+
+#: decker-host/src/extensions/manifest.rs
+msgid "The decker versions in {MANIFEST} are not readable. Write them as \">=0.1\"."
+msgstr "Les versions de decker dans {MANIFEST} sont illisibles. Écrivez-les sous la forme \">=0.1\"."
+
+#: decker-host/src/extensions/manifest.rs
+msgid "It works with decker {wanted}. This is decker {decker}."
+msgstr "Elle fonctionne avec decker {wanted}. Ce decker est la version {decker}."
+
 #: decker-host/src/files.rs
 msgid "{error} What could be read may already be in {path}. To recover it again, rename that file."
 msgstr "{error} Ce qui a pu être lu est peut-être déjà dans {path}. Pour le récupérer à nouveau, renommez ce fichier."
@@ -16220,6 +16338,18 @@ msgstr "La copie a été enregistrée, mais n’a pas pu être ouverte. {error}"
 msgid "Document {1} is no longer open."
 msgstr "Le document {1} n’est plus ouvert."
 
+#: decker-host/src/macros/ask.rs
+msgid "This macro asks questions: run it from the Macros menu."
+msgstr "Cette macro pose des questions : lancez-la depuis le menu Macros."
+
+#: decker-host/src/macros/ask.rs
+msgid "The macro that asked has ended."
+msgstr "La macro qui posait la question est terminée."
+
+#: decker-host/src/macros/ask.rs
+msgid "The macro asks nothing now."
+msgstr "La macro ne demande rien pour l’instant."
+
 #: decker-host/src/macros/find.rs
 msgid "There is no example macro named {id}."
 msgstr "Il n’y a pas de macro d’exemple nommée {id}."
@@ -16233,12 +16363,16 @@ msgid "{1} already exists. Choose another name."
 msgstr "{1} existe déjà. Choisissez un autre nom."
 
 #: decker-host/src/macros/mod.rs
-msgid "{path} is not a file. Choose the Python program."
-msgstr "{path} n’est pas un fichier. Choisissez le programme Python."
-
-#: decker-host/src/macros/mod.rs
 msgid "Could not find the macro folder: decker has no settings folder on this computer."
 msgstr "Impossible de trouver le dossier des macros : decker n’a pas de dossier de paramètres sur cet ordinateur."
+
+#: decker-host/src/macros/mod.rs
+msgid "Only a macro that runs can ask the person."
+msgstr "Seule une macro en cours d’exécution peut poser une question."
+
+#: decker-host/src/macros/mod.rs
+msgid "{path} is not a file. Choose the Python program."
+msgstr "{path} n’est pas un fichier. Choisissez le programme Python."
 
 #: decker-host/src/macros/mod.rs
 msgid "The macro \"{1}\" is already running. Wait until it ends, or stop it in the Macros menu."
@@ -17299,6 +17433,14 @@ msgstr "Il n’y a pas de question à insérer."
 #: decker-session/src/open/bank.rs
 msgid "Insert questions"
 msgstr "Insérer des questions"
+
+#: decker-session/src/open/bank.rs
+msgid "There is nothing to insert: the document is empty."
+msgstr "Rien à insérer : le document est vide."
+
+#: decker-session/src/open/bank.rs
+msgid "Insert document"
+msgstr "Insérer un document"
 
 #: decker-session/src/open/bank.rs
 msgid "Too many values are named {name}."

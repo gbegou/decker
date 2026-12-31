@@ -24,6 +24,7 @@
     color: var(--ink-soft);
   }
   select {
-    flex: 1 1 200px;
+    flex: 1 1 280px;
+    min-width: 0;
   }
 </style>

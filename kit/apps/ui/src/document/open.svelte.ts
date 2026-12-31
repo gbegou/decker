@@ -165,8 +165,8 @@ export class OpenDocument extends DocumentCalls {
    * Makes a new document in a folder, with a title, or an exam with a first question. Throws `CallFailed` with the
    * reason when it cannot (there is a document in the folder already).
    */
-  static async create(backend: Backend, path: string, title: string, exam = false): Promise<void> {
-    const reply = await backend.call({ type: "Create", value: { path, title, locale: systemLocale(), exam } });
+  static async create(backend: Backend, path: string, title: string, exam = false, template: string | null = null): Promise<void> {
+    const reply = await backend.call({ type: "Create", value: { path, title, locale: systemLocale(), exam, template } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 

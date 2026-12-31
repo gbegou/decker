@@ -77,6 +77,25 @@ Found by the trial of a report by two engineers. [How two copies are made one](a
 is written, and done for a document and every file beside it, a Word file that comes back, folders that git manages, and
 the same calls from the command line, Python and assistants. Left: the trial again, from the manual alone.
 
+### Extensions, and the Exams extension
+
+Decided by the owner on 31 December: decker itself keeps the general mechanisms (editions and tags, named and computed values, answer
+spaces, exercises and solutions), and what is about exams is made from now on as an [extension](architecture/extensions.md) written with the
+public Python package alone. A teacher can change it, and it shows what the package lacks.
+
+- Done: extensions (a folder with `extension.toml`, that comes with decker, with the person or with a document), with macros and templates; a
+  switch for each; `decker.ask`; the Exams extension (`kit/python/decker_kit/extensions/exams`): an exam and a first page to start from, questions
+  picked or drawn from a bank, first page, a variant or several drawn ones, totals, marking grid with the questions that have no
+  solution, comparison of the copies, every copy exported.
+- Left for exams: the first page of the owner's school, which is a file to put beside a copy of the macro; the last bank and the last limits
+  kept from one run to the next; the questions the macros ask in the language of the interface; picking questions for assistants.
+- To decide by the owner: whether the four pieces built in decker (New exam, Questions from bank, New variant, the totals with the check in
+  Problems) go, now that the extension has them. [What each still has that the other has not](architecture/extensions.md#the-exams-extension-and-what-is-built-in).
+- Later kinds of things an extension can bring, all plain data: layouts and themes, layouts of journals, citation styles, Typst definitions,
+  translations of the interface, question banks, pictures. And [installing one](architecture/extensions.md#installing-and-a-catalog) from a
+  folder, a zip or a git address, then a catalog.
+- Next extensions, when somebody needs them: lab reports, minutes of a meeting.
+
 ### Exam papers
 
 Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) made its papers with 671 lines of Python; these would replace most of them.
@@ -88,13 +107,11 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
   values. Left: a list of them in Stage, where slides already print them.
 - **Answer spaces and booklets**: done ([Exercises and exams](../manual/src/write/exams.md#leave-room-for-the-answers)). A question has a
   space for its answer (lines, blank, a box, squared paper, none) and points; an edition prints the spaces under the questions, in a
-  booklet of their own, or not at all, with the same numbers everywhere. Left: the first page of the school (student number, name), whose
-  template the owner gives later. Until then it is made of blocks with a tag that only the booklet shows.
+  booklet of their own, or not at all, with the same numbers everywhere. The first page is a macro of the [Exams extension](#extensions-and-the-exams-extension).
 - **New exam, bank of questions, variants**: done ([Exercises and exams](../manual/src/write/exams.md)). Questions are picked from any
   document, with what they need; a variant has its own numbers and its letter, and computed values give its answers; Python draws from a
   seed ([its example](../manual/src/python.md#make-an-exam-from-a-bank) is run by the checks). The points are added up
-  (`$val.points$`, `$val.exercisePoints$`), and Problems says where the paper and its key disagree. Left: a marking grid, with a
-  note in Problems for the questions without any solution when others have one, and picking questions for assistants.
+  (`$val.points$`, `$val.exercisePoints$`), and Problems says where the paper and its key disagree. What was left is in the [Exams extension](#extensions-and-the-exams-extension).
 
 ### Python that comes with decker
 
@@ -113,6 +130,9 @@ installed Python. Today a macro needs a Python 3.10 or newer that decker finds o
   file box, and the one in use shown in the Macros panel and the status bar, where a click opens the list. The choice
   is kept for the person, and may be kept for a document. Today the panel shows the Python found and lets one browse
   for another.
+- **Where it all comes from**, to decide later with the owner, who suggests plain GitHub repositories: decker's
+  Python as an archive attached to a release, an extension as a repository (or a folder of one) installed by its
+  address and updated from its tags, a list of known extensions as one more repository. No server of decker's own.
 - **Packages from outside** (numpy, pandas, matplotlib…). To design before building: a macro says what it needs at its
   top (the standard inline metadata of a script, PEP 723); decker installs it on a yes, into a folder of packages of its
   own under the settings folder, never into the person's Python; a macro that came with somebody else's document asks

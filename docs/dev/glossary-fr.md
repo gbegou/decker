@@ -27,7 +27,9 @@ Un mot anglais a ici un seul mot français, dans toute l'interface.
 | click | clic | |
 | reveal | affichage progressif | |
 | exam | examen | |
-| questions (the edition) | énoncé | |
+| questions (the edition) | sujet | |
+| extension | extension | |
+| marking grid | grille de notation | |
 | answer key | corrigé | |
 | answer booklet | cahier de réponses | |
 | answer space | zone de réponse | |

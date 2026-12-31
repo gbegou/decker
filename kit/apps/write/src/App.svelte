@@ -22,6 +22,8 @@
   import StartScreen from "$ui/parts/StartScreen.svelte";
   import { author, forget, knownAuthor, nameOf, recent, remember, setAuthor, shareAuthor } from "$ui/settings/settings";
   import type { Diagnostic } from "$ui/wire/Diagnostic";
+  import { inLanguage, templatesOf } from "$ui/macros/extensions";
+  import type { TemplateEntry } from "$ui/wire/TemplateEntry";
   import { say } from "$ui/words/words";
   import Editor from "./Editor.svelte";
 
@@ -123,18 +125,28 @@
     if (path) await open(path);
   }
 
-  /** Asks where, makes a new document there, or an exam, and opens it. */
-  async function create(exam = false): Promise<void> {
+  /** The templates of the extensions, once the person asked for them on the start screen. */
+  let templates: TemplateEntry[] | null = $state.raw(null);
+
+  /** Shows the templates under the actions of the start screen, or hides them. */
+  async function listTemplates(): Promise<void> {
+    if (templates) return void (templates = null);
+    const reply = await backend.call({ type: "Extensions" });
+    templates = reply.type === "Extensions" ? templatesOf(reply.value) : [];
+  }
+
+  /** Asks where, makes a new document there, or an exam, or one from a template, and opens it. */
+  async function create(exam = false, template?: string): Promise<void> {
     const path = await backend.chooseNewDocument();
-    if (path) await leaving.leave(document, () => createAt(path, exam));
+    if (path) await leaving.leave(document, () => createAt(path, exam, template));
   }
 
   /** Makes a new document at a path, and shows it. */
-  async function createAt(path: string, exam: boolean): Promise<void> {
+  async function createAt(path: string, exam: boolean, template?: string): Promise<void> {
     failure = null;
     try {
       // The document starts with the name of its file as its title.
-      await OpenDocument.create(backend, path, nameOf(path), exam);
+      await OpenDocument.create(backend, path, nameOf(path), exam, template);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
       report("open", `a new document: ${failure}`);
@@ -252,7 +264,7 @@
 {#if document}
   <!-- The key makes a fresh editor for another document. -->
   {#key document.session}
-    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={(exam) => void create(exam)} onopenat={(path) => void open(path)} onclose={() => void closeFile()} onsaved={saved} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
+    <Editor {backend} {document} {windows} {documents} onopen={choose} oncreate={(exam, template) => void create(exam, template)} onopenat={(path) => void open(path)} onclose={() => void closeFile()} onsaved={saved} {onmoved} onimport={importFile} onsettings={() => (settings = true)} />
   {/key}
   {#if imported}
     <ImportNotice {imported} now={document.diagnostics} onclose={() => (imported = null)} />
@@ -271,6 +283,7 @@
     actions={[
       { name: say("start.new"), icon: "newFile", run: () => void create(), shortcut: "Mod+N" },
       { name: say("newExam"), icon: "newFile", run: () => void create(true) },
+      { name: say("start.template"), icon: "newFile", run: () => void listTemplates() },
       { name: say("start.open"), icon: "file", run: choose, shortcut: "Mod+O" },
       { name: say("start.openFolder"), icon: "folder", run: chooseFolder },
       { name: say("start.import"), icon: "import", run: importFile },
@@ -283,6 +296,17 @@
     {name}
     onname={sign}
   >
+    {#if templates}
+      <ul class="templates" aria-label={say("start.template")}>
+        {#each templates as template (template.id)}
+          {@const { name, description } = inLanguage(template)}
+          <li>
+            <button type="button" data-template={template.id} onclick={() => void create(false, template.id)}>{name}</button>
+            <span>{description}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     {#if joining}
       <form
         class="join"
@@ -308,6 +332,20 @@
 {/if}
 
 <style>
+  .templates {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .templates span {
+    display: block;
+    margin-top: var(--space-2);
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
   form.join {
     display: flex;
     flex-direction: column;

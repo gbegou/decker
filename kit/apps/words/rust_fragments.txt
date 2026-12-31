@@ -210,3 +210,4 @@ Insert Markdown
 - Failed to initialize gtk
 - Could not start {1}: no display was found. This is usual over ssh or on a server. Start it from the desktop of the computer.
 - Quit {1}
+- {COPIED}{1}/{inside}{VERSION}{2} ({3}). It is yours: decker never changes it.

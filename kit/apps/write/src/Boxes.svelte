@@ -11,6 +11,7 @@
   import type { OpenDocument } from "$ui/document/open.svelte";
   import { documentPdf } from "$ui/document/pdfSubject";
   import { EVERYTHING } from "$ui/document/editions.svelte";
+  import type { Macros } from "$ui/macros/macros.svelte";
   import { say } from "$ui/words/words";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import Help from "$ui/parts/Help.svelte";
@@ -33,6 +34,8 @@
     /** What the person set in the window: it says which boxes are open. */
     view: Window;
     menus: Menu[];
+    /** The macros, which the palette runs too. */
+    macros: Macros;
     /** Writes the PDF. */
     work: FileWork;
     /** Where the menu of a place on the pages is open, `null` when it is closed. */
@@ -42,7 +45,7 @@
     /** Gives the keyboard back to the pages. */
     onback: () => void;
   }
-  let { document, commands, view = $bindable(), menus, work, pageMenu = $bindable(), languagePlace = $bindable(), onback }: Props = $props();
+  let { document, commands, view = $bindable(), menus, macros, work, pageMenu = $bindable(), languagePlace = $bindable(), onback }: Props = $props();
 
   /** What choosing a language does for what the list was opened for: the selection or the paragraph. */
   function languagePicked(target: LanguageTarget): (tag: string | null) => void {
@@ -125,6 +128,7 @@
 {#if view.palette}
   <Palette
     {commands}
+    places={macros.places()}
     onclose={() => {
       view.palette = false;
       onback();

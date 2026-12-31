@@ -162,6 +162,19 @@ Run it from the **Macros** menu. You see its changes as they happen, and one **U
 back. If the macro fails, decker restores the document and the panel shows the Python error with its
 line. **Macros > Stop macro** restores the document too. You can't edit while a macro runs.
 
+To ask the person something, use `decker.ask` with the classes in `decker_kit.fields`. It shows a form in the Macros panel and waits:
+
+```python
+import decker_kit as decker
+from decker_kit import fields
+
+asked = decker.ask("Export", folder=fields.Folder("Folder"), color=fields.Check("In color", True))
+asked.folder, asked.color             # a Path, a bool
+```
+
+The macros in **Macros > Exams** come with the package, in `extensions/exams`. They're commented for you to read, and
+**Make my own copy** in the panel gives you one to change.
+
 Your macros are in the `macros` folder in your settings folder (**Open macros folder** takes you
 there). A document can also have its own, in a `macros` folder next to it. A macro is a program and can
 change any file you can, so decker asks you once before it runs one that came with a document.

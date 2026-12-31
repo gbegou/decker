@@ -443,6 +443,40 @@ class Document(Shared):
         made = [name for name in self._call("Values", file=None)["value"]["files"] if name not in before]
         return str(next(name for name in made if name != "values.toml"))
 
+    def value_files(self) -> list[str]:
+        """The files of values: ``values.toml``, and one for each variant, such as ``values-B.toml``."""
+        self._look()
+        return [str(name) for name in self._call("Values", file=None)["value"]["files"]]
+
+    def editions(self) -> list[dict[str, Any]]:
+        """The editions you can export, the document's own first. Each is a dict with ``id``, ``name``, ``shows``
+        (tags), ``values`` (its file of values, ``values.toml`` if it doesn't say), ``answers`` (``"space"``,
+        ``"booklet"`` or ``"none"``) and ``points``, the total it prints, or ``None``."""
+        self._look()
+        found = self._call("Editions")["value"]
+        return [
+            {
+                "id": one["id"],
+                "name": one["name"] or one["id"],
+                "shows": list(one["shows"]),
+                "values": one["values"] or "values.toml",
+                "answers": one["exam"]["answers"],
+                "points": found["points"].get(one["id"]),
+            }
+            for one in found["editions"]
+        ]
+
+    def questions(self) -> list[dict[str, Any]]:
+        """The exercises and numbered questions, in order. Each is a dict like those of :func:`decker.questions`,
+        with also ``block``, its first block, ``number`` as it's printed (``"3"``, ``"Exercise 2"``), and
+        ``printed``: for each edition that prints it, by id, a dict with ``points`` and ``has_solution``."""
+        self._look()
+        found = []
+        for one in self._call("PaperQuestions")["value"]:
+            printed = {own["edition"]: {"points": own["points"], "has_solution": own["has_solution"]} for own in one["printed"]}
+            found.append({**one["question"], "block": self._handle(one["block"]), "number": one["number"], "printed": printed})
+        return found
+
     def diagnostics(self) -> list[Diagnostic]:
         """The problems decker finds in the document, the most serious first. Waits until the pages are
         typeset."""
@@ -501,6 +535,18 @@ class Document(Shared):
         order, _ = self._model()
         place = _id_of(after) if after is not None else (order[-1] if order else None)
         reply = self._call("BringQuestions", path=str(Path(bank).resolve()), questions=ranks, after=place)
+        self._invalidate()
+        return [self._handle(block_id) for block_id in reply["value"]["blocks"]]
+
+    def insert_document(
+        self, path: str | os.PathLike[str], after: Block | int | None = None, *, show_in: Iterable[str] = ()
+    ) -> list[Block]:
+        """Copies the whole text of another document, with its pictures, named values, notations and references: a
+        first page, for instance. It goes after a block, or at the start. ``show_in`` gives its blocks tags, so that
+        only the editions that show one of them print it. The other document's title and layout don't come. Returns
+        the new blocks, without those inside another, such as the parts of an exercise."""
+        self._flush()
+        reply = self._call("BringDocument", path=str(Path(path).resolve()), after=_id_of(after), only=list(show_in))
         self._invalidate()
         return [self._handle(block_id) for block_id in reply["value"]["blocks"]]
 

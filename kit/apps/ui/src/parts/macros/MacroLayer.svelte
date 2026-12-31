@@ -45,10 +45,12 @@
 {/if}
 
 {#if macros.consent}
+  {@const from = macros.consent.extension}
+  {@const title = from === null ? say("macros.consentTitle") : say("macros.consentExtension", { name: from })}
   <div class="veil" role="presentation">
-    <div class="dialog box" role="dialog" aria-label={say("macros.consentTitle")} use:dialog={() => (macros.consent = null)}>
-      <h2>{say("macros.consentTitle")}</h2>
-      <p>{say("macros.consentLead")}</p>
+    <div class="dialog box" role="dialog" aria-label={title} use:dialog={() => (macros.consent = null)}>
+      <h2>{title}</h2>
+      <p>{from === null ? say("macros.consentLead") : say("macros.consentExtensionLead")}</p>
       <p class="soft">{macros.consent.folder}</p>
       <p class="soft">{say("macros.consentFile")}</p>
       <pre>{macros.consent.text}</pre>

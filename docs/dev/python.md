@@ -410,6 +410,8 @@ The owner accepted the five recommended answers:
   interpreter setting in Write and Stage; slide editing; read-only entries and notations; three
   examples in `kit/python/examples/macros/` (offered by "New macro…").
 
+- Extensions and `decker.ask` (31 December): [their page](architecture/extensions.md).
+
 ### How macros run (decisions)
 
 - The host starts Python, not the window, so the browser tests exercise it too. The script gets
@@ -448,8 +450,7 @@ The owner accepted the five recommended answers:
 
 ### Left
 
-- Macros: "Run file…" (a macro from anywhere), nested undo steps inside a macro, macros in the
-  command palette (they are in the Macros menu and the panel), Windows stop (a hard kill only).
+- Macros: "Run file…" (a macro from anywhere), nested undo steps inside a macro, Windows stop (a hard kill only).
 - Adding entries to the bibliography; `Element.style(...)`. (Slide shapes, tables, videos, Typst
   figures, the outline, the references and the builds `appear`, `disappear`, `move_to`, `color_at`
   are done: `decker_kit/_builds.py`, `tests/test_builds.py`, the macro `curves_one_per_click.py`.)

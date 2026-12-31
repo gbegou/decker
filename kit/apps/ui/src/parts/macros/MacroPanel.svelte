@@ -1,14 +1,17 @@
 <!--
-  The macros panel: the macros found (yours and the ones beside the document), a Run
-  button for each, what the running or last macro printed, how it ended, and which
-  Python runs them.
+  The macros panel: what the running macro asks, what it or the last one printed, how it
+  ended; the macros found (yours, the ones beside the document, the extensions, each with its
+  switch) with a Run button for each; and which Python runs them.
 
   The lists come from the host (see macros.svelte.ts); nothing is decided here.
 -->
 <script lang="ts">
   import type { Macros } from "../../macros/macros.svelte";
+  import { inLanguage } from "../../macros/extensions";
   import { failureTitle } from "../../macros/macros";
+  import type { MacroEntry } from "../../wire/MacroEntry";
   import { say, told } from "../../words/words";
+  import MacroQuestion from "./MacroQuestion.svelte";
 
   interface Props {
     macros: Macros;
@@ -33,25 +36,27 @@
   });
 </script>
 
+{#snippet listed(macro: MacroEntry)}
+  <li data-macro={macro.file}>
+    <div class="text">
+      <strong>{inLanguage(macro).name}</strong>
+      {#if macro.scope !== "Extension"}<span class="badge">{macro.scope === "Person" ? say("macros.person") : say("macros.document")}</span>{/if}
+      {#if macro.description}<div class="soft">{inLanguage(macro).description}</div>{/if}
+      {#if macro.is_outdated}<div class="soft">{say("macros.outdated")}</div>{/if}
+      {#if macro.scope === "Extension"}
+        <button type="button" class="quiet" data-macro-copy onclick={() => void macros.copy(macro.path)}>{say("macros.copy")}</button>
+      {/if}
+    </div>
+    <button type="button" disabled={macros.busy || macros.held} onclick={() => void macros.run(macro.path)}>{say("macros.run")}</button>
+  </li>
+{/snippet}
+
 <section class="pane macros" aria-label={say("toggleMacros")}>
   <h2 class="pane-title">{say("menu.macros")}</h2>
   {#if macros.problem}<p class="problem" role="alert">{told(macros.problem)}</p>{/if}
-  {#if macros.list && macros.list.macros.length === 0}
-    <p class="soft">{say("macros.none")}</p>
+  {#if macros.asking}
+    {#key macros.asking}<MacroQuestion {macros} form={macros.asking} />{/key}
   {/if}
-  <ul class="list">
-    {#each macros.list?.macros ?? [] as macro (macro.path)}
-      <li data-macro={macro.file}>
-        <div class="text">
-          <strong>{macro.name}</strong>
-          <span class="badge">{macro.scope === "Person" ? say("macros.person") : say("macros.document")}</span>
-          {#if macro.description}<div class="soft">{macro.description}</div>{/if}
-        </div>
-        <button type="button" disabled={macros.busy || macros.held} onclick={() => void macros.run(macro.path)}>{say("macros.run")}</button>
-      </li>
-    {/each}
-  </ul>
-
   {#if macros.running}
     <p class="soft" role="status">{say("macros.running", { name: macros.running })}</p>
   {/if}
@@ -67,6 +72,42 @@
   {#if macros.output.length > 0}
     <h3>{say("macros.output")}</h3>
     <pre class="printed" aria-label={say("macros.output")}>{#each macros.output as line}<span class:error={line.error}>{line.text}</span>{/each}</pre>
+  {/if}
+  {#if macros.list && macros.list.macros.length === 0 && !macros.running}
+    <p class="soft">{say("macros.none")}</p>
+  {/if}
+  <ul class="list">
+    {#each macros.list?.macros ?? [] as macro (macro.path)}{@render listed(macro)}{/each}
+  </ul>
+  {#if macros.list?.extensions.length}
+    <h3>{say("extensions.title")}</h3>
+    {#each macros.list.extensions as extension (extension.folder)}
+      {@const { name, description } = inLanguage(extension)}
+      <div class="extension" data-extension={extension.id}>
+        <details>
+          <summary class:off={!extension.is_on || extension.problem !== null}>{name}</summary>
+          {#if description}<p class="soft">{description}</p>{/if}
+          <p class="soft">
+            {[
+              extension.version && say("extensions.version", { version: extension.version }),
+              { Decker: say("extensions.ours"), Person: say("macros.person"), Document: say("macros.document") }[extension.scope],
+              extension.scope === "Decker" ? "" : extension.author,
+              extension.scope === "Decker" ? "" : extension.license,
+            ].filter(Boolean).join(" · ")}
+          </p>
+          {#if extension.is_on}
+            <ul class="list">
+              {#each extension.macros as macro (macro.path)}{@render listed(macro)}{/each}
+            </ul>
+          {/if}
+        </details>
+        {#if extension.problem === null}
+          <label><input type="checkbox" checked={extension.is_on} disabled={macros.busy} onchange={(event) => void macros.setExtension(extension.id, event.currentTarget.checked)} /> {say("extensions.on")}</label>
+        {:else}
+          <p class="problem">{told(extension.problem)}</p>
+        {/if}
+      </div>
+    {/each}
   {/if}
 
   <h3>{say("macros.python")}</h3>
@@ -128,6 +169,31 @@
   }
   .badge {
     margin-left: 4px;
+  }
+  .extension {
+    position: relative;
+    border-bottom: 1px solid var(--line);
+  }
+  /* The switch, at the end of the line of the name. */
+  .extension label {
+    position: absolute;
+    top: 8px;
+    right: 0;
+  }
+  .extension summary {
+    padding-right: 48px;
+  }
+  .off {
+    color: var(--ink-soft);
+  }
+  summary {
+    padding: 8px 0;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  details .list,
+  .extension p {
+    margin-inline: 0;
   }
   .soft {
     margin-block: 2px;

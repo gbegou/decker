@@ -134,6 +134,7 @@ export const write = {
   "import.done": status("Imported"),
   "import.times": status("{what} ({count} {count|time|times})"),
   "import.problems": label("Parts not imported"),
+  "start.template": command("New from template…"),
   "start.join": command("Join shared document…"),
   "start.joinLead": hint("Enter the folder or web address you were given. You then choose where to save your copy."),
   "start.joinGo": command("Download copy…"),

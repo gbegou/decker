@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "4fc9002d156c4865"
+SCHEMA_FINGERPRINT = "e1a3b72a535a0e62"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -508,6 +508,7 @@ class Call_ChapterPath(t.TypedDict):
 class _Call_Create_Value_Optional(t.TypedDict, total=False):
     exam: bool
     locale: str
+    template: t.Optional[str]
 
 
 class Call_Create_Value(_Call_Create_Value_Optional):
@@ -518,6 +519,20 @@ class Call_Create_Value(_Call_Create_Value_Optional):
 class Call_Create(t.TypedDict):
     type: t.Literal["Create"]
     value: "Call_Create_Value"
+
+
+class Call_Extensions(t.TypedDict):
+    type: t.Literal["Extensions"]
+
+
+class Call_SetExtension_Value(t.TypedDict):
+    id: str
+    on: bool
+
+
+class Call_SetExtension(t.TypedDict):
+    type: t.Literal["SetExtension"]
+    value: "Call_SetExtension_Value"
 
 
 class Call_Bases(t.TypedDict):
@@ -1372,6 +1387,30 @@ class Call_BringQuestions(t.TypedDict):
     value: "Call_BringQuestions_Value"
 
 
+class _Call_BringDocument_Value_Optional(t.TypedDict, total=False):
+    after: t.Optional["BlockId"]
+    only: t.List[str]
+
+
+class Call_BringDocument_Value(_Call_BringDocument_Value_Optional):
+    path: str
+    session: "SessionId"
+
+
+class Call_BringDocument(t.TypedDict):
+    type: t.Literal["BringDocument"]
+    value: "Call_BringDocument_Value"
+
+
+class Call_PaperQuestions_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class Call_PaperQuestions(t.TypedDict):
+    type: t.Literal["PaperQuestions"]
+    value: "Call_PaperQuestions_Value"
+
+
 class Call_LayoutsApply_Value(t.TypedDict):
     path: str
     session: "SessionId"
@@ -1949,6 +1988,39 @@ class Call_NewMacro(t.TypedDict):
     value: "Call_NewMacro_Value"
 
 
+class Call_CopyMacro_Value(t.TypedDict):
+    path: str
+    session: "SessionId"
+
+
+class Call_CopyMacro(t.TypedDict):
+    type: t.Literal["CopyMacro"]
+    value: "Call_CopyMacro_Value"
+
+
+class Call_AskPerson_Value(t.TypedDict):
+    form: "MacroForm"
+    session: "SessionId"
+
+
+class Call_AskPerson(t.TypedDict):
+    type: t.Literal["AskPerson"]
+    value: "Call_AskPerson_Value"
+
+
+class _Call_AnswerMacro_Value_Optional(t.TypedDict, total=False):
+    answers: t.Optional[t.List["MacroAnswer"]]
+
+
+class Call_AnswerMacro_Value(_Call_AnswerMacro_Value_Optional):
+    session: "SessionId"
+
+
+class Call_AnswerMacro(t.TypedDict):
+    type: t.Literal["AnswerMacro"]
+    value: "Call_AnswerMacro_Value"
+
+
 class Call_OpenMacroFolder_Value(t.TypedDict):
     scope: "MacroScope"
     session: "SessionId"
@@ -2051,7 +2123,7 @@ class Call_PdfSetNote(t.TypedDict):
     value: "Call_PdfSetNote_Value"
 
 
-Call = t.Union["Call_Open", "Call_ChapterPath", "Call_Create", "Call_Bases", "Call_Fonts", "Call_ComputerFonts", "Call_AddComputerFont", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_ReloadChapters", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_LeftAt", "Call_Outline", "Call_Block", "Call_LabelHints", "Call_LabelMarks", "Call_LeftOut", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SourceView", "Call_SetSource", "Call_Find", "Call_FoundBoxes", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_NextChange", "Call_AddPicture", "Call_PictureSays", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_UpdateNumbers", "Call_AnswerLong", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_SharedName", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Choose", "Call_Export", "Call_Editions", "Call_SayFormula", "Call_PdfCheck", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_OpenExported", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesPresentEdition", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_LayoutPictures", "Call_SlidesPictureSize", "Call_Questions", "Call_BringQuestions", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_BibEntries", "Call_ChangeBibEntries", "Call_MakeKey", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Values", "Call_ChangeValues", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Schema", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_LookOutside", "Call_FieldHolds", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_SlideFields", "Call_ChangeSlideFields", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_LayoutProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
+Call = t.Union["Call_Open", "Call_ChapterPath", "Call_Create", "Call_Extensions", "Call_SetExtension", "Call_Bases", "Call_Fonts", "Call_ComputerFonts", "Call_AddComputerFont", "Call_SetAuthor", "Call_Close", "Call_Input", "Call_Run", "Call_Save", "Call_Reload", "Call_ReloadChapters", "Call_Recover", "Call_ShowAll", "Call_Look", "Call_Now", "Call_LeftAt", "Call_Outline", "Call_Block", "Call_LabelHints", "Call_LabelMarks", "Call_LeftOut", "Call_Whole", "Call_Complete", "Call_Summaries", "Call_Source", "Call_SourceView", "Call_SetSource", "Call_Find", "Call_FoundBoxes", "Call_CopyRich", "Call_PasteHtml", "Call_ReadLatexFormula", "Call_Review", "Call_NextChange", "Call_AddPicture", "Call_PictureSays", "Call_AddDrawing", "Call_OpenDrawing", "Call_Refresh", "Call_UpdateNumbers", "Call_AnswerLong", "Call_AddPictureData", "Call_Versions", "Call_SaveVersion", "Call_RestoreVersion", "Call_CompareVersion", "Call_ShareWith", "Call_Send", "Call_Receive", "Call_SharedName", "Call_Join", "Call_Import", "Call_MergeWord", "Call_Choose", "Call_Export", "Call_Editions", "Call_SayFormula", "Call_PdfCheck", "Call_ExportPdf", "Call_SaveAs", "Call_SaveOver", "Call_OpenAddress", "Call_OpenExported", "Call_Diagnosis", "Call_Manager", "Call_CreatePresentation", "Call_SlidesRun", "Call_SlidesSelect", "Call_SlidesInput", "Call_SlidesUndo", "Call_SlidesRedo", "Call_SlidesModel", "Call_SlidesCopy", "Call_SlidesPresent", "Call_SlidesPresentEdition", "Call_SlidesLayers", "Call_SlidesOverview", "Call_CompareSlides", "Call_SlidesBring", "Call_LayoutPictures", "Call_SlidesPictureSize", "Call_Questions", "Call_BringQuestions", "Call_BringDocument", "Call_PaperQuestions", "Call_LayoutsApply", "Call_LayoutsSave", "Call_CreateWithLayouts", "Call_SlidesExportPdf", "Call_Follow", "Call_Tell", "Call_BibEntries", "Call_ChangeBibEntries", "Call_MakeKey", "Call_Library", "Call_ChooseLibrary", "Call_NotationLibrary", "Call_ChangeNotationLibrary", "Call_ChangeLibrary", "Call_Values", "Call_ChangeValues", "Call_Notations", "Call_ChangeNotations", "Call_DrawSymbols", "Call_ReadPreamble", "Call_Suggest", "Call_NextMisspelt", "Call_ReplaceWord", "Call_IgnoreWordOnce", "Call_IgnoreWordInDocument", "Call_AddWordToDictionary", "Call_SetSpelling", "Call_Languages", "Call_Squiggles", "Call_DictionaryFolder", "Call_Hello", "Call_Schema", "Call_Batch", "Call_BeginStep", "Call_EndStep", "Call_Blocks", "Call_Selection", "Call_Settle", "Call_LookOutside", "Call_FieldHolds", "Call_InsertMarkdown", "Call_InsertBlocks", "Call_PagePng", "Call_SlidesPng", "Call_PutPicture", "Call_Measures", "Call_SlidesSelection", "Call_SlideFields", "Call_ChangeSlideFields", "Call_MacroList", "Call_MacroInterpreter", "Call_SetMacroInterpreter", "Call_RunMacro", "Call_StopMacro", "Call_NewMacro", "Call_CopyMacro", "Call_AskPerson", "Call_AnswerMacro", "Call_OpenMacroFolder", "Call_AnswerAssistant", "Call_StopAssistant", "Call_SlidesProposed", "Call_LayoutProposed", "Call_TalkShow", "Call_TalkInk", "Call_PdfTalk", "Call_PdfPage", "Call_PdfSetNote"]
 
 
 class Candidate(t.TypedDict):
@@ -3249,6 +3321,28 @@ ExportForm = t.Literal["Bibtex", "BibtexWhole", "Notations", "LatexPreamble", "T
 ExportFormat = t.Literal["TypstProject", "Latex", "Pandoc", "Word", "PowerPoint", "Svg", "Png"]
 
 
+class _Extension_Optional(t.TypedDict, total=False):
+    problem: t.Optional[str]
+
+
+class Extension(_Extension_Optional):
+    author: str
+    description: str
+    folder: str
+    id: str
+    is_on: bool
+    license: str
+    macros: t.List["MacroEntry"]
+    name: str
+    scope: "ExtensionScope"
+    templates: t.List["TemplateEntry"]
+    translated: t.Dict[str, "InLanguage"]
+    version: str
+
+
+ExtensionScope = t.Literal["Decker", "Person", "Document"]
+
+
 class Field_SlideNumber(t.TypedDict):
     type: t.Literal["SlideNumber"]
 
@@ -3480,6 +3574,15 @@ class ImportReport(t.TypedDict):
     added: t.List[str]
     duplicates: t.List["Duplicate"]
     renamed: t.List[t.Tuple[str, str]]
+
+
+class _InLanguage_Optional(t.TypedDict, total=False):
+    description: str
+    name: str
+
+
+class InLanguage(_InLanguage_Optional):
+    pass
 
 
 IndentFirst = t.Literal["auto", "always", "never"]
@@ -4002,7 +4105,34 @@ class Lists(_Lists_Optional):
     pass
 
 
-class MacroConsent(t.TypedDict):
+class MacroAnswer_Text(t.TypedDict):
+    type: t.Literal["Text"]
+    value: str
+
+
+class MacroAnswer_Number(t.TypedDict):
+    type: t.Literal["Number"]
+    value: float
+
+
+class MacroAnswer_Check(t.TypedDict):
+    type: t.Literal["Check"]
+    value: bool
+
+
+class MacroAnswer_Chosen(t.TypedDict):
+    type: t.Literal["Chosen"]
+    value: t.List[int]
+
+
+MacroAnswer = t.Union["MacroAnswer_Text", "MacroAnswer_Number", "MacroAnswer_Check", "MacroAnswer_Chosen"]
+
+
+class _MacroConsent_Optional(t.TypedDict, total=False):
+    extension: t.Optional[str]
+
+
+class MacroConsent(_MacroConsent_Optional):
     folder: str
     name: str
     path: str
@@ -4019,12 +4149,18 @@ class MacroEnd(_MacroEnd_Optional):
     restored: bool
 
 
-class MacroEntry(t.TypedDict):
+class _MacroEntry_Optional(t.TypedDict, total=False):
+    key: t.Optional[str]
+
+
+class MacroEntry(_MacroEntry_Optional):
     description: str
     file: str
+    is_outdated: bool
     name: str
     path: str
     scope: "MacroScope"
+    translated: t.Dict[str, "InLanguage"]
     trusted: bool
 
 
@@ -4047,12 +4183,17 @@ class MacroEvent_Output(t.TypedDict):
     value: "MacroEvent_Output_Value"
 
 
+class MacroEvent_Asks(t.TypedDict):
+    type: t.Literal["Asks"]
+    value: "MacroForm"
+
+
 class MacroEvent_Finished(t.TypedDict):
     type: t.Literal["Finished"]
     value: "MacroEnd"
 
 
-MacroEvent = t.Union["MacroEvent_Started", "MacroEvent_Output", "MacroEvent_Finished"]
+MacroEvent = t.Union["MacroEvent_Started", "MacroEvent_Output", "MacroEvent_Asks", "MacroEvent_Finished"]
 
 
 class MacroExample(t.TypedDict):
@@ -4061,7 +4202,77 @@ class MacroExample(t.TypedDict):
     name: str
 
 
+class MacroField(t.TypedDict):
+    help: str
+    kind: "MacroFieldKind"
+    label: str
+
+
+class MacroFieldKind_Text_Value(t.TypedDict):
+    may_be_empty: bool
+    value: str
+
+
+class MacroFieldKind_Text(t.TypedDict):
+    type: t.Literal["Text"]
+    value: "MacroFieldKind_Text_Value"
+
+
+class _MacroFieldKind_Number_Value_Optional(t.TypedDict, total=False):
+    least: t.Optional[float]
+    most: t.Optional[float]
+    value: t.Optional[float]
+
+
+class MacroFieldKind_Number_Value(_MacroFieldKind_Number_Value_Optional):
+    whole: bool
+
+
+class MacroFieldKind_Number(t.TypedDict):
+    type: t.Literal["Number"]
+    value: "MacroFieldKind_Number_Value"
+
+
+class MacroFieldKind_Check_Value(t.TypedDict):
+    value: bool
+
+
+class MacroFieldKind_Check(t.TypedDict):
+    type: t.Literal["Check"]
+    value: "MacroFieldKind_Check_Value"
+
+
+class MacroFieldKind_Choice_Value(t.TypedDict):
+    chosen: t.List[int]
+    options: t.List["MacroOption"]
+    several: bool
+
+
+class MacroFieldKind_Choice(t.TypedDict):
+    type: t.Literal["Choice"]
+    value: "MacroFieldKind_Choice_Value"
+
+
+class MacroFieldKind_Path_Value(t.TypedDict):
+    of: "MacroPath"
+    value: str
+
+
+class MacroFieldKind_Path(t.TypedDict):
+    type: t.Literal["Path"]
+    value: "MacroFieldKind_Path_Value"
+
+
+MacroFieldKind = t.Union["MacroFieldKind_Text", "MacroFieldKind_Number", "MacroFieldKind_Check", "MacroFieldKind_Choice", "MacroFieldKind_Path"]
+
+
+class MacroForm(t.TypedDict):
+    fields: t.List["MacroField"]
+    title: str
+
+
 class _MacroList_Optional(t.TypedDict, total=False):
+    asking: t.Optional["MacroForm"]
     person_folder: t.Optional[str]
     python: t.Optional[str]
     running: t.Optional[str]
@@ -4070,10 +4281,19 @@ class _MacroList_Optional(t.TypedDict, total=False):
 class MacroList(_MacroList_Optional):
     document_folder: str
     examples: t.List["MacroExample"]
+    extensions: t.List["Extension"]
     macros: t.List["MacroEntry"]
 
 
+class MacroOption(t.TypedDict):
+    about: str
+    name: str
+
+
 MacroOutcome = t.Literal["Done", "Failed", "Aborted", "Stopped"]
+
+
+MacroPath = t.Literal["Document", "NewDocument", "Folder"]
 
 
 class _MacroReview_Optional(t.TypedDict, total=False):
@@ -4089,7 +4309,7 @@ class MacroReview(_MacroReview_Optional):
     typst: str
 
 
-MacroScope = t.Literal["Person", "Document"]
+MacroScope = t.Literal["Person", "Document", "Extension"]
 
 
 class _ManagerCall_Open_Value_Optional(t.TypedDict, total=False):
@@ -5256,6 +5476,13 @@ class PageView(_PageView_Optional):
 Paint = t.Union["Color", "Role", "Tone", "Clear", "Blend"]
 
 
+class PaperQuestion(t.TypedDict):
+    block: "BlockId"
+    number: str
+    printed: t.List["PrintedQuestion"]
+    question: "Question"
+
+
 class Paragraph(t.TypedDict):
     text: "Text"
 
@@ -5584,6 +5811,15 @@ class Presenting(_Presenting_Optional):
 
 
 Preset = t.Literal["Title", "Content", "Section", "TwoContents", "Comparison", "TitleOnly", "Blank"]
+
+
+class _PrintedQuestion_Optional(t.TypedDict, total=False):
+    points: t.Optional[float]
+
+
+class PrintedQuestion(_PrintedQuestion_Optional):
+    edition: str
+    has_solution: bool
 
 
 class Profile(t.TypedDict):
@@ -6134,6 +6370,11 @@ class Reply_Questions(t.TypedDict):
     value: "Bank"
 
 
+class Reply_PaperQuestions(t.TypedDict):
+    type: t.Literal["PaperQuestions"]
+    value: t.List["PaperQuestion"]
+
+
 class Reply_QuestionsBrought(t.TypedDict):
     type: t.Literal["QuestionsBrought"]
     value: "BroughtQuestions"
@@ -6301,6 +6542,16 @@ class Reply_MacroNeedsConsent(t.TypedDict):
     value: "MacroConsent"
 
 
+class Reply_Extensions(t.TypedDict):
+    type: t.Literal["Extensions"]
+    value: t.List["Extension"]
+
+
+class Reply_MacroAnswers(t.TypedDict):
+    type: t.Literal["MacroAnswers"]
+    value: t.Optional[t.List["MacroAnswer"]]
+
+
 class Reply_Diagnosis(t.TypedDict):
     type: t.Literal["Diagnosis"]
     value: "DiagnosisReply"
@@ -6326,7 +6577,7 @@ class Reply_PdfPage(t.TypedDict):
     value: t.Optional["PageView"]
 
 
-Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Now", "Reply_LeftAt", "Reply_Outline", "Reply_PictureSays", "Reply_Block", "Reply_LabelHints", "Reply_LabelMarks", "Reply_LeftOut", "Reply_Whole", "Reply_Offers", "Reply_Summaries", "Reply_Source", "Reply_SourceView", "Reply_Found", "Reply_FoundInSlides", "Reply_FoundBoxes", "Reply_FoundOnSlides", "Reply_CopiedRich", "Reply_Formula", "Reply_Review", "Reply_NextChange", "Reply_Bases", "Reply_Fonts", "Reply_ComputerFonts", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_SharedName", "Reply_Received", "Reply_Exported", "Reply_DrawingsNeedConsent", "Reply_FormulaSaid", "Reply_PdfCheck", "Reply_Editions", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlideFields", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_SlidesLayers", "Reply_SlidesOverview", "Reply_Compared", "Reply_SlidesCompared", "Reply_LayoutPictures", "Reply_PictureSize", "Reply_SlidesBrought", "Reply_Questions", "Reply_QuestionsBrought", "Reply_Followed", "Reply_BibEntries", "Reply_BibEntriesChanged", "Reply_KeyMade", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_Values", "Reply_Drawn", "Reply_PreambleRead", "Reply_Suggestions", "Reply_NextMisspelt", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Schema", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent", "Reply_Diagnosis", "Reply_Manager", "Reply_LayoutPage", "Reply_PdfTalk", "Reply_PdfPage"]
+Reply = t.Union["Reply_Done", "Reply_Failed", "Reply_Opened", "Reply_Now", "Reply_LeftAt", "Reply_Outline", "Reply_PictureSays", "Reply_Block", "Reply_LabelHints", "Reply_LabelMarks", "Reply_LeftOut", "Reply_Whole", "Reply_Offers", "Reply_Summaries", "Reply_Source", "Reply_SourceView", "Reply_Found", "Reply_FoundInSlides", "Reply_FoundBoxes", "Reply_FoundOnSlides", "Reply_CopiedRich", "Reply_Formula", "Reply_Review", "Reply_NextChange", "Reply_Bases", "Reply_Fonts", "Reply_ComputerFonts", "Reply_Path", "Reply_Versions", "Reply_NeedsKey", "Reply_SharedName", "Reply_Received", "Reply_Exported", "Reply_DrawingsNeedConsent", "Reply_FormulaSaid", "Reply_PdfCheck", "Reply_Editions", "Reply_Imported", "Reply_Merged", "Reply_SlidesModel", "Reply_SlideFields", "Reply_SlidesCopied", "Reply_SlidesPage", "Reply_SlidesLayers", "Reply_SlidesOverview", "Reply_Compared", "Reply_SlidesCompared", "Reply_LayoutPictures", "Reply_PictureSize", "Reply_SlidesBrought", "Reply_Questions", "Reply_PaperQuestions", "Reply_QuestionsBrought", "Reply_Followed", "Reply_BibEntries", "Reply_BibEntriesChanged", "Reply_KeyMade", "Reply_Library", "Reply_LibraryChanged", "Reply_NotationLibrary", "Reply_Notations", "Reply_NotationsChanged", "Reply_Values", "Reply_Drawn", "Reply_PreambleRead", "Reply_Suggestions", "Reply_NextMisspelt", "Reply_Languages", "Reply_Squiggles", "Reply_SlideSquiggles", "Reply_Hello", "Reply_Schema", "Reply_Batch", "Reply_Blocks", "Reply_Selection", "Reply_Settled", "Reply_Inserted", "Reply_Png", "Reply_Measures", "Reply_SlidesSelection", "Reply_MacroList", "Reply_MacroInterpreter", "Reply_MacroNeedsConsent", "Reply_Extensions", "Reply_MacroAnswers", "Reply_Diagnosis", "Reply_Manager", "Reply_LayoutPage", "Reply_PdfTalk", "Reply_PdfPage"]
 
 
 Reveal = t.TypedDict("Reveal", {"by": "RevealBy", "from": int})
@@ -7813,6 +8064,13 @@ class TagSettings(_TagSettings_Optional):
 
 
 Taking = t.Literal["New", "Joined", "Same"]
+
+
+class TemplateEntry(t.TypedDict):
+    description: str
+    id: str
+    name: str
+    translated: t.Dict[str, "InLanguage"]
 
 
 Text = t.List["Inline"]
