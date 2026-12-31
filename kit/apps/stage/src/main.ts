@@ -3,6 +3,7 @@
 
 import { mount } from "svelte";
 import "$ui/theme.css";
+import { followLanguage, startLanguage } from "$ui/words/language.svelte";
 import App from "./App.svelte";
 import PanelWindow from "$ui/parts/PanelWindow.svelte";
 import { panelRequestOf, windowLabel } from "$ui/panels/panels";
@@ -18,9 +19,12 @@ if (!target) throw new Error("the page has no #app element");
 
 const panel = panelRequestOf(location.search);
 const windows = choosePanelWindows();
+// The language comes first: everything drawn has words.
+await startLanguage();
 const backend = chooseBackend();
 // What this window does and what goes wrong in it is watched before anything else is made.
 const diagnosis = startDiagnosis(backend, panel ? windowLabel(panel.panel, panel.session) : "main");
+void followLanguage(backend);
 mount(DiagnosisLayer, { target, props: { diagnosis, first: !panel } });
 mount(Tooltips, { target });
 if (panel) mount(PanelWindow, { target, props: { backend, request: panel, windows } });

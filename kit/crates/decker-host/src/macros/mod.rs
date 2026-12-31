@@ -150,6 +150,10 @@ impl Host {
             Call::MacroInterpreter { session } => self.macro_interpreter(session),
             Call::MacroPythons { session } => self.pythons(session),
             Call::GetPython { session } => self.get_python(session).map_or_else(Reply::Failed, Reply::Path),
+            Call::StopPython => {
+                Host::stop_python();
+                Reply::Done
+            }
             Call::RemovePython => self.remove_python().map_or_else(Reply::Failed, |()| Reply::Done),
             Call::SetMacroInterpreter { path, session, for_document } => {
                 self.set_interpreter(path, session, for_document)

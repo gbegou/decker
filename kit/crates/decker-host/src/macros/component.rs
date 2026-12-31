@@ -14,6 +14,7 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -42,6 +43,9 @@ const PATIENCE: Duration = Duration::from_secs(1800);
 
 /// Only one is fetched at a time, whichever window asks.
 static GETTING: Mutex<()> = Mutex::new(());
+
+/// Whether the person gave up the one that is on its way.
+static STOPPED: AtomicBool = AtomicBool::new(false);
 
 /// The file of decker's own Python for this system.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -126,13 +130,13 @@ fn carried() -> Option<PathBuf> {
 }
 
 /// Gets it and puts it in the folder of settings; gives its program. `carried` is the file of the installer when there
-/// is one, `tell` hears how many bytes came.
+/// is one, `tell` hears how many bytes came, and says whether to go on.
 fn get(
     component: &Component,
     carried: Option<&Path>,
     settings: &Path,
     tried: &Tried,
-    tell: &mut dyn FnMut(u64),
+    tell: &mut dyn FnMut(u64) -> bool,
 ) -> Result<PathBuf, String> {
     let place = settings.join(FOLDER);
     let (file, new, old) = (place.with_extension("part"), place.with_extension("new"), place.with_extension("old"));
@@ -182,14 +186,19 @@ fn clear(folder: &Path) -> std::io::Result<()> {
 }
 
 /// Fetches the file.
-fn fetch(component: &Component, to: &Path, tell: &mut dyn FnMut(u64)) -> Result<(), String> {
+fn fetch(component: &Component, to: &Path, tell: &mut dyn FnMut(u64) -> bool) -> Result<(), String> {
     let mut answer = decker_papers::download(&component.url, PATIENCE)
         .map_err(|why| format!("Could not get decker's Python: {why} You can choose another Python in the list."))?;
     copy(&mut answer, component, to, tell)
 }
 
 /// Writes what comes to a file, and checks that it is the file expected.
-fn copy(from: &mut dyn Read, component: &Component, to: &Path, tell: &mut dyn FnMut(u64)) -> Result<(), String> {
+fn copy(
+    from: &mut dyn Read,
+    component: &Component,
+    to: &Path,
+    tell: &mut dyn FnMut(u64) -> bool,
+) -> Result<(), String> {
     let mut file = std::fs::File::create(to).map_err(|error| decker_disk::refused(to, &error))?;
     let mut hash = Sha256::new();
     let mut done: u64 = 0;
@@ -206,7 +215,9 @@ fn copy(from: &mut dyn Read, component: &Component, to: &Path, tell: &mut dyn Fn
         file.write_all(&piece[..read]).map_err(|error| decker_disk::refused(to, &error))?;
         hash.update(&piece[..read]);
         done += read as u64;
-        tell(done);
+        if !tell(done) {
+            return Err(String::from("Canceled."));
+        }
     }
     let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
     if done < component.size {
@@ -252,6 +263,7 @@ impl Host {
         let settings = settings.folder().ok_or("decker has no settings folder on this computer.")?;
         let _alone = GETTING.try_lock().map_err(|_| "decker's Python is already on its way.")?;
         self.no_macro_runs()?;
+        STOPPED.store(false, Ordering::SeqCst);
         let mut last = 0;
         let mut tell = |done: u64| {
             // A hundred times at most: a window has better to do than draw each piece.
@@ -260,10 +272,16 @@ impl Host {
                 let event = MacroEvent::GettingPython { done, total: component.size };
                 (self.pusher)(Push { session, event: Event::Macro(event) });
             }
+            !STOPPED.load(Ordering::SeqCst)
         };
         let program = get(&component, carried().as_deref(), settings, &self.macros.pythons, &mut tell)?;
         log::info!("decker's own Python {} is there", component.version);
         Ok(program.to_string_lossy().into_owned())
+    }
+
+    /// Gives up the one that is on its way, at the next bytes that come. What was there stays.
+    pub(super) fn stop_python() {
+        STOPPED.store(true, Ordering::SeqCst);
     }
 
     /// Removes decker's own Python.

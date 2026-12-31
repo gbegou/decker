@@ -1256,6 +1256,9 @@ pub enum Call {
         /// The session of the window that is told.
         session: SessionId,
     },
+    /// Gives up fetching decker's own Python: the call that fetches it is then answered by [`Reply::Failed`]. Answered by
+    /// [`Reply::Done`].
+    StopPython,
     /// Removes decker's own Python. What was chosen to run on it goes back to being automatic. Answered by
     /// [`Reply::Done`].
     RemovePython,

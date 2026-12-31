@@ -11,7 +11,7 @@
   import { failureTitle } from "../../macros/macros";
   import { pythonInUse } from "../../macros/pythons.svelte";
   import type { MacroEntry } from "../../wire/MacroEntry";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import MacroQuestion from "./MacroQuestion.svelte";
 
   interface Props {
@@ -54,7 +54,7 @@
 
 <section class="pane macros" aria-label={say("toggleMacros")}>
   <h2 class="pane-title">{say("menu.macros")}</h2>
-  {#if macros.problem}<p class="problem" role="alert">{macros.problem}</p>{/if}
+  {#if macros.problem}<p class="problem" role="alert">{told(macros.problem)}</p>{/if}
   {#if macros.asking}
     {#key macros.asking}<MacroQuestion {macros} form={macros.asking} />{/key}
   {/if}
@@ -66,7 +66,7 @@
       <strong>{ending}</strong>
       {#if macros.end.outcome !== "Done" && macros.end.message}
         <div class="title">{failureTitle(macros.end)}</div>
-        <pre class="trace">{macros.end.message}</pre>
+        <pre class="trace">{told(macros.end.message)}</pre>
       {/if}
     </div>
   {/if}
@@ -105,7 +105,7 @@
         {#if extension.problem === null}
           <label><input type="checkbox" checked={extension.is_on} disabled={macros.busy} onchange={(event) => void macros.setExtension(extension.id, event.currentTarget.checked)} /> {say("extensions.on")}</label>
         {:else}
-          <p class="problem">{extension.problem}</p>
+          <p class="problem">{told(extension.problem)}</p>
         {/if}
       </div>
     {/each}
@@ -115,7 +115,7 @@
   {#if used}
     <p data-python-used>{pythonInUse(used)} <span class="soft">({used.chosen ? say("macros.pythonChosen") : say("macros.pythonAuto")})</span></p>
     {#if used.path}<p class="soft">{used.path}</p>{/if}
-    {#if used.problem}<p class="problem" role="alert">{used.problem}</p>{/if}
+    {#if used.problem}<p class="problem" role="alert">{told(used.problem)}</p>{/if}
   {/if}
   <div class="row">
     <button type="button" onclick={() => macros.pythons.show()}>{say("macroInterpreter")}</button>

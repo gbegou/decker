@@ -430,7 +430,10 @@ const pictures = {
     await page.keyboard.press("Enter");
     await settle(page);
     await button(page, "Run").click();
-    await settle(page, 4000);
+    // The first macro asks which Python: the one that decker would take.
+    await page.locator("[data-python]").filter({ hasText: "In use" }).click();
+    await page.locator("[data-outcome=Done]").waitFor();
+    await settle(page);
     return page;
   },
   "write-diagnostics": async (rig) => {

@@ -11,6 +11,7 @@
   import type { IconName } from "../icons/icons";
   import { nameOf } from "../settings/settings";
   import { say } from "../words/words";
+  import LanguageField from "./LanguageField.svelte";
   import DiagnosisRow from "./diagnosis/DiagnosisRow.svelte";
 
   /** One thing to do from this screen. */
@@ -93,6 +94,7 @@
           <input value={name} autocomplete="name" onchange={(event) => onname(event.currentTarget.value)} />
         </label>
       {/if}
+      <LanguageField />
       <DiagnosisRow />
     </footer>
   </div>

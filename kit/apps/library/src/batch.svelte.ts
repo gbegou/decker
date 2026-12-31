@@ -2,7 +2,7 @@
 // completed from their DOI. The window stays free meanwhile: it shows how far it is, and can stop. What
 // was done until then stays, and is one step of undo. The box that shows it is BatchBox.
 
-import { say } from "$ui/words/words";
+import { say, told } from "$ui/words/words";
 import { compared, takenOf } from "$ui/library/browse";
 import type { OpenLibrary } from "$ui/library/open.svelte";
 import type { BibEntryRow } from "$ui/wire/BibEntryRow";
@@ -38,7 +38,7 @@ export interface Given {
 const counted = (name: Parameters<typeof say>[0], count: number): string[] => (count > 0 ? [say(name, { count })] : []);
 
 /** Why something failed, as a sentence. */
-const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const reason = (error: unknown): string => told(error instanceof Error ? error.message : String(error));
 
 /** The name of a file, without its folder. */
 export const nameOf = (file: Dropped): string => (typeof file === "string" ? (file.split(/[\\/]/).pop() ?? file) : file.name);

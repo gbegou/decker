@@ -10,7 +10,7 @@ import type { PythonEntry } from "../wire/PythonEntry";
 import type { PythonList } from "../wire/PythonList";
 import type { Reply } from "../wire/Reply";
 import type { SessionId } from "../wire/SessionId";
-import { say } from "../words/words";
+import { say, told } from "../words/words";
 
 /** A line of the list. */
 export interface Line {
@@ -134,10 +134,18 @@ export class Pythons {
     this.problem = null;
     this.progress = 0;
     const reply = await this.ask({ type: "GetPython", value: { session: this.session } });
+    // Given up meanwhile: the reason is known.
+    if (this.progress === null) return void (this.problem = null);
     this.progress = null;
     if (reply?.type !== "Path") return;
     if (update) await Promise.all([this.look(), this.find()]);
     else await this.choose(reply.value);
+  }
+
+  /** Gives up getting it. */
+  async giveUp(): Promise<void> {
+    this.progress = null;
+    await this.ask({ type: "StopPython" });
   }
 
   /** Hears how much came. What is said after the answer comes too late: there is nothing on its way any more. */
@@ -170,7 +178,7 @@ export class Pythons {
       key: python.path,
       name: pythonName(python),
       aside: from(python.kind),
-      detail: python.problem ?? python.path,
+      detail: python.problem ? told(python.problem) : python.path,
       used: python.path === used?.path,
       enabled: python.problem === null,
       go: () => this.choose(python.path),

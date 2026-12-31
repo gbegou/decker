@@ -20,8 +20,14 @@ export interface Place {
   go: () => void;
 }
 
-/** A name as it is compared: without case, spaces and the "…" that says a question follows. */
-const bare = (text: string) => text.toLowerCase().replace(/[\s…]+/g, "");
+/** A name as it is compared: without case, accents, spaces and the "…" that says a question follows. */
+const bare = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replace(/[\s…]+/g, "");
 
 /**
  * How well a name answers what was typed: lower is better, `null` is no match.

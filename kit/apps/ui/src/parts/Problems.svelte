@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { Diagnostic } from "../wire/Diagnostic";
   import type { Words } from "../words/en";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
 
   /**
    * What has problems: an open document or an open presentation. `reach` gives what
@@ -44,8 +44,8 @@
   {#each document.diagnostics as problem}
     <button type="button" class="row-button {problem.severity.toLowerCase()}" disabled={!document.reach(problem)} onclick={() => go(problem)}>
       <strong>{say(severities[problem.severity])}</strong>
-      {problem.message}
-      {#if problem.hint}<em>{problem.hint}</em>{/if}
+      {told(problem.message)}
+      {#if problem.hint}<em>{told(problem.hint)}</em>{/if}
       {#if problem.place.type === "Elements"}
         <span class="show">{say(problem.place.value.length > 1 ? "problems.showNext" : "problems.show")}</span>
       {/if}

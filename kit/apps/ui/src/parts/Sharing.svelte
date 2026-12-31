@@ -21,7 +21,7 @@
   import type { OpenDocument } from "../document/open.svelte";
   import type { Received } from "../wire/Received";
   import type { VersionList } from "../wire/VersionList";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
   import KeyFields from "./KeyFields.svelte";
   import WrappedField from "./WrappedField.svelte";
 
@@ -160,7 +160,7 @@
 
   <div class="answer" bind:this={answer}>
     {#if refused}
-      <p class="refused" role="alert">{refused}</p>
+      <p class="refused" role="alert">{told(refused)}</p>
     {/if}
     {#if outcome}
       <p class="soft" role="status">{say(outcome === "sent" ? "sharing.sent" : "sharing.nothingNew")}</p>

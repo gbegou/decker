@@ -126,6 +126,9 @@ impl Host {
                 self.choose_option(|settings| settings.set_key_rule(&rule))
             }
             ManagerCall::SetSigner { name } => self.choose_option(|settings| settings.set_signer(&name)),
+            ManagerCall::SetLanguage { language } => {
+                self.choose_option(|settings| settings.set_language(language.as_deref()))
+            }
             ManagerCall::SetFileRule(rule) => match refused_rule(&rule) {
                 Some(why) => Reply::Failed(why),
                 None => self.choose_option(|settings| settings.set_file_rule(&rule)),
@@ -232,6 +235,7 @@ impl Host {
         let place = |kind| settings.library(kind).map(|path| decker_session::full_path(&path).display().to_string());
         ManagerOptions {
             signer: settings.signer(),
+            language: settings.language(),
             may_look_up: settings.may_look_up(),
             profile: settings.profile(),
             key_rule: settings.key_rule(),

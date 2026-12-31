@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import type { Line, Pythons } from "../../macros/pythons.svelte";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import { dialog } from "../dialog";
 
   interface Props {
@@ -63,9 +63,9 @@
   <div class="dialog pythons" role="dialog" tabindex="-1" aria-label={say("python.title")} aria-busy={busy} onclick={(event) => event.stopPropagation()} use:dialog={() => pythons.close()}>
     {#if pythons.waiting}<p class="ask">{say("python.ask")}</p>{/if}
     <input bind:value={typed} placeholder={hint} aria-label={hint} oninput={() => (at = null)} onkeydowncapture={keyDown} />
-    {#if pythons.problem}<p class="problem" role="alert">{pythons.problem}</p>{/if}
+    {#if pythons.problem}<p class="problem" role="alert">{told(pythons.problem)}</p>{/if}
     {#if pythons.progress !== null}
-      <p class="soft" role="status">{say("python.getting", { percent: Math.floor(pythons.progress * 100) })}</p>
+      <p class="soft" role="status">{say("python.getting", { percent: Math.floor(pythons.progress * 100) })} <button type="button" onclick={() => void pythons.giveUp()}>{say("macros.cancel")}</button></p>
       <progress value={pythons.progress} aria-label={say("python.title")}></progress>
     {/if}
     {#if pythons.typing}

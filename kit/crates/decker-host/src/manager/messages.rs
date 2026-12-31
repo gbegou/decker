@@ -261,6 +261,12 @@ pub enum ManagerCall {
         /// The name; empty to sign nothing.
         name: String,
     },
+    /// Keep the language of the interface, for every program of decker. Answered by
+    /// [`ManagerReply::Options`].
+    SetLanguage {
+        /// Its tag (`fr`); `None` for the language of the system.
+        language: Option<String>,
+    },
     /// The keys entries would get if they were made again. Answered by [`ManagerReply::NewKeys`].
     NewKeys {
         /// The library.
@@ -327,6 +333,8 @@ pub enum ManagerCall {
 pub struct ManagerOptions {
     /// The name that signs comments and changes; `None` when it was never given on this computer.
     pub signer: Option<String>,
+    /// The language of the interface, by its tag (`fr`); `None` for that of the system.
+    pub language: Option<String>,
     /// Whether DOIs may be looked up.
     pub may_look_up: bool,
     /// What they look for in a paper.

@@ -6,7 +6,7 @@
   import { keptFields } from "../../document/kept.svelte";
   import type { Diagnostic } from "../../wire/Diagnostic";
   import type { Raw } from "../../wire/Raw";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import ChartTable from "../slides/ChartTable.svelte";
 
   interface Props {
@@ -51,7 +51,7 @@
   <span>{say("raw.fromHere")}</span>
 </label>
 {#each problems as problem}
-  <p class="problem" role="status" data-raw-problem>{problem.message} {problem.hint ?? ""}</p>
+  <p class="problem" role="status" data-raw-problem>{told(problem.message)} {told(problem.hint ?? "")}</p>
 {/each}
 <label>
   <span>{say("raw.latex")}</span>

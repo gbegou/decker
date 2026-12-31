@@ -119,5 +119,17 @@ Your macros and the logs are in there, along with `settings.toml`. That file has
 and where your libraries are, and says whether decker may [look up DOIs](library/bibliography.md#looking-up-a-doi).
 If you remove decker, the folder stays.
 
+### Interface language
+
+decker's menus and messages are in English or French. It starts in your computer's language if it has it, and in English
+otherwise. To change it, use **Interface language** at the bottom of the start screen, or **File, Settings…** in Write and Stage,
+the options in decker Library, or the help (**?**) in decker Talk. The window changes at once, and the other decker programs
+follow the next time you start them.
+
+This doesn't change your documents. Each one has [its own language](write/languages.md), so you can write a paper in English
+with French menus: its figures are still called "Figure" and its table of contents "Contents".
+
+The French is a first draft. Anyone can correct it or add a language: it's one text file, and the developer guide explains how.
+
 decker goes online for two things only, and only when you ask: to look up a DOI, and to
 [share a document](write/versions.md#working-with-others) through a git repository.

@@ -1205,7 +1205,7 @@ session: SessionId, } } | { "type": "GetPython", "value": {
 /**
  * The session of the window that is told.
  */
-session: SessionId, } } | { "type": "RemovePython" } | { "type": "SetMacroInterpreter", "value": { 
+session: SessionId, } } | { "type": "StopPython" } | { "type": "RemovePython" } | { "type": "SetMacroInterpreter", "value": { 
 /**
  * The program, or a folder.
  */

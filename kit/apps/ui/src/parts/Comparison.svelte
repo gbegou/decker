@@ -10,7 +10,7 @@
   import { layoutInWords } from "../document/proposedFields";
   import { selectionOf } from "../document/review";
   import type { TrackedChange } from "../wire/TrackedChange";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
   import Pages from "./Pages.svelte";
   import ProposedFields from "./ProposedFields.svelte";
 
@@ -82,7 +82,7 @@
     <button type="button" data-tip={say("comparison.export.help")} onclick={onexport}>{say("comparison.export")}</button>
     <button type="button" class="main" onclick={onclose}>{say("comparison.close")}</button>
   </div>
-  {#if comparison.pages.refused}<p class="refused" role="alert">{comparison.pages.refused}</p>{/if}
+  {#if comparison.pages.refused}<p class="refused" role="alert">{told(comparison.pages.refused)}</p>{/if}
   <div class="middle">
     <main><Pages bind:this={pages} document={comparison.pages} zoom={fits} bind:fits readonly /></main>
     <aside class="pane" aria-label={say("comparison.changes")}>

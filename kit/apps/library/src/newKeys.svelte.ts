@@ -1,7 +1,7 @@
 // The keys of entries that are made again, and those that two entries would share: what is asked of
 // the library and of the open documents. The boxes that show it are KeysBox and ToldApart.
 
-import { say } from "$ui/words/words";
+import { say, told } from "$ui/words/words";
 import { toldApart } from "$ui/library/places";
 import type { OpenLibrary } from "$ui/library/open.svelte";
 import type { BibEntryRow } from "$ui/wire/BibEntryRow";
@@ -118,7 +118,7 @@ export class NewKeys {
         names.push(place.name);
         if (clashes.length > 0) why.push(say("manager.newKeys.kept", { name: place.name, keys: clashes.join(", ") }));
       } catch (error) {
-        why.push(error instanceof Error ? error.message : String(error));
+        why.push(told(error instanceof Error ? error.message : String(error)));
       }
     }
     return { names, why };

@@ -54,6 +54,16 @@ describe("the list of Pythons", () => {
     expect([ran, list.open]).toEqual([1, false]);
   });
 
+  it("is as it was when the person gives up", async () => {
+    const { list, asked } = pythons({ pythons: [], offer: { version: "3.14.1", size: 24_600_000, update: false }, removable: false });
+    await shown(list);
+    const got = list.lines()[0]?.go();
+    await list.giveUp();
+    await got;
+    expect(asked.map((call) => call.type)).toEqual(["MacroPythons", "MacroInterpreter", "GetPython", "StopPython"]);
+    expect([list.progress, list.problem, list.open]).toEqual([null, null, true]);
+  });
+
   it("updates decker's own without changing what is chosen", async () => {
     const { list, asked } = pythons({ pythons: [own, conda], offer: { version: "3.14.1", size: 24_600_000, update: true }, removable: true });
     await shown(list);

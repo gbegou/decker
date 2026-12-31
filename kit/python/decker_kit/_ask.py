@@ -69,17 +69,27 @@ def _one(name: str, field: Field) -> Any:
             raise Abort(f"--answer {name}: {error}") from error
     start = field._start()
     if not sys.stdin or not sys.stdin.isatty():
-        if start is None:
-            raise Abort(f"No answer for {field.label}. Add --answer {name}=…")
-        return field._value(field._read(start))
+        return _unanswered(name, field, start)
     if isinstance(field, (Choice, Choices)):
         for number, option in enumerate(field.options, 1):
             print(f"  {number}. {field.name(option)}")
     while True:
-        typed = input(f"{field.label}{f' [{start}]' if start else ''}: ").strip()
+        try:
+            typed = input(f"{field.label}{f' [{start}]' if start else ''}: ").strip()
+        except EOFError:
+            # Nobody is there after all. On Windows the empty input a program gets when it is run by
+            # another one (NUL) says it is a terminal, so isatty() above cannot be trusted alone.
+            return _unanswered(name, field, start)
         if not typed and start is None:
             continue
         try:
             return field._value(field._read(typed or start or ""))
         except ValueError as error:
             print(error)
+
+
+def _unanswered(name: str, field: Field, start: str | None) -> Any:
+    """The answer when nobody can type: what the field starts with, and without that the macro stops."""
+    if start is None:
+        raise Abort(f"No answer for {field.label}. Add --answer {name}=…")
+    return field._value(field._read(start))
