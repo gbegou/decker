@@ -163,6 +163,8 @@ test("an edition of one's own is named in the panel, dims the other slides, is p
   await page.keyboard.type("talk handout");
   await page.keyboard.press("Enter");
   await page.locator(`[data-slide-item="${third}"]`).click();
+  // The field is that of the third slide once it is empty: a word typed before that is for the second.
+  await until(async () => (await only.inputValue()) === "", "the field of the third slide");
   await only.fill("short-version");
   await only.press("Enter");
   const mark = page.locator(`[data-slide-item="${third}"] [data-only-mark=short-version]`);
