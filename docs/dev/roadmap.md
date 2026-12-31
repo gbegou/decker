@@ -112,6 +112,12 @@ installed Python. Today a macro needs a Python 3.10 or newer that decker finds o
   its tests, IDLE and Tk. Candidates: the embeddable package of python.org on Windows, the builds of
   `python-build-standalone` on the three systems. To settle: their licences in the notices, signing on macOS, updates
   when a Python release closes a security fault.
+- **Choosing the Python, as the interpreter picker of VS Code does** (asked by the owner): one list of what decker
+  found, each line with its name, version and path — decker's own first and marked as recommended, then the Pythons of
+  the system, conda environments, virtual environments beside the document, pyenv — a line **Enter a path…** with a
+  file box, and the one in use shown in the Macros panel and the status bar, where a click opens the list. The choice
+  is kept for the person, and may be kept for a document. Today the panel shows the Python found and lets one browse
+  for another.
 - **Packages from outside** (numpy, pandas, matplotlib…). To design before building: a macro says what it needs at its
   top (the standard inline metadata of a script, PEP 723); decker installs it on a yes, into a folder of packages of its
   own under the settings folder, never into the person's Python; a macro that came with somebody else's document asks
