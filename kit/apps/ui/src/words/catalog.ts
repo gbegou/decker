@@ -94,7 +94,9 @@ export class Catalog {
 
   private translated(said: string, depth: number): string | null {
     if (depth > DEEPEST || !/\p{L}{2}/u.test(said)) return null;
-    return this.whole(said, depth) ?? this.withoutStop(said, depth) ?? this.inParts(said, depth);
+    // One word with a capital inside a sentence is a name: a file called "Copy".
+    if (depth > 0 && /^\p{Lu}\S*$/u.test(said)) return null;
+    return this.whole(said, depth) ?? this.withoutStop(said, depth) ?? this.withStop(said, depth) ?? this.inParts(said, depth);
   }
 
   private whole(said: string, depth: number): string | null {
@@ -116,6 +118,12 @@ export class Catalog {
     if (!said.endsWith(".")) return null;
     const words = this.whole(said.slice(0, -1), depth);
     return words && `${words}.`;
+  }
+
+  /** Words whose stop is that of the sentence around them. */
+  private withStop(said: string, depth: number): string | null {
+    const words = depth > 0 ? this.whole(`${said}.`, depth) : null;
+    return words?.endsWith(".") ? words.slice(0, -1) : null;
   }
 
   /** Several sentences, one after the other: each is looked for, the longest runs first. */

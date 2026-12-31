@@ -1,5 +1,6 @@
 # Words of the Rust side that a window shows, alone or inside a sentence, and that nothing tells from
-# other code. A line for each, as it is in the code; `{1}` and `{name}` are its holes. `npm run words:check`
+# other code. A line that starts with `- ` is not for a person; one that starts with `+ ` is put together from
+# pieces, so that the code does not have it whole. A line for each, as it is in the code; `{1}` and `{name}` are its holes. `npm run words:check`
 # says when one is not in the code any more.
 
 # The names of steps, after "Undo:".
@@ -259,8 +260,8 @@ Layouts: {1}
 Layout: {1}
 File: {file}
 shown in {1}
-removed
-none
+(removed)
+(none)
 now:
 yours:
 theirs:
@@ -298,3 +299,12 @@ Zoom
 File
 Help
 - Typeset, convert and check decker documents and presentations
++ Paragraph: {words}
++ Section: {words}
++ Figure: {words}
++ Table: {words}
++ Equation: {words}
++ Listing: {words}
++ List item: {words}
++ Quotation: {words}
++ it ended at once

@@ -178,7 +178,7 @@ pub fn compare(arguments: &CompareArguments) -> Result<(), String> {
         println!(
             "{}: {}",
             told(&line.name),
-            line.after.as_deref().map_or_else(|| told("removed"), |after| after.trim().to_string())
+            line.after.as_deref().map_or_else(|| told("(removed)"), |after| after.trim().to_string())
         );
     }
     if !found.layout.is_empty() {

@@ -14954,10 +14954,6 @@ msgstr "Impossible d’écrire {1} : le nom doit finir par .{ending} ({what})."
 msgid "{1} is a folder already."
 msgstr "{1} est déjà un dossier."
 
-#: decker-cli/src/pdf_options.rs
-msgid "none"
-msgstr "aucun"
-
 #: decker-cli/src/place.rs
 msgid "{error} `decker recover` takes out what can still be read."
 msgstr "{error} `decker recover` récupère ce qui peut encore être lu."
@@ -15043,7 +15039,7 @@ msgid "Nothing changed."
 msgstr "Rien n’a changé."
 
 #: decker-cli/src/together/mod.rs
-msgid "removed"
+msgid "(removed)"
 msgstr "supprimé"
 
 #: decker-cli/src/together/mod.rs
@@ -15193,6 +15189,10 @@ msgstr "{author} a ajouté « {words} »"
 #: decker-cli/src/together/review.rs
 msgid "{author} removed \"{words}\""
 msgstr "{author} a supprimé « {words} »"
+
+#: decker-cli/src/together/review.rs
+msgid "(none)"
+msgstr "(aucun)"
 
 #: decker-cli/src/together/review.rs
 msgid "{1} proposes: {theirs}"
@@ -19457,3 +19457,39 @@ msgstr "Fichier"
 #: decker/src/quitting.rs
 msgid "Help"
 msgstr "Aide"
+
+#: words/rust_fragments.txt
+msgid "Paragraph: {words}"
+msgstr "Paragraphe : {words}"
+
+#: words/rust_fragments.txt
+msgid "Section: {words}"
+msgstr "Section : {words}"
+
+#: words/rust_fragments.txt
+msgid "Figure: {words}"
+msgstr "Figure : {words}"
+
+#: words/rust_fragments.txt
+msgid "Table: {words}"
+msgstr "Tableau : {words}"
+
+#: words/rust_fragments.txt
+msgid "Equation: {words}"
+msgstr "Équation : {words}"
+
+#: words/rust_fragments.txt
+msgid "Listing: {words}"
+msgstr "Bloc de code : {words}"
+
+#: words/rust_fragments.txt
+msgid "List item: {words}"
+msgstr "Élément de liste : {words}"
+
+#: words/rust_fragments.txt
+msgid "Quotation: {words}"
+msgstr "Citation : {words}"
+
+#: words/rust_fragments.txt
+msgid "it ended at once"
+msgstr "le programme s’est arrêté aussitôt"

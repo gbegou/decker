@@ -94,9 +94,17 @@ impl Catalog {
         if depth > DEEPEST || !has_word {
             return None;
         }
-        // A sentence whose stop was added to words that have none: "the disk is full" and ".".
+        // One word with a capital inside a sentence is a name: a file called "Copy".
+        if depth > 0 && said.starts_with(char::is_uppercase) && !said.contains(char::is_whitespace) {
+            return None;
+        }
+        // A sentence whose stop was added to words that have none ("the disk is full" and "."), or whose own is
+        // that of the sentence around it.
         let without_stop = || Some(self.whole(said.strip_suffix('.')?, depth)? + ".");
-        self.whole(said, depth).or_else(without_stop).or_else(|| self.in_parts(said, depth))
+        let with_stop = || Some(self.whole(&format!("{said}."), depth)?.strip_suffix('.')?.to_string());
+        let whole = self.whole(said, depth).or_else(without_stop);
+        let whole = if depth > 0 { whole.or_else(with_stop) } else { whole };
+        whole.or_else(|| self.in_parts(said, depth))
     }
 
     /// The translation of a text that is one sentence of the file.
@@ -262,6 +270,19 @@ mod tests {
         );
         assert_eq!(french.sentence("3 changes to review").as_deref(), Some("3 modifications à relire"));
         assert_eq!(french.sentence("some changes"), None, "a count is a number");
+    }
+
+    #[test]
+    fn a_name_is_not_a_sentence_and_the_last_stop_may_be_outside() {
+        let pairs = [
+            ("{1} was not found in {2}.", "{1} est introuvable dans {2}."),
+            ("Copy", "Copier"),
+            ("Look again.", "Regardez encore."),
+        ];
+        let french = catalog("fr", &pairs);
+        assert_eq!(french.sentence("Copy").as_deref(), Some("Copier"));
+        let said = french.sentence("Copy was not found in here. Look again.");
+        assert_eq!(said.as_deref(), Some("Copy est introuvable dans here. Regardez encore."));
     }
 
     #[test]

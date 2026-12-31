@@ -26,7 +26,10 @@ const ASIDES = new Set(lines.filter((line) => line.startsWith("- ")).map((line) 
  * Words that are said inside a sentence, or alone, and that nothing tells from other code: the names of steps, and the
  * reasons. Each must be in the Rust code as it is here.
  */
-export const FRAGMENTS = lines.filter((line) => line !== "" && !/^(?:#|- )/.test(line));
+export const FRAGMENTS = lines.filter((line) => line !== "" && !/^(?:#|[-+] )/.test(line));
+
+/** What is said and made from pieces, which no literal of the code has whole: lines that start with `+ `. */
+const MADE = lines.filter((line) => line.startsWith("+ ")).map((line) => line.slice(2));
 
 /** A literal as the program says it, its holes named: `{}` by its rank, `{name:?}` by its name. */
 function shown(literal) {
@@ -61,5 +64,6 @@ export function sentences(crates) {
   const found = new Map();
   const wanted = new Set(FRAGMENTS);
   for (const { text, where } of literals(crates)) if (!found.has(text) && (isSentence(text) || wanted.has(text))) found.set(text, where);
+  for (const text of MADE) if (!found.has(text)) found.set(text, "words/rust_fragments.txt");
   return { found, gone: FRAGMENTS.filter((text) => !found.has(text)) };
 }

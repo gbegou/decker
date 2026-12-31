@@ -116,7 +116,7 @@ pub(super) fn lines(review: &Review) -> Vec<String> {
 
 /// A tracked change on one line.
 pub(super) fn change_in_words(change: &TrackedChange) -> String {
-    let author = if change.revision.author.is_empty() { "Someone" } else { &change.revision.author };
+    let author = if change.revision.author.is_empty() { &told("Someone") } else { &change.revision.author };
     let words = &change.words;
     told(&match change.revision.change {
         Change::Inserted => format!("{author} added \"{words}\""),
@@ -127,7 +127,7 @@ pub(super) fn change_in_words(change: &TrackedChange) -> String {
 /// Something changed outside the text, with both sides.
 fn difference_in_words(shown: &ShownDifference) -> Vec<String> {
     let one = &shown.difference;
-    let side = |text: Option<&str>| text.map_or_else(|| told("none"), |text| text.trim().replace('\n', " "));
+    let side = |text: Option<&str>| text.map_or_else(|| told("(none)"), |text| text.trim().replace('\n', " "));
     let (ours, theirs) = (side(shown.ours.as_deref()), side(one.theirs.as_deref()));
     if one.proposed {
         return vec![told(&format!("{} proposes: {theirs}", one.author)), format!("  {:<7} {ours}", told("now:"))];

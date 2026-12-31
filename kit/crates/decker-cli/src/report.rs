@@ -43,10 +43,10 @@ fn place(document: &Document, place: &Place, lines: &Lines) -> Option<String> {
             let rank = document.index_of(id)?;
             let block = document.block(id)?;
             if let Some((file, line)) = lines.get(&id) {
-                return Some(told(&format!("{file}, line {line}, {}", describe_block(block))));
+                return Some(told(&format!("{file}, line {line}, {}", told(&describe_block(block)))));
             }
             // People count from 1.
-            Some(told(&format!("block {}, {}", rank + 1, describe_block(block))))
+            Some(told(&format!("block {}, {}", rank + 1, told(&describe_block(block)))))
         }
     }
 }
@@ -146,7 +146,8 @@ pub fn counted(count: usize, one: &str, several: &str) -> String {
 
 /// A problem in the person's language, without its place: `error: The disk is full. (Free some space.)`.
 pub fn in_words(diagnostic: &Diagnostic) -> String {
-    let message = &diagnostic.message;
+    // The message first: with the word before it, it could be taken for another sentence.
+    let message = told(&diagnostic.message);
     let line = told(&match diagnostic.severity {
         Severity::Error => format!("error: {message}"),
         Severity::Warning => format!("warning: {message}"),
