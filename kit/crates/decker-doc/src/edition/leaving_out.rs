@@ -62,8 +62,10 @@ impl Document {
 
     /// Whether its files leave something out.
     pub(super) fn hides_any(&self) -> bool {
-        let is_booklet = self.meta.editions.first().is_some_and(|edition| edition.exam.answers == Answers::Booklet);
-        is_booklet && self.has_answers() || !self.hidden().is_empty()
+        let has_spaces = self.meta.editions.first().is_none_or(|edition| edition.exam.answers == Answers::Space);
+        // An answer space goes where the edition says so, and where its solution takes the place.
+        let are_closed = || self.has_answers() && (!has_spaces || !answered(self.blocks()).is_empty());
+        are_closed() || !self.hidden().is_empty()
     }
 
     /// The blocks that a file of this edition does not print, or prints as a number alone: what it leaves out, the answer

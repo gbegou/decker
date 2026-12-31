@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{Block, BlockKind, Document, Numbers};
+use decker_doc::{Block, BlockId, BlockKind, Document, Numbers};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -116,15 +116,27 @@ impl Counted {
     }
 
     /// The Typst that takes the numbered things among these blocks off the counters. Typst counts what is counted
-    /// apart too, though its numbers are written. `notes` is how many notes were written there.
+    /// apart too, though its numbers are written. `notes` is how many notes were written there, `failed` the blocks
+    /// that are not written since Typst refuses them.
     pub(super) fn taken_back<'b>(
         inside: impl Iterator<Item = &'b Block>,
         notes: usize,
+        failed: &BTreeMap<BlockId, String>,
         layout: &ResolvedLayout,
     ) -> String {
         let mut own = Counted::default();
-        // Typst counts every equation whose number is written, those that share one too.
-        inside.filter(|one| !matches!(one.kind, BlockKind::Heading(_))).for_each(|one| own.count(one, None, layout));
+        let mut refused: Option<u8> = None;
+        for one in inside {
+            // A block that Typst refused is not written, nor what is in it: nothing of it was counted.
+            if refused.is_some_and(|depth| one.attrs.depth() > depth) {
+                continue;
+            }
+            refused = failed.contains_key(&one.id).then(|| one.attrs.depth());
+            // Typst counts every equation whose number is written, those that share one too.
+            if refused.is_none() && !matches!(one.kind, BlockKind::Heading(_)) {
+                own.count(one, None, layout);
+            }
+        }
         let back = |counter: &str, count: usize| format!("#counter({counter}).update(n => n - {count})");
         let mut out = String::new();
         if notes > 0 && !layout.notes.endnotes {

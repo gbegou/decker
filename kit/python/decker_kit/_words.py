@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from functools import cache
 
 
@@ -20,10 +21,22 @@ def _words() -> dict[str, str]:
         return {}
 
 
+def _agreed(text: str, holes: dict[str, object], *, zero_is_one: bool) -> str:
+    """The text with one of the two words of each ``{count|question|questions}``. In French, 0 and 1.5 take the first."""
+
+    def word(found: re.Match[str]) -> str:
+        count = float(str(holes[found[1]]))
+        return found[2] if count == 1 or zero_is_one and abs(count) < 2 else found[3]
+
+    return re.sub(r"{(\w+)\|([^|{}]*)\|([^|{}]*)}", word, text)
+
+
 def say(text: str, /, **holes: object) -> str:
     """Gives a text of your macro in the language of the window, with ``holes`` in the places of their names::
 
-        print(decker.say("{count} question(s) drawn", count=3))
+        print(decker.say("{count} {count|question|questions} drawn", count=3))
+
+    ``{count|question|questions}`` is the first word for one, and the second for more.
 
     The other languages come from the extension the macro is in: its ``extension.toml`` has them under
     ``[words.fr]``, by the English text. Where there is none, you get the English. :func:`decker.ask` and
@@ -33,8 +46,9 @@ def say(text: str, /, **holes: object) -> str:
     said = _words().get(text, text)
     if not holes:
         return said
+    in_french = said is not text and os.environ.get("DECKER_LANGUAGE", "").startswith("fr")
     try:
-        return said.format(**holes)
+        return _agreed(said, holes, zero_is_one=in_french).format(**holes)
     except (KeyError, IndexError, ValueError):
         # A mistake in the other language must not stop the macro.
-        return text.format(**holes)
+        return _agreed(text, holes, zero_is_one=False).format(**holes)

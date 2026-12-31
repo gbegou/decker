@@ -51,7 +51,7 @@ fn a_thesis_is_opened_and_exported_as_pdf_with_nothing_set_aside() {
     assert_eq!(opened["type"], "Opened", "{opened}");
     let pdf = place.path().join("thesis.pdf");
     let done = call(json!({"type": "ExportPdf", "value": {"session": 1, "path": pdf}}));
-    assert_eq!(done["type"], "Done", "{done}");
+    assert_eq!(done["type"], "Exported", "{done}");
     assert!(std::fs::read(&pdf).expect("the PDF").starts_with(b"%PDF"));
 
     // The pages of the window: all of them, and nothing to say about any block.

@@ -167,6 +167,11 @@ impl Value {
     }
 }
 
+/// What a formula has, as words in a list.
+fn plain(formula: &str) -> String {
+    formula.replace(" times ", " × ").replace(" thin ", " ").replace('"', "")
+}
+
 /// Words between quotes, as a formula has them.
 fn quoted(words: &str) -> String {
     format!("\"{}\"", words.replace('\\', "\\\\").replace('"', "\\\""))
@@ -322,6 +327,44 @@ impl Values {
         }
         out.push_str(&formula[last..]);
         Cow::Owned(out)
+    }
+}
+
+impl Values {
+    /// The numbers in the place of the names of the values in a line of words, for a list of questions.
+    ///
+    /// ```
+    /// use decker_science::values::Values;
+    ///
+    /// let (values, _) = Values::parse("[values.rho]\nvalue = 0.25\nunit = \"kg m^-3\"\n")?;
+    /// assert_eq!(values.in_words("Take val.rho, num.rho or val.h.", true), "Take 0,25 kg m^-3, 0,25 or val.h.");
+    /// # Ok::<(), String>(())
+    /// ```
+    pub fn in_words(&self, words: &str, comma: bool) -> String {
+        let (mut out, mut last) = (String::new(), 0);
+        for used in uses(words) {
+            let Some(value) = self.get(&used.name) else { continue };
+            out.push_str(&words[last..used.start]);
+            out.push_str(&plain(&value.formula(For::Files { comma }, false)));
+            let unit = value.unit.trim();
+            if used.has_unit && !unit.is_empty() {
+                out.push_str(if unit.starts_with('°') { "" } else { " " });
+                out.push_str(unit);
+            }
+            last = used.end;
+        }
+        out + &words[last..]
+    }
+}
+
+impl Values {
+    /// The word a formula prints, when it is only the name of a value that is one: `val.variant`.
+    pub fn word_of(&self, formula: &str) -> Option<&str> {
+        let name = formula.trim().strip_prefix("val.").filter(|name| valid_name(name))?;
+        match self.get(name)? {
+            Value { value: Amount::Word(word), unit, .. } if unit.trim().is_empty() => Some(word),
+            _ => None,
+        }
     }
 }
 

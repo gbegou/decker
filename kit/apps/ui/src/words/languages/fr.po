@@ -2438,12 +2438,6 @@ msgctxt "inspector.code"
 msgid "Code"
 msgstr "Code"
 
-#. heading
-#: write
-msgctxt "inspector.theorem"
-msgid "Theorem"
-msgstr "Théorème"
-
 #. label
 #: write
 msgctxt "code.language"
@@ -2479,6 +2473,12 @@ msgstr "Nom"
 msgctxt "theorem.nameHint"
 msgid "Pythagoras"
 msgstr "Pythagore"
+
+#. example
+#: write
+msgctxt "theorem.solutionHint"
+msgid "by hand"
+msgstr "à la main"
 
 #. label
 #: write
@@ -3233,14 +3233,14 @@ msgstr "Mise en page"
 #. status
 #: layout
 msgctxt "layout.changed"
-msgid "Changed from the template"
-msgstr "Diffère du modèle"
+msgid "Changed from the base layout"
+msgstr "Diffère de la mise en page de base"
 
 #. label
 #: layout
 msgctxt "layout.base"
-msgid "Template"
-msgstr "Modèle"
+msgid "Base layout"
+msgstr "Mise en page de base"
 
 #. label
 #: layout
@@ -9533,8 +9533,8 @@ msgstr "Détecter automatiquement"
 #. label
 #: macros
 msgctxt "macros.examples"
-msgid "Template"
-msgstr "Modèle"
+msgid "Example"
+msgstr "Exemple"
 
 #. option
 #: macros

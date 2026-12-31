@@ -73,11 +73,12 @@ be written.
 ### Words of a macro
 
 A macro is written in English, and `[words.fr]` has the same texts in French. `decker.ask` and `decker.Abort` look for theirs without being
-told. For what the macro prints, and for a text with a number in it, there is `decker.say("{count} question(s) drawn", count=3)`: the text
-with its holes is what is looked up, so an f-string never finds its translation.
+told. For what the macro prints, and for a text with a number in it, there is `decker.say("{count} {count|question|questions} drawn", count=3)`: the text
+with its holes is what is looked up, so an f-string never finds its translation. `{count|question|questions}` takes the first word for
+one, and the second for more. French takes the first for 0 too.
 
 The window says its language when it runs a macro (`Call::RunMacro`). The host reads the table of `fr-CA`, else of `fr`, and gives it to Python in
-`DECKER_WORDS` (`extensions/words.rs`, `decker_kit/_words.py`). A person's own copy finds its words through its line `# Copied from`. A
+`DECKER_WORDS`, with the language in `DECKER_LANGUAGE` (`extensions/words.rs`, `decker_kit/_words.py`). A person's own copy finds its words through its line `# Copied from`. A
 missing text, or one with a wrong hole, shows in English. So does everything in a terminal and for an assistant. One table is at most 30,000
 letters, because Windows takes no more in a variable.
 

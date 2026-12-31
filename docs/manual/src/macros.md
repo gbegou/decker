@@ -69,7 +69,8 @@ the keyboard, give the answers with it: `--answer count=5`.
 
 ## Extensions
 
-An extension adds macros and templates to decker for one kind of work. decker comes with one, **Exams**, for decker Write. Its macros
+An extension adds macros and templates to decker for one kind of work. decker comes with two, both for decker Write. **Everyday
+documents** has [templates](#start-from-a-template) and no macros. The macros of **Exams**
 are under **Exams** at the end of the **Macros** menu, and you can find them with **Ctrl+Shift+P** too. They work like your own macros: they
 need Python, and **Undo** reverses them.
 
@@ -85,8 +86,43 @@ need Python, and **Undo** reverses them.
 | Check the answer key | Compares your copies, and finds questions without a solution |
 | Export every copy | Writes a PDF of each edition, for each variant, in one folder |
 
-Its templates are in **File, New from template**, and on the start screen: an exam with a first question, and a first page to change. A
-template doesn't need Python.
+### Start from a template
+
+Choose **File, New from template**, or click a template on the start screen. You get a copy to fill in, and the template doesn't
+change. It doesn't need Python. decker comes with these:
+
+| Template | What you get |
+|---|---|
+| Report | A summary, a table of contents and numbered sections |
+| Meeting report | Who was there, what was decided, and who does what by when |
+| Letter | Your address, the reader's, and a subject |
+| Exam | A first question, and [four copies to print](write/exams.md#start-an-exam) |
+| First page of an exam | Lines for the student's name and number |
+
+If all you want is a journal's look, you don't need a template: pick a [base layout](write/layout.md) in any document.
+
+### Make your own template
+
+Write the document, and type `TITLE` as its title: each new document gets its own title there. Save it, then make an extension for it:
+
+1. In your [settings folder](files.md#your-settings), open or make the folder `extensions`. In it, make a folder such as `my-templates`.
+2. Copy your document there, for example as `lab-report.dkw`.
+3. Beside it, make a text file named `extension.toml`:
+
+```toml
+id = "my-templates"
+name = "My templates"
+version = "1.0.0"
+works_on = "documents"
+
+[[templates]]
+path = "lab-report.dkw"
+name = "Lab report"
+description = "The sections we always have."
+```
+
+**Lab report** is then in **File, New from template**. For a second one, add another `[[templates]]` with its three lines. To give your
+templates to a colleague, send the folder.
 
 ### Turn an extension off
 

@@ -32,4 +32,4 @@ for edition in asked.editions:
     file = asked.folder / f"{doc.path.stem} - {name}.pdf"
     doc.export_pdf(file, edition=edition["id"] or None)
     print(file.name)
-print(decker.say("{count} file(s) in {folder}", count=len(asked.editions), folder=asked.folder))
+print(decker.say("{count} {count|file|files} in {folder}", count=len(asked.editions), folder=asked.folder))

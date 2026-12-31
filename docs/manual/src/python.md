@@ -123,7 +123,7 @@ with decker.open("pendulum") as doc:
 
 ## Layout and authors
 
-`set_layout` takes the names from [the layout in the source](layout-options.md). Give a template's name first if you want to
+`set_layout` takes the names from [the layout in the source](layout-options.md). Give a base layout's name first if you want to
 start from one:
 
 ```python
@@ -263,7 +263,8 @@ at the start, with its pictures and values, and only the editions that show the 
 ## Points in an exam
 
 Each [answer space](write/exams.md#leave-room-for-the-answers) is a block with a `form`, a `size` and `points`. To add up the points
-before you print:
+before you print, put the name of your exam in place of `midterm`. If you don't have one yet,
+`decker.create("midterm", "Midterm", exam=True).save()` makes it.
 
 ```python
 import decker_kit as decker

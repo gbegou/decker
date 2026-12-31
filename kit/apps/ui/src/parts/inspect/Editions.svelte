@@ -149,7 +149,7 @@
       {#if !slides && rank === 0}
         <p class="hint">{say("edition.default")}</p>
       {:else if !slides}
-        <button type="button" class="quiet first" onclick={() => makeFirst(rank)}>{say("edition.makeFirst")}</button>
+        <button type="button" class="first" onclick={() => makeFirst(rank)}>{say("edition.makeFirst")}</button>
       {/if}
       <button
         type="button"

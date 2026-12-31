@@ -28,4 +28,4 @@ if not picked:
     raise decker.Abort("You checked no question.")
 doc.insert_questions(bank, picked, after=doc.selection.block)
 total = sum(one["points"] or 0 for one in picked)
-print(decker.say("{count} question(s) inserted, {points:g} points", count=len(picked), points=total))
+print(decker.say("{count} {count|question|questions} inserted, {points:g} {points|point|points}", count=len(picked), points=total))

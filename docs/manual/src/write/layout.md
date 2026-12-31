@@ -7,15 +7,16 @@ panel starts with the title, authors, abstract, keywords and language. The page 
 
 ## Starting from a journal
 
-Pick your journal in **Template**: JFM, Elsevier, IEEE, APS (REVTeX), Springer, MNRAS, A&A, AAS, ACM, AMS and others. There's
-also a plain article in A4 or US Letter. The pages change at once, and you can go back.
+Pick your journal in **Base layout**: JFM, Elsevier, IEEE, APS (REVTeX), Springer, MNRAS, A&A, AAS, ACM, AMS and others. There's
+also a plain article in A4 or US Letter, and a **Technical report**: wider margins, headings in a font without serifs, and the title
+and the current section at the top of each page. The pages change at once, and you can go back.
 
 What you see is close to the journal, not identical: the journal typesets your paper itself. When you
 [export to LaTeX](export.md), decker uses the journal's own class, with its commands for authors and institutions.
 
 ## Writing a thesis or a book
 
-Choose **Thesis** (A4) or **Book** (17 by 24 cm) in **Template**. Both have chapters, a title page and left and right
+Choose **Thesis** (A4) or **Book** (17 by 24 cm) in **Base layout**. Both have chapters, a title page and left and right
 pages. Pages are numbered i, ii, iii until the first numbered chapter, and equations and figures are numbered by chapter. Then:
 
 1. Make each chapter title a **Heading 1**. For a preface, uncheck **Numbered** in its **Properties**.
@@ -29,7 +30,7 @@ Universities often have rules for margins. You can change those below.
 ## Changing the layout
 
 You can change everything else further down: paper, margins, columns, fonts, line spacing, headings, headers and footers,
-numbering and citation style. If you leave a field empty, the template decides. **Automatic** in an empty field means
+numbering and citation style. If you leave a field empty, the base layout decides. **Automatic** in an empty field means
 that decker picks what fits.
 
 The settings are in groups. Click a title, such as **Headings**, to open or fold its group: decker remembers which ones
@@ -55,7 +56,7 @@ you keep open. A dot on a folded group means you've changed something in it. If 
 - **Chapter headings**: each Heading 1 starts a new page, under "Chapter 1".
 - **Separate title page**: puts the title alone on the first page, which has no number.
 - **Figures at top**: moves each figure and table with a caption to the top of a page or column, as most journals do. The
-  text fills the space it leaves. **Figures at foot** sends them down instead. Check both, as in the Thesis template, and
+  text fills the space it leaves. **Figures at foot** sends them down instead. Check both, as in the Thesis layout, and
   each one goes to the nearest. Leave both unchecked and they stay where you put them, or
   [choose for one figure](figures.md#where-a-figure-goes). If your document has several columns and a figure or a table
   spans them, only the ones that span the columns move.
@@ -64,7 +65,7 @@ you keep open. A dot on a folded group means you've changed something in it. If 
   right-hand page, after a blank page if needed. A Word export does the same.
 - **Symbol links**: click a symbol in a formula in the PDF, and you go to its line in the
   [list of symbols](notations.md#using-them). The list also says on which page each symbol first appears. This is on in
-  the Thesis template, and does nothing if your document doesn't print the list.
+  the Thesis layout, and does nothing if your document doesn't print the list.
 - **Symbol list order**: **Notations window** keeps the order you see there, where you can move entries up and down.
   **Alphabetical** goes by symbol, with Latin letters before Greek ones, and **First use** follows your text. The list of
   acronyms uses the same choice.
@@ -110,7 +111,7 @@ if you type `{page}` somewhere else in the footer. If you type something else in
 have no number at all, uncheck **Page numbers**.
 
 **Left-hand pages** can have their own header. Check **Two-sided**, then fill in **Left**, **Center** and **Right** in the
-group **Left-hand pages**. The Thesis template uses them to put the chapter on left pages and the section on right ones. Leave them empty
+group **Left-hand pages**. The Thesis layout uses them to put the chapter on left pages and the section on right ones. Leave them empty
 to mirror the other header.
 
 **The first page** has no header, because the title is there. Check **First-page header** if you want one. A page where a

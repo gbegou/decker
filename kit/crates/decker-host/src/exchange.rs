@@ -74,7 +74,7 @@ pub(crate) fn outline(open: &decker_session::OpenDocument) -> Reply {
     Reply::Outline(headings.collect())
 }
 
-/// Writes a document as PDF.
+/// Writes a document as PDF, and says what its edition leaves out.
 pub(crate) fn export_pdf(
     open: &decker_session::OpenDocument,
     engine: &Engine,
@@ -87,7 +87,10 @@ pub(crate) fn export_pdf(
         None => return Reply::Failed("The document has no pages to export.".to_string()),
     };
     match std::fs::write(path, pdf) {
-        Ok(()) => Reply::Done,
+        Ok(()) => {
+            let printed = open.for_file(choices.copied(), choices.chapter.as_deref());
+            Reply::Exported(printed.map(|printed| printed.left_out().to_vec()).unwrap_or_default())
+        }
         Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
     }
 }

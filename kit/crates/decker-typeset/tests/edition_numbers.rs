@@ -61,3 +61,17 @@ fn a_chapter_typeset_alone_goes_on_from_the_notes_of_both_kinds() {
         assert!(alone.contains(said), "{said}\n{alone}");
     }
 }
+
+#[test]
+fn a_formula_typst_refuses_in_a_solution_costs_only_itself() {
+    for attributes in [".solution", "only=\"teacher\""] {
+        let text = format!(
+            "Text.\n\n::: {{{attributes}}}\nSo:\n\n$$ a = 1 $$\n\n$$ P = foo $$\n\n$$ b = 2 $$ {{#eq:b}}\n:::\n\n\
+             $$ c = 3 $$ {{#eq:c}}\n\nBy @eq:c.\n"
+        );
+        let done = typeset(&Engine::new(), &read(&text, true), &Files::none(), &Options::default()).expect("typeset");
+        assert_eq!(done.failed.len(), 1, "{:?}", done.failed);
+        let text = done.compiled.page_text(0).expect("a page").replace('\u{a0}', " ");
+        assert!(text.contains("Equation (1)."), "the text outside counts from 1: {text}");
+    }
+}

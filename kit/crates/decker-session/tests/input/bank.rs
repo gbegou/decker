@@ -100,3 +100,10 @@ fn a_new_exam_prints_its_letter_and_computes_its_answer() {
         assert_eq!(open.document().editions().len(), 9);
     }
 }
+
+#[test]
+fn a_list_of_questions_has_the_numbers_of_the_values() {
+    let values = "[values.depth]\nvalue = 1.5\nunit = \"m\"\n";
+    let (_place, open) = with_files("1.  A hole, $h = val.depth$ deep.\n", &[("values.toml", values)]);
+    assert_eq!(open.questions()[0].text, "A hole, h = 1.5 m deep.");
+}

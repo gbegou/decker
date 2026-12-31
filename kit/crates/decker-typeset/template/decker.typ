@@ -761,8 +761,10 @@
 
 // The space for an answer: ruled lines (`rows` of them, `pitch` apart), squared paper, a frame, or white paper of a
 // height. `points` are those of the question, in words, or `none`; `long` says that the space is longer than a page.
-// `beside`: they go on the empty line above, that of the number of the question.
-#let answer-space(form, height: 0pt, rows: 0, pitch: 0pt, points: none, beside: false, long: false) = {
+// `beside`: they go on the empty line above, that of the number of the question. `name` is the label that tells
+// the block on the pages.
+#let answer-space(form, height: 0pt, rows: 0, pitch: 0pt, points: none, beside: false, long: false, name: none) = {
+  let named(body) = if name == none { body } else [#body#name]
   let ink = 0.4pt + luma(150)
   let space = if form == "lines" {
     for row in range(rows) { place(top + left, dy: (row + 1) * pitch, line(length: 100%, stroke: ink)) }
@@ -774,16 +776,17 @@
     })
   }
   let said = if points == none { none } else if beside {
-    context block(width: 100%, sticky: true, above: par.spacing, below: 0.2em, place(end + top, dy: -par.spacing - 0.66em, points))
-  } else { block(width: 100%, sticky: true, above: 0.4em, below: 0.6em, align(end, points)) }
+    context block(width: 100%, sticky: true, above: par.spacing, below: 0.2em, place(end + top, dy: -par.spacing - 0.66em, named(box(points))))
+  } else { block(width: 100%, sticky: true, above: 0.4em, below: 0.6em, align(end, named(box(points)))) }
   if form == "none" { return said }
   said
   // Longer than a page, it is cut between two lines.
   if long and form == "lines" {
-    for row in range(rows) { block(width: 100%, height: pitch, spacing: 0pt, stroke: (bottom: ink)) }
+    for row in range(rows) { named(block(width: 100%, height: pitch, spacing: 0pt, stroke: (bottom: ink))) }
   } else {
     let drawn = pdf.artifact(space)
-    block(width: 100%, height: height, breakable: false, stroke: if form == "box" { 0.6pt + luma(90) }, drawn)
+    let edge = if form == "box" { 0.6pt + luma(90) }
+    named(block(width: 100%, height: height, breakable: false, stroke: edge, drawn))
   }
 }
 

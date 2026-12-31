@@ -9,7 +9,7 @@
 //! This keeps every rule of editing in one place, tested without a window.
 
 use decker_doc::edit::{Command, EditError, Shape, Span};
-use decker_doc::{word_around, Block, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop};
+use decker_doc::{word_around, Block, BlockId, BlockKind, Document, Paragraph, Part, Position, Stop, Theorem};
 use decker_text::{InlineKind, StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -405,6 +405,11 @@ impl OpenDocument {
     /// for each block, one step of undo for all; blocks that are no plain text (a table in the
     /// middle of the selection) are left as they are.
     fn reshape(&mut self, shape: &Shape) -> Result<bool, EditError> {
+        if matches!(shape, Shape::Theorem(kind) if kind == Theorem::SOLUTION) {
+            if let Some(changed) = self.solution_of_question()? {
+                return Ok(changed);
+            }
+        }
         let blocks: Vec<BlockId> = match &self.selection {
             Selection::Nothing => return Ok(false),
             Selection::Block(block)

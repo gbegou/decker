@@ -752,3 +752,34 @@ fn undoing_what_was_typed_over_a_selection_selects_the_words_again() {
     open.input(Input::Undo).expect("undone");
     assert_eq!((bodies(&open), open.selection()), (vec!["One two.".to_string()], &words));
 }
+
+#[test]
+fn an_answer_space_is_selected_by_a_click_and_by_the_arrows() {
+    for space in ["", " box=\"3\"", " height=\"3 cm\"", " squares=\"3\" points=\"2\"", " space=\"none\" points=\"2\""] {
+        let (_place, mut open) = open(&format!("1. Why?\n\n    ::: {{.answer{space}}}\n    :::\n\n2. How?\n"));
+        let answer = Selection::Block(block(&open, 1));
+        let spot =
+            open.view().geometry().and_then(|geometry| geometry.block(block(&open, 1))).expect("on the page").boxes[0];
+        caret_at(&mut open, 0, 1);
+        press(&mut open, Key::Down);
+        assert_eq!(*open.selection(), answer, "down{space}");
+        press(&mut open, Key::Down);
+        assert_eq!(open.selection().focus().map(|at| at.block), Some(block(&open, 2)));
+        press(&mut open, Key::Up);
+        assert_eq!(*open.selection(), answer, "up{space}");
+        caret_at(&mut open, 0, 1);
+        let (x, y) = (f64::midpoint(spot.left, spot.right), f64::midpoint(spot.top, spot.bottom));
+        open.input(Input::Click { page: 0, x, y, extend: false, count: 1 }).expect("clicked");
+        assert_eq!(*open.selection(), answer, "click{space}");
+    }
+}
+
+#[test]
+fn a_click_under_all_the_text_puts_the_caret_at_its_end() {
+    let (_place, mut open) = open("One line.\n\nThe surface is still.\n");
+    let last =
+        open.view().geometry().and_then(|geometry| geometry.block(block(&open, 1))).expect("on the page").boxes[0];
+    let x = f64::midpoint(last.left, last.right);
+    open.input(Input::Click { page: 0, x, y: last.bottom + 200.0, extend: false, count: 1 }).expect("clicked");
+    assert_eq!(open.selection().focus(), Some(&Position::body(block(&open, 1), 21)));
+}

@@ -258,7 +258,7 @@ fn a_chapter_gives_the_pdf_of_the_whole_or_its_own_pages_and_the_other_files_of_
         let (path, choices) = (place.path(name), json!({"chapter": chapter}));
         let done =
             call(&host, json!({"type": "ExportPdf", "value": {"session": tank, "path": path, "choices": choices}}));
-        assert_eq!(done["type"], "Done", "{done}");
+        assert_eq!(done["type"], "Exported", "{done}");
         pages(&path)
     };
     let whole = pdf("whole.pdf", Value::Null);
