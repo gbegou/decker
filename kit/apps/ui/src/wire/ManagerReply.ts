@@ -4,6 +4,8 @@ import type { Citing } from "./Citing";
 import type { EntryFiles } from "./EntryFiles";
 import type { FilePlan } from "./FilePlan";
 import type { FilesFiled } from "./FilesFiled";
+import type { KeptPicture } from "./KeptPicture";
+import type { LibraryPictures } from "./LibraryPictures";
 import type { LibraryProposal } from "./LibraryProposal";
 import type { LibraryState } from "./LibraryState";
 import type { ManagerOptions } from "./ManagerOptions";
@@ -22,7 +24,7 @@ session: SessionId,
 /**
  * Where it is and what can be undone.
  */
-state: LibraryState, } } | { "type": "NoLibrary" } | { "type": "State", "value": LibraryState } | { "type": "Text", "value": string } | { "type": "Formatted", "value": Array<[string, string]> } | { "type": "PaperTaken", "value": { 
+state: LibraryState, } } | { "type": "NoLibrary" } | { "type": "State", "value": LibraryState } | { "type": "Pictures", "value": LibraryPictures } | { "type": "SmallPicture", "value": string | null } | { "type": "PictureKept", "value": KeptPicture } | { "type": "Text", "value": string } | { "type": "Formatted", "value": Array<[string, string]> } | { "type": "PaperTaken", "value": { 
 /**
  * The key of its entry.
  */

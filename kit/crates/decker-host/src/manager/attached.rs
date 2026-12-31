@@ -87,7 +87,7 @@ impl Host {
             ManagerCall::FileAway { session, keys, what } => self.change_library_of(session, |open| {
                 open.file_away(&keys, what).map_or_else(Reply::Failed, |filed| said(ManagerReply::Filed(filed)))
             }),
-            _ => Reply::Failed("This call is not about a library.".to_string()),
+            other => self.pictures_answer(other),
         }
     }
 }

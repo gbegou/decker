@@ -7,6 +7,7 @@
 // system cannot offer both a file and a folder in one box on every platform, so the
 // boxes ask for a file, and the folder has its own.
 
+import type { LibraryKind } from "../wire/LibraryKind";
 import type { Name } from "../words/en";
 import { say } from "../words/words";
 
@@ -65,6 +66,16 @@ export function endingOf(name: string, known: readonly string[]): string | undef
   const last = name.split(/[\\/]/).pop() ?? "";
   const ending = last.includes(".") ? last.slice(last.lastIndexOf(".") + 1).toLowerCase() : "";
   return known.includes(ending) ? ending : undefined;
+}
+
+/** The filter of a box that asks for a library of a kind. */
+export function libraryFilter(kind: LibraryKind): FileFilter {
+  const filters = {
+    Bibliography: fileFilter("file.bibtex", "bib"),
+    Notations: fileFilter("file.notations", "toml"),
+    Pictures: fileFilter("file.pictureLibrary", "toml"),
+  } satisfies Record<LibraryKind, FileFilter>;
+  return filters[kind];
 }
 
 /** The files decker writes as exports, by their endings, each asked for with its own box. */

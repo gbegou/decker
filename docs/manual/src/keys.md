@@ -65,6 +65,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Notation library |  | Open your notations in decker Library, to use them in this document. |
 | Footnote | `Ctrl+Alt+F` | Insert a footnote at the cursor. |
 | Figure… |  | Insert a picture with a caption and a number. |
+| Picture from library… |  | Open your picture library in decker Library, to insert a picture with its caption and credit. |
 | Drawing |  | Insert a figure that you draw in decker, with text boxes, shapes, arrows, pictures and formulas. |
 | Edit drawing |  | Edit the drawing in the selected figure. Double-clicking the figure does the same. |
 | Table |  | Insert a table with three rows and three columns. |
@@ -243,6 +244,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 |---|---|---|
 | Text box | `Ctrl+Shift+T` | Insert a text box and type in it. |
 | Picture… |  | Insert a picture. decker copies it into the presentation. |
+| Picture from library… |  | Open your picture library in decker Library, to insert a picture with its caption and credit. |
 | Video… |  | Insert a video or an animated GIF. decker copies it into the presentation, and it plays when you present. |
 | Table |  | Insert a table with three rows and three columns. |
 | Formula | `Ctrl+M` | Insert a formula in the text you are editing, or else in its own box. |

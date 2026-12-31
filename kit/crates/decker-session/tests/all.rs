@@ -27,6 +27,7 @@ mod notations;
 mod numbers;
 mod open;
 mod opening;
+mod picture_library;
 mod session;
 mod slide_fonts;
 mod slide_notations;

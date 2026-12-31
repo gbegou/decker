@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::kept_text;
-use crate::settings::{LibraryKind, Settings};
+use crate::settings::{LibraryKind, Settings, PICTURES_FILE};
 use crate::written::Written;
 
 /// What a library file holds once read: made from its text, and able to give it back.
@@ -70,19 +70,22 @@ pub(crate) fn not_a_library(path: &Path, kind: LibraryKind) -> Option<String> {
     const LOOKED_AT: usize = 1024;
     let bytes = std::fs::read(path).ok()?;
     let ending = |wanted: &str| path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case(wanted));
+    let named = path.file_name().unwrap_or(path.as_os_str());
     let is_other = match kind {
         LibraryKind::Bibliography => false,
         LibraryKind::Notations => {
             !ending("toml") && kept_text::Encoding::read(&bytes).0.parse::<toml::Table>().is_err()
         }
+        LibraryKind::Pictures => !named.eq_ignore_ascii_case(PICTURES_FILE),
     };
     if !is_other && !bytes.iter().take(LOOKED_AT).any(|byte| *byte == 0) {
         return None;
     }
-    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    let name = named.to_string_lossy();
     Some(match kind {
         LibraryKind::Bibliography => format!("{name} is not a bibliography. Choose a file that ends in .bib."),
         LibraryKind::Notations => format!("{name} is not a notation file. Choose a file that ends in .toml."),
+        LibraryKind::Pictures => format!("{name} is not a picture library. Choose a file named {PICTURES_FILE}."),
     })
 }
 

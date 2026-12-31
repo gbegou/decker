@@ -35,6 +35,7 @@
   import Builds from "./Builds.svelte";
   import CellPanel from "./CellPanel.svelte";
   import ChartTable from "./ChartTable.svelte";
+  import type { KeptPicture } from "../../wire/KeptPicture";
   import PictureCredit from "../inspect/PictureCredit.svelte";
   import PictureCut from "./PictureCut.svelte";
 
@@ -56,6 +57,8 @@
     pictures: PictureInfo[];
     /** Asks what the file of a picture says of itself. */
     says: (file: string) => Promise<PictureInfo | null>;
+    /** Sends a picture to the person's library, with its alt text. */
+    onsend: (file: string, alt: string, replace: boolean) => Promise<KeptPicture | null>;
     /** Asks for the natural size of a picture. */
     measure: (source: string) => Promise<Size | null>;
     /** What can complete a name in a formula. */
@@ -70,7 +73,7 @@
     onundo: () => void;
     onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, says, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, says, onsend, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -223,6 +226,7 @@
       credit={picture.picture.credit}
       onSlide={clicks !== null}
       {says}
+      onsend={(file, replace) => onsend(file, picture.picture.alt, replace)}
       onchange={(info) => run({ type: "SetPictureInfo", value: info })}
       oncaption={(shown) => run({ type: "ShowPictureCaption", value: shown })}
       oncredit={(credit) => changeKind({ ...picture, picture: { ...picture.picture, credit } })}

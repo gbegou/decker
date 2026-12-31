@@ -28,7 +28,7 @@ export function menusOf(macros: Macros): Menu[] {
     {
       title: "menu.insert",
       items: [
-        "insertTextBox", "insertPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addBibEntries", "openBibliography", "openNotations", "newNotation", "|",
+        "insertTextBox", "insertPicture", "insertLibraryPicture", "insertVideo", "insertSlideTable", "insertFormulaBox", "insertCitation", "addBibEntries", "openBibliography", "openNotations", "newNotation", "|",
         "insertRectangle", "insertEllipse", "insertLine", "insertArrow", "|",
         "insertTriangle", "insertDiamond", "insertPentagon", "insertHexagon", "insertStar", "insertCallout", "insertBlockArrow", "|",
         "insertFreehand", "insertPath", "|",

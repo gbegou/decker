@@ -128,6 +128,28 @@ every export. The credits of other people stay: leaving them out would break the
 **Anonymous file** alone changes no page, as for the title block. In other formats than PDF it also keeps the hidden credits of
 PowerPoint pictures out of their descriptions. A presentation has no **Hide authors**: what is written on its slides stays.
 
+## The library
+
+A person can keep the pictures they use often in a library, with their captions and credits. It is optional: most pictures
+are never in one, and nothing may depend on it. A document takes a **copy** of the file and of the words, and does not
+know where they came from.
+
+It is a folder: the pictures, and `pictures.toml`, which has the `[[pictures]]` of a document with two more fields, `alt` and
+`keywords`. The name of the file never changes: it tells a library of pictures from a file of notations. The words are not in the picture
+files, for the reasons above, and a folder can be synced and looked at without decker.
+
+- **To the library** (`ManagerCall::SendPicture`): the host reads the file and what the title block says of it, and opens the library for
+  that one change. A picture that is there already, byte for byte, is found whatever its name: empty fields
+  are filled, and what differs is named in the answer for the person to decide (`OpenLibrary::keep_picture`).
+- **From the library** (`ManagerCall::Use`, the call of the entries too): the errand carries the path of the library instead of a text, and
+  the program that has the document reads the pictures. The copy, what is known of it and the figure are one step of
+  undo (`insert_library_pictures`, in `open/` and `slides/`). What the document says already of the same picture stays.
+- **Removing** takes the entry out and leaves the file: Undo brings back the words, and a file it could not bring back would be lost.
+- **Small pictures** are drawn by Typst, which reads every format a page can show and runs nothing an SVG holds. The host keeps them
+  until the file changes. The window asks for one when it comes in sight.
+
+What a library of pictures shares with the two others is told in [the managers](managers.md#one-base-for-three-libraries).
+
 ## In the other formats
 
 | | Credit under the picture | Picture caption | List |
