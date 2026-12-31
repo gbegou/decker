@@ -112,11 +112,11 @@ export function freshFolder(...parts) {
   return folder;
 }
 
-/** Copies the Python package (`kit/python/decker`) to `<folder>/decker`, without the caches
+/** Copies the Python package (`kit/python/decker_kit`) to `<folder>/decker_kit`, without the caches
  *  Python writes while the tests run. This is the one shared resource: the macros of Write
  *  and Stage import it (`decker-host/src/macros/python.rs` knows where to look). */
 export function copyPythonPackage(folder) {
-  cpSync(join(kit, "python", "decker"), join(folder, "decker"), {
+  cpSync(join(kit, "python", "decker_kit"), join(folder, "decker_kit"), {
     recursive: true,
     filter: (path) => !/__pycache__|\.pyc$/.test(path),
   });

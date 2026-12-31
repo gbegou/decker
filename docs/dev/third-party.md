@@ -63,21 +63,26 @@ itself), unmodified, with its `NOTICE` (in the notices file):
 | New Computer Modern 10 and New Computer Modern Math | GUST Font License 1.0 |
 | DejaVu Sans Mono (four styles) | Bitstream Vera license, DejaVu changes in the public domain |
 
-Added by decker for slides, in `kit/crates/decker-typeset/fonts/`, unmodified, each with its
+Added by decker for slides, for Arabic and for the files of Office, in `kit/crates/decker-typeset/fonts/`, unmodified, each with its
 license beside it (`OFL.txt`, in the notices file):
 
 | Font | License | From |
 | --- | --- | --- |
 | Fira Sans 4.203: regular, italic, semibold, semibold italic, bold, bold italic | SIL Open Font License 1.1 | `github.com/google/fonts`, `ofl/firasans` (22 December 2026) |
 | Fira Math 0.3.4 | SIL Open Font License 1.1 | the release `v0.3.4` of `github.com/firamath/firamath` |
+| Noto Naskh Arabic: regular, bold | SIL Open Font License 1.1 | `github.com/notofonts/notofonts.github.io`, `fonts/NotoNaskhArabic/unhinted/ttf` (31 December 2026) |
+| Carlito: regular, italic, bold, bold italic | SIL Open Font License 1.1 | `github.com/google/fonts`, `ofl/carlito` (31 December 2026); `github.com/googlefonts/carlito` has only its sources, made from these files |
+| Liberation Sans 2.1.5: regular, italic, bold, bold italic | SIL Open Font License 1.1 | the package `fonts-liberation` 1:2.1.5-3 of Ubuntu (31 December 2026); the license is that of `github.com/liberationfonts/liberation-fonts` |
 
-They are 3.1 MB in the program, about 0.8 MB of the installer. The regular
+They are 7.8 MB in the program and 2.2 MB of the installer. Of Fira Sans, the regular
 and the italic are for the words, the semibold for titles (the bold is very black in that size),
 the bold for what is stressed among the words. Fira Mono was looked at and left out: DejaVu Sans
 Mono has letters of nearly the same height as Fira Sans, and code reads well beside it. Of
 the formulas, Fira Math draws the Latin and Greek letters, the operators, roots, brackets and accents; it has
 no script or Fraktur letters and few rare relations. Those come from New Computer Modern Math one by one, and so does
-the nu, which in Fira Math cannot be told from a v (`template/slides.typ`, `math-faces`).
+the nu, which in Fira Math cannot be told from a v (`template/slides.typ`, `math-faces`). Noto Naskh Arabic prints the Arabic of a text whatever its font is; it was preferred to Amiri, four times
+heavier and less clear on a slide. The letters of Carlito are as wide as those of Calibri, and those of Liberation Sans as
+those of Arial: they are used only for a text that names one of these, and no other text takes a letter from them.
 
 ## JavaScript in the windows
 

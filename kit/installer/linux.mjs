@@ -3,7 +3,7 @@
 // What it installs (all under /usr, so that `apt remove decker` takes it all away):
 //   /usr/bin/decker                                             the program (on the PATH)
 //   /usr/bin/decker-write, -stage, -talk, -library              links to it: its name says the app
-//   /usr/lib/decker/python/decker/                              the Python package, once
+//   /usr/lib/decker/python/decker_kit/                              the Python package, once
 //   /usr/share/applications/decker-<app>.desktop                a menu entry per app, two for
 //                                                              decker Library
 //   /usr/share/mime/packages/decker.xml                         the .dkw and .dks file types

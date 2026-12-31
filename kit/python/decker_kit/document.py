@@ -5,7 +5,7 @@ it's tracked when tracking is on. Whatever you read is the document as it is *no
 
 Changes are **queued** and sent together before the next thing that reads, saves or exports, or at
 the end of a ``with doc.step(...)`` block. If decker refuses one, that's where
-:class:`~decker.errors.Refused` is raised, with the reason.
+:class:`~decker_kit.errors.Refused` is raised, with the reason.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ _SWITCHES = {
 class Match:
     """A piece of text found by :meth:`Document.find`.
 
-    Use it right away: once the document changes, using it raises :class:`~decker.errors.StaleMatch`.
+    Use it right away: once the document changes, using it raises :class:`~decker_kit.errors.StaleMatch`.
     To replace every occurrence, use :meth:`Document.replace_all`.
     """
 
@@ -68,7 +68,7 @@ class Match:
 
     def style(self, **switches: Any) -> None:
         """Changes how the text looks: ``bold=True``, ``italic=True``… (see
-        :meth:`decker.blocks.Block.style`)."""
+        :meth:`decker_kit.blocks.Block.style`)."""
         self._check()
         self._document._restyle(self._span["block"], self._span["start"], self._span["end"], switches, self._span["part"])
 
@@ -89,7 +89,7 @@ class Match:
 class Document(Shared):
     """An open document.
 
-    You get one from :func:`decker.open` or :func:`decker.create`. Use it in a ``with`` block, which
+    You get one from :func:`decker_kit.open` or :func:`decker_kit.create`. Use it in a ``with`` block, which
     closes it at the end. Closing doesn't save, so call :meth:`save` first.
     """
 
@@ -120,7 +120,7 @@ class Document(Shared):
 
     def close(self) -> None:
         """Closes the document. Unsaved changes stay on this computer as a recovery copy. decker Write offers
-        to recover them, but :func:`decker.open` drops them unless you pass ``recover=True``."""
+        to recover them, but :func:`decker_kit.open` drops them unless you pass ``recover=True``."""
         self._opened -= 1
         if self._closed or self._opened > 0:
             return
@@ -494,7 +494,7 @@ class Document(Shared):
         self, bank: str | os.PathLike[str], questions: Iterable[dict[str, Any] | int], after: Block | int | None = None
     ) -> list[Block]:
         """Copies questions from another document, with their solutions, answer spaces, pictures and named values.
-        ``questions`` are some of those :func:`decker.questions` gives, in the order you want them. They go after a
+        ``questions`` are some of those :func:`decker_kit.questions` gives, in the order you want them. They go after a
         block, or at the end. Returns the first block of each."""
         self._flush()
         ranks = [one if isinstance(one, int) else int(one["rank"]) for one in questions]
@@ -542,7 +542,7 @@ class Document(Shared):
     def append_figure(
         self, picture: Any, caption: str = "", label: str | None = None, width: float | None = None, name: str | None = None
     ) -> Figure:
-        """Adds a figure at the end. As in :meth:`decker.blocks.Figure.set_picture`, ``picture`` is a path, bytes
+        """Adds a figure at the end. As in :meth:`decker_kit.blocks.Figure.set_picture`, ``picture`` is a path, bytes
         with a ``name``, or a matplotlib figure. ``width`` is a fraction of the text width."""
         source = self._put_picture(picture, name or (label or "figure").replace(":", "-"))
         if width is None:
@@ -709,7 +709,7 @@ class Document(Shared):
 
     def _flush(self) -> None:
         """Sends the queued commands as one batch. A command the program refuses raises
-        :class:`~decker.errors.Refused`; if the commands were not inside a step, those
+        :class:`~decker_kit.errors.Refused`; if the commands were not inside a step, those
         before it are undone."""
         if not self._pending:
             return
@@ -751,7 +751,7 @@ class Document(Shared):
         return self._cache
 
     def _block_data(self, block_id: int) -> dict[str, Any]:
-        """The wire's record of a block; raises :class:`~decker.errors.BlockGone`."""
+        """The wire's record of a block; raises :class:`~decker_kit.errors.BlockGone`."""
         _, model = self._model()
         if block_id not in model:
             raise BlockGone(f"The block #{block_id} is no longer in the document.")

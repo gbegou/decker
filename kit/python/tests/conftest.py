@@ -13,9 +13,9 @@ import pytest
 PYTHON = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PYTHON))
 
-import decker  # noqa: E402
-from decker._transport import find_program  # noqa: E402
-from decker.errors import ProgramNotFound  # noqa: E402
+import decker_kit as decker  # noqa: E402
+from decker_kit._transport import find_program  # noqa: E402
+from decker_kit.errors import ProgramNotFound  # noqa: E402
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

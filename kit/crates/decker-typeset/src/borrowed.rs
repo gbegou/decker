@@ -1,7 +1,7 @@
-//! Letters none of decker's fonts have: Japanese, Arabic, an emoji.
+//! Letters none of decker's fonts have: Japanese, Hindi, an emoji.
 //!
 //! Typst prints such a letter as an empty box. decker comes with fonts for the Latin, Greek and
-//! Cyrillic scripts and for formulas: one for each script of the world would weigh more than decker
+//! Cyrillic scripts, for Arabic and for formulas: one for each script of the world would weigh more than decker
 //! itself, while every system has them. So a font of the computer is **borrowed**, for these letters
 //! alone: a letter one of decker's fonts has is never printed with it, and a document without such
 //! letters is the same everywhere.
@@ -24,8 +24,7 @@ use crate::{Compiled, Engine};
 
 /// The families tried first, whatever else has the letter: those systems come with, made for reading.
 /// Noto is Linux's, then those of Windows and of macOS.
-const KNOWN: [&str; 23] = [
-    "Noto Naskh Arabic",
+const KNOWN: [&str; 22] = [
     "Amiri",
     "Noto Sans Arabic",
     "Noto Serif Hebrew",
@@ -83,7 +82,7 @@ impl Borrowed {
     /// Looks for fonts of the computer with these letters, those that were not asked yet. `own` are
     /// decker's fonts, and `told` what is said of them. Whether a font was found.
     ///
-    /// Of its font of code, whose letters are all as wide, decker does not say that it has Arabic
+    /// Of its font of code, whose letters are all as wide, decker does not say that it has Georgian
     /// ([`crate::fonts::told`]): it is for a computer without any other.
     pub(crate) fn look_for(&mut self, letters: &BTreeSet<char>, own: &[Font], told: &FontBook) -> bool {
         let mut wanted: BTreeSet<char> =
@@ -257,9 +256,13 @@ impl Engine {
             let own: BTreeSet<char> = signs
                 .flat_map(str::chars)
                 .filter(|letter| !letter.is_ascii() && !follows(*letter))
-                .filter(|letter| match is_borrowed || family == CODE_FONT {
-                    true => !self.has_letter(*letter),
-                    false => {
+                .filter(|letter| match family {
+                    // What it has in code, which names it, and is not said to have.
+                    CODE_FONT => !self.family_has(family, *letter),
+                    // Its figures and its comma too.
+                    crate::ARABIC_FONT => crate::is_arabic(*letter),
+                    _ if is_borrowed => !self.has_letter(*letter),
+                    _ => {
                         is_of_a_script(*letter)
                             && self.family_has(family, *letter)
                             && !self.family_has(TEXT_FONT, *letter)
@@ -454,27 +457,40 @@ mod tests {
     }
 
     #[test]
-    fn arabic_is_printed_with_the_font_of_code_only_when_there_is_no_other() {
-        let letters: BTreeSet<char> = "معادلات،".chars().collect();
+    fn georgian_is_printed_with_the_font_of_code_only_when_there_is_no_other() {
+        let letters: BTreeSet<char> = "განტოლება".chars().collect();
         // A computer without fonts: decker's font of code lends its own, which is said.
         let engine = Engine::new();
         engine.borrowed().computer = Some(Database::new());
-        let compiled = engine.compile("Navier معادلات،", &Files::none()).unwrap();
+        let compiled = engine.compile("Navier განტოლება", &Files::none()).unwrap();
         let apart = engine.letters_apart(&compiled);
         assert_eq!((apart.spaced, apart.missing), (letters.clone(), BTreeSet::new()));
         assert!(apart.borrowed.is_empty(), "it is no font of the computer: {:?}", apart.borrowed);
-        // One with a font for reading Arabic, here decker's font of code under another name.
+        // One with a font for reading Georgian, here decker's font of code under another name.
         let mut computer = computer();
         let faces: Vec<FaceInfo> =
             computer.faces().filter(|one| one.post_script_name == "DejaVuSansMono").cloned().collect();
         for mut face in faces {
-            face.families = vec![(String::from("Amiri"), fontdb::Language::English_UnitedStates)];
+            face.families = vec![(String::from("Noto Serif Georgian"), fontdb::Language::English_UnitedStates)];
             computer.remove_face(face.id);
             computer.push_face_info(face);
         }
         let mut borrowed = Borrowed { computer: Some(computer), ..Borrowed::default() };
         assert!(borrowed.look_for(&letters, &engine.fonts, &engine.book));
         assert!(borrowed.spaced.is_empty() && borrowed.fonts.len() == 1);
+    }
+
+    #[test]
+    fn arabic_has_a_font_of_deckers_and_nothing_else_comes_from_it() {
+        let engine = Engine::new();
+        let compiled = engine.compile("Navier *معادلات*، ١٢ 12 `رمز`", &Files::none()).unwrap();
+        assert_eq!(engine.letters_apart(&compiled), LettersApart::default());
+        let families = engine.families_of(&compiled);
+        assert!(families[crate::ARABIC_FONT].iter().all(|letter| crate::is_arabic(*letter)), "{families:?}");
+        assert!("معادلات،١".chars().all(|letter| families[crate::ARABIC_FONT].contains(&letter)), "{families:?}");
+        assert!(families[CODE_FONT].contains(&'ر'), "in code, the font of code: {families:?}");
+        // What it says beyond Arabic is not offered.
+        assert!(!engine.family_has(crate::ARABIC_FONT, '1'));
     }
 
     #[test]

@@ -40,6 +40,20 @@ pub(super) struct Styles {
     /// The language of the text (`en`, `en-GB`), from the defaults of the runs; empty when
     /// not said. The region is kept when it is not the usual one of the language.
     pub language: String,
+    /// The font of the text, from the defaults of the runs or the default style.
+    pub font: TextFont,
+}
+
+/// What a file says of the font of its text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) enum TextFont {
+    /// Nothing.
+    #[default]
+    Unsaid,
+    /// The one its theme has for the text.
+    OfTheTheme,
+    /// This one.
+    Named(String),
 }
 
 /// What a paragraph is, by its style.
@@ -101,6 +115,7 @@ impl Styles {
         let root = tree.root_element();
         if let Some(defaults) = root.descendants().find(|node| is(*node, "rPrDefault")) {
             styles.language_of(defaults);
+            styles.font_of(defaults);
         }
         for node in root.children().filter(|node| is(*node, "style")) {
             let Some(id) = attr(node, "styleId") else { continue };
@@ -116,6 +131,7 @@ impl Styles {
             if attr(node, "type") == Some("paragraph") && attr(node, "default") == Some("1") {
                 if let Some(run) = child(node, "rPr") {
                     styles.language_of(run);
+                    styles.font_of(run);
                 }
             }
             styles.by_id.insert(id.to_string(), style);
@@ -134,6 +150,16 @@ impl Styles {
         }
         if node.descendants().any(|node| is(node, "noProof")) && self.language.is_empty() {
             self.language = NO_PROOFING.to_string();
+        }
+    }
+
+    /// Reads the font of Latin letters from run properties. That of the theme wins, as in Word.
+    fn font_of(&mut self, node: Node<'_, '_>) {
+        let Some(fonts) = node.descendants().find(|node| is(*node, "rFonts")) else { return };
+        if attr(fonts, "asciiTheme").is_some_and(|name| name.starts_with("minor")) {
+            self.font = TextFont::OfTheTheme;
+        } else if let Some(font) = attr(fonts, "ascii") {
+            self.font = TextFont::Named(font.to_string());
         }
     }
 

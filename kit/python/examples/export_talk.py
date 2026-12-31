@@ -5,7 +5,7 @@
 
 import sys
 
-import decker
+import decker_kit as decker
 
 folder = sys.argv[1] if len(sys.argv) > 1 else "talk"
 

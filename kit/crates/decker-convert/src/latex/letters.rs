@@ -253,7 +253,8 @@ fn in_code(character: char) -> Option<String> {
 
 /// The lines of the preamble that make LuaLaTeX look for a character its first font does not have in
 /// other fonts. A font that is not on the computer is passed over (`\IfFontExistsTF`), so the list
-/// names, for each script, one that comes with TeX Live and those Windows and macOS have.
+/// names, for each script, one that comes with TeX Live and those Windows and macOS have. That of Arabic
+/// is decker's own, a file beside the source ([`font_files`]).
 pub(super) const FALLBACK: &str = r##"\usepackage{fontspec}
 % The fonts tried in turn for the characters Latin Modern does not have. Put yours first.
 \directlua{deckerfonts = {}}
@@ -268,6 +269,7 @@ pub(super) const FALLBACK: &str = r##"\usepackage{fontspec}
 \fallbackfont{Songti SC}
 \fallbackfont{UnBatang}
 \fallbackfont{Batang}
+\fallbackfont[script=arab;]{NotoNaskhArabic-Regular.ttf}
 \fallbackfont[script=arab;]{Amiri}
 \fallbackfont[script=arab;]{Arabic Typesetting}
 \fallbackfont[script=arab;]{Geeza Pro}
@@ -282,6 +284,13 @@ pub(super) const FALLBACK: &str = r##"\usepackage{fontspec}
 \setsansfont{Latin Modern Sans}[RawFeature={fallback=decker}]
 \setmonofont{Latin Modern Mono}[RawFeature={fallback=decker}]
 "##;
+
+/// The files of the font of Arabic, which go beside a source with Arabic that is written for LuaLaTeX.
+pub(super) fn font_files(engine: Engine, tex: &str) -> Vec<(&'static str, &'static [u8])> {
+    let wanted = engine == Engine::Lua && tex.chars().any(decker_typeset::is_arabic);
+    let files = decker_typeset::font_files(decker_typeset::ARABIC_FONT).filter(|(name, _)| !name.contains("Bold"));
+    files.filter(|_| wanted).collect()
+}
 
 /// Whether a character is Chinese or Japanese writing, whose lines break between any two characters.
 pub(super) fn breaks_anywhere(character: char) -> bool {
@@ -302,6 +311,14 @@ mod tests {
         assert_eq!(text("Ελλάδα, été, 5 μm, 日本"), "Ελλάδα, été, 5 µm, 日本");
         // An accent typed after its letter.
         assert_eq!(text("e\u{301}"), "é");
+    }
+
+    #[test]
+    fn the_font_of_arabic_goes_with_a_source_that_has_some() {
+        assert!(FALLBACK.contains(decker_typeset::ARABIC_REGULAR));
+        let names = |engine, tex| font_files(engine, tex).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+        assert_eq!(names(Engine::Lua, "م"), [decker_typeset::ARABIC_REGULAR, "NotoNaskhArabic-OFL.txt"]);
+        assert!(names(Engine::Lua, "日").is_empty() && names(Engine::Pdf, "م").is_empty());
     }
 
     #[test]

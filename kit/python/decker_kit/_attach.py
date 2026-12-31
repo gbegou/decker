@@ -4,11 +4,11 @@ When decker Write or decker Stage runs a macro, it starts Python with four thing
 environment: the address of a listener it opened for this run (``DECKER_ADDRESS``), a token
 that is good for one connection (``DECKER_TOKEN``), the number of the session
 (``DECKER_SESSION``) and what the session holds (``DECKER_KIND``, ``document`` or
-``presentation``). :func:`attach` connects, and gives the same :class:`~decker.Document` or
-:class:`~decker.Presentation` a script gets from ``decker.open``, but on the one in the window.
+``presentation``). :func:`attach` connects, and gives the same :class:`~decker_kit.Document` or
+:class:`~decker_kit.Presentation` a script gets from ``decker.open``, but on the one in the window.
 
 Outside the app a script can still use ``decker.current()`` when it is started by
-``python -m decker run macro.py folder``: that opens the folder and offers it here (:func:`provide`).
+``python -m decker_kit run macro.py folder``: that opens the folder and offers it here (:func:`provide`).
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def attach() -> Document | Presentation:
     if not (address and token and session and kind):
         raise RuntimeError(
             "decker.current() is for macros run from decker Write or decker Stage (Macros menu). "
-            "To run a script on a folder from a terminal, use `python -m decker run script.py folder`, "
+            "To run a script on a folder from a terminal, use `python -m decker_kit run script.py folder`, "
             "or open the folder in the script with decker.open(folder)."
         )
     link = MacroLink(address, token)
@@ -57,7 +57,7 @@ def attach() -> Document | Presentation:
 
 
 def provide(thing: Document | Presentation) -> None:
-    """Makes ``thing`` what :func:`attach` gives: ``python -m decker run`` opens a folder and
+    """Makes ``thing`` what :func:`attach` gives: ``python -m decker_kit run`` opens a folder and
     plays the part of the window."""
     global _current
     _current = thing

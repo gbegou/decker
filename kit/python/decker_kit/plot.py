@@ -32,11 +32,11 @@ def figure(document: Document | Presentation, width: float = 1.0, aspect: float 
     instead of the whole text. The figure uses the document's font, if matplotlib has it, at the document's text
     size, and its labels stay text in the SVG.
 
-    Pass the figure to :meth:`decker.blocks.Figure.set_picture` or :meth:`decker.Document.append_figure`. They
+    Pass the figure to :meth:`decker_kit.blocks.Figure.set_picture` or :meth:`decker_kit.Document.append_figure`. They
     give it the same width in the document.
 
     In a presentation, the text width is that of the layouts' main text box. Pass the figure to
-    :meth:`decker.Slide.add_picture` or :meth:`decker.Element.replace_picture`.
+    :meth:`decker_kit.Slide.add_picture` or :meth:`decker_kit.Element.replace_picture`.
     """
     try:
         from matplotlib.figure import Figure

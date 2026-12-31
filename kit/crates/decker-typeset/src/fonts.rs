@@ -13,6 +13,7 @@ use typst::text::{Coverage, Font, FontFlags, FontInfo};
 
 use decker_slides::ElementKind;
 
+use crate::bundled::{LIKE_ARIAL, LIKE_CALIBRI};
 use crate::{Engine, Files};
 
 /// The font Typst falls back to when none of those named can be found.
@@ -21,12 +22,21 @@ pub(crate) const DEFAULT_FONT: &str = "Libertinus Serif";
 /// The font of code, whose letters are all as wide.
 pub(crate) const CODE_FONT: &str = "DejaVu Sans Mono";
 
-/// The font decker comes with that looks most like one it may not have: one without serifs for
-/// Calibri or Arial, one with for Times, one of equal widths for Consolas. `None` for a font decker
+/// The font decker comes with that looks most like one it may not have: Carlito for Calibri, Liberation Sans for
+/// Arial, another without serifs for Verdana, one with for Times, one of equal widths for Consolas. `None` for a font decker
 /// comes with, which needs no other.
 pub fn stand_in(family: &str) -> Option<&'static str> {
     /// The fonts for text decker comes with.
-    const OWN: [&str; 5] = [crate::SLIDE_FONT, DEFAULT_FONT, "New Computer Modern", "DejaVu Sans", CODE_FONT];
+    const OWN: [&str; 8] = [
+        crate::SLIDE_FONT,
+        crate::ARABIC_FONT,
+        LIKE_CALIBRI,
+        LIKE_ARIAL,
+        DEFAULT_FONT,
+        "New Computer Modern",
+        "DejaVu Sans",
+        CODE_FONT,
+    ];
     /// Words in the names of the fonts whose letters are all as wide.
     const EQUALS: [&str; 8] = [" mono", "monospace", "courier", "consol", "menlo", "typewriter", " code", "terminal"];
     /// Words in the names of the fonts with serifs. Most of the others have none.
@@ -63,6 +73,8 @@ pub fn stand_in(family: &str) -> Option<&'static str> {
     let name = family.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|word| name.contains(word));
     Some(match () {
+        () if name.split(' ').next() == Some("calibri") => LIKE_CALIBRI,
+        () if ["arial", "helvetica"].contains(&name.split(' ').next().unwrap_or_default()) => LIKE_ARIAL,
         () if has(&EQUALS) => CODE_FONT,
         () if has(&SERIFS) && !name.contains("sans") => DEFAULT_FONT,
         () => crate::SLIDE_FONT,
@@ -76,15 +88,40 @@ const MATH_FONT: &str = "New Computer Modern Math";
 /// ends its lines where it did.
 pub fn as_wide(family: &str) -> &'static [&'static str] {
     match family.to_lowercase().as_str() {
-        "arial" | "helvetica" => &["Liberation Sans", "Arimo"],
+        "arial" | "helvetica" => &[LIKE_ARIAL, "Arimo"],
         "arial narrow" => &["Liberation Sans Narrow"],
-        "calibri" => &["Carlito"],
+        "calibri" => &[LIKE_CALIBRI],
         "cambria" => &["Caladea"],
         "courier new" => &["Liberation Mono", "Cousine"],
         "georgia" => &["Gelasio"],
         "times new roman" | "times" => &["Liberation Serif", "Tinos"],
         _ => &[],
     }
+}
+
+/// The font decker comes with whose letters are as wide as those of a font of Office, if there is one.
+pub fn bundled_as_wide(family: &str) -> Option<&'static str> {
+    as_wide(family).iter().copied().find(|other| [LIKE_CALIBRI, LIKE_ARIAL].contains(other))
+}
+
+/// The fonts of a document, each followed by those as wide that are tried in its place, and "Calibri Light" by
+/// the regular decker has.
+pub(crate) fn with_as_wide(fonts: &[String]) -> Vec<String> {
+    let mut tried: Vec<String> = Vec::new();
+    for font in fonts {
+        for one in std::iter::once(font.as_str()).chain(in_place_of(font).map(|other| -> &str { other })) {
+            if !tried.iter().any(|other| other == one) {
+                tried.push(one.to_string());
+            }
+        }
+    }
+    tried
+}
+
+/// The fonts tried in the place of one in a document.
+fn in_place_of(family: &str) -> impl Iterator<Item = &'static str> {
+    let near = stand_in(family).filter(|other| [LIKE_CALIBRI, LIKE_ARIAL].contains(other));
+    as_wide(family).iter().copied().chain(near)
 }
 
 /// The families a person can choose for text, in alphabetical order: those decker comes with and
@@ -130,8 +167,10 @@ fn families(engine: &Engine, files: &Files, keep: impl Fn(&FontInfo) -> bool) ->
 ///
 /// New Computer Modern Math has those of Hindi for the few signs formulas take from them, and
 /// not all that joins them into words. A font of the computer made for reading is borrowed
-/// instead (see `borrowed.rs`). The letters of Arabic made for formulas stay. DejaVu Sans Mono has Arabic, each
-/// letter as wide as the others: it is used in code, which names it, and where the computer has no other.
+/// instead (see `borrowed.rs`). The letters of Arabic made for formulas stay. DejaVu Sans Mono has Arabic, Armenian and
+/// Georgian, each letter as wide as the others: it is used in code, which names it, and where there is no other. The
+/// font of Arabic is said to have nothing else, so that no figure or mark of another text comes from it. Those that
+/// stand in for Calibri and Arial are said to have nothing: they are for the texts that name them.
 pub(crate) fn told(font: &FontInfo) -> FontInfo {
     /// The letters of another script, found once for the life of the program.
     static OTHERS: LazyLock<Option<Regex>> = LazyLock::new(|| {
@@ -143,6 +182,15 @@ pub(crate) fn told(font: &FontInfo) -> FontInfo {
         .ok()
     });
     let mut told = font.clone();
+    if [LIKE_CALIBRI, LIKE_ARIAL].contains(&font.family.as_str()) {
+        told.coverage = Coverage::from_vec(Vec::new());
+        return told;
+    }
+    if font.family == crate::ARABIC_FONT {
+        let is_arabic = |letter: &u32| char::from_u32(*letter).is_some_and(crate::is_arabic);
+        told.coverage = Coverage::from_vec(font.coverage.iter().filter(is_arabic).collect());
+        return told;
+    }
     let Some(others) = OTHERS.as_ref().filter(|_| is_for_formulas(&font.family) || font.family == CODE_FONT) else {
         return told;
     };
@@ -187,7 +235,9 @@ pub fn missing_fonts(engine: &Engine, files: &Files, wanted: &[String]) -> Vec<M
     let mut found: Vec<MissingFont> = Vec::new();
     for family in wanted.iter().filter(|family| !engine.has_family(family, files)) {
         if !found.iter().any(|one| &one.family == family) {
-            found.push(MissingFont { family: family.clone(), fallback: fallback.clone() });
+            let other = in_place_of(family).find(|other| engine.has_family(other, files));
+            let fallback = other.map_or_else(|| fallback.clone(), str::to_string);
+            found.push(MissingFont { family: family.clone(), fallback });
         }
     }
     found
@@ -277,7 +327,10 @@ mod tests {
     #[test]
     fn a_font_that_is_not_there_is_replaced_by_one_of_its_kind() {
         let kinds = [
-            ("Calibri", Some("Fira Sans")),
+            ("Calibri", Some("Carlito")),
+            ("Calibri Light", Some("Carlito")),
+            ("Arial", Some("Liberation Sans")),
+            ("Tahoma", Some("Fira Sans")),
             ("Microsoft Sans Serif", Some("Fira Sans")),
             ("Times New Roman", Some("Libertinus Serif")),
             ("Consolas", Some("DejaVu Sans Mono")),
@@ -294,9 +347,25 @@ mod tests {
         let of = |family: &str, fallback: &str| {
             MissingFont { family: family.to_string(), fallback: fallback.to_string() }.message()
         };
-        assert!(of("Calibri", "Fira Sans").contains("Or add \"Carlito\""));
+        assert!(of("Georgia", "Libertinus Serif").contains("Or add \"Gelasio\""));
         assert!(of("Calibri", "Carlito").contains("as wide"));
         assert!(!of("Tahoma", "Fira Sans").contains("as wide"));
+    }
+
+    #[test]
+    fn a_document_in_calibri_is_printed_in_carlito_and_says_so() {
+        let engine = Engine::new();
+        let mut document = decker_doc::format::read("# Tide\n\nWater\n", &Default::default()).unwrap();
+        document.layout.text.font = "Calibri".into();
+        document.layout.headings.font = "Calibri Light".into();
+        let done = crate::typeset(&engine, &document, &Files::none(), &crate::Options::default()).unwrap();
+        let printed = engine.families_of(&done.compiled);
+        assert!("TideWatr".chars().all(|letter| printed["Carlito"].contains(&letter)), "{printed:?}");
+        let missing = missing_document_fonts(&engine, &Files::none(), &document);
+        let said: Vec<_> = missing.iter().map(|one| (one.family.as_str(), one.fallback.as_str())).collect();
+        assert_eq!(said, [("Calibri", "Carlito"), ("Calibri Light", "Carlito")]);
+        // A letter Fira Sans lacks still comes from where it came.
+        assert!(!engine.family_has("Carlito", 'a') && !engine.family_has("Liberation Sans", 'a'));
     }
 
     #[test]

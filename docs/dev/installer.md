@@ -80,7 +80,7 @@ Nothing is downloaded at install time. What `npm run installer` does:
 | The program | `/usr/bin/decker` | `deckerw.exe` in the install folder | `libdecker_mac.dylib` in `decker Write.app` (see below) |
 | The apps | links `/usr/bin/decker-write`, `-stage`, `-talk`, `-library`; menu entries `/usr/share/applications/decker-<app>.desktop` that start `decker <app>`; icons in `hicolor` | Start menu: one entry per app, two for Library, that start `decker-<app>.exe`, other names of the same file (`.ico` files beside it) | `decker Write.app`... |
 | `decker` in a terminal | the program, on the PATH | `decker.exe`, a small one that hands over to the program; the installer adds the folder to the person's PATH | inside Write: `decker Write.app/Contents/MacOS/decker`; not on the PATH (see below) |
-| Python package for macros | `/usr/lib/decker/python/decker` | `python\decker` in the install folder | `Contents/Resources/python/decker` in each app (0.5 MB) |
+| Python package for macros | `/usr/lib/decker/python/decker_kit` | `python\decker_kit` in the install folder | `Contents/Resources/python/decker_kit` in each app (0.5 MB) |
 | Fonts, Typst packages, dictionaries | in the program: no files | same | same |
 | Licenses and notices (`LICENSE-MIT`, `LICENSE-APACHE`, `third-party.md`, `THIRD-PARTY-NOTICES.txt` written by `third-party-notices.mjs`) | `/usr/share/doc/decker/` | install folder | on the disk image |
 | Uninstaller | `apt remove decker` | "Apps & features", or `uninstall.exe` | drag the apps to the Trash |
@@ -186,7 +186,7 @@ what a release would be with what exists today, then what is missing for one tha
 1. **The version**:
    - `version` under `[workspace.package]` in `kit/Cargo.toml`: the program, the installers and the four apps take it from there;
      `kit/Cargo.lock` follows by itself at the next `cargo build`;
-   - `version` in `kit/python/pyproject.toml` and `__version__` in `kit/python/decker/_version.py`, for the Python package. Keep them equal
+   - `version` in `kit/python/pyproject.toml` and `__version__` in `kit/python/decker_kit/_version.py`, for the Python package. Keep them equal
      to the first: the package tells people to install the version of their program;
    - the names of files in this page and in the manual ([Install](../manual/src/install.md)).
 

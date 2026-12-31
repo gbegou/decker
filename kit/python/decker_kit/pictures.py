@@ -1,7 +1,7 @@
 """Picture captions and credits.
 
 They belong to the picture file, not to a figure or a slide, so you get the same ones wherever you use the
-picture, whether they're printed there or not. See :meth:`decker.Document.picture`.
+picture, whether they're printed there or not. See :meth:`decker_kit.Document.picture`.
 """
 
 from __future__ import annotations

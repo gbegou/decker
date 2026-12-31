@@ -236,7 +236,7 @@ jobs:
           $setup = Get-ChildItem kit/target/installer/decker-*-setup.exe | Select-Object -First 1
           Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait
           $dir = "$env:LOCALAPPDATA\Programs\decker"
-          foreach ($f in "decker.exe","deckerw.exe","decker-write.exe","decker-stage.exe","decker-talk.exe","decker-library.exe","write.ico","stage.ico","talk.ico","bibliography.ico","notations.ico","WebView2Loader.dll","python\decker\__init__.py","uninstall.exe") {
+          foreach ($f in "decker.exe","deckerw.exe","decker-write.exe","decker-stage.exe","decker-talk.exe","decker-library.exe","write.ico","stage.ico","talk.ico","bibliography.ico","notations.ico","WebView2Loader.dll","python\decker_kit\__init__.py","uninstall.exe") {
             if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
           }
           & "$dir\decker.exe" --version
@@ -279,7 +279,7 @@ jobs:
       # A macro run by the installed program, with the Python of the conda environment (as
       # the owner's), must import the `decker` package installed beside the programs.
       - name: A macro with conda's Python
-        run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker"
+        run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker_kit"
 
       # The smoke tests drive the apps through WebDriver, with Microsoft's `msedgedriver`,
       # which must be of the same version as the WebView2 runtime the apps show their pages

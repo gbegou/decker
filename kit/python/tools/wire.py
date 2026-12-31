@@ -3,7 +3,7 @@
 
 The messages between a script and the decker program are Rust types. Rust writes their
 JSON schema (``cargo run -p decker-host --example wire`` writes
-``decker/_wire/schema.json``); this script turns that file into ``decker/_wire/types.py``:
+``decker_kit/_wire/schema.json``); this script turns that file into ``decker_kit/_wire/types.py``:
 a ``TypedDict`` for every record and every variant of a tagged enumeration, a ``Literal``
 for every plain enumeration, a ``Union`` for the enumeration as a whole.
 
@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-WIRE = HERE.parent / "decker" / "_wire"
+WIRE = HERE.parent / "decker_kit" / "_wire"
 SCHEMA = WIRE / "schema.json"
 TYPES = WIRE / "types.py"
 

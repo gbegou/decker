@@ -606,3 +606,27 @@ fn the_room_between_the_points_of_a_body_is_its_placeholder_s() {
     let rooms: Vec<_> = text.body.paragraphs.iter().map(|paragraph| paragraph.space_before).collect();
     assert_eq!(rooms, [None, Some(0.0)]);
 }
+
+#[test]
+fn a_talk_in_calibri_is_shown_in_carlito_and_exported_in_calibri() {
+    let mut parts = powerpoint_parts();
+    let theme = &mut parts.iter_mut().find(|(name, _)| name.contains("theme1")).expect("a theme").1;
+    // As PowerPoint writes it: with the fonts of other scripts.
+    let whole = "<a:latin typeface=\"Calibri\"/><a:font script=\"Jpan\" typeface=\"Yu Gothic\"/>";
+    *theme = String::from_utf8_lossy(theme).replace("<a:latin typeface=\"Calibri\"/>", whole).into_bytes();
+    let presentation = read(&crate::docx::package::zip(&parts).expect("zipped")).expect("read").presentation;
+    assert_eq!(presentation.themes()[0].style.font.as_deref(), Some("Calibri"));
+
+    let (engine, files) = (decker_typeset::Engine::new(), decker_typeset::Files::none());
+    let missing = decker_typeset::missing_presentation_fonts(&engine, &files, &presentation);
+    assert!(missing.iter().all(|font| font.fallback == "Carlito"), "{missing:?}");
+    let options = decker_typeset::slides::Options::default();
+    let done = decker_typeset::slides::typeset(&engine, &presentation, &files, &options).expect("typeset");
+    let pdf = done.compiled.pdf("", None).expect("a PDF");
+    let pdf = String::from_utf8_lossy(&pdf);
+    assert!(pdf.contains("+Carlito") && !pdf.contains("+FiraSans"));
+
+    let written = crate::pptx::write(&presentation.every_slide(), std::path::Path::new(".")).expect("written");
+    let again = read(&written.bytes).expect("read").presentation;
+    assert_eq!(again.themes()[0].style.font.as_deref(), Some("Calibri"));
+}

@@ -2,7 +2,7 @@
 
 A block object is a *handle*, not a copy. When you read a property, you get the document as it is now;
 when you set one, you make an edit, as you would in the app. Reading a block that's been removed raises
-:class:`~decker.errors.BlockGone`.
+:class:`~decker_kit.errors.BlockGone`.
 
 Each type of block has its own class: :class:`Paragraph`, :class:`Heading`, :class:`Figure`,
 :class:`Table`, :class:`Equation`, :class:`Code`, :class:`AnswerSpace` and so on. Types without one are a plain
@@ -380,7 +380,7 @@ class Figure(Block):
 
     def picture(self, index: int = 0) -> Picture:
         """The caption and credit stored with one of the figure's pictures, wherever you use it (see
-        :class:`decker.Picture`)."""
+        :class:`decker_kit.Picture`)."""
         return self._document.picture(self.pictures[index])
 
     @property

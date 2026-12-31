@@ -1,6 +1,6 @@
-"""``python -m decker``: run a macro without the app.
+"""``python -m decker_kit``: run a macro without the app.
 
-    python -m decker run macro.py folder [--dry-run]
+    python -m decker_kit run macro.py folder [--dry-run]
 
 Opens the document or presentation in ``folder``, runs the macro on it as if it were the one
 open in a window (``decker.current()`` gives it), and saves it, unless ``--dry-run``.
@@ -18,7 +18,7 @@ from .errors import DeckerError
 
 def main(argv: list[str] | None = None) -> int:
     """Runs the command; gives the exit code."""
-    parser = argparse.ArgumentParser(prog="python -m decker", description="Run decker macros from a terminal.")
+    parser = argparse.ArgumentParser(prog="python -m decker_kit", description="Run decker macros from a terminal.")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="run a macro on a document or presentation")
     run.add_argument("macro", help="macro file (.py)")

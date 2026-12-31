@@ -21,7 +21,7 @@ test("a macro adds a slide and one undo removes it", async () => {
   await mkdir(macros, { recursive: true });
   await writeFile(
     join(macros, "more.py"),
-    '"""Add a slide"""\nimport decker\n\npres = decker.current()\nslide = pres.add_slide(layout="Title slide")\nslide.placeholder("title").text = "From a macro"\n',
+    '"""Add a slide"""\nimport decker_kit as decker\n\npres = decker.current()\nslide = pres.add_slide(layout="Title slide")\nslide.placeholder("title").text = "From a macro"\n',
   );
   const { page } = await rig.open();
   await until(async () => (await slides(page)).length === 3, "three slides");
