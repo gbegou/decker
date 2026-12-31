@@ -113,6 +113,9 @@ installed Python. Today a macro needs a Python 3.10 or newer that decker finds o
   file box, and the one in use shown in the Macros panel and the status bar, where a click opens the list. The choice
   is kept for the person, and may be kept for a document. Today the panel shows the Python found and lets one browse
   for another.
+- **Where it all comes from**, to decide later with the owner, who suggests plain GitHub repositories: decker's
+  Python as an archive attached to a release, an extension as a repository (or a folder of one) installed by its
+  address and updated from its tags, a list of known extensions as one more repository. No server of decker's own.
 - **Packages from outside** (numpy, pandas, matplotlib…). To design before building: a macro says what it needs at its
   top (the standard inline metadata of a script, PEP 723); decker installs it on a yes, into a folder of packages of its
   own under the settings folder, never into the person's Python; a macro that came with somebody else's document asks
