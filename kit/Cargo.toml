@@ -42,6 +42,7 @@ decker-papers = { path = "crates/decker-papers" }
 decker-mcp = { path = "crates/decker-mcp" }
 decker-cli = { path = "crates/decker-cli" }
 decker-mode = { path = "crates/decker-mode" }
+decker-words = { path = "crates/decker-words" }
 # Writes TypeScript types from Rust types. Set here once so that every crate uses it the
 # same way; the feature silences its warnings about `serde` options it has no use for.
 ts-rs = { version = "12", features = ["no-serde-warnings"] }

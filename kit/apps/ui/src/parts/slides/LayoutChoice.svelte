@@ -7,7 +7,7 @@
   import { tick } from "svelte";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { columnsOf, gridStep } from "../../slides/grid";
-  import { layoutChoices } from "../../slides/model";
+  import { layoutChoices, layoutName } from "../../slides/model";
   import { menuAt } from "../../slides/sorter";
   import { say } from "../../words/words";
   import LayoutTile from "./LayoutTile.svelte";
@@ -27,7 +27,7 @@
   function nameOf(choice: string | null): string {
     if (choice === null) return say("inspect.noLayout");
     const isTheme = presentation.model?.themes.some((theme) => theme.name === choice) ?? false;
-    return isTheme ? say("inspect.themeAsLayout", { name: choice }) : choice;
+    return isTheme ? say("inspect.themeAsLayout", { name: choice }) : layoutName(choice);
   }
 
   let open = $state(false);

@@ -11,6 +11,7 @@ import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
 import { messageOf } from "../diagnosis/lines";
 import { nameOf } from "../settings/settings";
+import { localeOfNew } from "../words/language.svelte";
 import { say } from "../words/words";
 import { figureOf } from "./figures";
 import type { Access } from "../wire/Access";
@@ -62,11 +63,6 @@ const MOST_CITED = 5;
 
 /** How long the pages may be taking shape before the status bar says so, in milliseconds. */
 const SLOW = 1500;
-
-/** The locale of the system (`fr-CA`), which a new document takes its language and paper from, and a new presentation its language. */
-export function systemLocale(): string {
-  return typeof navigator === "undefined" ? "" : (navigator.language ?? "");
-}
 
 export class OpenDocument extends DocumentCalls {
   /** The pages. `undefined` where a page has not arrived yet. */
@@ -166,7 +162,7 @@ export class OpenDocument extends DocumentCalls {
    * reason when it cannot (there is a document in the folder already).
    */
   static async create(backend: Backend, path: string, title: string, exam = false, template: string | null = null): Promise<void> {
-    const reply = await backend.call({ type: "Create", value: { path, title, locale: systemLocale(), exam, template } });
+    const reply = await backend.call({ type: "Create", value: { path, title, locale: localeOfNew(), exam, template } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 

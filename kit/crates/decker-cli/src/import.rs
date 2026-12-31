@@ -54,7 +54,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         None => default_file(source, format)?,
     };
     let diagnostics = write(source, format, &output, arguments.automatic_numbers)?;
-    println!("{} ({})", output.display(), counted(diagnostics.len(), "problem"));
+    println!("{} ({})", output.display(), counted(diagnostics.len(), "{count} problem", "{count} problems"));
     if arguments.tally {
         // A `BTreeMap` keeps its keys in order: the kinds are printed sorted.
         let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
@@ -76,13 +76,12 @@ fn write(source: &Path, format: SourceFormat, output: &Path, automatic: bool) ->
     let kind = if presentation { Kind::Presentation } else { Kind::Document };
     let into_file = matches!(Home::of(output), Home::File { .. });
     if into_file && Kind::of_path(output) != Some(kind) {
-        let what = if presentation {
-            "a presentation needs a name that ends in .dks"
+        let output = output.display();
+        return Err(if presentation {
+            format!("Could not write {output}: a presentation needs a name that ends in .dks.")
         } else {
-            "a document needs a \
-         name that ends in .dkw"
-        };
-        return Err(format!("Could not write {}: {what}.", output.display()));
+            format!("Could not write {output}: a document needs a name that ends in .dkw.")
+        });
     }
     let mut problems = Vec::new();
     // What is read is written into the folder `to`: the output itself, or a folder that is

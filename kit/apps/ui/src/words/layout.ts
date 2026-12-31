@@ -129,4 +129,13 @@ export const layout = {
   "template.Technical report": name("Technical report"),
   "template.Thesis": name("Thesis"),
   "template.Book": name("Book"),
+
+  // The layouts of a new presentation, by their names in the file (starter.rs).
+  "slideLayout.Title slide": name("Title slide"),
+  "slideLayout.Title and content": name("Title and content"),
+  "slideLayout.Section": name("Section"),
+  "slideLayout.Two content": name("Two content"),
+  "slideLayout.Comparison": name("Comparison"),
+  "slideLayout.Title only": name("Title only"),
+  "slideLayout.Blank": name("Blank"),
 } satisfies Table;

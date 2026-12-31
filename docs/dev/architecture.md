@@ -61,9 +61,10 @@ refuses a circle.
 | `decker-session` | An open file: selection, undo, checks, spelling, saving | all above but tex, convert, history |
 | `decker-host` | The messages between a window and the sessions; the log; macros | session, container, convert |
 | `decker-mcp` | The tools of `decker mcp`, for assistants | host |
+| `decker-words` | The sentences in the person's language where no window translates them | nothing |
 | `decker-cli` | The commands (`decker export`...) | the libraries it needs |
 | `decker-mode` | Which app or command is asked for, from how the program was started | nothing |
-| `decker` | The program: the four apps, their windows (Tauri) and the commands | cli, host, mcp, mode |
+| `decker` | The program: the four apps, their windows (Tauri) and the commands | cli, host, mcp, mode, words |
 | `decker-mac` | On a Mac, the program as the library its four apps share | decker |
 | `decker-terminal` | On Windows, the small `decker.exe` of a terminal | mode |
 | `decker-corpus` | Reads test cases kept as files; for tests only | nothing |

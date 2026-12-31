@@ -155,7 +155,7 @@ fn save(output: &Path, pdf: &[u8], pages: usize) -> Result<(), String> {
     let folder = output.parent().unwrap_or(Path::new(""));
     let written = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(output, pdf));
     written.map_err(|error| decker_disk::not_saved(output, &error))?;
-    println!("{} ({})", output.display(), counted(pages, "page"));
+    println!("{} ({})", output.display(), counted(pages, "{count} page", "{count} pages"));
     Ok(())
 }
 

@@ -21,7 +21,8 @@
 use std::collections::BTreeSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use tauri::menu::{Menu, MenuItem};
+use decker_words::told;
+use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID, WINDOW_SUBMENU_ID};
 use tauri::{AppHandle, Manager, State, WebviewWindow, Wry};
 
 /// The name of the Quit of our own in the menu of a Mac.
@@ -144,18 +145,74 @@ pub fn with_menu(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
     })
 }
 
-/// The usual menu of a Mac app, whose Quit is ours: the last line of the first menu, the app's.
-fn asking_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let menu = Menu::default(app)?;
-    let first = menu.items()?.into_iter().next();
-    if let Some(of_app) = first.as_ref().and_then(|first| first.as_submenu()) {
-        if let Some(last) = of_app.items()?.len().checked_sub(1) {
-            of_app.remove_at(last)?;
-        }
-        let name = format!("Quit {}", app.package_info().name);
-        of_app.append(&MenuItem::with_id(app, QUIT, name, true, Some("Cmd+Q"))?)?;
-    }
-    Ok(menu)
+/// The usual menu of a Mac app, in the person's language, whose Quit is ours. The system does the
+/// rest of what is in it: the names alone are given.
+fn asking_menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    type Usual = PredefinedMenuItem<Wry>;
+    let (config, info) = (&handle.config().bundle, handle.package_info());
+    let app = &info.name;
+    let about = AboutMetadata {
+        name: Some(app.clone()),
+        version: Some(info.version.to_string()),
+        copyright: config.copyright.clone(),
+        authors: config.publisher.clone().map(|publisher| vec![publisher]),
+        ..AboutMetadata::default()
+    };
+    let (line, line_before_hide, line_before_quit) =
+        (Usual::separator(handle)?, Usual::separator(handle)?, Usual::separator(handle)?);
+    let (line_in_edit, line_in_window) = (Usual::separator(handle)?, Usual::separator(handle)?);
+    let named = |text: &str| Some(told(text));
+    let of_app = Submenu::with_items(
+        handle,
+        app,
+        true,
+        &[
+            &Usual::about(handle, named(&format!("About {app}")).as_deref(), Some(about))?,
+            &line,
+            &Usual::services(handle, named("Services").as_deref())?,
+            &line_before_hide,
+            &Usual::hide(handle, named(&format!("Hide {app}")).as_deref())?,
+            &Usual::hide_others(handle, named("Hide Others").as_deref())?,
+            &line_before_quit,
+            &MenuItem::with_id(handle, QUIT, told(&format!("Quit {app}")), true, Some("Cmd+Q"))?,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        handle,
+        told("Edit"),
+        true,
+        &[
+            &Usual::undo(handle, named("Undo").as_deref())?,
+            &Usual::redo(handle, named("Redo").as_deref())?,
+            &line_in_edit,
+            &Usual::cut(handle, named("Cut").as_deref())?,
+            &Usual::copy(handle, named("Copy").as_deref())?,
+            &Usual::paste(handle, named("Paste").as_deref())?,
+            &Usual::select_all(handle, named("Select All").as_deref())?,
+        ],
+    )?;
+    let view = Submenu::with_items(
+        handle,
+        told("View"),
+        true,
+        &[&Usual::fullscreen(handle, named("Enter Full Screen").as_deref())?],
+    )?;
+    let close = || Usual::close_window(handle, named("Close Window").as_deref());
+    let window = Submenu::with_id_and_items(
+        handle,
+        WINDOW_SUBMENU_ID,
+        told("Window"),
+        true,
+        &[
+            &Usual::minimize(handle, named("Minimize").as_deref())?,
+            &Usual::maximize(handle, named("Zoom").as_deref())?,
+            &line_in_window,
+            &close()?,
+        ],
+    )?;
+    let file = Submenu::with_items(handle, told("File"), true, &[&close()?])?;
+    let help = Submenu::with_id(handle, HELP_SUBMENU_ID, told("Help"), true)?;
+    Menu::with_items(handle, &[&of_app, &file, &edit, &view, &window, &help])
 }
 
 #[cfg(test)]

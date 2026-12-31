@@ -15,7 +15,11 @@ use secrets::{all, beside, Ways, DECK, DOCUMENT, IN_DECK, IN_DOCUMENT, TANK, THE
 /// Runs `decker` in the folder of a test, and gives what it prints. An edition is added when one is asked for.
 fn decker(home: &Path, edition: Option<&str>, arguments: &[&str]) -> String {
     let mut command = Command::new(env!("CARGO_BIN_EXE_decker"));
-    command.args(arguments).current_dir(home).env("DECKER_SETTINGS_FOLDER", home.join("config"));
+    command
+        .args(arguments)
+        .current_dir(home)
+        .env("DECKER_SETTINGS_FOLDER", home.join("config"))
+        .env("DECKER_LANGUAGE", "en");
     command.args(edition.into_iter().flat_map(|edition| ["--edition", edition]));
     let output = command.output().expect("the program runs");
     let printed = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Catalog } from "./catalog";
 import { fits } from "./holes";
-import { languages, systemLanguage } from "./language.svelte";
+import { languages, localeOfNew, systemLanguage } from "./language.svelte";
 import { readPo, writePo } from "./po";
 import french from "./languages/fr.po?raw";
 
@@ -107,4 +107,23 @@ test("the language of the system is the nearest one there is, else English", () 
   expect(systemLanguage(["ja-JP"])).toBe("en");
   expect(systemLanguage(["ja-JP", "fr"])).toBe("fr");
   expect(systemLanguage(["en-GB", "fr"])).toBe("en");
+});
+
+test("a new document takes the language of the interface, as the system writes it", () => {
+  expect(localeOfNew("fr", ["fr-FR", "en"])).toBe("fr-FR");
+  expect(localeOfNew("fr", ["en-GB", "fr-CA"])).toBe("fr-CA");
+  // The interface is not in the language of the system.
+  expect(localeOfNew("fr", ["en-GB"])).toBe("fr");
+  expect(localeOfNew("fr", ["en-CA"])).toBe("fr-CA");
+  expect(localeOfNew("en", ["fr-FR"])).toBe("en-GB");
+  expect(localeOfNew("en", ["fr-CA"])).toBe("en-CA");
+  expect(localeOfNew("en", [])).toBe("en");
+});
+
+test("a hole for a number, or for an app, holds nothing else", () => {
+  const said = new Catalog("fr", 'msgid "{count} pages"\nmsgstr "{count} pages lues"\n\nmsgid "About {app}"\nmsgstr "À propos de {app}"\n');
+  expect(said.sentence("12 pages")).toBe("12 pages lues");
+  expect(said.sentence("some pages")).toBe("some pages");
+  expect(said.sentence("About decker Write")).toBe("À propos de decker Write");
+  expect(said.sentence("About tides")).toBe("About tides");
 });

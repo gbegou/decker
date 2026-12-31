@@ -1,6 +1,6 @@
 ; The Windows installer of decker: decker Write, decker Stage, decker Talk, decker Library and
 ; the `decker` command, all one program.
-; Made by windows.mjs: `makensis -DVERSION=.. -DSTAGING=.. -DOUT=.. -DICON=.. windows.nsi`.
+; Made by windows.mjs: `makensis -DVERSION=.. -DSTAGING=.. -DOUT=.. -DICON=.. -DLANGUAGES=.. windows.nsi`.
 ; NSIS documentation: https://nsis.sourceforge.io/Docs/
 ;
 ; Run by CI at each push. See docs/dev/installer.md, "First test on Windows".
@@ -29,6 +29,22 @@
 
 Unicode true
 !include "LogicLib.nsh"
+
+; The languages of the installer: English first, which is for those it does not have, and the
+; translations of decker's interface, in the file windows.mjs writes from them (docs/dev/translating.md).
+; Windows' own language chooses.
+LoadLanguageFile "${NSISDIR}\Contrib\Language files\English.nlf"
+LangString DOCUMENT ${LANG_ENGLISH} "decker document"
+LangString PRESENTATION ${LANG_ENGLISH} "decker presentation"
+LangString LAYOUTS ${LANG_ENGLISH} "decker layouts"
+LangString BIBLIOGRAPHY ${LANG_ENGLISH} "Bibliography"
+LangString NOTATIONS ${LANG_ENGLISH} "Notations"
+LangString OPEN_IN_WRITE ${LANG_ENGLISH} "Open folder with decker Write"
+LangString OPEN_IN_STAGE ${LANG_ENGLISH} "Open folder with decker Stage"
+LangString NO_WEBVIEW ${LANG_ENGLISH} "WebView2 is missing. The decker apps need it to open.$\n$\nInstall the Evergreen runtime from https://developer.microsoft.com/microsoft-edge/webview2/ (it is free).$\n$\nClick OK to install decker anyway, or Cancel to stop."
+LangString RUNNING ${LANG_ENGLISH} "decker is running. Close its windows, then click Retry."
+LangString STILL_RUNNING ${LANG_ENGLISH} "decker is running."
+!include "${LANGUAGES}"
 
 Name "decker ${VERSION}"
 OutFile "${OUT}"
@@ -115,7 +131,7 @@ Function CheckWebView2
   ${If} $0 == ""
   ${AndIf} $1 == ""
   ${AndIfNot} ${Silent}
-    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "WebView2 is missing. The decker apps need it to open.$\n$\nInstall the Evergreen runtime from https://developer.microsoft.com/microsoft-edge/webview2/ (it is free).$\n$\nClick OK to install decker anyway, or Cancel to stop." IDOK +2
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(NO_WEBVIEW)" IDOK +2
     Abort
   ${EndIf}
 FunctionEnd
@@ -127,8 +143,8 @@ Function LeaveEarlier
     ClearErrors
     Delete "${PROGRAM}"
     ${If} ${Errors}
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "decker is running. Close its windows, then click Retry." /SD IDCANCEL IDRETRY +2
-      Abort "decker is running."
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(RUNNING)" /SD IDCANCEL IDRETRY +2
+      Abort "$(STILL_RUNNING)"
     ${EndIf}
   ${Loop}
   Delete "$INSTDIR\decker*.exe"
@@ -156,18 +172,18 @@ Section "decker"
   CreateShortCut "$SMPROGRAMS\decker Notations.lnk" "$INSTDIR\decker-library.exe" "notations" "$INSTDIR\notations.ico"
 
   ; Double-click a document or a presentation file.
-  !insertmacro OpenWith ".dkw" "decker.write.document" "decker document" "write.ico" "write" "decker Write"
-  !insertmacro OpenWith ".dks" "decker.stage.presentation" "decker presentation" "stage.ico" "stage" "decker Stage"
+  !insertmacro OpenWith ".dkw" "decker.write.document" "$(DOCUMENT)" "write.ico" "write" "decker Write"
+  !insertmacro OpenWith ".dks" "decker.stage.presentation" "$(PRESENTATION)" "stage.ico" "stage" "decker Stage"
   ; Only offered: the default value of the ending is not written, so the program the person uses for
   ; these files keeps them.
-  !insertmacro OfferFor ".dks" "decker.talk.presentation" "decker presentation" "talk.ico" "talk" "decker Talk"
-  !insertmacro OfferFor ".dkl" "decker.stage.layouts" "decker layouts" "stage.ico" "stage" "decker Stage"
-  !insertmacro OfferFor ".bib" "decker.library.bibliography" "Bibliography" "bibliography.ico" "library" "decker Library"
-  !insertmacro OfferFor ".toml" "decker.library.notations" "Notations" "notations.ico" "library" "decker Library"
+  !insertmacro OfferFor ".dks" "decker.talk.presentation" "$(PRESENTATION)" "talk.ico" "talk" "decker Talk"
+  !insertmacro OfferFor ".dkl" "decker.stage.layouts" "$(LAYOUTS)" "stage.ico" "stage" "decker Stage"
+  !insertmacro OfferFor ".bib" "decker.library.bibliography" "$(BIBLIOGRAPHY)" "bibliography.ico" "library" "decker Library"
+  !insertmacro OfferFor ".toml" "decker.library.notations" "$(NOTATIONS)" "notations.ico" "library" "decker Library"
 
   ; Right-click a folder: open it with Write or Stage.
-  !insertmacro FolderVerb "decker.write" "Open folder with decker Write" "write"
-  !insertmacro FolderVerb "decker.stage" "Open folder with decker Stage" "stage"
+  !insertmacro FolderVerb "decker.write" "$(OPEN_IN_WRITE)" "write"
+  !insertmacro FolderVerb "decker.stage" "$(OPEN_IN_STAGE)" "stage"
   ; Tell Explorer the associations changed, so icons show without signing out.
   System::Call 'Shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 

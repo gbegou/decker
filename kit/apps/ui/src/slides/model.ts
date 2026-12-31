@@ -7,6 +7,7 @@ import type { SlideLayout } from "../wire/SlideLayout";
 import type { Theme } from "../wire/Theme";
 import type { ElementId } from "../wire/ElementId";
 import type { SlidesModel } from "../wire/SlidesModel";
+import { known, say } from "../words/words";
 import type { Rect } from "../wire/Rect";
 import type { Slide } from "../wire/Slide";
 import type { SlideId } from "../wire/SlideId";
@@ -70,6 +71,12 @@ export function findDesign(presentation: SlidesModel | null, container: Containe
 /** A slide of a presentation by its id; `null` when it has none such. */
 export function findSlide(presentation: SlidesModel | null, id: SlideId | null): Slide | null {
   return presentation?.slides.find((slide) => slide.id === id) ?? null;
+}
+
+/** A layout as the person reads it: those of a new presentation have a name in every language, until they are renamed. */
+export function layoutName(name: string): string {
+  const text = `slideLayout.${name}`;
+  return known(text) ? say(text) : name;
 }
 
 /** The names a slide can take its style from: the layouts, then the themes. */

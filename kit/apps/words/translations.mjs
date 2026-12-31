@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installerTexts, nameOf } from "../../installer/languages.mjs";
 import { load } from "./load.mjs";
 import { sentences } from "./rust.mjs";
 
@@ -69,14 +70,16 @@ export const SIGNS = {
       .replace(/ (?=[;?!])/g, "\u202f"),
 };
 
-/** The English of now: the texts of the table, then the sentences of the Rust side, each with where it is from. */
+/** The English of now: the texts of the table, those of the Windows installer, then the sentences of the Rust side, each with where it is from. */
 export function current(parts, crates = join(apps, "../crates")) {
   const table = Object.entries(parts).flatMap(([part, texts]) =>
     Object.entries(texts).map(([name, { kind, text }]) => ({ comments: [`#. ${kind}`, `#: ${part}`], name, english: text })),
   );
+  const script = readFileSync(join(apps, "../installer/windows.nsi"), "utf8");
+  const installer = Object.entries(installerTexts(script)).map(([name, english]) => ({ comments: ["#: installer/windows.nsi"], name: nameOf(name), english }));
   const { found, gone } = sentences(crates);
   const said = [...found].map(([english, where]) => ({ comments: [`#: ${where}`], name: null, english }));
-  return { texts: [...table, ...said], gone };
+  return { texts: [...table, ...installer, ...said], gone };
 }
 
 /** What is wrong with the translations of a file, or not done yet. */

@@ -65,6 +65,7 @@ test("shortcuts are named the same on every system", () => {
 test("shortcuts are shown the way the system writes them", () => {
   expect(shownShortcut("Mod+Shift+Z", false)).toBe("Ctrl+Shift+Z");
   expect(shownShortcut("Mod+Shift+Z", true)).toBe("⌘⇧Z");
+  expect(shownShortcut("Mod+Shift+PageDown", false)).toBe("Ctrl+Shift+Page Down");
 });
 
 test("enter with control is the shortcut of a page break, not a key of the text", () => {

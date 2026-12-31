@@ -32,9 +32,9 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let words = delta.counts.words;
     println!(
         "{}, {}, {}",
-        counted(delta.page_count, "page"),
-        counted(words, "word"),
-        counted(delta.diagnostics.len(), "problem")
+        counted(delta.page_count, "{count} page", "{count} pages"),
+        counted(words, "{count} word", "{count} words"),
+        counted(delta.diagnostics.len(), "{count} problem", "{count} problems")
     );
     outcome(errors, "The document has errors.")
 }
@@ -45,6 +45,10 @@ fn run_presentation(path: &Path) -> Result<(), String> {
     let mut open = presentation::open(path)?;
     let delta = open.refresh(&Engine::new());
     let errors = report::print_presentation(open.presentation(), &delta.diagnostics);
-    println!("{}, {}", counted(delta.slides.len(), "slide"), counted(delta.diagnostics.len(), "problem"));
+    println!(
+        "{}, {}",
+        counted(delta.slides.len(), "{count} slide", "{count} slides"),
+        counted(delta.diagnostics.len(), "{count} problem", "{count} problems")
+    );
     outcome(errors, "The presentation has errors.")
 }

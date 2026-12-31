@@ -17,8 +17,9 @@ use std::path::PathBuf;
 
 use decker_history::{Version, VersionId};
 use decker_host::{Call, Received, Reply, VersionList};
+use decker_words::{tell, told};
 
-use crate::report::counted;
+use crate::report::{counted, in_words};
 use open::{answered, full, host, Key, Opened, Who};
 pub use review::{run as review, ReviewArguments};
 
@@ -128,7 +129,7 @@ fn version(list: &VersionList, named: &str) -> Result<VersionId, String> {
 fn print(version: &Version) {
     let id = version.id.0.get(..SHORT).unwrap_or(&version.id.0);
     let date = version.date.get(..16).unwrap_or(&version.date).replace('T', " ");
-    println!("{id}  {date}  {}  {}", version.author, version.note);
+    println!("{id}  {date}  {}  {}", version.author, told(&version.note));
 }
 
 /// Runs `decker versions`.
@@ -147,14 +148,14 @@ pub fn versions(arguments: &VersionsArguments) -> Result<(), String> {
         return Ok(());
     }
     if let Some(elsewhere) = &list.elsewhere {
-        println!("{elsewhere}");
+        tell!("{elsewhere}");
     }
     if list.versions.is_empty() {
-        println!("No version yet. `decker versions --save` saves one.");
+        tell!("No version yet. `decker versions --save` saves one.");
     }
     list.versions.iter().for_each(print);
     if let Some(place) = &list.shared {
-        println!("Shared through {place}");
+        tell!("Shared through {place}");
     }
     Ok(())
 }
@@ -170,18 +171,22 @@ pub fn compare(arguments: &CompareArguments) -> Result<(), String> {
     let reply = opened.call(Call::CompareVersion { session: opened.session, version: since })?;
     let Reply::Compared(found) = reply else { return Err(String::from("Could not compare the versions.")) };
     let Some(marked) = found.session else {
-        println!("Nothing changed.");
+        tell!("Nothing changed.");
         return Ok(());
     };
     for line in &found.title {
-        println!("{}: {}", line.name, line.after.as_deref().map_or("removed", str::trim));
+        println!(
+            "{}: {}",
+            told(&line.name),
+            line.after.as_deref().map_or_else(|| told("removed"), |after| after.trim().to_string())
+        );
     }
     if !found.layout.is_empty() {
         let fields: Vec<String> = found.layout.iter().map(|field| field.path.join(".")).collect();
-        println!("Layout: {}", fields.join(", "));
+        tell!("Layout: {}", fields.join(", "));
     }
-    found.moved.iter().for_each(|moved| println!("{moved}"));
-    found.files.iter().for_each(|file| println!("File: {file}"));
+    found.moved.iter().for_each(|moved| tell!("{moved}"));
+    found.files.iter().for_each(|file| tell!("File: {file}"));
     let changes = opened.with(marked, |open| (decker_doc::review(open.document()).changes, None))?;
     changes.iter().for_each(|change| println!("{}", review::change_in_words(change)));
     if let Some(output) = &arguments.output {
@@ -199,7 +204,7 @@ pub fn share(arguments: &ShareArguments) -> Result<(), String> {
     let is_address = arguments.place.contains("://");
     let place = if is_address { arguments.place.clone() } else { full(arguments.place.as_ref()).display().to_string() };
     let list = list_of(opened.call(Call::ShareWith { session: opened.session, place })?)?;
-    println!("Shared through {}. `decker send` sends the document.", list.shared.unwrap_or_default());
+    tell!("Shared through {}. `decker send` sends the document.", list.shared.unwrap_or_default());
     Ok(())
 }
 
@@ -209,7 +214,7 @@ pub fn send(arguments: &ExchangeArguments) -> Result<(), String> {
     known(&opened, arguments)?;
     let (key, signer) = (arguments.key.access(), arguments.who.signer());
     let list = list_of(opened.call(Call::Send { session: opened.session, key, signer })?)?;
-    println!("Sent to {}.", list.shared.unwrap_or_default());
+    tell!("Sent to {}.", list.shared.unwrap_or_default());
     Ok(())
 }
 
@@ -237,16 +242,16 @@ pub fn receive(arguments: &ExchangeArguments) -> Result<(), String> {
     let Received { from: Some(from), to_review, conflicts, same_sentence, moved, differences, told_apart, .. } =
         *received
     else {
-        println!("Nothing new.");
+        tell!("Nothing new.");
         return Ok(());
     };
-    println!("Received from {from}.");
-    told(to_review, conflicts, same_sentence, differences, &moved, &told_apart);
+    tell!("Received from {from}.");
+    say_merged(to_review, conflicts, same_sentence, differences, &moved, &told_apart);
     Ok(())
 }
 
 /// Says what a merge brought, a line for each kind of thing.
-fn told(
+fn say_merged(
     to_review: usize,
     conflicts: usize,
     same_sentence: usize,
@@ -254,20 +259,37 @@ fn told(
     moved: &[String],
     told_apart: &[(String, String)],
 ) {
-    println!("{} to review", counted(to_review, "change"));
+    println!("{}", counted(to_review, "{count} change to review", "{count} changes to review"));
     if conflicts > 0 {
-        println!("{} where you both changed the same words", counted(conflicts, "place"));
+        println!(
+            "{}",
+            counted(
+                conflicts,
+                "{count} place where you both changed the same words",
+                "{count} places where you both changed the same words"
+            )
+        );
     }
     if same_sentence > 0 {
-        println!("{} to read again: you both changed it", counted(same_sentence, "sentence"));
+        println!(
+            "{}",
+            counted(
+                same_sentence,
+                "{count} sentence to read again: you both changed it",
+                "{count} sentences to read again: you both changed them"
+            )
+        );
     }
     if differences > 0 {
-        println!("{} to make outside the text", counted(differences, "choice"));
+        println!(
+            "{}",
+            counted(differences, "{count} choice to make outside the text", "{count} choices to make outside the text")
+        );
     }
-    moved.iter().for_each(|line| println!("{line}"));
-    told_apart.iter().for_each(|(theirs, here)| println!("Their {theirs} is {here} here"));
+    moved.iter().for_each(|line| tell!("{line}"));
+    told_apart.iter().for_each(|(theirs, here)| tell!("Their {theirs} is {here} here"));
     if to_review + differences > 0 {
-        println!("`decker review` lists them.");
+        tell!("`decker review` lists them.");
     }
 }
 
@@ -291,10 +313,10 @@ pub fn merge(arguments: &MergeArguments) -> Result<(), String> {
         return Err(String::from("Could not merge the Word file."));
     };
     opened.save()?;
-    merged.problems.iter().for_each(|problem| eprintln!("{problem}"));
-    println!("Merged the changes of {}.", merged.from);
+    merged.problems.iter().for_each(|problem| eprintln!("{}", in_words(problem)));
+    tell!("Merged the changes of {}.", merged.from);
     let one = &merged;
-    told(one.to_review, one.conflicts, one.same_sentence, one.differences, &one.moved, &one.told_apart);
+    say_merged(one.to_review, one.conflicts, one.same_sentence, one.differences, &one.moved, &one.told_apart);
     Ok(())
 }
 

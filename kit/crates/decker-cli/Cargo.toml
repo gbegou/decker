@@ -25,6 +25,8 @@ decker-typeset.workspace = true
 decker-session.workspace = true
 # The names of the apps and of the commands, which the program knows before it reads the command line.
 decker-mode.workspace = true
+# What a command says, in the person's language.
+decker-words.workspace = true
 decker-convert.workspace = true
 decker-history.workspace = true
 decker-host.workspace = true

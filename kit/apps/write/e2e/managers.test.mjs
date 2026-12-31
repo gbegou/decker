@@ -86,8 +86,8 @@ test("an entry is cited from the bibliography's own window", async () => {
   const { page, file } = await rig.open(TEXT, {}, { docked: false });
   const popup = await opens(page, "View", "toggleBibliography");
   const panel = popup.getByRole("region", { name: "Bibliography" });
-  await panel.getByRole("button", { name: "Paste BibTeX" }).click();
-  await panel.getByLabel("BibTeX or CSL-JSON").fill(BOOK);
+  await panel.getByRole("button", { name: "Paste entries" }).click();
+  await panel.getByLabel("BibTeX, RIS or CSL-JSON").fill(BOOK);
   await panel.getByRole("button", { name: "Add entries" }).click();
   const entry = panel.getByRole("article", { name: "knuth1984" });
   await entry.waitFor();

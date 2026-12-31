@@ -53,6 +53,7 @@ pub fn start() -> bool {
 /// Runs an app until its last window closes.
 #[cfg(feature = "apps")]
 fn open(start: Start) -> bool {
+    decker_words::speak(decker_session::Settings::standard().language().as_deref());
     match start.app {
         App::Write => apps::write::run(start),
         App::Stage => apps::stage::run(start),
@@ -65,6 +66,7 @@ fn open(start: Start) -> bool {
 /// A program built without the windows (the feature `apps`) has no app to run.
 #[cfg(not(feature = "apps"))]
 fn open(start: Start) -> bool {
-    eprintln!("decker: {}", start.app.not_in_this_version());
+    decker_words::speak(decker_session::Settings::standard().language().as_deref());
+    eprintln!("decker: {}", decker_words::told(&start.app.not_in_this_version()));
     false
 }

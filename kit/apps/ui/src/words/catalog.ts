@@ -19,6 +19,12 @@ interface Pattern {
 const DEEPEST = 4;
 const REMEMBERED = 500;
 
+/**
+ * The holes that only hold one kind of value: a number, the name of an app. "{count} pages" is not found in "some pages",
+ * nor "About {app}" in a title such as "About tides".
+ */
+const HOLDS: Record<string, RegExp> = { count: /^\d+$/, app: /^decker/ };
+
 /** The values an English sentence was made with, when it was made from this one. */
 function valuesOf(said: string, { pieces, holes }: Pattern): string[] | null {
   const first = pieces[0]!;
@@ -35,7 +41,7 @@ function valuesOf(said: string, { pieces, holes }: Pattern): string[] | null {
   }
   if (from > said.length - last.length) return null;
   values.push(said.slice(from, said.length - last.length));
-  return values;
+  return holes.every((hole, rank) => HOLDS[hole]?.test(values[rank]!) ?? true) ? values : null;
 }
 
 export class Catalog {

@@ -56,6 +56,8 @@ decker-host.workspace = true
 decker-mcp.workspace = true
 # Which app is asked for.
 decker-mode.workspace = true
+# The menu of a Mac, and the boxes shown without a window, in the person's language.
+decker-words.workspace = true
 # What a library is.
 decker-session.workspace = true
 log.workspace = true
