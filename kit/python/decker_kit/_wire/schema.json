@@ -14873,6 +14873,62 @@
         {
           "properties": {
             "type": {
+              "const": "PictureThere",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PicturesIn",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "place": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "place"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Use",
               "type": "string"
             },
@@ -15174,6 +15230,29 @@
             },
             "value": {
               "$ref": "#/$defs/KeptPicture"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PictureThere",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PictureThere"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -18472,6 +18551,21 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "PictureThere": {
+      "properties": {
+        "differs": {
+          "$ref": "#/$defs/PictureInfo"
+        },
+        "file": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "differs"
+      ],
       "type": "object"
     },
     "Place": {

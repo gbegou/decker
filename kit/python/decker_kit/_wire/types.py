@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "f6da64214e834c23"
+SCHEMA_FINGERPRINT = "e930996eb65a941a"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4779,6 +4779,26 @@ class ManagerCall_UsedIn(t.TypedDict):
     value: "ManagerCall_UsedIn_Value"
 
 
+class ManagerCall_PictureThere_Value(t.TypedDict):
+    file: str
+    session: "SessionId"
+
+
+class ManagerCall_PictureThere(t.TypedDict):
+    type: t.Literal["PictureThere"]
+    value: "ManagerCall_PictureThere_Value"
+
+
+class ManagerCall_PicturesIn_Value(t.TypedDict):
+    place: str
+    session: "SessionId"
+
+
+class ManagerCall_PicturesIn(t.TypedDict):
+    type: t.Literal["PicturesIn"]
+    value: "ManagerCall_PicturesIn_Value"
+
+
 class ManagerCall_Use_Value(t.TypedDict):
     clash: "OnClash"
     insert: bool
@@ -4804,7 +4824,7 @@ class ManagerCall_Show(t.TypedDict):
     value: "ManagerCall_Show_Value"
 
 
-ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_Pictures", "ManagerCall_ChangePictures", "ManagerCall_SmallPicture", "ManagerCall_KeepPicture", "ManagerCall_KeepPictureData", "ManagerCall_SendPicture", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_SetSigner", "ManagerCall_SetLanguage", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
+ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_Pictures", "ManagerCall_ChangePictures", "ManagerCall_SmallPicture", "ManagerCall_KeepPicture", "ManagerCall_KeepPictureData", "ManagerCall_SendPicture", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_SetSigner", "ManagerCall_SetLanguage", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_PictureThere", "ManagerCall_PicturesIn", "ManagerCall_Use", "ManagerCall_Show"]
 
 
 class _ManagerOptions_Optional(t.TypedDict, total=False):
@@ -4859,6 +4879,11 @@ class ManagerReply_SmallPicture(t.TypedDict):
 class ManagerReply_PictureKept(t.TypedDict):
     type: t.Literal["PictureKept"]
     value: "KeptPicture"
+
+
+class ManagerReply_PictureThere(t.TypedDict):
+    type: t.Literal["PictureThere"]
+    value: t.Optional["PictureThere"]
 
 
 class ManagerReply_Text(t.TypedDict):
@@ -4974,7 +4999,7 @@ class ManagerReply_Cited(t.TypedDict):
     value: t.List["Citing"]
 
 
-ManagerReply = t.Union["ManagerReply_Opened", "ManagerReply_NoLibrary", "ManagerReply_State", "ManagerReply_Pictures", "ManagerReply_SmallPicture", "ManagerReply_PictureKept", "ManagerReply_Text", "ManagerReply_Formatted", "ManagerReply_PaperTaken", "ManagerReply_Dropped", "ManagerReply_Files", "ManagerReply_FilePlan", "ManagerReply_Filed", "ManagerReply_Found", "ManagerReply_MayNotLookUp", "ManagerReply_Taken", "ManagerReply_Proposals", "ManagerReply_Options", "ManagerReply_Places", "ManagerReply_Names", "ManagerReply_Used", "ManagerReply_NewKeys", "ManagerReply_Cited"]
+ManagerReply = t.Union["ManagerReply_Opened", "ManagerReply_NoLibrary", "ManagerReply_State", "ManagerReply_Pictures", "ManagerReply_SmallPicture", "ManagerReply_PictureKept", "ManagerReply_PictureThere", "ManagerReply_Text", "ManagerReply_Formatted", "ManagerReply_PaperTaken", "ManagerReply_Dropped", "ManagerReply_Files", "ManagerReply_FilePlan", "ManagerReply_Filed", "ManagerReply_Found", "ManagerReply_MayNotLookUp", "ManagerReply_Taken", "ManagerReply_Proposals", "ManagerReply_Options", "ManagerReply_Places", "ManagerReply_Names", "ManagerReply_Used", "ManagerReply_NewKeys", "ManagerReply_Cited"]
 
 
 class _Margins_Optional(t.TypedDict, total=False):
@@ -5824,6 +5849,11 @@ class _PictureTexts_Optional(t.TypedDict, total=False):
 
 class PictureTexts(_PictureTexts_Optional):
     pass
+
+
+class PictureThere(t.TypedDict):
+    differs: "PictureInfo"
+    file: str
 
 
 class Place_Document(t.TypedDict):

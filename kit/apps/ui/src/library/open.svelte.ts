@@ -185,6 +185,12 @@ export class OpenLibrary {
     return reply?.type === "SmallPicture" && reply.value ? `data:image/png;base64,${reply.value}` : null;
   }
 
+  /** The pictures of the library that the document at `place` has copies of, whatever their names there. */
+  async picturesIn(place: string): Promise<string[]> {
+    const reply = await this.ask({ type: "PicturesIn", value: { session: this.session, place } });
+    return reply?.type === "Names" ? reply.value : [];
+  }
+
   /** Copies a picture file into the library. Those with the same `group` are one step of undo. */
   async keepPicture(file: string | File, group: number | null = null): Promise<KeptPicture> {
     const session = this.session;

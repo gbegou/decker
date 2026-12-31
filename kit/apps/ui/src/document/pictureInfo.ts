@@ -5,7 +5,21 @@ import type { Figure } from "../wire/Figure";
 import type { PictureChange } from "../wire/PictureChange";
 import { plainOf } from "./plain";
 import type { PictureInfo } from "../wire/PictureInfo";
+import type { KeptPicture } from "../wire/KeptPicture";
+import type { PictureThere } from "../wire/PictureThere";
 import type { Text } from "../wire/Text";
+
+/** What a panel asks about a picture of an open file: a document, a presentation, a drawing (`session/openFile.svelte.ts`). */
+export interface PictureCalls {
+  /** What the file of the picture says of itself. */
+  pictureSays(file: string): Promise<PictureInfo | null>;
+  /** What the person's library says of it; `null` when it is not there. */
+  pictureThere(file: string): Promise<PictureThere | null>;
+  /** Sends it to the person's library, with its alt text; `replace` changes what the library says otherwise. */
+  sendPicture(file: string, alt: string, replace: boolean): Promise<KeptPicture | null>;
+  /** Grows when the library changed. */
+  readonly libraryRevision?: number;
+}
 
 /** What is known of the picture of a file; empty when nothing is. */
 export function infoOf(pictures: PictureInfo[] | null, file: string): PictureInfo {
@@ -22,6 +36,13 @@ export function offered(info: PictureInfo, said: PictureInfo | null): Partial<Pi
     if (info.credit[field] === "" && said.credit[field] !== "") change[field] = said.credit[field];
   }
   return Object.keys(change).length > 0 ? change : null;
+}
+
+/** What the library says otherwise than is known here, as the change that takes it; `null` when it is nothing. */
+export function libraryOffer(there: PictureThere | null): Partial<PictureChange> | null {
+  if (!there) return null;
+  const nothing = { file: there.file, caption: [], credit: { author: "", license: "", link: "" } };
+  return offered(nothing, there.differs);
 }
 
 /** An offer in words, on one line. */

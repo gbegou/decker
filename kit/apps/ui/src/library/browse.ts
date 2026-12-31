@@ -83,14 +83,19 @@ export function clicked(chosen: Chosen, listed: string[], key: string, how: { ex
 /** How many entries Page Up and Page Down pass. */
 const PAGE = 10;
 
-/** Where a key of the keyboard goes in the list; `null` for a key that does not move. */
-export function moved(chosen: Chosen, listed: string[], key: string, extend: boolean): Chosen | null {
+/**
+ * Where a key of the keyboard goes in the list; `null` for a key that does not move. `across` is how many entries stand
+ * side by side, for a list of cards: up and down then pass a line of them, left and right one.
+ */
+export function moved(chosen: Chosen, listed: string[], key: string, extend: boolean, across: number | null = null): Chosen | null {
   if (listed.length === 0) return null;
   const here = chosen.at === null ? -1 : listed.indexOf(chosen.at);
   const last = listed.length - 1;
+  const line = across ?? 1;
   const places: Record<string, number> = {
-    ArrowDown: here + 1,
-    ArrowUp: here < 0 ? 0 : here - 1,
+    ArrowDown: here < 0 ? 0 : here + line,
+    ArrowUp: here < 0 ? 0 : here - line,
+    ...(across === null ? {} : { ArrowRight: here + 1, ArrowLeft: here < 0 ? 0 : here - 1 }),
     PageDown: here + PAGE,
     PageUp: here - PAGE,
     Home: 0,
@@ -98,6 +103,8 @@ export function moved(chosen: Chosen, listed: string[], key: string, extend: boo
   };
   const wanted = places[key];
   if (wanted === undefined) return null;
+  // Above the first line of cards there is nothing: the first card is not above the third.
+  if (line > 1 && key === "ArrowUp" && wanted < 0) return chosen;
   const next = listed[Math.min(last, Math.max(0, wanted))] ?? "";
   return clicked(chosen, listed, next, { extend, add: false });
 }

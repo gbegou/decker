@@ -295,5 +295,25 @@ fn a_picture_goes_from_a_document_to_the_library_and_from_it_to_a_presentation()
         let text = source(host, shown);
         assert!(text.contains("figures/tank.svg") && text.contains("credit = \"Ana\""), "{text}");
         assert!(talk.join("figures/tank.svg").is_file());
+
+        // The library knows its picture among those of the presentation, whatever its name is there.
+        let there =
+            |place: &Path| manager(host, "PicturesIn", json!({"session": session, "place": place}))["value"].clone();
+        assert_eq!(there(&talk), json!(["tank.svg"]));
+
+        // What the library says since is told to who asks, and changes nothing in the document.
+        let there =
+            |file: &str| manager(host, "PictureThere", json!({"session": shown, "file": file}))["value"].clone();
+        let same = there("figures/tank.svg");
+        assert_eq!((&same["file"], &same["differs"]["credit"]["author"]), (&json!("tank.svg"), &json!("")));
+        assert_eq!(same["differs"]["caption"], json!([]));
+        let texts = json!({"caption": "The long tank.", "credit": "Ana"});
+        let change = json!({"type": "Set", "value": {"file": "tank.svg", "texts": texts}});
+        manager(host, "ChangePictures", json!({"session": session, "change": change}));
+        let other = there("figures/tank.svg")["differs"].clone();
+        assert!(other["caption"].to_string().contains("long tank"), "{other}");
+        assert_eq!(other["credit"]["author"], "", "both say the same");
+        assert!(!source(host, shown).contains("long"));
+        assert!(there("figures/other.svg").is_null());
     });
 }

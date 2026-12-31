@@ -43,7 +43,7 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
 ]);
 
 /** The questions about a library that take long: doi.org answers when it likes, a photograph is drawn small. */
-const SLOW_QUESTIONS: ReadonlySet<ManagerCall["type"]> = new Set<ManagerCall["type"]>(["LookUp", "Show", "Places", "UsedIn", "Formatted", "SmallPicture"]);
+const SLOW_QUESTIONS: ReadonlySet<ManagerCall["type"]> = new Set<ManagerCall["type"]>(["LookUp", "Show", "Places", "UsedIn", "Formatted", "SmallPicture", "PicturesIn", "PictureThere"]);
 
 /** Whether a call goes at once, whatever is still waiting for its answer. */
 export function standsAside(call: Call): boolean {

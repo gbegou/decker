@@ -24,6 +24,13 @@ same pieces as a document's manager:
 | What the window asks | `Call::BibEntries`, `ChangeBibEntries`, `Notations`, `ChangeNotations` | the same calls, with the number of the library |
 | Undo | the history of the document or the presentation: a step holds what the file was and what follows it in the text | texts of the file, in `OpenLibrary` |
 
+What is held differs from one kind to another, and `LibraryContent` (`manager/content.rs`) is where that is said: how the text is read,
+which change it takes, what a window is shown, what goes to a document. `OpenLibrary` has the rest once, and asks its content.
+
+The three windows have one list, `ui/src/parts/library/ManagedList.svelte`: the search, the keywords, choosing with the mouse and
+the keyboard. A window gives it what was found, how an entry looks, and one of three shapes: rows, cards, or sections under
+titles.
+
 The pictures have one call of their own to list them and one to change them (`ManagerCall::Pictures`, `ChangePictures`), since a document has
 no manager of pictures. All the rest is shared: `LibraryKind` in the settings and on the command line, the reading and the writing, undo, the
 watch, the errands, the frame of the window. In the interface, what differs from one kind to another is a table, `ui/src/library/kinds.ts`:

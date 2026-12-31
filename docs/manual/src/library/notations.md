@@ -14,7 +14,8 @@ form.
 
 ## Keeping it in order
 
-- **Search** looks through names, symbols and descriptions in every language.
+- **Search** looks through names, symbols and descriptions in every language. If your notations have keywords, click one
+  under the search to see only the notations that have it.
 - **Groups** keep related symbols together. The list and the exports follow their order.
 - **Languages** adds a language to the whole library. If you leave a text empty, decker uses the first
   language's.

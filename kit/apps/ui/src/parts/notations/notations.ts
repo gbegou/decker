@@ -2,6 +2,9 @@
 // grouped, what a name may be, what is put in the text for an entry, and which lines of a
 // preamble review are taken. The panel (`Notations.svelte`) only draws it.
 
+import { matching } from "../../library/search";
+import type { KeywordCount } from "../../wire/KeywordCount";
+import { hasKeywords, mergeKnown } from "../bibliography/keywords";
 import type { EntryEdit } from "../../wire/EntryEdit";
 import type { EntryKind } from "../../wire/EntryKind";
 import type { GroupRow } from "../../wire/GroupRow";
@@ -118,21 +121,16 @@ export function nameProblem(name: string, taken: string[]): NameProblem | null {
   return taken.includes(trimmed) ? "taken" : null;
 }
 
-/** Everything of an entry a search looks in, in lower case. */
+/** Everything of an entry a search looks in. */
 function haystack(entry: EntryEdit): string {
   const symbols = entry.symbol.flatMap((one) => [one.typst, one.latex]);
   const texts = [entry.description, entry.units, entry.short, entry.long].flatMap((words) => words.map((one) => one.text));
-  return [entry.name, ...symbols, ...texts, entry.group, ...entry.keywords].join(" ").toLowerCase();
+  return [entry.name, ...symbols, ...texts, entry.group, ...entry.keywords].join(" ");
 }
 
 /** The rows whose name, symbol, words or keywords have all the words of `query`. */
 export function filterRows(rows: NotationRow[], query: string): NotationRow[] {
-  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
-  if (words.length === 0) return rows;
-  return rows.filter((row) => {
-    const text = haystack(row.entry);
-    return words.every((word) => text.includes(word));
-  });
+  return matching(rows, query, (row) => haystack(row.entry));
 }
 
 /** A section of the list: a group and the rows in it. */
@@ -278,12 +276,7 @@ export function allGroups(own: GroupRow[], library: GroupRow[]): { group: GroupR
 
 /** The entries of the library whose name, summary, words, group or keywords have all the words of `query`. */
 export function filterLibrary(entries: LibraryNotation[], query: string): LibraryNotation[] {
-  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
-  if (words.length === 0) return entries;
-  return entries.filter((entry) => {
-    const text = [entry.name, entry.summary, entry.description, entry.group, ...entry.keywords].join(" ").toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  return matching(entries, query, (entry) => [entry.name, entry.summary, entry.description, entry.group, ...entry.keywords].join(" "));
 }
 
 /** A section of the library's list. */
@@ -305,4 +298,14 @@ export function librarySections(entries: LibraryNotation[], groups: GroupRow[], 
   const loose = entries.filter((entry) => entry.group === "" || !known.has(entry.group));
   if (loose.length > 0) sections.push({ key: "", title: "", depth: 0, entries: loose });
   return sections;
+}
+
+/** The keywords of the notations listed, each with how many have it, the most used first. */
+export function keywordCounts(rows: NotationRow[]): KeywordCount[] {
+  return mergeKnown(rows.flatMap((row) => row.entry.keywords.map((keyword) => ({ keyword, count: 1 }))));
+}
+
+/** The rows that have all the keywords chosen. */
+export function withKeywords(rows: NotationRow[], wanted: string[]): NotationRow[] {
+  return rows.filter((row) => hasKeywords(row.entry, wanted));
 }

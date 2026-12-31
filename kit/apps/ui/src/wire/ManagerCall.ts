@@ -394,6 +394,22 @@ kind: LibraryKind,
 /**
  * The path of the document.
  */
+place: string, } } | { "type": "PictureThere", "value": { 
+/**
+ * The document.
+ */
+session: SessionId, 
+/**
+ * The picture, as the document names it.
+ */
+file: string, } } | { "type": "PicturesIn", "value": { 
+/**
+ * The library.
+ */
+session: SessionId, 
+/**
+ * The path of the document.
+ */
 place: string, } } | { "type": "Use", "value": { 
 /**
  * The library they come from.

@@ -32,6 +32,7 @@ import type { Now } from "../wire/Now";
 import type { Offer } from "../wire/Offer";
 import type { Outside } from "../wire/Outside";
 import type { PictureInfo } from "../wire/PictureInfo";
+import type { PictureThere } from "../wire/PictureThere";
 import type { PdfChoices } from "../wire/PdfChoices";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
@@ -455,6 +456,12 @@ export abstract class OpenFile {
     if (reply?.type === "PictureKept") return reply.value;
     await showLibrary(this.backend, "Pictures", this.session);
     return null;
+  }
+
+  /** What the person's library says of a picture of this file; `null` when they have none, or it is not in it. */
+  async pictureThere(file: string): Promise<PictureThere | null> {
+    const reply = await askLibraries(this.backend, { type: "PictureThere", value: { session: this.session, file } });
+    return reply?.type === "PictureThere" ? reply.value : null;
   }
 
   /**

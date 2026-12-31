@@ -144,6 +144,12 @@ files, for the reasons above, and a folder can be synced and looked at without d
 - **From the library** (`ManagerCall::Use`, the call of the entries too): the errand carries the path of the library instead of a text, and
   the program that has the document reads the pictures. The copy, what is known of it and the figure are one step of
   undo (`insert_library_pictures`, in `open/` and `slides/`). What the document says already of the same picture stays.
+- **What the library says since** (`ManagerCall::PictureThere`): the panel of a picture asks whether the library has the same file and
+  what it says otherwise, and asks again when the library changes. The answer is a line with a button
+  (`parts/inspect/PictureLibrary.svelte`), never a change: a caption often differs on purpose. The alt text is not compared, since a
+  document has one for each figure.
+- **In document** (`ManagerCall::PicturesIn`): the document lists the paths of its pictures, and the library compares the files, by length
+  and then byte for byte. The names are of no use, since a copy may have another.
 - **Removing** takes the entry out and leaves the file: Undo brings back the words, and a file it could not bring back would be lost.
 - **Small pictures** are drawn by Typst, which reads every format a page can show and runs nothing an SVG holds. The host keeps them
   until the file changes. The window asks for one when it comes in sight.

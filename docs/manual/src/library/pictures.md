@@ -28,6 +28,8 @@ the library has another caption or credit, decker asks before it replaces anythi
 
 **Search** looks through file names, captions, credits, alt texts and keywords. Click a keyword to see only the pictures that have it.
 
+If a document is chosen at the top of the window, **In document** marks the pictures it already has.
+
 Click a picture to see what the library knows about it. You can change any field, and decker saves it when you leave the
 field. **Undo** takes it back.
 
@@ -40,3 +42,8 @@ library, double-click the picture, or select it and click **Insert**.
 
 The document gets its own copy, with the caption, the credit and the alt text. Your co-authors don't need your library,
 and nothing in the document changes if you edit the library later.
+
+## When the library changes
+
+Say you correct a credit in the library. The next time you select that picture in a document, the panel shows what your
+library says. Click **Use library version** to take it, or just carry on: decker changes nothing until you click.

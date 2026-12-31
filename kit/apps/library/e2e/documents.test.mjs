@@ -292,3 +292,16 @@ test("the notations of a file are listed, changed, exported and inserted", async
   await paper.close();
   await page.close();
 });
+
+test("the notations are reduced by their keywords and by the words searched for", async () => {
+  const text = NOTATIONS.replace('units = "m"\n', 'units = "m"\nkeywords = ["bores"]\n').replace('{ en = "Enthalpy" }\n', '{ en = "Enthalpy" }\nkeywords = ["bores", "heat"]\n');
+  const { page } = await rig.open(text, { kind: "Notations" });
+  const shown = page.getByRole("region", { name: "Notations" }).getByRole("article");
+  const words = page.getByRole("group", { name: "Filter by keyword" });
+  await until(async () => (await shown.count()) === 4, "all of them");
+  await words.getByRole("button", { name: /bores/ }).click();
+  await until(async () => (await shown.count()) === 2, "those about bores");
+  await page.getByRole("searchbox").fill("enthalpy");
+  await until(async () => (await shown.count()) === 1, "with the word too");
+  await page.close();
+});

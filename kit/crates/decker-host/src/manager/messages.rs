@@ -8,7 +8,7 @@
 use decker_science::bib::KeyRule;
 use decker_session::{
     BibEntryEdit, BibEntryField, EntryFiles, ExportForm, FilePlan, FileRule, FilesFiled, Filing, KeptPicture,
-    LibraryKind, LibraryPictures, LibraryProposal, LibraryState, OnClash, PictureLibraryChange, Profile,
+    LibraryKind, LibraryPictures, LibraryProposal, LibraryState, OnClash, PictureLibraryChange, PictureThere, Profile,
     ProposalAnswer, Taking,
 };
 use serde::{Deserialize, Serialize};
@@ -355,6 +355,21 @@ pub enum ManagerCall {
         /// The path of the document.
         place: String,
     },
+    /// What the person's library says of a picture of an open document or presentation, to offer what it says otherwise.
+    /// Answered by [`ManagerReply::PictureThere`]; the document hears from then on when the library changes.
+    PictureThere {
+        /// The document.
+        session: SessionId,
+        /// The picture, as the document names it.
+        file: String,
+    },
+    /// The pictures of a library that an open document has copies of. Answered by [`ManagerReply::Names`].
+    PicturesIn {
+        /// The library.
+        session: SessionId,
+        /// The path of the document.
+        place: String,
+    },
     /// Put entries in an open document. Answered by [`ManagerReply::Used`].
     Use {
         /// The library they come from.
@@ -434,6 +449,8 @@ pub enum ManagerReply {
     SmallPicture(Option<String>),
     /// A picture was given to a library: what became of it.
     PictureKept(KeptPicture),
+    /// What the person's library says of a picture; `None` when they have no library, or it does not have the picture.
+    PictureThere(Option<PictureThere>),
     /// What was asked for as a text: a file to import, or entries in another form.
     Text(String),
     /// Entries as a style prints them: key and HTML, those that could be read.

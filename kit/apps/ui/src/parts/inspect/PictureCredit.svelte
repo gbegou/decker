@@ -7,14 +7,13 @@
   import { isDrawing } from "../../document/drawing";
   import { keptFields, unsentFields } from "../../document/kept.svelte";
   import { plainOf, textOf } from "../../document/plain";
-  import { changeOf, infoOf, offered, offerWords } from "../../document/pictureInfo";
+  import { changeOf, infoOf, offered, offerWords, type PictureCalls } from "../../document/pictureInfo";
   import type { CreditPlace } from "../../wire/CreditPlace";
   import type { PictureChange } from "../../wire/PictureChange";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import { say } from "../../words/words";
-  import type { KeptPicture } from "../../wire/KeptPicture";
   import WrappedField from "../WrappedField.svelte";
-  import SendPicture from "./SendPicture.svelte";
+  import PictureLibrary from "./PictureLibrary.svelte";
 
   interface Props {
     /** The file, as the figure or the slide names it. */
@@ -27,10 +26,10 @@
     credit: CreditPlace;
     /** Whether the credit can go elsewhere than under the picture: on a slide. */
     onSlide?: boolean;
-    /** Asks what the file of a picture says of itself. */
-    says: (file: string) => Promise<PictureInfo | null>;
-    /** Sends it to the person's library of pictures; `replace` changes what the library says otherwise. */
-    onsend: (file: string, replace: boolean) => Promise<KeptPicture | null>;
+    /** Its alt text here, which goes to the library with it. */
+    alt: string;
+    /** Asks about it: the document or presentation it is in. */
+    calls: PictureCalls;
     /** Called with a change of what is known of the picture. */
     onchange: (change: PictureChange) => void;
     /** Shows the caption here, or not. */
@@ -38,7 +37,7 @@
     /** Shows the credit at a place, or not. */
     oncredit: (place: CreditPlace) => void;
   }
-  let { file, pictures, captioned, credit, onSlide = false, says, onsend, onchange, oncaption, oncredit }: Props = $props();
+  let { file, pictures, captioned, credit, onSlide = false, alt, calls, onchange, oncaption, oncredit }: Props = $props();
   const kept = keptFields();
   const unsent = unsentFields();
 
@@ -55,7 +54,7 @@
   $effect(() => {
     const asked = file;
     // Nothing is offered when it cannot be read: the fields are there all the same.
-    says(asked).then(
+    calls.pictureSays(asked).then(
       (info) => (said = { file: asked, info }),
       () => (said = null),
     );
@@ -157,7 +156,7 @@
   <!-- A drawing is a folder of the document, not a file a library can hold. -->
   {#if !isDrawing(file)}
     <!-- What was said of one picture is not said of the next. -->
-    {#key file}<SendPicture send={(replace) => onsend(file, replace)} />{/key}
+    {#key file}<PictureLibrary {file} {info} {alt} {calls} ontake={(change) => onchange(changeOf(file, change))} />{/key}
   {/if}
 </div>
 

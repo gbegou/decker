@@ -9,7 +9,7 @@
   import { cropField, cropWith, percentOf, pictureOf, shareOf, SIDES } from "../../document/figures";
   import type { Block } from "../../wire/Block";
   import type { Figure } from "../../wire/Figure";
-  import type { KeptPicture } from "../../wire/KeptPicture";
+  import type { PictureCalls } from "../../document/pictureInfo";
   import type { LabelHints } from "../../wire/LabelHints";
   import type { Picture } from "../../wire/Picture";
   import { say } from "../../words/words";
@@ -30,10 +30,8 @@
     onlabel: (label: string | null, picture: number) => void;
     /** What is known of the pictures of the document; `null` until it is read. */
     pictures: PictureInfo[] | null;
-    /** Asks what the file of a picture says of itself. */
-    says: (file: string) => Promise<PictureInfo | null>;
-    /** Sends a picture to the person's library, with its alt text. */
-    onsend: (file: string, alt: string, replace: boolean) => Promise<KeptPicture | null>;
+    /** Asks about a picture: the document it is in. */
+    calls: PictureCalls;
     /** Changes what is known of a picture. */
     oninfo: (change: PictureChange) => void;
     /** Shows the caption of a picture of the figure, or not. */
@@ -45,7 +43,7 @@
     /** The field of the label of the figure, put at the end. */
     children: Snippet;
   }
-  let { block, figure, onchange, hints, onlabel, pictures, says, onsend, oninfo, oncaption, ondrawing, onaddpicture, children }: Props = $props();
+  let { block, figure, onchange, hints, onlabel, pictures, calls, oninfo, oncaption, ondrawing, onaddpicture, children }: Props = $props();
   const kept = keptFields();
 
   /** Changes one picture of the figure. */
@@ -92,8 +90,8 @@
       <PictureCredit
         file={picture.source}
         {pictures}
-        {says}
-        onsend={(file, replace) => onsend(file, picture.alt, replace)}
+        alt={picture.alt}
+        {calls}
         captioned={(figure.pictures.length > 1 ? picture.caption : figure.caption).length > 0}
         credit={picture.credit}
         onchange={oninfo}

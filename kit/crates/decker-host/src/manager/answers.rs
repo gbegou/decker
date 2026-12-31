@@ -14,7 +14,7 @@ use decker_science::bib::{
     KEY_PARTS, KEY_PATTERNS,
 };
 use decker_science::csl::STYLES;
-use decker_session::{Added, BibEntryEdit, ExportForm, FileRule, LibraryKind, OnClash, OpenLibrary};
+use decker_session::{Added, BibEntryEdit, FileRule, LibraryKind, OnClash, OpenLibrary};
 
 use super::errands::{Done, Errand, Gift, Shown};
 use super::messages::{ManagerCall, ManagerOptions, ManagerReply};
@@ -304,15 +304,8 @@ impl Host {
         let Some(library) = self.library_of(session) else { return unknown(session) };
         let (kind, text) = {
             let open = locked(&library);
-            let kind = open.kind();
-            let text = match kind {
-                LibraryKind::Bibliography => open.exported(&names, ExportForm::Bibtex),
-                LibraryKind::Notations => open.exported(&names, ExportForm::Notations),
-                // The pictures are read where they go (`pictures.rs`).
-                LibraryKind::Pictures => Ok(open.path().display().to_string()),
-            };
-            match text {
-                Ok(text) => (kind, text),
+            match open.given(&names) {
+                Ok(text) => (open.kind(), text),
                 Err(why) => return Reply::Failed(why),
             }
         };
