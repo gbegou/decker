@@ -221,9 +221,6 @@ jobs:
         run: npm ci
       - name: Build the installer (npm run installer)
         working-directory: kit/apps
-        # With decker's own Python inside; what that costs is printed (SIZE).
-        env:
-          DECKER_PACKAGE_PYTHON: carry
         run: npm run installer
       - name: Keep the installer
         uses: actions/upload-artifact@v7
@@ -284,7 +281,7 @@ jobs:
       - name: A macro with conda's Python
         run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker_kit"
 
-      # And with decker's own, which the installer carries, on a computer that has no other.
+      # And with decker's own, really downloaded, as on a computer that has no other.
       - name: A macro with decker's own Python
         if: (success() || failure()) && steps.install.outcome == 'success'
         run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker_kit" --own
@@ -451,9 +448,6 @@ jobs:
         run: npm ci
       - name: Build the package (npm run installer)
         working-directory: kit/apps
-        # With decker's own Python inside; what that costs is printed (SIZE).
-        env:
-          DECKER_PACKAGE_PYTHON: carry
         run: npm run installer
       - name: Keep the package
         uses: actions/upload-artifact@v7
@@ -468,7 +462,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/shots"
           # As root (it installs), with the runner's PATH (cargo, node); root's own HOME, so that
           # the caches it fills are not the runner's (the browser tests write there next).
-          sudo env "PATH=$PATH" "DECKER_SHOTS=$RUNNER_TEMP/shots" installer/verify-linux.sh --install
+          sudo env "PATH=$PATH" "DECKER_SHOTS=$RUNNER_TEMP/shots" DECKER_GET_PYTHON=1 installer/verify-linux.sh --install
+      # An installer may also carry a smaller Python (DECKER_PACKAGE_PYTHON=carry). None of ours does; this keeps it
+      # working: the file is made, put beside the program, and a macro runs on it.
+      - name: A macro with a Python that an installer carries
+        run: |
+          node kit/installer/python.mjs --beside kit/target/release
+          python3 kit/installer/macro_from_installed.py kit/target/release/decker kit/python/decker_kit --carried
+          rm kit/target/release/python-runtime.*
       # The tests of the four apps in Chromium, against the `decker` program just built.
       - name: Browser tests (npm run e2e)
         working-directory: kit/apps
@@ -534,14 +535,15 @@ jobs:
       - name: Build the disk image (npm run installer)
         if: success() || failure()
         working-directory: kit/apps
-        # With decker's own Python inside; what that costs is printed (SIZE).
-        env:
-          DECKER_PACKAGE_PYTHON: carry
         run: npm run installer
       # Signatures, each app started, and files opened as the Finder does.
       - name: Look at the disk image
         if: success() || failure()
         run: kit/installer/verify-macos.sh kit/target/installer/decker-*.dmg
+      # Only here is it seen that what decker leaves out of the archive is not missed on a Mac.
+      - name: A macro with decker's own Python, downloaded
+        if: success() || failure()
+        run: python3 kit/installer/macro_from_installed.py kit/target/release/decker kit/python/decker_kit --own
       - name: Start-up and memory
         run: cd ~/Applications && for app in Write Stage Talk Library; do echo "$PWD/decker $app.app/Contents/MacOS/decker-$(tr '[:upper:]' '[:lower:]' <<< $app)"; done | tr '\n' '\0' | xargs -0 node "$GITHUB_WORKSPACE/kit/installer/measure.mjs"
       - name: Keep the disk image

@@ -9578,6 +9578,36 @@ msgctxt "python.ask"
 msgid "Which Python should run your macros?"
 msgstr "Quel Python doit exécuter vos macros ?"
 
+#. status
+#: macros
+msgctxt "python.needed"
+msgid "Macros need Python"
+msgstr "Les macros ont besoin de Python"
+
+#. hint
+#: macros
+msgctxt "python.none"
+msgid "decker found no Python on this computer that can run macros."
+msgstr "decker n’a trouvé sur cet ordinateur aucun Python capable d’exécuter des macros."
+
+#. hint
+#: macros
+msgctxt "python.about"
+msgid "It can download its own. You don't need to be an administrator, and you can remove it later."
+msgstr "Il peut télécharger le sien. Pas besoin d’être administrateur, et vous pourrez le supprimer plus tard."
+
+#. command
+#: macros
+msgctxt "python.choose"
+msgid "Choose Python…"
+msgstr "Choisir un Python…"
+
+#. command
+#: macros
+msgctxt "python.later"
+msgid "Not now"
+msgstr "Plus tard"
+
 #. example
 #: macros
 msgctxt "python.filter"
@@ -17233,8 +17263,8 @@ msgid "Could not unpack decker's Python in {1}: {error}."
 msgstr "Impossible de décompresser le Python de decker dans {1} : {error}."
 
 #: decker-host/src/macros/component.rs
-msgid "This decker was built without a Python of its own. Choose another in the list."
-msgstr "Ce decker a été compilé sans Python intégré. Choisissez-en un autre dans la liste."
+msgid "There is no Python of decker's own for this system. Choose another in the list."
+msgstr "decker n'a pas de Python à lui pour ce système. Choisissez-en un autre dans la liste."
 
 #: decker-host/src/macros/component.rs
 msgid "decker has no settings folder on this computer."

@@ -99,8 +99,9 @@ echo "   ok: $said"
 echo "5. a macro finds the Python package of the installed layout"
 python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker_kit" || fail "the macro did not import the installed package"
 
-if [ -f "$root/usr/lib/decker/python-runtime.zip" ]; then
-  echo "   and on decker's own Python, with no other on the PATH"
+# Downloaded from GitHub, 33 MB: only when it is asked for, as CI does.
+if [ -n "${DECKER_GET_PYTHON:-}" ]; then
+  echo "   and on decker's own Python, downloaded, as if the computer had no other"
   python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker_kit" --own || fail "no macro ran on decker's own Python"
 fi
 

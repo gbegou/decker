@@ -100,3 +100,53 @@ fn what_is_not_the_file_expected_is_refused_and_what_was_there_stays() {
     let nobody = Component { url: String::from("http://127.0.0.1:1/python.zip"), ..good };
     assert!(refused(&nobody, None).contains("Check the network connection"));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_published_archive_is_unpacked_without_what_no_macro_uses() {
+    let place = tempfile::tempdir().expect("a folder");
+    let file = place.path().join("made.tar.gz");
+    let gzip =
+        flate2::write::GzEncoder::new(std::fs::File::create(&file).expect("a file"), flate2::Compression::fast());
+    let mut archive = tar::Builder::new(gzip);
+    let mut add = |name: &str, mode: u32| {
+        let text: &[u8] = b"#!/bin/sh\necho 3.14.1\n";
+        let mut header = tar::Header::new_gnu();
+        header.set_size(text.len() as u64);
+        header.set_mode(mode);
+        archive.append_data(&mut header, name, text).expect("a member");
+    };
+    add("python/bin/python3.14", 0o755);
+    for name in ["lib/libpython3.14.so.1.0", "lib/tcl9.0/init.tcl", "include/python3.14/Python.h", "share/man/a.1"] {
+        add(&format!("python/{name}"), 0o644);
+    }
+    add("python/lib/python3.14/site-packages/pip/share", 0o644);
+    let mut link = tar::Header::new_gnu();
+    link.set_entry_type(tar::EntryType::Symlink);
+    link.set_size(0);
+    archive.append_link(&mut link, "python/bin/python3", "python3.14").expect("a link");
+    archive.into_inner().expect("written").finish().expect("written");
+
+    let bytes = std::fs::read(&file).expect("it is there");
+    let sha256 = Sha256::digest(&bytes).iter().map(|byte| format!("{byte:02x}")).collect();
+    let version = String::from("3.14.1+20260101");
+    let one = Component { version: version.clone(), url: String::new(), sha256, size: bytes.len() as u64 };
+    let settings = place.path().join("settings");
+    let program = get(&one, Some(&file), &settings, &Tried::default(), &mut |_| true).expect("unpacked");
+    let own = settings.join(FOLDER);
+    assert_eq!(program, own.join("bin/python3"));
+    assert_eq!(installed(&own), Some(version));
+    assert_eq!(names(&own), [VERSION, "bin", "lib"]);
+    assert_eq!(names(&own.join("lib")), ["python3.14"]);
+    assert!(own.join("lib/python3.14/site-packages/pip/share").is_file(), "the files of pip are its own business");
+}
+
+#[test]
+fn there_is_a_published_file_for_each_system_of_decker() {
+    for system in ["windows-x86_64", "linux-x86_64", "macos-aarch64", "macos-x86_64"] {
+        let one = Component::published(system).expect(system);
+        assert!(one.url.starts_with("https://github.com/astral-sh/") && one.url.contains("%2B"), "{}", one.url);
+        assert_eq!(one.sha256.len(), 64);
+    }
+    assert_eq!(Component::published("plan9-mips"), None);
+}

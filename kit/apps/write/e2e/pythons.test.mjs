@@ -1,6 +1,7 @@
 // decker Write from end to end: choosing the Python that runs macros. A first macro asks which one; the list gets
 // decker's own Python from a server, with its progress, and the macro then runs on it; the status bar names it and
-// opens the list, where another is chosen, one is entered by its path, and decker's own is removed.
+// opens the list, where another is chosen, one is entered by its path, and decker's own is removed. On a computer
+// without Python, a notice says that macros need one, and a macro that is run asks.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -19,6 +20,8 @@ const real = execFileSync("python3", ["-c", "import sys; print(sys.executable)"]
 let rig;
 let server;
 let folder;
+/** What decker is told of the file on the server. */
+let component;
 /** Whether the server gives the file. */
 let answers = false;
 
@@ -37,7 +40,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as file:
   const bytes = await readFile(zip);
   server = createServer((_, answer) => (answers ? answer.end(bytes) : answer.writeHead(404).end())).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
-  const component = {
+  component = {
     version: "3.14.11+20260101.1",
     url: `http://127.0.0.1:${server.address().port}/python.zip`,
     sha256: createHash("sha256").update(bytes).digest("hex"),
@@ -98,4 +101,84 @@ test("the first macro asks for a Python, gets decker's own and runs on it", asyn
   await get.waitFor();
   await page.keyboard.press("Escape");
   await list.waitFor({ state: "detached" });
+});
+
+/** The programs of a computer without Python, with a macro of the person. */
+async function withoutPython() {
+  const none = await start({ env: { DECKER_PYTHON_COMPONENT: JSON.stringify(component), DECKER_PYTHON: "", DECKER_OWN_PYTHON: "", DECKER_NO_OTHER_PYTHON: "1" } });
+  await mkdir(join(none.settingsFolder, "macros"), { recursive: true });
+  await writeFile(join(none.settingsFolder, "macros", "hello.py"), '"""Say hello"""\nprint("hello")\n');
+  return none;
+}
+
+test("without a Python, a notice offers decker's own, and Not now is remembered", async () => {
+  const none = await withoutPython();
+  try {
+    const { page } = await none.open(TEXT);
+    const notice = page.locator("[data-python-notice]");
+    const bar = page.locator("[data-status=python]");
+    await notice.getByText("Macros need Python").waitFor();
+    assert.equal(await bar.innerText(), "No Python");
+    // It takes nothing over: no box, and the panel does not bring a second one.
+    assert.equal(await page.getByRole("dialog").count(), 0);
+
+    // What fails is said there, and the way to try again stays.
+    answers = false;
+    await notice.locator("[data-answer=get]").click();
+    await notice.getByText(/Could not get decker's Python/).waitFor();
+
+    await notice.locator("[data-answer=later]").click();
+    await notice.waitFor({ state: "detached" });
+    await page.reload();
+    await until(async () => (await bar.count()) === 1 && (await bar.innerText()) === "No Python", "the status bar to say it");
+    await menu(page, "Macros", "toggleMacros");
+    await page.locator("[data-python-used]").waitFor();
+    assert.equal(await notice.count(), 0, "it was put off");
+    // The way back in.
+    await bar.click();
+    await page.getByRole("dialog", { name: "Python interpreter" }).locator("[data-python=get]").waitFor();
+  } finally {
+    await none.stop();
+  }
+});
+
+test("the notice gets decker's Python with one click", async () => {
+  const none = await withoutPython();
+  answers = true;
+  try {
+    const { page } = await none.open(TEXT);
+    await page.locator("[data-python-notice] [data-answer=get]").click();
+    const bar = page.locator("[data-status=python]");
+    await until(async () => /decker's Python 3\./.test(await bar.innerText()), "the status bar to name it");
+    assert.equal(await page.locator("[data-python-notice]").count(), 0);
+  } finally {
+    await none.stop();
+  }
+});
+
+test("without a Python, a macro that is run asks: decker's own, another, or cancel", async () => {
+  const none = await withoutPython();
+  answers = true;
+  try {
+    const { page } = await none.open(TEXT);
+    const question = page.getByRole("dialog", { name: "Macros need Python" });
+    const run = async () => {
+      await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+      await page.locator('[data-menu-entry="Say hello"]').click();
+      await question.waitFor();
+    };
+    await run();
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await question.waitFor({ state: "detached" });
+    await run();
+    await question.locator("[data-answer=choose]").click();
+    await page.getByRole("dialog", { name: "Python interpreter" }).locator("[data-python=path]").waitFor();
+    await page.keyboard.press("Escape");
+    await run();
+    await question.locator("[data-answer=get]").click();
+    await page.locator("[data-outcome=Done]").waitFor();
+    assert.match(await page.locator(".macros").innerText(), /hello/);
+  } finally {
+    await none.stop();
+  }
 });

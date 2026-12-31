@@ -54,6 +54,28 @@ describe("the list of Pythons", () => {
     expect([ran, list.open]).toEqual([1, false]);
   });
 
+  it("asks one question when nothing on the computer can run macros, and the list when something can", async () => {
+    const offer = { version: "3.14.1", size: 24_600_000, update: false };
+    const { list } = pythons({ pythons: [old], offer, removable: false });
+    await shown(list, () => null);
+    expect([list.asks, list.getting]).toEqual([true, "Get decker's Python (about 25 MB)"]);
+    list.choosing = true;
+    expect(list.asks).toBe(false);
+    const { list: other } = pythons({ pythons: [conda], offer, removable: false });
+    await shown(other, () => null);
+    expect(other.asks).toBe(false);
+  });
+
+  it("says that macros need Python once something does, until the person puts it off", async () => {
+    const { list } = pythons({ pythons: [], offer: { version: "3.14.1", size: 24_600_000, update: false }, removable: false });
+    await list.find();
+    expect(list.notice).toBe(false);
+    await list.need();
+    expect(list.notice).toBe(true);
+    list.notNow();
+    expect(list.notice).toBe(false);
+  });
+
   it("is as it was when the person gives up", async () => {
     const { list, asked } = pythons({ pythons: [], offer: { version: "3.14.1", size: 24_600_000, update: false }, removable: false });
     await shown(list);
