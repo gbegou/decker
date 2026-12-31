@@ -98,7 +98,7 @@ fn line(index: usize, slide: &Slide) -> String {
     match slide.attrs.only.as_slice() {
         [] => {}
         [draft] if draft == DRAFT => about.push("draft, shown nowhere".to_string()),
-        tags => about.push(format!("only in {}", tags.join(", "))),
+        tags => about.push(format!("shown in {}", tags.join(", "))),
     }
     if !slide.notes.is_empty() {
         about.push("has notes".to_string());

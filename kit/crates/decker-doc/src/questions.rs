@@ -44,18 +44,19 @@ fn numbered_level(block: &Block) -> Option<u8> {
     }
 }
 
+/// Whether an exercise or a problem starts at a block.
+pub(crate) fn is_exercise(block: &Block) -> bool {
+    let is_one = |kind: &str| matches!(kind, "exercise" | "problem");
+    matches!(&block.kind, BlockKind::Theorem(theorem) if block.attrs.depth() == 0 && is_one(&theorem.kind))
+}
+
 /// Whether a question starts at a block.
-fn is_question(block: &Block) -> bool {
-    match &block.kind {
-        BlockKind::Theorem(theorem) => {
-            block.attrs.depth() == 0 && matches!(theorem.kind.as_str(), "exercise" | "problem")
-        }
-        _ => numbered_level(block) == Some(0),
-    }
+pub(crate) fn is_question(block: &Block) -> bool {
+    is_exercise(block) || numbered_level(block) == Some(0)
 }
 
 /// Where the question or the block that holds the one at `at` ends: the rank after its last block.
-fn end_from(blocks: &[Block], at: usize) -> usize {
+pub(crate) fn end_from(blocks: &[Block], at: usize) -> usize {
     let is_inside = |block: &Block| match &block.kind {
         BlockKind::ListItem(item) => block.attrs.depth() > 0 || item.level > 0,
         _ => block.attrs.depth() > 0,

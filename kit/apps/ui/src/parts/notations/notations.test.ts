@@ -4,7 +4,7 @@ import type { MacroReview } from "../../wire/MacroReview";
 import type { NotationRow } from "../../wire/NotationRow";
 import {
   allGroups,
-  allTags,
+  allKeywords,
   complete,
   emptyEntry,
   filterRows,
@@ -28,7 +28,7 @@ import {
   sampleOf,
   sectionsOf,
   symbolLine,
-  tagsOf,
+  keywordsOf,
   takenAtFirst,
 } from "./notations";
 
@@ -48,7 +48,7 @@ function said(...texts: [string, string][]): { language: string; text: string }[
 const ROWS = [
   row("velocity", { description: said(["en", "Flow speed"]), group: "flow" }, 2, "u"),
   row("pressure", { group: "" }, 0, "p"),
-  row("density", { description: said(["en", "Mass per volume"]), group: "flow", tags: ["fluid"] }, 0, "rho"),
+  row("density", { description: said(["en", "Mass per volume"]), group: "flow", keywords: ["fluid"] }, 0, "rho"),
 ];
 
 describe("names", () => {
@@ -64,7 +64,7 @@ describe("names", () => {
 });
 
 describe("search", () => {
-  it("looks in names, symbols, words and tags, every word of the query", () => {
+  it("looks in names, symbols, words and keywords, every word of the query", () => {
     expect(filterRows(ROWS, "").length).toBe(3);
     expect(filterRows(ROWS, "rho").map((one) => one.entry.name)).toEqual(["density"]);
     expect(filterRows(ROWS, "mass volume").map((one) => one.entry.name)).toEqual(["density"]);
@@ -153,8 +153,8 @@ describe("order", () => {
     expect(moveTarget(rows, "dns", "down")).toBeNull();
   });
 
-  it("tags are read from a line", () => {
-    expect(tagsOf(" fluid, flow ,,")).toEqual(["fluid", "flow"]);
+  it("keywords are read from a line", () => {
+    expect(keywordsOf(" fluid, flow ,,")).toEqual(["fluid", "flow"]);
   });
 });
 
@@ -196,11 +196,11 @@ describe("texts per language", () => {
 
 describe("the library file in the list", () => {
   const ENTRIES = [
-    { name: "velocity", kind: "Notation" as const, summary: "u", description: "Flow speed", group: "flow", tags: ["fluid"], in_document: true, differs: false },
-    { name: "mach", kind: "Notation" as const, summary: "Ma", description: "", group: "", tags: [], in_document: false, differs: false },
+    { name: "velocity", kind: "Notation" as const, summary: "u", description: "Flow speed", group: "flow", keywords: ["fluid"], in_document: true, differs: false },
+    { name: "mach", kind: "Notation" as const, summary: "Ma", description: "", group: "", keywords: [], in_document: false, differs: false },
   ];
 
-  it("is searched in names, summaries, words and tags", () => {
+  it("is searched in names, summaries, words and keywords", () => {
     expect(filterLibrary(ENTRIES, "").length).toBe(2);
     expect(filterLibrary(ENTRIES, "speed").map((one) => one.name)).toEqual(["velocity"]);
     expect(filterLibrary(ENTRIES, "FLUID").length).toBe(1);
@@ -212,11 +212,11 @@ describe("the library file in the list", () => {
     expect(sections.map((one) => [one.key, one.title, one.entries.length])).toEqual([["flow", "Flow", 1], ["", "", 1]]);
   });
 
-  it("offers the groups and the tags of both, the document's first", () => {
+  it("offers the groups and the keywords of both, the document's first", () => {
     const own = [{ key: "flow", title: [] }];
     const theirs = [{ key: "flow", title: [] }, { key: "wall", title: [] }];
     expect(allGroups(own, theirs).map((one) => [one.group.key, one.fromLibrary])).toEqual([["flow", false], ["wall", true]]);
-    expect(allTags({ rows: ROWS, library_tags: ["numerics", "fluid"] })).toEqual(["fluid", "numerics"]);
-    expect(allTags(null)).toEqual([]);
+    expect(allKeywords({ rows: ROWS, library_keywords: ["numerics", "fluid"] })).toEqual(["fluid", "numerics"]);
+    expect(allKeywords(null)).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@
 use decker_text::{Inline, InlineKind, Text};
 
 use super::pairs::pairs;
-use crate::block::{Block, BlockKind};
+use crate::block::{Block, BlockId, BlockKind};
 use crate::diff::{align, each_text, Step};
 use crate::document::Document;
 
@@ -36,7 +36,7 @@ pub fn resaved(seen: &Document, theirs: &mut Document) {
         }
     }
     let mut right = right.into_iter();
-    each_formula(theirs, &mut |source| *source = right.next().unwrap_or_default());
+    each_formula(theirs, &mut |_, source| *source = right.next().unwrap_or_default());
     each_inline(theirs, &mut |inline| {
         let InlineKind::Run(run) = &mut inline.kind else { return };
         let Some(address) = run.style.link.as_ref().and_then(|link| link.strip_suffix('/')) else { return };
@@ -101,15 +101,15 @@ fn within(text: &mut Text, change: &mut dyn FnMut(&mut Inline)) {
     *text = Text::from_inlines(inlines);
 }
 
-/// Calls `change` for the source of each formula, always in the same order.
-pub(crate) fn each_formula(document: &mut Document, change: &mut dyn FnMut(&mut String)) {
-    for kind in document.kinds_mut() {
+/// Calls `change` for the source of each formula and the block it is in, always in the same order.
+pub(crate) fn each_formula(document: &mut Document, change: &mut dyn FnMut(BlockId, &mut String)) {
+    for (block, kind) in document.identified_kinds_mut() {
         if let BlockKind::Equation(equation) = kind {
-            change(&mut equation.source);
+            change(block, &mut equation.source);
         }
         let mut of_inline = |inline: &mut Inline| {
             if let InlineKind::Math(math) = &mut inline.kind {
-                change(&mut math.source);
+                change(block, &mut math.source);
             }
         };
         each_text(kind, |_, text| within(text, &mut of_inline));
@@ -119,7 +119,7 @@ pub(crate) fn each_formula(document: &mut Document, change: &mut dyn FnMut(&mut 
 /// The sources of the formulas.
 fn formulas(document: &mut Document) -> Vec<String> {
     let mut found = Vec::new();
-    each_formula(document, &mut |source| found.push(source.clone()));
+    each_formula(document, &mut |_, source| found.push(source.clone()));
     found
 }
 

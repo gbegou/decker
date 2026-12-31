@@ -86,24 +86,24 @@
         autocomplete="off"
         {@attach kept(() => edition.name, (typed, of) => name(of, typed), { of: () => edition.id })}
       />
-      <input
-        aria-label={say("edition.shows")}
-        placeholder={say("edition.shows")}
-        data-tip={say("edition.shows")}
-        autocomplete="off"
-        spellcheck="false"
-        {@attach kept(() => edition.shows.join(" "), (typed, of) => changeOne(of, (one) => (one.shows = tagsOf(typed))), { of: () => edition.id })}
-      />
-      <input
-        aria-label={say("edition.values")}
-        placeholder={say("edition.values")}
-        data-tip={say("edition.values")}
-        autocomplete="off"
-        spellcheck="false"
-        {@attach kept(() => edition.values, (typed, of) => changeOne(of, (one) => (one.values = typed.trim())), { of: () => edition.id })}
-      />
+      <label class="field">
+        <span>{say("edition.shows")}</span>
+        <input
+          autocomplete="off"
+          spellcheck="false"
+          {@attach kept(() => edition.shows.join(" "), (typed, of) => changeOne(of, (one) => (one.shows = tagsOf(typed))), { of: () => edition.id })}
+        />
+      </label>
+      <label class="field">
+        <span>{say("edition.values")}</span>
+        <input
+          autocomplete="off"
+          spellcheck="false"
+          {@attach kept(() => edition.values, (typed, of) => changeOne(of, (one) => (one.values = typed.trim())), { of: () => edition.id })}
+        />
+      </label>
       {#if hasAnswers || edition.exam.answers !== "space"}
-        <label class="answers">
+        <label class="field">
           <span>{say("edition.answers")}</span>
           <select
             data-edition-answers
@@ -171,9 +171,9 @@
   .edition > :not([data-edition-name], .icon) {
     grid-column: 1 / -1;
   }
-  .answers {
+  .field {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 5.5em minmax(0, 1fr);
     align-items: center;
     gap: 8px;
   }

@@ -157,7 +157,7 @@ test("a new entry gets a key by the pattern; several are given a keyword, rename
   await page.getByRole("combobox", { name: "Add keyword" }).fill("TIDES");
   await button(page, "Add keyword").click();
   await until(async () => (await read(file)).match(/keywords.*tides/g)?.length === 3, "the spelling in use, twice more");
-  await button(page, "Regenerate keys").click();
+  await button(page, "Regenerate citation keys").click();
   // One of the two is cited in no open document, and neither is the other: nothing is asked.
   await until(async () => (await read(file)).includes("@inproceedings{doeecoulement,"), "a key by the pattern");
   await page.locator(".entries").focus();
@@ -173,7 +173,7 @@ test("a key that is taken gets a title word, and both entries can", async () => 
   // The short pattern, from the ready-made ones.
   await button(page, "Options").click();
   const options = page.getByRole("dialog", { name: "Options" });
-  await options.getByRole("combobox", { name: "Key pattern" }).selectOption({ label: "roe1981" });
+  await options.getByRole("combobox", { name: "Citation key pattern" }).selectOption({ label: "roe1981" });
   assert.equal(await options.locator("#pattern").inputValue(), "[auth:lower][year]");
   await options.getByRole("button", { name: "Save" }).click();
   await options.waitFor({ state: "detached" });
@@ -182,12 +182,12 @@ test("a key that is taken gets a title word, and both entries can", async () => 
   await form.getByLabel("Author").fill("Poe, Bo");
   await form.getByLabel("Title *").fill("The sand of a bay");
   await form.getByLabel("Year").fill("2002");
-  await form.getByRole("button", { name: "Generate key" }).click();
+  await form.getByRole("button", { name: "Generate citation key" }).click();
   await until(async () => (await form.getByLabel("Citation key").inputValue()) === "poe2002sand", "a free key in the form");
   await form.getByLabel("Citation key").fill("");
   await form.getByRole("button", { name: "Save" }).click();
-  const told = page.getByRole("status", { name: "New key" });
-  await told.getByText("poe2002 was taken: new key poe2002sand").waitFor();
+  const told = page.getByRole("status", { name: "New citation key" });
+  await told.getByText("poe2002 was taken: new citation key poe2002sand").waitFor();
   await told.getByRole("button", { name: "Rename both" }).click();
   await until(async () => (await read(file)).includes("@book{poe2002channels,"), "the other one renamed");
   assert.ok((await read(file)).includes("{poe2002sand,"));
@@ -195,7 +195,7 @@ test("a key that is taken gets a title word, and both entries can", async () => 
   await until(async () => (await read(file)).includes("@book{poe2002,"), "its key again");
   // The standard pattern again, for the tests that follow.
   await button(page, "Options").click();
-  await options.getByRole("combobox", { name: "Key pattern" }).selectOption({ label: "roe1981approximate" });
+  await options.getByRole("combobox", { name: "Citation key pattern" }).selectOption({ label: "roe1981approximate" });
   await options.getByRole("button", { name: "Save" }).click();
   await options.waitFor({ state: "detached" });
   await page.close();
@@ -401,9 +401,9 @@ test("what an assistant proposes waits for the person, who takes a part of it", 
   // Another key is offered beside the one there is, and is taken only when the person says so.
   await assistant.ask("propose_entry", { key: "poe2002", new_key: "poe2002maps", why: "Clearer." });
   await button(page, "Review").click();
-  assert.equal(await review.getByLabel("Use Key").isChecked(), false);
+  assert.equal(await review.getByLabel("Use Citation key").isChecked(), false);
   assert.ok(await review.getByRole("button", { name: "Apply" }).isDisabled());
-  await review.getByLabel("Use Key").check();
+  await review.getByLabel("Use Citation key").check();
   await review.getByRole("button", { name: "Apply" }).click();
   await entry(page, "poe2002maps").waitFor();
   assert.match(await read(file), /@book\{poe2002maps,/);

@@ -38,7 +38,10 @@ pub(crate) struct Places {
     labels: BTreeMap<String, usize>,
 }
 
-/// The pages of the last file that `decker typeset` made, whose edition may have others than the window.
+/// How many files are remembered: the paper and the key of an exam and of its variant, the copies of a report.
+const REMEMBERED: usize = 4;
+
+/// The pages of a file that `decker typeset` made, whose edition may have others than the window.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Built {
@@ -58,9 +61,9 @@ pub(crate) struct Built {
 pub(crate) struct OnPages {
     /// The pages of the window, which show every edition.
     pub window: Places,
-    /// Those of the last file; `None` when the command line made none.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub built: Option<Built>,
+    /// Those of the last files, one for each edition and values, the latest first; none when the command line made none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub built: Vec<Built>,
 }
 
 impl Places {
@@ -109,6 +112,13 @@ impl Places {
     }
 }
 
+impl Built {
+    /// Whether another file is of the same edition, with the same values.
+    fn is_like(&self, other: &Built) -> bool {
+        (&self.edition, &self.values) == (&other.edition, &other.values)
+    }
+}
+
 impl OnPages {
     /// Those that the last build left; none when there is no such file, or when it cannot be read:
     /// the next build writes it again.
@@ -117,13 +127,18 @@ impl OnPages {
         toml::from_str(&text).ok()
     }
 
-    /// Writes them, when they are not those that are there. Without a last file, the one known stays. A folder that cannot be written in
+    /// Writes them, when they are not those that are there. The files known stay, but for an older one of the same edition and values. A folder that cannot be written in
     /// is no matter: a chapter alone then starts on page 1.
     pub fn keep(mut self, folder: &Folder) {
         let path = folder.path().join(PLACES_FILE);
         // Not the place to make the folder: it comes with the first chapter saved in it.
         let kept = OnPages::read(folder);
-        self.built = self.built.or_else(|| kept.as_ref()?.built.clone());
+        let known = kept.iter().flat_map(|kept| kept.built.iter().cloned());
+        for one in known {
+            if !self.built.iter().any(|new| new.is_like(&one)) && self.built.len() < REMEMBERED {
+                self.built.push(one);
+            }
+        }
         if kept.as_ref() == Some(&self) || !path.parent().is_some_and(std::path::Path::is_dir) {
             return;
         }

@@ -122,7 +122,7 @@ are errors, it ends with exit code 1, so your script can stop there.
 For a folder, each problem comes with its file and line, such as `chapters/tank.md, line 42`. If you cite a missing
 entry in several places, you get one message that lists them all.
 
-`info` prints a document's outline, or a presentation's slides.
+`info` prints a document's outline or a presentation's slides, then the [editions](editions.md) you can give to `--edition`.
 
 ## Versions and co-authors
 

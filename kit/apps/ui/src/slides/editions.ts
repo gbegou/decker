@@ -2,7 +2,8 @@
 // The session works out which slides each has and their numbers (`decker_slides::Presentation::shown`), and sends them
 // with the presentation. Here is only how the windows find their way in that.
 
-import { DRAFT, EVERYTHING, HANDOUT, TALK } from "../document/editions.svelte";
+import { DRAFT, editionName, EVERYTHING, HANDOUT, TALK } from "../document/editions.svelte";
+import type { Place } from "../commands/search";
 import type { Edition } from "../wire/Edition";
 import type { ExportFormat } from "../wire/ExportFormat";
 import type { SlideId } from "../wire/SlideId";
@@ -59,6 +60,19 @@ export function slidesIn(model: SlidesModel, edition: string | null): SlideId[] 
 /** The numbers of each slide in the talk and in the handout. */
 export const numbersOf = (model: SlidesModel | null): Map<SlideId, SlideNumber> =>
   new Map((model?.shown.numbers ?? []).map((one) => [one.slide, one]));
+
+/** The slides, for the command palette: found by their number or their title. Those the edition `seen` leaves out say so. */
+export function slidePlaces(model: SlidesModel | null, seen: string | null, go: (slide: SlideId) => void): Place[] {
+  if (!model) return [];
+  const kept = seen === null ? null : new Set(slidesIn(model, seen));
+  const edition = editionsOf(model).find((one) => one.id === seen);
+  return model.shown.numbers.map(({ slide, talk, handout, title }) => {
+    const number = talk ?? handout;
+    const words = number === null && title === "" ? "palette.slideUntitled" : number === null ? "palette.slideTitle" : title === "" ? "palette.slideNumber" : "palette.slide";
+    const place = { key: `slide-${slide}`, name: say(words, { number: number ?? "", title }), go: () => go(slide) };
+    return kept === null || kept.has(slide) || !edition ? place : { ...place, aside: say("palette.leftOut", { edition: editionName(edition, true) }) };
+  });
+}
 
 /** The words of the status bar for the slide shown, before they are filled: a name and its holes. */
 export interface ShownWords {

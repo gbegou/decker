@@ -66,7 +66,7 @@
   import { EVERYTHING, HANDOUT, TALK } from "$ui/document/editions.svelte";
   import EditionBox from "$ui/parts/EditionBox.svelte";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
-  import { editionsOf, shownNumber, slidesIn } from "$ui/slides/editions";
+  import { editionsOf, shownNumber, slidePlaces, slidesIn } from "$ui/slides/editions";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
   import type { PdfChoices } from "$ui/wire/PdfChoices";
@@ -608,6 +608,7 @@
   {#if view.palette}
     <Palette
       {commands}
+      places={slidePlaces(presentation.model, presentation.seen, (slide) => presentation.select({ type: "Slides", value: [slide] }))}
       onclose={() => {
         view.palette = false;
         canvas?.focus();

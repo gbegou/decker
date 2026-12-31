@@ -196,7 +196,7 @@ To save a choice in the document, use `doc.set_metadata(file={"anonymous": True}
 ## Make an exam from a bank
 
 This makes a small [bank](write/exams.md#pick-questions-from-a-bank), draws two easy questions from it, and prints a paper, an answer
-booklet and a key for two variants:
+booklet and an answer key for two variants:
 
 ```python
 import random
@@ -245,12 +245,12 @@ with decker.create("pump-exam", title="Pumps", exam=True) as exam:
     exam.set_value("h", draw.randint(16, 25), file=variant)
     exam.append_markdown(f"::: {{only=\"solution\"}}\nDrawn with seed {seed}, variant $val.variant$.\n:::")
     exam.save()
-    for edition in ["questions", "answers", "key", "questions-b", "answers-b", "key-b"]:
+    for edition in ["questions", "booklet", "key", "questions-b", "booklet-b", "key-b"]:
         exam.export_pdf(f"{edition}.pdf", edition=edition)
 ```
 
 You never type an answer: `P` is computed from the height drawn for each variant. The same seed always gives the same paper, as long as
-the bank doesn't change. The last block has the tag `solution`, so only the keys say which seed you used.
+the bank doesn't change. The last block has the tag `solution`, so only the answer keys say which seed you used.
 
 `decker.questions` gives a list of dictionaries. Choose with their `tags`, `points`, `section` (the heading they're under), `text`
 or `values`.

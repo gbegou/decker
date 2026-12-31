@@ -60,6 +60,8 @@ pub struct Shown {
     pub only: Option<Vec<String>>,
     /// The tags they need as well, being written inside something that has them (`BlockAttrs::around`).
     pub around: Vec<Vec<String>>,
+    /// The points of the exercise the caret is in, in the edition used by itself; `None` outside any.
+    pub exercise_points: Option<f64>,
 }
 
 /// Where a caption can be typed.
@@ -89,6 +91,7 @@ impl OpenDocument {
             language: self.language_here(),
             only,
             around,
+            exercise_points: self.points_here(),
             ..Shown::default()
         };
         // Before the first pages, nothing has a place.
@@ -161,7 +164,7 @@ impl OpenDocument {
     }
 
     /// The block the caret is in, or the one that is selected.
-    fn block_here(&self) -> Option<BlockId> {
+    pub(in crate::open) fn block_here(&self) -> Option<BlockId> {
         match &self.selection {
             Selection::Text { focus, .. } => Some(focus.block),
             Selection::Block(block) => Some(*block),

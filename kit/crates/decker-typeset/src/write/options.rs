@@ -1,12 +1,14 @@
 //! What a document is written with besides its own text: its notations, its entries, its template,
 //! and what was found out while it was typeset.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use decker_doc::{BlockId, Metadata};
 use decker_layout::Layout;
 use decker_science::bib::BibEntry;
+use decker_science::values::EXERCISE_POINTS;
 use decker_science::{NotationSet, Values};
 
 use super::{formula_as_typed, ChapterAlone, Held};
@@ -63,6 +65,8 @@ pub struct Options {
     /// The named values of the document: a formula with `val.D1` is given to Typst with the number in its place.
     /// Shared, as these options are copied at each key.
     pub values: Arc<Values>,
+    /// What `val.exercisePoints` is in each block that prints it (`decker_doc::exercise_points`).
+    pub by_exercise: Arc<BTreeMap<BlockId, f64>>,
     /// The text of the file of Typst definitions of the document ([`DEFINITIONS_FILE`]):
     /// its functions and `#let`s are usable in formulas and Typst blocks, and a function
     /// named like a paragraph style or a character style is that style. `None` for a
@@ -158,6 +162,14 @@ impl Options {
         self.notations = files.next().map(|(_, text)| text);
         self.notation_files = files.collect();
         self
+    }
+
+    /// The values as the formulas of a block have them.
+    pub(super) fn values_in(&self, block: BlockId) -> Cow<'_, Values> {
+        match self.by_exercise.get(&block) {
+            Some(points) => Cow::Owned(self.values.with_number(EXERCISE_POINTS, *points)),
+            None => Cow::Borrowed(&*self.values),
+        }
     }
 
     /// What Typst said of a formula in a line, when it refused it: noted by its source, or by what was given to

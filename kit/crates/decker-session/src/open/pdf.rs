@@ -138,7 +138,10 @@ impl OpenDocument {
             let window = Letters::of(self.others().with(&self.document), &self.document.meta);
             window == Letters::of(before.iter().chain(document.blocks()).chain(after), &document.meta)
         };
-        !printed.has_less() && **printed.values() == *self.options_on_pages(&self.document).values && letters()
+        let on_pages = self.options_on_pages(&self.document);
+        let has_same_numbers =
+            || *printed.values() == on_pages.values && *printed.by_exercise() == on_pages.by_exercise;
+        !printed.has_less() && has_same_numbers() && letters()
     }
 
     /// What a Typst project of a file is written with. A chapter that is open alone keeps the numbers it has in

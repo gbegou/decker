@@ -448,6 +448,9 @@
     <h2>{say("inspector.title")}</h2>
     <p class="empty">{say("inspector.empty")}</p>
   {/if}
+  {#if typeof document.shown?.exercise_points === "number"}
+    <p class="empty" data-exercise-points>{say("answer.exercise", { count: document.shown.exercise_points })}</p>
+  {/if}
   {#if document.shown && document.shown.selection.type !== "Nothing"}
     <OnlyIn {document} />
   {/if}

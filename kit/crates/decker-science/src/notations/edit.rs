@@ -347,9 +347,9 @@ mod tests {
         assert_eq!(refused(s.remove("vect")), "vect is used by ratio");
         assert_eq!(
             refused(s.put_group(None, group("a b"))),
-            "\"a b\" is not a usable group key: letters, digits, - and _, with dots between levels"
+            "\"a b\" is not a usable short name for a group: letters, digits, - and _, with dots between levels"
         );
-        assert!(refused(s.put_group(None, group("sym.title"))).contains("not a usable group key"));
+        assert!(refused(s.put_group(None, group("sym.title"))).contains("not a usable short name for a group"));
         assert_eq!(refused(s.put_group(None, group("sym"))), "a group sym exists");
         assert_eq!(refused(s.put_group(Some("nothing"), group("other"))), "no group nothing");
         assert_eq!(

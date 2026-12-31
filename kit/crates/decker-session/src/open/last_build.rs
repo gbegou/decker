@@ -102,7 +102,7 @@ impl OpenDocument {
             let (edition, values) = self.built_as(choices);
             Built { edition, values, made_from, places }
         });
-        OnPages { window, built }.keep(&self.folder);
+        OnPages { window, built: built.into_iter().collect() }.keep(&self.folder);
     }
 
     /// How a file is known in [`Built`]: by its edition, and by the file of its values.
@@ -113,14 +113,19 @@ impl OpenDocument {
         (edition.to_string(), copied.values.unwrap_or_default().to_string())
     }
 
-    /// The chapter kept in `file`, open alone, when its pages are then those it has in the whole document: the last
+    /// The chapter kept in `file`, open alone, when its pages are then those it has in the whole document: a
     /// [`OpenDocument::keep_build`] was for the same edition and the same values, and nothing but the chapter changed
     /// since. `None` otherwise, and for a PDF of a standard, which may be refused for a part of a document.
     pub fn chapter_as_built(&self, file: &str, choices: &PdfChoices) -> Option<OpenDocument> {
         let standard = choices.standard.as_deref().unwrap_or(&self.document.layout.output.pdf_standard);
-        let built = OnPages::read(&self.folder)?.built?;
-        let is_of = self.built_as(choices) == (built.edition, built.values) && built.places.has(file);
-        if !is_of || !standard.is_empty() || choices.hide_authors.is_some() || built.made_from.is_empty() {
+        let wanted = self.built_as(choices);
+        let is_wanted = |built: &Built| (&built.edition, &built.values) == (&wanted.0, &wanted.1);
+        let built = OnPages::read(&self.folder)?.built.into_iter().find(is_wanted)?;
+        if !built.places.has(file)
+            || !standard.is_empty()
+            || choices.hide_authors.is_some()
+            || built.made_from.is_empty()
+        {
             return None;
         }
         let mut now = prints(self.folder.path())?;

@@ -3,7 +3,7 @@
 //! A notation has a name, a symbol, units and a description; an acronym a short and a long
 //! form. Each of these can be written per language, and a symbol or a template also per
 //! format (Typst, LaTeX). Styles are templates applied to symbols (vectors in bold,
-//! changed in one place); groups, a tree of sections, head the lists; tags select the
+//! changed in one place); groups, a tree of sections, head the lists; keywords select the
 //! entries of a document. Entries refer to each other with `@{name}`.
 //!
 //! # The file
@@ -72,8 +72,8 @@
 //! |---|---|
 //! | `[styles.name]` | `template` (`#1` is the symbol), `description` |
 //! | `[groups.key]`, `[groups.key.sub]` | `title` |
-//! | `[notations.name]` | `symbol`, `group`, `style`, `arguments` (0 to 9; when left out, the highest `#n` of the symbols), `sort`, `tags`, `description`, `units` |
-//! | `[acronyms.name]`, `[abbreviations.name]` | `short`, `long`, `group`, `sort`, `tags`, `description` |
+//! | `[notations.name]` | `symbol`, `group`, `style`, `arguments` (0 to 9; when left out, the highest `#n` of the symbols), `sort`, `keywords`, `description`, `units` |
+//! | `[acronyms.name]`, `[abbreviations.name]` | `short`, `long`, `group`, `sort`, `keywords`, `description` |
 //!
 //! A name may have a prefix (`[notations.blq.thickness]`): see [`valid_name`].
 //!
@@ -176,7 +176,7 @@ pub enum NotationError {
         users: Vec<String>,
     },
     /// The text cannot be the key of a group.
-    #[error("{0:?} is not a usable group key: letters, digits, - and _, with dots between levels")]
+    #[error("{0:?} is not a usable short name for a group: letters, digits, - and _, with dots between levels")]
     GroupKey(String),
     /// A group already has this key.
     #[error("a group {0} exists")]

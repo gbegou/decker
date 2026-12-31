@@ -5,15 +5,15 @@ title = ", variant $val.variant$"
 name = "Questions"
 answers = "none"
 
-[editions.answers]
-name = "Answers"
+[editions.booklet]
+name = "Answer booklet"
 answers = "booklet"
 
-[editions.single]
-name = "Single booklet"
+[editions.spaces]
+name = "Paper with answer spaces"
 
 [editions.key]
-name = "Key"
+name = "Answer key"
 shows = ["solution"]
 
 [layout.running]

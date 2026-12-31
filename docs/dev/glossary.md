@@ -173,7 +173,12 @@ two differ on purpose.
 |---|---|---|
 | **Entry** | an item of the bibliography, as in BibTeX | reference; "work" is the publication itself, of which several entries can be records |
 | **Citation** | the mark in the text that points to an entry | reference |
-| **Citation key** | the name an entry is cited by (`smith2020`) | key alone, where another key is near |
+| **Citation key** | the name an entry is cited by (`smith2020`) | key alone |
+| **Answer key** | the copy of an exam with its solutions | key |
+| **Paper with answer spaces** | the copy of an exam with a space under each question | single booklet |
+| **Answer booklet** | the answer spaces alone, to hand out beside the questions | |
+| **Tag** | a word on a block or a slide that says which editions have it; "accessibility tags" and a language tag are what others call so | keyword |
+| **Keyword** | a word on an entry or a notation, to find it | tag |
 | **Cross-reference** | a pointer to a figure, a table, an equation or a section of the document | reference |
 | **Bibliography** | the entries of a document, and their printed list | references (the usual title of the slide stays "References") |
 | **Library** | the person's own `.bib` or notations file, for all their documents | master, global library |
@@ -198,7 +203,7 @@ two differ on purpose.
 | **Easing** | how the speed of a build changes | pace |
 | **Poster frame** | the picture shown before a video plays | still picture |
 | **Handout**, **Talk** | the two editions every presentation has: what is read, and what is presented | a kind of PDF |
-| **Only in** | the tags something is only for, in a document or a presentation; for a slide, Talk, Handout and Draft are ready made | Show in, visibility |
+| **Show in** | the tags of a block or a slide: the editions that show one of them have it; for a slide, Talk, Handout and Draft are ready made | visibility; `only` in a file and in the code |
 | **Presenter view** | the window of the speaker, with the notes and the time | |
 | **Version** | a state of the document saved to compare with or to restore | |
 | **Restore** | put a version back | go back |

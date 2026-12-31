@@ -24,7 +24,7 @@ export function emptyEntry(kind: EntryKind = "Notation", language = "en"): Entry
     group: "",
     style: "",
     sort: "",
-    tags: [],
+    keywords: [],
     arguments: 0,
     symbol: kind === "Notation" ? [{ language, latex: "", typst: "" }] : [],
     description: [],
@@ -122,10 +122,10 @@ export function nameProblem(name: string, taken: string[]): NameProblem | null {
 function haystack(entry: EntryEdit): string {
   const symbols = entry.symbol.flatMap((one) => [one.typst, one.latex]);
   const texts = [entry.description, entry.units, entry.short, entry.long].flatMap((words) => words.map((one) => one.text));
-  return [entry.name, ...symbols, ...texts, entry.group, ...entry.tags].join(" ").toLowerCase();
+  return [entry.name, ...symbols, ...texts, entry.group, ...entry.keywords].join(" ").toLowerCase();
 }
 
-/** The rows whose name, symbol, words or tags have all the words of `query`. */
+/** The rows whose name, symbol, words or keywords have all the words of `query`. */
 export function filterRows(rows: NotationRow[], query: string): NotationRow[] {
   const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
   if (words.length === 0) return rows;
@@ -256,15 +256,15 @@ export function moveTarget(rows: NotationRow[], name: string, direction: "up" | 
   return { before: same[at + 2] ?? null };
 }
 
-/** The tags typed as a line (`fluid, flow`) as a list. */
-export function tagsOf(line: string): string[] {
-  return line.split(",").map((tag) => tag.trim()).filter((tag) => tag !== "");
+/** The keywords typed as a line (`fluid, flow`) as a list. */
+export function keywordsOf(line: string): string[] {
+  return line.split(",").map((keyword) => keyword.trim()).filter((keyword) => keyword !== "");
 }
 
-/** The tags of the document and the library together, each once: what a tag box suggests. */
-export function allTags(found: { rows: NotationRow[]; library_tags: string[] } | null): string[] {
-  const own = (found?.rows ?? []).flatMap((row) => row.entry.tags);
-  return [...new Set([...own, ...(found?.library_tags ?? [])])].sort();
+/** The keywords of the document and the library together, each once: what a keyword box suggests. */
+export function allKeywords(found: { rows: NotationRow[]; library_keywords: string[] } | null): string[] {
+  const own = (found?.rows ?? []).flatMap((row) => row.entry.keywords);
+  return [...new Set([...own, ...(found?.library_keywords ?? [])])].sort();
 }
 
 /** The groups of the document and, after them, those only the library has: what a group box offers. */
@@ -276,12 +276,12 @@ export function allGroups(own: GroupRow[], library: GroupRow[]): { group: GroupR
   ];
 }
 
-/** The entries of the library whose name, summary, words, group or tags have all the words of `query`. */
+/** The entries of the library whose name, summary, words, group or keywords have all the words of `query`. */
 export function filterLibrary(entries: LibraryNotation[], query: string): LibraryNotation[] {
   const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
   if (words.length === 0) return entries;
   return entries.filter((entry) => {
-    const text = [entry.name, entry.summary, entry.description, entry.group, ...entry.tags].join(" ").toLowerCase();
+    const text = [entry.name, entry.summary, entry.description, entry.group, ...entry.keywords].join(" ").toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }

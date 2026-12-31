@@ -84,7 +84,7 @@ long = { en = "computational fluid dynamics", fr = "mécanique des fluides numé
 
 [acronyms.les]
 group = "acronyms"
-tags = ["turbulence"]
+keywords = ["turbulence"]
 short = { en = "LES", fr = "SGE" }
 long = { en = "large-eddy simulation", fr = "simulation des grandes échelles" }
 

@@ -27,7 +27,7 @@
   </div>
   <p class="symbol">{entry.summary}</p>
   {#if entry.description}<p class="line">{entry.description}</p>{/if}
-  {#if entry.tags.length > 0}<p class="line">{entry.tags.join(", ")}</p>{/if}
+  {#if entry.keywords.length > 0}<p class="line">{entry.keywords.join(", ")}</p>{/if}
   <div class="row">
     <button type="button" onclick={oninsert}>{say("notations.insert")}</button>
     <button type="button" onclick={onadd}>{say("library.add")}</button>

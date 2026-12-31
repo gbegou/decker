@@ -27,6 +27,8 @@ export const exceptions: Partial<Record<Name, Exception>> = {
   "inspect.numbersUpper": { rules: ["stop"], reason: "The stop is part of the number, as the list shows it." },
   "inspect.numbersRoman": { rules: ["stop"], reason: "The stop is part of the number, as the list shows it." },
   "review.takeTheirs": { rules: ["pronoun"], reason: "The card names the co-author and shows both: the choice is mine or theirs." },
+  "manager.apart": { rules: ["length"], reason: "Two things are called a key: its whole name is Citation key." },
+  "manager.newKeys": { rules: ["length"], reason: "Two things are called a key: its whole name is Citation key." },
   "manager.compare.change": {
     rules: ["length"],
     reason: "The title of a proposal says that nothing is changed yet, and which entry it is about.",

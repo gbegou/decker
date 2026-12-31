@@ -6,11 +6,11 @@
 //! section whose first slide is left out.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use decker_doc::{
-    usual_of_slides, Asked, Audience, Edition, Kept, Metadata, Printed, Prints, EVERYTHING, HANDOUT, TALK,
+    usual_of_slides, Asked, Audience, BlockId, Edition, Kept, Metadata, Printed, Prints, EVERYTHING, HANDOUT, TALK,
 };
 use decker_science::Values;
 
@@ -25,7 +25,7 @@ impl Prints for Presentation {
         &self.meta
     }
 
-    fn numbered(&self, values: &Values) -> Cow<'_, Presentation> {
+    fn numbered(&self, values: &Values, _: &BTreeMap<BlockId, f64>) -> Cow<'_, Presentation> {
         self.with_values(values)
     }
 }
@@ -151,7 +151,7 @@ impl Presentation {
 /// Says that an edition has no slide: a file of it would still be one empty page, since Typst always makes one.
 fn no_slide(id: &str) -> String {
     match id {
-        TALK | HANDOUT => format!("No slide is in the {id}. In Only in, choose {id} for a slide, or nothing."),
+        TALK | HANDOUT => format!("No slide is in the {id}. Under Show in, choose {id} for a slide, or nothing."),
         own => format!("No slide is in the edition \"{own}\"."),
     }
 }

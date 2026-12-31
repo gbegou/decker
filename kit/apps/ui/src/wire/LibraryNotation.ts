@@ -27,9 +27,9 @@ description: string,
  */
 group: string, 
 /**
- * Its tags.
+ * Its keywords.
  */
-tags: Array<string>, 
+keywords: Array<string>, 
 /**
  * Whether the document has an entry of this name.
  */

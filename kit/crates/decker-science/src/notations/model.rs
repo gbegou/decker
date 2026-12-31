@@ -144,9 +144,9 @@ pub struct Notation {
     pub arguments: u8,
     /// What orders it in its list, instead of its name.
     pub sort: String,
-    /// The tags a document selects entries by (see
+    /// The keywords a document selects entries by (see
     /// [`NotationSet::subset`](super::NotationSet::subset)).
-    pub tags: Vec<String>,
+    pub keywords: Vec<String>,
     /// The symbol itself, per language: usually one text, in the default language, which
     /// every other language falls back on.
     pub symbol: Translated,
@@ -169,8 +169,8 @@ pub struct Acronym {
     pub group: String,
     /// What orders it in its list, instead of its name.
     pub sort: String,
-    /// The tags a document selects entries by.
-    pub tags: Vec<String>,
+    /// The keywords a document selects entries by.
+    pub keywords: Vec<String>,
     /// The short form: "CFD".
     pub short: Translated,
     /// The long form: "computational fluid dynamics".
@@ -249,14 +249,14 @@ impl NotationSet {
         fields
     }
 
-    /// The tags of the entries, each once, sorted.
-    pub fn tags(&self) -> Vec<String> {
-        let of_notations = self.notations.iter().flat_map(|notation| &notation.tags);
-        let of_acronyms = self.acronyms.iter().flat_map(|acronym| &acronym.tags);
+    /// The keywords of the entries, each once, sorted.
+    pub fn keywords(&self) -> Vec<String> {
+        let of_notations = self.notations.iter().flat_map(|notation| &notation.keywords);
+        let of_acronyms = self.acronyms.iter().flat_map(|acronym| &acronym.keywords);
         // A `BTreeSet` is a set kept sorted: collecting into it drops what comes twice
         // and orders the rest.
-        let tags: std::collections::BTreeSet<&String> = of_notations.chain(of_acronyms).collect();
-        tags.into_iter().cloned().collect()
+        let keywords: std::collections::BTreeSet<&String> = of_notations.chain(of_acronyms).collect();
+        keywords.into_iter().cloned().collect()
     }
 }
 

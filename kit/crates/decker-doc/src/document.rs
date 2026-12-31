@@ -164,7 +164,12 @@ impl Document {
 
     /// What each block holds, lent for changing: the ids stay as they are.
     pub(crate) fn kinds_mut(&mut self) -> impl Iterator<Item = &mut BlockKind> {
-        self.blocks.iter_mut().map(|block| &mut block.kind)
+        self.identified_kinds_mut().map(|(_, kind)| kind)
+    }
+
+    /// The same, each with its id.
+    pub(crate) fn identified_kinds_mut(&mut self) -> impl Iterator<Item = (BlockId, &mut BlockKind)> {
+        self.blocks.iter_mut().map(|block| (block.id, &mut block.kind))
     }
 
     /// The rank of a block in the document, from 0.

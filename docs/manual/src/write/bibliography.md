@@ -23,19 +23,19 @@ In the manager, you can also use:
 
 - **Paste BibTeX**: copy the BibTeX from the journal's website, paste it, and click **Add entries**.
 - **Import file…**: bring in a whole `.bib` file. decker skips the entries you already have.
-- **New entry**: fill in the form yourself. Fields with a star are required. If you leave the key empty or click
-  **Generate key**, decker makes one from the author, the year and a word from the title
-  ([other patterns](../library/bibliography.md#keys)).
+- **New entry**: fill in the form yourself. Fields with a star are required. If you leave the citation key empty or
+  click **Generate citation key**, decker makes one from the author, the year and a word from the title
+  ([other patterns](../library/bibliography.md#citation-keys)).
 
 You can only edit one entry at a time: click **Save** or **Cancel** before you go on to the next.
 
 ## Citing
 
-In the text, type **@** and a few letters of the key, or click **Cite** in the manager. For page numbers and other
+In the text, type **@** and a few letters of the citation key, or click **Cite** in the manager. For page numbers and other
 options, see [Cross-references and citations](references.md).
 
 The manager shows how often you cite each entry and marks those you don't cite at all. **Remove uncited entries**
-takes these out of the document. If you change a key, your citations change with it.
+takes these out of the document. If you change a citation key, your citations change with it.
 
 ## Keywords
 
@@ -49,8 +49,8 @@ Most people keep one `.bib` file with everything they've read. To use yours, cli
 library…**. decker remembers it for all your documents.
 
 In the library, **Cite** puts a citation in your text and copies the entry into the document, so your
-co-authors have it too. **Add to document** only copies it. If the document already uses that key for a different entry,
-decker asks which one to keep. With **Keep both**, the library's entry gets a new key in this document.
+co-authors have it too. **Add to document** only copies it. If the document already uses that citation key for a
+different entry, decker asks which one to keep. With **Keep both**, the library's entry gets a new one in this document.
 
 You don't have to open the manager for this: once you've chosen a library, typing **@** in the text lists its
 entries too, after your document's own.

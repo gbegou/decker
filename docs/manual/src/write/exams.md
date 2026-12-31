@@ -1,11 +1,12 @@
 # Exercises and exams
 
-Write your questions and their solutions in one document. From it, decker makes the paper, the answer booklet and the key, and a second [variant](../glossary.md#variant) with other numbers if you want one.
+Write your questions and their solutions in one document. From it, decker makes the paper, the answer booklet and the answer key, and a second [variant](../glossary.md#variant) with other numbers if you want one.
 
 ## Start an exam
 
 Choose **File, New exam…** and say where to keep it. You get a first question to replace, with its answer space, its solution and
-its numbers. When you export, the **Edition** list has four copies: *Questions*, *Answers* (the booklet to write in), *Single booklet* and *Key*.
+its numbers. When you export, the **Edition** list has four copies: *Questions*, *Answer booklet* (to write in), *Paper with answer spaces* (questions and
+spaces together) and *Answer key*.
 
 You don't have to start there. Everything below works in any document.
 
@@ -96,6 +97,10 @@ Choose **Insert, Points total** where you want the total, or type `$val.points$`
 you can write "Total: `$val.points$` points" or "/ `$val.points$`". It follows when you change a question, and each edition adds up
 only the questions it shows. You also see each edition's total in **View, Document and layout**, under **Editions**.
 
+For one exercise, put the cursor in it or in its heading and choose **Insert, Exercise points total**, or type
+`$val.exercisePoints$`: "Exercise 1 (`$val.exercisePoints$` points)". An exercise is an **Exercise** block, or everything under a
+heading. **View, Properties** shows the points too, when your cursor is in one.
+
 If you add a value named `points` to `values.toml`, that value is printed instead of the total, and **View, Problems** tells you.
 
 If a question has parts, give points to the parts or to the question, not to both: decker would count them twice.
@@ -117,7 +122,7 @@ list has both when you export:
 The numbers are the same in all four. The answer booklet keeps your section headings, so students can find their way.
 
 If you add [editions](../editions.md) of your own, each has an **Answers** list: *Under each question*, *Answer booklet* or *No answer
-spaces*. Check **Question text** to print the questions in the booklet too. For a key laid out like the booklet, choose *Answer
+spaces*. Check **Question text** to print the questions in the booklet too. For an answer key laid out like the booklet, choose *Answer
 booklet* and show the tag `solution`: your solutions are then where the students write.
 
 To put something of your own in the booklet, such as a first page with a line for the name, give it a tag that only the booklet shows, and
@@ -133,6 +138,7 @@ shows = ["cover"]
 answers = "booklet"
 
 [editions.key]
+name = "Answer key"
 shows = ["solution"]
 answers = "booklet"
 question_text = true
@@ -149,7 +155,7 @@ the tag `marking`, and add an edition for each reader:
 |---|---|
 | Paper | |
 | Solutions for students | solution |
-| Key | solution, marking |
+| Answer key | solution, marking |
 
 For a textbook that always has its solutions, add one edition that shows `solution`.
 
@@ -171,28 +177,28 @@ unit = "m^3/s"
 digits = 2
 ```
 
-When you export, the **Edition** list has a copy of each edition for B, such as *Key B*. The letter prints wherever you write
-`$val.variant$`. An exam made with **New exam…** has it in the title, so it's on the paper, the booklet and the key.
+When you export, the **Edition** list has a copy of each edition for B, such as *Answer key B*. The letter prints wherever you write
+`$val.variant$`. An exam made with **New exam…** has it in the title, so it's on the paper, the booklet and the answer key.
 
 To draw the questions and the numbers at random, use [Python](../python.md#make-an-exam-from-a-bank).
 
-## Check that the paper and the key agree
+## Check that the paper and the answer key agree
 
 **View, Problems** compares your editions, separately for each variant. It warns you when:
 
 - a question is in one edition and not in another,
 - a question's points aren't the same everywhere,
-- a key prints a question but leaves out its solution, because of a tag you gave the solution.
+- an answer key prints a question but leaves out its solution, because of a tag you gave the solution.
 
 A question you never wrote a solution for isn't in the list.
 
 ## Numbers are the same in both copies
 
 Equations, figures, tables and footnotes inside a solution have [numbers of their own](../editions.md#numbers): Equation (S1),
-Figure S1. So Equation (4) in the key is Equation (4) in the paper too.
+Figure S1. So Equation (4) in the answer key is Equation (4) in the paper too.
 
-If only a solution cites a reference, it comes last in the key's reference list, so the others keep their numbers. That can't work
-in two cases. If your citation style sorts the list by author, the key's extra entries move the numbers, and
+If only a solution cites a reference, it comes last in the answer key's reference list, so the others keep their numbers. That can't work
+in two cases. If your citation style sorts the list by author, the answer key's extra entries move the numbers, and
 Smith (2001) can become Smith (2001a). And in Markdown for pandoc, footnotes in solutions are counted with all the others.
 
 If a question refers to something inside a solution, your students would see nothing there. **View, Problems** shows this as an

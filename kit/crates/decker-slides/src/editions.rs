@@ -98,7 +98,7 @@ pub struct EditionSlides {
     pub slides: Vec<SlideId>,
 }
 
-/// The numbers of a slide.
+/// The numbers of a slide, and what a list of slides calls it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct SlideNumber {
     /// The slide.
@@ -107,6 +107,8 @@ pub struct SlideNumber {
     pub talk: Option<String>,
     /// Its number in the handout; `None` when it is not in it.
     pub handout: Option<String>,
+    /// Its title ([`Slide::title`]); empty when it has none.
+    pub title: String,
 }
 
 impl SlideAttrs {
@@ -155,6 +157,7 @@ impl Presentation {
             slide: slide.id,
             talk: number_in(self, rank, Output::Talk).map(|number| number.label),
             handout: number_in(self, rank, Output::Handout).map(|number| number.label),
+            title: slide.title(),
         });
         SlidesShown { editions: editions.collect(), numbers: numbers.collect() }
     }

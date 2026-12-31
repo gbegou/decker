@@ -82,7 +82,7 @@ You'll see the sections in the strip, where the small triangles fold and unfold 
 
 ## Who sees a slide
 
-A slide is in your talk and in your handout, unless you say otherwise. Under **Only in** in the panel, choose **Talk**, **Handout** or
+A slide is in your talk and in your handout, unless you say otherwise. Under **Show in** in the panel, choose **Talk**, **Handout** or
 **Draft**, which keeps it out of both. The **⋯** button has the same choices.
 
 Backup slides you want ready for questions go well in the handout only. If the status bar says "5 slides, 4 in talk", you have
@@ -127,6 +127,8 @@ present. When you're done with a slide, press **Ctrl+Shift+N**: you get a new on
 **Ctrl+F** finds and replaces text on your slides and in your speaker notes, and marks every match on the current
 slide. **Enter** goes to the next match and **Shift+Enter** to the previous one. If **Replace all** changes too much,
 a single undo reverses it.
+
+To jump to a slide, press **Ctrl+Shift+P** and type its title or its number. A slide in gray is not in the edition you're viewing.
 
 ## Comments
 

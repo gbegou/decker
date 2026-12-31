@@ -4,7 +4,7 @@
 
   Texts that depend on the language have one box per language of the file (`PerLanguage`);
   the symbol is one pair of boxes unless "Different per language" is on (`SymbolFields`).
-  A group or a tag the person's library file has and the document lacks is offered too: the
+  A group or a keyword the person's library file has and the document lacks is offered too: the
   group comes into the document's file along with the entry.
 
   Changing the name renames the entry: its uses in formulas and text follow. The symbol is
@@ -20,7 +20,7 @@
   import PerLanguage from "./PerLanguage.svelte";
   import Symbol from "./Symbol.svelte";
   import SymbolFields from "./SymbolFields.svelte";
-  import { allGroups, complete, emptyEntry, firstText, isPerLanguage, isWord, nameProblem, sampleOf, tagsOf } from "./notations";
+  import { allGroups, complete, emptyEntry, firstText, isPerLanguage, isWord, nameProblem, sampleOf, keywordsOf } from "./notations";
 
   interface Props {
     /** The entry being edited; the form works on a copy and gives it back on save. */
@@ -32,8 +32,8 @@
     groups: GroupRow[];
     /** The groups only the library file has: offered too. */
     libraryGroups?: GroupRow[];
-    /** The tags of the document and the library file: suggested while typing. */
-    tagChoices?: string[];
+    /** The keywords of the document and the library file: suggested while typing. */
+    keywordChoices?: string[];
     /** The languages of the file, the default first. */
     languages: string[];
     /** The one the document prints. */
@@ -44,7 +44,7 @@
     onsave: (entry: EntryEdit) => void;
     oncancel: () => void;
   }
-  let { entry, old, taken, groups, libraryGroups = [], tagChoices = [], languages, language, styles, draw, onsave, oncancel }: Props = $props();
+  let { entry, old, taken, groups, libraryGroups = [], keywordChoices = [], languages, language, styles, draw, onsave, oncancel }: Props = $props();
 
   const KINDS: EntryKind[] = ["Notation", "Acronym", "Abbreviation"];
 
@@ -52,7 +52,7 @@
   // svelte-ignore state_referenced_locally
   let edit = $state({ ...emptyEntry(entry.kind, languages[0]), ...structuredClone($state.snapshot(entry)) });
   // svelte-ignore state_referenced_locally
-  let tags = $state(entry.tags.join(", "));
+  let keywords = $state(entry.keywords.join(", "));
 
   const problem = $derived(nameProblem(edit.name, taken));
   const ready = $derived(problem === null && complete(edit, languages[0] ?? "en"));
@@ -60,7 +60,7 @@
   const word = $derived(isWord(edit.kind));
 
   /** What is in the form now, as one text: to tell whether anything was typed in it. */
-  const written = (): string => JSON.stringify([$state.snapshot(edit), tags]);
+  const written = (): string => JSON.stringify([$state.snapshot(edit), keywords]);
   const atFirst = written();
 
   /** Whether the form holds something that closing it would lose. */
@@ -74,7 +74,7 @@
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    if (ready) onsave({ ...edit, name: edit.name.trim(), tags: tagsOf(tags) });
+    if (ready) onsave({ ...edit, name: edit.name.trim(), keywords: keywordsOf(keywords) });
   }
 </script>
 
@@ -132,10 +132,10 @@
     </select>
   </label>
   <label>
-    <span>{say("notations.tags")}</span>
-    <input bind:value={tags} list="notation-tag-choices" />
-    <datalist id="notation-tag-choices">
-      {#each tagChoices as tag (tag)}<option value={tag}></option>{/each}
+    <span>{say("notations.keywords")}</span>
+    <input bind:value={keywords} list="notation-keyword-choices" />
+    <datalist id="notation-keyword-choices">
+      {#each keywordChoices as keyword (keyword)}<option value={keyword}></option>{/each}
     </datalist>
   </label>
   <div class="row form-end">

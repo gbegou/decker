@@ -3,7 +3,7 @@
 //! The symbol of a Reynolds number, say, is written `italic("Re")_(@{thickness})`, so that
 //! changing the symbol of the thickness changes it there too. This file finds those
 //! references, and answers the questions built on them: who uses whom, in which order the
-//! entries must be defined, and which entries a choice of tags brings along.
+//! entries must be defined, and which entries a choice of keywords brings along.
 
 use std::collections::HashSet;
 
@@ -188,28 +188,29 @@ impl NotationSet {
         done.push(name.to_string());
     }
 
-    /// The set of the entries selected by `tags`: those with one of them or with no tag at
-    /// all, and the entries they use. Every entry when `tags` is empty. Styles, groups and
+    /// The set of the entries selected by `keywords`: those with one of them or with no keyword at
+    /// all, and the entries they use. Every entry when `keywords` is empty. Styles, groups and
     /// languages are kept.
     ///
     /// ```
     /// use decker_science::NotationSet;
     ///
     /// let set = NotationSet::from_toml(
-    ///     "[notations.speed]\nsymbol = 'c'\ntags = ['waves']\n[notations.depth]\nsymbol = 'h'\ntags = ['tank']\n",
+    ///     "[notations.speed]\nsymbol = 'c'\nkeywords = ['waves']\n[notations.depth]\nsymbol = 'h'\nkeywords = ['tank']\n",
     /// )?;
     /// let waves = set.subset(&["waves".to_string()]);
     /// assert_eq!(waves.notations.len(), 1);
     /// assert_eq!(waves.notations[0].name, "speed");
     /// # Ok::<(), decker_science::NotationError>(())
     /// ```
-    pub fn subset(&self, tags: &[String]) -> NotationSet {
-        if tags.is_empty() {
+    pub fn subset(&self, keywords: &[String]) -> NotationSet {
+        if keywords.is_empty() {
             return self.clone();
         }
-        let selected = |of_entry: &[String]| of_entry.is_empty() || of_entry.iter().any(|tag| tags.contains(tag));
-        let notations = self.notations.iter().filter(|n| selected(&n.tags)).map(|n| n.name.clone());
-        let acronyms = self.acronyms.iter().filter(|a| selected(&a.tags)).map(|a| a.name.clone());
+        let selected =
+            |of_entry: &[String]| of_entry.is_empty() || of_entry.iter().any(|keyword| keywords.contains(keyword));
+        let notations = self.notations.iter().filter(|n| selected(&n.keywords)).map(|n| n.name.clone());
+        let acronyms = self.acronyms.iter().filter(|a| selected(&a.keywords)).map(|a| a.name.clone());
         // The names still to look at; each brings the names it uses.
         let mut pending: Vec<String> = notations.chain(acronyms).collect();
         let mut names: HashSet<String> = HashSet::new();

@@ -374,7 +374,7 @@ Talk reads beside a PDF). The same slides are written as pictures or as a Typst 
 (`decker export talk --to svg|png|typst`, `decker-session/src/slides/outputs.rs`). The window asks for a PDF with
 `Call::SlidesExportPdf { pages, choices }`, whose choices have the edition.
 
-**In Stage**, the slide's panel, its menu in the strip and the **Slide** menu have one choice, **Only in**: Talk, Handout and
+**In Stage**, the slide's panel, its menu in the strip and the **Slide** menu have one choice, **Show in** (`only` in the file and in the code): Talk, Handout and
 Draft ready made, then the tags of one's own. Nothing chosen is everywhere, and a draft takes the other tags away (`toggled`,
 `ui/src/document/editions.svelte.ts`, which Write uses too). A thumbnail has a mark for the tags of its slide (T, H or D, then
 those of one's own), and a draft is drawn pale. **View, Edition…** (`OpenPresentation.edition`) draws the slides it leaves out pale, and presenting from Stage

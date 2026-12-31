@@ -403,7 +403,7 @@ fn a_chapter_built_alone_leaves_out_what_its_edition_does() {
         open.pdf_and_pages(&engine, choices).expect("there are pages").expect("a PDF").pages
     };
     assert_eq!((pages(&whole, &choices("")), pages(&whole, &choices("all"))), (1, 3));
-    // The chapter is built alone in the edition of the last build, and in no other.
+    // The chapter is built alone in each edition that was built, and in no other.
     let alone = |edition: &str| open().chapter_as_built("chapters/tank.md", &choices(edition));
     let made = |edition: &str| {
         let mut alone = alone(edition).expect("the pages of the last build");
@@ -415,7 +415,7 @@ fn a_chapter_built_alone_leaves_out_what_its_edition_does() {
     assert!(alone("all").is_none(), "its first page is another");
     assert_eq!(made(""), (Some(3), 1));
     built(&whole, &engine, &choices("all"));
-    assert!(alone("").is_none());
+    assert_eq!(made(""), (Some(3), 1), "the first build is remembered");
     // The pages of the window show all: the chapter is where it is there.
     let compiled = whole.view().compiled().expect("pages");
     let is_tank = |page: &usize| compiled.page_text(*page).is_some_and(|text| text.contains("Deep, by"));

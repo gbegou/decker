@@ -230,7 +230,8 @@ impl Writer<'_> {
     /// Writes a formula in a line. One that cannot be typeset is printed as its source,
     /// and noted with what is wrong: the rest of the text is not touched.
     fn formula(&mut self, source: &str, language: &str, origin: Origin, out: &mut Content) {
-        let printed = math::printed(source, has_decimal_comma(language), &self.options.values);
+        let printed =
+            math::printed(source, has_decimal_comma(language), &self.options.values_in(self.texts[origin.text].block));
         let message = math::formula_problem(source).or_else(|| self.options.refusal(source, &printed).cloned());
         let Some(message) = message else {
             self.mark_first_uses(source, out);

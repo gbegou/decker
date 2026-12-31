@@ -17,7 +17,8 @@ it when its work is merged. [Progress](progress.md) says what works today.
 
 A thesis of 300 pages was [measured](audits/2026-12-long-documents.md#a-thesis-of-300-pages-in-ten-chapters), whole and
 by its [chapter files](architecture/chapters.md). Left, if somebody misses it: a new section or a new citation in one
-chapter has the others typeset again (2 to 3 s, behind the person's back). To do: have the
+chapter has the others typeset again (2 to 3 s, behind the person's back); and the PDF of one chapter has not the lists
+(symbols, credits, references) that start pages of their own. To do: have the
 [limits](speed.md#on-windows-and-macos) hold on Windows and macOS too, once a few more runs of the CI have been under them.
 A [note for Typst](audits/2026-12-long-documents.md#a-note-for-a-report-to-typst) on the memory it keeps once a document is closed
 is written, for the owner to send or not.
@@ -94,12 +95,10 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
   space for its answer (lines, blank, a box, squared paper, none) and points; an edition prints the spaces under the questions, in a
   booklet of their own, or not at all, with the same numbers everywhere. Left: the first page of the school (student number, name), whose
   template the owner gives later. Until then it is made of blocks with a tag that only the booklet shows.
-- **The letter of a tag**, and whether it is numbered with the rest, are set in the file only (`[tags.internal]`): a field in the panel is
-  left.
 - **New exam, bank of questions, variants**: done ([Exercises and exams](../manual/src/write/exams.md)). Questions are picked from any
   document, with what they need; a variant has its own numbers and its letter, and computed values give its answers; Python draws from a
   seed ([its example](../manual/src/python.md#make-an-exam-from-a-bank) is run by the checks). The points are added up
-  (`$val.points$`), and Problems says where the paper and its key disagree. Left: a marking grid, with a
+  (`$val.points$`, `$val.exercisePoints$`), and Problems says where the paper and its key disagree. Left: a marking grid, with a
   note in Problems for the questions without any solution when others have one, and picking questions for assistants.
 
 ### Later, by decision

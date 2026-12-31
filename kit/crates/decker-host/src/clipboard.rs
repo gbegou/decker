@@ -55,9 +55,11 @@ fn copied(open: &decker_session::OpenDocument, viewed: Option<&str>) -> Option<R
     let CopiedPart { what, source, left } = open.copied(viewed)?;
     // Formulas and acronyms are printed with the document's notations, in the language of
     // their place.
+    // The numbers of the edition seen, with its points added up.
+    let printed = open.for_file(viewed.into(), None).ok();
     let context = html::Context {
         notations: open.companions().notations.as_ref(),
-        values: Some(&open.companions().values),
+        values: Some(printed.as_ref().map_or(&open.companions().values, |printed| printed.values())),
         language: &open.document().meta.language,
     };
     let html = match what {

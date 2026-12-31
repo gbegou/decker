@@ -9373,6 +9373,12 @@
         "group": {
           "type": "string"
         },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "kind": {
           "$ref": "#/$defs/EntryKind"
         },
@@ -9403,12 +9409,6 @@
           },
           "type": "array"
         },
-        "tags": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
         "units": {
           "items": {
             "$ref": "#/$defs/Words"
@@ -9422,7 +9422,7 @@
         "group",
         "style",
         "sort",
-        "tags",
+        "keywords",
         "arguments",
         "symbol",
         "description",
@@ -12264,6 +12264,12 @@
         "in_document": {
           "type": "boolean"
         },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "kind": {
           "$ref": "#/$defs/EntryKind"
         },
@@ -12272,12 +12278,6 @@
         },
         "summary": {
           "type": "string"
-        },
-        "tags": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         }
       },
       "required": [
@@ -12286,7 +12286,7 @@
         "summary",
         "description",
         "group",
-        "tags",
+        "keywords",
         "in_document",
         "differs"
       ],
@@ -15812,23 +15812,23 @@
           },
           "type": "array"
         },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "path": {
           "type": [
             "string",
             "null"
           ]
-        },
-        "tags": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
         }
       },
       "required": [
         "entries",
         "groups",
-        "tags"
+        "keywords"
       ],
       "type": "object"
     },
@@ -15915,7 +15915,7 @@
           },
           "type": "array"
         },
-        "library_tags": {
+        "library_keywords": {
           "items": {
             "type": "string"
           },
@@ -15964,7 +15964,7 @@
         "unused",
         "missing",
         "library_groups",
-        "library_tags",
+        "library_keywords",
         "undefined",
         "conflicts",
         "readable"
@@ -21186,6 +21186,13 @@
         "empty_caption": {
           "type": "boolean"
         },
+        "exercise_points": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "heading": {
           "anyOf": [
             {
@@ -23618,10 +23625,14 @@
             "string",
             "null"
           ]
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [
-        "slide"
+        "slide",
+        "title"
       ],
       "type": "object"
     },

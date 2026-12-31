@@ -113,6 +113,11 @@ Three words that must not be mixed:
 - **Cross-reference**: a pointer to a figure, table, equation or section of
   the same document ("Insert cross-reference"). Never "reference" alone.
 
+Two more pairs, never shortened to the word they share:
+
+- **Citation key** ("Copy citation key") and **Answer key**. Never "key" alone, except for one of the keyboard.
+- **Tag**, which decides what an edition has, and **Keyword**, which only helps to find an entry or a notation.
+
 ## 7. Tooltips
 
 The command's name as in the menu, then its shortcut: "Bold (Ctrl+B)". No

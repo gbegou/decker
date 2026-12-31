@@ -443,7 +443,7 @@ fn put(known: Notations, language: &str, given: Notation) -> NotationChange {
         group: String::new(),
         style: String::new(),
         sort: String::new(),
-        tags: Vec::new(),
+        keywords: Vec::new(),
         arguments: 0,
         symbol: Vec::new(),
         description: Vec::new(),

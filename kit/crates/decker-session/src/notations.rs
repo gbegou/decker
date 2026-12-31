@@ -74,8 +74,8 @@ pub struct EntryEdit {
     pub style: String,
     /// What orders it in its list instead of its name.
     pub sort: String,
-    /// The tags a document selects entries by.
-    pub tags: Vec<String>,
+    /// The keywords a document selects entries by.
+    pub keywords: Vec<String>,
     /// How many arguments the symbol takes (a notation).
     pub arguments: u8,
     /// The symbol of a notation, per language: one spelling (the default language) when it
@@ -157,8 +157,8 @@ pub struct Notations {
     pub missing: Vec<String>,
     /// The groups of the notation library (to file an entry in), parents first.
     pub library_groups: Vec<GroupRow>,
-    /// The tags of the notation library.
-    pub library_tags: Vec<String>,
+    /// The keywords of the notation library.
+    pub library_keywords: Vec<String>,
     /// The acronyms the text uses that the file does not define.
     pub undefined: Vec<String>,
     /// The names that share one symbol and mean different things, group by group, in the
@@ -355,7 +355,7 @@ impl EntryEdit {
                 edit.group = notation.group.clone();
                 edit.style = notation.style.clone();
                 edit.sort = notation.sort.clone();
-                edit.tags = notation.tags.clone();
+                edit.keywords = notation.keywords.clone();
                 edit.arguments = notation.arguments;
                 edit.symbol = symbols(&notation.symbol, set);
                 edit.description = words(&notation.description, set);
@@ -365,7 +365,7 @@ impl EntryEdit {
                 edit.kind = if acronym.abbreviation { EntryKind::Abbreviation } else { EntryKind::Acronym };
                 edit.group = acronym.group.clone();
                 edit.sort = acronym.sort.clone();
-                edit.tags = acronym.tags.clone();
+                edit.keywords = acronym.keywords.clone();
                 edit.description = words(&acronym.description, set);
                 edit.short = words(&acronym.short, set);
                 edit.long = words(&acronym.long, set);
@@ -395,7 +395,7 @@ impl EntryEdit {
             group: one(self.group, &was.group, now.group),
             style: one(self.style, &was.style, now.style),
             sort: one(self.sort, &was.sort, now.sort),
-            tags: one(self.tags, &was.tags, now.tags),
+            keywords: one(self.keywords, &was.keywords, now.keywords),
             arguments: one(self.arguments, &was.arguments, now.arguments),
             symbol: by_language(self.symbol, &was.symbol, now.symbol, |one| &one.language),
             description: words(self.description, &was.description, now.description),
@@ -421,7 +421,7 @@ impl EntryEdit {
                     style: self.style.trim().to_string(),
                     arguments: self.arguments,
                     sort: self.sort.trim().to_string(),
-                    tags: self.tags.clone(),
+                    keywords: self.keywords.clone(),
                     symbol: spelled(&self.symbol),
                     description: say(&old.description, &self.description),
                     units: say(&old.units, &self.units),
@@ -437,7 +437,7 @@ impl EntryEdit {
                     name,
                     group: self.group.trim().to_string(),
                     sort: self.sort.trim().to_string(),
-                    tags: self.tags.clone(),
+                    keywords: self.keywords.clone(),
                     short: say(&old.short, &self.short),
                     long: say(&old.long, &self.long),
                     description: say(&old.description, &self.description),
@@ -456,7 +456,7 @@ impl EntryEdit {
             group: String::new(),
             style: String::new(),
             sort: String::new(),
-            tags: vec![],
+            keywords: vec![],
             arguments: 0,
             symbol: vec![],
             description: vec![],
@@ -562,7 +562,7 @@ fn listed(
             .iter()
             .map(|group| GroupRow { key: group.key.clone(), title: words(&group.title, library) })
             .collect();
-        found.library_tags = library.tags();
+        found.library_keywords = library.keywords();
     }
     found
 }

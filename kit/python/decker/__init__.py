@@ -130,7 +130,7 @@ def create(
 ) -> Document:
     """Makes a new document and opens it. If ``path`` ends in ``.dkw`` you get a file, otherwise a
     folder, which is created if needed. ``language`` is the language it's written in, such as ``"fr"``.
-    With ``exam=True``, it has the editions of an exam (questions, answer booklet, single booklet, key) and no
+    With ``exam=True``, it has the editions of an exam (questions, answer booklet, paper with answer spaces, answer key) and no
     question yet.
 
     Raises :class:`Refused` if there is already a document there.

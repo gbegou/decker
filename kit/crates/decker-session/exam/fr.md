@@ -5,12 +5,12 @@ title = ", sujet $val.variant$"
 name = "Questions"
 answers = "none"
 
-[editions.answers]
+[editions.booklet]
 name = "Cahier de réponses"
 answers = "booklet"
 
-[editions.single]
-name = "Cahier unique"
+[editions.spaces]
+name = "Sujet avec espaces de réponse"
 
 [editions.key]
 name = "Corrigé"

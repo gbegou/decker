@@ -1,7 +1,8 @@
 <!--
   The command palette: a box where the person types a few letters of what they want
   to do, and picks the command with Enter. Every command of the app is in it, with
-  its shortcut, so it is also where shortcuts are learned.
+  its shortcut, so it is also where shortcuts are learned. In Stage it goes to a slide too,
+  by its title or its number (`places`).
 
   It opens at once, before the window knows what was done just before it: every key is then its
   own. What can be run is looked up again when that is known, and Enter waits until then.
@@ -11,16 +12,18 @@
   import { onMount } from "svelte";
   import type { Registry } from "../commands/registry";
   import { OTHER_WORDS } from "../commands/otherWords";
-  import { foundBy, matching } from "../commands/search";
+  import { foundBy, matching, type Named, type Place } from "../commands/search";
   import { onMac, shownShortcut } from "../commands/shortcut";
   import { say } from "../words/words";
 
   interface Props {
     commands: Registry;
+    /** Where else to go: they are listed once something is typed. */
+    places?: Place[];
     /** Called when the palette closes, with or without a command run. */
     onclose: () => void;
   }
-  let { commands, onclose }: Props = $props();
+  let { commands, places = [], onclose }: Props = $props();
 
   const mac = onMac();
   let typed = $state("");
@@ -28,16 +31,26 @@
   let chosen = $state(0);
   let field: HTMLInputElement | undefined = $state();
 
-  /** The commands that can be run now, with their names. */
-  const runnable = () =>
-    commands
+  /** A line of the list. */
+  interface Entry extends Named {
+    key: string;
+    shortcut?: string;
+    aside?: string;
+    /** Does it; `word` is the other word it was found by. Gives whether it opens something. */
+    go: (word: string | undefined) => unknown;
+  }
+
+  /** What can be done now: the commands that can be run, then the places. */
+  const runnable = (): Entry[] => [
+    ...commands
       .all()
       .filter((command) => command.enabled?.() !== false)
-      .map((command) => ({ command, name: commands.name(command.id), also: OTHER_WORDS[command.id] }));
-  type Entry = ReturnType<typeof runnable>[number];
+      .map(({ id, shortcut }) => ({ key: id, name: commands.name(id), also: OTHER_WORDS[id], shortcut, go: (word?: string) => commands.choose(id, word) })),
+    ...places.map((place) => ({ ...place, isWhole: true })),
+  ];
   /** Those of the list. The palette lives for one question: they are looked up as it opens, and once more when `known`. */
   let all = $state.raw(runnable());
-  const found = $derived(matching(all, typed));
+  const found = $derived(matching(all, typed).filter((entry) => typed.trim() !== "" || !entry.isWhole));
   /** Whether the window knows what was done before the palette opened, and so what can be run. */
   let known = false;
   /** What was picked before that: it gives the command among those that can be run by then. */
@@ -50,12 +63,12 @@
       known = true;
       const now = runnable();
       const entry = picked?.(now);
-      if (entry) return commands.choose(entry.command.id, foundBy(entry, typed));
+      if (entry) return entry.go(foundBy(entry, typed));
       if (picked) return;
       // Who went down the list stays at the same command.
-      const at = chosen > 0 ? found[chosen]?.command.id : undefined;
+      const at = chosen > 0 ? found[chosen]?.key : undefined;
       all = now;
-      chosen = Math.max(found.findIndex((entry) => entry.command.id === at), 0);
+      chosen = Math.max(found.findIndex((entry) => entry.key === at), 0);
     });
   });
 
@@ -72,11 +85,11 @@
    * Closes the palette, which gives the keyboard back to the text, then runs a command: what is typed next is for what
    * it opens (`InOrder`).
    */
-  function run({ command, ...found }: Entry): void {
-    const word = foundBy(found, typed);
-    if (!known) picked = (now) => now.find((entry) => entry.command.id === command.id);
+  function run(entry: Entry): void {
+    const word = foundBy(entry, typed);
+    if (!known) picked = (now) => now.find((one) => one.key === entry.key);
     onclose();
-    if (known) commands.whenKnown(() => commands.choose(command.id, word));
+    if (known) commands.whenKnown(() => entry.go(word));
   }
 
   function keyDown(event: KeyboardEvent): void {
@@ -101,19 +114,20 @@
       onkeydown={keyDown}
     />
     <ul role="listbox">
-      {#each found as entry, rank (entry.command.id)}
-        {@const { command, name } = entry}
+      {#each found as entry, rank (entry.key)}
         {@const other = foundBy(entry, typed)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           role="option"
           aria-selected={rank === chosen}
           class:chosen={rank === chosen}
+          class:out={entry.aside !== undefined}
           onmousemove={() => (chosen = rank)}
           onclick={() => run(entry)}
         >
-          <span>{name}{#if other}<span class="other">{other}</span>{/if}</span>
-          {#if command.shortcut}<kbd>{shownShortcut(command.shortcut, mac)}</kbd>{/if}
+          <span>{entry.name}{#if other}<span class="other">{other}</span>{/if}</span>
+          {#if entry.shortcut}<kbd>{shownShortcut(entry.shortcut, mac)}</kbd>{/if}
+          {#if entry.aside}<small>{entry.aside}</small>{/if}
         </li>
       {:else}
         <li class="none">{say("palette.none")}</li>
@@ -153,6 +167,10 @@
   }
   li.chosen {
     background: var(--accent-soft);
+  }
+  /* A slide that the edition seen leaves out is pale, as in the strip. */
+  li.out {
+    color: var(--ink-soft);
   }
   .other {
     margin-left: 8px;

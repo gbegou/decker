@@ -65,7 +65,7 @@ fn notation(name: &str, symbol: &str) -> EntryEdit {
         group: String::new(),
         style: String::new(),
         sort: String::new(),
-        tags: vec![],
+        keywords: vec![],
         arguments: 0,
         symbol: vec![Spelled { language: "en".into(), latex: symbol.into(), typst: symbol.into() }],
         description: vec![Words::new("en", "Something")],

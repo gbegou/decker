@@ -58,7 +58,7 @@ test("what a slide is only in is set from the menu, marked, saved, and decides w
     await page.locator(`[data-slide-item="${id}"] [data-only-mark="${place}"]`).waitFor();
   }
   assert.equal(await page.locator("[data-only-mark]").count(), 3, "no mark on a slide that is everywhere");
-  assert.ok((await page.locator("[data-only-mark=talk]").getAttribute("data-tip")).startsWith("Only in Talk"));
+  assert.ok((await page.locator("[data-only-mark=talk]").getAttribute("data-tip")).startsWith("Shown in Talk"));
   await page.locator(`[data-slide-item="${fourth}"].draft`).waitFor();
   // Beside a thumbnail: the number in the talk, none when the slide is not in the talk.
   const numbers = await page.locator("[data-slide-item] .rank").allInnerTexts();
@@ -167,7 +167,7 @@ test("an edition of one's own is named in the panel, dims the other slides, is p
   await only.press("Enter");
   const mark = page.locator(`[data-slide-item="${third}"] [data-only-mark=short-version]`);
   await until(async () => (await mark.innerText()).trim() === "short-version", "the tag on the thumbnail");
-  await until(async () => (await page.locator("[data-status=shown]").innerText()) === "Only in short-version", "the status of the slide");
+  await until(async () => (await page.locator("[data-status=shown]").innerText()) === "Shown in short-version", "the status of the slide");
 
   const pale = () => page.locator("[data-slide-item].out").evaluateAll((items) => items.map((item) => item.dataset.slideItem));
   const see = async (name) => {

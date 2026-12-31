@@ -28,9 +28,9 @@ style: string,
  */
 sort: string, 
 /**
- * The tags a document selects entries by.
+ * The keywords a document selects entries by.
  */
-tags: Array<string>, 
+keywords: Array<string>, 
 /**
  * How many arguments the symbol takes (a notation).
  */

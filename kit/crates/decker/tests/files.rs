@@ -138,6 +138,7 @@ fn a_presentation_is_written_as_notes_pictures_and_a_typst_project() {
     }
     let info = run(&["info"]);
     assert!(info.contains("3 slides, 2 clicks") && info.contains("Why the sea rises"), "{info}");
+    assert!(info.ends_with("Editions: talk, handout, all\n"), "{info}");
     // A format of documents is refused in words.
     let refused = decker(home.path(), &["export".as_ref(), folder.as_os_str(), "--to".as_ref(), "word".as_ref()]);
     assert!(String::from_utf8_lossy(&refused.stderr).contains("powerpoint, svg, png or typst"));

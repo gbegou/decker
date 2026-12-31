@@ -369,7 +369,7 @@ impl Companions {
             None => self.options_for(document),
             Some(set) => self.with(&document.meta.language, Some(&document.in_list_order(&set))),
         };
-        Options { values: Arc::clone(printed.values()), ..options }
+        Options { values: Arc::clone(printed.values()), by_exercise: Arc::clone(printed.by_exercise()), ..options }
     }
 
     /// The same for a file made of slides.

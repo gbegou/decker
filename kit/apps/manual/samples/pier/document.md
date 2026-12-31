@@ -5,9 +5,9 @@ language = "en-GB"
 [editions.client]
 name = "For the client"
 
-[editions.internal]
-name = "Internal"
-shows = ["internal"]
+[editions.in-house]
+name = "In-house"
+shows = ["in-house"]
 
 [[authors]]
 name = "Ana Lopes"
@@ -17,7 +17,7 @@ name = "Ana Lopes"
 
 The pier can stay open. Two piles need repair before winter.
 
-::: {only="internal"}
+::: {only="in-house"}
 We found the first crack late, so the dive cost twice what we planned:
 
 $$ C = 2 times 4200 " €". $$ {#eq:cost}

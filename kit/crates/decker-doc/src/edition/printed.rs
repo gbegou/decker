@@ -47,7 +47,7 @@
 //! ```
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use decker_science::values::POINTS;
@@ -57,7 +57,7 @@ use crate::block::{Block, BlockId};
 use crate::diagnostic::Diagnostic;
 use crate::document::Document;
 use crate::meta::Metadata;
-use crate::points::points_among;
+use crate::points::{exercise_points, points_among};
 
 use super::report::parts_left_out;
 use super::{Edition, Named};
@@ -98,7 +98,8 @@ pub trait Prints: Clone {
     fn title_block(&self) -> &Metadata;
 
     /// It with numbers in the place of the names of the values; itself when it uses none.
-    fn numbered(&self, values: &Values) -> Cow<'_, Self>;
+    /// `by_exercise` is what [`exercise_points`] says of it.
+    fn numbered(&self, values: &Values, by_exercise: &BTreeMap<BlockId, f64>) -> Cow<'_, Self>;
 }
 
 impl Prints for Document {
@@ -106,8 +107,8 @@ impl Prints for Document {
         &self.meta
     }
 
-    fn numbered(&self, values: &Values) -> Cow<'_, Document> {
-        self.with_values(values)
+    fn numbered(&self, values: &Values, by_exercise: &BTreeMap<BlockId, f64>) -> Cow<'_, Document> {
+        self.with_values(values, by_exercise)
     }
 }
 
@@ -129,6 +130,8 @@ pub struct Printed<'a, T: Prints> {
     content: Cow<'a, T>,
     /// The values, with the points of the edition added up.
     values: Arc<Values>,
+    /// The points of the exercises, for the blocks that print them.
+    by_exercise: Arc<BTreeMap<BlockId, f64>>,
     /// The notations, without those that only what is left out uses.
     notations: Option<Cow<'a, NotationSet>>,
     /// The entries and the notations that only what is left out names.
@@ -153,6 +156,7 @@ impl<'a, T: Prints> Printed<'a, T> {
         let mut made = Printed {
             content,
             values,
+            by_exercise: Arc::default(),
             notations: None,
             only_there,
             has_less,
@@ -172,12 +176,17 @@ impl<'a, T: Prints> Printed<'a, T> {
 
     /// What is printed, with the numbers in its formulas: for every other format.
     pub fn with_numbers(&self) -> Cow<'_, T> {
-        self.content.numbered(&self.values)
+        self.content.numbered(&self.values, &self.by_exercise)
     }
 
     /// The named values, and the points of the edition added up.
     pub fn values(&self) -> &Arc<Values> {
         &self.values
+    }
+
+    /// What `val.exercisePoints` is in each block that prints it ([`exercise_points`]).
+    pub fn by_exercise(&self) -> &Arc<BTreeMap<BlockId, f64>> {
+        &self.by_exercise
     }
 
     /// The notations and the acronyms of the folder, without those that only what is left out uses.
@@ -239,9 +248,11 @@ impl<'a> Printed<'a, Document> {
             Some(points) => Arc::new(values.with_number(POINTS, points)),
             None => values,
         };
+        let by_exercise = Arc::new(exercise_points(all(), &edition.shows));
         let said = parts_left_out(&chosen, &all().collect::<Vec<_>>());
         if before.is_empty() && after.is_empty() {
-            return Ok(Printed::from_kept(Kept { said, ..kept(chosen) }, values, &asked));
+            let printed = Printed::from_kept(Kept { said, ..kept(chosen) }, values, &asked);
+            return Ok(Printed { by_exercise, ..printed });
         }
         // A symbol that another chapter prints stays, and so do its numbers: the edition is made of the whole document,
         // and the chapter is cut out of it then.
@@ -263,7 +274,7 @@ impl<'a> Printed<'a, Document> {
             }
         };
         let printed = Printed::from_kept(Kept { content: own, only_there, said }, values, &asked);
-        Ok(Printed { around, ..printed })
+        Ok(Printed { around, by_exercise, ..printed })
     }
 
     /// A document as the files of the edition used by itself have it, with nothing beside it.

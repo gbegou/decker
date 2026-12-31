@@ -16,7 +16,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Command | Keys | What it does |
 |---|---|---|
 | New document… | `Ctrl+N` | Create a document. Its pictures and versions are kept in the same file. |
-| New exam… |  | Create an exam with a first question, an answer booklet and a key. |
+| New exam… |  | Create an exam with a first question, an answer booklet and an answer key. |
 | Open… | `Ctrl+O` | Open another document. |
 | Open folder… |  | Open a document or a presentation saved as a folder. |
 | Close | `Ctrl+W` | Close the document and go back to the start screen. |
@@ -74,6 +74,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Appendix |  | Start an appendix at the cursor. This section and the ones after it get letters: Appendix A, B… |
 | Answer space |  | Leave room for an answer after the question. |
 | Points total |  | Print the exam's points, added up. |
+| Exercise points total |  | Add up and print this exercise's points. |
 | Questions from bank… |  | Copy questions from another document, with their solutions, pictures and values. |
 | Table of contents |  | Insert the list of sections with their page numbers. |
 | List of figures |  | Insert the list of figures with their captions and page numbers. |
@@ -112,7 +113,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Remove link |  | Remove the link at the cursor and keep its text. |
 | Character style… |  | Give the selected text one of the document's character styles (Keyword, Species). |
 | Remove character style |  | Remove the character style from the selected text. |
-| Only in… |  | Choose which editions the selected blocks or slides are in. |
+| Show in… |  | Choose which editions the selected blocks or slides are in. |
 | Clear formatting | `Ctrl+\` | Remove bold, italic, color and other formatting from the selected text. |
 
 ### Table
@@ -314,10 +315,10 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Reuse slides… |  | Insert slides from another presentation or a PowerPoint file, with their pictures, notations and citations. |
 | Duplicate slide |  | Add a copy of the current slide after it. |
 | Delete slide |  | Delete the current slide, or the slides selected in the slide list. |
-| Only in talk |  | Show the slide in the talk, and skip it in the handout. Choose it again to have the slide everywhere. |
-| Only in handout |  | Skip the slide in the talk, and print it in the handout. Choose it again to have the slide everywhere. |
+| Show in talk only |  | Show the slide in the talk, and skip it in the handout. Choose it again to have the slide everywhere. |
+| Show in handout only |  | Skip the slide in the talk, and print it in the handout. Choose it again to have the slide everywhere. |
 | Draft |  | Keep the slide in the editor only, out of every edition. |
-| Only in… |  | Choose which editions the selected blocks or slides are in. |
+| Show in… |  | Choose which editions the selected blocks or slides are in. |
 | Edit layouts and themes |  | Edit the layouts and themes your slides share, or go back to the slides. |
 | New layout |  | Add a layout with a title and a text, and edit it. |
 | New theme |  | Add a theme and edit it. Layouts can share its fonts, colors and elements. |
