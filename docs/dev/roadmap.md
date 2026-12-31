@@ -101,6 +101,24 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
   (`$val.points$`, `$val.exercisePoints$`), and Problems says where the paper and its key disagree. Left: a marking grid, with a
   note in Problems for the questions without any solution when others have one, and picking questions for assistants.
 
+### Python that comes with decker
+
+Asked by the owner (31 December): Python is decker's macro language, so macros must run on a computer where nobody
+installed Python. Today a macro needs a Python 3.10 or newer that decker finds on the computer.
+
+- **A Python of decker's own in the installer**, used unless the person chooses another one in the Macros panel (their
+  conda environment, with their own packages). First estimate, to be measured on a real build for each system: 12 to
+  25 MB more in an installer of 34 MB (Linux), 45 MB (Windows) and 54 MB (macOS), with the standard library trimmed of
+  its tests, IDLE and Tk. Candidates: the embeddable package of python.org on Windows, the builds of
+  `python-build-standalone` on the three systems. To settle: their licences in the notices, signing on macOS, updates
+  when a Python release closes a security fault.
+- **Packages from outside** (numpy, pandas, matplotlib…). To design before building: a macro says what it needs at its
+  top (the standard inline metadata of a script, PEP 723); decker installs it on a yes, into a folder of packages of its
+  own under the settings folder, never into the person's Python; a macro that came with somebody else's document asks
+  for its packages in the same question as for running it; what happens without a network; how a shipped pack says
+  what it needs. The person's own Python stays the way to use an environment they already have.
+- Once this is in, the built-in exam commands can give way to the [Exams pack](#exam-papers) if the owner wishes.
+
 ### Later, by decision
 
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
