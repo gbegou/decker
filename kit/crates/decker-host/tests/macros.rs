@@ -110,7 +110,7 @@ fn a_macro_changes_the_open_document_as_one_step_of_undo() {
     let path = write_macro(
         &window,
         "two.py",
-        "\"\"\"Add two paragraphs\"\"\"\nimport decker\ndoc = decker.current()\n\
+        "\"\"\"Add two paragraphs\"\"\"\nimport decker_kit as decker\ndoc = decker.current()\n\
          print('before', len(doc.paragraphs()))\ndoc.append_paragraph('First.')\ndoc.append_paragraph('Second.')\n",
     );
     let before = words(&window);

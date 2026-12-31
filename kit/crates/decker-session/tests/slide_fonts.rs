@@ -87,7 +87,8 @@ fn arabic_is_printed_with_the_font_that_comes_with_decker() {
     let document = decker_doc::format::read("معادلات\n", &std::collections::BTreeSet::new()).expect("a document");
     let done = decker_typeset::typeset(&engine, &document, &decker_typeset::Files::none(), &Default::default());
     let pdf = done.expect("typeset").compiled.pdf("", None).expect("a PDF");
-    assert_eq!(fonts_of(&pdf), ["NotoNaskhArabic-Regular"]);
+    // The number of the page is in the font of the text.
+    assert_eq!(fonts_of(&pdf), ["LibertinusSerif-Regular", "NotoNaskhArabic-Regular"]);
 }
 
 #[test]

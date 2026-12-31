@@ -32,7 +32,7 @@ test("a macro changes the document and one undo takes it back", async () => {
   await put(
     join(rig.settingsFolder, "macros"),
     "add_line.py",
-    '"""Add a line\n\nAppends a paragraph.\n"""\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Added by the macro.")\nprint("done printing")\n',
+    '"""Add a line\n\nAppends a paragraph.\n"""\nimport decker_kit as decker\n\ndoc = decker.current()\ndoc.append_markdown("Added by the macro.")\nprint("done printing")\n',
   );
   const { page, file } = await rig.open(TEXT);
   await run(page, "Add a line");
@@ -66,7 +66,7 @@ test("a failing macro leaves the document as it was and shows the error", async 
   await put(
     join(rig.settingsFolder, "macros"),
     "breaks.py",
-    '"""Break halfway"""\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Never kept.")\nraise ValueError("the figure is missing")\n',
+    '"""Break halfway"""\nimport decker_kit as decker\n\ndoc = decker.current()\ndoc.append_markdown("Never kept.")\nraise ValueError("the figure is missing")\n',
   );
   const { page, file } = await rig.open(TEXT);
   await run(page, "Break halfway");
@@ -121,7 +121,7 @@ test("a macro that does not end is stopped from the menu, and what it did is und
   await put(
     join(rig.settingsFolder, "macros"),
     "endless.py",
-    '"""Never ends"""\nimport time\nimport decker\n\ndoc = decker.current()\ndoc.append_markdown("Half done.")\ndoc.flush()\nprint("started", flush=True)\nwhile True:\n    time.sleep(0.1)\n',
+    '"""Never ends"""\nimport time\nimport decker_kit as decker\n\ndoc = decker.current()\ndoc.append_markdown("Half done.")\ndoc.flush()\nprint("started", flush=True)\nwhile True:\n    time.sleep(0.1)\n',
   );
   const { page, file } = await rig.open(TEXT);
   await run(page, "Never ends");

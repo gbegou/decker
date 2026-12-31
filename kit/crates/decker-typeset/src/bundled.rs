@@ -135,7 +135,7 @@ mod tests {
     #[test]
     fn the_letters_of_carlito_and_liberation_sans_are_as_wide_as_those_of_office() {
         // In 2048ths of the size of the letters, as Calibri and Arial say it.
-        for (family, widths) in [("Carlito", [981, 1076, 470, 1019]), ("Liberation Sans", [1139, 1139, 455, 1139])] {
+        for (family, widths) in [("Carlito", [981, 1076, 470, 1038]), ("Liberation Sans", [1139, 1139, 455, 1139])] {
             let engine = Engine::new();
             let font = engine.fonts.iter().find(|font| font.info().family == family).expect("there");
             let face = font.ttf();

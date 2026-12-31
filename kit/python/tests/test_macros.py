@@ -66,6 +66,14 @@ def test_an_error_shows_the_macros_own_lines_only(folder: Path, tmp_path: Path):
     assert "runpy" not in done.stderr and "_macro.py" not in done.stderr
 
 
+def test_a_macro_that_imports_decker_is_told_the_name(folder: Path, tmp_path: Path):
+    macro = tmp_path / "old.py"
+    macro.write_text("import decker\n")
+    done = run_macro(macro, folder)
+    assert done.returncode == 1
+    assert done.stderr.strip().endswith("Write: import decker_kit as decker")
+
+
 def test_the_numbers_that_differ_from_results_are_flagged(tmp_path: Path, program: str):
     folder = tmp_path / "paper"
     folder.mkdir()

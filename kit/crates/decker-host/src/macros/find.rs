@@ -213,11 +213,12 @@ mod tests {
     #[test]
     fn the_name_and_the_description_come_from_the_docstring_or_the_head_comment() {
         let from_docstring = heading_of(
-            "#!/usr/bin/env python\n\"\"\"Check the numbers.\n\n  Compares them.\n\"\"\"\nimport decker\n",
+            "#!/usr/bin/env python\n\"\"\"Check the numbers.\n\n  Compares them.\n\"\"\"\nimport decker_kit as decker\n",
             "a.py",
         );
         assert_eq!(from_docstring, Heading { name: "Check the numbers".into(), description: "Compares them.".into() });
-        let from_comment = heading_of("# Tidy the tables\n# Aligns every column.\nimport decker\n", "tidy.py");
+        let from_comment =
+            heading_of("# Tidy the tables\n# Aligns every column.\nimport decker_kit as decker\n", "tidy.py");
         assert_eq!(
             from_comment,
             Heading { name: "Tidy the tables".into(), description: "Aligns every column.".into() }
