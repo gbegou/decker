@@ -5,7 +5,7 @@ work just as if you'd made them in decker Write: they're checked, you can undo t
 tracked when tracking is on, and the PDF looks exactly the same.
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("report") as doc:
     doc.append_markdown("## Results\n\nThe fit is good, see @fig:fit.")
@@ -17,6 +17,9 @@ with decker.open("report") as doc:
 
 The package is pure Python (3.10 or later) with no dependencies. It talks to the `decker`
 program, which does the work, so you need that installed too.
+
+You install `decker-kit` and import `decker_kit`, because another project on PyPI already has the name
+`decker`. The examples say `import decker_kit as decker`, to keep the lines short.
 
 ## Install
 
@@ -100,7 +103,7 @@ step anyway: either all of them happen, or none.
 ### Figures from matplotlib
 
 ```python
-from decker import plot
+from decker_kit import plot
 
 fig, ax = plot.figure(doc, width=0.8, aspect=0.6)   # 80 % of the text width
 ax.plot(t, y)
@@ -148,7 +151,7 @@ the macro's name and description in the menu.
 
 Appends a heading and a paragraph.
 """
-import decker
+import decker_kit as decker
 
 doc = decker.current()          # the document you have open, with your selection
 doc.append_markdown("## Conclusion\n\nThe results hold.")
@@ -159,10 +162,11 @@ Run it from the **Macros** menu. You see its changes as they happen, and one **U
 back. If the macro fails, decker restores the document and the panel shows the Python error with its
 line. **Macros > Stop macro** restores the document too. You can't edit while a macro runs.
 
-To ask the person something, use `decker.ask` with the classes in `decker.fields`. It shows a form in the Macros panel and waits:
+To ask the person something, use `decker.ask` with the classes in `decker_kit.fields`. It shows a form in the Macros panel and waits:
 
 ```python
-from decker import fields
+import decker_kit as decker
+from decker_kit import fields
 
 asked = decker.ask("Export", folder=fields.Folder("Folder"), color=fields.Check("In color", True))
 asked.folder, asked.color             # a Path, a bool
@@ -176,7 +180,7 @@ there). A document can also have its own, in a `macros` folder next to it. A mac
 change any file you can, so decker asks you once before it runs one that came with a document.
 
 decker finds Python by itself, starting with a `.venv` next to the document. You can choose another in
-the panel, as long as it's Python 3.10 or newer. The `decker` package comes with the apps.
+the panel, as long as it's Python 3.10 or newer. The `decker_kit` package comes with the apps.
 
 ## Presentations
 
@@ -279,7 +283,7 @@ cd kit && cargo build -p decker        # the program the tests drive
 cd python && python3 -m pytest             # skipped, with a message, if it isn't built
 ```
 
-The Python message types (`decker/_wire/types.py`) are generated from the Rust types, like the
+The Python message types (`decker_kit/_wire/types.py`) are generated from the Rust types, like the
 TypeScript ones. After you change a message in `decker-host`, run:
 
 ```

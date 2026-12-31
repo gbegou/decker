@@ -10,7 +10,7 @@
 //! an interpreter the person *chose* is never replaced by another when it does not work, the
 //! reason is told instead.
 //!
-//! The `decker` package is the one that comes with the app, put first on `PYTHONPATH`: the person
+//! The `decker_kit` package is the one that comes with the app, put first on `PYTHONPATH`: the person
 //! installs nothing, and the package always matches the program.
 
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ use decker_session::Settings;
 use super::types::Interpreter;
 
 /// The name of the package.
-pub(crate) const PACKAGE: &str = "decker";
+pub(crate) const PACKAGE: &str = "decker_kit";
 
 /// The oldest Python macros run on.
 const OLDEST: (u32, u32) = (3, 10);
@@ -38,7 +38,7 @@ pub(crate) struct Program {
 }
 
 impl Program {
-    /// A command that starts it, with the decker package on its path when there is one.
+    /// A command that starts it, with the `decker_kit` package on its path when there is one.
     pub(crate) fn command(&self, package: Option<&Path>) -> Command {
         let mut command = Command::new(&self.path);
         command.args(&self.args);
@@ -64,7 +64,7 @@ pub(crate) struct Found {
 }
 
 /// The folders, relative to the folder of the running program, where the installed apps keep
-/// the Python package (the folder that *holds* `decker`). This list is the one place that knows
+/// the Python package (the folder that *holds* `decker_kit`). This list is the one place that knows
 /// the layout of every installer (`docs/dev/installer.md`):
 ///
 /// - `python`: Windows (the installer puts `python\` beside the program) and a plain build;
@@ -80,7 +80,7 @@ fn candidates_beside(program_folder: &Path) -> Vec<PathBuf> {
     candidates
 }
 
-/// The folder that holds the `decker` package of the app, when it can be found: in order,
+/// The folder that holds the `decker_kit` package of the app, when it can be found: in order,
 /// `DECKER_PYTHONPATH`, the installed layouts beside the running program
 /// ([`INSTALLED_LAYOUTS`]), and the `python` folder of a checkout of the repository (for those
 /// who build decker from its sources).
@@ -237,19 +237,19 @@ fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
             OLDEST.0, OLDEST.1
         ));
     }
-    let import = program.command(package).args(["-c", "import decker"]).output();
+    let import = program.command(package).args(["-c", "import decker_kit"]).output();
     match import {
         Ok(done) if done.status.success() => Ok(version),
         Ok(done) => {
             let said = String::from_utf8_lossy(&done.stderr);
             let last = said.lines().last().unwrap_or("").trim();
             Err(format!(
-                "{name} (Python {version}) could not import the decker package ({last}). The copy included in \
+                "{name} (Python {version}) could not import the decker_kit package ({last}). The copy included in \
                  decker was {}.",
                 if package.is_some() {
                     "found but did not load"
                 } else {
-                    "not found: set DECKER_PYTHONPATH to the folder that holds `decker`, or `pip install decker-kit`"
+                    "not found: set DECKER_PYTHONPATH to the folder that holds `decker_kit`, or `pip install decker-kit`"
                 }
             ))
         }
@@ -270,7 +270,7 @@ mod tests {
         assert_eq!(found.program, None);
         assert!(found.report.chosen);
         assert!(found.report.problem.as_deref().is_some_and(|problem| problem.contains("no-such-python")), "{found:?}");
-        assert!(package_folder().is_some_and(|folder| folder.join("decker").join("__init__.py").is_file()));
+        assert!(package_folder().is_some_and(|folder| folder.join("decker_kit").join("__init__.py").is_file()));
     }
 
     #[test]
@@ -286,10 +286,10 @@ mod tests {
             let program = prefix.path().join(program);
             std::fs::create_dir_all(&program).expect("a folder");
             let package = prefix.path().join(package);
-            std::fs::create_dir_all(package.join("decker")).expect("a folder");
-            std::fs::write(package.join("decker").join("__init__.py"), "").expect("a file");
+            std::fs::create_dir_all(package.join("decker_kit")).expect("a folder");
+            std::fs::write(package.join("decker_kit").join("__init__.py"), "").expect("a file");
             let found =
-                candidates_beside(&program).into_iter().find(|folder| folder.join("decker/__init__.py").is_file());
+                candidates_beside(&program).into_iter().find(|folder| folder.join("decker_kit/__init__.py").is_file());
             // The candidates are written with `..`; compare the folders they name.
             let found = found.and_then(|folder| std::fs::canonicalize(folder).ok());
             assert_eq!(found, std::fs::canonicalize(&package).ok(), "{program:?}");

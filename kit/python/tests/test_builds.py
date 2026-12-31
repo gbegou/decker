@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 PYTHON = Path(__file__).resolve().parents[1]
 PLOT = """#import "@preview/cetz:0.5.2"
@@ -109,7 +109,7 @@ def test_the_example_macro_shows_the_curves_one_per_click(tmp_path: Path, progra
     talk.close()
     environment = {**os.environ, "PYTHONPATH": str(PYTHON)}
     done = subprocess.run(
-        [sys.executable, "-m", "decker", "run", str(PYTHON / "examples" / "macros" / "curves_one_per_click.py"), str(tmp_path / "talk")],
+        [sys.executable, "-m", "decker_kit", "run", str(PYTHON / "examples" / "macros" / "curves_one_per_click.py"), str(tmp_path / "talk")],
         capture_output=True, text=True, timeout=120, env=environment,
     )
     assert done.returncode == 0, done.stderr

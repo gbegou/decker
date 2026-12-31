@@ -367,6 +367,10 @@ pub fn export_for(
         crate::files::write(to, name, content.as_bytes())?;
         files.push(name.to_string());
     }
+    for (name, content) in letters::font_files(written.engine, &written.tex) {
+        crate::files::write(to, name, content)?;
+        files.push(name.to_string());
+    }
     files.extend(class_files(from, to)?);
     Ok((written, files))
 }

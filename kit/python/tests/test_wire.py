@@ -8,11 +8,11 @@ import json
 import typing
 from pathlib import Path
 
-from decker import _text
-from decker._wire import types
+from decker_kit import _text
+from decker_kit._wire import types
 
 PYTHON = Path(__file__).resolve().parents[1]
-SCHEMA = PYTHON / "decker" / "_wire" / "schema.json"
+SCHEMA = PYTHON / "decker_kit" / "_wire" / "schema.json"
 
 
 def _tool():
@@ -26,7 +26,7 @@ def _tool():
 
 def test_the_generated_types_are_up_to_date():
     fresh = _tool().generate(SCHEMA.read_text(encoding="utf-8"))
-    committed = (PYTHON / "decker" / "_wire" / "types.py").read_text(encoding="utf-8").replace("\r\n", "\n")
+    committed = (PYTHON / "decker_kit" / "_wire" / "types.py").read_text(encoding="utf-8").replace("\r\n", "\n")
     assert committed == fresh, "types.py is out of date: run `python3 python/tools/wire.py` and commit the result"
 
 

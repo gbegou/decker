@@ -1,5 +1,5 @@
 """How :func:`decker.ask` gets its answers: from the Macros panel of the window that runs the macro, or from the
-terminal when ``python -m decker run`` does."""
+terminal when ``python -m decker_kit run`` does."""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ def ask(title: str, /, *field: Field, **fields: Field) -> Any:
         answers = decker.ask("Draw questions", tag=fields.Text("Tag"), points=fields.Number("Points", 20))
         print(answers.tag, answers.points)
 
-    :mod:`decker.fields` has the kinds of fields. If the person clicks **Cancel**, the macro ends there and its
-    changes are undone. When you run the macro with ``python -m decker run``, it asks in the terminal.
+    :mod:`decker_kit.fields` has the kinds of fields. If the person clicks **Cancel**, the macro ends there and its
+    changes are undone. When you run the macro with ``python -m decker_kit run``, it asks in the terminal.
     """
     if bool(field) == bool(fields) or len(field) > 1:
         raise TypeError("Give one field, or several with their names.")

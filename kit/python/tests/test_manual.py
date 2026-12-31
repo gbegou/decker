@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from decker import plot
+from decker_kit import plot
 
 KIT = Path(__file__).resolve().parents[2]
 MANUAL = KIT.parent / "docs" / "manual" / "src"
@@ -67,7 +67,7 @@ def test_the_example_of_a_macro_that_asks_adds_its_sections(tmp_path: Path, prog
     macro.write_text(examples("macros.md")[1], encoding="utf-8")
     shutil.copytree(SAMPLES / "pendulum", tmp_path / "pendulum")
     subprocess.run(
-        [sys.executable, "-m", "decker", "run", str(macro), str(tmp_path / "pendulum"), "--answer", "count=2"],
+        [sys.executable, "-m", "decker_kit", "run", str(macro), str(tmp_path / "pendulum"), "--answer", "count=2"],
         env={**os.environ, "PYTHONPATH": str(KIT / "python")}, stdin=subprocess.DEVNULL, check=True, timeout=120,
     )
     assert "# Run 2" in (tmp_path / "pendulum" / "document.md").read_text(encoding="utf-8")

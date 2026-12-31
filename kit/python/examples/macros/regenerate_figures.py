@@ -19,8 +19,8 @@ Needs matplotlib. Run it in Write: the pictures are replaced in one step of Undo
 import runpy
 from pathlib import Path
 
-import decker
-from decker import plot
+import decker_kit as decker
+from decker_kit import plot
 
 doc = decker.current()
 if not isinstance(doc, decker.Document):

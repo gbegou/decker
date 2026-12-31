@@ -1,4 +1,4 @@
-"""The macros that come with decker, each run on invented material as ``python -m decker run`` does, with the answers a
+"""The macros that come with decker, each run on invented material as ``python -m decker_kit run`` does, with the answers a
 person would give in the window."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 PYTHON = Path(__file__).resolve().parents[1]
 EXAMS = Path(decker.__file__).parent / "extensions" / "exams"
@@ -59,7 +59,7 @@ def attempt(macro: str, folder: Path, **answers: object) -> subprocess.Completed
     """Runs a macro of the extension."""
     given = [word for name, answer in answers.items() for word in ("--answer", f"{name}={answer}")]
     return subprocess.run(
-        [sys.executable, "-m", "decker", "run", str(EXAMS / f"{macro}.py"), str(folder), *given],
+        [sys.executable, "-m", "decker_kit", "run", str(EXAMS / f"{macro}.py"), str(folder), *given],
         capture_output=True, text=True, timeout=120, env={**os.environ, "PYTHONPATH": str(PYTHON)}, stdin=subprocess.DEVNULL,
     )
 
@@ -150,7 +150,7 @@ def test_a_school_puts_its_own_first_page(exam: Path, tmp_path: Path):
         page.append_markdown("School of Tides\n\n\\newpage")
         page.save()
     environment = {**os.environ, "PYTHONPATH": str(PYTHON)}
-    subprocess.run([sys.executable, "-m", "decker", "run", str(mine / "first_page.py"), str(exam)], check=True, env=environment, stdin=subprocess.DEVNULL)
+    subprocess.run([sys.executable, "-m", "decker_kit", "run", str(mine / "first_page.py"), str(exam)], check=True, env=environment, stdin=subprocess.DEVNULL)
     with decker.open(exam) as made:
         assert made.blocks[0].text == "School of Tides"
 
@@ -203,7 +203,7 @@ def test_export_copies(exam: Path):
 
 
 def test_a_field_reads_what_is_typed():
-    from decker import fields
+    from decker_kit import fields
 
     points = fields.Number("Points", 2, least=1, most=5, whole=True)
     assert points._value(points._read("3")) == 3

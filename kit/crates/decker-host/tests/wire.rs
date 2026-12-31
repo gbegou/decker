@@ -77,11 +77,11 @@ fn no_two_types_that_travel_have_the_same_name() {
 
 #[test]
 fn the_json_schema_for_python_is_up_to_date() {
-    let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python/decker/_wire/schema.json");
+    let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python/decker_kit/_wire/schema.json");
     let text = std::fs::read_to_string(&committed).unwrap_or_default().replace("\r\n", "\n");
     let how =
         "run `cargo run -p decker-host --example wire`, then `python3 python/tools/wire.py`, and commit the result";
-    assert!(text == decker_host::wire::schema(), "python/decker/_wire/schema.json is out of date: {how}");
+    assert!(text == decker_host::wire::schema(), "python/decker_kit/_wire/schema.json is out of date: {how}");
 }
 
 #[test]
@@ -101,8 +101,9 @@ fn no_two_types_of_the_schema_share_a_name() {
 
 #[test]
 fn the_host_knows_the_fingerprint_of_the_schema_it_was_built_with() {
-    let text =
-        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python/decker/_wire/schema.json"))
-            .expect("the schema is committed");
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python/decker_kit/_wire/schema.json"),
+    )
+    .expect("the schema is committed");
     assert_eq!(decker_host::schema_fingerprint(), decker_host::fingerprint(&text));
 }

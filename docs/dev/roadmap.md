@@ -43,7 +43,7 @@ is written, for the owner to send or not.
   two colors) and its capitals (`cap="all"`) missing; the
   other heads of a line than a triangle, and their sizes; words of two sizes in one paragraph (see below). A connector holds to its shapes in the exported file, not in decker. To check in PowerPoint: the size of
   the circles of a gradient, which the Open XML text does not say (ours reach the farthest corner).
-- What still sets a deck from PowerPoint apart, after a course of 145 slides (7 look wrong with fonts as wide as its own, 16 without):
+- What still sets a deck from PowerPoint apart, after a course of 145 slides (7 look wrong with fonts as wide as its own, which come with decker for Calibri and Arial):
   - *Two sizes in one paragraph* (3 of the 7). A small remark after a formula takes the size of the formula and goes
     past the slide; small words under a name, in the same paragraph, no longer fit in their box.
     To do: a size in `CharStyle`, as the color is, with its box in the panel, a new number of the slide format, the
@@ -56,11 +56,6 @@ is written, for the owner to send or not.
     at its ascender, decker at its capitals. To do: that room of a font above the first line and under the last, worked
     out as the distance between lines is (`leadings.rs`), and taken from the insets of an import.
 - Papers with a drawing in TikZ: the pages of decker show it after the first export to LaTeX, which asks and makes its PDF. MNRAS prints no footnote of a title (said at the export).
-- Arabic: none of decker's fonts for reading has it (Hebrew is in Libertinus Serif). It is printed with a font of the computer,
-  and where there is none with the letters of code, which is said. To have the same pages everywhere one could come with
-  decker, **for the owner to decide**; both are under the SIL Open Font License 1.1, as Fira Sans is. Noto Naskh Arabic: 357 kB for the
-  regular and the bold (85 kB each once compressed), drawn for screens, good on slides. Amiri: 1.2 MB for the two (257 kB each
-  compressed), 2.5 MB with its italics, in the manner of printed books, better in a paper.
 - Figures at the top of a column, in a document where another spans the columns: they stay where
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `eplbib`, the BibTeX style of EPL, was not at hand: the class `epl2` was tried, the list of references of a paper
@@ -89,7 +84,7 @@ spaces, exercises and solutions), and what is about exams is made from now on as
 public Python package alone. A teacher can change it, and it shows what the package lacks.
 
 - Done: extensions (a folder with `extension.toml`, that comes with decker, with the person or with a document), with macros and templates; a
-  switch for each; `decker.ask`; the Exams extension (`kit/python/decker/extensions/exams`): an exam and a first page to start from, questions
+  switch for each; `decker.ask`; the Exams extension (`kit/python/decker_kit/extensions/exams`): an exam and a first page to start from, questions
   picked or drawn from a bank, first page, a variant or several drawn ones, totals, marking grid with the questions that have no
   solution, comparison of the copies, every copy exported.
 - Left for exams: the first page of the owner's school, which is a file to put beside a copy of the macro; the last bank and the last limits
@@ -135,6 +130,9 @@ installed Python. Today a macro needs a Python 3.10 or newer that decker finds o
   file box, and the one in use shown in the Macros panel and the status bar, where a click opens the list. The choice
   is kept for the person, and may be kept for a document. Today the panel shows the Python found and lets one browse
   for another.
+- **Where it all comes from**, to decide later with the owner, who suggests plain GitHub repositories: decker's
+  Python as an archive attached to a release, an extension as a repository (or a folder of one) installed by its
+  address and updated from its tags, a list of known extensions as one more repository. No server of decker's own.
 - **Packages from outside** (numpy, pandas, matplotlib…). To design before building: a macro says what it needs at its
   top (the standard inline metadata of a script, PEP 723); decker installs it on a yes, into a folder of packages of its
   own under the settings folder, never into the person's Python; a macro that came with somebody else's document asks

@@ -96,7 +96,7 @@ fn layout(writer: &Writer) -> Value {
     let (page, text, headings) = (&layout.page, &layout.text, &layout.headings);
     let page = page_value(page);
     let text = Value::dict([
-        ("fonts", strings(&text.fonts)),
+        ("fonts", strings(&crate::fonts::with_as_wide(&text.fonts))),
         ("math-fonts", strings(&text.math_fonts)),
         ("size", Value::Pt(text.size)),
         ("leading", text.leading.into()),
@@ -147,7 +147,7 @@ fn headings_value(headings: &decker_layout::ResolvedHeadings) -> Value {
     let own =
         own.map_or(Vec::new(), |pattern| (0..HEADING_LEVELS).map(|level| numbers_by(&pattern.own(level))).collect());
     Value::dict([
-        ("fonts", strings(&headings.fonts)),
+        ("fonts", strings(&crate::fonts::with_as_wide(&headings.fonts))),
         ("sizes", Value::Array(headings.sizes.iter().map(|size| Value::Pt(*size)).collect())),
         ("bold", headings.bold.into()),
         ("above", Value::Pt(headings.above)),

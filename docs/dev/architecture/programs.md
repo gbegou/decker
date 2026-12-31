@@ -9,14 +9,14 @@ through `decker mcp`. Both use the commands of the windows, so what they do can 
 per line, the same frames as `decker serve` (both use `decker-host/src/frame.rs`), one host
 per process. Scripts get calls the windows do not need, in `decker-host/src/scripting.rs`
 (`Hello` with a schema fingerprint, `Batch`, steps, `Blocks`, `Settle`, Markdown, PNG,
-`Measures`). The wire types also derive `schemars::JsonSchema`; `kit/python/decker/_wire/`
+`Measures`). The wire types also derive `schemars::JsonSchema`; `kit/python/decker_kit/_wire/`
 holds the schema and the Python types generated from it, and tests fail when they are
 stale. The package `kit/python` is a thin client: it keeps no model of its own. See
 [python](../python.md).
 
 **Macros** (`decker-host/src/macros/`) are Python files run by the host, not by the window. The window
 sends `Call::RunMacro`; the host opens a step on the session, starts the person's Python on
-`python -m decker._macro file` with a one-time token, and the script connects back over a loopback
+`python -m decker_kit._macro file` with a one-time token, and the script connects back over a loopback
 socket (`decker.current()` then talks to that same session). Exit 0 ends the step as one undo
 step; any other end rolls it back. The window only hears `Event::Macro` pushes (started, printed
 lines, a question for the person, finished) and, while a macro runs, the host refuses the window's own edits to that session.

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="red"/></svg>'
 

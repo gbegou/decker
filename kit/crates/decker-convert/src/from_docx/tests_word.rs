@@ -242,3 +242,35 @@ fn letters_of_wingdings_and_symbol_are_the_signs_they_show() {
     let BlockKind::Paragraph(paragraph) = &document.blocks()[0].kind else { panic!("a paragraph") };
     assert_eq!(paragraph.text.to_plain(), "✓ à Ω→α");
 }
+
+#[test]
+fn a_file_in_calibri_or_arial_keeps_its_font_and_is_as_wide() {
+    let styles = |fonts: &str| {
+        format!(
+            "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults>\
+             <w:rPrDefault><w:rPr><w:rFonts {fonts}/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>"
+        )
+    };
+    let theme = "<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:minorFont>\
+                 <a:latin typeface=\"Calibri\"/></a:minorFont></a:theme>";
+    let of = |fonts: &str| {
+        let parts = [("word/styles.xml", styles(fonts)), ("word/theme/theme1.xml", theme.to_string())];
+        let parts: Vec<(&str, &str)> = parts.iter().map(|(name, text)| (*name, text.as_str())).collect();
+        import(&p("", "<w:r><w:t>Water</w:t></w:r>"), &parts).document
+    };
+    assert_eq!(of("w:ascii=\"Arial\"").layout.text.font, "Arial");
+    assert_eq!(of("w:ascii=\"Garamond\"").layout.text.font, "", "decker has none as wide");
+    let document = of("w:asciiTheme=\"minorHAnsi\"");
+    assert_eq!(document.layout.text.font, "Calibri");
+
+    // Its pages are in Carlito, which comes with decker, and a Word file made of it still says Calibri.
+    let engine = decker_typeset::Engine::new();
+    let files = decker_typeset::Files::none();
+    let done = decker_typeset::typeset(&engine, &document, &files, &decker_typeset::Options::default());
+    let pdf = done.expect("typeset").compiled.pdf("", None).expect("a PDF");
+    assert!(String::from_utf8_lossy(&pdf).contains("+Carlito"));
+    let missing = decker_typeset::missing_document_fonts(&engine, &files, &document);
+    assert!(missing[0].message().contains("\"Carlito\" is used instead"), "{}", missing[0].message());
+    let again = crate::docx::write(&decker_doc::Printed::of(&document), std::path::Path::new(".")).expect("written");
+    assert_eq!(super::read(&again.bytes).expect("read").document.layout.text.font, "Calibri");
+}

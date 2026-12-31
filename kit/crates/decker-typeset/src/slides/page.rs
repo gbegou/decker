@@ -57,13 +57,14 @@ pub(super) fn notes_in(text: &Text) -> usize {
 }
 
 /// A font of the slides, followed by the one that stands in for it where it is not found: slides
-/// brought from PowerPoint name fonts decker cannot carry, and a talk in Calibri shown in the
+/// brought from PowerPoint name fonts decker cannot carry, and a talk in Verdana shown in the
 /// letters of a book would look like another talk.
 pub(super) fn font_value(family: &str) -> Value {
     match crate::fonts::stand_in(family) {
         Some(other) => {
             let same = crate::fonts::as_wide(family).iter().copied();
-            Value::Array(std::iter::once(family).chain(same).chain([other]).map(Value::string).collect())
+            let other = Some(other).filter(|other| !crate::fonts::as_wide(family).contains(other));
+            Value::Array(std::iter::once(family).chain(same).chain(other).map(Value::string).collect())
         }
         None => Value::string(family),
     }

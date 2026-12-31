@@ -1,6 +1,6 @@
 # Python
 
-With the `decker` package, your Python programs can open, change and export documents. Use it to put your latest results in a
+With the `decker-kit` package, your Python programs can open, change and export documents. Use it to put your latest results in a
 paper, for example, or to write a report every night.
 
 You already have it for [macros](macros.md). To use it in your own programs, install it from the source code's `kit/python`
@@ -17,7 +17,7 @@ You can try the examples below on this manual's sample paper, in the source code
 ## Reading
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     print(doc.title)
@@ -27,12 +27,14 @@ with decker.open("pendulum") as doc:
         print(problem)
 ```
 
+The first line imports `decker_kit` and calls it `decker`, because another project on PyPI already has the name `decker`.
+
 You can open a `.dkw` file, a folder, or the `document.md` inside it.
 
 ## Changing
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     with doc.step("The second pendulum"):
@@ -59,7 +61,7 @@ notations. It returns the ones it left out, and why. Presentations have it too.
 ## Numbers from your results
 
 ```python
-import decker
+import decker_kit as decker
 
 results = {"30°": 1.018, "60°": 1.072, "90°": 1.174, "120°": 1.371}
 
@@ -81,7 +83,7 @@ for computing the answers to an exam:
 
 ```python
 import math
-import decker
+import decker_kit as decker
 
 with decker.create("exam", title="Pumps") as doc:
     diameter, speed = 0.25, 1.8
@@ -107,8 +109,8 @@ numbers with `doc.set_value("D1", 0.3, file="values-B.toml")`, and print them wi
 size. Install matplotlib first, with `pip install matplotlib`.
 
 ```python
-import decker
-from decker import plot
+import decker_kit as decker
+from decker_kit import plot
 
 with decker.open("pendulum") as doc:
     fig, ax = plot.figure(doc, width=0.7, aspect=0.6)
@@ -125,7 +127,7 @@ with decker.open("pendulum") as doc:
 start from one:
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     doc.set_layout(
@@ -161,7 +163,7 @@ update them first.
 A picture's caption, credit and license stay with it wherever you use it:
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     figure = doc.figures()[0]
@@ -181,7 +183,7 @@ To find a picture by its file, use `doc.picture("figures/tank.jpg")`. On a slide
 anything you leave out, decker uses what the document says.
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     doc.export_pdf("review.pdf", anonymous=True, hide_authors=True)
@@ -200,7 +202,7 @@ booklet and an answer key for two variants:
 
 ```python
 import random
-import decker
+import decker_kit as decker
 
 with decker.create("pump-questions", title="Pump questions") as bank:
     bank.append_markdown(r"""
@@ -264,7 +266,7 @@ Each [answer space](write/exams.md#leave-room-for-the-answers) is a block with a
 before you print:
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("midterm") as doc:
     spaces = [block for block in doc.blocks if isinstance(block, decker.AnswerSpace)]
@@ -275,7 +277,7 @@ with decker.open("midterm") as doc:
 their totals:
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("midterm") as doc:
     for question in doc.questions():
@@ -290,7 +292,7 @@ If your thesis has its [chapters in files](write/chapters.md), you can open a si
 the numbers they have in the thesis, and `save()` only writes that chapter's file.
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     doc.keep_in_files()
@@ -310,7 +312,7 @@ You can name a chapter by its file (`chapters/tank.md`), by the file name alone 
 ## Versions and co-authors
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     doc.save_version("Before the new measurements")
@@ -331,7 +333,7 @@ are waiting, and `received.conflicts` how many places you both changed in the sa
 both changed something outside the text, `doc.choices()` gives you both versions:
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum") as doc:
     for choice in doc.choices():
@@ -343,7 +345,7 @@ with decker.open("pendulum") as doc:
 ## Slides
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum-talk") as talk:
     slide = talk.add_slide(layout="Title and content")
@@ -359,7 +361,7 @@ To put a formula, a citation or bold words in a text, write it as Markdown. `add
 presentation's bibliography:
 
 ```python
-import decker
+import decker_kit as decker
 
 with decker.open("pendulum-talk") as talk:
     talk.add_entries("@book{baker05, title = {The Pendulum}, author = {Baker, Gregory}, year = {2005}}")

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 PYTHON = Path(__file__).resolve().parents[1]
 EXAMPLES = PYTHON / "examples"

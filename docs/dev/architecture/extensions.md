@@ -79,7 +79,7 @@ A template with chapters in files works when they are in `chapters/`. Templates 
 
 | Place | Folder | Trust |
 |---|---|---|
-| With decker | `extensions` in the Python package (`kit/python/decker/extensions`) | runs without a question |
+| With decker | `extensions` in the Python package (`kit/python/decker_kit/extensions`) | runs without a question |
 | The person's | `extensions` in the settings folder | asks before the first macro, once for each extension |
 | A document's | `extensions` in the document's folder; saved in the `.dkw`, in versions and when shared | the same question as for its `macros` folder |
 
@@ -109,13 +109,13 @@ they want one.
 
 ## Asking the person
 
-`decker.ask(title, …)` takes one field, or several with names (`decker/fields.py`). The macro's call `AskPerson` waits in the thread of its
+`decker.ask(title, …)` takes one field, or several with names (`decker_kit/fields.py`). The macro's call `AskPerson` waits in the thread of its
 connection (`decker-host/src/macros/ask.rs`); the window gets `MacroEvent::Asks`, shows the form at the top of the panel, and answers with
 `AnswerMacro`. **Cancel** raises `decker.Abort` in the macro, so that the run is taken back. **Stop** ends the wait too. A window that opens
 meanwhile finds the question in `MacroList::asking`.
 
 An assistant that runs a macro (`run_macro`) cannot answer for the person: a macro that asks is refused there, and extensions are not in the
-list of macros that assistants see. In a terminal, `python -m decker run` asks with `input`, and `--answer name=value` answers in advance, which is
+list of macros that assistants see. In a terminal, `python -m decker_kit run` asks with `input`, and `--answer name=value` answers in advance, which is
 how the tests run the macros.
 
 ## The Exams extension, and what is built in
@@ -138,7 +138,7 @@ prints is in English for now.
 
 1. Write the macro in your own macros folder first, with `import decker_kit as decker`, until it works.
 2. Make a folder in `extensions` of your settings folder, with the macro and an `extension.toml`.
-3. For one that comes with decker, move the folder to `kit/python/decker/extensions`. **It uses the public package and nothing else.** What it cannot do
+3. For one that comes with decker, move the folder to `kit/python/decker_kit/extensions`. **It uses the public package and nothing else.** What it cannot do
    is something the package lacks: add it there, with a method that makes sense for any script, and a call of the host if need be.
    `test_extensions.py` fails when a macro uses a name that starts with `_`, or a module of decker other than the package and its `fields`.
 4. Add a test there: it runs the macro on invented material with the answers a person would give.
@@ -152,7 +152,9 @@ interface (`.po`), question banks, pictures. A Typst definition is code that Typ
 
 ## Installing, and a catalog
 
-Not built. Today a person puts a folder in the right place by hand. What each step would need:
+Not built. Today a person puts a folder in the right place by hand. The owner suggests plain GitHub repositories for all of
+it: an extension is a repository, or a folder of one, its versions are its tags, and the catalog is one more repository. That asks for no server of
+decker's own. What each step would need:
 
 **From a folder, a zip or a git address.**
 

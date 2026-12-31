@@ -10,7 +10,7 @@ It works on the plots selected, else on every plot of the presentation with two 
 more that comes whole. Run it in Stage: the whole change is one step of Undo.
 """
 
-import decker
+import decker_kit as decker
 
 pres = decker.current()
 if not isinstance(pres, decker.Presentation):

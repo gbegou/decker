@@ -171,7 +171,7 @@ fn starter(title: &str, presentation: bool, from: Option<&str>) -> Result<String
         "\"\"\"{title}\n\n\
          One or two sentences about what this macro does: they are shown in the Macros panel.\n\
          The first line above is its name in the Macros menu.\n\"\"\"\n\n\
-         import decker\n\n\
+         import decker_kit as decker\n\n\
          # The {kind} that is open in the window, as it is now (what is selected is {variable}.selection).\n\
          {variable} = decker.current()\n\n\
          # Everything the macro does is one step of Undo. If it raises an error, or if you press\n\
@@ -228,16 +228,17 @@ mod tests {
     #[test]
     fn the_name_and_the_description_come_from_the_docstring_or_the_head_comment() {
         let from_docstring = heading_of(
-            "#!/usr/bin/env python\n\"\"\"Check the numbers.\n\n  Compares them.\n\"\"\"\nimport decker\n",
+            "#!/usr/bin/env python\n\"\"\"Check the numbers.\n\n  Compares them.\n\"\"\"\nimport decker_kit as decker\n",
             "a.py",
         );
         assert_eq!(from_docstring, Heading { name: "Check the numbers".into(), description: "Compares them.".into() });
-        let from_comment = heading_of("# Tidy the tables\n# Aligns every column.\nimport decker\n", "tidy.py");
+        let from_comment =
+            heading_of("# Tidy the tables\n# Aligns every column.\nimport decker_kit as decker\n", "tidy.py");
         assert_eq!(
             from_comment,
             Heading { name: "Tidy the tables".into(), description: "Aligns every column.".into() }
         );
-        let nothing = heading_of("import decker\n", "check_numbers.py");
+        let nothing = heading_of("import decker_kit as decker\n", "check_numbers.py");
         assert_eq!(nothing, Heading { name: "Check numbers".into(), description: String::new() });
     }
 

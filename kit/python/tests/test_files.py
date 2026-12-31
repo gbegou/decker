@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 
 def test_a_document_file_is_made_saved_closed_and_read_again(tmp_path: Path, program: str):

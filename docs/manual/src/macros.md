@@ -17,13 +17,15 @@ You need Python 3.10 or newer, but no extra packages. decker looks for Python it
 
 Prints the headings of the document.
 """
-import decker
+import decker_kit as decker
 
 doc = decker.current()
 for heading in doc.headings():
     print(heading.text)
 ```
 
+   Every macro needs the `import decker_kit as decker` line. The [package](python.md) can't simply be called `decker`,
+   because another project on PyPI already has that name.
 3. Run it from the **Macros** menu, or click **Run** in the panel. Whatever it prints appears there.
 
 The first line is the name you'll see in the menu, and the lines below it explain what the macro does.
@@ -68,7 +70,7 @@ the keyboard, give the answers with it: `--answer count=5`.
 ## Extensions
 
 An extension adds macros and templates to decker for one kind of work. decker comes with one, **Exams**, for decker Write. Its macros
-are under **Exams** at the end of the **Macros** menu, and in the [command palette](write/tour.md). They work like your own macros: they
+are under **Exams** at the end of the **Macros** menu, and you can find them with **Ctrl+Shift+P** too. They work like your own macros: they
 need Python, and **Undo** reverses them.
 
 | Macro | What it does |

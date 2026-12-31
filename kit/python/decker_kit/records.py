@@ -47,7 +47,7 @@ class Chapter:
     """Its title, as plain words."""
     file: str | None
     """The file it is kept in, from the folder of the document (``"chapters/tank.md"``); ``None`` when it
-    is in the main file. See :meth:`decker.Document.keep_in_files`."""
+    is in the main file. See :meth:`decker_kit.Document.keep_in_files`."""
     blocks: list[Block]
     """Its blocks, its heading first."""
 
@@ -70,7 +70,7 @@ class Entry:
 @dataclass(frozen=True)
 class Measures:
     """The page and text sizes, in points (72 per inch). Use them to make a figure that fits; see
-    :func:`decker.plot.figure`."""
+    :func:`decker_kit.plot.figure`."""
 
     page_width: float
     page_height: float
