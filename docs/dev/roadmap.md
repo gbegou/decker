@@ -131,8 +131,8 @@ installed Python.
 ### Later, by decision
 
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
-- **The rest in French.** The windows have a first draft ([translating](translating.md)). Left: the command line, the
-  other words that the search of commands finds, the manual.
+- **The rest in French.** The windows have a first draft ([translating](translating.md)). Left: the help of the
+  commands, the other words that the search of commands finds, the manual.
 - The rest of [the library of pictures](architecture/pictures.md#the-library), whose first part works: tell a document that the
   library has another caption now, drag a picture from the window to a page, find it from an assistant, a script and
   the command line.

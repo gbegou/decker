@@ -397,8 +397,8 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Snap to guides |  | Snap elements you drag to edges and centers, on the slide and on other elements. Hold Alt to move freely. |
 | Grid |  | Show a 20-point grid on the slide and snap to it. |
 | Edition… |  | Choose an edition to dim what it leaves out. |
-| Show next click | `Ctrl+Shift+PageDown` | Show the slide after its next click and play its builds. |
-| Show previous click | `Ctrl+Shift+PageUp` | Show the slide before its last click. |
+| Show next click | `Ctrl+Shift+Page Down` | Show the slide after its next click and play its builds. |
+| Show previous click | `Ctrl+Shift+Page Up` | Show the slide before its last click. |
 | Next panel | `F6` | Move the keyboard to the next panel. Escape goes back to the text. |
 | Previous panel | `Shift+F6` | Move the keyboard to the previous panel. Escape goes back to the text. |
 | Zoom in | `Ctrl++` | Show the page or the slide larger. |

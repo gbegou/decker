@@ -19,6 +19,12 @@ interface Pattern {
 const DEEPEST = 4;
 const REMEMBERED = 500;
 
+/**
+ * The holes that only hold one kind of value: a number, the name of an app. "{count} pages" is not found in "some pages",
+ * nor "About {app}" in a title such as "About tides".
+ */
+const HOLDS: Record<string, RegExp> = { count: /^\d+$/, app: /^decker/ };
+
 /** The values an English sentence was made with, when it was made from this one. */
 function valuesOf(said: string, { pieces, holes }: Pattern): string[] | null {
   const first = pieces[0]!;
@@ -35,7 +41,7 @@ function valuesOf(said: string, { pieces, holes }: Pattern): string[] | null {
   }
   if (from > said.length - last.length) return null;
   values.push(said.slice(from, said.length - last.length));
-  return values;
+  return holes.every((hole, rank) => HOLDS[hole]?.test(values[rank]!) ?? true) ? values : null;
 }
 
 export class Catalog {
@@ -88,7 +94,9 @@ export class Catalog {
 
   private translated(said: string, depth: number): string | null {
     if (depth > DEEPEST || !/\p{L}{2}/u.test(said)) return null;
-    return this.whole(said, depth) ?? this.withoutStop(said, depth) ?? this.inParts(said, depth);
+    // One word with a capital inside a sentence is a name: a file called "Copy".
+    if (depth > 0 && /^\p{Lu}\S*$/u.test(said)) return null;
+    return this.whole(said, depth) ?? this.withoutStop(said, depth) ?? this.withStop(said, depth) ?? this.inParts(said, depth);
   }
 
   private whole(said: string, depth: number): string | null {
@@ -110,6 +118,12 @@ export class Catalog {
     if (!said.endsWith(".")) return null;
     const words = this.whole(said.slice(0, -1), depth);
     return words && `${words}.`;
+  }
+
+  /** Words whose stop is that of the sentence around them. */
+  private withStop(said: string, depth: number): string | null {
+    const words = depth > 0 ? this.whole(`${said}.`, depth) : null;
+    return words?.endsWith(".") ? words.slice(0, -1) : null;
   }
 
   /** Several sentences, one after the other: each is looked for, the longest runs first. */

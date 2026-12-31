@@ -3842,6 +3842,48 @@ msgctxt "template.Book"
 msgid "Book"
 msgstr "Livre"
 
+#. name
+#: layout
+msgctxt "slideLayout.Title slide"
+msgid "Title slide"
+msgstr "Diapositive de titre"
+
+#. name
+#: layout
+msgctxt "slideLayout.Title and content"
+msgid "Title and content"
+msgstr "Titre et contenu"
+
+#. name
+#: layout
+msgctxt "slideLayout.Section"
+msgid "Section"
+msgstr "Section"
+
+#. name
+#: layout
+msgctxt "slideLayout.Two content"
+msgid "Two content"
+msgstr "Deux contenus"
+
+#. name
+#: layout
+msgctxt "slideLayout.Comparison"
+msgid "Comparison"
+msgstr "Comparaison"
+
+#. name
+#: layout
+msgctxt "slideLayout.Title only"
+msgid "Title only"
+msgstr "Titre seul"
+
+#. name
+#: layout
+msgctxt "slideLayout.Blank"
+msgid "Blank"
+msgstr "Vide"
+
 #. command
 #: spelling
 msgctxt "languageSelection"
@@ -10529,8 +10571,8 @@ msgstr "Nouvelle entrée"
 #. command
 #: bibliography
 msgctxt "bibliography.paste"
-msgid "Paste BibTeX"
-msgstr "Coller du BibTeX"
+msgid "Paste entries"
+msgstr "Coller des entrées"
 
 #. command
 #: bibliography
@@ -10541,8 +10583,8 @@ msgstr "Importer un fichier…"
 #. label
 #: bibliography
 msgctxt "bibliography.pasteField"
-msgid "BibTeX or CSL-JSON"
-msgstr "BibTeX ou CSL-JSON"
+msgid "BibTeX, RIS or CSL-JSON"
+msgstr "BibTeX, RIS ou CSL-JSON"
 
 #. command
 #: bibliography
@@ -13164,13 +13206,13 @@ msgstr "Enregistrer le diagnostic, les journaux et les rapports de plantage dans
 #: diagnosis
 msgctxt "recordProblem"
 msgid "Record problem"
-msgstr "Enregistrer un problème"
+msgstr "Reproduire et signaler un problème"
 
 #. explain
 #: diagnosis
 msgctxt "recordProblem.help"
 msgid "Record everything decker does. Make the problem happen, then choose this command again and save the file to send."
-msgstr "Enregistrer tout ce que fait decker. Provoquez le problème, puis choisissez à nouveau cette commande et enregistrez le fichier à envoyer."
+msgstr "Garder la trace de tout ce que fait decker. Provoquez le problème, puis choisissez à nouveau cette commande et enregistrez le fichier à envoyer."
 
 #. command
 #: diagnosis
@@ -13284,7 +13326,7 @@ msgstr "Mode débogage"
 #: diagnosis
 msgctxt "diagnosis.recording"
 msgid "Recording problem"
-msgstr "Enregistrement du problème"
+msgstr "Problème suivi"
 
 #. command
 #: diagnosis
@@ -14767,6 +14809,532 @@ msgstr "Afficher dans…"
 msgctxt "onlyIn.help"
 msgid "Choose which editions the selected blocks or slides are in."
 msgstr "Choisir dans quelles éditions sont les blocs ou les diapositives sélectionnés."
+
+#: installer/windows.nsi
+msgctxt "installer.DOCUMENT"
+msgid "decker document"
+msgstr "Document decker"
+
+#: installer/windows.nsi
+msgctxt "installer.PRESENTATION"
+msgid "decker presentation"
+msgstr "Présentation decker"
+
+#: installer/windows.nsi
+msgctxt "installer.LAYOUTS"
+msgid "decker layouts"
+msgstr "Dispositions decker"
+
+#: installer/windows.nsi
+msgctxt "installer.BIBLIOGRAPHY"
+msgid "Bibliography"
+msgstr "Bibliographie"
+
+#: installer/windows.nsi
+msgctxt "installer.NOTATIONS"
+msgid "Notations"
+msgstr "Notations"
+
+#: installer/windows.nsi
+msgctxt "installer.OPEN_IN_WRITE"
+msgid "Open folder with decker Write"
+msgstr "Ouvrir le dossier avec decker Write"
+
+#: installer/windows.nsi
+msgctxt "installer.OPEN_IN_STAGE"
+msgid "Open folder with decker Stage"
+msgstr "Ouvrir le dossier avec decker Stage"
+
+#: installer/windows.nsi
+msgctxt "installer.NO_WEBVIEW"
+msgid "WebView2 is missing. The decker apps need it to open.\n\nInstall the Evergreen runtime from https://developer.microsoft.com/microsoft-edge/webview2/ (it is free).\n\nClick OK to install decker anyway, or Cancel to stop."
+msgstr "WebView2 est absent. Les applications decker en ont besoin pour s’ouvrir.\n\nInstallez la version Evergreen depuis https://developer.microsoft.com/microsoft-edge/webview2/ (c’est gratuit).\n\nCliquez sur OK pour installer decker quand même, ou sur Annuler pour arrêter."
+
+#: installer/windows.nsi
+msgctxt "installer.RUNNING"
+msgid "decker is running. Close its windows, then click Retry."
+msgstr "decker est ouvert. Fermez ses fenêtres, puis cliquez sur Réessayer."
+
+#: installer/windows.nsi
+msgctxt "installer.STILL_RUNNING"
+msgid "decker is running."
+msgstr "decker est ouvert."
+
+#: decker-cli/src/check.rs
+msgid "{count} page"
+msgstr "{count} page"
+
+#: decker-cli/src/check.rs
+msgid "{count} pages"
+msgstr "{count} {count|page|pages}"
+
+#: decker-cli/src/check.rs
+msgid "{count} word"
+msgstr "{count} mot"
+
+#: decker-cli/src/check.rs
+msgid "{count} words"
+msgstr "{count} {count|mot|mots}"
+
+#: decker-cli/src/check.rs
+msgid "{count} problem"
+msgstr "{count} problème"
+
+#: decker-cli/src/check.rs
+msgid "{count} problems"
+msgstr "{count} {count|problème|problèmes}"
+
+#: decker-cli/src/check.rs
+msgid "The document has errors."
+msgstr "Le document a des erreurs."
+
+#: decker-cli/src/check.rs
+msgid "{count} slide"
+msgstr "{count} diapositive"
+
+#: decker-cli/src/check.rs
+msgid "{count} slides"
+msgstr "{count} {count|diapositive|diapositives}"
+
+#: decker-cli/src/check.rs
+msgid "The presentation has errors."
+msgstr "La présentation a des erreurs."
+
+#: decker-cli/src/copy.rs
+msgid "{count} layout copied"
+msgstr "{count} disposition copiée"
+
+#: decker-cli/src/copy.rs
+msgid "{count} layouts copied"
+msgstr "{count} {count|disposition copiée|dispositions copiées}"
+
+#: decker-cli/src/copy.rs
+msgid "Insert slides"
+msgstr "Insérer des diapositives"
+
+#: decker-cli/src/copy.rs
+msgid "{count} slide added"
+msgstr "{count} diapositive ajoutée"
+
+#: decker-cli/src/copy.rs
+msgid "{count} slides added"
+msgstr "{count} {count|diapositive ajoutée|diapositives ajoutées}"
+
+#: decker-cli/src/copy.rs
+msgid "There is no slide {number}: the presentation has {1}."
+msgstr "Il n’y a pas de diapositive {number} : la présentation a {1}."
+
+#: decker-cli/src/copy.rs
+msgid "Files not found beside the slides"
+msgstr "Fichiers introuvables à côté des diapositives"
+
+#: decker-cli/src/copy.rs
+msgid "Notations with another meaning here, which is used"
+msgstr "Notations qui ont un autre sens ici, et c’est lui qui est utilisé"
+
+#: decker-cli/src/copy.rs
+msgid "Typst definitions to add by hand"
+msgstr "Définitions Typst à ajouter à la main"
+
+#: decker-cli/src/copy.rs
+msgid "warning: {what}: {1}."
+msgstr "avertissement : {what} : {1}."
+
+#: decker-cli/src/copy.rs
+msgid "note: {1} kept the original formatting, because the presentation has no layout named {2}."
+msgstr "note : mise en forme d’origine gardée pour {1}, car la présentation n’a pas de disposition nommée {2}."
+
+#: decker-cli/src/diagnose.rs
+msgid "Could not find {1}"
+msgstr "{1} est introuvable"
+
+#: decker-cli/src/export.rs
+msgid "A document can be exported as latex, word, pandoc or typst."
+msgstr "Un document s’exporte en latex, word, pandoc ou typst."
+
+#: decker-cli/src/export.rs
+msgid "{count} file"
+msgstr "{count} fichier"
+
+#: decker-cli/src/export.rs
+msgid "{count} files"
+msgstr "{count} {count|fichier|fichiers}"
+
+#: decker-cli/src/export_slides.rs
+msgid "A presentation can be exported as powerpoint, svg, png or typst."
+msgstr "Une présentation s’exporte en powerpoint, svg, png ou typst."
+
+#: decker-cli/src/import.rs
+msgid "Could not write {output}: a presentation needs a name that ends in .dks."
+msgstr "Impossible d’écrire {output} : le nom d’une présentation doit finir par .dks."
+
+#: decker-cli/src/import.rs
+msgid "Could not write {output}: a document needs a name that ends in .dkw."
+msgstr "Impossible d’écrire {output} : le nom d’un document doit finir par .dkw."
+
+#: decker-cli/src/info.rs
+msgid "{count} block"
+msgstr "{count} bloc"
+
+#: decker-cli/src/info.rs
+msgid "{count} blocks"
+msgstr "{count} {count|bloc|blocs}"
+
+#: decker-cli/src/info.rs
+msgid "Editions: {1}"
+msgstr "Éditions : {1}"
+
+#: decker-cli/src/info.rs
+msgid "{1} x {2} points"
+msgstr "{1} x {2} points"
+
+#: decker-cli/src/info.rs
+msgid "{count} click"
+msgstr "{count} clic"
+
+#: decker-cli/src/info.rs
+msgid "{count} clicks"
+msgstr "{count} {count|clic|clics}"
+
+#: decker-cli/src/info.rs
+msgid "{1} (theme {theme})"
+msgstr "{1} (thème {theme})"
+
+#: decker-cli/src/info.rs
+msgid "Layouts: {1}"
+msgstr "Dispositions : {1}"
+
+#: decker-cli/src/info.rs
+msgid "shown in {1}"
+msgstr "affichée dans {1}"
+
+#: decker-cli/src/notations.rs
+msgid "You have no notation library yet. Name a file, or run `decker notations` to choose a library."
+msgstr "Vous n’avez pas encore de bibliothèque de notations. Indiquez un fichier, ou lancez `decker notations` pour en choisir une."
+
+#: decker-cli/src/notations.rs
+msgid "{1} has no notations."
+msgstr "{1} n’a pas de notations."
+
+#: decker-cli/src/notations.rs
+msgid "{1} already exists. Choose another name with `-o`."
+msgstr "{1} existe déjà. Choisissez un autre nom avec `-o`."
+
+#: decker-cli/src/notations.rs
+msgid "{count} notation"
+msgstr "{count} notation"
+
+#: decker-cli/src/notations.rs
+msgid "{count} notations"
+msgstr "{count} {count|notation|notations}"
+
+#: decker-cli/src/notations.rs
+msgid "There is no group {absent}: the file has no groups."
+msgstr "Il n’y a pas de groupe {absent} : le fichier n’a pas de groupes."
+
+#: decker-cli/src/notations.rs
+msgid "There is no group {absent}. The groups are: {1}."
+msgstr "Il n’y a pas de groupe {absent}. Les groupes sont : {1}."
+
+#: decker-cli/src/notations.rs
+msgid "There is no document or presentation in {1}."
+msgstr "Il n’y a ni document ni présentation dans {1}."
+
+#: decker-cli/src/notations.rs
+msgid "{count} notation added"
+msgstr "{count} notation ajoutée"
+
+#: decker-cli/src/notations.rs
+msgid "{count} notations added"
+msgstr "{count} {count|notation ajoutée|notations ajoutées}"
+
+#: decker-cli/src/pack.rs
+msgid "{1} is a file already."
+msgstr "{1} est déjà un fichier."
+
+#: decker-cli/src/pack.rs
+msgid "{1} already exists. Choose another name, or add `--replace`."
+msgstr "{1} existe déjà. Choisissez un autre nom, ou ajoutez `--replace`."
+
+#: decker-cli/src/pack.rs
+msgid "Could not write {1}: a file of layouts has no slides."
+msgstr "Impossible d’écrire {1} : un fichier de dispositions n’a pas de diapositives."
+
+#: decker-cli/src/pack.rs
+msgid "Could not write {1}: a {what} needs a name that ends in .{ending}."
+msgstr "Impossible d’écrire {1} : le nom doit finir par .{ending} ({what})."
+
+#: decker-cli/src/pack.rs
+msgid "{1} is a folder already."
+msgstr "{1} est déjà un dossier."
+
+#: decker-cli/src/place.rs
+msgid "{error} `decker recover` takes out what can still be read."
+msgstr "{error} `decker recover` récupère ce qui peut encore être lu."
+
+#: decker-cli/src/place.rs
+msgid "{1} has unsaved changes. Open it in decker, save or discard them, then try again."
+msgstr "{1} a des modifications non enregistrées. Ouvrez-le dans decker, enregistrez-les ou abandonnez-les, puis réessayez."
+
+#: decker-cli/src/report.rs
+msgid "and {count} more place"
+msgstr "et {count} autre endroit"
+
+#: decker-cli/src/report.rs
+msgid "and {count} more places"
+msgstr "et {count} {count|autre endroit|autres endroits}"
+
+#: decker-cli/src/report.rs
+msgid "{file}, line {line}, {1}"
+msgstr "{file}, ligne {line}, {1}"
+
+#: decker-cli/src/report.rs
+msgid "block {1}, {2}"
+msgstr "bloc {1}, {2}"
+
+#: decker-cli/src/report.rs
+msgid "a slide"
+msgstr "une diapositive"
+
+#: decker-cli/src/report.rs
+msgid "slide {count}"
+msgstr "diapositive {count}"
+
+#: decker-cli/src/report.rs
+msgid "slides {ranks}"
+msgstr "diapositives {ranks}"
+
+#: decker-cli/src/report.rs
+msgid "{name}, line {line}"
+msgstr "{name}, ligne {line}"
+
+#: decker-cli/src/report.rs
+msgid "error: {message}"
+msgstr "erreur : {message}"
+
+#: decker-cli/src/report.rs
+msgid "warning: {message}"
+msgstr "avertissement : {message}"
+
+#: decker-cli/src/report.rs
+msgid "note: {message}"
+msgstr "note : {message}"
+
+#: decker-cli/src/together/mod.rs
+msgid "Could not read the versions."
+msgstr "Impossible de lire les versions."
+
+#: decker-cli/src/together/mod.rs
+msgid "Several versions start with {named}. Give more of the name."
+msgstr "Plusieurs versions commencent par {named}. Donnez plus de caractères."
+
+#: decker-cli/src/together/mod.rs
+msgid "There is no version {named}. `decker versions` lists them."
+msgstr "Il n’y a pas de version {named}. `decker versions` les liste."
+
+#: decker-cli/src/together/mod.rs
+msgid "No version yet. `decker versions --save` saves one."
+msgstr "Pas encore de version. `decker versions --save` en enregistre une."
+
+#: decker-cli/src/together/mod.rs
+msgid "Shared through {place}"
+msgstr "Partagé par {place}"
+
+#: decker-cli/src/together/mod.rs
+msgid "No version to compare with yet."
+msgstr "Pas encore de version à comparer."
+
+#: decker-cli/src/together/mod.rs
+msgid "Could not compare the versions."
+msgstr "Impossible de comparer les versions."
+
+#: decker-cli/src/together/mod.rs
+msgid "Nothing changed."
+msgstr "Rien n’a changé."
+
+#: decker-cli/src/together/mod.rs
+msgid "(removed)"
+msgstr "supprimé"
+
+#: decker-cli/src/together/mod.rs
+msgid "Layout: {1}"
+msgstr "Mise en page : {1}"
+
+#: decker-cli/src/together/mod.rs
+msgid "File: {file}"
+msgstr "Fichier : {file}"
+
+#: decker-cli/src/together/mod.rs
+msgid "Shared through {1}. `decker send` sends the document."
+msgstr "Partagé par {1}. `decker send` envoie le document."
+
+#: decker-cli/src/together/mod.rs
+msgid "Sent to {1}."
+msgstr "Envoyé à {1}."
+
+#: decker-cli/src/together/mod.rs
+msgid "This document came with the address {place}. If you know whose it is, run `decker share {1} {place}`, then try again."
+msgstr "Ce document est arrivé avec l’adresse {place}. Si vous savez à qui elle est, lancez `decker share {1} {place}`, puis réessayez."
+
+#: decker-cli/src/together/mod.rs
+msgid "This document is not shared yet. `decker share` says where to share it."
+msgstr "Ce document n’est pas encore partagé. `decker share` indique où le partager."
+
+#: decker-cli/src/together/mod.rs
+msgid "Could not receive the changes."
+msgstr "Impossible de recevoir les modifications."
+
+#: decker-cli/src/together/mod.rs
+msgid "Nothing new."
+msgstr "Rien de nouveau."
+
+#: decker-cli/src/together/mod.rs
+msgid "Received from {from}."
+msgstr "Reçu de {from}."
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} change to review"
+msgstr "{count} modification à examiner"
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} changes to review"
+msgstr "{count} {count|modification|modifications} à examiner"
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} place where you both changed the same words"
+msgstr "{count} endroit où vous avez tous deux modifié les mêmes mots"
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} places where you both changed the same words"
+msgstr "{count} endroits où vous avez tous deux modifié les mêmes mots"
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} sentence to read again: you both changed it"
+msgstr "{count} phrase à relire : vous l’avez tous deux modifiée"
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} sentences to read again: you both changed them"
+msgstr "{count} phrases à relire : vous les avez tous deux modifiées"
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} choice to make outside the text"
+msgstr "{count} choix à faire hors du texte"
+
+#: decker-cli/src/together/mod.rs
+msgid "{count} choices to make outside the text"
+msgstr "{count} choix à faire hors du texte"
+
+#: decker-cli/src/together/mod.rs
+msgid "Their {theirs} is {here} here"
+msgstr "Son {theirs} est ici {here}"
+
+#: decker-cli/src/together/mod.rs
+msgid "`decker review` lists them."
+msgstr "`decker review` les liste."
+
+#: decker-cli/src/together/mod.rs
+msgid "Could not merge the Word file."
+msgstr "Impossible de fusionner le fichier Word."
+
+#: decker-cli/src/together/mod.rs
+msgid "Merged the changes of {1}."
+msgstr "Modifications de {1} fusionnées."
+
+#: decker-cli/src/together/open.rs
+msgid "The repository asks you to sign in, or refused your access token. Give your user name with `--user`, and put your access token in {TOKEN}."
+msgstr "Le dépôt vous demande de vous connecter, ou a refusé votre jeton d’accès. Donnez votre nom d’utilisateur avec `--user`, et placez votre jeton d’accès dans {TOKEN}."
+
+#: decker-cli/src/together/open.rs
+msgid "Could not open {1}."
+msgstr "Impossible d’ouvrir {1}."
+
+#: decker-cli/src/together/open.rs
+msgid "This is a Typst project, not a document."
+msgstr "C’est un projet Typst, pas un document."
+
+#: decker-cli/src/together/open.rs
+msgid "This is a presentation. The command is for documents only."
+msgstr "C’est une présentation. La commande ne vaut que pour les documents."
+
+#: decker-cli/src/together/open.rs
+msgid "The document was closed."
+msgstr "Le document a été fermé."
+
+#: decker-cli/src/together/open.rs
+msgid "Could not save the document. Its folder may be read-only."
+msgstr "Impossible d’enregistrer le document. Son dossier est peut-être en lecture seule."
+
+#: decker-cli/src/together/review.rs
+msgid "There is no choice {choice}. `decker review` lists them."
+msgstr "Il n’y a pas de choix {choice}. `decker review` les liste."
+
+#: decker-cli/src/together/review.rs
+msgid "{1} proposes: {2}"
+msgstr "{1} propose : {2}"
+
+#: decker-cli/src/together/review.rs
+msgid "words that are gone"
+msgstr "des mots disparus"
+
+#: decker-cli/src/together/review.rs
+msgid "{1} comments on \"{about}\": {2}"
+msgstr "{1} commente « {about} » : {2}"
+
+#: decker-cli/src/together/review.rs
+msgid "Nothing to review."
+msgstr "Rien à examiner."
+
+#: decker-cli/src/together/review.rs
+msgid "{count} change to decide"
+msgstr "{count} modification à accepter ou à refuser"
+
+#: decker-cli/src/together/review.rs
+msgid "{count} changes to decide"
+msgstr "{count} {count|modification|modifications} à accepter ou à refuser"
+
+#: decker-cli/src/together/review.rs
+msgid "Someone"
+msgstr "Quelqu’un"
+
+#: decker-cli/src/together/review.rs
+msgid "{author} added \"{words}\""
+msgstr "{author} a ajouté « {words} »"
+
+#: decker-cli/src/together/review.rs
+msgid "{author} removed \"{words}\""
+msgstr "{author} a supprimé « {words} »"
+
+#: decker-cli/src/together/review.rs
+msgid "(none)"
+msgstr "(aucun)"
+
+#: decker-cli/src/together/review.rs
+msgid "{1} proposes: {theirs}"
+msgstr "{1} propose : {theirs}"
+
+#: decker-cli/src/together/review.rs
+msgid "now:"
+msgstr "actuel :"
+
+#: decker-cli/src/together/review.rs
+msgid "choice {1}: {2}, which {3} changed too"
+msgstr "choix {1} : {2}, que {3} a aussi modifié"
+
+#: decker-cli/src/together/review.rs
+msgid "yours:"
+msgstr "vous :"
+
+#: decker-cli/src/together/review.rs
+msgid "theirs:"
+msgstr "l’autre :"
+
+#: decker-cli/src/typeset.rs
+msgid "The PDF was written, but it has the errors above."
+msgstr "Le PDF est écrit, mais avec les erreurs ci-dessus."
+
+#: decker-cli/src/typeset.rs
+msgid "Could not typeset the document."
+msgstr "Impossible de composer le document."
 
 #: decker-container/src/error.rs
 msgid "{path} is not a decker document or presentation."
@@ -16531,10 +17099,6 @@ msgstr "Cette version n’a pas {file}."
 #: decker-host/src/compare.rs
 msgid "The presentation was closed."
 msgstr "La présentation a été fermée."
-
-#: decker-host/src/comparison.rs
-msgid "The document was closed."
-msgstr "Le document a été fermé."
 
 #: decker-host/src/comparison.rs
 msgid "Could not compare the versions: {1}."
@@ -18529,10 +19093,6 @@ msgid "Change slide size"
 msgstr "Changer la taille des diapositives"
 
 #: decker-slides/src/edit/reuse.rs
-msgid "Insert slides"
-msgstr "Insérer des diapositives"
-
-#: decker-slides/src/edit/reuse.rs
 msgid "Apply layouts"
 msgstr "Appliquer des dispositions"
 
@@ -19007,3 +19567,115 @@ msgstr "Impossible de lancer decker Talk : {error}"
 #: decker/src/apps/present.rs
 msgid "Could not start decker Talk: its pipes are missing."
 msgstr "Impossible de lancer decker Talk : ses canaux de communication manquent."
+
+#: decker/src/failure.rs
+msgid "Could not start {1}: no display was found. This is usual over ssh or on a server. Start it from the desktop of the computer."
+msgstr "Impossible de lancer {1} : aucun écran trouvé. C’est normal par ssh ou sur un serveur. Lancez-le depuis le bureau de l’ordinateur."
+
+#: decker/src/quitting.rs
+msgid "About {app}"
+msgstr "À propos de {app}"
+
+#: decker/src/quitting.rs
+msgid "Services"
+msgstr "Services"
+
+#: decker/src/quitting.rs
+msgid "Hide {app}"
+msgstr "Masquer {app}"
+
+#: decker/src/quitting.rs
+msgid "Hide Others"
+msgstr "Masquer les autres"
+
+#: decker/src/quitting.rs
+msgid "Quit {app}"
+msgstr "Quitter {app}"
+
+#: decker/src/quitting.rs
+msgid "Edit"
+msgstr "Édition"
+
+#: decker/src/quitting.rs
+msgid "Undo"
+msgstr "Annuler"
+
+#: decker/src/quitting.rs
+msgid "Redo"
+msgstr "Rétablir"
+
+#: decker/src/quitting.rs
+msgid "Copy"
+msgstr "Copier"
+
+#: decker/src/quitting.rs
+msgid "Select All"
+msgstr "Tout sélectionner"
+
+#: decker/src/quitting.rs
+msgid "View"
+msgstr "Affichage"
+
+#: decker/src/quitting.rs
+msgid "Enter Full Screen"
+msgstr "Activer le mode plein écran"
+
+#: decker/src/quitting.rs
+msgid "Close Window"
+msgstr "Fermer la fenêtre"
+
+#: decker/src/quitting.rs
+msgid "Window"
+msgstr "Fenêtre"
+
+#: decker/src/quitting.rs
+msgid "Minimize"
+msgstr "Placer dans le Dock"
+
+#: decker/src/quitting.rs
+msgid "Zoom"
+msgstr "Réduire/agrandir"
+
+#: decker/src/quitting.rs
+msgid "File"
+msgstr "Fichier"
+
+#: decker/src/quitting.rs
+msgid "Help"
+msgstr "Aide"
+
+#: words/rust_fragments.txt
+msgid "Paragraph: {words}"
+msgstr "Paragraphe : {words}"
+
+#: words/rust_fragments.txt
+msgid "Section: {words}"
+msgstr "Section : {words}"
+
+#: words/rust_fragments.txt
+msgid "Figure: {words}"
+msgstr "Figure : {words}"
+
+#: words/rust_fragments.txt
+msgid "Table: {words}"
+msgstr "Tableau : {words}"
+
+#: words/rust_fragments.txt
+msgid "Equation: {words}"
+msgstr "Équation : {words}"
+
+#: words/rust_fragments.txt
+msgid "Listing: {words}"
+msgstr "Bloc de code : {words}"
+
+#: words/rust_fragments.txt
+msgid "List item: {words}"
+msgstr "Élément de liste : {words}"
+
+#: words/rust_fragments.txt
+msgid "Quotation: {words}"
+msgstr "Citation : {words}"
+
+#: words/rust_fragments.txt
+msgid "it ended at once"
+msgstr "le programme s’est arrêté aussitôt"

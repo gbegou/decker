@@ -2,12 +2,14 @@
 
 ## Setting the document language
 
-Choose **View, Document and layout** and set the **Language**. decker uses it for hyphenation, quotation marks,
+A new document is in the same language as decker's menus, so check this first if you write in another one: otherwise every word
+gets a red line. Choose **View, Document and layout** and set the **Language**. decker uses it for hyphenation, quotation marks,
 spell checking and the words it adds itself, such as "Figure" and "Contents".
 
 The status bar always shows the language at the cursor.
 
-The language of decker's own menus is [a separate setting](../files.md#interface-language).
+decker's menus have [a language of their own](../files.md#interface-language). In decker Stage, choose **Format,
+Presentation language…**.
 
 In French, just type ordinary spaces around punctuation. decker prints thin ones before `;`, `!` and `?` and inside
 « », and a full one before `:`. A line never breaks at any of them.

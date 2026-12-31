@@ -58,9 +58,9 @@ choose.
 
 ## Adding entries
 
-- **Paste** BibTeX, RIS or a DOI anywhere in the window.
+- **Paste** BibTeX, RIS, CSL-JSON (the JSON that Zotero exports) or a DOI anywhere in the window.
 - **Drop** files on the window: `.bib`, `.ris`, or PDFs of papers, even a hundred or two at once.
-- **Import…** gives you a box to paste into and a button to choose files.
+- **Import…** gives you a box to paste the same things into, and a button to choose files.
 - **New entry** opens an empty form. Required fields have a star.
 
 decker won't add an entry you already have a second time.

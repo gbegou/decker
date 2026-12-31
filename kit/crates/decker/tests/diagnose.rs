@@ -14,6 +14,7 @@ fn decker(home: &Path, arguments: &[&str]) -> Output {
         .args(arguments)
         .current_dir(home)
         .env("DECKER_SETTINGS_FOLDER", home.join("config"))
+        .env("DECKER_LANGUAGE", "en")
         .env_remove("DECKER_DEBUG")
         .output()
         .expect("the program runs")

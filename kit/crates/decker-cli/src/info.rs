@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use decker_doc::{BlockKind, Edition, Metadata};
 use decker_session::{count, is_presentation, OpenDocument};
 use decker_slides::{Presentation, Slide, DRAFT};
+use decker_words::{tell, told};
 
 use crate::place::Named;
 use crate::presentation;
@@ -43,7 +44,11 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
     let (open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
     let document = open.document();
     heading(&document.meta);
-    println!("{}, {}", counted(count(document).words, "word"), counted(document.blocks().len(), "block"));
+    println!(
+        "{}, {}",
+        counted(count(document).words, "{count} word", "{count} words"),
+        counted(document.blocks().len(), "{count} block", "{count} blocks")
+    );
     let files: BTreeMap<usize, &str> =
         document.chapter_files().iter().map(|chapter| (chapter.blocks.start, chapter.file)).collect();
     for (rank, block) in document.blocks().iter().enumerate() {
@@ -74,7 +79,7 @@ fn editions(editions: &[Edition]) {
     };
     let said: Vec<String> = editions.iter().filter(|edition| !edition.id.is_empty()).map(said).collect();
     if !said.is_empty() {
-        println!("Editions: {}", said.join(", "));
+        tell!("Editions: {}", said.join(", "));
     }
 }
 
@@ -83,11 +88,10 @@ fn slides(presentation: &Presentation) {
     let size = presentation.settings.size;
     let clicks: u32 = presentation.slides().iter().map(Slide::last_step).sum();
     println!(
-        "{} x {} points, {}, {}",
-        size.width,
-        size.height,
-        counted(presentation.slides().len(), "slide"),
-        counted(clicks as usize, "click")
+        "{}, {}, {}",
+        told(&format!("{} x {} points", size.width, size.height)),
+        counted(presentation.slides().len(), "{count} slide", "{count} slides"),
+        counted(clicks as usize, "{count} click", "{count} clicks")
     );
     // The number the audience sees, as the list of slides in Stage has it: that of the talk, else that of the handout.
     let shown = presentation.shown();
@@ -100,27 +104,25 @@ fn slides(presentation: &Presentation) {
         .layouts()
         .iter()
         .map(|layout| match &layout.theme {
-            Some(theme) => format!("{} (theme {theme})", layout.name),
+            Some(theme) => told(&format!("{} (theme {theme})", layout.name)),
             None => layout.name.clone(),
         })
         .collect();
     if !layouts.is_empty() {
-        println!("Layouts: {}", layouts.join(", "));
+        tell!("Layouts: {}", layouts.join(", "));
     }
 }
 
 /// What there is to say of a slide beside its title: its layout, its clicks, where it shows.
 fn details(slide: &Slide) -> String {
     let mut said: Vec<String> = slide.attrs.layout.iter().cloned().collect();
-    match slide.last_step() {
-        0 => {}
-        1 => said.push("1 click".to_string()),
-        clicks => said.push(format!("{clicks} clicks")),
+    if slide.last_step() > 0 {
+        said.push(counted(slide.last_step() as usize, "{count} click", "{count} clicks"));
     }
     match slide.attrs.only.as_slice() {
         [] => {}
         [draft] if draft == DRAFT => said.push("draft".to_string()),
-        tags => said.push(format!("shown in {}", tags.join(", "))),
+        tags => said.push(told(&format!("shown in {}", tags.join(", ")))),
     }
     said.join(", ")
 }

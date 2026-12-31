@@ -1,6 +1,6 @@
 # Translating the interface
 
-What the windows of decker say can be translated without touching the code. Each language is one file,
+What decker says can be translated without touching the code. Each language is one file,
 [`kit/apps/ui/src/words/languages/fr.po`](../../kit/apps/ui/src/words/languages/fr.po) for French, in the gettext format
 that [Poedit](https://poedit.net) and most translation programs open. A text editor does too.
 
@@ -31,11 +31,13 @@ msgstr "Accepter toutes les modifications"
 - `#.` says what the text is. The kinds are those of [the words of the interface](wording.md): a `command` is in a menu or
   on a button, a `label` is beside a field, `help` shows when the mouse rests on a command.
 - `#:` says where it is from. The ones that end in `.rs` are sentences of the Rust code: problems, reasons, and the
-  names of the steps to undo. They have no `msgctxt`.
+  names of the steps to undo, what a command prints in a terminal, the menu of a Mac. They have no `msgctxt`.
+- The names that start with `installer.` are said by the Windows installer.
 - A name that ends in `@slides` is the same text where it speaks of a presentation.
 - A line that starts with `# ` is yours, for a note to the next translator. The update keeps it.
 
-**Holes.** `{name}` is filled in while decker runs. Your translation needs the same ones, in any order:
+**Holes.** `{name}` is filled in while decker runs. Your translation needs the same ones, in any order. `{count}` is always a number, and
+`{app}` the name of an app ("decker Write"):
 
 | English | French |
 |---|---|
@@ -86,8 +88,18 @@ add it to `SIGNS` in [`translations.mjs`](../../kit/apps/words/translations.mjs)
 
 English is in the code, in the tables of `kit/apps/ui/src/words/`, and is what shows when a translation is missing. A
 window loads the file of its language and nothing else. `say("acceptAll")` finds the translation by its name. A Rust sentence
-arrives whole and in English, so that the command line, the logs and the assistants all have the same one; `told()` finds
+arrives whole and in English, so that the logs and the assistants all have the same one; `told()` finds
 the entry it was made from ([`catalog.ts`](../../kit/apps/ui/src/words/catalog.ts)), and translates the parts in its holes the same way.
+
+**Without a window**, the crate [`decker-words`](../../kit/crates/decker-words/src/lib.rs) does the same in Rust, from the same
+files, which are inside the program: for the commands in a terminal, the menu of a Mac and the box that says a window can't open.
+A command prints with `tell!` or `told()`, and a number with its noun with `counted`, which gives both forms whole. What
+another program reads (`decker host`, `decker mcp`, `decker serve`) is always in English. `DECKER_LANGUAGE` goes before the
+person's choice, for scripts and tests.
+
+**The Windows installer** has its English in [`windows.nsi`](../../kit/installer/windows.nsi). `windows.mjs` writes the other
+languages for it, those NSIS knows, and Windows' own language chooses. The names of file types stay in the language they were
+installed in.
 
 **Why gettext.** The file keeps the English beside each translation, so a program can tell that it changed, and a translator
 needs nothing else open. Translators know the format, and Poedit and Weblate read it. TOML or JSON would be a little
@@ -108,9 +120,9 @@ The macros of an extension keep their translations in the extension: `translated
 
 ## Still in English
 
-- the command line, its help and the assistants' tools
-- diagnostics and logs, which are for the developers
+- the help of the commands (`--help`) and what is wrong with their arguments: the library that reads them writes half of it itself, in English
+- the assistants' tools
+- `decker doctor`, `decker diagnose` and logs, which are sent to the developers
 - the words the search of commands also finds ("print" for *Export as PDF*)
-- the names of the layouts in a new presentation, which are part of it
-- on a Mac, the system's own menu
+- the messages of Typst about code
 - the manual

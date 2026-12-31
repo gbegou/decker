@@ -16,6 +16,7 @@ use decker_doc::{Review, ShownDifference, TrackedChange};
 use decker_host::Call;
 use decker_session::Keep;
 use decker_text::Change;
+use decker_words::told;
 
 use super::open::{Opened, Who};
 use crate::report::counted;
@@ -92,7 +93,9 @@ pub fn run(arguments: &ReviewArguments) -> Result<(), String> {
 /// What waits in a document, a line or more for each.
 pub(super) fn lines(review: &Review) -> Vec<String> {
     let mut lines: Vec<String> = review.changes.iter().map(change_in_words).collect();
-    lines.extend(review.layouts.iter().map(|one| format!("{} proposes: {}", one.proposal.author, one.proposal.label)));
+    lines.extend(
+        review.layouts.iter().map(|one| told(&format!("{} proposes: {}", one.proposal.author, one.proposal.label))),
+    );
     for shown in &review.differences {
         lines.extend(difference_in_words(shown));
     }
@@ -100,36 +103,39 @@ pub(super) fn lines(review: &Review) -> Vec<String> {
     lines.extend(open.map(|one| {
         let (note, about) =
             (&one.comment.note, if one.quoted.is_empty() { "words that are gone" } else { &one.quoted });
-        format!("{} comments on \"{about}\": {}", note.author, note.text)
+        told(&format!("{} comments on \"{about}\": {}", note.author, note.text))
     }));
     if lines.is_empty() {
-        lines.push(String::from("Nothing to review."));
+        lines.push(told("Nothing to review."));
     } else {
         let waiting = review.changes.len() + review.layouts.len() + review.differences.len();
-        lines.push(format!("{} to decide", counted(waiting, "change")));
+        lines.push(counted(waiting, "{count} change to decide", "{count} changes to decide"));
     }
     lines
 }
 
 /// A tracked change on one line.
 pub(super) fn change_in_words(change: &TrackedChange) -> String {
-    let did = if change.revision.change == Change::Inserted { "added" } else { "removed" };
-    let author = if change.revision.author.is_empty() { "Someone" } else { &change.revision.author };
-    format!("{author} {did} \"{}\"", change.words)
+    let author = if change.revision.author.is_empty() { &told("Someone") } else { &change.revision.author };
+    let words = &change.words;
+    told(&match change.revision.change {
+        Change::Inserted => format!("{author} added \"{words}\""),
+        Change::Deleted => format!("{author} removed \"{words}\""),
+    })
 }
 
 /// Something changed outside the text, with both sides.
 fn difference_in_words(shown: &ShownDifference) -> Vec<String> {
     let one = &shown.difference;
-    let side = |text: Option<&str>| text.map_or_else(|| String::from("none"), |text| text.trim().replace('\n', " "));
+    let side = |text: Option<&str>| text.map_or_else(|| told("(none)"), |text| text.trim().replace('\n', " "));
     let (ours, theirs) = (side(shown.ours.as_deref()), side(one.theirs.as_deref()));
     if one.proposed {
-        return vec![format!("{} proposes: {theirs}", one.author), format!("  now:    {ours}")];
+        return vec![told(&format!("{} proposes: {theirs}", one.author)), format!("  {:<7} {ours}", told("now:"))];
     }
     let ours = if one.of == decker_doc::DifferenceOf::File { one.name.clone() } else { ours };
     vec![
-        format!("choice {}: {}, which {} changed too", one.id, one.name, one.author),
-        format!("  yours:  {ours}"),
-        format!("  theirs: {theirs}"),
+        told(&format!("choice {}: {}, which {} changed too", one.id, one.name, one.author)),
+        format!("  {:<7} {ours}", told("yours:")),
+        format!("  {:<7} {theirs}", told("theirs:")),
     ]
 }

@@ -2,15 +2,16 @@
 // number for each hole.
 //
 // English stays in the Rust code, whole, where the sentence is made: a translation is found from the sentence
-// itself (ui/src/words/catalog.ts). The command line and the tools for assistants go on in English.
+// itself (ui/src/words/catalog.ts, and the crate decker-words for the terminal). The tools for assistants go on in
+// English.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-/** The crates whose sentences no window shows. */
-const CRATES = /^decker-(?:cli|mcp|mode|corpus|mac)[\\/]/;
+/** The crates whose sentences no person reads. */
+const CRATES = /^decker-(?:mcp|mode|corpus|mac)[\\/]/;
 /** Code whose texts are not for the interface: reports for the developers, files that are written, formulas read aloud. */
-const ASIDE = /[\\/](?:tests?|examples)[\\/]|[\\/]tests?[_.]|_tests\.rs|golden|write[\\/]debug|host[\\/]src[\\/]diagnosis|latex[\\/]guide|typeset[\\/]src[\\/]spoken|science[\\/]src[\\/](?:words|csl)|drawing_code|metafile[\\/]canvas|shell\.rs/;
+const ASIDE = /[\\/](?:tests?|examples)[\\/]|[\\/]tests?[_.]|_tests\.rs|golden|write[\\/]debug|host[\\/]src[\\/]diagnosis|latex[\\/]guide|cli[\\/]src[\\/](?:doctor|serve|mcp|host)\.rs|typeset[\\/]src[\\/]spoken|science[\\/]src[\\/](?:words|csl)|drawing_code|metafile[\\/]canvas|shell\.rs/;
 /** What tells code, or a file that is written, from a sentence. */
 const CODE = /<\/?\w+[:>]|xmlns|\{(?:HEAD|BOXES)\}|STYLEREF|^#|\\csname|emph\{|^\{\w*\}[^\p{L}]*\{\w*\}[^\p{L}]*$|^\W*$|\n.*\n|[\\$].*[_^{]\\?\w|^\{\w+\}[^\p{L}]*\w{0,3}$|^@|Application Support|DECKER_|\\\w+ \{/u;
 /** A name of a font, or of a style of Word: every word of it has a capital. */
@@ -25,7 +26,10 @@ const ASIDES = new Set(lines.filter((line) => line.startsWith("- ")).map((line) 
  * Words that are said inside a sentence, or alone, and that nothing tells from other code: the names of steps, and the
  * reasons. Each must be in the Rust code as it is here.
  */
-export const FRAGMENTS = lines.filter((line) => line !== "" && !/^(?:#|- )/.test(line));
+export const FRAGMENTS = lines.filter((line) => line !== "" && !/^(?:#|[-+] )/.test(line));
+
+/** What is said and made from pieces, which no literal of the code has whole: lines that start with `+ `. */
+const MADE = lines.filter((line) => line.startsWith("+ ")).map((line) => line.slice(2));
 
 /** A literal as the program says it, its holes named: `{}` by its rank, `{name:?}` by its name. */
 function shown(literal) {
@@ -60,5 +64,6 @@ export function sentences(crates) {
   const found = new Map();
   const wanted = new Set(FRAGMENTS);
   for (const { text, where } of literals(crates)) if (!found.has(text) && (isSentence(text) || wanted.has(text))) found.set(text, where);
+  for (const text of MADE) if (!found.has(text)) found.set(text, "words/rust_fragments.txt");
   return { found, gone: FRAGMENTS.filter((text) => !found.has(text)) };
 }

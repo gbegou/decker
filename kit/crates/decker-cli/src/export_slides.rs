@@ -74,5 +74,5 @@ fn pictures(
 
 /// Says where files were written, and how many.
 fn said(to: &Path, files: usize) {
-    println!("{} ({})", to.display(), counted(files, "file"));
+    println!("{} ({})", to.display(), counted(files, "{count} file", "{count} files"));
 }

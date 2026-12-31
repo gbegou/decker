@@ -9,6 +9,7 @@ fn decker(home: &Path, arguments: &[&std::ffi::OsStr]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_decker"))
         .args(arguments)
         .env("DECKER_SETTINGS_FOLDER", home.join("config"))
+        .env("DECKER_LANGUAGE", "en")
         .output()
         .expect("the program runs")
 }
@@ -149,4 +150,28 @@ fn a_presentation_is_written_as_notes_pictures_and_a_typst_project() {
     // A format of documents is refused in words.
     let refused = decker(home.path(), &["export".as_ref(), folder.as_os_str(), "--to".as_ref(), "word".as_ref()]);
     assert!(String::from_utf8_lossy(&refused.stderr).contains("powerpoint, svg, png or typst"));
+}
+
+#[test]
+fn a_command_answers_in_the_language_of_the_interface() {
+    let home = tempfile::tempdir().expect("a folder");
+    let file = document(home.path());
+    std::fs::create_dir_all(home.path().join("config")).expect("a folder");
+    std::fs::write(home.path().join("config/settings.toml"), "language = \"fr\"\n").expect("settings");
+    let said = |arguments: &[&std::ffi::OsStr]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_decker"));
+        command.args(arguments).env("DECKER_SETTINGS_FOLDER", home.path().join("config")).env_remove("DECKER_LANGUAGE");
+        let output = command.output().expect("the program runs");
+        String::from_utf8_lossy(&[output.stdout, output.stderr].concat()).into_owned()
+    };
+    assert_eq!(said(&["info".as_ref(), file.as_os_str()]).lines().next(), Some("3 mots, 2 blocs"));
+    let refused = said(&[
+        "review".as_ref(),
+        file.as_os_str(),
+        "--keep".as_ref(),
+        "mine".as_ref(),
+        "--choice".as_ref(),
+        "9".as_ref(),
+    ]);
+    assert_eq!(refused.trim(), "decker: Il n’y a pas de choix 9. `decker review` les liste.");
 }

@@ -21,7 +21,7 @@ import { colorsUnder, type ThemeColors } from "./colors";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { readLatex } from "../document/latex";
-import { systemLocale } from "../document/open.svelte";
+import { localeOfNew } from "../words/language.svelte";
 import { AS_THE_DOCUMENT_SAYS } from "../document/pdf";
 import { looksLikeBibliography, textOf } from "../document/plain";
 import type { Call } from "../wire/Call";
@@ -199,7 +199,7 @@ export class OpenPresentation extends SharedFile implements SlideSource {
 
   /** Makes a new presentation in a folder, with a title and a theme of that name. */
   static async create(backend: Backend, path: string, title: string, theme: string): Promise<void> {
-    const reply = await backend.call({ type: "CreatePresentation", value: { path, title, theme, locale: systemLocale() } });
+    const reply = await backend.call({ type: "CreatePresentation", value: { path, title, theme, locale: localeOfNew() } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
   }
 

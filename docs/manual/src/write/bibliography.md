@@ -21,7 +21,7 @@ If you only have a DOI or an arXiv number, [your library](../library/bibliograph
 
 In the manager, you can also use:
 
-- **Paste BibTeX**: copy the BibTeX from the journal's website, paste it, and click **Add entries**.
+- **Paste entries**: copy the BibTeX, RIS or CSL-JSON from the journal's website, paste it, and click **Add entries**.
 - **Import file…**: bring in a whole `.bib` file. decker skips the entries you already have.
 - **New entry**: fill in the form yourself. Fields with a star are required. If you leave the citation key empty or
   click **Generate citation key**, decker makes one from the author, the year and a word from the title
