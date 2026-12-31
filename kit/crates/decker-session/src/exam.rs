@@ -1,5 +1,5 @@
 //! What a new exam starts with: one question with its values, its space and its solution, and the four copies a teacher
-//! prints of it (the questions, the answer booklet, one booklet for both, the key).
+//! prints of it (the questions, the answer booklet, the paper with its answer spaces, the answer key).
 
 use std::collections::BTreeSet;
 use std::path::Path;

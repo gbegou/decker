@@ -215,7 +215,8 @@ impl Writer<'_> {
             // The items of a list are written together (`lists.rs`); one alone is a list.
             BlockKind::ListItem(_) => self.write_list(std::slice::from_ref(block), &mut out),
             BlockKind::Equation(equation) => {
-                let printed = math::printed(&equation.source, has_decimal_comma(&self.language), &self.options.values);
+                let values = self.options.values_in(block.id);
+                let printed = math::printed(&equation.source, has_decimal_comma(&self.language), &values);
                 self.mark_first_uses(&equation.source, &mut out);
                 self.equation(block, equation, &printed, &mut out);
             }

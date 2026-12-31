@@ -2,7 +2,7 @@
 import type { SlideId } from "./SlideId";
 
 /**
- * The numbers of a slide.
+ * The numbers of a slide, and what a list of slides calls it.
  */
 export type SlideNumber = { 
 /**
@@ -16,4 +16,8 @@ talk: string | null,
 /**
  * Its number in the handout; `None` when it is not in it.
  */
-handout: string | null, };
+handout: string | null, 
+/**
+ * Its title ([`Slide::title`]); empty when it has none.
+ */
+title: string, };

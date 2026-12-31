@@ -52,7 +52,7 @@ fn differs(question: &[Block], copies: &[Copy<'_>]) -> Option<Diagnostic> {
     }
     if !without.is_empty() {
         let message = format!("This question is in {}, but not in {}.", names(&with), names(&without));
-        let hint = "To print it in all of them, remove its tags in Only in.";
+        let hint = "To print it in all of them, remove its tags under Show in.";
         return Some(Diagnostic::warning("exam.question", place, message).with_hint(hint));
     }
     let points = |copy: &Copy<'_>| points_among(question, &copy.0.shows);
@@ -92,7 +92,7 @@ fn solutions_left_out(blocks: &[Block], key: &Edition, hidden: &BTreeMap<BlockId
             continue;
         }
         let message = format!("{} prints this question without its solution.", key.title());
-        let hint = "Remove the solution's tags in Only in, or add one of them to the edition.";
+        let hint = "Remove the solution's tags under Show in, or add one of them to the edition.";
         found.push(Diagnostic::warning("exam.solution", Place::Block(blocks[at].id), message).with_hint(hint));
     }
 }

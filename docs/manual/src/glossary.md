@@ -3,17 +3,18 @@
 Some everyday words mean something precise in decker. If you wonder what an edition is, or how a version differs from a
 variant, look here. Each word has a short explanation and a link to the page that says more.
 
-[Acronym](#acronym) · [Anonymous copy](#anonymous-copy) · [Answer booklet](#answer-booklet) · [Answer space](#answer-space) ·
+[Acronym](#acronym) · [Anonymous copy](#anonymous-copy) · [Answer booklet](#answer-booklet) · [Answer key](#answer-key) ·
+[Answer space](#answer-space) ·
 [Assistant](#assistant) · [Bank](#question-bank) · [Block](#block) · [Build](#build) · [Caption](#caption-and-credit) ·
 [Chapter file](#chapter-file) · [Citation](#citation) · [Citation key](#citation-key) · [Click](#click) ·
 [Companion files](#document-folder) · [Computed value](#computed-value) · [Conflict](#conflict) · [Credit](#caption-and-credit) ·
 [Cross-reference](#cross-reference) · [Definitions file](#definitions-file) · [.dks](#dkw-and-dks) · [.dkw](#dkw-and-dks) ·
 [Document folder](#document-folder) · [Draft](#draft) · [Edition](#edition) · [Element](#element) · [Entry](#entry) ·
-[Handout](#talk-and-handout) · [Key (to an exam)](#key-to-an-exam) · [Label](#label) · [Layout](#layout) ·
+[Handout](#talk-and-handout) · [Keyword](#keyword) · [Label](#label) · [Layout](#layout) ·
 [Library](#your-library) · [Macro](#macro) · [Manager](#manager) · [Named value](#named-value) · [Notation](#notation) ·
-[Notes](#notes) · [Only in](#only-in) · [Placeholder](#placeholder) · [Presenter view](#presenter-view) · [Problems](#problems) ·
+[Notes](#notes) · [Placeholder](#placeholder) · [Presenter view](#presenter-view) · [Problems](#problems) ·
 [Proposal](#proposal) · [Receive](#send-and-receive) · [Section](#section) · [Send](#send-and-receive) ·
-[Shared place](#shared-place) · [Solution](#solution) · [Source](#source) · [Speaker notes](#notes) · [Strip](#strip) ·
+[Shared place](#shared-place) · [Show in](#show-in) · [Solution](#solution) · [Source](#source) · [Speaker notes](#notes) · [Strip](#strip) ·
 [Summary](#summary) · [Symbol](#symbol) · [Tag](#tag) · [Talk](#talk-and-handout) · [Template](#template) · [Theme](#theme) ·
 [Tracked change](#tracked-change) · [Variant](#variant) · [Version](#version)
 
@@ -26,13 +27,14 @@ prints what its reader should see. See [Editions](editions.md).
 
 ### Tag
 
-A word you make up, such as `internal`, and put on whatever isn't for everyone. An edition prints what has one of its
+A word you make up, such as `in-house`, and put on whatever isn't for everyone. An edition prints what has one of its
 tags, and everything that has none. (**Accessibility tags** in the PDF options are something else: they help screen
-readers. The tags in a notation's form only help you find it.) See [Editions](editions.md).
+readers. To find an entry or a notation, you give it [keywords](#keyword).) See [Editions](editions.md).
 
-### Only in
+### Show in
 
-The command that puts tags on a paragraph or a slide. "Only in: internal" means that the other editions leave it out.
+The command that puts tags on a paragraph or a slide. With **Show in**: `in-house`, only the
+editions that show that tag have it. If you give several tags, one of them is enough. In the file, it's called `only`.
 See [Say who gets a block](editions.md#say-who-gets-a-block).
 
 ### Talk and handout
@@ -48,7 +50,7 @@ slide* prints it. See [Who sees a slide](stage/slides.md#who-sees-a-slide).
 ### Variant
 
 The same document with other numbers, usually an exam, so that neighbors can't copy from each other. An edition changes
-what is printed; a variant changes the numbers. You can combine them: *Key B* is the edition *Key* with variant B's
+what is printed; a variant changes the numbers. You can combine them: *Answer key B* is the edition *Answer key* with variant B's
 numbers. See [Make variant B](write/exams.md#make-variant-b).
 
 ### Solution
@@ -63,13 +65,14 @@ points. See [Leave room for the answers](write/exams.md#leave-room-for-the-answe
 
 ### Answer booklet
 
-An edition with the answer spaces alone, each with its question number, to hand out beside the questions. See [Print an
+An edition with the answer spaces alone, each with its question number, to hand out beside the questions. If you'd rather have
+everything in one, print the *Paper with answer spaces*. See [Print an
 answer booklet](write/exams.md#print-an-answer-booklet).
 
-### Key (to an exam)
+### Answer key
 
-The copy with the solutions, for whoever marks. It has nothing to do with a [citation key](#citation-key), which is a
-name in your bibliography. See [Start an exam](write/exams.md#start-an-exam).
+The copy with the solutions, for whoever marks. A [citation key](#citation-key) is something else: a name in your
+bibliography. See [Start an exam](write/exams.md#start-an-exam).
 
 ### Question bank
 
@@ -136,8 +139,13 @@ See [Citing](write/bibliography.md#citing).
 
 ### Citation key
 
-The short name you cite an entry by, such as `nelson1986`. Some buttons just say "key", as in **Copy key**. It never
-prints. The [key to an exam](#key-to-an-exam) is a different thing. See [Keys](library/bibliography.md#keys).
+The short name you cite an entry by, such as `nelson1986`. It never prints. An exam's
+[answer key](#answer-key) is something else. See [Citation keys](library/bibliography.md#citation-keys).
+
+### Keyword
+
+A word you give an entry or a notation, so you can find it later. It changes nothing in what you print; for that, use a
+[tag](#tag). See [Keywords](write/bibliography.md#keywords).
 
 ### Summary
 

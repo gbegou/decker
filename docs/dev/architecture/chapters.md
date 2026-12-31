@@ -175,9 +175,9 @@ letter by letter in every layout):
 | Sections, formulas, figures, tables, theorems; the order of the works cited; labels and captions | the other chapter files, read at the opening (they are not typeset) and when they change | never, but for what others have not saved |
 | The first page of each chapter, the pages of its labels, the lines numbered before it | `chapters/.places`, written when the main document shows what is saved | until the main document is next open |
 
-The file also has the pages of the last PDF that `decker typeset` made, with its edition and its values. The first
-chapter can be longer in one edition than in another, and then the next one starts elsewhere. So `--chapter` lays out
-the chapter alone for the edition last built; for another one it lays out the whole, and that edition is then the last.
+The file also has the pages of the last PDFs that `decker typeset` made, one for each edition with its values, up to four.
+The first chapter can be longer in one edition than in another, and then the next one starts elsewhere. So `--chapter`
+lays out the chapter alone for an edition among those; for another one it lays out the whole, and remembers it.
 
 Without `.places` the chapter starts on page 1 and a reference to a page elsewhere prints "•". The file can be deleted,
 goes in the `.dkw`, where it does not count as unsaved work, and stays out of the versions, where it would make a

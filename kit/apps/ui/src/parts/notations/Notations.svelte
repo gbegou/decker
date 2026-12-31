@@ -46,7 +46,7 @@
   import NotationLibraryList from "./NotationLibraryList.svelte";
   import PerLanguage from "./PerLanguage.svelte";
   import Values from "./Values.svelte";
-  import { allTags, emptyEntry, filterLibrary, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
+  import { allKeywords, emptyEntry, filterLibrary, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
 
   interface Props {
     document: SharedFile | OpenLibrary;
@@ -141,7 +141,7 @@
   const sections = $derived(sectionsOf(filterRows(rows, query), found?.groups ?? [], language));
   const shownLibrary = $derived(filterLibrary(library?.entries ?? [], query));
   const languages = $derived(found?.languages?.length ? found.languages : ["en"]);
-  const tagChoices = $derived(allTags(found));
+  const keywordChoices = $derived(allKeywords(found));
   const renameProblem = $derived.by(() => {
     const now = renaming;
     return now === null ? null : nameProblem(now.name, names.filter((one) => one !== now.old));
@@ -341,7 +341,7 @@
       taken={names.filter((one) => one !== editing?.old)}
       groups={found?.groups ?? []}
       libraryGroups={found?.library_groups ?? []}
-      {tagChoices}
+      {keywordChoices}
       {languages}
       {language}
       styles={found?.styles ?? []}

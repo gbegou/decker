@@ -5,6 +5,17 @@ export interface Named {
   name: string;
   /** Other words for it: what the same thing is called elsewhere (otherWords.ts). */
   also?: readonly string[];
+  /** Whether letters here and there are not enough to find it: a title has all of them somewhere. */
+  isWhole?: boolean;
+}
+
+/** Somewhere to go, among the commands: a slide. */
+export interface Place {
+  key: string;
+  name: string;
+  /** What to know before going there, at the end of its line, which is then pale. */
+  aside?: string;
+  go: () => void;
 }
 
 /** A name as it is compared: without case, spaces and the "…" that says a question follows. */
@@ -65,7 +76,7 @@ function scoreOf(item: Named, typed: string): number | null {
 export function matching<Item extends Named>(items: readonly Item[], typed: string): Item[] {
   const scored = items.flatMap((item, rank) => {
     const found = scoreOf(item, typed);
-    return found === null ? [] : [{ item, found, rank }];
+    return found === null || (item.isWhole && found >= SCATTERED) ? [] : [{ item, found, rank }];
   });
   scored.sort((a, b) => a.found - b.found || a.rank - b.rank);
   return scored.map((entry) => entry.item);

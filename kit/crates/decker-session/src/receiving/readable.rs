@@ -48,7 +48,7 @@ pub(crate) fn of_notation(source: &NotationSource, name: &str, text: &str) -> Re
             for (name, value) in [("style", &notation.style), ("group", &notation.group), ("sort", &notation.sort)] {
                 put(&mut lines, name, value);
             }
-            put(&mut lines, "tags", &notation.tags.join(", "));
+            put(&mut lines, "keywords", &notation.keywords.join(", "));
             Readable { reference: String::new(), symbol, lines }
         }
         Some(Entry::Acronym(acronym)) => {
@@ -58,7 +58,7 @@ pub(crate) fn of_notation(source: &NotationSource, name: &str, text: &str) -> Re
             say(&mut lines, "description", &acronym.description);
             put(&mut lines, "group", &acronym.group);
             put(&mut lines, "sort", &acronym.sort);
-            put(&mut lines, "tags", &acronym.tags.join(", "));
+            put(&mut lines, "keywords", &acronym.keywords.join(", "));
             Readable { reference: String::new(), symbol: None, lines }
         }
         // A style, a section of the lists, or a field decker does not know.

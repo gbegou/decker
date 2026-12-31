@@ -1,6 +1,6 @@
 <!--
-  The tags something is only in: none for every edition. Those there are stand as buttons, on for each it has, above
-  the field where any other is typed.
+  The tags something is only in: none for every edition. Those there are stand as buttons under the label, on for
+  each it has, and any other is typed in the field under them.
 -->
 <script lang="ts">
   import { tagsOf, toggled } from "../../document/editions.svelte";
@@ -31,17 +31,18 @@
   }
 </script>
 
-{#if known.length > 0}
-  <div class="tags" role="group" aria-label={say("only.label")}>
-    {#each known as tag (tag)}
-      <button type="button" data-only-tag={tag} aria-pressed={only?.includes(tag) ?? false} onclick={() => onchange(toggled(only ?? [], tag))}>{name(tag)}</button>
-    {/each}
-  </div>
-{/if}
-<label>
-  <span>{say("only.label")}</span>
+<div class="only">
+  <span class="label" aria-hidden="true">{say("only.label")}</span>
+  {#if known.length > 0}
+    <div class="tags" role="group" aria-label={say("only.label")}>
+      {#each known as tag (tag)}
+        <button type="button" data-only-tag={tag} aria-pressed={only?.includes(tag) ?? false} onclick={() => onchange(toggled(only ?? [], tag))}>{name(tag)}</button>
+      {/each}
+    </div>
+  {/if}
   <input
     data-field="only"
+    aria-label={say("only.label")}
     data-aside
     list="known-tags"
     placeholder={say(only === null ? "only.differs" : "only.every")}
@@ -51,12 +52,21 @@
     autocomplete="off"
     {@attach kept(() => only?.join(" ") ?? "", change, { of: () => about })}
   />
-</label>
+</div>
 <datalist id="known-tags">
   {#each known as tag}<option value={tag}></option>{/each}
 </datalist>
 
 <style>
+  .only {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .label {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+  }
   .tags {
     display: flex;
     flex-wrap: wrap;

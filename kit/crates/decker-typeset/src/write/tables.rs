@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Align, Block, BlockKind, Column, Document, Part, Table};
+use decker_doc::{Align, Block, BlockId, BlockKind, Column, Document, Part, Table};
 use decker_layout::ResolvedLayout;
 
 use decker_text::language::has_decimal_comma;
@@ -75,7 +75,7 @@ impl Writer<'_> {
         };
         // Widths someone chose are kept. The others are worked out when the table may be too wide.
         let words = if !chosen && may_be_wide(table, block.attrs.wide, &self.layout) {
-            (0..table.columns.len()).map(|column| Value::Array(self.longest_words(table, column))).collect()
+            (0..table.columns.len()).map(|column| Value::Array(self.longest_words((block.id, table), column))).collect()
         } else {
             Vec::new()
         };
@@ -101,7 +101,7 @@ impl Writer<'_> {
     }
 
     /// The longest words of a column, and its formulas: what the column must be wide enough for.
-    fn longest_words(&self, table: &Table, column: usize) -> Vec<Value> {
+    fn longest_words(&self, (block, table): (BlockId, &Table), column: usize) -> Vec<Value> {
         let cells = (0..table.rows.len()).filter(|row| {
             !table.is_covered(*row, column) && table.merge_at(*row, column).is_none_or(|merge| merge.columns == 1)
         });
@@ -117,7 +117,7 @@ impl Writer<'_> {
                     InlineKind::Run(run) => words.extend(run.text.split([' ', '\n']).map(least)),
                     InlineKind::Math(formula) if super::math::is_sound(&formula.source) => {
                         let comma = has_decimal_comma(&self.language);
-                        let printed = super::math::printed(&formula.source, comma, &self.options.values);
+                        let printed = super::math::printed(&formula.source, comma, &self.options.values_in(block));
                         if self.options.refusal(&formula.source, &printed).is_none() {
                             let mut content = Content::new();
                             content.math(&printed, false);

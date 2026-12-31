@@ -687,7 +687,7 @@ const pictures = {
     return page;
   },
   // Last: decker Library lists the documents opened before it, and its pictures show the paper alone.
-  "write-only-in": async (rig) => {
+  "write-show-in": async (rig) => {
     const page = await rig.open("write", await rig.copy("pier"));
     // The second paragraph under the heading is the one that is only in one edition.
     await goTo(page, "Result");

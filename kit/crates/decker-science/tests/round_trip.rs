@@ -63,8 +63,8 @@ fn optional(strategy: impl Strategy<Value = String>) -> impl Strategy<Value = St
     prop_oneof![Just(String::new()), strategy]
 }
 
-/// The tags of an entry.
-fn tags() -> impl Strategy<Value = Vec<String>> {
+/// The keywords of an entry.
+fn keywords() -> impl Strategy<Value = Vec<String>> {
     prop::collection::vec("[a-z]{1,4}", 0..3)
 }
 
@@ -75,14 +75,14 @@ fn group() -> impl Strategy<Value = String> {
 
 /// A notation without its name, which [`set`] gives.
 fn notation() -> impl Strategy<Value = Notation> {
-    (group(), 0u8..=9, optional(text()), tags(), symbol(), translated(false), translated(false)).prop_map(
-        |(group, arguments, sort, tags, symbol, description, units)| Notation {
+    (group(), 0u8..=9, optional(text()), keywords(), symbol(), translated(false), translated(false)).prop_map(
+        |(group, arguments, sort, keywords, symbol, description, units)| Notation {
             name: String::new(),
             group,
             style: String::new(),
             arguments,
             sort,
-            tags,
+            keywords,
             symbol,
             description,
             units,
@@ -93,19 +93,18 @@ fn notation() -> impl Strategy<Value = Notation> {
 
 /// An acronym or an abbreviation without its name.
 fn acronym() -> impl Strategy<Value = Acronym> {
-    (group(), optional(text()), tags(), translated(true), translated(true), translated(false), any::<bool>()).prop_map(
-        |(group, sort, tags, short, long, description, abbreviation)| Acronym {
+    (group(), optional(text()), keywords(), translated(true), translated(true), translated(false), any::<bool>())
+        .prop_map(|(group, sort, keywords, short, long, description, abbreviation)| Acronym {
             name: String::new(),
             group,
             sort,
-            tags,
+            keywords,
             short,
             long,
             description,
             abbreviation,
             ..Acronym::default()
-        },
-    )
+        })
 }
 
 /// The groups every generated set has, with generated titles. They come in the order a

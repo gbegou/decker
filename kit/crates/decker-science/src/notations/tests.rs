@@ -41,7 +41,7 @@ arguments = 1
 symbol = { latex = '\left\lVert #1 \right\rVert', typst = 'lr(|| #1 ||)' }
 
 [acronyms.cfd]
-tags = ["numerics"]
+keywords = ["numerics"]
 short = { en = "CFD", fr = "MFN" }
 long = { en = "computational fluid dynamics", fr = "mécanique des fluides numérique" }
 
@@ -129,7 +129,7 @@ fn the_example_file_is_valid() {
     let set = NotationSet::from_toml(DOCUMENTED).unwrap();
     assert!(set.problems().is_empty(), "{:?}", set.problems());
     assert_eq!((set.notations.len(), set.acronyms.len(), set.styles.len(), set.groups.len()), (8, 3, 1, 7));
-    assert_eq!(set.tags(), ["turbulence"]);
+    assert_eq!(set.keywords(), ["turbulence"]);
     let written = set.to_toml();
     let read = NotationSet::from_toml(&written).unwrap();
     assert_eq!(read, set, "{written}");
@@ -261,15 +261,15 @@ fn problems_name_the_entry() {
 }
 
 #[test]
-fn tags_select_entries_and_what_they_use() {
+fn keywords_select_entries_and_what_they_use() {
     let mut set = NotationSet::from_toml(EXAMPLE).unwrap();
-    set.notations[1].tags = vec!["thesis".into()]; // redelta, which uses blthickness
-    set.notations[0].tags = vec!["other".into()];
+    set.notations[1].keywords = vec!["thesis".into()]; // redelta, which uses blthickness
+    set.notations[0].keywords = vec!["other".into()];
     let sub = set.subset(&["thesis".to_string()]);
     let names: Vec<&str> = sub.notations.iter().map(|n| n.name.as_str()).collect();
-    assert_eq!(names, ["redelta", "blthickness", "norm"], "tagged, used, and untagged entries");
+    assert_eq!(names, ["redelta", "blthickness", "norm"], "with a keyword, used, and entries without any");
     assert_eq!(sub.acronym_names(), ["wrt"]);
-    assert_eq!(set.tags(), ["numerics", "other", "thesis"]);
+    assert_eq!(set.keywords(), ["numerics", "other", "thesis"]);
 }
 
 #[test]

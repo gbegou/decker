@@ -97,7 +97,7 @@ you change `width` and `height` here, elements stay where they are: a layout mad
 | `layout` | The layout's name. |
 | `section`, `subsection` | The section or subsection that starts at this slide. |
 | `background` | A [color](#colors). |
-| `only` | The [editions](editions.md#slides) the slide is in, by their tags: `["talk"]`, `["handout"]`, `["draft"]`, or your own, such as `["short"]`. Without it, the slide is in all of them. |
+| `only` | What the panel calls **Show in**: the [editions](editions.md#slides) the slide is in, by their tags: `["talk"]`, `["handout"]`, `["draft"]`, or your own, such as `["short"]`. Without it, the slide is in all of them. |
 | `transition`, `transition_duration` | `"Fade"` or `"Push"`, and how many seconds it takes. |
 | `notes` | Your speaker notes, in Markdown. |
 

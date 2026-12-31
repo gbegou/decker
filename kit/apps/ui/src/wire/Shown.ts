@@ -95,4 +95,8 @@ only: Array<string> | null,
 /**
  * The tags they need as well, being written inside something that has them (`BlockAttrs::around`).
  */
-around: Array<Array<string>>, };
+around: Array<Array<string>>, 
+/**
+ * The points of the exercise the caret is in, in the edition used by itself; `None` outside any.
+ */
+exercise_points: number | null, };

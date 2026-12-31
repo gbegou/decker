@@ -26,6 +26,8 @@ export function insertCommands(document: OpenDocument, window: InsertWindow): Co
     active: () => JSON.stringify(document.shown?.shape) === JSON.stringify(value),
     run: () => document.input({ type: "Shape", value }),
   });
+  /** Prints a named value where the caret is. */
+  const putValue = (name: string) => document.putInline([{ kind: { type: "Math", value: { source: `val.${name}` } }, revision: null, comments: [] }]);
   return [
     {
       id: "insertPageBreak",
@@ -33,10 +35,8 @@ export function insertCommands(document: OpenDocument, window: InsertWindow): Co
       run: () => document.input({ type: "PutBlock", value: { type: "PageBreak" } }),
     },
     { id: "insertAnswer", run: () => document.input({ type: "PutBlock", value: ANSWER }) },
-    {
-      id: "insertPoints",
-      run: () => document.putInline([{ kind: { type: "Math", value: { source: "val.points" } }, revision: null, comments: [] }]),
-    },
+    { id: "insertPoints", run: () => putValue("points") },
+    { id: "insertExercisePoints", run: () => putValue("exercisePoints") },
     ...LISTINGS.map(
       ({ id, listing }): Command => ({ id, run: () => document.input({ type: "PutBlock", value: listingBlock(listing) }) }),
     ),

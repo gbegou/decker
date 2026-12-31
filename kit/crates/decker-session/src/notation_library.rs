@@ -31,8 +31,8 @@ pub struct LibraryNotation {
     pub description: String,
     /// The key of its group; empty for none.
     pub group: String,
-    /// Its tags.
-    pub tags: Vec<String>,
+    /// Its keywords.
+    pub keywords: Vec<String>,
     /// Whether the document has this entry, and whether its twin differs.
     #[serde(flatten)]
     #[ts(flatten)]
@@ -50,8 +50,8 @@ pub struct NotationLibraryView {
     pub entries: Vec<LibraryNotation>,
     /// Its groups, parents first.
     pub groups: Vec<GroupRow>,
-    /// Its tags, each once, sorted.
-    pub tags: Vec<String>,
+    /// Its keywords, each once, sorted.
+    pub keywords: Vec<String>,
 }
 
 /// What a window asks to be done to the notation library.
@@ -137,11 +137,11 @@ impl NotationLibrary {
             .filter_map(|entry| {
                 let theirs = set.adapted(&entry, mine);
                 let presence = Presence::of(mine.entry(entry.name()).as_ref(), &theirs, PartialEq::eq);
-                let (kind, group, tags, description) = match &entry {
-                    Entry::Notation(n) => (EntryKind::Notation, &n.group, &n.tags, &n.description),
+                let (kind, group, keywords, description) = match &entry {
+                    Entry::Notation(n) => (EntryKind::Notation, &n.group, &n.keywords, &n.description),
                     Entry::Acronym(a) => {
                         let kind = if a.abbreviation { EntryKind::Abbreviation } else { EntryKind::Acronym };
-                        (kind, &a.group, &a.tags, &a.description)
+                        (kind, &a.group, &a.keywords, &a.description)
                     }
                     Entry::Style(_) => return None,
                 };
@@ -151,18 +151,18 @@ impl NotationLibrary {
                     summary: summary(&entry, set, language),
                     description: set.text_in(description, language).map(|r| r.typst.clone()).unwrap_or_default(),
                     group: group.clone(),
-                    tags: tags.clone(),
+                    keywords: keywords.clone(),
                     presence,
                 })
             })
             .collect();
-        let tags: BTreeSet<String> = set.tags().into_iter().collect();
+        let keywords: BTreeSet<String> = set.keywords().into_iter().collect();
         let groups = set
             .groups
             .iter()
             .map(|group| GroupRow { key: group.key.clone(), title: words(&group.title, set) })
             .collect();
-        NotationLibraryView { path, error: None, entries, groups, tags: tags.into_iter().collect() }
+        NotationLibraryView { path, error: None, entries, groups, keywords: keywords.into_iter().collect() }
     }
 
     /// Makes a change. `document` is the text of the document's file, which a `Send` copies

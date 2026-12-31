@@ -6,7 +6,8 @@ an edition for each reader.
 
 It works the same way everywhere:
 
-- You put **tags** on what isn't for everyone. A tag is a word you make up, such as `internal`.
+- You put **tags** on what isn't for everyone. A tag is a word you make up, such as `in-house`. Name it after the copy
+  that shows it.
 - An **[edition](glossary.md#edition)** shows some tags. It prints what has one of them, and everything that has no tag.
 
 So something without tags is always there, and you only tag the exceptions.
@@ -15,15 +16,15 @@ So something without tags is always there, and you only tag the exceptions.
 
 ### Say who gets a block
 
-Click in the paragraph, or select several blocks. Choose **Format, Only in…**, and type a tag. If your document has tags already, click one
+Click in the paragraph, or select several blocks. Choose **Format, Show in…**, and type a tag. If your document has tags already, click one
 instead. A block can have several.
 
-![A paragraph that is only in one edition](images/write-only-in.png)
+![A paragraph for one edition](images/write-show-in.png)
 
 A new block gets tags by itself in two cases: you press **Enter** at the end of a tagged block, or you insert it between two blocks with the
 same tags.
 
-Tags add up when one block is inside another. A paragraph tagged `long` inside a part tagged `internal` is only in the editions
+Tags add up when one block is inside another. A paragraph tagged `long` inside a part tagged `in-house` is only in the editions
 that show both. The panel tells you when what you selected is inside a tagged part.
 
 If you press **Backspace** between two paragraphs with different tags, decker doesn't join them: the words of one would end up in
@@ -37,7 +38,7 @@ For the report, you'd have two:
 | Name | Shows tags |
 |---|---|
 | For the client | |
-| Internal | internal |
+| In-house | in-house |
 
 ![The two editions in the document panel](images/write-editions.png)
 
@@ -51,7 +52,7 @@ Your tags are listed under the editions. To rename one, type the new name there:
 ### Numbers
 
 Equations, figures, tables, notes and theorems in a tagged block have numbers of their own, starting with the tag's first letter: an
-equation tagged `internal` is Equation (I1). Equations that share a number there are (I1a) and (I1b). That way, Equation (3) is the same
+equation tagged `in-house` is Equation (I1). Equations that share a number there are (I1a) and (I1b). That way, Equation (3) is the same
 equation in every copy. Headings in a tagged block have no number. If a block has several tags, the first one that the edition shows gives the letter.
 
 To use another letter, type it next to the tag in the **Tags** list. If you'd rather count a tag with everything else, check
@@ -59,10 +60,10 @@ To use another letter, type it next to the tag in the **Tags** list. If you'd ra
 
 ## Slides
 
-Every presentation has two editions from the start: the **Talk**, which you present, and the **Handout**, which you print. **Only in** in the
+Every presentation has two editions from the start: the **Talk**, which you present, and the **Handout**, which you print. **Show in** in the
 panel has a button for each. Choose nothing, and the slide is in both.
 
-| Only in | In the talk | In the handout | Mark in the strip |
+| Show in | In the talk | In the handout | Mark in the strip |
 |---|---|---|---|
 | nothing | yes | yes | |
 | Talk | yes | no | T |
@@ -80,7 +81,7 @@ You have an hour's talk, and a workshop gives you twenty minutes. Instead of mak
 
 1. Click an empty part of a slide, scroll down the panel to **Editions** and click **Add edition**. Call it "Short". Its tag
    is then `short`.
-2. Go to a slide the short talk can do without, and click **Talk** and **Handout** in **Only in**.
+2. Go to a slide the short talk can do without, and click **Talk** and **Handout** under **Show in**.
 3. If the short talk needs a slide of its own, such as a summary of what you skipped, click **short** there.
 
 An edition numbers its own slides 1, 2, 3. It can also have a **Values file**, if it prints other
@@ -122,11 +123,11 @@ nothing else cites. decker tells you how many parts it left out.
 > a document you [share](write/versions.md). Your values files and any Typst or LaTeX code of your own have no tags: the code is copied
 > into Typst and LaTeX exports as you wrote it.
 
-From the command line, use the name between the brackets in the file, such as `internal`:
+From the command line, use the name between the brackets in the file, such as `in-house`:
 
 ```text
 decker typeset survey.dkw -o survey.pdf
-decker typeset survey.dkw -o survey-internal.pdf --edition internal
+decker typeset survey.dkw -o survey-in-house.pdf --edition in-house
 decker typeset pier-talk.dks --per-click --edition short
 ```
 
@@ -141,17 +142,17 @@ title = "Survey of the north pier"
 [editions.client]
 name = "For the client"
 
-[editions.internal]
-name = "Internal"
-shows = ["internal"]
+[editions.in-house]
+name = "In-house"
+shows = ["in-house"]
 
-[tags.internal]
+[tags.in-house]
 letter = "N"
 +++
 
 The pier can stay open. Two piles need repair before winter.
 
-::: {only="internal"}
+::: {only="in-house"}
 We found the first crack late, so the dive cost twice what we planned:
 
 $$ C = 2 times 4200 " €". $$ {#eq:cost}
@@ -160,7 +161,7 @@ $$ C = 2 times 4200 " €". $$ {#eq:cost}
 We'll come back in April.
 ```
 
-`apart = false` under `[tags.internal]` numbers that tag with the rest. In a presentation, a slide has
+The tags you choose under **Show in** are written `only`. `apart = false` under `[tags.in-house]` numbers that tag with the rest. In a presentation, a slide has
 [`only = ["short"]`](slide-source.md).
 
 ## What decker checks

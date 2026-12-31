@@ -92,7 +92,7 @@ pub use notation_uses::{short_formula, NotationUse, UseKind};
 pub use numbers::{citations, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target};
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};
-pub use points::points_among;
+pub use points::{exercise_points, points_among, points_around};
 pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};
 pub use proposed_field::{ChangedSince, ProposedField};
 pub use questions::Question;

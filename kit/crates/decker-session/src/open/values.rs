@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use decker_doc::edit::Command;
-use decker_doc::{points_among, Asked, Document, Edition, Printed, Transaction};
+use decker_doc::{exercise_points, points_among, points_around, Asked, Document, Edition, Printed, Transaction};
 use decker_science::values::{renamed, valid_name, with_value, For, Value, Values, POINTS, VALUES_FILE};
 use decker_text::language::has_decimal_comma;
 use serde::{Deserialize, Serialize};
@@ -234,7 +234,15 @@ impl OpenDocument {
     pub(crate) fn options_on_pages(&self, document: &Document) -> decker_typeset::Options {
         let mut options = self.companions.options_for(document);
         options.values = self.with_points(&self.document, options.values);
+        options.by_exercise = Arc::new(exercise_points(self.others().with(&self.document), self.document.shown_tags()));
         options
+    }
+
+    /// The points of the exercise the caret is in, as the edition used by itself prints it; `None` outside any.
+    pub(super) fn points_here(&self) -> Option<f64> {
+        let has_answers = self.document.blocks().iter().any(|block| block.kind.answer().is_some());
+        let block = self.block_here().filter(|_| has_answers)?;
+        points_around(self.document.blocks(), block, self.document.shown_tags())
     }
 
     /// The points that each edition prints, added up, by its name in the file; nothing for one without points.

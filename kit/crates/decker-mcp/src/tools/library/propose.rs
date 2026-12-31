@@ -267,7 +267,7 @@ fn propose_notation(desk: &Desk, caller: &Caller, asked: Notation) -> Answer {
             group: String::new(),
             style: String::new(),
             sort: String::new(),
-            tags: vec![],
+            keywords: vec![],
             arguments: 0,
             symbol: vec![],
             description: vec![],

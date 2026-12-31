@@ -121,6 +121,8 @@ pub fn valid_name(name: &str) -> bool {
 
 /// The value that has the points of an exam, added up: `$val.points$` prints them. No file needs to say it.
 pub const POINTS: &str = "points";
+/// The same for the exercise it is written in: `$val.exercisePoints$` is another number in each.
+pub const EXERCISE_POINTS: &str = "exercisePoints";
 
 impl Value {
     /// Whether it is worked out from others.

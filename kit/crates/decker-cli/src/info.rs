@@ -6,14 +6,15 @@
 //! Ana Lopes
 //! 960 x 540 points, 3 slides, 4 clicks
 //!   1  Why the sea rises       Title slide
-//!   2  The moon pulls          Title and text, 2 clicks, talk only
+//!   2  The moon pulls          Title and text, 2 clicks, shown in talk
 //! Layouts: Title slide, Title and text (theme Deep)
+//! Editions: talk, handout, short (Short version), all
 //! ```
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use decker_doc::{BlockKind, Metadata};
+use decker_doc::{BlockKind, Edition, Metadata};
 use decker_session::{count, is_presentation, OpenDocument};
 use decker_slides::{Presentation, Slide, DRAFT};
 
@@ -35,6 +36,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
         let open = presentation::open(named.folder())?;
         heading(&open.presentation().meta);
         slides(open.presentation());
+        editions(&open.presentation().editions());
         return Ok(());
     }
     let (open, _) = OpenDocument::open(named.folder(), "").map_err(|error| error.to_string())?;
@@ -50,6 +52,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             println!("{}{}{file}", "  ".repeat(usize::from(heading.level)), heading.text.to_words_kept());
         }
     }
+    editions(&document.editions());
     Ok(())
 }
 
@@ -59,6 +62,18 @@ fn heading(meta: &Metadata) {
     let authors: Vec<&str> = meta.authors.iter().map(|author| author.name.as_str()).collect();
     for line in [title, authors.join(", ")].iter().filter(|line| !line.is_empty()) {
         println!("{line}");
+    }
+}
+
+/// Prints the editions that `--edition` can name, each with its title when that is another word.
+fn editions(editions: &[Edition]) {
+    let said = |edition: &Edition| match edition.name.as_str() {
+        "" => edition.id.clone(),
+        name => format!("{} ({name})", edition.id),
+    };
+    let said: Vec<String> = editions.iter().filter(|edition| !edition.id.is_empty()).map(said).collect();
+    if !said.is_empty() {
+        println!("Editions: {}", said.join(", "));
     }
 }
 
@@ -101,7 +116,7 @@ fn details(slide: &Slide) -> String {
     match slide.attrs.only.as_slice() {
         [] => {}
         [draft] if draft == DRAFT => said.push("draft".to_string()),
-        tags => said.push(format!("only in {}", tags.join(", "))),
+        tags => said.push(format!("shown in {}", tags.join(", "))),
     }
     said.join(", ")
 }

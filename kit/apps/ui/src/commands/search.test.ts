@@ -14,6 +14,12 @@ test("a name that starts with what was typed comes first", () => {
   expect(found("s")).toEqual(["Save", "Select all", "Strikethrough", "Export as PDF…"]);
 });
 
+test("a place is found by its words and its number, never by scattered letters", () => {
+  const slides = ["Slide 1: Waves in a tank", "Slide 12.1: Setup"].map((name) => ({ name, isWhole: true }));
+  const names = (typed: string) => matching(slides, typed).map((item) => item.name);
+  expect([names("tank"), names("12"), names("wvs")]).toEqual([[slides[0]?.name], [slides[1]?.name], []]);
+});
+
 test("the start of a later word counts before scattered letters", () => {
   expect(found("pd")).toEqual(["Export as PDF…"]);
   expect(found("al")).toEqual(["Select all"]);

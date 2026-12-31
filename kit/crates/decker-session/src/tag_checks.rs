@@ -60,7 +60,7 @@ impl Tags<'_> {
                 }
                 let message =
                     format!("No edition shows the tag \"{tag}\": what has only this tag is left out of every file.");
-                let hint = "Add the tag to an edition in Document, Editions, or change it in Only in.";
+                let hint = "Add the tag to an edition in Document, Editions, or change it under Show in.";
                 let place = thing.place.clone();
                 found.push(Diagnostic::warning("edition.unshown-tag", place, message).with_hint(hint));
             }

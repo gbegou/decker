@@ -27,10 +27,10 @@ fn text_of(table: &Table, key: &str) -> String {
     table.get(key).and_then(Value::as_str).unwrap_or("").to_string()
 }
 
-/// The tags of an entry: the strings of its `tags` array.
-fn tags_of(table: &Table) -> Vec<String> {
-    let Some(tags) = table.get("tags").and_then(Value::as_array) else { return vec![] };
-    tags.iter().filter_map(|tag| tag.as_str().map(str::to_string)).collect()
+/// The keywords of an entry: the strings of its `keywords` array.
+fn keywords_of(table: &Table) -> Vec<String> {
+    let Some(keywords) = table.get("keywords").and_then(Value::as_array) else { return vec![] };
+    keywords.iter().filter_map(|keyword| keyword.as_str().map(str::to_string)).collect()
 }
 
 /// The fields of a table that decker does not know, as they are written.
@@ -210,13 +210,13 @@ impl Reader {
                 style: text_of(table, "style"),
                 arguments: u8::try_from(arguments).unwrap_or(0),
                 sort: text_of(table, "sort"),
-                tags: tags_of(table),
+                keywords: keywords_of(table),
                 symbol,
                 description: self.translated(&place, "description", table.get("description")),
                 units: self.translated(&place, "units", table.get("units")),
                 unread: unread(
                     table,
-                    &["group", "style", "arguments", "sort", "tags", "symbol", "description", "units"],
+                    &["group", "style", "arguments", "sort", "keywords", "symbol", "description", "units"],
                 ),
                 name,
             });
@@ -235,12 +235,12 @@ impl Reader {
             acronyms.push(Acronym {
                 group: text_of(table, "group"),
                 sort: text_of(table, "sort"),
-                tags: tags_of(table),
+                keywords: keywords_of(table),
                 short: self.translated(&place, "short", table.get("short")),
                 long: self.translated(&place, "long", table.get("long")),
                 description: self.translated(&place, "description", table.get("description")),
                 abbreviation,
-                unread: unread(table, &["group", "sort", "tags", "short", "long", "description"]),
+                unread: unread(table, &["group", "sort", "keywords", "short", "long", "description"]),
                 name,
             });
         }

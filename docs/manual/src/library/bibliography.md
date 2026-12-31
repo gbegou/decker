@@ -174,9 +174,9 @@ If the entry has no year or author, you get a name like `undated_anonymous_…`.
 This works for any `.bib` file, including one in a document folder. It doesn't work for a document kept in a single file
 (`.dkw`, `.dks`), because your papers would go to everyone you send it to.
 
-## Keys
+## Citation keys
 
-decker makes keys from the first author, the year and a word from the title. Roe's 1981 paper "Approximate Riemann
+decker makes citation keys from the first author, the year and a word from the title. Roe's 1981 paper "Approximate Riemann
 solvers…" becomes `roe1981approximate`. You can choose another pattern in **Options**, or write your own:
 
 | Pattern | Gives |
@@ -186,7 +186,7 @@ solvers…" becomes `roe1981approximate`. You can choose another pattern in **Op
 | `[auth][year][shorttitle]` | `Roe1981ApproximateRiemannSolvers` |
 | `[auth:lower]_[veryshorttitle:lower]_[year]` | `roe_approximate_1981` |
 
-If your pattern has a title word, two entries almost never get the same key. When it does happen, the entry you already
+If your pattern has a title word, two entries almost never get the same citation key. When it does happen, the entry you already
 have keeps its key, and the new one gets another word from its title: `roe1981` is taken, so you get `roe1981riemann`.
 decker tells you which key was taken. **Rename both** adds a title word to the older entry too, as long as no open
 document cites it.
@@ -194,9 +194,9 @@ document cites it.
 decker doesn't add `a` or `b`, because those mean nothing in a document that cites only one of the two. If you like
 them better, choose **Add letter** in **Options**.
 
-### Changing keys
+### Changing citation keys
 
-Your existing keys never change by themselves. To update some, select the entries and choose **Regenerate keys**. If an
+Your existing keys never change by themselves. To update some, select the entries and choose **Regenerate citation keys**. If an
 open document cites one of them, or the document you chose under **Cited in** does, decker shows you where and how often, and
 you choose:
 
@@ -220,7 +220,7 @@ When a document is open in decker Write or decker Stage, its name is at the top 
 
 Because the document has its own copy, your co-authors get everything they need, and later changes in your library
 don't affect it. If the document already uses that key for something different, decker asks whether to keep the document's
-entry, yours, or both. If you keep both, yours gets a new key.
+entry, yours, or both. If you keep both, yours gets a new citation key.
 
 To copy entries from a document to your library, open the [document's bibliography](../write/bibliography.md#your-library).
 **Send missing to library** copies all the ones your library doesn't have yet, and **Send to library** copies a single one.

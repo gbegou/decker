@@ -172,6 +172,33 @@ fn a_variant_says_only_its_own_numbers_and_its_answers_follow() {
 }
 
 #[test]
+fn the_points_of_an_exercise_are_printed_where_it_is_written() {
+    let answer = |points: &str, more: &str| format!("::: {{.answer points=\"{points}\"{more}}}\n:::\n\n");
+    let text = format!(
+        "+++\n[editions.paper]\n\n[editions.long]\nshows = [\"long\"]\n+++\n\nOut of $val.exercisePoints$.\n\n\
+         # Tides ($val.exercisePoints$ points)\n\n{}{}# Waves^[$val.exercisePoints$ here.]\n\n{}\
+         ::: {{.exercise}}\nFor $val.exercisePoints$ of $val.points$.\n\n{}:::\n",
+        answer("2", ""),
+        answer("1.5", " only=\"long\""),
+        answer("3", ""),
+        answer("4", ""),
+    );
+    let (_place, mut open) = with_files(&text, &[]);
+    let numbered =
+        |edition: &str| saved(&open.for_file(Some(edition).into(), None).expect("an edition").with_numbers());
+    let (paper, long) = (numbered("paper"), numbered("long"));
+    assert!(paper.contains("# Tides ($2$ points)") && long.contains("# Tides ($3.5$ points)"), "{paper}\n{long}");
+    // The section has the exercise in it; the exercise has its own.
+    assert!(paper.contains("^[$7$ here.]") && paper.contains("For $4$ of $9$."), "{paper}");
+    // Typst is given the same numbers, for a file and on the pages.
+    let file = open.for_file(Some("long").into(), None).expect("a file");
+    let source = decker_typeset::write(file.with_names(), &open.export_options(&file)).source;
+    assert!(source.contains("$3.5$") && !source.contains("$val.exercisePoints$ points"), "{source}");
+    let message = "This isn't in an exercise with points.";
+    assert_eq!(said(&mut open), [("values.missing".to_string(), message.to_string())], "before the first heading");
+}
+
+#[test]
 fn the_points_are_added_up_for_the_edition_that_is_printed() {
     let text =
         "+++\ntitle = \"Out of $val.points$\"\n\n[editions.short]\n\n[editions.long]\nshows = [\"long\"]\n+++\n\n\

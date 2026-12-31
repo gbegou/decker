@@ -23,6 +23,6 @@ entries: Array<LibraryNotation>,
  */
 groups: Array<GroupRow>, 
 /**
- * Its tags, each once, sorted.
+ * Its keywords, each once, sorted.
  */
-tags: Array<string>, };
+keywords: Array<string>, };

@@ -85,6 +85,7 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   insertCode: ["program", "verbatim"],
   insertQuestions: ["exam", "exercise", "pick", "copy", "import", "reuse"],
   newExam: ["test", "midterm", "quiz", "teacher", "booklet"],
+  insertExercisePoints: ["question", "sum", "mark", "grade"],
   insertPoints: ["exam", "sum", "mark", "grade", "out of 20"],
   insertAnswer: ["exam", "lines", "box", "squared paper", "student", "question"],
   insertContents: ["summary"],

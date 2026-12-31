@@ -87,7 +87,7 @@ test("a new exam takes questions from a bank and gets a variant whose answers fo
   await menu(page, "File", "exportLatex");
   const editions = page.locator("[data-edition-box]");
   await editions.waitFor();
-  await editions.getByLabel("Edition").selectOption("Key B");
+  await editions.getByLabel("Edition").selectOption("Answer key B");
   page.once("dialog", (dialog) => dialog.accept(target));
   await editions.getByRole("button", { name: "Export…" }).click();
   await page.locator(".question", { hasText: target }).getByRole("button", { name: "Close" }).click();
@@ -104,7 +104,7 @@ test("the points are added up in the text and in the panel, and Problems says wh
 name = "Paper"
 
 [editions.key]
-name = "Key"
+name = "Answer key"
 shows = ["solution", "bonus"]
 +++
 
@@ -129,13 +129,21 @@ How?
   await menu(page, "Insert", "insertPoints");
   await page.keyboard.press("Control+s");
   await until(async () => (await readFile(file, "utf8")).includes("$val.points$"), "the total in the file");
+  // In an exercise, its own total: in the panel, and where it is asked for.
+  await menu(page, "View", "toggleInspector");
+  await page.keyboard.press("ArrowDown");
+  await page.locator("[data-exercise-points]").getByText("This exercise: 2 points").waitFor();
+  await page.keyboard.press("End");
+  await menu(page, "Insert", "insertExercisePoints");
+  await page.keyboard.press("Control+s");
+  await until(async () => (await readFile(file, "utf8")).includes("Why?$val.exercisePoints$"), "the total of the exercise in the file");
   await menu(page, "View", "toggleDocument");
   const totals = page.locator("[data-edition-points]");
   await totals.nth(1).waitFor();
   assert.deepEqual(await totals.allInnerTexts(), ["Total: 2 points", "Total: 3.5 points"]);
   await shoot(page, "points-total");
   await menu(page, "View", "toggleProblems");
-  await page.getByText("This question is in Key, but not in Paper.").waitFor();
+  await page.getByText("This question is in Answer key, but not in Paper.").waitFor();
   await page.close();
 });
 

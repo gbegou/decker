@@ -2,12 +2,13 @@
 //! their place, which is what a file made for another program has.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
-use decker_science::values::{uses, For, Values};
+use decker_science::values::{uses, For, Values, EXERCISE_POINTS};
 use decker_text::language::has_decimal_comma;
 use decker_text::{InlineKind, Text};
 
-use crate::block::BlockKind;
+use crate::block::{BlockId, BlockKind};
 use crate::diff::each_formula;
 use crate::document::{Document, Position};
 use crate::meta::Metadata;
@@ -55,25 +56,32 @@ impl Document {
     ///
     /// let document = read("+++\nlanguage = \"fr\"\n+++\n\nLe tube fait $val.D1$.\n", &Default::default())?;
     /// let (values, _) = Values::parse("[values.D1]\nvalue = 0.25\nunit = \"m\"\n").expect("TOML");
-    /// assert!(write(&document.with_values(&values))?.contains(r#"$"0,25" thin "m"$"#));
+    /// assert!(write(&document.with_values(&values, &Default::default()))?.contains(r#"$"0,25" thin "m"$"#));
     /// # Ok::<(), decker_doc::format::FormatError>(())
     /// ```
+    ///
+    /// `by_exercise` has the points of the exercises, for the blocks that print them
+    /// ([`exercise_points`](crate::exercise_points)).
     #[must_use]
-    pub fn with_values(&self, values: &Values) -> Cow<'_, Document> {
-        if values.list.is_empty() {
+    pub fn with_values(&self, values: &Values, by_exercise: &BTreeMap<BlockId, f64>) -> Cow<'_, Document> {
+        if values.list.is_empty() && by_exercise.is_empty() {
             return Cow::Borrowed(self);
         }
         let form = For::Files { comma: has_decimal_comma(&self.meta.language) };
         let mut document = self.clone();
         let mut has_changed = false;
-        let mut replace = |source: &mut String| {
+        let mut replace = |block: Option<BlockId>, source: &mut String| {
+            let own = block.and_then(|block| by_exercise.get(&block));
+            let values = own
+                .map(|points| values.with_number(EXERCISE_POINTS, *points))
+                .map_or(Cow::Borrowed(values), Cow::Owned);
             if let Cow::Owned(written) = values.in_formula(source, form) {
                 *source = written;
                 has_changed = true;
             }
         };
-        each_formula(&mut document, &mut replace);
-        formulas_of_title(&mut document.meta, &mut replace);
+        each_formula(&mut document, &mut |block, source| replace(Some(block), source));
+        formulas_of_title(&mut document.meta, &mut |source| replace(None, source));
         if has_changed {
             Cow::Owned(document)
         } else {

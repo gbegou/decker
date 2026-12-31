@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "24ba5c352dbbc2c3"
+SCHEMA_FINGERPRINT = "a75d37d7c5ed3afe"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -3082,6 +3082,7 @@ class EntryEdit(t.TypedDict):
     arguments: int
     description: t.List["Words"]
     group: str
+    keywords: t.List[str]
     kind: "EntryKind"
     long: t.List["Words"]
     name: str
@@ -3089,7 +3090,6 @@ class EntryEdit(t.TypedDict):
     sort: str
     style: str
     symbol: t.List["Spelled"]
-    tags: t.List[str]
     units: t.List["Words"]
 
 
@@ -3925,10 +3925,10 @@ class LibraryNotation(t.TypedDict):
     differs: bool
     group: str
     in_document: bool
+    keywords: t.List[str]
     kind: "EntryKind"
     name: str
     summary: str
-    tags: t.List[str]
 
 
 class LibraryProposal(t.TypedDict):
@@ -5035,7 +5035,7 @@ class _NotationLibraryView_Optional(t.TypedDict, total=False):
 class NotationLibraryView(_NotationLibraryView_Optional):
     entries: t.List["LibraryNotation"]
     groups: t.List["GroupRow"]
-    tags: t.List[str]
+    keywords: t.List[str]
 
 
 class _NotationRow_Optional(t.TypedDict, total=False):
@@ -5061,7 +5061,7 @@ class Notations(t.TypedDict):
     language: str
     languages: t.List[str]
     library_groups: t.List["GroupRow"]
-    library_tags: t.List[str]
+    library_keywords: t.List[str]
     missing: t.List[str]
     readable: bool
     rows: t.List["NotationRow"]
@@ -6596,6 +6596,7 @@ class _Shown_Optional(t.TypedDict, total=False):
     caption_place: t.Optional["CaptionPlace"]
     caret: t.Optional["Caret"]
     chapter_file: t.Optional[str]
+    exercise_points: t.Optional[float]
     heading: t.Optional["BlockId"]
     language: t.Optional[str]
     only: t.Optional[t.List[str]]
@@ -7347,6 +7348,7 @@ class _SlideNumber_Optional(t.TypedDict, total=False):
 
 class SlideNumber(_SlideNumber_Optional):
     slide: "SlideId"
+    title: str
 
 
 SlideNumbers = t.Literal["talk", "each"]

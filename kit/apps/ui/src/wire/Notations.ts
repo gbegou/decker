@@ -40,9 +40,9 @@ missing: Array<string>,
  */
 library_groups: Array<GroupRow>, 
 /**
- * The tags of the notation library.
+ * The keywords of the notation library.
  */
-library_tags: Array<string>, 
+library_keywords: Array<string>, 
 /**
  * The acronyms the text uses that the file does not define.
  */

@@ -128,6 +128,6 @@ describe("what an import did", () => {
   it("says what happened, and not what did not", () => {
     expect(importLine({ added: ["a", "b"], renamed: [], duplicates: [] })).toBe("2 added");
     expect(importLine({ added: [], renamed: [], duplicates: [same] })).toBe("1 already present");
-    expect(importLine({ added: ["a"], renamed: [["b", "a"]], duplicates: [same] })).toBe("1 added, 1 already present, 1 with a new key");
+    expect(importLine({ added: ["a"], renamed: [["b", "a"]], duplicates: [same] })).toBe("1 added, 1 already present, 1 with a new citation key");
   });
 });

@@ -99,7 +99,7 @@ fn notation_text(notation: &Notation, default: &str) -> String {
     let told = notation.arguments > 0 || counted > 0;
     line(&mut out, "arguments", told.then(|| notation.arguments.to_string()));
     line(&mut out, "sort", text(&notation.sort));
-    line(&mut out, "tags", (!notation.tags.is_empty()).then(|| list(&notation.tags)));
+    line(&mut out, "keywords", (!notation.keywords.is_empty()).then(|| list(&notation.keywords)));
     line(&mut out, "symbol", translated(&notation.symbol, default));
     line(&mut out, "description", translated(&notation.description, default));
     line(&mut out, "units", translated(&notation.units, default));
@@ -112,7 +112,7 @@ fn acronym_text(acronym: &Acronym, table: &str, default: &str) -> String {
     let mut out = format!("[{table}.{}]\n", acronym.name);
     line(&mut out, "group", text(&acronym.group));
     line(&mut out, "sort", text(&acronym.sort));
-    line(&mut out, "tags", (!acronym.tags.is_empty()).then(|| list(&acronym.tags)));
+    line(&mut out, "keywords", (!acronym.keywords.is_empty()).then(|| list(&acronym.keywords)));
     line(&mut out, "short", translated(&acronym.short, default));
     line(&mut out, "long", translated(&acronym.long, default));
     line(&mut out, "description", translated(&acronym.description, default));

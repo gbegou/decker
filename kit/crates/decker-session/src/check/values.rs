@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use decker_doc::{points_among, Diagnostic, Place};
-use decker_science::values::{uses, POINTS, VALUES_FILE};
+use decker_doc::{exercise_points, points_among, Diagnostic, Place};
+use decker_science::values::{uses, EXERCISE_POINTS, POINTS, VALUES_FILE};
 use decker_text::InlineKind;
 
 use super::Checked;
@@ -19,14 +19,23 @@ pub(super) fn missing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
         notations.is_some_and(|set| set.notations.iter().any(|one| is_it(&one.name)))
     };
     let has_points = points_among(checked.others.with(checked.document), checked.document.shown_tags()).is_some();
+    let by_exercise = exercise_points(checked.others.with(checked.document), checked.document.shown_tags());
     for (name, at) in checked.document.value_uses() {
-        if name == POINTS && has_points || values.get(&name).is_some() || is_notation(&name) {
+        let is_total = name == POINTS && has_points || name == EXERCISE_POINTS && by_exercise.contains_key(&at.block);
+        if is_total || values.get(&name).is_some() || is_notation(&name) {
             continue;
         }
         let place = Place::Text { block: at.block, part: at.part, start: at.offset, end: at.offset + 1 };
         if name == POINTS {
             let message = "There are no points to add up.";
             let hint = "Give your questions points, in the panels of their answer spaces.";
+            found.push(Diagnostic::error("values.missing", place, message).with_hint(hint));
+            continue;
+        }
+        if name == EXERCISE_POINTS {
+            let message = "This isn't in an exercise with points.";
+            let hint =
+                "Write it in the exercise, or in its heading, and give points in the panels of the answer spaces.";
             found.push(Diagnostic::error("values.missing", place, message).with_hint(hint));
             continue;
         }

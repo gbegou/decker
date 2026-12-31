@@ -187,7 +187,7 @@ fn apply_keys(
     applied.name = RENAME_KEYS;
     match change {
         BibChange::MakeKeys { keys } => {
-            applied.name = "Regenerate keys";
+            applied.name = "Regenerate citation keys";
             for key in keys {
                 let entry = source.entry(&key).cloned().ok_or_else(|| BibError::NoSuchKey(key.clone()))?;
                 let made = source.key_for(&context.keys, &entry, Some(&key));

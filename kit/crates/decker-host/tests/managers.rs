@@ -78,7 +78,7 @@ fn source(host: &Host, session: u64) -> String {
 /// A notation as the form of the manager sends it: its LaTeX and Typst, one of them empty.
 fn notation(name: &str, latex: &str, typst: &str) -> Value {
     json!({
-        "kind": "Notation", "name": name, "group": "", "style": "", "sort": "", "tags": [], "arguments": 0,
+        "kind": "Notation", "name": name, "group": "", "style": "", "sort": "", "keywords": [], "arguments": 0,
         "symbol": [{"language": "en", "latex": latex, "typst": typst}],
         "description": [{"language": "en", "text": "A speed"}], "units": [], "short": [], "long": []
     })

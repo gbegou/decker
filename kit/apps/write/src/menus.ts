@@ -40,7 +40,7 @@ export function documentMenus(macros: Macros): Menu[] {
       items: [
         "insertFormula", "insertEquation", "insertCitation", "addBibEntries", "openBibliography", "openNotations", "insertNote", "|",
         "insertFigure", "insertDrawing", "editDrawing", "insertTable", "insertCode", "insertRaw", "|",
-        "insertPageBreak", "insertAppendix", "insertAnswer", "insertPoints", "insertQuestions", "|",
+        "insertPageBreak", "insertAppendix", "insertAnswer", "insertPoints", "insertExercisePoints", "insertQuestions", "|",
         "insertContents", "insertFigureList", "insertTableList", "insertIndex", "insertIndexEntry",
         "insertSymbolList", "insertAcronymList", "insertCreditList", "|", "newBibEntry", "newNotation",
       ],

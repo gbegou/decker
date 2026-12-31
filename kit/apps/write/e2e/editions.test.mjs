@@ -1,4 +1,4 @@
-// The editions of a document in decker Write: the tags of a block (Only in), the list in the panel of the
+// The editions of a document in decker Write: the tags of a block (Show in), the list in the panel of the
 // document, the view that dims what one leaves out, and the question before an export to another format.
 
 import assert from "node:assert/strict";
@@ -39,7 +39,7 @@ async function caretInParagraph(page) {
   await page.keyboard.press("ArrowDown");
 }
 
-test("Only in gives the selected blocks their tags, and an empty field takes them away", async () => {
+test("Show in gives the selected blocks their tags, and an empty field takes them away", async () => {
   const { page, file } = await rig.open("# Works\n\nOne.\n\nTwo.\n\nThree.\n");
   await caretInParagraph(page);
   await page.keyboard.press("Shift+ArrowDown");
