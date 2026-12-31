@@ -1322,6 +1322,66 @@ msgctxt "settings.cancel"
 msgid "Cancel"
 msgstr "Annuler"
 
+#. name
+#: editing
+msgctxt "key.Shift"
+msgid "Shift"
+msgstr "Maj"
+
+#. name
+#: editing
+msgctxt "key.Enter"
+msgid "Enter"
+msgstr "Entrée"
+
+#. name
+#: editing
+msgctxt "key.Escape"
+msgid "Escape"
+msgstr "Échap"
+
+#. name
+#: editing
+msgctxt "key.Delete"
+msgid "Delete"
+msgstr "Suppr"
+
+#. name
+#: editing
+msgctxt "key.Backspace"
+msgid "Backspace"
+msgstr "Retour arrière"
+
+#. name
+#: editing
+msgctxt "key.Space"
+msgid "Space"
+msgstr "Espace"
+
+#. name
+#: editing
+msgctxt "key.Home"
+msgid "Home"
+msgstr "Début"
+
+#. name
+#: editing
+msgctxt "key.End"
+msgid "End"
+msgstr "Fin"
+
+#. name
+#: editing
+msgctxt "key.Page Up"
+msgid "Page Up"
+msgstr "Page préc."
+
+#. name
+#: editing
+msgctxt "key.Page Down"
+msgid "Page Down"
+msgstr "Page suiv."
+
 #. label
 #: write
 msgctxt "format.link"
@@ -3740,6 +3800,42 @@ msgctxt "layout.citationsHint"
 msgid "ieee, apa or a .csl file"
 msgstr "ieee, apa ou un fichier .csl"
 
+#. name
+#: layout
+msgctxt "template.A4 article"
+msgid "A4 article"
+msgstr "Article A4"
+
+#. name
+#: layout
+msgctxt "template.US Letter article"
+msgid "US Letter article"
+msgstr "Article Lettre US"
+
+#. name
+#: layout
+msgctxt "template.Two-column article"
+msgid "Two-column article"
+msgstr "Article sur deux colonnes"
+
+#. name
+#: layout
+msgctxt "template.Technical report"
+msgid "Technical report"
+msgstr "Rapport technique"
+
+#. name
+#: layout
+msgctxt "template.Thesis"
+msgid "Thesis"
+msgstr "Thèse"
+
+#. name
+#: layout
+msgctxt "template.Book"
+msgid "Book"
+msgstr "Livre"
+
 #. command
 #: spelling
 msgctxt "languageSelection"
@@ -5478,7 +5574,7 @@ msgstr "Diapositive"
 #: stage
 msgctxt "menu.arrange"
 msgid "Arrange"
-msgstr "Disposition"
+msgstr "Organiser"
 
 #. command
 #: stage
@@ -5610,7 +5706,7 @@ msgstr "Insérer un histogramme. Vous modifiez ses nombres dans un tableau du pa
 #: stage
 msgctxt "insertPlot"
 msgid "Plot"
-msgstr "Courbe"
+msgstr "Graphique Typst"
 
 #. explain
 #: stage
@@ -16160,7 +16256,7 @@ msgstr "{name} est Python {version} ; les macros ont besoin de Python {1}.{2} 
 
 #: decker-host/src/macros/python.rs
 msgid "{name} (Python {version}) could not import the decker package ({last}). The copy included in decker was {1}."
-msgstr ""
+msgstr "{name} (Python {version}) n’a pas pu importer le paquet decker ({last}). La copie fournie avec decker était {1}."
 
 #: decker-host/src/macros/python.rs
 msgid "Could not start {name}: {1}."

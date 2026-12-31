@@ -104,7 +104,8 @@ Asked by the owner. The [trial](#trials-by-users-and-the-manual-made-from-them) 
 ### Later, by decision
 
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
-- The French interface.
+- **The rest in French.** The windows have a first draft ([translating](translating.md)). Left: the command line, the
+  other words that the search of commands finds, the manual.
 - **A library of pictures**, optional, like the libraries of entries and notations: a picture that is used
   often keeps its caption and its credit from one document to the next. Most pictures will never be in it, so
   nothing may depend on it: a picture works the same without. To be designed once the caption and credit of

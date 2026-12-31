@@ -1,7 +1,7 @@
 // The words of what one does in a document: the commands of decker Write, by menu.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, error, heading, explain, help, hint, label, option, question, type Table } from "./kinds";
+import { command, error, heading, explain, help, hint, label, name, option, question, type Table } from "./kinds";
 
 export const editing = {
   // Commands: the name on the button or in the menu, then what it does.
@@ -224,4 +224,16 @@ export const editing = {
   "settings.systemLanguage": option("System language ({language})"),
   "settings.done": command("Apply"),
   "settings.cancel": command("Cancel"),
+
+  // The keys, as a keyboard has them written.
+  "key.Shift": name("Shift"),
+  "key.Enter": name("Enter"),
+  "key.Escape": name("Escape"),
+  "key.Delete": name("Delete"),
+  "key.Backspace": name("Backspace"),
+  "key.Space": name("Space"),
+  "key.Home": name("Home"),
+  "key.End": name("End"),
+  "key.Page Up": name("Page Up"),
+  "key.Page Down": name("Page Down"),
 } satisfies Table;

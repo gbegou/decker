@@ -1,7 +1,7 @@
 // The words of the panel Document and layout.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, example, heading, hint, label, option, status, type Table } from "./kinds";
+import { command, example, heading, hint, label, name, option, status, type Table } from "./kinds";
 
 export const layout = {
   "whole.title": heading("Document"),
@@ -121,4 +121,12 @@ export const layout = {
   "layout.symbolsTitle": label("Symbol list title"),
   "layout.citations": label("Citation style"),
   "layout.citationsHint": example("ieee, apa or a .csl file"),
+
+  // The templates that are not a journal's, by their names in the file.
+  "template.A4 article": name("A4 article"),
+  "template.US Letter article": name("US Letter article"),
+  "template.Two-column article": name("Two-column article"),
+  "template.Technical report": name("Technical report"),
+  "template.Thesis": name("Thesis"),
+  "template.Book": name("Book"),
 } satisfies Table;

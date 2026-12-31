@@ -18,6 +18,7 @@ decker is still in development, and there's no release yet.
 - [A closer look, and how to build it](kit/README.md)
 - [User manual](docs/manual/src/index.md)
 - [Developer guide](docs/dev/README.md)
+- [Translate decker](docs/dev/translating.md): one text file for each language, no code to write
 
 ## What's where
 

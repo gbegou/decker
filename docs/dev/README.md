@@ -43,6 +43,7 @@ A word you do not know is probably in the [glossary](glossary.md).
 | add a panel, a button, an icon; change a color | [The look of the apps](design-system.md) |
 | add a journal | [Add a journal](journals.md) |
 | name a command, a label, write a message | [The words of the interface](wording.md) |
+| translate the interface, or add a language | [Translating the interface](translating.md), [the French words](glossary-fr.md) |
 | write or review code | [Rules of the code](style.md) |
 | let a tester who has only a shell use the windows | [Trials](trials.md) |
 | know what works, what does not, what comes next | [Progress](progress.md), [Roadmap](roadmap.md) |
