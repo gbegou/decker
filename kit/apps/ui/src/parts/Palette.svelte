@@ -2,7 +2,7 @@
   The command palette: a box where the person types a few letters of what they want
   to do, and picks the command with Enter. Every command of the app is in it, with
   its shortcut, so it is also where shortcuts are learned. In Stage it goes to a slide too,
-  by its title or its number (`places`).
+  by its title or its number, and in both apps it runs a macro (`places`).
 
   It opens at once, before the window knows what was done just before it: every key is then its
   own. What can be run is looked up again when that is known, and Enter waits until then.
@@ -36,6 +36,7 @@
     key: string;
     shortcut?: string;
     aside?: string;
+    note?: string;
     /** Does it; `word` is the other word it was found by. Gives whether it opens something. */
     go: (word: string | undefined) => unknown;
   }
@@ -127,7 +128,7 @@
         >
           <span>{entry.name}{#if other}<span class="other">{other}</span>{/if}</span>
           {#if entry.shortcut}<kbd>{shownShortcut(entry.shortcut, mac)}</kbd>{/if}
-          {#if entry.aside}<small>{entry.aside}</small>{/if}
+          {#if entry.aside ?? entry.note}<small>{entry.aside ?? entry.note}</small>{/if}
         </li>
       {:else}
         <li class="none">{say("palette.none")}</li>

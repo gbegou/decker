@@ -249,7 +249,7 @@
     // the slide, is not a field of a panel: the shortcuts (bold, undo) work there.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     work.dismiss(event);
-    if (commands.press(event, onMac(), inField)) event.preventDefault();
+    if (commands.press(event, onMac(), inField) || macros.press(event, inField)) event.preventDefault();
     else if (typedNowhere(event)) canvas?.strayKey(event);
     else if (leavesPane(event)) canvas?.focus();
   }
@@ -608,7 +608,7 @@
   {#if view.palette}
     <Palette
       {commands}
-      places={slidePlaces(presentation.model, presentation.seen, (slide) => presentation.select({ type: "Slides", value: [slide] }))}
+      places={[...slidePlaces(presentation.model, presentation.seen, (slide) => presentation.select({ type: "Slides", value: [slide] })), ...macros.places()]}
       onclose={() => {
         view.palette = false;
         canvas?.focus();

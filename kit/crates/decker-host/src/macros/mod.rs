@@ -14,6 +14,7 @@
 //! |---|---|
 //! | `types.rs` | the values of the calls: the list, the interpreter, the question of consent |
 //! | `find.rs` | listing the macros of a person and a document, their names, a new macro |
+//! | `ask.rs` | a macro asks the person something, and waits |
 //! | `python.rs` | which Python runs macros, the package that comes with the app |
 //! | `pythons.rs` | every Python of the computer, for the list to choose from |
 //! | `component.rs` | decker's own Python: getting it, updating it, removing it |
@@ -23,6 +24,7 @@
 //! edit are refused with a sentence ([`Host::macro_guard`]), since what the person typed would
 //! be taken back with the macro if it failed. The macro's own connection is not refused.
 
+mod ask;
 mod component;
 mod find;
 pub(crate) mod python;
@@ -36,14 +38,19 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use decker_session::{MacroEnd, Settings};
 
+pub(crate) use find::{entry_of, read_text};
 pub use run::random_word;
 pub use types::{
     Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope, PythonEntry, PythonKind, PythonList,
     PythonOffer,
 };
 
+use crate::extensions::{self, Beside, Extension};
 use crate::host::{unknown, Host};
 use crate::messages::{Call, Reply, SessionId};
+
+/// Why there is no macros folder.
+const NO_FOLDER: &str = "Could not find the macro folder: decker has no settings folder on this computer.";
 
 /// A run that is going on, as the rest of the host sees it.
 pub(crate) struct Run {
@@ -55,6 +62,10 @@ pub(crate) struct Run {
     printed: Mutex<Vec<String>>,
     /// How the run ended, once it has, with what waits for that.
     ended: (Mutex<Option<MacroEnd>>, Condvar),
+    /// Whether a person is there to answer what the macro asks: not when an assistant runs it.
+    has_person: bool,
+    /// What it asks now.
+    asking: ask::Asking,
 }
 
 /// What the host keeps about macros.
@@ -117,6 +128,12 @@ impl Place {
         }
         self.key.parent().unwrap_or(&self.folder)
     }
+
+    /// The extensions there are for it.
+    fn extensions(&self, settings: &Settings) -> Vec<Extension> {
+        let beside = Beside { folder: &self.folder, key: &self.key, presentation: self.presentation };
+        extensions::all(settings, Some(&beside))
+    }
 }
 
 impl Host {
@@ -144,6 +161,10 @@ impl Host {
             }
             Call::NewMacro { session, name, scope, from } => self.new_macro(session, &name, scope, from.as_deref()),
             Call::OpenMacroFolder { session, scope } => self.open_macro_folder(session, scope),
+            Call::CopyMacro { session, path } => self.copy_macro(session, Path::new(&path)),
+            Call::AnswerMacro { session, answers } => self.answer_macro(session, answers),
+            // What a macro asks comes on its own connection (`run.rs`).
+            Call::AskPerson { .. } => Reply::Failed("Only a macro that runs can ask the person.".to_string()),
             other => return Err(other),
         };
         Ok(reply)
@@ -180,14 +201,17 @@ impl Host {
         let settings = self.macros.settings();
         let person = person_folder(&settings);
         let trusted = settings.macros_trusted(&place.key);
-        let running = self.macros.runs().get(&session).map(|run| run.name.clone());
+        let run = self.macros.runs().get(&session).cloned();
+        let extensions = place.extensions(&settings);
         Reply::MacroList(Box::new(MacroList {
-            macros: find::all(person.as_deref(), &place.folder, trusted),
+            macros: find::all(person.as_deref(), &place.folder, trusted, &extensions),
+            extensions,
             person_folder: person.map(|folder| folder.to_string_lossy().into_owned()),
             document_folder: place.folder.join(find::FOLDER).to_string_lossy().into_owned(),
             python: settings.python().map(|path| path.to_string_lossy().into_owned()),
             examples: find::examples(),
-            running,
+            asking: run.as_ref().and_then(|run| run.asking.form()),
+            running: run.map(|run| run.name.clone()),
         }))
     }
 
@@ -239,13 +263,21 @@ impl Host {
     fn new_macro(&self, session: SessionId, name: &str, scope: MacroScope, from: Option<&str>) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
         let Some(folder) = self.macro_folder(&place, scope) else {
-            return Reply::Failed(
-                "Could not find the macro folder: decker has no settings folder on this \
-             computer."
-                    .to_string(),
-            );
+            return Reply::Failed(NO_FOLDER.to_string());
         };
         match find::make_new(&folder, name, place.presentation, from) {
+            Ok(path) => Reply::Path(path.to_string_lossy().into_owned()),
+            Err(why) => Reply::Failed(why),
+        }
+    }
+
+    /// Copies a macro of an extension to the person's folder and gives its path.
+    fn copy_macro(&self, session: SessionId, file: &Path) -> Reply {
+        let Some(place) = self.macro_place(session) else { return unknown(session) };
+        let Some(mine) = self.macro_folder(&place, MacroScope::Person) else {
+            return Reply::Failed(NO_FOLDER.to_string());
+        };
+        match extensions::copy(&place.extensions(&self.macros.settings()), file, &mine) {
             Ok(path) => Reply::Path(path.to_string_lossy().into_owned()),
             Err(why) => Reply::Failed(why),
         }
@@ -255,11 +287,7 @@ impl Host {
     fn open_macro_folder(&self, session: SessionId, scope: MacroScope) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
         let Some(folder) = self.macro_folder(&place, scope) else {
-            return Reply::Failed(
-                "Could not find the macro folder: decker has no settings folder on this \
-             computer."
-                    .to_string(),
-            );
+            return Reply::Failed(NO_FOLDER.to_string());
         };
         if let Err(error) = std::fs::create_dir_all(&folder) {
             return Reply::Failed(decker_disk::refused(&folder, &error));
@@ -274,6 +302,8 @@ impl Host {
         match scope {
             MacroScope::Document => Some(place.folder.join(find::FOLDER)),
             MacroScope::Person => person_folder(&self.macros.settings()),
+            // Each has its own.
+            MacroScope::Extension => None,
         }
     }
 
@@ -342,6 +372,9 @@ fn edited_session(call: &Call) -> Option<SessionId> {
         | Call::EndStep { session, .. }
         | Call::InsertMarkdown { session, .. }
         | Call::InsertBlocks { session, .. }
+        | Call::BringQuestions { session, .. }
+        | Call::BringDocument { session, .. }
+        | Call::ChangeValues { session, .. }
         | Call::PutPicture { session, .. } => Some(*session),
         Call::Batch { calls } => calls.iter().find_map(edited_session),
         _ => None,

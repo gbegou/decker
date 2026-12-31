@@ -64,8 +64,8 @@ impl Host {
     /// Starts a macro on a session; answers at once, the run goes on in threads and tells the
     /// window of it with pushes. Refused with a sentence when no Python can run it, when
     /// another macro runs on the session, or (as [`Reply::MacroNeedsConsent`]) when the macro
-    /// came with the document and the person has not yet agreed to run those, or (as
-    /// [`Reply::MacroNeedsPython`]) when nobody has said yet which Python runs macros.
+    /// came with the document, or is in an extension they added, and the person has not yet agreed to run those, or
+    /// (as [`Reply::MacroNeedsPython`]) when nobody has said yet which Python runs macros.
     pub(crate) fn run_macro(&self, session: SessionId, path: &str, consent: bool) -> Reply {
         let Some(place) = self.macro_place(session) else { return crate::host::unknown(session) };
         let file = PathBuf::from(path);
@@ -74,18 +74,25 @@ impl Host {
         };
         let name = super::find::heading_of(&text, &file_name(&file)).name;
         let settings = self.macros.settings();
-        if comes_with_document(&file, &place.folder) && !settings.macros_trusted(&place.key) {
+        // Whose macros the person must agree to: the document's, or an extension's that they added.
+        let source = if comes_with_document(&file, &place.folder) {
+            Some((place.key.clone(), None))
+        } else {
+            crate::extensions::of_person_with(&file, &settings).map(|(folder, name)| (folder, Some(name)))
+        };
+        if let Some((key, extension)) = source.filter(|(key, _)| !settings.macros_trusted(key)) {
             if !consent {
-                let folder = place.key.to_string_lossy().into_owned();
-                return Reply::MacroNeedsConsent(super::MacroConsent { path: path.to_string(), name, folder, text });
+                let folder = key.to_string_lossy().into_owned();
+                let path = path.to_string();
+                return Reply::MacroNeedsConsent(super::MacroConsent { path, name, extension, folder, text });
             }
             // Not being able to remember the answer only means being asked again.
-            let _ = settings.trust_macros(&place.key);
+            let _ = settings.trust_macros(&key);
         }
         if !self.python_is_settled(session, &place) {
             return Reply::MacroNeedsPython;
         }
-        match self.launch(session, &place, &file, name) {
+        match self.launch(session, &place, &file, name, true) {
             Ok(_) => Reply::Done,
             Err(why) => Reply::Failed(why),
         }
@@ -111,15 +118,22 @@ impl Host {
             return Err(format!("{path} has changed since you allowed it. Run the macro again."));
         }
         let name = super::find::heading_of(text, &file_name(&file)).name;
-        let run = self.launch(session, &place, &file, name)?;
+        let run = self.launch(session, &place, &file, name, false)?;
         let end = run.wait();
         let printed = run.printed.lock().unwrap_or_else(PoisonError::into_inner).clone();
         Ok((end, printed))
     }
 
     /// Finds the interpreter and starts a run with it, once it is agreed that the macro may
-    /// run.
-    fn launch(&self, session: SessionId, place: &Place, file: &Path, name: String) -> Result<Arc<Run>, String> {
+    /// run. `has_person` says whether somebody can answer what it asks.
+    fn launch(
+        &self,
+        session: SessionId,
+        place: &Place,
+        file: &Path,
+        name: String,
+        has_person: bool,
+    ) -> Result<Arc<Run>, String> {
         let package = python::package_folder();
         let found = self.macros.python_for(place);
         let Some(program) = found.program else {
@@ -130,6 +144,8 @@ impl Host {
             stop: AtomicBool::new(false),
             printed: Mutex::default(),
             ended: (Mutex::new(None), Condvar::new()),
+            has_person,
+            asking: super::ask::Asking::default(),
         });
         {
             let mut runs = self.macros.runs();
@@ -163,8 +179,12 @@ impl Host {
         if let Reply::Failed(why) = self.dispatch(Call::BeginStep { session, name: format!("Macro: {}", run.name) }) {
             return Err(why);
         }
-        let spawned = program
-            .command(package)
+        let mut command = program.command(package);
+        if let Some(own) = python::own_program() {
+            // Another document that the macro opens is opened by this very decker.
+            command.env("DECKER_BIN", own);
+        }
+        let spawned = command
             .args(["-u", "-m", "decker_kit._macro"])
             .arg(file)
             .current_dir(&place.folder)
@@ -213,7 +233,7 @@ impl Host {
     }
 
     /// Tells the window of a session something about a run.
-    fn push_macro(&self, session: SessionId, event: MacroEvent) {
+    pub(super) fn push_macro(&self, session: SessionId, event: MacroEvent) {
         (self.pusher)(Push { session, event: Event::Macro(event) });
     }
 
@@ -463,7 +483,7 @@ fn serve(host: &Host, stream: TcpStream, session: SessionId, over: &AtomicBool) 
         match reader.read_until(b'\n', &mut line) {
             Ok(0) => return,
             Ok(_) if line.ends_with(b"\n") => {
-                let answer = answer(host, &line, session);
+                let answer = answer(host, &line, session, over);
                 line.clear();
                 let sent = serde_json::to_string(&answer).map_err(|error| error.to_string());
                 if sent.and_then(|text| writeln!(writer, "{text}").map_err(|error| error.to_string())).is_err() {
@@ -484,7 +504,7 @@ fn serve(host: &Host, stream: TcpStream, session: SessionId, over: &AtomicBool) 
 
 /// The answer to one frame of the script. The calls are made without the guard that refuses a
 /// window's edits during a run: the run is the script's.
-fn answer(host: &Host, line: &[u8], session: SessionId) -> Answer {
+fn answer(host: &Host, line: &[u8], session: SessionId, over: &AtomicBool) -> Answer {
     let refuse = |id: u64, why: &str| Answer { id, reply: Reply::Failed(why.to_string()) };
     let Ok(raw) = serde_json::from_slice::<Value>(line) else { return refuse(0, "not a call") };
     let id = raw.get("id").and_then(Value::as_u64).unwrap_or(0);
@@ -492,6 +512,9 @@ fn answer(host: &Host, line: &[u8], session: SessionId) -> Answer {
         return refuse(id, why);
     }
     match serde_json::from_value::<Asked>(raw) {
+        Ok(Asked { id, call: Call::AskPerson { form, .. } }) => {
+            Answer { id, reply: host.ask_person(session, form, over) }
+        }
         Ok(asked) => Answer { id: asked.id, reply: host.dispatch(asked.call) },
         Err(error) => refuse(id, &format!("not a call: {error}")),
     }

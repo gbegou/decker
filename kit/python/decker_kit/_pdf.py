@@ -44,12 +44,18 @@ def title_block(meta: dict[str, Any], fields: Mapping[str, Any]) -> dict[str, An
         if name == "authors":
             meta = with_authors(meta, value)
         elif name == "editions":
-            meta[name] = [{"id": one["id"], "name": one.get("name", ""), "shows": list(one.get("shows", ())), "values": one.get("values", "")} for one in value]
+            meta[name] = [_edition(one) for one in value]
         elif name == "file":
             meta[name] = file_metadata(meta[name], value)
         else:
             meta[name] = runs(value) if name in ("title", "summary") else value
     return meta
+
+
+def _edition(given: Mapping[str, Any]) -> dict[str, Any]:
+    """An edition as the program has it."""
+    exam = {"answers": "space", "question_text": False, **given.get("exam", {})}
+    return {**given, "name": given.get("name", ""), "shows": list(given.get("shows", ())), "values": given.get("values", ""), "exam": exam}
 
 
 def choices(

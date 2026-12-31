@@ -1755,6 +1755,13 @@
                 "path": {
                   "type": "string"
                 },
+                "template": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "title": {
                   "type": "string"
                 }
@@ -1762,6 +1769,46 @@
               "required": [
                 "path",
                 "title"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Extensions",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SetExtension",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "on": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "on"
               ],
               "type": "object"
             }
@@ -4171,6 +4218,75 @@
         {
           "properties": {
             "type": {
+              "const": "BringDocument",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "after": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/BlockId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "only": {
+                  "default": [],
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PaperQuestions",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "LayoutsApply",
               "type": "string"
             },
@@ -5826,6 +5942,95 @@
                 "session",
                 "name",
                 "scope"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "CopyMacro",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AskPerson",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "form": {
+                  "$ref": "#/$defs/MacroForm"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "form"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "AnswerMacro",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "answers": {
+                  "items": {
+                    "$ref": "#/$defs/MacroAnswer"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
               ],
               "type": "object"
             }
@@ -10042,6 +10247,92 @@
         }
       ]
     },
+    "Extension": {
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_on": {
+          "type": "boolean"
+        },
+        "license": {
+          "type": "string"
+        },
+        "macros": {
+          "items": {
+            "$ref": "#/$defs/MacroEntry"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/ExtensionScope"
+        },
+        "templates": {
+          "items": {
+            "$ref": "#/$defs/TemplateEntry"
+          },
+          "type": "array"
+        },
+        "translated": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InLanguage"
+          },
+          "type": "object"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "translated",
+        "version",
+        "author",
+        "license",
+        "scope",
+        "folder",
+        "is_on",
+        "macros",
+        "templates"
+      ],
+      "type": "object"
+    },
+    "ExtensionScope": {
+      "oneOf": [
+        {
+          "const": "Decker",
+          "type": "string"
+        },
+        {
+          "const": "Person",
+          "type": "string"
+        },
+        {
+          "const": "Document",
+          "type": "string"
+        }
+      ]
+    },
     "Field": {
       "oneOf": [
         {
@@ -10791,6 +11082,19 @@
         "renamed",
         "duplicates"
       ],
+      "type": "object"
+    },
+    "InLanguage": {
+      "properties": {
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "IndentFirst": {
@@ -12654,8 +12958,88 @@
       },
       "type": "object"
     },
+    "MacroAnswer": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Text",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Number",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Check",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Chosen",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "MacroConsent": {
       "properties": {
+        "extension": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "folder": {
           "type": "string"
         },
@@ -12712,6 +13096,15 @@
         "file": {
           "type": "string"
         },
+        "is_outdated": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -12720,6 +13113,12 @@
         },
         "scope": {
           "$ref": "#/$defs/MacroScope"
+        },
+        "translated": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InLanguage"
+          },
+          "type": "object"
         },
         "trusted": {
           "type": "boolean"
@@ -12731,7 +13130,9 @@
         "name",
         "description",
         "scope",
-        "trusted"
+        "trusted",
+        "is_outdated",
+        "translated"
       ],
       "type": "object"
     },
@@ -12824,6 +13225,22 @@
         {
           "properties": {
             "type": {
+              "const": "Asks",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/MacroForm"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Finished",
               "type": "string"
             },
@@ -12858,14 +13275,236 @@
       ],
       "type": "object"
     },
+    "MacroField": {
+      "properties": {
+        "help": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MacroFieldKind"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "help",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "MacroFieldKind": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Text",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "may_be_empty": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "may_be_empty"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Number",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "least": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "most": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "whole": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "whole"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Check",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Choice",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "chosen": {
+                  "items": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "options": {
+                  "items": {
+                    "$ref": "#/$defs/MacroOption"
+                  },
+                  "type": "array"
+                },
+                "several": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "options",
+                "chosen",
+                "several"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Path",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "of": {
+                  "$ref": "#/$defs/MacroPath"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "of"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MacroForm": {
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/MacroField"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "fields"
+      ],
+      "type": "object"
+    },
     "MacroList": {
       "properties": {
+        "asking": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MacroForm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "document_folder": {
           "type": "string"
         },
         "examples": {
           "items": {
             "$ref": "#/$defs/MacroExample"
+          },
+          "type": "array"
+        },
+        "extensions": {
+          "items": {
+            "$ref": "#/$defs/Extension"
           },
           "type": "array"
         },
@@ -12896,8 +13535,24 @@
       },
       "required": [
         "macros",
+        "extensions",
         "document_folder",
         "examples"
+      ],
+      "type": "object"
+    },
+    "MacroOption": {
+      "properties": {
+        "about": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "about"
       ],
       "type": "object"
     },
@@ -12917,6 +13572,22 @@
         },
         {
           "const": "Stopped",
+          "type": "string"
+        }
+      ]
+    },
+    "MacroPath": {
+      "oneOf": [
+        {
+          "const": "Document",
+          "type": "string"
+        },
+        {
+          "const": "NewDocument",
+          "type": "string"
+        },
+        {
+          "const": "Folder",
           "type": "string"
         }
       ]
@@ -12973,6 +13644,10 @@
         },
         {
           "const": "Document",
+          "type": "string"
+        },
+        {
+          "const": "Extension",
           "type": "string"
         }
       ]
@@ -16697,6 +17372,32 @@
         }
       ]
     },
+    "PaperQuestion": {
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/BlockId"
+        },
+        "number": {
+          "type": "string"
+        },
+        "printed": {
+          "items": {
+            "$ref": "#/$defs/PrintedQuestion"
+          },
+          "type": "array"
+        },
+        "question": {
+          "$ref": "#/$defs/Question"
+        }
+      },
+      "required": [
+        "block",
+        "number",
+        "question",
+        "printed"
+      ],
+      "type": "object"
+    },
     "Paragraph": {
       "properties": {
         "text": {
@@ -17889,6 +18590,28 @@
           "type": "string"
         }
       ]
+    },
+    "PrintedQuestion": {
+      "properties": {
+        "edition": {
+          "type": "string"
+        },
+        "has_solution": {
+          "type": "boolean"
+        },
+        "points": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "edition",
+        "has_solution"
+      ],
+      "type": "object"
     },
     "Profile": {
       "properties": {
@@ -19787,6 +20510,25 @@
         {
           "properties": {
             "type": {
+              "const": "PaperQuestions",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/PaperQuestion"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "QuestionsBrought",
               "type": "string"
             },
@@ -20380,6 +21122,47 @@
             },
             "value": {
               "$ref": "#/$defs/MacroConsent"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Extensions",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/Extension"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroAnswers",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/MacroAnswer"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
             }
           },
           "required": [
@@ -25491,6 +26274,32 @@
           "type": "string"
         }
       ]
+    },
+    "TemplateEntry": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "translated": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InLanguage"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "translated"
+      ],
+      "type": "object"
     },
     "Text": {
       "items": {

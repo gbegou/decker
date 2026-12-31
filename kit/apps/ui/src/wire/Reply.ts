@@ -13,6 +13,7 @@ import type { DiagnosisReply } from "./DiagnosisReply";
 import type { Diagnostic } from "./Diagnostic";
 import type { Edition } from "./Edition";
 import type { EntrySummary } from "./EntrySummary";
+import type { Extension } from "./Extension";
 import type { Followed } from "./Followed";
 import type { FoundAgain } from "./FoundAgain";
 import type { FoundChange } from "./FoundChange";
@@ -26,6 +27,7 @@ import type { Layout } from "./Layout";
 import type { LayoutPicture } from "./LayoutPicture";
 import type { LibraryChanged } from "./LibraryChanged";
 import type { LibraryView } from "./LibraryView";
+import type { MacroAnswer } from "./MacroAnswer";
 import type { MacroConsent } from "./MacroConsent";
 import type { MacroList } from "./MacroList";
 import type { MacroReview } from "./MacroReview";
@@ -43,6 +45,7 @@ import type { OpenedChapter } from "./OpenedChapter";
 import type { OpenedKind } from "./OpenedKind";
 import type { OutlineEntry } from "./OutlineEntry";
 import type { PageView } from "./PageView";
+import type { PaperQuestion } from "./PaperQuestion";
 import type { PdfTalk } from "./PdfTalk";
 import type { PictureInfo } from "./PictureInfo";
 import type { PythonList } from "./PythonList";
@@ -166,7 +169,7 @@ plain: string,
 /**
  * What it says of the edition viewed.
  */
-left: NotCopied, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "Compared", "value": Compared } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Questions", "value": Bank } | { "type": "QuestionsBrought", "value": BroughtQuestions } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Values", "value": ValuesView } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
+left: NotCopied, } } | { "type": "SlidesPage", "value": SlidePage | null } | { "type": "SlidesLayers", "value": SlideLayers | null } | { "type": "SlidesOverview", "value": SlidesOverview } | { "type": "Compared", "value": Compared } | { "type": "SlidesCompared", "value": SlidesCompared } | { "type": "LayoutPictures", "value": Array<LayoutPicture> } | { "type": "PictureSize", "value": Size | null } | { "type": "SlidesBrought", "value": Carried } | { "type": "Questions", "value": Bank } | { "type": "PaperQuestions", "value": Array<PaperQuestion> } | { "type": "QuestionsBrought", "value": BroughtQuestions } | { "type": "Followed", "value": Followed } | { "type": "BibEntries", "value": BibEntries } | { "type": "BibEntriesChanged", "value": BibEntriesChanged } | { "type": "KeyMade", "value": string } | { "type": "Library", "value": LibraryView } | { "type": "LibraryChanged", "value": LibraryChanged } | { "type": "NotationLibrary", "value": NotationLibraryView } | { "type": "Notations", "value": Notations } | { "type": "NotationsChanged", "value": NotationsChanged } | { "type": "Values", "value": ValuesView } | { "type": "Drawn", "value": Array<string | null> } | { "type": "PreambleRead", "value": Array<MacroReview> } | { "type": "Suggestions", "value": Suggestion | null } | { "type": "NextMisspelt", "value": FoundMisspelt | null } | { "type": "Languages", "value": Array<LanguageUse> } | { "type": "Squiggles", "value": Array<Squiggle> } | { "type": "SlideSquiggles", "value": Array<SlideSquiggle> } | { "type": "Hello", "value": { 
 /**
  * The protocol the host speaks.
  */
@@ -190,4 +193,4 @@ revision: number,
 /**
  * The blocks, in order.
  */
-blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroPythons", "value": PythonList } | { "type": "MacroNeedsPython" } | { "type": "MacroNeedsConsent", "value": MacroConsent } | { "type": "Diagnosis", "value": DiagnosisReply } | { "type": "Manager", "value": ManagerReply } | { "type": "LayoutPage", "value": PageView | null } | { "type": "PdfTalk", "value": PdfTalk } | { "type": "PdfPage", "value": PageView | null };
+blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroPythons", "value": PythonList } | { "type": "MacroNeedsPython" } | { "type": "MacroNeedsConsent", "value": MacroConsent } | { "type": "Extensions", "value": Array<Extension> } | { "type": "MacroAnswers", "value": Array<MacroAnswer> | null } | { "type": "Diagnosis", "value": DiagnosisReply } | { "type": "Manager", "value": ManagerReply } | { "type": "LayoutPage", "value": PageView | null } | { "type": "PdfTalk", "value": PdfTalk } | { "type": "PdfPage", "value": PageView | null };

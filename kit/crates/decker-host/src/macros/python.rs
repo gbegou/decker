@@ -26,6 +26,9 @@ use decker_session::Settings;
 use super::pythons::Computer;
 use super::types::{Interpreter, PythonKind};
 
+/// The name of the package.
+pub(crate) const PACKAGE: &str = "decker_kit";
+
 /// The oldest Python macros run on.
 const OLDEST: (u32, u32) = (3, 10);
 
@@ -130,7 +133,21 @@ pub(crate) fn package_folder() -> Option<PathBuf> {
         candidates.extend(candidates_beside(&folder));
     }
     candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python"));
-    candidates.into_iter().find(|folder| folder.join("decker_kit").join("__init__.py").is_file())
+    candidates.into_iter().find(|folder| folder.join(PACKAGE).join("__init__.py").is_file())
+}
+
+/// The decker that answers on a command line (`decker host`), for the macros that open another document: the program
+/// that runs, or the one beside it or in decker Write on a Mac. `None` when it is told already (`DECKER_BIN`) or when a
+/// test runs, whose macros look for it themselves.
+pub(super) fn own_program() -> Option<PathBuf> {
+    if std::env::var_os("DECKER_BIN").is_some() {
+        return None;
+    }
+    let own = decker_session::full_path(&std::env::current_exe().ok()?);
+    let name = if cfg!(windows) { "decker.exe" } else { "decker" };
+    let folder = own.parent()?;
+    let on_a_mac = "../../../decker Write.app/Contents/MacOS/decker";
+    [folder.join(name), folder.join(on_a_mac)].into_iter().find(|program| program.is_file())
 }
 
 /// What is known of the Pythons that were started. Starting one takes a tenth of a second to a whole one: it is done

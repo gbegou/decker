@@ -38,6 +38,79 @@ it was and shows you which line caused the error. If it runs for too long, click
 [Python](python.md) shows what you can do in a macro. The only difference is that you start with `decker.current()` instead
 of `decker.open()`.
 
+## Ask for something
+
+A macro can ask you things before it goes on: a number, a file, a few items from a list. The questions show at the top
+of the **Macros panel**, and the macro waits until you click **Continue**. **Cancel** ends it, and reverses what it had changed.
+
+```python
+"""Add numbered sections
+
+Asks how many, then adds them at the end.
+"""
+import decker_kit as decker
+from decker_kit import fields
+
+doc = decker.current()
+asked = decker.ask(
+    "Add sections",
+    title=fields.Text("Title", "Run"),
+    count=fields.Number("How many", 3, least=1, most=20, whole=True),
+)
+for number in range(1, asked.count + 1):
+    doc.append_heading(f"{asked.title} {number}")
+```
+
+`fields` also has `Check`, `Choice`, `Choices` (several from a list), `Document` and `Folder`. If you only need one answer, leave out
+its name: `decker.ask("Add sections", fields.Number("How many", 3))` gives you the number itself. This works in decker Stage too.
+
+From a terminal, `python -m decker_kit run macro.py report.dkw` asks the same questions there. To run a macro without anybody at
+the keyboard, give the answers with it: `--answer count=5`.
+
+## Extensions
+
+An extension adds macros and templates to decker for one kind of work. decker comes with one, **Exams**, for decker Write. Its macros
+are under **Exams** at the end of the **Macros** menu, and you can find them with **Ctrl+Shift+P** too. They work like your own macros: they
+need Python, and **Undo** reverses them.
+
+| Macro | What it does |
+|---|---|
+| Pick questions from a bank | Copies the questions you check from another document |
+| Draw questions from a bank | Draws questions at random, up to the points you ask for |
+| Add a first page | Adds a page with lines for the student's name and number |
+| New variant | Makes a variant and asks for its numbers |
+| Draw variants | Makes several variants, with numbers drawn within your limits |
+| Points totals | Adds up the points in each copy and each exercise |
+| Marking grid | Adds a table with the points and room for the marks |
+| Check the answer key | Compares your copies, and finds questions without a solution |
+| Export every copy | Writes a PDF of each edition, for each variant, in one folder |
+
+Its templates are in **File, New from template**, and on the start screen: an exam with a first question, and a first page to change. A
+template doesn't need Python.
+
+### Turn an extension off
+
+The **Macros panel** lists your extensions with a switch for each. Turn one off and its macros and templates leave the menus, in all the
+decker programs.
+
+### Change a macro from an extension
+
+You can't edit a macro that comes with decker, but you can have a copy. Find it in the **Macros panel** and click **Make my own copy**. The
+copy goes to your macros folder and shows in the menu as yours. Change whatever you like: decker never touches it.
+
+When you update decker, its extensions are updated too, but your copies aren't. If the original of one has changed, the panel tells
+you. To get the new version, rename or delete your copy and make another.
+
+Some macros use a document that sits in a folder of the same name, and your copy gets that too. To print your school's own first page,
+make a copy of **Add a first page**, open the `first_page` folder in your macros folder, and save your page there as `first_page.dkw`. End it
+with a page break.
+
+### Add an extension
+
+If somebody gives you an extension, it's a folder with a file named `extension.toml`. Put the folder in `extensions`, next to your
+macros folder, and it shows in the panel. A document can bring its own in an `extensions` folder too. The first time you run a macro
+from one, decker shows you the code and asks, because a macro can do anything on your computer that you can.
+
 ## Which Python
 
 Choose **Macros, Python interpreter…** to see every Python that decker found on your computer. The status bar and the

@@ -15,6 +15,8 @@ import type { Input } from "./Input";
 import type { Keep } from "./Keep";
 import type { LibraryChange } from "./LibraryChange";
 import type { LibraryKind } from "./LibraryKind";
+import type { MacroAnswer } from "./MacroAnswer";
+import type { MacroForm } from "./MacroForm";
 import type { MacroScope } from "./MacroScope";
 import type { ManagerCall } from "./ManagerCall";
 import type { NotationChange } from "./NotationChange";
@@ -80,7 +82,20 @@ locale: string,
 /**
  * Whether it is an exam: a question to start from, its values, and the copies a teacher prints.
  */
-exam: boolean, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
+exam: boolean, 
+/**
+ * The template to start from (`TemplateEntry::id`), such as `exams/exam`. The word TITLE in its title becomes this
+ * title.
+ */
+template: string | null, } } | { "type": "Extensions" } | { "type": "SetExtension", "value": { 
+/**
+ * Its id.
+ */
+id: string, 
+/**
+ * Whether it is on.
+ */
+on: boolean, } } | { "type": "Bases" } | { "type": "Fonts", "value": { 
 /**
  * The session of the document or presentation.
  */
@@ -753,7 +768,27 @@ questions: Array<number>,
 /**
  * The block they come after; `None` for the question the selection is in, or the end.
  */
-after: BlockId | null, } } | { "type": "LayoutsApply", "value": { 
+after: BlockId | null, } } | { "type": "BringDocument", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, 
+/**
+ * The other document.
+ */
+path: string, 
+/**
+ * The block it comes after; `None` for the start.
+ */
+after: BlockId | null, 
+/**
+ * The tags of the editions that show it; empty for all of them.
+ */
+only: Array<string>, } } | { "type": "PaperQuestions", "value": { 
+/**
+ * The session of the document.
+ */
+session: SessionId, } } | { "type": "LayoutsApply", "value": { 
 /**
  * The session of the presentation.
  */
@@ -1214,7 +1249,31 @@ scope: MacroScope,
 /**
  * The example to start from (`MacroExample::id`), or `None` for the starter.
  */
-from: string | null, } } | { "type": "OpenMacroFolder", "value": { 
+from: string | null, } } | { "type": "CopyMacro", "value": { 
+/**
+ * The session of the document or presentation.
+ */
+session: SessionId, 
+/**
+ * The path of the macro's file, as [`Call::MacroList`] gave it.
+ */
+path: string, } } | { "type": "AskPerson", "value": { 
+/**
+ * The session the macro runs on.
+ */
+session: SessionId, 
+/**
+ * What is asked.
+ */
+form: MacroForm, } } | { "type": "AnswerMacro", "value": { 
+/**
+ * The session the macro runs on.
+ */
+session: SessionId, 
+/**
+ * An answer for each field, in their order; `None` when the person gave up, which ends the macro.
+ */
+answers: Array<MacroAnswer> | null, } } | { "type": "OpenMacroFolder", "value": { 
 /**
  * The session of the document or presentation.
  */

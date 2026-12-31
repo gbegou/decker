@@ -60,3 +60,14 @@ def test_the_example_of_a_macro_lists_the_headings(tmp_path: Path, program: str)
     # A macro is given the open document; here the script opens it itself.
     out = run(code.replace("decker.current()", 'decker.open("pendulum")'), tmp_path)
     assert out.split("\n")[:2] == ["Introduction", "The exact period"]
+
+
+def test_the_example_of_a_macro_that_asks_adds_its_sections(tmp_path: Path, program: str):
+    macro = tmp_path / "add.py"
+    macro.write_text(examples("macros.md")[1], encoding="utf-8")
+    shutil.copytree(SAMPLES / "pendulum", tmp_path / "pendulum")
+    subprocess.run(
+        [sys.executable, "-m", "decker_kit", "run", str(macro), str(tmp_path / "pendulum"), "--answer", "count=2"],
+        env={**os.environ, "PYTHONPATH": str(KIT / "python")}, stdin=subprocess.DEVNULL, check=True, timeout=120,
+    )
+    assert "# Run 2" in (tmp_path / "pendulum" / "document.md").read_text(encoding="utf-8")

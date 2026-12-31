@@ -55,10 +55,11 @@ its folder in `DECKER_PYTHON_URL` when the installers are built. The file must b
 kept as long as a decker that names it is in use. Changing what is packed changes the hash: raise `PACKING` in `python.mjs`,
 which changes the name of the file, and never replace a file that is out.
 
-**An extension?** Extensions, as proposed, are folders with a manifest that says what they contribute. This Python can be one kind of
-them, a *runtime*: same list, same get, update and remove, `version`, `sha256` and `size` in the manifest. Two things should stay as
-they are here. It is a set of programs, different for each system, so its hash belongs in decker and not in a manifest that comes with
-the file. And extensions written in Python need it, so it cannot depend on them.
+**Not an extension.** An [extension](extensions.md) is plain data and macros, the same files for every system, that a person can read, copy and
+change, and it may come from anybody. This is a set of programs, one for each system, that nobody edits, and the macros of an extension need it to
+run. So the list of extensions could not install it with their own means, and its hash must be in decker, not in a manifest that comes with the
+file. What they share is worth sharing when extensions can be installed from an address: `component.rs` fetches, checks, unpacks beside
+the final place and renames, which is what an extension from a zip file needs too.
 
 ## Packages from outside (design)
 

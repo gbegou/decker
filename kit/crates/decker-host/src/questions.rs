@@ -99,6 +99,9 @@ impl Host {
             Call::Editions { session } => {
                 (session, Box::new(|open| Reply::Editions { editions: open.editions(), points: open.points() }))
             }
+            Call::PaperQuestions { session } => {
+                (session, Box::new(|open| Reply::PaperQuestions(open.paper_questions())))
+            }
             Call::Versions { session } => {
                 self.recall_places(session);
                 (session, Box::new(|open| versions::listed(open.folder())))

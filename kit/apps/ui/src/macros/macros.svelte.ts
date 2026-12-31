@@ -8,13 +8,21 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
+import type { MacroAnswer } from "../wire/MacroAnswer";
 import type { MacroConsent } from "../wire/MacroConsent";
 import type { MacroEnd } from "../wire/MacroEnd";
+import type { MacroEntry } from "../wire/MacroEntry";
 import type { MacroEvent } from "../wire/MacroEvent";
+import type { MacroForm } from "../wire/MacroForm";
 import type { MacroList } from "../wire/MacroList";
+import type { MacroPath } from "../wire/MacroPath";
 import type { MacroScope } from "../wire/MacroScope";
 import type { SessionId } from "../wire/SessionId";
+import type { MenuEntry } from "../parts/Menus.svelte";
+import type { Place } from "../commands/search";
+import { onMac, shortcutOf, shownShortcut, type Pressed } from "../commands/shortcut";
 import { say } from "../words/words";
+import { inLanguage, macroOf, templatesOf, used } from "./extensions";
 import { Pythons } from "./pythons.svelte";
 
 /** One printed line of a macro: ordinary output, or what it wrote as an error. */
@@ -31,6 +39,8 @@ export class Macros {
   readonly pythons: Pythons;
   /** The name of the macro that runs now, `null` when none does. */
   running = $state<string | null>(null);
+  /** What the macro that runs asks the person, `null` when it asks nothing. */
+  asking = $state.raw<MacroForm | null>(null);
   /** What the current or last run printed. */
   output = $state<Printed[]>([]);
   /** How the last run ended, `null` while one runs or before any. */
@@ -58,15 +68,57 @@ export class Macros {
     return this.running !== null;
   }
 
-  /** The entries of the Macros menu that list the macros found: one per macro, to run it. */
-  entries(): { name: string; help: string; note: string; enabled: boolean; run: () => void }[] {
-    return (this.list?.macros ?? []).map((macro) => ({
-      name: macro.name,
-      help: macro.description,
-      note: macro.scope === "Person" ? say("macros.person") : say("macros.document"),
+  /** An entry of a menu that runs a macro. */
+  private entry(macro: MacroEntry): MenuEntry {
+    const { name, description } = inLanguage(macro);
+    return {
+      name,
+      help: description,
+      note: { Person: say("macros.person"), Document: say("macros.document"), Extension: macro.key ? shownShortcut(macro.key, onMac()) : undefined }[macro.scope],
       enabled: !this.busy && !this.held,
       run: () => void this.run(macro.path),
-    }));
+    };
+  }
+
+  /** The entries of the Macros menu: one for each macro found, then a submenu for each extension that has some. */
+  entries(): MenuEntry[] {
+    const submenus = used(this.list?.extensions ?? []).filter((one) => one.macros.length > 0).map((one) => {
+      const { name, description } = inLanguage(one);
+      return { name, help: description, entries: one.macros.map((macro) => this.entry(macro)) };
+    });
+    return [...(this.list?.macros ?? []).map((macro) => this.entry(macro)), ...submenus];
+  }
+
+  /** The macros for the command palette, each with the name of its menu. */
+  places(): Place[] {
+    if (this.busy || this.held) return [];
+    const place = (macro: MacroEntry, note: string): Place => ({ key: macro.path, name: inLanguage(macro).name, note, go: () => void this.run(macro.path) });
+    const extensions = used(this.list?.extensions ?? []).flatMap((one) => one.macros.map((macro) => place(macro, inLanguage(one).name)));
+    return [...(this.list?.macros ?? []).map((macro) => place(macro, say("menu.macros"))), ...extensions];
+  }
+
+  /** The submenu of the documents to start from that extensions offer; `null` when they offer none. */
+  templates(create: (template: string) => void): MenuEntry | null {
+    const entries = templatesOf(this.list?.extensions ?? []).map((one) => {
+      const { name, description } = inLanguage(one);
+      return { name, help: description, run: () => create(one.id) };
+    });
+    return entries.length > 0 ? { name: say("extensions.newFrom"), entries } : null;
+  }
+
+  /** Runs the macro whose extension gave it the keys pressed; tells whether there is one. The app's own keys are asked before. */
+  press(pressed: Pressed, inField: boolean): boolean {
+    const shortcut = inField ? null : shortcutOf(pressed, onMac());
+    const macro = shortcut ? macroOf(this.list?.extensions ?? [], shortcut) : undefined;
+    if (!macro || this.busy || this.held) return false;
+    void this.run(macro.path);
+    return true;
+  }
+
+  /** Turns an extension on or off, for every program of decker. */
+  async setExtension(id: string, on: boolean): Promise<void> {
+    const reply = await this.act(() => this.backend.call({ type: "SetExtension", value: { id, on } }));
+    if (reply?.type === "Done") await this.refresh();
   }
 
   /** Starts hearing the pushes of the session; gives the function that stops it. */
@@ -87,7 +139,11 @@ export class Macros {
       this.output = [...this.output, event.value];
     } else if (event.type === "GettingPython") {
       this.pythons.hear(event.value.done, event.value.total);
+    } else if (event.type === "Asks") {
+      this.asking = event.value;
+      this.panel = true;
     } else {
+      this.asking = null;
       this.running = null;
       this.end = event.value;
       if (event.value.outcome !== "Done") this.panel = true;
@@ -132,10 +188,12 @@ export class Macros {
     if (list?.type === "MacroList") {
       this.list = list.value;
       this.running = list.value.running;
+      // For a window that opens while a macro waits. Else the pushes say it, and this list may be older than them.
+      this.asking ??= list.value.asking;
     }
   }
 
-  /** Runs a macro; a first run of one from the document's folder asks for consent first. */
+  /** Runs a macro; a first run of one that came with the document, or in an extension the person added, asks for consent first. */
   async run(path: string, consent = false): Promise<void> {
     const reply = await this.act(() =>
       this.backend.call({ type: "RunMacro", value: { session: this.session, path, consent } }),
@@ -169,6 +227,25 @@ export class Macros {
     this.making = false;
     await this.refresh();
     return true;
+  }
+
+  /** Copies a macro of an extension to the person's folder, for them to change, and lists it. */
+  async copy(path: string): Promise<void> {
+    const reply = await this.act(() => this.backend.call({ type: "CopyMacro", value: { session: this.session, path } }));
+    // Asking for the list again would clear the reason of a refusal.
+    if (reply?.type === "Path") await this.refresh();
+  }
+
+  /** Gives the macro what the person answered; `null` when they gave up, which ends it. */
+  async answer(answers: MacroAnswer[] | null): Promise<void> {
+    this.asking = null;
+    await this.act(() => this.backend.call({ type: "AnswerMacro", value: { session: this.session, answers } }));
+  }
+
+  /** Asks the person for the path a macro wants, as the app asks for its own files. */
+  choosePath(of: MacroPath): Promise<string | null> {
+    if (of === "Folder") return this.backend.chooseFolder();
+    return of === "NewDocument" ? this.backend.chooseNewDocument() : this.backend.chooseDocument();
   }
 
   /** Shows a macros folder in the file manager of the system. */
