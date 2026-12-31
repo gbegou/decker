@@ -22,4 +22,4 @@ for name, one in given.items():
     number = getattr(numbers, name)
     if number != one["value"]:
         doc.set_value(name, number, file=file)
-print(f"Made {file}")
+print(decker.say("Made {file}", file=file))

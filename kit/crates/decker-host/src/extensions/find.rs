@@ -15,7 +15,7 @@ pub(super) const FOLDER: &str = "extensions";
 pub(crate) struct Beside<'a> {
     /// Its folder.
     pub folder: &'a Path,
-    /// What the person's yes to its macros was given to: its file, or its folder.
+    /// What a yes of the person about it is kept for: its file, or its folder.
     pub key: &'a Path,
     /// Whether it is a presentation.
     pub presentation: bool,
@@ -73,7 +73,7 @@ fn in_folder(folder: &Path, scope: ExtensionScope, settings: &Settings, beside: 
 }
 
 /// The extension in a folder.
-fn read(folder: &Path, scope: ExtensionScope, settings: &Settings, beside: Option<&Beside>) -> Extension {
+pub(super) fn read(folder: &Path, scope: ExtensionScope, settings: &Settings, beside: Option<&Beside>) -> Extension {
     let named = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let mut extension = Extension {
         id: named.clone(),
@@ -96,11 +96,7 @@ fn read(folder: &Path, scope: ExtensionScope, settings: &Settings, beside: Optio
         Ok(manifest) => manifest,
         Err(why) => return Extension { problem: Some(why), ..extension },
     };
-    let trusted = match scope {
-        ExtensionScope::Decker => true,
-        ExtensionScope::Person => settings.macros_trusted(folder),
-        ExtensionScope::Document => beside.is_some_and(|beside| settings.macros_trusted(beside.key)),
-    };
+    let trusted = super::agreed::is_agreed(folder, scope, settings, beside);
     extension.macros = macros_of(&manifest, folder, beside.is_some_and(|beside| beside.presentation), trusted);
     extension.templates = manifest.templates.iter().map(|one| template_of(one, &manifest.id)).collect();
     extension.is_on = !settings.extension_is_off(&manifest.id);

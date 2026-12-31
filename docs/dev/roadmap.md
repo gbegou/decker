@@ -84,11 +84,11 @@ spaces, exercises and solutions), and what is about exams is made from now on as
 public Python package alone. A teacher can change it, and it shows what the package lacks.
 
 - Done: extensions (a folder with `extension.toml`, that comes with decker, with the person or with a document), with macros and templates; a
-  switch for each; `decker.ask`; the Exams extension (`kit/python/decker_kit/extensions/exams`): an exam and a first page to start from, questions
+  switch for each; `decker.ask`, in the language of the window; the Exams extension (`kit/python/decker_kit/extensions/exams`): an exam and a first page to start from, questions
   picked or drawn from a bank, first page, a variant or several drawn ones, totals, marking grid with the questions that have no
   solution, comparison of the copies, every copy exported.
 - Left for exams: the first page of the owner's school, which is a file to put beside a copy of the macro; the last bank and the last limits
-  kept from one run to the next; the questions the macros ask in the language of the interface; picking questions for assistants.
+  kept from one run to the next; picking questions for assistants.
 - To decide by the owner: whether the four pieces built in decker (New exam, Questions from bank, New variant, the totals with the check in
   Problems) go, now that the extension has them. [What each still has that the other has not](architecture/extensions.md#the-exams-extension-and-what-is-built-in).
 - Later kinds of things an extension can bring, all plain data: layouts and themes, layouts of journals, citation styles, Typst definitions,

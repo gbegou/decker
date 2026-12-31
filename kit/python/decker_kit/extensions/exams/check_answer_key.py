@@ -17,7 +17,7 @@ def tell(question, words):
     """Prints a problem of a question."""
     global problems
     problems += 1
-    print(f"Question {question['number']} ({question['text'][:40]}): {words}")
+    print(decker.say("Question {number} ({text}): {problem}", number=question["number"], text=question["text"][:40], problem=words))
 
 
 # The copies that print the same file of values are those of one variant.
@@ -28,13 +28,20 @@ for file in dict.fromkeys(one["values"] for one in editions):
         there = [one for one in copies if one["id"] in printed]
         absent = [one["name"] for one in copies if one["id"] not in printed]
         if there and absent:
-            tell(question, f"not in {', '.join(absent)}")
+            tell(question, decker.say("not in {copies}", copies=", ".join(absent)))
         points = {one["name"]: printed[one["id"]]["points"] or 0 for one in there}
         if len(set(points.values())) > 1:
-            tell(question, "points differ: " + ", ".join(f"{value:g} in {name}" for name, value in points.items()))
+            each = [decker.say("{points:g} in {copy}", points=value, copy=name) for name, value in points.items()]
+            tell(question, decker.say("points differ: {points}", points=", ".join(each)))
         for key in there:
             if "solution" in key["shows"] and not printed[key["id"]]["has_solution"]:
-                why = "its solution has a tag that the copy doesn't show" if question["has_solution"] else "it has no solution"
-                tell(question, f"{key['name']} prints no solution: {why}")
+                if question["has_solution"]:
+                    why = decker.say("its solution has a tag that the copy doesn't show")
+                else:
+                    why = decker.say("it has no solution")
+                tell(question, decker.say("{copy} prints no solution: {why}", copy=key["name"], why=why))
 
-print(f"{problems} problem(s)" if problems else f"The {len(editions)} copies agree on {len(questions)} question(s).")
+if problems:
+    print(decker.say("{count} problem(s)", count=problems))
+else:
+    print(decker.say("The {copies} copies agree on {questions} question(s).", copies=len(editions), questions=len(questions)))

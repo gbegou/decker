@@ -131,11 +131,10 @@
         {/if}
       {/if}
       {@render total(edition.id)}
-      {#if slides}
-        <p class="hint">{editionHint(edition, true)}</p>
-      {:else if rank === 0}
+      <p class="hint" data-edition-hint>{editionHint(edition, slides)}</p>
+      {#if !slides && rank === 0}
         <p class="hint">{say("edition.default")}</p>
-      {:else}
+      {:else if !slides}
         <button type="button" class="quiet first" onclick={() => makeFirst(edition.id)}>{say("edition.makeFirst")}</button>
       {/if}
       <button

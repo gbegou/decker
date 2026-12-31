@@ -103,6 +103,9 @@ four programs, and changes at once. It has nothing to do with [the language of a
 has a few words needs nothing. A piece of a sentence ("the disk is full") must be listed in
 [`rust_fragments.txt`](../../kit/apps/words/rust_fragments.txt), and the window must show it through `told()`.
 
+The macros of an extension keep their translations in the extension: `translated` and `[words.fr]` in its `extension.toml`
+([Words of a macro](architecture/extensions.md#words-of-a-macro)). Those of Exams use the same [glossary](glossary-fr.md).
+
 ## Still in English
 
 - the command line, its help and the assistants' tools

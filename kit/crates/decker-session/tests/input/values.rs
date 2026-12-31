@@ -188,6 +188,11 @@ fn the_points_of_an_exercise_are_printed_where_it_is_written() {
         |edition: &str| saved(&open.for_file(Some(edition).into(), None).expect("an edition").with_numbers());
     let (paper, long) = (numbered("paper"), numbered("long"));
     assert!(paper.contains("# Tides ($2$ points)") && long.contains("# Tides ($3.5$ points)"), "{paper}\n{long}");
+    // The panel says the total of the exercise the caret is in, by edition.
+    let block = open.document().blocks()[2].id;
+    open.input(Input::Select(Selection::Block(block))).expect("selected");
+    let shown = open.shown().exercise_points;
+    assert_eq!([shown[""], shown["paper"], shown["long"], shown["all"]], [2.0, 2.0, 3.5, 3.5]);
     // The section has the exercise in it; the exercise has its own.
     assert!(paper.contains("^[$7$ here.]") && paper.contains("For $4$ of $9$."), "{paper}");
     // Typst is given the same numbers, for a file and on the pages.

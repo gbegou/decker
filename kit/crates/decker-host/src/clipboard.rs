@@ -60,10 +60,13 @@ fn copied(open: &decker_session::OpenDocument, viewed: Option<&str>) -> Option<R
     let context = html::Context {
         notations: open.companions().notations.as_ref(),
         values: Some(printed.as_ref().map_or(&open.companions().values, |printed| printed.values())),
+        by_exercise: printed.as_ref().map(|printed| &**printed.by_exercise()),
         language: &open.document().meta.language,
     };
     let html = match what {
-        Copied::Words { text, language } => html::write_words(&text, language.as_deref(), &context),
+        Copied::Words { text, block, language } => {
+            html::write_words(&text, Some((block, language.as_deref())), &context)
+        }
         Copied::Blocks(blocks) => html::write_document_blocks(&blocks, &context),
     };
     Some(RichCopy { source, html, left })
