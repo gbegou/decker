@@ -11,7 +11,7 @@ test("the options of a layout are named as in its panel, with their values", () 
     { path: ["output", "typst_template"], before: "", to: "mine.typ" },
   ]);
   const line = (rank: number) => said[rank]!;
-  expect(line(0)).toEqual({ name: "Template", before: { words: "Article" }, to: { words: "JFM" } });
+  expect(line(0)).toEqual({ name: "Base layout", before: { words: "Article" }, to: { words: "JFM" } });
   expect(line(1)).toEqual({ name: "Columns", before: { words: "1" }, to: { words: "2" } });
   expect(line(2).to).toEqual({ words: "off" });
   expect(line(3)).toEqual({ name: "Heading sizes", before: { words: "14pt, 12pt, 11pt" }, to: { words: "16pt, 12pt, 11pt" } });

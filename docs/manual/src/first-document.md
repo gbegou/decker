@@ -23,7 +23,7 @@ want to come back to it.
 5. Now a formula. Press **Ctrl+M**: a panel opens on the right, with an example to type over.
    Type `T = 2 pi sqrt(ell/g)` and press **Enter**. You're back in your sentence, just after the formula.
 6. Give the paper its real title: click the title on the page. The panel that opens also has the
-   authors, the abstract and the page layout. Pick a journal in the **Template** list, and
+   authors, the abstract and the page layout. Pick a journal in the **Base layout** list, and
    the pages change right away.
 7. Press **Ctrl+S** to save. The status bar at the bottom says "Saved".
 8. To get a PDF, choose **File, Export as PDF…** (Ctrl+Shift+E). decker asks which PDF standard and

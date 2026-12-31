@@ -196,7 +196,7 @@ fn settling_waits_for_the_pages_and_exporting_then_gives_the_document_as_it_is()
     assert!(settled["value"]["revision"].as_u64() >= Some(1));
     assert!(settled["value"]["diagnostics"].as_array().is_some());
     let pdf = place.path().join("out.pdf");
-    assert_eq!(on(&host, "ExportPdf", json!({"path": pdf})), json!({"type": "Done"}));
+    assert_eq!(on(&host, "ExportPdf", json!({"path": pdf})), json!({"type": "Exported", "value": []}));
     assert!(std::fs::read(&pdf).expect("the PDF is there").starts_with(b"%PDF"));
 }
 

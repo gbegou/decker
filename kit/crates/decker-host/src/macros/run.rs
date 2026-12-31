@@ -51,8 +51,8 @@ const PRINTED: usize = 60;
 struct Starting {
     /// The name of the macro.
     name: String,
-    /// What it says in the language of the window (`extensions/words.rs`); `None` for English.
-    words: Option<String>,
+    /// What it says in the language of the window (`extensions/words.rs`), and that language; `None` for English.
+    words: Option<(String, String)>,
     /// Whether somebody can answer what it asks.
     has_person: bool,
 }
@@ -106,7 +106,8 @@ impl Host {
         if !self.python_is_settled(session, &place) {
             return Reply::MacroNeedsPython;
         }
-        let words = language.and_then(|to| words_for(&file, &text, &place.extensions(&settings), to));
+        let words =
+            language.and_then(|to| Some((words_for(&file, &text, &place.extensions(&settings), to)?, to.to_string())));
         match self.launch(session, &place, &file, Starting { name, words, has_person: true }) {
             Ok(_) => Reply::Done,
             Err(why) => Reply::Failed(why),
@@ -177,7 +178,7 @@ impl Host {
         session: SessionId,
         place: &Place,
         file: &Path,
-        (program, package, words): (&Program, Option<&Path>, Option<String>),
+        (program, package, words): (&Program, Option<&Path>, Option<(String, String)>),
         run: &Arc<Run>,
     ) -> Result<(), String> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| error.to_string())?;
@@ -192,8 +193,8 @@ impl Host {
             // Another document that the macro opens is opened by this very decker.
             command.env("DECKER_BIN", own);
         }
-        if let Some(words) = words {
-            command.env("DECKER_WORDS", words);
+        if let Some((words, language)) = words {
+            command.env("DECKER_WORDS", words).env("DECKER_LANGUAGE", language);
         }
         let spawned = command
             .args(["-u", "-m", "decker_kit._macro"])

@@ -119,6 +119,11 @@ impl OpenDocument {
                 }
             }
         }
+        // Under all there is on the page, the caret goes to the end of the last line.
+        if let Some(at) = nearest.as_ref().filter(|_| !on_its_line && geometry.is_under_all(page, y)) {
+            let offset = geometry.line(at).map_or(at.offset, |(_, end)| end);
+            return Some(Stop::At(Position { offset, ..at.clone() }));
+        }
         nearest.map(Stop::At)
     }
 

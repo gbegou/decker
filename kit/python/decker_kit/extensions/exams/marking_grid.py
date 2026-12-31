@@ -58,4 +58,4 @@ for one in own:
     one["shows"] = others + ["grid"] if others == same and one["exam"]["answers"] == edition["answers"] else others
 if own:
     doc.set_metadata(editions=own)
-print(decker.say("{count} question(s), {points:g} points", count=len(questions), points=sum(points.values())))
+print(decker.say("{count} {count|question|questions}, {points:g} {points|point|points}", count=len(questions), points=sum(points.values())))

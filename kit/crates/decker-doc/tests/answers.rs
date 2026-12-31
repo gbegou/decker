@@ -190,3 +190,17 @@ fn an_entry_that_only_the_questions_cite_is_not_in_the_booklet() {
     document.meta.editions[0].exam.answers = Answers::Space;
     assert!(Printed::of(&document).entries_left_out().is_empty());
 }
+
+#[test]
+fn an_edition_that_only_closes_answer_spaces_prints_less_than_there_is() {
+    let question = "1. Why?\n\n    ::: {.answer}\n    :::\n";
+    let solved = format!("{question}\n    ::: {{.solution}}\n    So.\n    :::\n");
+    let has_less = |text: &str, edition: &str| {
+        let document = document(text);
+        let asked = Asked { edition: Some(edition), ..Asked::default() };
+        Printed::new(&document, asked).expect("an edition").has_less()
+    };
+    // The pages of the window have the spaces: a file cannot be made from them.
+    assert!(has_less(&solved, "all") && has_less(question, "questions"));
+    assert!(!has_less(question, "all"));
+}

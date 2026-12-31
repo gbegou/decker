@@ -117,7 +117,7 @@ decker asks which **Edition** you want when there's a choice, whatever the forma
 ![The edition in the PDF box](images/write-pdf-edition.png)
 
 What an edition leaves out isn't in the file at all: not the text, not its pictures, comments or speaker notes, and not the references that
-nothing else cites. decker tells you how many parts it left out.
+nothing else cites. In decker Write, a line above the pages tells you how many parts it left out.
 
 > **Send the file you exported, not your document.** The `.dkw` or `.dks` file has every edition in it, and its older versions too. So does
 > a document you [share](write/versions.md). Your values files and any Typst or LaTeX code of your own have no tags: the code is copied

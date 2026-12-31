@@ -348,6 +348,9 @@
     overflow: auto;
   }
   h2:first-child {
+    /* As wide as the panel, so that nothing shows beside it. */
+    margin-inline: -12px;
+    padding-inline: 12px;
     position: sticky;
     top: 0;
     z-index: 1;

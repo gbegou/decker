@@ -420,6 +420,14 @@ impl Geometry {
         Some(Position { block: text.block, part: text.part.clone(), offset: place + usize::from(after) })
     }
 
+    /// Whether a point of a page is under all its texts, but those of notes.
+    pub fn is_under_all(&self, page: usize, y: f64) -> bool {
+        let texts = self.texts.iter().filter(|text| !matches!(text.part, Part::Note { .. }));
+        texts
+            .flat_map(|text| text.spots.iter().flatten().chain(&text.anchor))
+            .all(|spot| spot.page != page || spot.bottom < y)
+    }
+
     /// The first and the last place of the line a position is on, in its text: where the
     /// Home and End keys go.
     pub fn line(&self, position: &Position) -> Option<(usize, usize)> {

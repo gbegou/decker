@@ -108,7 +108,8 @@ impl Writer<'_> {
         let (notes, letter) = (notes?, self.letter.take()?);
         let written = self.notes_apart.get(&letter).copied().unwrap_or_default() - notes;
         let whole = std::iter::once(block).chain(inside);
-        Some(super::alone::Counted::taken_back(whole, written, &self.layout)).filter(|back| !back.is_empty())
+        Some(super::alone::Counted::taken_back(whole, written, &self.options.failed, &self.layout))
+            .filter(|back| !back.is_empty())
     }
 
     /// Writes a block, counted apart or not.

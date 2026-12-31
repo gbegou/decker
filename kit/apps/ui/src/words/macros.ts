@@ -57,7 +57,7 @@ export const macros = {
   "python.pyenv": status("pyenv"),
   "python.system": status("System"),
   "python.only": label("Document only"),
-  "macros.examples": label("Template"),
+  "macros.examples": label("Example"),
   "macros.starter": option("Commented starter"),
   "macros.newTitle": heading("New macro"),
   "macros.newName": label("Macro name"),

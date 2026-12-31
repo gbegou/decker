@@ -176,3 +176,40 @@ test("a value is computed from the others, and a mistake is said", async () => {
   assert.match(await readFile(join(folder, "values.toml"), "utf8"), /\[values\.A\]\ncompute = "D\^2"/);
   await page.close();
 });
+
+test("an answer space is selected with the arrows, a solution has a panel of its own, and the PDF says what is left out", async () => {
+  const lines = Array.from({ length: 60 }, (_, at) => `Line ${at + 1} of the paper.`).join("\n\n");
+  const text = `+++\ntitle = "Midterm"\n+++\n\n1.  Why?\n\n    ::: {.answer lines="4" points="2"}\n    :::\n\n${lines}\n`;
+  const { page, file } = await rig.open(text);
+  const sheet = page.locator("[data-page='0']");
+  await sheet.waitFor();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("ArrowDown");
+  const points = page.getByLabel("Points");
+  await points.waitFor();
+  assert.equal(await points.inputValue(), "2");
+  // Solution, chosen in the question, goes under it.
+  await page.keyboard.press("Control+Home");
+  await page.getByRole("combobox", { name: "Paragraph style" }).selectOption({ label: "Solution" });
+  await page.keyboard.type("So.");
+  await page.locator("[data-pane='inspector'] h2", { hasText: "Solution" }).waitFor();
+  await page.keyboard.press("Control+s");
+  await until(async () => /1\.\s+Why\?\n\n[^]*\.answer[^]*\.solution\}\n\s+So\./.test(await readFile(file, "utf8")), "the solution under the question");
+  // The title is clicked while the caret is far below: the page stays at the title.
+  await page.keyboard.press("Control+End");
+  const area = page.locator(".area").first();
+  await until(async () => (await area.evaluate((node) => node.scrollTop)) > 200, "the end to be shown");
+  await area.evaluate((node) => (node.scrollTop = 0));
+  const top = await sheet.boundingBox();
+  await page.mouse.click(top.x + top.width / 2, top.y + top.height * 0.1);
+  await page.locator("[data-pane='whole']").waitFor();
+  await page.waitForTimeout(500);
+  assert.ok((await area.evaluate((node) => node.scrollTop)) < 100, "the title is still in sight");
+  // The PDF leaves the solution out, and says so.
+  const target = join(await mkdtemp(join(tmpdir(), "decker-pdf-")), "paper.pdf");
+  await menu(page, "File", "exportPdf");
+  page.once("dialog", (dialog) => dialog.accept(target));
+  await page.locator("[data-pdf-dialog]").getByRole("button", { name: "Export…" }).click();
+  await page.getByText("One solution was left out.").waitFor();
+  await page.close();
+});
