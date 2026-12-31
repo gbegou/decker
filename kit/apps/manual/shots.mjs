@@ -642,6 +642,15 @@ const pictures = {
     await settle(page, 1500);
     return page;
   },
+  "library-pictures": async (rig) => {
+    // The paper is open too: a picture can be inserted in it.
+    await rig.open("write", await rig.copy("pendulum"));
+    const { page } = await rig.library("Pictures", "pictures/pictures.toml");
+    await page.getByRole("option", { name: /light gate/ }).click();
+    await page.locator("article img").waitFor();
+    await settle(page, 3000);
+    return page;
+  },
 
   // decker Talk
   "talk-start": async (rig) => {

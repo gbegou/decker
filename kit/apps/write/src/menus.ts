@@ -20,20 +20,23 @@ export const PROJECT_MENUS: Menu[] = [
 const OF_WHOLE: readonly (CommandId | "|")[] = ["saveAs", "saveAsFolder", "exportPandoc", "mergeWord", "numbersOnDemand", "chaptersInFiles", "openChapter", "trackChanges"];
 
 /** The menu bar of a chapter that is open alone: that of a document, with the way to the whole. */
-export function chapterMenus(macros: Macros): Menu[] {
+export function chapterMenus(macros: Macros, create?: (template: string) => void): Menu[] {
   const without = (menu: Menu): Menu => {
     const items = menu.items.filter((item) => !OF_WHOLE.includes(item));
     // No two lines in a row, where a whole group went.
     return { ...menu, items: items.filter((item, rank) => item !== "|" || (rank > 0 && items[rank - 1] !== "|")) };
   };
-  const [file, ...others] = documentMenus(macros).map(without);
+  const [file, ...others] = documentMenus(macros, create).map(without);
   return file ? [{ ...file, items: ["openMain", ...file.items] }, ...others] : others;
 }
 
-/** The menu bar of a document; the menu of macros lists those of the document too. */
-export function documentMenus(macros: Macros): Menu[] {
+/**
+ * The menu bar of a document; the menu of macros lists those of the document too. `create` makes a document from a
+ * template of an extension.
+ */
+export function documentMenus(macros: Macros, create: (template: string) => void = () => {}): Menu[] {
   return [
-    { title: "menu.file", items: ["newDocument", "newExam", "open", "openFolder", "closeFile", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings", "quit"] },
+    { title: "menu.file", items: ["newDocument", "newExam", "open", "openFolder", "closeFile", "importFile", "save", "saveAs", "saveAsFolder", "toggleVersions", "|", "exportPdf", "exportTypst", "exportLatex", "exportWord", "exportPandoc", "|", "mergeWord", "|", "settings", "quit"], under: { newExam: () => macros.templates(create) } },
     { title: "menu.edit", items: ["undo", "redo", "|", "cut", "copy", "paste", "pastePlain", "pasteSource", "|", "find", "selectAll", "|", "updateNumbers", "numbersOnDemand", "|", "chaptersInFiles", "openChapter", "|", "palette"] },
     {
       title: "menu.insert",

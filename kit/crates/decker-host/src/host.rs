@@ -205,6 +205,10 @@ impl Host {
             Ok(reply) => return reply,
             Err(call) => call,
         };
+        let call = match self.extensions_call(call) {
+            Ok(reply) => return reply,
+            Err(call) => call,
+        };
         let call = match self.bank_call(call) {
             Ok(reply) => return reply,
             Err(call) => call,
@@ -273,7 +277,7 @@ impl Host {
             Call::Close { session } => self.close(session),
             Call::Input { session, input } => self.send(session, Request::Input(input)),
             Call::Run { session, command, before } => self.send(session, Request::Run { command: *command, before }),
-            Call::Create { path, title, locale, exam } => {
+            Call::Create { path, title, locale, exam, .. } => {
                 let create = if exam { create_exam } else { Folder::create_with };
                 match create(Path::new(&path), &title, &decker_layout::starting_for(&locale)) {
                     Ok(_) => Reply::Done,

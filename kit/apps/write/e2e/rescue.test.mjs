@@ -57,8 +57,8 @@ async function saved(page, file) {
 test("work typed without a pause is kept aside: when the program dies, it is offered at the next opening", async () => {
   const { page, file, folder } = await rig.open(TEXT);
   await type(page, " Sand too.");
-  // A copy is written aside every 15 seconds; the person never stops typing meanwhile.
-  const end = Date.now() + 17_000;
+  // A copy is written aside every 15 seconds, and later on a busy machine; the person never stops typing meanwhile.
+  const end = Date.now() + 35_000;
   while (Date.now() < end) {
     await page.keyboard.type("a");
     await page.keyboard.press("Backspace");

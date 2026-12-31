@@ -64,6 +64,16 @@ class Block:
         self._document._run({"type": "ChangeAttrs", "value": {"block": self.id, "attrs": attrs}})
 
     @property
+    def show_in(self) -> list[str]:
+        """The block's tags: only the editions that show one of them print it. Empty if every edition does. You can
+        set it. A solution also has the tag ``solution``, which isn't listed."""
+        return list(self._data()["attrs"].get("only") or [])
+
+    @show_in.setter
+    def show_in(self, tags: Sequence[str]) -> None:
+        self._document._run({"type": "SetOnly", "value": {"blocks": [self.id], "only": list(tags)}})
+
+    @property
     def text(self) -> str:
         """The block's text, without formatting. Formulas are between dollar signs and citations look like
         ``[@key]``. Empty if this type of block has no text."""

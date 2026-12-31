@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use decker_doc::edit::{Command, Editor, Stamp};
-use decker_doc::{Block, BlockId, BlockKind, Document, Question, Transaction};
+use decker_doc::{Block, BlockId, BlockKind, Document, PaperQuestion, Question, Transaction};
 use decker_science::bib::BibSource;
 use decker_science::notations::{formula_words, NOTATIONS_FILE};
 use decker_science::values::{with_value, Value, Values, EXERCISE_POINTS, POINTS, VALUES_FILE};
@@ -47,6 +47,11 @@ impl OpenDocument {
         self.document.questions()
     }
 
+    /// The questions with their numbers, and what each edition prints of them.
+    pub fn paper_questions(&self) -> Vec<PaperQuestion> {
+        self.document.paper_questions(&self.editions())
+    }
+
     /// Copies questions of another document, by rank and in the order they are given, after the question or the block
     /// `after`: `None` for the one the selection is in, or the end. One step of undo.
     ///
@@ -63,11 +68,46 @@ impl OpenDocument {
         if picked.blocks().is_empty() {
             return Err("There is no question to insert.".to_string());
         }
+        let (after, empty) = self.place_for_questions(after);
+        self.bring_in_one_step(from, picked, after, empty, "Insert questions")
+    }
+
+    /// Copies the whole text of another document, with what it uses, after the block `after`: `None` for the start.
+    /// Only the editions that show one of the tags `only` print it; every edition does when there is no tag. The title
+    /// and the layout of the other document are left behind. One step of undo.
+    ///
+    /// # Errors
+    ///
+    /// As [`OpenDocument::bring_questions`].
+    pub fn bring_document(
+        &mut self,
+        from: &OpenDocument,
+        only: &[String],
+        after: Option<BlockId>,
+    ) -> Result<(BroughtQuestions, Done), String> {
+        let whole = from.document.to_take_in(only);
+        if whole.blocks().is_empty() {
+            return Err("There is nothing to insert: the document is empty.".to_string());
+        }
+        let after = after.and_then(|id| self.document.last_beside(id));
+        self.bring_in_one_step(from, whole, after, None, "Insert document")
+    }
+
+    /// Copies blocks of another document after `after`, in the place of `empty`: all of it is one step of undo of this
+    /// name.
+    fn bring_in_one_step(
+        &mut self,
+        from: &OpenDocument,
+        picked: Document,
+        after: Option<BlockId>,
+        empty: Option<BlockId>,
+        step: &str,
+    ) -> Result<(BroughtQuestions, Done), String> {
         self.typing = None;
         let depth = self.history.depth();
-        match self.bring(from, picked, after) {
+        match self.bring(from, picked, after, empty) {
             Ok(brought) => {
-                self.history.join_since(depth, "Insert questions");
+                self.history.join_since(depth, step);
                 self.seen = self.stamps();
                 let done = self.changed(None);
                 Ok((brought, done))
@@ -84,12 +124,13 @@ impl OpenDocument {
         }
     }
 
-    /// Does what [`OpenDocument::bring_questions`] says, in as many steps as it takes.
+    /// Does what [`OpenDocument::bring_in_one_step`] says, in as many steps as it takes.
     fn bring(
         &mut self,
         from: &OpenDocument,
         mut picked: Document,
         after: Option<BlockId>,
+        empty: Option<BlockId>,
     ) -> Result<BroughtQuestions, String> {
         let mut brought = BroughtQuestions { count: picked.questions().len(), ..BroughtQuestions::default() };
         picked.rename_labels(&self.free_labels(&picked));
@@ -98,7 +139,6 @@ impl OpenDocument {
         self.bring_notations(from, &picked, &mut brought)?;
         self.bring_entries(from, &mut picked, &mut brought)?;
         self.bring_definitions(from, &picked, &mut brought)?;
-        let (after, empty) = self.place_for_questions(after);
         let blocks: Vec<Block> = picked.blocks().to_vec();
         let is_first: Vec<bool> = blocks.iter().map(is_head).collect();
         let (_, new) = self.insert_blocks(after, blocks, "Insert questions").map_err(|error| error.to_string())?;

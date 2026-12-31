@@ -12,6 +12,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::macro_form::MacroForm;
 use crate::settings::{write_atomic, Settings, SettingsError};
 
 /// The key that holds the path of the Python interpreter.
@@ -22,6 +23,9 @@ const FOLDERS_KEY: &str = "macro_folders";
 
 /// The key that holds the documents whose drawings in LaTeX's own words the person agreed to typeset.
 const DRAWINGS_KEY: &str = "drawing_folders";
+
+/// The key that holds the ids of the extensions the person turned off.
+const EXTENSIONS_OFF_KEY: &str = "extensions_off";
 
 /// How a run of a macro ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, JsonSchema)]
@@ -67,6 +71,8 @@ pub enum MacroEvent {
         /// The line, without its end.
         text: String,
     },
+    /// The macro asks the person something, and waits.
+    Asks(MacroForm),
     /// The run ended.
     Finished(MacroEnd),
 }
@@ -117,6 +123,25 @@ impl Settings {
     /// As [`Settings::set_python`].
     pub fn trust_macros(&self, folder: &Path) -> Result<(), SettingsError> {
         self.add(FOLDERS_KEY, key_of(folder))
+    }
+
+    /// Whether the person turned an extension off.
+    pub fn extension_is_off(&self, id: &str) -> bool {
+        self.texts(EXTENSIONS_OFF_KEY).iter().any(|off| off == id)
+    }
+
+    /// Turns an extension on or off.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set_python`].
+    pub fn set_extension(&self, id: &str, on: bool) -> Result<(), SettingsError> {
+        if !on {
+            return self.add(EXTENSIONS_OFF_KEY, id.to_string());
+        }
+        let left: Vec<_> =
+            self.texts(EXTENSIONS_OFF_KEY).into_iter().filter(|off| off != id).map(toml::Value::String).collect();
+        self.put(EXTENSIONS_OFF_KEY, (!left.is_empty()).then_some(toml::Value::Array(left)))
     }
 
     /// Adds a text to a list of the file, once.
@@ -178,6 +203,11 @@ mod tests {
         settings.trust_macros(&doc).expect("written twice");
         assert!(settings.macros_trusted(&doc));
         assert!(settings.macros_trusted(&doc.join("..").join("doc")));
+
+        settings.set_extension("exams", false).expect("written");
+        assert!(settings.extension_is_off("exams") && !settings.extension_is_off("labs"));
+        settings.set_extension("exams", true).expect("written");
+        assert!(!settings.extension_is_off("exams"));
 
         assert!(!settings.drawings_trusted(&doc), "that is another question");
         settings.set_python(None).expect("cleared");

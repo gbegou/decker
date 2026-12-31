@@ -14,9 +14,9 @@ use decker_doc::edit::{Command, Query};
 use decker_doc::{Block, BlockId, Position};
 use decker_history::{Access, Signer, VersionId};
 use decker_session::{
-    BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, NotationChange,
-    NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPages, SourceForm, Spelled,
-    ValueChange, WindowRequest,
+    BibChange, BibEntryEdit, FieldsOf, InkChange, Input, Keep, LibraryChange, LibraryKind, MacroAnswer, MacroForm,
+    NotationChange, NotationLibraryChange, PdfChoices, PersonSaid, Presenting, SlideInput, SlidesPages, SourceForm,
+    Spelled, ValueChange, WindowRequest,
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{BroughtFormatting, SampleWords, SlideId};
@@ -71,6 +71,20 @@ pub enum Call {
         /// Whether it is an exam: a question to start from, its values, and the copies a teacher prints.
         #[serde(default)]
         exam: bool,
+        /// The template to start from (`TemplateEntry::id`), such as `exams/exam`. The word TITLE in its title becomes this
+        /// title.
+        #[serde(default)]
+        template: Option<String>,
+    },
+    /// The extensions of this computer, for a window with no document yet: decker's and the person's. Answered by
+    /// [`Reply::Extensions`].
+    Extensions,
+    /// Turn an extension on or off, for every program of decker. Answered by [`Reply::Done`].
+    SetExtension {
+        /// Its id.
+        id: String,
+        /// Whether it is on.
+        on: bool,
     },
     /// The layouts a document can start from (an article, a journal's page). Answered
     /// by [`Reply::Bases`].
@@ -777,6 +791,25 @@ pub enum Call {
         #[serde(default)]
         after: Option<BlockId>,
     },
+    /// Copy the whole text of another document into this one, with what it uses: one step of undo. Its title and its
+    /// layout do not come. Answered by [`Reply::QuestionsBrought`].
+    BringDocument {
+        /// The session of the document.
+        session: SessionId,
+        /// The other document.
+        path: String,
+        /// The block it comes after; `None` for the start.
+        after: Option<BlockId>,
+        /// The tags of the editions that show it; empty for all of them.
+        #[serde(default)]
+        only: Vec<String>,
+    },
+    /// The questions of a document that is open, with their numbers and what each edition prints of them. Answered by
+    /// [`Reply::PaperQuestions`].
+    PaperQuestions {
+        /// The session of the document.
+        session: SessionId,
+    },
     /// Give a presentation the layouts and themes of another. Answered by
     /// [`Reply::SlidesBrought`].
     LayoutsApply {
@@ -1243,6 +1276,30 @@ pub enum Call {
         scope: MacroScope,
         /// The example to start from (`MacroExample::id`), or `None` for the starter.
         from: Option<String>,
+    },
+    /// Copies a macro of an extension into the person's folder, with what it reads beside it, for them
+    /// to change. Answered by [`Reply::Path`], its new file.
+    CopyMacro {
+        /// The session of the document or presentation.
+        session: SessionId,
+        /// The path of the macro's file, as [`Call::MacroList`] gave it.
+        path: String,
+    },
+    /// Asks the person something in the window, from the macro that runs on the session, and waits. Answered by
+    /// [`Reply::MacroAnswers`].
+    AskPerson {
+        /// The session the macro runs on.
+        session: SessionId,
+        /// What is asked.
+        form: MacroForm,
+    },
+    /// What the person answers to a macro that asks ([`decker_session::MacroEvent::Asks`]). Answered by
+    /// [`Reply::Done`].
+    AnswerMacro {
+        /// The session the macro runs on.
+        session: SessionId,
+        /// An answer for each field, in their order; `None` when the person gave up, which ends the macro.
+        answers: Option<Vec<MacroAnswer>>,
     },
     /// Makes the macros folder of a scope if needed and shows it in the file manager. Answered
     /// by [`Reply::Path`], the folder.

@@ -5,6 +5,8 @@ a picture library. Each one stays there with its caption, its credit and its key
 
 You don't need one. A picture works the same in a document whether it's in your library or not.
 
+![A picture library](../images/library-pictures.png)
+
 ## Creating it
 
 Choose **Pictures** when decker Library starts, or run `decker library pictures` in a terminal. The first time, click
