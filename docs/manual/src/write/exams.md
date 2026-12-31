@@ -38,8 +38,8 @@ Click in the question and choose **Solution** in the toolbar's list, or press **
 under the question, after its answer space. Then write as usual. A solution can hold several paragraphs, formulas, figures, tables and lists.
 In ordinary text, **Solution** turns the paragraph you're in into one.
 
-To add the next question, press **Enter** three times at the end of the solution. The first two take you out of it, the third
-out of the question. Then press **Ctrl+Shift+O** for a numbered item: it gets the next number.
+To add the next question, press **Enter** three times at the end of the solution. After two, the cursor is
+back in the question, and after three it has left the question too. Then press **Ctrl+Shift+O** for a numbered item: it gets the next number.
 
 In the file, a solution is a block like a theorem:
 

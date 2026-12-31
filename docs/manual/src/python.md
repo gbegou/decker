@@ -263,7 +263,7 @@ at the start, with its pictures and values, and only the editions that show the 
 ## Points in an exam
 
 Each [answer space](write/exams.md#leave-room-for-the-answers) is a block with a `form`, a `size` and `points`. To add up the points
-before you print, put the name of your exam in place of `midterm`. If you don't have one yet,
+before you print, put your exam's name in place of `midterm`. If you don't have one yet,
 `decker.create("midterm", "Midterm", exam=True).save()` makes it.
 
 ```python
