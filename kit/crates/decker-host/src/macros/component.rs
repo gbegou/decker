@@ -69,7 +69,9 @@ struct Published {
 struct PublishedFile {
     /// The system, as the name of the file says it.
     system: String,
+    /// What its bytes must hash to, from the list `SHA256SUMS` of the release.
     sha256: String,
+    /// How many bytes it has.
     size: u64,
 }
 
