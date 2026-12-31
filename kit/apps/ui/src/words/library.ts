@@ -43,6 +43,8 @@ export const library = {
   "manager.filters": heading("Filters"),
   "manager.all": option("All entries"),
   "manager.incomplete": option("Incomplete"),
+  // The mark of one entry; the line above counts all of them.
+  "manager.entryIncomplete": status("Incomplete"),
   "manager.toRead": option("PDF without summary"),
   "manager.duplicates": option("Duplicates"),
   "manager.proposals": option("Proposals"),

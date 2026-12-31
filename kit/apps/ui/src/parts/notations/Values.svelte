@@ -13,7 +13,7 @@
   import type { Value } from "../../wire/Value";
   import type { ValueChange } from "../../wire/ValueChange";
   import type { ValueRow } from "../../wire/ValueRow";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import { amountOf, computeOf, valueProblem, variantOf } from "./values";
   import Symbol from "./Symbol.svelte";
 
@@ -133,7 +133,7 @@
       </div>
     </form>
   {/if}
-  {#if failed}<p class="note warn" role="alert">{failed}</p>{/if}
+  {#if failed}<p class="note warn" role="alert">{told(failed)}</p>{/if}
   {#each rows as { value, formula, uses, as_usual } (value.name)}
     <article class="card" aria-label={value.name}>
       <div class="row head">

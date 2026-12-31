@@ -10,7 +10,7 @@
   import { inLanguage } from "../../macros/extensions";
   import { failureTitle } from "../../macros/macros";
   import type { MacroEntry } from "../../wire/MacroEntry";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import MacroQuestion from "./MacroQuestion.svelte";
 
   interface Props {
@@ -53,7 +53,7 @@
 
 <section class="pane macros" aria-label={say("toggleMacros")}>
   <h2 class="pane-title">{say("menu.macros")}</h2>
-  {#if macros.problem}<p class="problem" role="alert">{macros.problem}</p>{/if}
+  {#if macros.problem}<p class="problem" role="alert">{told(macros.problem)}</p>{/if}
   {#if macros.asking}
     {#key macros.asking}<MacroQuestion {macros} form={macros.asking} />{/key}
   {/if}
@@ -65,7 +65,7 @@
       <strong>{ending}</strong>
       {#if macros.end.outcome !== "Done" && macros.end.message}
         <div class="title">{failureTitle(macros.end)}</div>
-        <pre class="trace">{macros.end.message}</pre>
+        <pre class="trace">{told(macros.end.message)}</pre>
       {/if}
     </div>
   {/if}
@@ -104,7 +104,7 @@
         {#if extension.problem === null}
           <label><input type="checkbox" checked={extension.is_on} disabled={macros.busy} onchange={(event) => void macros.setExtension(extension.id, event.currentTarget.checked)} /> {say("extensions.on")}</label>
         {:else}
-          <p class="problem">{extension.problem}</p>
+          <p class="problem">{told(extension.problem)}</p>
         {/if}
       </div>
     {/each}
@@ -117,7 +117,7 @@
       {macros.interpreter.version ?? ""}
       ({macros.interpreter.chosen ? say("macros.pythonChosen") : say("macros.pythonAuto")})
     </p>
-    {#if macros.interpreter.problem}<p class="problem" role="alert">{macros.interpreter.problem}</p>{/if}
+    {#if macros.interpreter.problem}<p class="problem" role="alert">{told(macros.interpreter.problem)}</p>{/if}
   {/if}
   <form
     class="python"

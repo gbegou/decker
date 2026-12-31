@@ -3,7 +3,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { diagnosis } from "../diagnosis/diagnosis.svelte";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
   import DebugMark from "./diagnosis/DebugMark.svelte";
 
   /** What is open, as far as this bar is concerned: an open document or presentation. */
@@ -65,7 +65,7 @@
 {#if document.refused}
   <!-- Whole, over the window: what to do is said last, and one line of the bar would cut it. -->
   <div class="toast" role="alert" data-refused>
-    {document.refused}
+    {told(document.refused)}
     <button type="button" onclick={() => (document.refused = null)}>{say("news.close")}</button>
   </div>
 {/if}

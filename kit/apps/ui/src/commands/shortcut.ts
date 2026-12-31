@@ -3,6 +3,8 @@
 // "Mod" is the Command key on a Mac and Control elsewhere, so that one table of
 // shortcuts serves every system.
 
+import { known, say } from "../words/words";
+
 /** The parts of a keyboard event a shortcut depends on. */
 export interface Pressed {
   key: string;
@@ -43,8 +45,16 @@ export function shortcutOf(pressed: Pressed, mac: boolean): string | null {
   return ["Mod", pressed.altKey ? "Alt" : "", pressed.shiftKey ? "Shift" : "", key].filter(Boolean).join("+");
 }
 
+/** The names of keys, as they are written on the person's keyboard: "Maj" for "Shift" in French. */
+export function shownKeys(keys: string): string {
+  return keys.replace(/Page Up|Page Down|[A-Z][a-z]+/g, (key) => {
+    const name = `key.${key}`;
+    return known(name) ? say(name) : key;
+  });
+}
+
 /** A shortcut as the person reads it: "Ctrl+B", or "⌘B" on a Mac. */
 export function shownShortcut(shortcut: string, mac: boolean): string {
-  if (!mac) return shortcut.replace("Mod", "Ctrl");
+  if (!mac) return shownKeys(shortcut.replace("Mod", "Ctrl"));
   return shortcut.replace("Mod+", "⌘").replace("Shift+", "⇧").replace("Alt+", "⌥");
 }

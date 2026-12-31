@@ -114,13 +114,14 @@ pub(super) fn unused(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     used.extend(checked.companions.values.list.iter().flat_map(|value| -> Vec<String> { words(&value.compute) }));
     let values = checked.companions.values.list.iter().map(|value| value.name.as_str());
     let unused: Vec<&str> = values.filter(|name| !used.contains(*name)).collect();
-    let (names, is) = match unused.as_slice() {
+    let message = match unused.as_slice() {
         [] => return,
-        [one] => ((*one).to_string(), "is"),
-        many => (many.join(", "), "are"),
+        [one] => format!("{one} is in {VALUES_FILE}, and nothing uses it."),
+        many => {
+            let names = many.join(", ");
+            format!("{names} are in {VALUES_FILE}, and nothing uses them.")
+        }
     };
     let place = Place::File { name: VALUES_FILE.to_string(), line: None };
-    let message =
-        format!("{names} {is} in {VALUES_FILE}, and nothing uses {}.", if is == "is" { "it" } else { "them" });
     found.push(Diagnostic::note("values.unused", place, message));
 }

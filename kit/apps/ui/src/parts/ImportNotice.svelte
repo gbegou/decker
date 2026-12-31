@@ -7,7 +7,7 @@
 <script lang="ts">
   import { counted } from "../document/counted";
   import type { Diagnostic } from "../wire/Diagnostic";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
 
   interface Props {
     /** What the import said. */
@@ -24,9 +24,9 @@
   /** Whether the person has taken the offer. */
   let taken = $state(false);
 
-  const said = $derived(imported.map((one) => one.message));
+  const said = $derived(imported.map((one) => told(one.message)));
   /** The fonts the import did not speak of already. */
-  const fonts = $derived(now.filter((one) => one.code === "typeset.font-missing").map((one) => one.message));
+  const fonts = $derived(now.filter((one) => one.code === "typeset.font-missing").map((one) => told(one.message)));
   const lines = $derived(counted([...said, ...fonts.filter((one) => !said.includes(one))]));
 </script>
 

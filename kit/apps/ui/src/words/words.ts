@@ -1,14 +1,19 @@
 // Gives the words of the interface in the language of the person.
 //
-// English only for now; the place where another language is chosen is here: its table, and
-// its tag, which decides the plural forms.
+// The English is in the table (en.ts); the other languages are files (language.svelte.ts). A text that a language does
+// not have yet is shown in English.
 
+import { chosen } from "./catalog";
 import { en, type Name } from "./en";
+import { CHOICE, HOLE } from "./holes";
 import type { Kind } from "./kinds";
+import { catalog } from "./language.svelte";
 
-/** The language of the table, for its plural forms. */
-const language = "en";
-const plural = new Intl.PluralRules(language);
+/** The forms of a word after a number, in English. */
+const english = new Intl.PluralRules("en");
+
+/** The holes that hold a sentence of the Rust side, which has a language too. */
+const SENTENCES = new Set(["why", "reason", "step"]);
 
 /** Whether this window is of slides: a shared text then speaks of a presentation. */
 let slides = false;
@@ -22,9 +27,13 @@ export function speakOfSlides(yes = true): void {
 }
 
 /** The text of a name here: the one for slides (presentation.ts) in a window of slides, if there is one. */
-function textOf(name: Name): string {
+function textOf(name: Name): { text: string; plural: Intl.PluralRules } {
   const ofSlides = `${name}@slides`;
-  return (slides && known(ofSlides) ? en[ofSlides] : en[name]).text;
+  const here = slides && known(ofSlides) ? ofSlides : name;
+  const { text } = en[here];
+  const own = catalog();
+  const translated = own?.text(here, text);
+  return own && translated ? { text: translated, plural: own.plural } : { text, plural: english };
 }
 
 /**
@@ -38,11 +47,21 @@ function textOf(name: Name): string {
  * may put the words in another order.
  */
 export function say(name: Name, values: Record<string, string | number> = {}): string {
-  return textOf(name)
-    .replace(/\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g, (_, key: string, one: string, many: string) =>
-      plural.select(Number(values[key])) === "one" ? one : many,
-    )
-    .replace(/\{(\w+)\}/g, (hole, key: string) => String(values[key] ?? hole));
+  const { text, plural } = textOf(name);
+  return text
+    .replace(CHOICE, (_, key: string, words: string) => chosen(plural, Number(values[key]), words))
+    .replace(HOLE, (hole, key: string) => {
+      const value = values[key];
+      return typeof value === "string" && SENTENCES.has(key) ? told(value) : String(value ?? hole);
+    });
+}
+
+/**
+ * A sentence of the Rust side (a problem, why something was refused, the name of a step) in the language of the
+ * person. What is not one of its sentences comes back as it is, so it may be given any text.
+ */
+export function told(sentence: string): string {
+  return catalog()?.sentence(sentence) ?? sentence;
 }
 
 /** Whether there is a text with this name, for names made from the data (a field of BibTeX). */

@@ -1,7 +1,7 @@
 <!-- Something that was done, said in a line over the pages until the person closes it, with what there is to read about it. -->
 <script lang="ts">
   import Icon from "../icons/Icon.svelte";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
 
   interface Props {
     /** What was done. */
@@ -27,7 +27,7 @@
   <button type="button" class="quiet icon" aria-label={say("news.close")} data-tip={say("news.close")} onclick={onclose}><Icon name="close" /></button>
   {#if problems.length > 0}
     <ul aria-label={label}>
-      {#each problems as problem}<li>{problem}</li>{/each}
+      {#each problems as problem}<li>{told(problem)}</li>{/each}
     </ul>
   {/if}
 </div>

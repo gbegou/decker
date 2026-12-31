@@ -15,7 +15,7 @@
   import Toolbar from "$ui/parts/Toolbar.svelte";
   import Canvas from "$ui/parts/slides/Canvas.svelte";
   import type { OpenPresentation } from "$ui/slides/open.svelte";
-  import { say } from "$ui/words/words";
+  import { say, told } from "$ui/words/words";
   import DrawingPanel from "./DrawingPanel.svelte";
   import { drawingCommandsOf } from "./drawingCommands";
 
@@ -100,7 +100,7 @@
     </div>
   {/if}
   {#if drawing.refused}
-    <div class="question" role="alert">{drawing.refused}</div>
+    <div class="question" role="alert">{told(drawing.refused)}</div>
   {/if}
   <div class="middle">
     <main><Canvas bind:this={canvas} source={drawing} zoom={1} /></main>

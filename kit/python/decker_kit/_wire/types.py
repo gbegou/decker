@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "8f267cf11bf76e5d"
+SCHEMA_FINGERPRINT = "e1a3b72a535a0e62"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4637,6 +4637,19 @@ class ManagerCall_SetSigner(t.TypedDict):
     value: "ManagerCall_SetSigner_Value"
 
 
+class _ManagerCall_SetLanguage_Value_Optional(t.TypedDict, total=False):
+    language: t.Optional[str]
+
+
+class ManagerCall_SetLanguage_Value(_ManagerCall_SetLanguage_Value_Optional):
+    pass
+
+
+class ManagerCall_SetLanguage(t.TypedDict):
+    type: t.Literal["SetLanguage"]
+    value: "ManagerCall_SetLanguage_Value"
+
+
 class ManagerCall_NewKeys_Value(t.TypedDict):
     keys: t.List[str]
     session: "SessionId"
@@ -4710,11 +4723,12 @@ class ManagerCall_Show(t.TypedDict):
     value: "ManagerCall_Show_Value"
 
 
-ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_SetSigner", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
+ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_SetSigner", "ManagerCall_SetLanguage", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
 
 
 class _ManagerOptions_Optional(t.TypedDict, total=False):
     bibliography: t.Optional[str]
+    language: t.Optional[str]
     notations: t.Optional[str]
     signer: t.Optional[str]
 

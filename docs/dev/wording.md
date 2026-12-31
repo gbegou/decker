@@ -172,6 +172,9 @@ Each text in `kit/apps/ui/src/words/` says what it is, by the function that make
 | `status`, `error`, `question`, `empty` | messages | 8 |
 | `name` | a name or a word printed as it is ("decker Write", "et al.") | |
 
+An English text you change keeps its translations, marked for the translator; you have nothing to do
+([Translating the interface](translating.md)).
+
 `npm run words:check` (in `kit/apps`; part of `kit/check.sh`) fails on: an article in a
 heading, a label, an option or a command; "its", "it", "one", "their", "this" there; a full
 stop after them or after a status of one sentence; too many words; a capital that sentence

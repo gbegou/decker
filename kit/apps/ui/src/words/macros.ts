@@ -58,4 +58,5 @@ export const macros = {
   "extensions.newFrom": command("New from template"),
   "macros.consentAllow": command("Run macro"),
   "macros.consentFile": heading("Macro code"),
+  "macros.atLine": status("{what} (line {line})"),
 } satisfies Table;

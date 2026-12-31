@@ -22,7 +22,7 @@
   import type { TagSettings } from "../wire/TagSettings";
   import type { TitlePart } from "../wire/TitlePart";
   import type { Words } from "../words/en";
-  import { say } from "../words/words";
+  import { known, say } from "../words/words";
   import LanguageSelect from "./LanguageSelect.svelte";
   import WrappedField from "./WrappedField.svelte";
   import Editions from "./inspect/Editions.svelte";
@@ -190,6 +190,12 @@
       .split(",")
       .map((item) => item.trim())
       .filter((item) => item !== "");
+
+  /** The name of a template in the language of the person; those of journals are names. */
+  const templateName = (base: string): string => {
+    const name = `template.${base}`;
+    return known(name) ? say(name) : base;
+  };
 </script>
 
 <section bind:this={panel} class="pane whole" aria-label={say("whole.title")}>
@@ -301,7 +307,7 @@
         }}
       >
         {#each bases as base}
-          <option value={base.base}>{base.base}</option>
+          <option value={base.base}>{templateName(base.base)}</option>
         {/each}
       </select>
     </label>

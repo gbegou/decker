@@ -7,6 +7,8 @@ spell checking and the words it adds itself, such as "Figure" and "Contents".
 
 The status bar always shows the language at the cursor.
 
+The language of decker's own menus is [a separate setting](../files.md#interface-language).
+
 In French, just type ordinary spaces around punctuation. decker prints thin ones before `;`, `!` and `?` and inside
 « », and a full one before `:`. A line never breaks at any of them.
 

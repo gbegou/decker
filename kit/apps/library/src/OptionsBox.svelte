@@ -7,10 +7,11 @@
   import Icon from "$ui/icons/Icon.svelte";
   import { libraryOptions } from "$ui/library/open.svelte";
   import { dialog } from "$ui/parts/dialog";
+  import LanguageField from "$ui/parts/LanguageField.svelte";
   import type { KeyClash } from "$ui/wire/KeyClash";
   import type { ManagerOptions } from "$ui/wire/ManagerOptions";
   import type { LibraryKind } from "$ui/wire/LibraryKind";
-  import { say } from "$ui/words/words";
+  import { say, told } from "$ui/words/words";
   import type { LibraryBackend } from "./backend";
   import FileRuleFields from "./FileRuleFields.svelte";
 
@@ -94,7 +95,8 @@
         <p class="hint">{say("manager.networkHint")}</p>
       </section>
     {/if}
-    {#if failed}<p class="failed" role="alert">{failed}</p>{/if}
+    <section><LanguageField /></section>
+    {#if failed}<p class="failed" role="alert">{told(failed)}</p>{/if}
     <div class="actions form-end">
       <button type="button" onclick={() => ondone(null)}>{say("manager.cancel")}</button>
       <button type="submit" class="main">{say("manager.save")}</button>

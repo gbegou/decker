@@ -31,7 +31,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Export as Word… |  | Save a .docx file. Tracked changes and comments stay as they are. |
 | Export as pandoc Markdown… |  | Save a folder with Markdown for pandoc, which converts it to Word, HTML or EPUB. |
 | Merge Word file… |  | Bring your co-author's edits back from the Word file you exported, as tracked changes. |
-| Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
+| Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments, and the interface language. |
 | Quit | `Ctrl+Q` | Close this window and every window you opened from it. decker asks about unsaved changes first. |
 
 ### Edit
@@ -215,7 +215,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Present | `F5` | Present with decker Talk from the first slide, including unsaved edits. |
 | Present from current slide | `Shift+F5` | Present with decker Talk from the current slide. |
 | Present in window | `Ctrl+Enter` | Present in this window from the current slide. Click or press an arrow key to go on, Escape to end. |
-| Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments. |
+| Settings… | `Ctrl+,` | Set the name shown on your tracked changes and comments, and the interface language. |
 | Quit | `Ctrl+Q` | Close this window and every window you opened from it. decker asks about unsaved changes first. |
 
 ### Edit

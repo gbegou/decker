@@ -1,10 +1,11 @@
 <!--
-  The box where the person sets their name: it signs their tracked changes and their
-  comments.
+  The box where the person sets their name, which signs their tracked changes and their
+  comments, and the language of the interface, which changes at once.
 -->
 <script lang="ts">
   import { say } from "../words/words";
   import { dialog } from "./dialog";
+  import LanguageField from "./LanguageField.svelte";
 
   interface Props {
     /** The name as it is now. */
@@ -40,6 +41,7 @@
       <input bind:value={typed} autocomplete="name" />
     </label>
     <p>{say("settings.lead")}</p>
+    <LanguageField />
     <div class="end">
       <button type="button" onclick={() => ondone(name)}>{say("settings.cancel")}</button>
       <button type="submit" class="main">{say("settings.done")}</button>
