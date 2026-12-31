@@ -115,6 +115,9 @@ Out of
     ::: {.answer points="2"}
     :::
 
+    ::: {.answer points="1" only="bonus"}
+    :::
+
 ::: {.exercise only="bonus"}
 How?
 
@@ -137,10 +140,16 @@ How?
   await menu(page, "Insert", "insertExercisePoints");
   await page.keyboard.press("Control+s");
   await until(async () => (await readFile(file, "utf8")).includes("Why?$val.exercisePoints$"), "the total of the exercise in the file");
+  // It is that of the edition viewed.
+  await menu(page, "View", "viewEdition");
+  await page.getByRole("menu", { name: "Edition" }).getByText("Answer key").click();
+  await page.locator("[data-exercise-points]").getByText("This exercise: 3 points").waitFor();
   await menu(page, "View", "toggleDocument");
   const totals = page.locator("[data-edition-points]");
   await totals.nth(1).waitFor();
-  assert.deepEqual(await totals.allInnerTexts(), ["Total: 2 points", "Total: 3.5 points"]);
+  assert.deepEqual(await totals.allInnerTexts(), ["Total: 2 points", "Total: 4.5 points"]);
+  // Each edition says in a sentence what it prints.
+  await page.locator("[data-edition-hint]").getByText("Shows the blocks tagged solution, bonus, and leaves out the other tags.").waitFor();
   await shoot(page, "points-total");
   await menu(page, "View", "toggleProblems");
   await page.getByText("This question is in Answer key, but not in Paper.").waitFor();

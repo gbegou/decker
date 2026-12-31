@@ -30,6 +30,8 @@ pub enum Copied {
     Words {
         /// The words.
         text: Text,
+        /// The block they are in, whose exercise the HTML of the clipboard prints the points of.
+        block: BlockId,
         /// The language of their block, when it has one: the HTML of the clipboard prints
         /// their notations in it.
         language: Option<String>,
@@ -94,7 +96,8 @@ impl OpenDocument {
                 if from.block == to.block && from.part == to.part {
                     let text = self.document.text(from.block, &from.part)?;
                     let language = self.document.language_of(from.block).map(str::to_string);
-                    let words = Copied::Words { text: text.slice(from.offset..to.offset).ok()?, language };
+                    let words =
+                        Copied::Words { text: text.slice(from.offset..to.offset).ok()?, block: from.block, language };
                     let block = self.document.block(from.block).cloned();
                     return Some((words, self.without_dimmed(block.into_iter().collect(), viewed).1));
                 }

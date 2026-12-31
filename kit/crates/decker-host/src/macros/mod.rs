@@ -113,10 +113,14 @@ struct Place {
 }
 
 impl Place {
+    /// It, as what looks for extensions takes it.
+    fn beside(&self) -> Beside<'_> {
+        Beside { folder: &self.folder, key: &self.key, presentation: self.presentation }
+    }
+
     /// The extensions there are for it.
     fn extensions(&self, settings: &Settings) -> Vec<Extension> {
-        let beside = Beside { folder: &self.folder, key: &self.key, presentation: self.presentation };
-        extensions::all(settings, Some(&beside))
+        extensions::all(settings, Some(&self.beside()))
     }
 }
 
@@ -133,7 +137,9 @@ impl Host {
             Call::MacroList { session } => self.macro_list(session),
             Call::MacroInterpreter { session } => self.macro_interpreter(session),
             Call::SetMacroInterpreter { path } => self.set_interpreter(path),
-            Call::RunMacro { session, path, consent } => self.run_macro(session, &path, consent),
+            Call::RunMacro { session, path, consent, language } => {
+                self.run_macro(session, &path, consent, language.as_deref())
+            }
             Call::StopMacro { session } => {
                 self.stop_macro(session);
                 Reply::Done

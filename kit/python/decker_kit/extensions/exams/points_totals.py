@@ -10,13 +10,13 @@ questions = doc.questions()
 if not any(question["points"] for question in questions):
     raise decker.Abort("No question has points. Give them in the panel of each answer space.")
 
-print("Copies")
+print(decker.say("Copies"))
 editions = doc.editions()
 for edition in editions:
-    print(f"  {edition['name'] or 'Without tagged blocks'}: {edition['points'] or 0:g}")
+    print(f"  {edition['name'] or decker.say('Without tagged blocks')}: {edition['points'] or 0:g}")
 
 # An exercise is a heading with its questions, or a question alone when there is no heading.
-print("Exercises")
+print(decker.say("Exercises"))
 first = editions[0]
 exercises = {}
 for question in questions:

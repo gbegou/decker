@@ -15,8 +15,8 @@ if not questions:
 
 def about(question):
     """The line under a question: where it is, its tags, its points."""
-    points = f"{question['points']:g} pt" if question["points"] else ""
-    solution = "" if question["has_solution"] else "no solution"
+    points = decker.say("{points:g} pt", points=question["points"]) if question["points"] else ""
+    solution = "" if question["has_solution"] else decker.say("no solution")
     return " · ".join(part for part in (question["section"], ", ".join(question["tags"]), points, solution) if part)
 
 
@@ -27,4 +27,5 @@ picked = decker.ask(
 if not picked:
     raise decker.Abort("You checked no question.")
 doc.insert_questions(bank, picked, after=doc.selection.block)
-print(f"{len(picked)} question(s) inserted, {sum(one['points'] or 0 for one in picked):g} points")
+total = sum(one["points"] or 0 for one in picked)
+print(decker.say("{count} question(s) inserted, {points:g} points", count=len(picked), points=total))

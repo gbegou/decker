@@ -117,6 +117,9 @@
 
   /** The field of the code of a block of code, to give it the keyboard. */
   let codeField: HTMLTextAreaElement | undefined = $state();
+  /** The points of the exercise the caret is in, in the edition viewed, else in the one the document prints by itself. */
+  const exercisePoints = $derived(document.shown?.exercise_points[document.edition.chosen ?? ""]);
+
   /** The panel of raw Typst, and that of a formula, a citation or an index mark in a line. */
   let rawPanel: RawPanel | undefined = $state();
   let atomPanel: AtomPanel | undefined = $state();
@@ -449,8 +452,8 @@
     <h2>{say("inspector.title")}</h2>
     <p class="empty">{say("inspector.empty")}</p>
   {/if}
-  {#if typeof document.shown?.exercise_points === "number"}
-    <p class="empty" data-exercise-points>{say("answer.exercise", { count: document.shown.exercise_points })}</p>
+  {#if exercisePoints !== undefined}
+    <p class="empty" data-exercise-points>{say("answer.exercise", { count: exercisePoints })}</p>
   {/if}
   {#if document.shown && document.shown.selection.type !== "Nothing"}
     <OnlyIn {document} />

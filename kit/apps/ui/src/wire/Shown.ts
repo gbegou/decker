@@ -97,6 +97,7 @@ only: Array<string> | null,
  */
 around: Array<Array<string>>, 
 /**
- * The points of the exercise the caret is in, in the edition used by itself; `None` outside any.
+ * The points of the exercise the caret is in, as each edition prints it, by the name of the edition in the file.
+ * `""` is the edition used by itself. Empty outside any exercise.
  */
-exercise_points: number | null, };
+exercise_points: { [key in string]: number }, };

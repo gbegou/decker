@@ -5794,6 +5794,12 @@
                 "consent": {
                   "type": "boolean"
                 },
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "path": {
                   "type": "string"
                 },
@@ -22471,11 +22477,11 @@
           "type": "boolean"
         },
         "exercise_points": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "object"
         },
         "heading": {
           "anyOf": [
@@ -22555,7 +22561,8 @@
         "style",
         "empty_caption",
         "cells",
-        "around"
+        "around",
+        "exercise_points"
       ],
       "type": "object"
     },

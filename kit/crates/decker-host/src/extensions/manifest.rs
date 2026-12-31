@@ -27,6 +27,9 @@ pub(super) struct Manifest {
     /// Its name and its description in other languages.
     #[serde(default)]
     pub translated: BTreeMap<String, InLanguage>,
+    /// What its macros ask and print, in other languages: for each, the English texts and theirs.
+    #[serde(default)]
+    pub words: BTreeMap<String, BTreeMap<String, String>>,
     /// Its version: `1.0.0`.
     pub version: String,
     /// The versions of decker it works with: `">=0.1, <0.4"`; any when it does not say.

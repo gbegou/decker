@@ -21,6 +21,10 @@ const PYTHON_KEY: &str = "python";
 /// The key that holds the folders whose macros the person agreed to run.
 const FOLDERS_KEY: &str = "macro_folders";
 
+/// The key that holds the extensions whose macros the person agreed to run: for the folder of each, the fingerprint of
+/// its files when they did.
+const EXTENSIONS_KEY: &str = "extensions_agreed";
+
 /// The key that holds the documents whose drawings in LaTeX's own words the person agreed to typeset.
 const DRAWINGS_KEY: &str = "drawing_folders";
 
@@ -125,6 +129,23 @@ impl Settings {
         self.add(FOLDERS_KEY, key_of(folder))
     }
 
+    /// Whether the person agreed to run the macros of the extension in `folder`, whose files had this fingerprint.
+    pub fn extension_trusted(&self, folder: &Path, fingerprint: &str) -> bool {
+        let agreed = self.table().ok().and_then(|table| table.get(EXTENSIONS_KEY)?.get(key_of(folder)).cloned());
+        agreed.is_some_and(|agreed| agreed.as_str() == Some(fingerprint))
+    }
+
+    /// Remembers that the person agreed to that, for the files that have this fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set_python`].
+    pub fn trust_extension(&self, folder: &Path, fingerprint: &str) -> Result<(), SettingsError> {
+        let mut agreed = self.table()?.get(EXTENSIONS_KEY).and_then(toml::Value::as_table).cloned().unwrap_or_default();
+        agreed.insert(key_of(folder), toml::Value::String(fingerprint.to_string()));
+        self.put(EXTENSIONS_KEY, Some(toml::Value::Table(agreed)))
+    }
+
     /// Whether the person turned an extension off.
     pub fn extension_is_off(&self, id: &str) -> bool {
         self.texts(EXTENSIONS_OFF_KEY).iter().any(|off| off == id)
@@ -204,6 +225,12 @@ mod tests {
         assert!(settings.macros_trusted(&doc));
         assert!(settings.macros_trusted(&doc.join("..").join("doc")));
 
+        assert!(!settings.extension_trusted(&doc, "a1"), "a document's own macros are another question");
+        settings.trust_extension(&doc, "a1").expect("written");
+        assert!(settings.extension_trusted(&doc, "a1") && !settings.extension_trusted(&doc, "b2"));
+        settings.trust_extension(&doc, "b2").expect("written");
+        assert!(!settings.extension_trusted(&doc, "a1") && settings.extension_trusted(&doc, "b2"));
+
         settings.set_extension("exams", false).expect("written");
         assert!(settings.extension_is_off("exams") && !settings.extension_is_off("labs"));
         settings.set_extension("exams", true).expect("written");
@@ -214,6 +241,6 @@ mod tests {
         assert_eq!(settings.python(), None);
         let text = std::fs::read_to_string(folder.path().join(crate::SETTINGS_FILE)).expect("read");
         assert!(text.contains("theme") && text.contains("macro_folders"), "{text}");
-        assert_eq!(text.matches("doc").count(), 1, "{text}");
+        assert_eq!(text.matches("doc").count(), 2, "{text}");
     }
 }
