@@ -270,7 +270,7 @@ cd kit && cargo build -p decker        # the program the tests drive
 cd python && python3 -m pytest             # skipped, with a message, if it isn't built
 ```
 
-The Python message types (`decker/_wire/types.py`) are generated from the Rust types, like the
+The Python message types (`decker_kit/_wire/types.py`) are generated from the Rust types, like the
 TypeScript ones. After you change a message in `decker-host`, run:
 
 ```
