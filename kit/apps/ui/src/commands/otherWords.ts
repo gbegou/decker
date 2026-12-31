@@ -73,6 +73,7 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   save: ["write"],
   saveAs: ["duplicate", "rename"],
   undo: ["back"],
+  insertLibraryPicture: ["image", "photo", "reuse"],
   insertFigure: ["picture", "image", "photo", "graphic"],
   insertPicture: ["image", "photo", "figure"],
   insertDrawing: ["diagram", "shapes", "arrows"],

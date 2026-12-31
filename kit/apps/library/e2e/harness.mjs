@@ -68,11 +68,12 @@ export async function start({ records = {} } = {}) {
     settings,
     /** Opens a page of decker Library with these words after the address. */
     page: (query = "", options = {}) => page(`${site.address}?serve=${port}&addresses=keep${query}`, options),
-    /** A library with this text, open in a page. */
-    async open(text, { kind = "Bibliography", ...options } = {}) {
+    /** A library with this text, open in a page; `files` are put beside it. */
+    async open(text, { kind = "Bibliography", files = {}, ...options } = {}) {
       const folder = await mkdtemp(join(tmpdir(), "decker-e2e-"));
-      const file = join(folder, kind === "Bibliography" ? "library.bib" : "notations.toml");
+      const file = join(folder, { Bibliography: "library.bib", Notations: "notations.toml", Pictures: "pictures.toml" }[kind]);
       await writeFile(file, text);
+      for (const [name, content] of Object.entries(files)) await writeFile(join(folder, name), content);
       const made = await this.page(`&kind=${kind}&path=${encodeURIComponent(file)}`, options);
       await made.getByRole("heading", { level: 1 }).waitFor();
       return { page: made, file, folder };

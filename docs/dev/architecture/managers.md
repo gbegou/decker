@@ -11,7 +11,10 @@ A presentation answers the calls about notations as a document does (`slides/not
 changes the file is the same code). A new name goes in the formulas, the texts, the tables, the notes and the layouts. Entries
 of a presentation are only added, by a file, a paste or from decker Library.
 
-`OpenLibrary` (`decker-session/src/manager/`) is a `.bib` or a notation file with undo, without a document. It uses the
+## One base for three libraries
+
+`OpenLibrary` (`decker-session/src/manager/`) is a `.bib` file, a notation file or the `pictures.toml` of [a library of
+pictures](pictures.md#the-library) with undo, without a document. It uses the
 same pieces as a document's manager:
 
 | | A document or a presentation | A library |
@@ -20,6 +23,11 @@ same pieces as a document's manager:
 | A change | `BibChange`, `NotationChange`, made by `open/apply.rs` | the same |
 | What the window asks | `Call::BibEntries`, `ChangeBibEntries`, `Notations`, `ChangeNotations` | the same calls, with the number of the library |
 | Undo | the history of the document or the presentation: a step holds what the file was and what follows it in the text | texts of the file, in `OpenLibrary` |
+
+The pictures have one call of their own to list them and one to change them (`ManagerCall::Pictures`, `ChangePictures`), since a document has
+no manager of pictures. All the rest is shared: `LibraryKind` in the settings and on the command line, the reading and the writing, undo, the
+watch, the errands, the frame of the window. In the interface, what differs from one kind to another is a table, `ui/src/library/kinds.ts`:
+a new kind is an entry there, a window for its content, and its words.
 
 A library has a number like a document (`SessionId`): the host looks for it among its libraries first
 (`decker-host/src/manager/mod.rs`, `manager_call`), so the lists and the forms (`ui/src/parts/bibliography`,

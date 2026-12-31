@@ -5,9 +5,10 @@
 // tests) they are pages, whose address says what to show: `?kind=Bibliography&path=/a/b.bib`.
 
 import type { Backend } from "$ui/backend/backend";
-import { askPath, fileFilter, withExtension } from "$ui/backend/files";
+import { askPath, fileFilter } from "$ui/backend/files";
 import { SocketBackend } from "$ui/backend/socket";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
+import { ALL_KINDS, KINDS, newPath } from "$ui/library/kinds";
 import { TauriBackend } from "./tauri";
 import { say } from "$ui/words/words";
 
@@ -42,11 +43,13 @@ export interface LibraryBackend extends Backend {
   choosePapers(): Promise<string[]>;
   /** Asks the person for files of any kind, to attach. */
   chooseFiles(): Promise<string[]>;
+  /** Asks the person for pictures to add. */
+  choosePictures(): Promise<string[]>;
   /** Asks the person for one file of any kind. */
   chooseFile(): Promise<string | null>;
   /** Asks the person where to make a new library. */
   chooseNewLibrary(kind: LibraryKind): Promise<string | null>;
-  /** Asks the person for a library of either kind. */
+  /** Asks the person for a library of any kind. */
   chooseAnyLibrary(): Promise<string | null>;
   /** Asks for a document or a presentation, to know what it cites. */
   chooseCiting(): Promise<string | null>;
@@ -56,18 +59,12 @@ export interface LibraryBackend extends Backend {
   closeSelf(): void;
 }
 
-/** The name proposed for a new library. */
-export const NEW_FILE: Record<LibraryKind, string> = { Bibliography: "library.bib", Notations: "notations.toml" };
-
-/** What a library file holds, by its ending. */
-export const kindOf = (path: string): LibraryKind => (path.toLowerCase().endsWith(".toml") ? "Notations" : "Bibliography");
-
 /** The backend of a page. */
 class BrowserBackend extends SocketBackend implements LibraryBackend {
   async asked(): Promise<Asked | null> {
     const query = new URLSearchParams(location.search);
-    const kind = query.get("kind");
-    if (kind !== "Bibliography" && kind !== "Notations") return null;
+    const kind = ALL_KINDS.find((one) => one === query.get("kind"));
+    if (!kind) return null;
     return { kind, path: query.get("path"), from: query.get("from") };
   }
 
@@ -110,13 +107,17 @@ class BrowserBackend extends SocketBackend implements LibraryBackend {
     return path ? [path] : [];
   }
 
+  async choosePictures(): Promise<string[]> {
+    return this.chooseFiles();
+  }
+
   async chooseFile(): Promise<string | null> {
     return askPath(say("file.any"));
   }
 
   async chooseNewLibrary(kind: LibraryKind): Promise<string | null> {
-    const path = askPath(say("file.libraries"), NEW_FILE[kind]);
-    return path ? withExtension(path, kind === "Notations" ? "toml" : "bib") : null;
+    const path = askPath(say("file.libraries"), KINDS[kind].newFile);
+    return path ? newPath(kind, path) : null;
   }
 
   async chooseAnyLibrary(): Promise<string | null> {

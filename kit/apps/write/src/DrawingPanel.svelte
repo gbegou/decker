@@ -50,6 +50,7 @@
           cell={cellOf(drawing.selection)}
           pictures={drawing.model?.meta.pictures ?? []}
           says={(file) => drawing.pictureSays(file)}
+          onsend={(file, alt, replace) => drawing.sendPicture(file, alt, replace)}
           measure={(source) => drawing.pictureSize(source)}
           onundo={() => drawing.undo()}
           onredo={() => drawing.redo()}

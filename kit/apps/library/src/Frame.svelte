@@ -15,8 +15,9 @@
   import type { OnClash } from "$ui/wire/OnClash";
   import type { OpenPlace } from "$ui/wire/OpenPlace";
   import { say, told } from "$ui/words/words";
-  import { kindOf, type LibraryBackend } from "./backend";
+  import type { LibraryBackend } from "./backend";
   import HelpBox from "./HelpBox.svelte";
+  import { ALL_KINDS, kindOf, KINDS, nameOf } from "$ui/library/kinds";
   import OptionsBox from "./OptionsBox.svelte";
   import type { Tools } from "./tools";
 
@@ -41,7 +42,7 @@
 
   const target = $derived(places.find((one) => one.place === chosen) ?? places[0] ?? null);
   const kind = $derived(library.state.kind);
-  const own = $derived(options ? (kind === "Bibliography" ? options.bibliography : options.notations) === library.state.path : null);
+  const own = $derived(options ? KINDS[kind].own(options) === library.state.path : null);
 
   // A document that asks for the window is the one to cite in.
   $effect(() => {
@@ -178,7 +179,7 @@
 
 <div class="window">
   <header>
-    <h1 data-tip={library.state.path}>{library.name}</h1>
+    <h1 data-tip={library.state.path}>{nameOf(kind, library.state.path)}</h1>
     {#if own === true}
       <span class="badge" data-tip={say("manager.ownHelp")}>{say("manager.own")}</span>
     {:else if own === false}
@@ -210,11 +211,12 @@
         {/each}
       </select>
     </label>
-    <button type="button" class="quiet" onclick={() => void run(() => backend.showLibrary(kind === "Bibliography" ? "Notations" : "Bibliography", null))}>
-      {say(kind === "Bibliography" ? "manager.showNotations" : "manager.showBibliography")}
-    </button>
+    {#each ALL_KINDS.filter((one) => one !== kind) as other (other)}
+      <button type="button" class="quiet" onclick={() => void run(() => backend.showLibrary(other, null))}>{say(`manager.show.${other}`)}</button>
+    {/each}
     <button type="button" class="quiet" data-tip="{say('manager.openFile')} ({shownShortcut('Mod+O', mac)})" onclick={() => void openFile()}>{say("manager.openFile")}</button>
-    <button type="button" class="quiet" onclick={() => (box = "options")}>{say("manager.options")}</button>
+    <!-- The options are about papers, keys and their files: a library of pictures has none. -->
+    {#if kind !== "Pictures"}<button type="button" class="quiet" onclick={() => (box = "options")}>{say("manager.options")}</button>{/if}
     <button type="button" class="quiet" data-tip="{say('manager.help')} (F1)" onclick={() => (box = "help")}>{say("manager.help")}</button>
   </header>
   {#if library.state.error}

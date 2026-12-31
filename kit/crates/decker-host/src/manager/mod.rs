@@ -9,6 +9,7 @@
 //! | `attached.rs` | those about files: dropped, attached, stored in one folder |
 //! | `citing.rs` | where the entries are cited, and the documents that follow a new key |
 //! | `errands.rs` | what the programs of a person do for each other |
+//! | `pictures.rs` | the calls about a library of pictures |
 //! | `watch.rs` | the thread that notices what other programs write |
 //!
 //! A library has a number like a document ([`SessionId`]) and pushes like one: after every
@@ -20,6 +21,7 @@ mod attached;
 mod citing;
 mod errands;
 mod messages;
+mod pictures;
 mod watch;
 
 use std::collections::{HashMap, HashSet};
@@ -51,6 +53,8 @@ pub(crate) struct Libraries {
     neighbors: OnceLock<Arc<dyn Neighbors>>,
     /// What shows a window of a library, in the program that has them.
     shows: OnceLock<errands::Shows>,
+    /// The small pictures made for the lists of the libraries of pictures.
+    small: Mutex<pictures::SmallPictures>,
     /// Where the libraries are named, when not in the person's settings: for the tests.
     settings: OnceLock<Settings>,
 }

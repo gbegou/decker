@@ -76,7 +76,7 @@ Apps (each in its own window):
   decker write [FILE]                              decker Write: documents (.dkw)
   decker stage [FILE]                              decker Stage: presentations (.dks)
   decker talk [FILE]                               decker Talk: presents a .dks or a PDF
-  decker library [bibliography|notations] [FILE]   decker Library
+  decker library [bibliography|notations|pictures] [FILE]   decker Library
   decker FILE                                      opens the file in its app";
 
 /// The arguments of the command line.

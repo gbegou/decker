@@ -1,5 +1,5 @@
-//! A library that is open by itself: a `.bib` file or a notation file in a window of its own,
-//! with no document.
+//! A library that is open by itself: a `.bib` file, a notation file or a folder of pictures in a window of its
+//! own, with no document.
 //!
 //! [`OpenLibrary`] is to a library what `OpenDocument` is to a document, with fewer things to
 //! do. The changes are the ones a document's manager makes ([`BibChange`], [`NotationChange`]),
@@ -18,6 +18,7 @@
 //! | `mod.rs` | the open file: reading, changing, undoing, watching |
 //! | `export.rs` | a part of a library as a file of its own |
 //! | `files.rs` | the files of an entry: where each is, what may be opened; its pages on the web |
+//! | `pictures.rs` | the pictures of a library of them: one that comes in, one that goes to a document |
 //! | `papers.rs` | PDF files: an entry made from one, their text |
 //! | `proposals.rs` | what an assistant proposes, until the person says |
 //! | `profile.rs` | what a person looks for in a paper, and their other choices |
@@ -26,6 +27,7 @@
 mod export;
 mod files;
 mod papers;
+mod pictures;
 mod profile;
 mod proposals;
 mod storing;
@@ -42,6 +44,7 @@ use ts_rs::TS;
 pub use export::{read_references, ExportForm};
 pub use files::{is_opened, EntryFiles, EntryLink, FileRow, FileState};
 pub use papers::{read_paper, PaperText};
+pub use pictures::{GivenPicture, KeptPicture};
 pub use profile::{Focus, Profile};
 pub use proposals::{FieldProposal, LibraryProposal, ProposalAnswer, ProposalKind, Proposals};
 use storing::{put, put_back, Moved};
@@ -53,6 +56,7 @@ use crate::library_file::{not_a_library, LibraryNotations, LibraryText};
 use crate::notations::{notations, NotationChange, Notations};
 use crate::open::{apply, apply_notations, Applied, AppliedNotations};
 use crate::open::{BibContext, NotationContext};
+use crate::picture_library::PictureSource;
 use crate::settings::{LibraryKind, Settings};
 use crate::written::Written;
 use crate::{BibChange, BibEntriesChanged, Done, NotationsChanged};
@@ -67,6 +71,8 @@ enum Content {
     Bibliography(BibSource),
     /// The entries of a notation file.
     Notations(LibraryNotations),
+    /// What is said of the pictures of a folder.
+    Pictures(PictureSource),
 }
 
 impl Content {
@@ -75,6 +81,16 @@ impl Content {
         match kind {
             LibraryKind::Bibliography => Content::Bibliography(BibSource::parse(text)),
             LibraryKind::Notations => Content::Notations(LibraryNotations::parse(text)),
+            LibraryKind::Pictures => Content::Pictures(PictureSource::parse(text)),
+        }
+    }
+
+    /// Why the text is not what it should be. A `.bib` file with faults is read all the same, entry by entry.
+    fn error(&self) -> Option<&str> {
+        match self {
+            Content::Bibliography(_) => None,
+            Content::Notations(library) => library.set.as_ref().err().map(String::as_str),
+            Content::Pictures(source) => source.error(),
         }
     }
 }
@@ -228,7 +244,7 @@ impl OpenLibrary {
         let stamp = Written::of(path);
         let (text, encoding) = kept_text::read(path)?;
         let content = Content::parse(kind, &text);
-        if let Content::Notations(LibraryNotations { set: Err(error), .. }) = &content {
+        if let Some(error) = content.error() {
             return Err(format!("{}: {error}", path.display()));
         }
         let path = crate::full_path(path);
@@ -288,7 +304,7 @@ impl OpenLibrary {
     ///
     /// A sentence when there is no such entry.
     pub fn new_keys(&self, keys: &[String]) -> Result<Vec<(String, String)>, String> {
-        let mut source = self.bibliography().ok_or("This library holds notations, not entries.")?.clone();
+        let mut source = self.bibliography().ok_or("This library does not hold bibliography entries.")?.clone();
         let context = BibContext { library: None, cited: BTreeSet::new(), keys: self.keys() };
         let change = BibChange::MakeKeys { keys: keys.to_vec() };
         apply(&mut source, change, &context).map(|made| made.renamed).map_err(|error| error.to_string())
@@ -306,6 +322,7 @@ impl OpenLibrary {
         let text = match kind {
             LibraryKind::Bibliography => "",
             LibraryKind::Notations => "languages = [\"en\"]\n",
+            LibraryKind::Pictures => "",
         };
         kept_text::write(path, text, Encoding::Utf8)
     }
@@ -333,7 +350,7 @@ impl OpenLibrary {
     pub fn bibliography(&self) -> Option<&BibSource> {
         match &self.content {
             Content::Bibliography(source) => Some(source),
-            Content::Notations(_) => None,
+            _ => None,
         }
     }
 
@@ -342,7 +359,7 @@ impl OpenLibrary {
     pub fn notation_source(&self) -> Option<&NotationSource> {
         match &self.content {
             Content::Notations(library) => Some(&library.source),
-            Content::Bibliography(_) => None,
+            _ => None,
         }
     }
 
@@ -481,7 +498,7 @@ impl OpenLibrary {
         self.fresh()?;
         let name = self.name();
         let Content::Bibliography(source) = &self.content else {
-            return Err("This library holds notations, not entries.".to_string());
+            return Err("This library does not hold bibliography entries.".to_string());
         };
         let mut source = source.clone();
         let cited = source.entries().map(|entry| entry.key.clone()).collect();
@@ -500,7 +517,7 @@ impl OpenLibrary {
     pub fn change_notations(&mut self, change: NotationChange) -> Result<NotationsChanged, String> {
         self.fresh()?;
         let Content::Notations(library) = &self.content else {
-            return Err("This library holds entries, not notations.".to_string());
+            return Err("This library does not hold notations.".to_string());
         };
         let mut source = library.source.clone();
         let applied: AppliedNotations =

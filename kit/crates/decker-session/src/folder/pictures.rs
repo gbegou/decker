@@ -81,6 +81,33 @@ impl Folder {
         self.store(&folder, PICTURES_FOLDER, &stem, &extension, bytes)
     }
 
+    /// Writes a picture into the folder itself, not into its `figures/`: that of a library of pictures. Otherwise as
+    /// [`Folder::take_in_bytes`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Folder::take_in_bytes`].
+    pub(crate) fn keep_picture_bytes(&self, name: &str, bytes: &[u8]) -> Result<String, FolderError> {
+        let (stem, extension) = picture_name(name)?;
+        let folder = self.folder.canonicalize().map_err(|source| self.io(&self.folder, source))?;
+        self.store(&folder, "", &stem, &extension, bytes)
+    }
+
+    /// The bytes of a picture of the folder, by the name figures and slides have for it: to give it to a library.
+    ///
+    /// # Errors
+    ///
+    /// [`FolderError::NotPicture`] for a name that leads out of the folder or is no picture's; [`FolderError::Io`] when
+    /// it cannot be read.
+    pub fn picture_bytes(&self, file: &str) -> Result<Vec<u8>, FolderError> {
+        picture_name(file)?;
+        if !Path::new(file).components().all(|part| matches!(part, Component::Normal(_))) {
+            return Err(FolderError::NotPicture(file.to_string()));
+        }
+        let path = self.folder.join(file);
+        std::fs::read(&path).map_err(|source| self.io(&path, source))
+    }
+
     /// Writes a picture into `figures/` under exactly this name, replacing the picture of
     /// that name if there is one: a script that draws a figure again each time it runs
     /// wants the same file, not a new one next to the old. Otherwise as

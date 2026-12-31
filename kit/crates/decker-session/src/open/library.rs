@@ -18,6 +18,10 @@ use crate::notation_library::{NotationLibrary, NotationLibraryChange, NotationLi
 use crate::others::Others;
 use crate::settings::{LibraryKind, Settings};
 
+/// Why a document does not choose the library of pictures: it only gives to it and takes from it, through
+/// decker Library, and shows no list of it.
+pub(crate) const NOT_FROM_HERE: &str = "Choose the picture library in decker Library.";
+
 impl OpenDocument {
     /// The person's library as last read (empty until a window asked for it).
     pub fn library(&self) -> &Library {
@@ -75,6 +79,7 @@ impl OpenDocument {
         match kind {
             LibraryKind::Bibliography => self.library.choose(path)?,
             LibraryKind::Notations => self.notation_library.choose(path)?,
+            LibraryKind::Pictures => return Err(NOT_FROM_HERE.to_string()),
         }
         Ok(LibraryChanged { count: 0 })
     }

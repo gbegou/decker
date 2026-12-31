@@ -73,6 +73,9 @@ its panel. They come back wherever you use the same picture, and they follow it 
 - Many photo files already say who took them. If yours does, you'll see **Fill from file**, which copies that into the
   fields. decker reads it on your computer and sends nothing.
 
+**Send to library** keeps the picture, with its caption and credit, in your [picture library](../library/pictures.md), ready for your next
+talk. **Insert, Picture from library…** brings it back.
+
 To credit everyone in one place, choose **Slide, New credits slide**. It lists all the credits with their slide numbers,
 including any you don't show next to the picture, and keeps itself up to date.
 

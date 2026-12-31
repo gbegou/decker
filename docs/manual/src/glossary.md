@@ -181,7 +181,8 @@ decker compute a value](write/values.md#let-decker-compute-a-value).
 The one `.bib` file, or the one notations file, that you use for all your documents. If you've used other programs, you
 may call it your master library. A document keeps its own copy of what it takes from there, so your co-authors don't
 need your library. See [Your bibliography library](library/bibliography.md) and [Your notation
-library](library/notations.md).
+library](library/notations.md). You can also keep the pictures you use often in a folder: see [Your picture
+library](library/pictures.md).
 
 ### Manager
 
@@ -257,7 +258,7 @@ others](write/versions.md#working-with-others).
 ### Send and receive
 
 **Send** puts your changes in the shared place. **Receive changes** brings in the others', as tracked changes. (**Send
-to library** is different: it copies an entry or a notation to your own library.) See [Working with
+to library** is different: it copies an entry, a notation or a picture to your own library.) See [Working with
 others](write/versions.md#working-with-others).
 
 ### Tracked change

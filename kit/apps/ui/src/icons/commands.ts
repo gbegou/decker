@@ -22,6 +22,7 @@ export const COMMAND_ICONS: Partial<Record<CommandId, IconName>> = {
   bulletList: "bullets",
   numberList: "numbers",
   insertFigure: "picture",
+  insertLibraryPicture: "picture",
   insertTable: "table",
   insertCitation: "citation",
   addComment: "comment",

@@ -2,7 +2,9 @@
 // it, in the corner of the slide or at its foot.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { firstSheet, lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
@@ -132,5 +134,34 @@ test("a slide of all the credits is added, and says what to do while there is no
   await page.locator("[data-slide-item]").nth(3).click();
   await until(async () => (await page.getByText("Your picture credits show here.").count()) === 0, "the list");
   assert.equal(await page.locator("aside.right button.error").count(), 0);
+  await page.close();
+});
+
+test("a picture is sent to the library with its words, and what the library says otherwise is asked about", async () => {
+  const { page, panel } = await withPicture();
+  const folder = await mkdtemp(join(tmpdir(), "decker-e2e-pictures-"));
+  const library = join(folder, "pictures.toml");
+  await writeFile(library, "");
+  const settings = join(rig.settingsFolder, "settings.toml");
+  const before = await readFile(settings, "utf8").catch(() => "");
+  await writeFile(settings, `pictures_library = ${JSON.stringify(library)}\n${before}`);
+
+  const send = panel.getByRole("button", { name: "Send to library", exact: true });
+  await panel.locator("[data-picture-field=author]").fill("Ana Le Gall");
+  // What is still in the field goes along.
+  await send.click();
+  await panel.getByText("Sent to library").waitFor();
+  assert.match(await readFile(library, "utf8"), /file = "tank\.png"\ncredit = "Ana Le Gall"/);
+  await send.click();
+  await panel.getByText("Already in library").waitFor();
+
+  await panel.locator("[data-picture-field=author]").fill("Ben Gallois");
+  await send.click();
+  await panel.getByText("The library says something else: Credit. Replace it?").waitFor();
+  assert.match(await readFile(library, "utf8"), /credit = "Ana Le Gall"/, "nothing yet");
+  await panel.getByRole("button", { name: "Replace in library" }).click();
+  await panel.getByText("Library updated").waitFor();
+  assert.match(await readFile(library, "utf8"), /credit = "Ben Gallois"/);
+  await writeFile(settings, before);
   await page.close();
 });

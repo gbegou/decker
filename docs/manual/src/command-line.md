@@ -12,6 +12,7 @@ decker write report.dkw
 decker stage
 decker talk talk.dks
 decker library bibliography
+decker library pictures
 ```
 
 You can leave the file out. You can also leave the app out: `decker report.dkw` opens decker Write.

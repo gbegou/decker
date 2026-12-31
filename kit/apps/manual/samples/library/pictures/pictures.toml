@@ -1,0 +1,36 @@
+[[pictures]]
+file = "pendulum.png"
+caption = "The pendulum and its release"
+credit = "Ana Lopes"
+license = "CC BY 4.0"
+link = "https://example.org/pendulum"
+alt = "A bob on a rod, held at an angle from the vertical"
+keywords = ["pendulum", "setup"]
+
+[[pictures]]
+file = "timing-gate.svg"
+caption = "A light gate at the lowest point"
+credit = "Ana Lopes"
+license = "CC BY 4.0"
+alt = "A bob passing between a lamp and a sensor"
+keywords = ["measurement", "setup"]
+
+[[pictures]]
+file = "protractor.svg"
+caption = "Reading the release angle"
+credit = "Jonas Weber"
+alt = "A half circle with a mark every fifteen degrees"
+keywords = ["measurement"]
+
+[[pictures]]
+file = "period.png"
+caption = "Period against amplitude"
+credit = "Ana Lopes"
+alt = "A curve that rises with the amplitude"
+keywords = ["pendulum", "result"]
+
+[[pictures]]
+file = "lab-logo.svg"
+caption = "Logo of the laboratory"
+alt = "Three waves in a circle"
+keywords = ["logo"]
