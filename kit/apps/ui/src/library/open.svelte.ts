@@ -85,6 +85,8 @@ export interface UsedEntries {
   clashes: string[];
   /** Those with another key there than they came with, or than they had. */
   renamed: [string, string][];
+  /** Whether a picture came with its credit printed, since its license asks for it. */
+  credited: boolean;
 }
 
 export class OpenLibrary {
@@ -183,6 +185,12 @@ export class OpenLibrary {
   async smallPicture(file: string): Promise<string | null> {
     const reply = await this.ask({ type: "SmallPicture", value: { session: this.session, file } });
     return reply?.type === "SmallPicture" && reply.value ? `data:image/png;base64,${reply.value}` : null;
+  }
+
+  /** The pictures of the library that the document at `place` has copies of, whatever their names there. */
+  async picturesIn(place: string): Promise<string[]> {
+    const reply = await this.ask({ type: "PicturesIn", value: { session: this.session, place } });
+    return reply?.type === "Names" ? reply.value : [];
   }
 
   /** Copies a picture file into the library. Those with the same `group` are one step of undo. */
@@ -350,7 +358,7 @@ export class OpenLibrary {
    */
   async use(names: string[], place: string, how: { insert: boolean; clash: OnClash }): Promise<UsedEntries> {
     const reply = await this.ask({ type: "Use", value: { session: this.session, names, place, ...how } });
-    return reply?.type === "Used" ? reply.value : { clashes: [], renamed: [] };
+    return reply?.type === "Used" ? reply.value : { clashes: [], renamed: [], credited: false };
   }
 
   /** The keys entries would get if they were made again: those that would change, old and new. */
@@ -368,7 +376,7 @@ export class OpenLibrary {
   /** Has an open document take keys that changed, in its text and in its own entries. */
   async followKeys(place: string, renamed: [string, string][]): Promise<UsedEntries> {
     const reply = await this.ask({ type: "FollowKeys", value: { place, renamed } });
-    return reply?.type === "Used" ? reply.value : { clashes: [], renamed: [] };
+    return reply?.type === "Used" ? reply.value : { clashes: [], renamed: [], credited: false };
   }
 
   /** The key an entry being written would get; `old` is the one it has. */

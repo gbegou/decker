@@ -94,6 +94,7 @@ export const library = {
   // What was done.
   "manager.cited": status("Cited in {name}"),
   "manager.inserted": status("Inserted in {name}"),
+  "manager.insertedCredited": status("Inserted in {name}. Its credit shows too, because its license asks for one."),
   "manager.added": status("Added to {name}"),
   "manager.exported": status("Exported to {path}"),
   "manager.copied": status("Copied"),
@@ -296,6 +297,9 @@ export const library = {
   "picture.sent.Joined": status("Library updated"),
   "picture.sent.Same": status("Already in library"),
   "picture.differs": question("The library says something else: {fields}. Replace it?"),
+  "picture.librarySays": hint("Your library says: {words}"),
+  "picture.useLibrary": command("Use library version"),
+  "picture.inLibrary": status("In library"),
   "picture.replaceThere": command("Replace in library"),
   "picture.keepThere": command("Keep library version"),
   "picture.field.Caption": label("Caption"),

@@ -139,7 +139,8 @@ impl Presentation {
     }
 
     /// The files of the pictures its slides, its layouts and its themes show.
-    fn picture_files(&self) -> BTreeSet<String> {
+    #[must_use]
+    pub fn picture_files(&self) -> BTreeSet<String> {
         let mut found = BTreeSet::new();
         self.slides().iter().for_each(|slide| gather_pictures(&slide.elements, &mut found));
         self.layouts().iter().for_each(|layout| gather_pictures(&layout.elements, &mut found));

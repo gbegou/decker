@@ -17,12 +17,13 @@ use decker_doc::PictureInfo;
 use decker_session::{
     Folder, FolderError, GivenPicture, KeptPicture, LibraryKind, LibraryPicture, OnClash, OpenLibrary,
 };
+use decker_text::Text;
 use decker_typeset::{typeset_picture, Engine};
 
 use super::answers::{done, said};
-use super::errands::Done;
+use super::errands::{Done, Errand};
 use super::locked;
-use super::messages::{ManagerCall, ManagerReply};
+use super::messages::{ManagerCall, ManagerReply, TextsHere};
 use crate::host::{unknown, Host};
 use crate::messages::{OpenedKind, Reply, SessionId};
 
@@ -100,7 +101,9 @@ impl Host {
                 Ok(bytes) => self.keep_picture(session, &name, &bytes, group),
                 Err(error) => Reply::Failed(format!("Could not read the picture: {error}")),
             },
-            ManagerCall::SendPicture { session, file, alt, clash } => self.send_picture(session, file, &alt, clash),
+            ManagerCall::SendPicture { session, file, texts, clash } => self.send_picture(session, file, &texts, clash),
+            ManagerCall::PictureThere { session, file, caption } => self.picture_there(session, &file, &caption),
+            ManagerCall::PicturesIn { session, place } => self.pictures_in(session, PathBuf::from(place)),
             _ => Reply::Failed("This call is not about a library.".to_string()),
         }
     }
@@ -134,25 +137,56 @@ impl Host {
         said(ManagerReply::SmallPicture(small))
     }
 
-    /// Copies a picture of an open document or presentation into the person's own library, with what is known of it.
-    fn send_picture(&self, session: SessionId, file: String, alt: &str, clash: OnClash) -> Reply {
-        let Some(path) = self.library_settings().library(LibraryKind::Pictures) else {
-            return said(ManagerReply::NoLibrary);
-        };
-        let (here, there) = (file.clone(), file.clone());
-        let found = self
-            .on_document(session, move |open| (known(open.folder(), open.document().meta.picture(&here), &here), None))
+    /// What an open document or presentation knows of one of its pictures, and the bytes of the file.
+    fn known_picture(&self, session: SessionId, file: &str) -> Option<Known> {
+        let (here, there) = (file.to_string(), file.to_string());
+        self.on_document(session, move |open| (known(open.folder(), open.document().meta.picture(&here), &here), None))
             .or_else(|| {
                 self.on_presentation(session, move |open| {
                     (known(open.folder(), open.presentation().meta.picture(&there), &there), false)
                 })
-            });
-        let (info, bytes) = match found {
+            })
+    }
+
+    /// What the person's library says of a picture of an open document. A library that cannot be read says nothing:
+    /// nobody asked for it here, and its own window tells why.
+    fn picture_there(&self, session: SessionId, file: &str, caption: &Text) -> Reply {
+        // The windows of the document are told when the library changes, and ask again.
+        locked(&self.libraries.asked).insert(session);
+        self.watch_libraries();
+        let find = || {
+            let library =
+                OpenLibrary::open(&self.library_settings().library(LibraryKind::Pictures)?, LibraryKind::Pictures);
+            let (info, bytes) = self.known_picture(session, file)?;
+            // A picture of which nothing is known has no name in what is known of it either.
+            let info = PictureInfo { file: file.to_string(), ..info }.captioned(caption);
+            library.ok()?.picture_there(&info, &bytes.ok()?)
+        };
+        said(ManagerReply::PictureThere(find()))
+    }
+
+    /// The pictures of an open library that the document at a path has copies of.
+    fn pictures_in(&self, session: SessionId, place: PathBuf) -> Reply {
+        let Some(library) = self.library_of(session) else { return unknown(session) };
+        let files = match self.send_out(Errand::Used(LibraryKind::Pictures, place)) {
+            Done::Names(files) => files.into_iter().map(PathBuf::from).collect::<Vec<_>>(),
+            Done::Failed(why) => return Reply::Failed(why),
+            _ => Vec::new(),
+        };
+        said(ManagerReply::Names(locked(&library).pictures_among(&files)))
+    }
+
+    /// Copies a picture of an open document or presentation into the person's own library, with what is known of it.
+    fn send_picture(&self, session: SessionId, file: String, texts: &TextsHere, clash: OnClash) -> Reply {
+        let Some(path) = self.library_settings().library(LibraryKind::Pictures) else {
+            return said(ManagerReply::NoLibrary);
+        };
+        let (info, bytes) = match self.known_picture(session, &file) {
             Some((info, Ok(bytes))) => (info, bytes),
             Some((_, Err(error))) => return Reply::Failed(error.to_string()),
             None => return unknown(session),
         };
-        let known = LibraryPicture::of(&info, alt);
+        let known = LibraryPicture::of(&info.captioned(&texts.caption), &texts.alt);
         // Opened for this alone: the windows that show it, here or in decker Library, see that the file changed.
         let library = OpenLibrary::open(&path, LibraryKind::Pictures);
         kept(library.and_then(|mut open| open.keep_picture(&file, &bytes, known, clash)))
@@ -174,12 +208,12 @@ impl Host {
             })
         } else {
             self.on_document(session, move |open| match open.insert_library_pictures(given) {
-                Ok(done) => (Ok(()), Some(done)),
+                Ok((done, credited)) => (Ok(credited), Some(done)),
                 Err(why) => (Err(why), None),
             })
         };
         match done {
-            Some(Ok(())) => Done::Given { clashes: Vec::new(), renamed: Vec::new() },
+            Some(Ok(credited)) => Done::Given { clashes: Vec::new(), renamed: Vec::new(), credited },
             Some(Err(why)) => Done::Failed(why),
             None => Done::NotHere,
         }

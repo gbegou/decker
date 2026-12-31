@@ -87,6 +87,18 @@ mod tests {
     }
 
     #[test]
+    fn in_word_the_credit_is_on_the_right_as_on_the_pages() {
+        let (folder, document) = tanks();
+        let written = crate::docx::write(&decker_doc::Printed::of(&document), folder.path()).expect("a Word file");
+        let mut file = zip::ZipArchive::new(std::io::Cursor::new(&written.bytes)).expect("a zip");
+        let mut styles = String::new();
+        let mut part = file.by_name("word/styles.xml").expect("the styles");
+        std::io::Read::read_to_string(&mut part, &mut styles).expect("text");
+        let style = styles.split("<w:style ").find(|one| one.contains("w:styleId=\"PictureCredit\"")).expect("it");
+        assert!(style.contains("<w:jc w:val=\"right\"/>"), "{style}");
+    }
+
+    #[test]
     fn a_typst_source_gives_them_back() {
         let (_folder, document) = tanks();
         let source = decker_typeset::write_readable(&document, &decker_typeset::Options::default());

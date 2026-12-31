@@ -32,6 +32,9 @@ import type { Now } from "../wire/Now";
 import type { Offer } from "../wire/Offer";
 import type { Outside } from "../wire/Outside";
 import type { PictureInfo } from "../wire/PictureInfo";
+import type { PictureThere } from "../wire/PictureThere";
+import type { Text } from "../wire/Text";
+import type { TextsHere } from "../wire/TextsHere";
 import type { PdfChoices } from "../wire/PdfChoices";
 import type { Push } from "../wire/Push";
 import type { Reply } from "../wire/Reply";
@@ -447,14 +450,21 @@ export abstract class OpenFile {
   }
 
   /**
-   * Copies a picture of this file into the person's library, with its caption and its credit; `replace` puts them in the
+   * Copies a picture of this file into the person's library, with its caption and its credit. `texts` are those of the figure
+   * or of the slide: a caption printed there goes along when the picture has none. `replace` puts them in the
    * place of what the library says otherwise. Without a library, the window that makes one is shown: gives `null`.
    */
-  async sendPicture(file: string, alt: string, replace: boolean): Promise<KeptPicture | null> {
-    const reply = await askLibraries(this.backend, { type: "SendPicture", value: { session: this.session, file, alt, clash: replace ? "Replace" : "Ask" } });
+  async sendPicture(file: string, texts: TextsHere, replace: boolean): Promise<KeptPicture | null> {
+    const reply = await askLibraries(this.backend, { type: "SendPicture", value: { session: this.session, file, texts, clash: replace ? "Replace" : "Ask" } });
     if (reply?.type === "PictureKept") return reply.value;
     await showLibrary(this.backend, "Pictures", this.session);
     return null;
+  }
+
+  /** What the person's library says of a picture of this file; `null` when they have none, or it is not in it. */
+  async pictureThere(file: string, caption: Text): Promise<PictureThere | null> {
+    const reply = await askLibraries(this.backend, { type: "PictureThere", value: { session: this.session, file, caption } });
+    return reply?.type === "PictureThere" ? reply.value : null;
   }
 
   /**

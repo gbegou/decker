@@ -151,14 +151,22 @@ test("a picture is sent to the library with its words, and what the library says
   // What is still in the field goes along.
   await send.click();
   await panel.getByText("Sent to library").waitFor();
-  assert.match(await readFile(library, "utf8"), /file = "tank\.png"\ncredit = "Ana Le Gall"/);
+  assert.match(await readFile(library, "utf8"), /file = "tank\.png"\ncaption = "The wave tank"\ncredit = "Ana Le Gall"/);
   await send.click();
   await panel.getByText("Already in library").waitFor();
+
+  // What the library says otherwise is offered, and taken only when the person says so.
+  await writeFile(library, (await readFile(library, "utf8")).replace("Ana Le Gall", "Ana Le Gall, Ifremer"));
+  await panel.getByText("Your library says: Ana Le Gall, Ifremer").waitFor();
+  assert.equal(await panel.locator("[data-picture-field=author]").inputValue(), "Ana Le Gall");
+  await panel.getByRole("button", { name: "Use library version" }).click();
+  await until(async () => (await panel.locator("[data-picture-field=author]").inputValue()) === "Ana Le Gall, Ifremer", "the credit of the library");
+  await panel.getByText("In library", { exact: true }).waitFor();
 
   await panel.locator("[data-picture-field=author]").fill("Ben Gallois");
   await send.click();
   await panel.getByText("The library says something else: Credit. Replace it?").waitFor();
-  assert.match(await readFile(library, "utf8"), /credit = "Ana Le Gall"/, "nothing yet");
+  assert.match(await readFile(library, "utf8"), /credit = "Ana Le Gall, Ifremer"/, "nothing yet");
   await panel.getByRole("button", { name: "Replace in library" }).click();
   await panel.getByText("Library updated").waitFor();
   assert.match(await readFile(library, "utf8"), /credit = "Ben Gallois"/);

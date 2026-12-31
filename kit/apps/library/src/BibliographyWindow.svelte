@@ -15,6 +15,7 @@
   import BibEntryForm from "$ui/parts/bibliography/BibEntryForm.svelte";
   import { editOf, emptyBibEntry, filterBibEntries, importLine, sortBibEntries, type SortBy } from "$ui/parts/bibliography/bibEntries";
   import FieldReview from "$ui/parts/library/FieldReview.svelte";
+  import ManagedList from "$ui/parts/library/ManagedList.svelte";
   import UnsavedForm from "$ui/parts/library/UnsavedForm.svelte";
   import type { LibraryProposal } from "$ui/wire/LibraryProposal";
   import type { BibEntryRow } from "$ui/wire/BibEntryRow";
@@ -26,7 +27,7 @@
   import { identifierOf } from "./batch.svelte";
   import BatchBox from "./BatchBox.svelte";
   import EntryDetail from "./EntryDetail.svelte";
-  import EntryList from "./EntryList.svelte";
+  import EntryRow from "./EntryRow.svelte";
   import { Files, targetAt } from "./files.svelte";
   import FilingBox from "./FilingBox.svelte";
   import ExportBox from "./ExportBox.svelte";
@@ -85,8 +86,7 @@
   let form: BibEntryForm | undefined = $state();
   let paste: ImportSide | undefined = $state();
   let detail: EntryDetail | undefined = $state();
-  let list: EntryList | undefined = $state();
-  let search: HTMLInputElement | undefined = $state();
+  let list: { focus: () => void; find: () => void } | undefined = $state();
 
   const all = $derived(entries?.entries ?? []);
   const listed = $derived.by(() => {
@@ -325,23 +325,13 @@
     const mod = mac ? event.metaKey : event.ctrlKey;
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
     const key = event.key.toLowerCase();
-    if (mod && key === "f") search?.select();
-    else if (key === "/" && !typing && !mod) search?.select();
+    if (mod && key === "f") list?.find();
+    else if (key === "/" && !typing && !mod) list?.find();
     else if (mod && key === "n") openForm(emptyBibEntry(), null, []);
     else if (mod && key === "enter") void tools.use(chosen.keys, true);
     else if (key === "escape" && side.type !== "entry") leave(() => ((side = { type: "entry" }), list?.focus()));
     else return;
     event.preventDefault();
-  }
-
-  /** From the search, the arrow down and Enter go to the entries found. */
-  function searchKey(event: KeyboardEvent): void {
-    if (event.key !== "ArrowDown" && event.key !== "Enter") return;
-    event.preventDefault();
-    event.stopPropagation();
-    const first = listed[0];
-    if (first && !listed.some((entry) => entry.key === chosen.at)) choose(only(first.key));
-    list?.focus();
   }
 
   /** What is pasted outside a field is added. */
@@ -356,8 +346,8 @@
   // The search has the keyboard from the start, as soon as there is something to search.
   let started = false;
   $effect(() => {
-    if (search && !started) search.focus();
-    started = started || search !== undefined;
+    if (list && !started) list.find();
+    started = started || list !== undefined;
   });
 
   /** The column at the right. */
@@ -413,14 +403,27 @@
         <button type="button" onclick={() => leave(() => (side = { type: "lookUp", text: "", for: null }))}>{say("manager.lookUp")}</button>
         <button type="button" disabled={all.length === 0} onclick={() => (exporting = true)}>{say("manager.export")}</button>
       </div>
-      <div class="bar">
-        <input type="search" bind:this={search} bind:value={query} data-tip={say("manager.searchHelp")} aria-label={say("manager.search")} placeholder={say("manager.search")} onkeydown={searchKey} />
-        <select bind:value={sort} aria-label={say("bibliography.sort")}>
-          {#each SORTS as by (by)}<option value={by}>{say(`bibliography.sort.${by}`)}</option>{/each}
-        </select>
-      </div>
       <div class="list">
-        <EntryList bind:this={list} entries={listed} {chosen} over={files.held?.key ?? null} empty={say(all.length === 0 ? "manager.empty" : "manager.nothing")} onchoose={choose} onedit={edit} ondelete={remove} />
+        <ManagedList
+          bind:this={list}
+          items={listed}
+          shape={{ type: "rows", height: 56 }}
+          keyOf={(entry) => entry.key}
+          label={say("manager.list")}
+          empty={say(all.length === 0 ? "manager.empty" : "manager.nothing")}
+          choice={{ chosen, many: true, onchoose: choose, onopen: edit, ondelete: remove }}
+          over={files.held?.key ?? null}
+          bind:query
+          searchLabel={say("manager.search")}
+          searchHelp={say("manager.searchHelp")}
+        >
+          {#snippet beside()}
+            <select bind:value={sort} aria-label={say("bibliography.sort")}>
+              {#each SORTS as by (by)}<option value={by}>{say(`bibliography.sort.${by}`)}</option>{/each}
+            </select>
+          {/snippet}
+          {#snippet row(entry)}<EntryRow {entry} />{/snippet}
+        </ManagedList>
       </div>
       <p class="status hint">
         {say("manager.shown", { shown: listed.length, count: all.length })}{chosen.keys.length > 1 ? ` · ${say("manager.chosen", { count: chosen.keys.length })}` : ""}
@@ -573,18 +576,19 @@
     gap: var(--space-3);
     padding: var(--space-4) var(--space-5) 0;
   }
-  .bar input {
-    flex: 1;
-  }
   .bar button {
     padding-inline: var(--space-4);
     white-space: nowrap;
   }
   .list {
     flex: 1;
+    display: flex;
+    flex-direction: column;
     min-height: 0;
-    margin-top: var(--space-4);
-    border-top: 1px solid var(--line);
+  }
+  .list > :global(.search) {
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--line);
   }
   .status {
     padding: var(--space-3) var(--space-5);

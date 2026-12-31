@@ -10,6 +10,8 @@ import type { PictureLibraryChange } from "./PictureLibraryChange";
 import type { Profile } from "./Profile";
 import type { ProposalAnswer } from "./ProposalAnswer";
 import type { SessionId } from "./SessionId";
+import type { Text } from "./Text";
+import type { TextsHere } from "./TextsHere";
 
 /**
  * What a window of a library asks.
@@ -136,9 +138,9 @@ session: SessionId,
  */
 file: string, 
 /**
- * The description it has where it was chosen.
+ * What is said of it where it was chosen.
  */
-alt: string, 
+texts: TextsHere, 
 /**
  * Whether what the library says otherwise is replaced (`Replace`) or named in the answer.
  */
@@ -391,6 +393,26 @@ renamed: Array<[string, string]>, } } | { "type": "Places" } | { "type": "UsedIn
  * What to look for.
  */
 kind: LibraryKind, 
+/**
+ * The path of the document.
+ */
+place: string, } } | { "type": "PictureThere", "value": { 
+/**
+ * The document.
+ */
+session: SessionId, 
+/**
+ * The picture, as the document names it.
+ */
+file: string, 
+/**
+ * The caption printed under it: that of the picture when it has none of its own.
+ */
+caption: Text, } } | { "type": "PicturesIn", "value": { 
+/**
+ * The library.
+ */
+session: SessionId, 
 /**
  * The path of the document.
  */

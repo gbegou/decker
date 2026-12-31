@@ -115,6 +115,12 @@ test("somebody else has their own program, and the window of a library opens", a
   assert.match(await good("open", "write", "--person", "ben", "--folder", join(folder, "ben")), /write-2 of ben/);
   assert.match(await good("click", "Bibliography library"), /new window is in front: library-1/);
   assert.match(await good("windows"), /\* library-1 .*ben/);
+  // One window for a library, whether it was there before the document asked or not.
+  await good("click", "New library…");
+  await good("choose", "--new", "mine.bib");
+  await good("click", "Bibliography library", "--in", "write-2");
+  assert.match(await good("windows"), /\* library-1 .*ben/);
+  assert.doesNotMatch(await good("windows"), /library-2/);
   await good("close");
   assert.match(await good("click", "Your name", "--in", "write-2"), /Clicked/);
 });

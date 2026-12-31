@@ -106,13 +106,14 @@
   /** Puts entries in the document at `place`. When it has some of these names with another content, the person is asked, and this is called again with the answer. */
   async function give(names: string[], insert: boolean, onClash: OnClash, place: OpenPlace): Promise<void> {
     await run(async () => {
-      const { clashes, renamed } = await library.use(names, place.place, { insert, clash: onClash });
+      const { clashes, renamed, credited } = await library.use(names, place.place, { insert, clash: onClash });
       if (clashes.length > 0) {
         clash = { names, keys: clashes, insert, place };
         return null;
       }
       // Under another key there than here: what is written in the text is that one.
       if (renamed.length > 0) return say(insert ? "manager.citedAs" : "manager.addedAs", { name: place.name, keys: renamed.map(([, key]) => key).join(", ") });
+      if (credited) return say("manager.insertedCredited", { name: place.name });
       return say(insert ? (kind === "Bibliography" ? "manager.cited" : "manager.inserted") : "manager.added", { name: place.name });
     });
   }

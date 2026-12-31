@@ -267,7 +267,8 @@ impl Writer<'_> {
         let panel = format!("<w:sz w:val=\"{}\"/>", half_points(self.layout.captions.panel_size * size));
         sheet.paragraph("PanelCaption", "Panel Caption", "Caption", "", &panel);
         let small = format!("<w:sz w:val=\"{}\"/>", half_points(0.85 * size));
-        let credit = format!("<w:keepNext/>{}", around(0.0, 0.4 * size));
+        // On the right, as on decker's pages: it is not read as a part of the caption.
+        let credit = format!("<w:keepNext/>{}", around(0.0, 0.4 * size)).replace("\"center\"", "\"right\"");
         sheet.paragraph("PictureCredit", "Picture Credit", "Caption", &credit, &small);
         let credits = "<w:spacing w:after=\"60\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/>";
         sheet.paragraph("PictureCredits", "Picture Credits", "Normal", credits, "");

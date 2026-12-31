@@ -139,11 +139,19 @@ It is a folder: the pictures, and `pictures.toml`, which has the `[[pictures]]` 
 files, for the reasons above, and a folder can be synced and looked at without decker.
 
 - **To the library** (`ManagerCall::SendPicture`): the host reads the file and what the title block says of it, and opens the library for
-  that one change. A picture that is there already, byte for byte, is found whatever its name: empty fields
+  that one change. The caption printed under the figure goes along when the picture has none of its own
+  (`PictureInfo::captioned`): a reader sees one caption. A picture that is there already, byte for byte, is found whatever its name: empty fields
   are filled, and what differs is named in the answer for the person to decide (`OpenLibrary::keep_picture`).
 - **From the library** (`ManagerCall::Use`, the call of the entries too): the errand carries the path of the library instead of a text, and
   the program that has the document reads the pictures. The copy, what is known of it and the figure are one step of
-  undo (`insert_library_pictures`, in `open/` and `slides/`). What the document says already of the same picture stays.
+  undo (`insert_library_pictures`, in `open/` and `slides/`). What the document says already of the same picture stays. A credit is printed at once when its license asks for it
+  (`Credit::must_be_shown`), and the answer says so.
+- **What the library says since** (`ManagerCall::PictureThere`): the panel of a picture asks whether the library has the same file and
+  what it says otherwise, and asks again when the library changes. The answer is a line with a button
+  (`parts/inspect/PictureLibrary.svelte`), never a change: a caption often differs on purpose. The alt text is not compared, since a
+  document has one for each figure.
+- **In document** (`ManagerCall::PicturesIn`): the document lists the paths of its pictures, and the library compares the files, by length
+  and then byte for byte. The names are of no use, since a copy may have another.
 - **Removing** takes the entry out and leaves the file: Undo brings back the words, and a file it could not bring back would be lost.
 - **Small pictures** are drawn by Typst, which reads every format a page can show and runs nothing an SVG holds. The host keeps them
   until the file changes. The window asks for one when it comes in sight.

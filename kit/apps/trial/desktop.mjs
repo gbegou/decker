@@ -112,8 +112,16 @@ export function startDesk(folder) {
     const { address } = await siteOf("library");
     const about = Object.entries({ kind, path, from }).map(([name, value]) => (value ? `&${name}=${encodeURIComponent(value)}` : ""));
     const wanted = `${address}?serve=${person.port}&addresses=keep${about.join("")}`;
-    const open = [...windows.values()].find((one) => one.person === person && one.page.url() === wanted);
-    if (open) return void (desk.front = open);
+    // As the program does (`crates/decker/src/apps/library.rs`): a file has one window, whichever document asks for it.
+    const shows = ({ page }) => {
+      const said = new URL(page.url()).searchParams;
+      return page.url().startsWith(address) && said.get("kind") === kind && said.get("path") === (path ?? null);
+    };
+    const open = [...windows.values()].find((one) => one.person === person && shows(one));
+    if (open) {
+      await open.page.evaluate((from) => window.dispatchEvent(new CustomEvent("decker-asked", { detail: from })), from ?? null);
+      return void (desk.front = open);
+    }
     await (await person.context.newPage()).goto(wanted);
   };
 

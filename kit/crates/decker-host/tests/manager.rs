@@ -222,7 +222,7 @@ fn an_entry_goes_to_the_document_another_program_has_open() {
 
 /// What a document answers when nothing got another key.
 fn given(clashes: &[&str]) -> ManagerReply {
-    ManagerReply::Used { clashes: clashes.iter().map(ToString::to_string).collect(), renamed: vec![] }
+    ManagerReply::Used { clashes: clashes.iter().map(ToString::to_string).collect(), renamed: vec![], credited: false }
 }
 
 #[test]
@@ -253,7 +253,10 @@ fn where_a_key_is_cited_is_known_before_it_changes_and_an_open_document_follows(
 
     let place = folder.display().to_string();
     let follow = ManagerCall::FollowKeys { place, renamed: new.clone() };
-    assert_eq!(managers.asks(follow), ManagerReply::Used { clashes: vec![], renamed: vec![new[1].clone()] });
+    assert_eq!(
+        managers.asks(follow),
+        ManagerReply::Used { clashes: vec![], renamed: vec![new[1].clone()], credited: false }
+    );
     let Reply::Source(text) = write.host.call(Call::Source { session: document }) else { panic!("a text") };
     assert!(text.contains("[@poe2002waves]"), "{text}");
 }
@@ -289,7 +292,7 @@ fn a_presentation_that_has_the_key_cites_the_entry_that_comes_by_its_new_one() {
         insert: true,
     };
     let renamed = vec![("poe".to_string(), "poewaves".to_string())];
-    assert_eq!(app.asks(give), ManagerReply::Used { clashes: vec![], renamed: renamed.clone() });
+    assert_eq!(app.asks(give), ManagerReply::Used { clashes: vec![], renamed: renamed.clone(), credited: false });
     assert!(model().to_string().contains("poewaves"), "the one that came is cited");
     // It is found when keys change, but its presentation keeps the old ones, and says so.
     let ask = ManagerCall::CitedIn { session, keys: vec!["poewaves".into()], also: None };
@@ -329,7 +332,7 @@ fn a_notation_of_the_library_is_inserted_in_a_presentation_and_undone_with_its_f
         clash: OnClash::Ask,
         insert: true,
     };
-    assert_eq!(app.asks(give), ManagerReply::Used { clashes: vec![], renamed: vec![] });
+    assert_eq!(app.asks(give), ManagerReply::Used { clashes: vec![], renamed: vec![], credited: false });
     let rows = || call(json!({"type": "Notations", "value": {"session": slides}}))["value"]["rows"].clone();
     assert_eq!(rows()[0]["entry"]["name"], "depth");
     assert_eq!(rows()[0]["uses"].as_array().map(Vec::len), Some(1), "it is in the title: {}", rows());

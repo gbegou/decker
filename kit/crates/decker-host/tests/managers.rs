@@ -262,7 +262,7 @@ fn a_picture_goes_from_a_document_to_the_library_and_from_it_to_a_presentation()
         let paper = document(host, home, text);
         std::fs::create_dir_all(home.join("paper/figures")).expect("made");
         std::fs::write(home.join("paper/figures/tank.svg"), PICTURE).expect("written");
-        let send = |file: &str| json!({"session": paper, "file": file, "alt": "A tank.", "clash": "Ask"});
+        let send = |file: &str| json!({"session": paper, "file": file, "texts": {"alt": "A tank.", "caption": []}, "clash": "Ask"});
         // Without a library, the window is told so and nothing is written.
         assert_eq!(manager(host, "SendPicture", send("figures/tank.svg"))["type"], "NoLibrary");
 
@@ -295,5 +295,80 @@ fn a_picture_goes_from_a_document_to_the_library_and_from_it_to_a_presentation()
         let text = source(host, shown);
         assert!(text.contains("figures/tank.svg") && text.contains("credit = \"Ana\""), "{text}");
         assert!(talk.join("figures/tank.svg").is_file());
+
+        // The library knows its picture among those of the presentation, whatever its name is there.
+        let there =
+            |place: &Path| manager(host, "PicturesIn", json!({"session": session, "place": place}))["value"].clone();
+        assert_eq!(there(&talk), json!(["tank.svg"]));
+
+        // What the library says since is told to who asks, and changes nothing in the document.
+        let there = |file: &str| {
+            manager(host, "PictureThere", json!({"session": shown, "file": file, "caption": []}))["value"].clone()
+        };
+        let same = there("figures/tank.svg");
+        assert_eq!((&same["file"], &same["differs"]["credit"]["author"]), (&json!("tank.svg"), &json!("")));
+        assert_eq!(same["differs"]["caption"], json!([]));
+        let texts = json!({"caption": "The long tank.", "credit": "Ana"});
+        let change = json!({"type": "Set", "value": {"file": "tank.svg", "texts": texts}});
+        manager(host, "ChangePictures", json!({"session": session, "change": change}));
+        let other = there("figures/tank.svg")["differs"].clone();
+        assert!(other["caption"].to_string().contains("long tank"), "{other}");
+        assert_eq!(other["credit"]["author"], "", "both say the same");
+        assert!(!source(host, shown).contains("long"));
+        assert!(there("figures/other.svg").is_null());
     });
+}
+
+#[test]
+fn the_caption_under_a_figure_goes_to_the_library_and_a_credit_the_license_asks_for_is_printed() {
+    at_home(
+        "the_caption_under_a_figure_goes_to_the_library_and_a_credit_the_license_asks_for_is_printed",
+        |host, home| {
+            let text =
+                "+++\n[[pictures]]\nfile = \"tank.svg\"\ncredit = \"Ana\"\nlicense = \"CC BY 4.0\"\n+++\n\nWords.\n";
+            let paper = document(host, home, text);
+            std::fs::write(home.join("paper/tank.svg"), PICTURE).expect("written");
+            let library = json!({"kind": "Pictures", "path": home.join("Pictures/pictures.toml")});
+            assert_eq!(call(host, "Manager", json!({"type": "Create", "value": library}))["type"], "Done");
+            assert_eq!(call(host, "Manager", json!({"type": "Choose", "value": library}))["type"], "Done");
+            let caption = json!(decker_text::Text::plain("The tank."));
+            let send =
+                json!({"session": paper, "file": "tank.svg", "texts": {"alt": "", "caption": caption}, "clash": "Ask"});
+            assert_eq!(manager(host, "SendPicture", send)["value"]["how"], "New");
+            let kept = std::fs::read_to_string(home.join("Pictures/pictures.toml")).expect("read");
+            assert!(kept.contains("caption = \"The tank.\""), "{kept}");
+            // The caption under the figure is that of the library: nothing is offered.
+            let there = json!({"session": paper, "file": "tank.svg", "caption": caption});
+            assert_eq!(manager(host, "PictureThere", there)["value"]["differs"]["caption"], json!([]));
+
+            let session = manager(host, "Open", json!({"kind": "Pictures", "path": null}))["value"]["session"].clone();
+            let place = home.join("paper");
+            asked(host, "Input", json!({"session": paper, "input": {"type": "SelectAll"}}));
+            let given =
+                json!({"session": session, "names": ["tank.svg"], "place": place, "clash": "Ask", "insert": true});
+            assert_eq!(manager(host, "Use", given)["value"]["credited"], true);
+            assert!(source(host, paper).contains("credit=\"under\""), "{}", source(host, paper));
+
+            let slides = |name: &str| {
+                let talk = home.join(name);
+                asked(
+                    host,
+                    "CreatePresentation",
+                    json!({"path": talk, "title": "Waves", "theme": "Ocean", "author": "Ana"}),
+                );
+                let shown =
+                    asked(host, "Open", json!({"path": talk, "author": "Ana"}))["session"].as_u64().expect("a session");
+                let given =
+                    json!({"session": session, "names": ["tank.svg"], "place": talk, "clash": "Ask", "insert": true});
+                let credited = manager(host, "Use", given)["value"]["credited"].clone();
+                (credited, source(host, shown).contains("credit = \"under\""))
+            };
+            assert_eq!(slides("asked"), (json!(true), true));
+            // Without such a license the credit waits for the person.
+            let texts = json!({"credit": "Ana", "license": "CC0"});
+            let change = json!({"type": "Set", "value": {"file": "tank.svg", "texts": texts}});
+            manager(host, "ChangePictures", json!({"session": session, "change": change}));
+            assert_eq!(slides("free"), (json!(false), false));
+        },
+    );
 }

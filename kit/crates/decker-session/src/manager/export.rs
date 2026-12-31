@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use decker_science::bib::BibSource;
 use decker_science::notations::{Clash, LatexTarget, NotationSource, Translated};
 use decker_science::NotationSet;
 use serde::{Deserialize, Serialize};
@@ -53,10 +54,7 @@ impl OpenLibrary {
     ///
     /// A sentence when the form does not suit the library, or an entry cannot be written.
     pub fn exported(&self, names: &[String], form: ExportForm) -> Result<String, String> {
-        match form {
-            ExportForm::Bibtex | ExportForm::BibtexWhole => self.exported_entries(names, form),
-            _ => self.exported_notations(names, form),
-        }
+        self.content.exported(names, form)
     }
 
     /// Writes an export as a file.
@@ -71,51 +69,53 @@ impl OpenLibrary {
         }
         kept_text::write(path, &self.exported(names, form)?, Encoding::Utf8)
     }
+}
 
-    /// Entries as BibTeX. An entry that another one refers to (`crossref`) comes with it, after
-    /// it, as BibTeX wants.
-    fn exported_entries(&self, keys: &[String], form: ExportForm) -> Result<String, String> {
-        let source = self.bibliography().ok_or("This library holds notations, not entries.")?;
-        let mut wanted: Vec<String> = Vec::new();
-        let mut parents: Vec<String> = Vec::new();
-        for entry in source.entries().filter(|entry| keys.contains(&entry.key)) {
-            wanted.push(entry.key.clone());
-            let parent = ["crossref", "xdata"].iter().find_map(|field| entry.get(field)).map(str::trim);
-            if let Some(parent) = parent.filter(|key| !keys.iter().any(|one| one == key)) {
-                parents.push(parent.to_string());
-            }
+/// Entries as BibTeX. An entry that another one refers to (`crossref`) comes with it, after
+/// it, as BibTeX wants.
+pub(super) fn exported_entries(source: &BibSource, keys: &[String], form: ExportForm) -> String {
+    let mut wanted: Vec<String> = Vec::new();
+    let mut parents: Vec<String> = Vec::new();
+    for entry in source.entries().filter(|entry| keys.contains(&entry.key)) {
+        wanted.push(entry.key.clone());
+        let parent = ["crossref", "xdata"].iter().find_map(|field| entry.get(field)).map(str::trim);
+        if let Some(parent) = parent.filter(|key| !keys.iter().any(|one| one == key)) {
+            parents.push(parent.to_string());
         }
-        parents.dedup();
-        wanted.extend(parents);
-        let text = |key: &String| match form {
-            ExportForm::BibtexWhole => source.entry_text(key).map(str::to_string),
-            _ => source.public_text(key),
-        };
-        let texts: Vec<String> = wanted.iter().filter_map(text).collect();
-        Ok(texts.iter().map(|text| format!("{}\n\n", text.trim().replace("\r\n", "\n"))).collect())
     }
+    parents.dedup();
+    wanted.extend(parents);
+    let text = |key: &String| match form {
+        ExportForm::BibtexWhole => source.entry_text(key).map(str::to_string),
+        _ => source.public_text(key),
+    };
+    let texts: Vec<String> = wanted.iter().filter_map(text).collect();
+    texts.iter().map(|text| format!("{}\n\n", text.trim().replace("\r\n", "\n"))).collect()
+}
 
-    /// Notations in one of their forms.
-    fn exported_notations(&self, names: &[String], form: ExportForm) -> Result<String, String> {
-        let source = self.notation_source().ok_or("This library holds entries, not notations.")?;
-        let whole = source.set().map_err(|error| error.to_string())?;
-        let languages = format!("languages = {:?}\n", whole.languages);
-        let mut part = NotationSource::parse(&languages);
-        part.adopt(source, names, Clash::Keep, Clash::Keep).map_err(|error| error.to_string())?;
-        if form == ExportForm::Notations {
-            return Ok(part.text().to_string());
-        }
-        let set = part.set().map_err(|error| error.to_string())?;
-        let language = set.default_language().to_string();
-        Ok(match form {
-            ExportForm::LatexPreamble => {
-                set.to_latex(&language, LatexTarget::NomenclAcro, "", &|_| None).map_err(|error| error.to_string())?
-            }
-            ExportForm::TypstModule => set.to_typst(&language),
-            ExportForm::LatexTable => latex_table(&set, &language),
-            _ => typst_table(&set, &language),
-        })
+/// Notations in one of their forms.
+pub(super) fn exported_notations(
+    source: &NotationSource,
+    names: &[String],
+    form: ExportForm,
+) -> Result<String, String> {
+    let whole = source.set().map_err(|error| error.to_string())?;
+    let languages = format!("languages = {:?}\n", whole.languages);
+    let mut part = NotationSource::parse(&languages);
+    part.adopt(source, names, Clash::Keep, Clash::Keep).map_err(|error| error.to_string())?;
+    if form == ExportForm::Notations {
+        return Ok(part.text().to_string());
     }
+    let set = part.set().map_err(|error| error.to_string())?;
+    let language = set.default_language().to_string();
+    Ok(match form {
+        ExportForm::LatexPreamble => {
+            set.to_latex(&language, LatexTarget::NomenclAcro, "", &|_| None).map_err(|error| error.to_string())?
+        }
+        ExportForm::TypstModule => set.to_typst(&language),
+        ExportForm::LatexTable => latex_table(&set, &language),
+        _ => typst_table(&set, &language),
+    })
 }
 
 /// The rows of a nomenclature, group by group, symbols before acronyms: the symbol in a format,

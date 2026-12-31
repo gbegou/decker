@@ -35,7 +35,7 @@
   import Builds from "./Builds.svelte";
   import CellPanel from "./CellPanel.svelte";
   import ChartTable from "./ChartTable.svelte";
-  import type { KeptPicture } from "../../wire/KeptPicture";
+  import type { PictureCalls } from "../../document/pictureInfo";
   import PictureCredit from "../inspect/PictureCredit.svelte";
   import PictureCut from "./PictureCut.svelte";
 
@@ -55,10 +55,8 @@
     rank?: number;
     /** What is known of the pictures of the presentation: captions and credits. */
     pictures: PictureInfo[];
-    /** Asks what the file of a picture says of itself. */
-    says: (file: string) => Promise<PictureInfo | null>;
-    /** Sends a picture to the person's library, with its alt text. */
-    onsend: (file: string, alt: string, replace: boolean) => Promise<KeptPicture | null>;
+    /** Asks about a picture: the presentation or the drawing it is in. */
+    calls: PictureCalls;
     /** Asks for the natural size of a picture. */
     measure: (source: string) => Promise<Size | null>;
     /** What can complete a name in a formula. */
@@ -73,7 +71,7 @@
     onundo: () => void;
     onredo: () => void;
   }
-  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, says, onsend, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
+  let { element, group = null, onLayout = false, clicks, run, cell, rank = 0, pictures, calls, measure, names, latex, spoken, onwent, onundo, onredo }: Props = $props();
 
   let formula: Formula | undefined = $state();
 
@@ -222,11 +220,11 @@
     <PictureCredit
       file={picture.picture.source}
       {pictures}
-      captioned={picture.picture.caption.length > 0}
+      printed={picture.picture.caption}
       credit={picture.picture.credit}
       onSlide={clicks !== null}
-      {says}
-      onsend={(file, replace) => onsend(file, picture.picture.alt, replace)}
+      alt={picture.picture.alt}
+      {calls}
       onchange={(info) => run({ type: "SetPictureInfo", value: info })}
       oncaption={(shown) => run({ type: "ShowPictureCaption", value: shown })}
       oncredit={(credit) => changeKind({ ...picture, picture: { ...picture.picture, credit } })}

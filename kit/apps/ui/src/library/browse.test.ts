@@ -53,6 +53,11 @@ describe("choosing entries", () => {
     expect(moved(only("d"), listed, "PageUp", false)?.at).toBe("a");
     expect(moved(only("a"), listed, "x", false)).toBeNull();
     expect(moved(NOTHING, [], "ArrowDown", false)).toBeNull();
+    // Cards, two side by side.
+    expect(moved(only("a"), listed, "ArrowDown", false, 2)?.at).toBe("c");
+    expect(moved(only("a"), listed, "ArrowRight", false, 2)?.at).toBe("b");
+    expect(moved(only("b"), listed, "ArrowUp", false, 2)?.at).toBe("b");
+    expect(moved(only("a"), listed, "ArrowRight", false)).toBeNull();
   });
   it("draws what is in view", () => {
     expect(drawn(1000, 50, 5000, 500)).toEqual({ start: 92, end: 118 });

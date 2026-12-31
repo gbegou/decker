@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Figure } from "../wire/Figure";
-import { changeOf, followCaption, infoOf, offered, offerWords, showCaption, withChange } from "./pictureInfo";
+import { changeOf, followCaption, infoOf, libraryOffer, offered, offerWords, showCaption, withChange } from "./pictureInfo";
 import { textOf } from "./plain";
 
 test("a picture nothing is known of has empty fields, and one field is sent alone", () => {
@@ -58,4 +58,13 @@ test("what the file of a picture says is offered for the fields that are empty o
   expect(offered({ ...said, credit: { ...said.credit, author: "Ben" } }, said)).toBeNull();
   expect(offered({ ...said, caption: [] }, said)).toEqual({ caption: said.caption });
   expect(offered(known, null)).toBeNull();
+});
+
+test("only what the library says otherwise is offered, and nothing when both agree", () => {
+  const says = (caption: string, author: string) => ({ file: "tank.png", differs: { file: "tank.png", caption: caption === "" ? [] : textOf(caption), credit: { author, license: "", link: "" } } });
+  expect(libraryOffer(null)).toBeNull();
+  expect(libraryOffer(says("", ""))).toBeNull();
+  const offer = libraryOffer(says("The long tank", ""));
+  expect(offer && Object.keys(offer)).toEqual(["caption"]);
+  expect(offerWords(libraryOffer(says("The long tank", "Ana")) ?? {})).toBe("The long tank · Ana");
 });

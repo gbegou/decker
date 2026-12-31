@@ -8,15 +8,25 @@
 use decker_science::bib::KeyRule;
 use decker_session::{
     BibEntryEdit, BibEntryField, EntryFiles, ExportForm, FilePlan, FileRule, FilesFiled, Filing, KeptPicture,
-    LibraryKind, LibraryPictures, LibraryProposal, LibraryState, OnClash, PictureLibraryChange, Profile,
+    LibraryKind, LibraryPictures, LibraryProposal, LibraryState, OnClash, PictureLibraryChange, PictureThere, Profile,
     ProposalAnswer, Taking,
 };
+use decker_text::Text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::citing::Citing;
 use super::errands::OpenPlace;
 use crate::messages::SessionId;
+
+/// What a document says of a picture at one of the places it shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct TextsHere {
+    /// Its description, for those who cannot see it.
+    pub alt: String,
+    /// The caption printed under it. It is that of the picture when the picture has none of its own.
+    pub caption: Text,
+}
 
 /// What a window of a library asks.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
@@ -124,8 +134,8 @@ pub enum ManagerCall {
         session: SessionId,
         /// The file, as figures and slides name it.
         file: String,
-        /// The description it has where it was chosen.
-        alt: String,
+        /// What is said of it where it was chosen.
+        texts: TextsHere,
         /// Whether what the library says otherwise is replaced (`Replace`) or named in the answer.
         clash: OnClash,
     },
@@ -355,6 +365,23 @@ pub enum ManagerCall {
         /// The path of the document.
         place: String,
     },
+    /// What the person's library says of a picture of an open document or presentation, to offer what it says otherwise.
+    /// Answered by [`ManagerReply::PictureThere`]; the document hears from then on when the library changes.
+    PictureThere {
+        /// The document.
+        session: SessionId,
+        /// The picture, as the document names it.
+        file: String,
+        /// The caption printed under it: that of the picture when it has none of its own.
+        caption: Text,
+    },
+    /// The pictures of a library that an open document has copies of. Answered by [`ManagerReply::Names`].
+    PicturesIn {
+        /// The library.
+        session: SessionId,
+        /// The path of the document.
+        place: String,
+    },
     /// Put entries in an open document. Answered by [`ManagerReply::Used`].
     Use {
         /// The library they come from.
@@ -434,6 +461,8 @@ pub enum ManagerReply {
     SmallPicture(Option<String>),
     /// A picture was given to a library: what became of it.
     PictureKept(KeptPicture),
+    /// What the person's library says of a picture; `None` when they have no library, or it does not have the picture.
+    PictureThere(Option<PictureThere>),
     /// What was asked for as a text: a file to import, or entries in another form.
     Text(String),
     /// Entries as a style prints them: key and HTML, those that could be read.
@@ -487,6 +516,8 @@ pub enum ManagerReply {
         clashes: Vec<String>,
         /// Those that have another key there than they came with, or than they had.
         renamed: Vec<(String, String)>,
+        /// Whether a picture came with its credit printed, since its license asks for it.
+        credited: bool,
     },
     /// The entries whose key would change: the key each has, and the new one.
     NewKeys(Vec<(String, String)>),
