@@ -48,6 +48,7 @@ import type { PageView } from "./PageView";
 import type { PaperQuestion } from "./PaperQuestion";
 import type { PdfTalk } from "./PdfTalk";
 import type { PictureInfo } from "./PictureInfo";
+import type { PythonList } from "./PythonList";
 import type { Received } from "./Received";
 import type { Review } from "./Review";
 import type { RichCopy } from "./RichCopy";
@@ -192,4 +193,4 @@ revision: number,
 /**
  * The blocks, in order.
  */
-blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroNeedsConsent", "value": MacroConsent } | { "type": "Extensions", "value": Array<Extension> } | { "type": "MacroAnswers", "value": Array<MacroAnswer> | null } | { "type": "Diagnosis", "value": DiagnosisReply } | { "type": "Manager", "value": ManagerReply } | { "type": "LayoutPage", "value": PageView | null } | { "type": "PdfTalk", "value": PdfTalk } | { "type": "PdfPage", "value": PageView | null };
+blocks: Array<Block>, } } | { "type": "Selection", "value": Selection } | { "type": "Settled", "value": Settled } | { "type": "Inserted", "value": Array<BlockId> } | { "type": "Png", "value": string } | { "type": "Measures", "value": Measures } | { "type": "SlidesSelection", "value": SlideSelection } | { "type": "MacroList", "value": MacroList } | { "type": "MacroInterpreter", "value": Interpreter } | { "type": "MacroPythons", "value": PythonList } | { "type": "MacroNeedsPython" } | { "type": "MacroNeedsConsent", "value": MacroConsent } | { "type": "Extensions", "value": Array<Extension> } | { "type": "MacroAnswers", "value": Array<MacroAnswer> | null } | { "type": "Diagnosis", "value": DiagnosisReply } | { "type": "Manager", "value": ManagerReply } | { "type": "LayoutPage", "value": PageView | null } | { "type": "PdfTalk", "value": PdfTalk } | { "type": "PdfPage", "value": PageView | null };

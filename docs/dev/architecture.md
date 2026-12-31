@@ -97,6 +97,7 @@ decide nothing about a document: they send what the person did and draw the answ
 | [Slides](architecture/stage.md) | the canvas, the pages of slides, builds, editions, layouts |
 | [Editions](architecture/editions.md) | tags, editions and who reads what, for documents and slides; the usual edition, `Printed`, the guard, the numbers |
 | [Where content leaves decker](architecture/ways-out.md) | every export and every other way out, and what each does with the parts an edition leaves out; read by a test |
+| [Python](architecture/python.md) | which Python runs a macro, decker's own, a design for packages from outside |
 | [Themes and pictures of layouts](architecture/themes.md) | a proposal, not built: layouts chosen by their pictures, what a theme should be, why Write has none |
 | [decker Talk](architecture/talk.md) | the speaker's window and the audience's, the pen, PDF |
 | [The managers and decker Library](architecture/managers.md) | a library by itself, one window for a file, DOI lookup and privacy, summaries, proposals of an assistant |

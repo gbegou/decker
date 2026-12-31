@@ -1,9 +1,10 @@
-//! What a window is told while a macro runs, and the two settings macros need.
+//! What a window is told while a macro runs, and the settings macros need.
 //!
 //! A macro is a Python script the person runs from the Macros menu of decker Write or Stage
 //! (see `docs/dev/python.md`). The host starts the interpreter and tells the window of the run
-//! as it goes, with pushes that carry a [`MacroEvent`]. The two settings, kept in the file of
-//! [`Settings`] beside the others, are the Python the person chose (`python`) and the folders
+//! as it goes, with pushes that carry a [`MacroEvent`]. The settings, kept in the file of
+//! [`Settings`] beside the others, are the Python the person chose (`python`), those they chose for one
+//! document (`document_pythons`) and the folders
 //! of documents whose own macros they agreed to run (`macro_folders`).
 
 use std::path::{Path, PathBuf};
@@ -17,6 +18,9 @@ use crate::settings::{write_atomic, Settings, SettingsError};
 
 /// The key that holds the path of the Python interpreter.
 const PYTHON_KEY: &str = "python";
+
+/// The key that holds the Pythons chosen for one document each: a table, by the path of the document.
+const PYTHONS_KEY: &str = "document_pythons";
 
 /// The key that holds the folders whose macros the person agreed to run.
 const FOLDERS_KEY: &str = "macro_folders";
@@ -75,6 +79,15 @@ pub enum MacroEvent {
         /// The line, without its end.
         text: String,
     },
+    /// decker's own Python is being fetched: how far that is. The answer of the call says how it ended.
+    GettingPython {
+        /// How many bytes came.
+        #[ts(type = "number")]
+        done: u64,
+        /// How many there are.
+        #[ts(type = "number")]
+        total: u64,
+    },
     /// The macro asks the person something, and waits.
     Asks(MacroForm),
     /// The run ended.
@@ -99,6 +112,52 @@ impl Settings {
     pub fn set_python(&self, path: Option<&Path>) -> Result<(), SettingsError> {
         let value = path.map(|path| toml::Value::String(path.to_string_lossy().into_owned()));
         self.put(PYTHON_KEY, value)
+    }
+
+    /// The path of the Python the person chose for one document, when there is one. It is in the settings of the person
+    /// and not in the document: a path means nothing on another computer, and a document that came from somebody else
+    /// must not say what is started here.
+    pub fn python_for(&self, document: &Path) -> Option<PathBuf> {
+        let table = self.table().ok()?;
+        let path = table.get(PYTHONS_KEY)?.get(key_of(document))?.as_str()?;
+        (!path.is_empty()).then(|| PathBuf::from(path))
+    }
+
+    /// Sets the Python of one document; `None` gives it that of all the others.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set_python`].
+    pub fn set_python_for(&self, document: &Path, path: Option<&Path>) -> Result<(), SettingsError> {
+        let mut kept = self.table()?.remove(PYTHONS_KEY).and_then(|all| all.try_into::<toml::Table>().ok());
+        if path.is_none() && kept.is_none() {
+            return Ok(());
+        }
+        let all = kept.get_or_insert_default();
+        match path {
+            Some(path) => all.insert(key_of(document), toml::Value::String(path.to_string_lossy().into_owned())),
+            None => all.remove(&key_of(document)),
+        };
+        self.put(PYTHONS_KEY, kept.filter(|all| !all.is_empty()).map(toml::Value::Table))
+    }
+
+    /// Forgets that this Python was chosen, for all documents and for each: it is about to be removed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set_python`].
+    pub fn forget_python(&self, path: &Path) -> Result<(), SettingsError> {
+        if self.python().as_deref() == Some(path) {
+            self.set_python(None)?;
+        }
+        let Some(kept) = self.table()?.remove(PYTHONS_KEY).and_then(|all| all.try_into::<toml::Table>().ok()) else {
+            return Ok(());
+        };
+        let named = path.to_string_lossy();
+        for (document, _) in kept.iter().filter(|(_, python)| python.as_str() == Some(named.as_ref())) {
+            self.set_python_for(Path::new(document), None)?;
+        }
+        Ok(())
     }
 
     /// Whether the person agreed to run the macros that come with the document in `folder`.

@@ -99,6 +99,11 @@ echo "   ok: $said"
 echo "5. a macro finds the Python package of the installed layout"
 python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker_kit" || fail "the macro did not import the installed package"
 
+if [ -f "$root/usr/lib/decker/python-runtime.zip" ]; then
+  echo "   and on decker's own Python, with no other on the PATH"
+  python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker_kit" --own || fail "no macro ran on decker's own Python"
+fi
+
 echo "6. the four apps start (virtual screen)"
 for app in write stage talk library; do
   (cd apps/$app && env "DECKER_PROGRAM=$root/usr/bin/decker" npm run --silent smoke) || fail "decker $app: the smoke test failed"

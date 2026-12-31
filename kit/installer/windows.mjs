@@ -11,6 +11,7 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } fr
 import { basename, dirname, join } from "node:path";
 import { load } from "../apps/words/load.mjs";
 import { files } from "../apps/words/translations.mjs";
+import { carryPython } from "./python.mjs";
 import { apps, copyPythonPackage, fail, freshFolder, icon, kit, notices, out, program, run, target, version } from "./common.mjs";
 import { languageFile } from "./languages.mjs";
 
@@ -107,6 +108,7 @@ export async function pack() {
     console.log("no WebView2Loader.dll found in the build: fine with the Microsoft toolchain, not with the GNU one");
   }
   copyPythonPackage(join(stage, "python"));
+  carryPython(stage);
   for (const file of notices) copyFileSync(file, join(stage, basename(file)));
   const script = join(kit, "installer", "windows.nsi");
   const languages = await writeLanguages(makensis, script);

@@ -308,3 +308,14 @@ Help
 + List item: {words}
 + Quotation: {words}
 + it ended at once
+
+# Why decker's own Python could not be fetched.
+the server refused it (answer {code}). Try again later.
+the server took too long to answer. Try again later.
+the server could not be reached. Check the network connection, then try again.
+the connection is not secure ({why}).
+decker's Python is not complete. Try again.
+decker's Python does not start on this computer.
+decker has no settings folder on this computer.
+decker's Python is already on its way.
+decker's Python is not there.

@@ -3,6 +3,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { diagnosis } from "../diagnosis/diagnosis.svelte";
+  import type { Macros } from "../macros/macros.svelte";
+  import { pythonInUse } from "../macros/pythons.svelte";
   import { say, told } from "../words/words";
   import DebugMark from "./diagnosis/DebugMark.svelte";
 
@@ -33,6 +35,8 @@
      * a table): its words and what a click does. `null` when there is none to offer.
      */
     properties?: { text: string; help: string; open: () => void } | null;
+    /** The macros of the window: the bar names the Python they run on once that is known, and a click opens the list. */
+    macros?: Macros | null;
     /**
      * Spelling and language, for a text document; a presentation has none. The language
      * at the caret (its name), what a click on it does, whether spelling is on and what
@@ -50,7 +54,9 @@
       notice?: string | null;
     };
   }
-  let { document, counts, zoom, language, numbers = null, properties = null, review = null, onproblems = null }: Props = $props();
+  let { document, counts, zoom, language, numbers = null, properties = null, review = null, onproblems = null, macros = null }: Props = $props();
+
+  const python = $derived(pythonInUse(macros?.pythons.used ?? null));
 
   /** The debug mode of this window, whose mark is in this bar while it shows. */
   const wrong = diagnosis();
@@ -107,6 +113,9 @@
     <button type="button" class="plain chip" data-status="properties" data-tip={properties.help} onclick={properties.open}>
       {properties.text}
     </button>
+  {/if}
+  {#if macros && python}
+    <button type="button" class="plain" data-status="python" data-tip={say("macroInterpreter.help")} onclick={() => macros.pythons.show()}>{python}</button>
   {/if}
   {#if language}
     <button

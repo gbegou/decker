@@ -5762,16 +5762,103 @@
         {
           "properties": {
             "type": {
+              "const": "MacroPythons",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "GetPython",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "StopPython",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "RemovePython",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "SetMacroInterpreter",
               "type": "string"
             },
             "value": {
               "properties": {
+                "for_document": {
+                  "default": false,
+                  "type": "boolean"
+                },
                 "path": {
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "session": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/SessionId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
                 }
               },
               "type": "object"
@@ -11822,6 +11909,22 @@
         "chosen": {
           "type": "boolean"
         },
+        "for_document": {
+          "type": "boolean"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PythonKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
         "path": {
           "type": [
             "string",
@@ -11842,7 +11945,9 @@
         }
       },
       "required": [
-        "chosen"
+        "name",
+        "chosen",
+        "for_document"
       ],
       "type": "object"
     },
@@ -13140,6 +13245,38 @@
               "required": [
                 "error",
                 "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "GettingPython",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "done": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "total": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "done",
+                "total"
               ],
               "type": "object"
             }
@@ -19424,6 +19561,110 @@
       ],
       "type": "object"
     },
+    "PythonEntry": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/PythonKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "PythonKind": {
+      "oneOf": [
+        {
+          "const": "Own",
+          "type": "string"
+        },
+        {
+          "const": "Venv",
+          "type": "string"
+        },
+        {
+          "const": "Conda",
+          "type": "string"
+        },
+        {
+          "const": "Pyenv",
+          "type": "string"
+        },
+        {
+          "const": "System",
+          "type": "string"
+        }
+      ]
+    },
+    "PythonList": {
+      "properties": {
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PythonOffer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pythons": {
+          "items": {
+            "$ref": "#/$defs/PythonEntry"
+          },
+          "type": "array"
+        },
+        "removable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "pythons",
+        "removable"
+      ],
+      "type": "object"
+    },
+    "PythonOffer": {
+      "properties": {
+        "size": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "update": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "size",
+        "update"
+      ],
+      "type": "object"
+    },
     "Query": {
       "properties": {
         "match_case": {
@@ -21361,6 +21602,34 @@
           "required": [
             "type",
             "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroPythons",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/PythonList"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MacroNeedsPython",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
           ],
           "type": "object"
         },
