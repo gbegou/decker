@@ -35,7 +35,7 @@ looks like the page.
 
 ### Picture captions and credits
 
-You can store a [caption and a credit](../words.md#caption-and-credit) with the picture itself. They stay with it wherever you use it, whether or not
+You can store a [caption and a credit](../glossary.md#caption-and-credit) with the picture itself. They stay with it wherever you use it, whether or not
 you print them:
 
 - **Picture caption** is the caption every figure with this picture starts from. If you change it, the figures that

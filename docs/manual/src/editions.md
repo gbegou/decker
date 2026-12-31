@@ -7,7 +7,7 @@ an edition for each reader.
 It works the same way everywhere:
 
 - You put **tags** on what isn't for everyone. A tag is a word you make up, such as `internal`.
-- An **[edition](words.md#edition)** shows some tags. It prints what has one of them, and everything that has no tag.
+- An **[edition](glossary.md#edition)** shows some tags. It prints what has one of them, and everything that has no tag.
 
 So something without tags is always there, and you only tag the exceptions.
 

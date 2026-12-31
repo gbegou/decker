@@ -37,4 +37,4 @@ time you open the file.
 - [Writing](write/writing.md): styles, lists, headings, finding text.
 - [The bibliography](write/bibliography.md): import your `.bib` file.
 - [Importing](write/import.md): start from a paper you already have in LaTeX or Word.
-- [decker's words](words.md): what "entry", "notation" and "version" mean here.
+- [Glossary](glossary.md): what "entry", "notation" and "version" mean here.

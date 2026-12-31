@@ -13,7 +13,7 @@ single screen, you see what your audience sees; press **V** for the presenter vi
 
 ![The presenter view](../images/talk-presenter.png)
 
-It shows the current slide, what comes with the next [click](../words.md#click), your notes, the time of day, and how long you've been
+It shows the current slide, what comes with the next [click](../glossary.md#click), your notes, the time of day, and how long you've been
 talking.
 
 ## Getting around

@@ -7,7 +7,7 @@
 - [Install](install.md)
 - [Your first document](first-document.md)
 - [Your first talk](first-talk.md)
-- [decker's words](words.md)
+- [Glossary](glossary.md)
 
 # decker Write
 

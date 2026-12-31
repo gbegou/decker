@@ -1,6 +1,6 @@
 # Exercises and exams
 
-Write your questions and their solutions in one document. From it, decker makes the paper, the answer booklet and the key, and a second [variant](../words.md#variant) with other numbers if you want one.
+Write your questions and their solutions in one document. From it, decker makes the paper, the answer booklet and the key, and a second [variant](../glossary.md#variant) with other numbers if you want one.
 
 ## Start an exam
 

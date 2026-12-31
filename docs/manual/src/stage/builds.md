@@ -1,6 +1,6 @@
 # Builds
 
-A [build](../words.md#build) is something that happens on a slide when you click: an element appears, moves or changes.
+A [build](../glossary.md#build) is something that happens on a slide when you click: an element appears, moves or changes.
 
 ![A slide with two builds](../images/stage-builds.png)
 

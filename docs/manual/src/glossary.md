@@ -1,4 +1,4 @@
-# decker's words
+# Glossary
 
 Some everyday words mean something precise in decker. If you wonder what an edition is, or how a version differs from a
 variant, look here. Each word has a short explanation and a link to the page that says more.

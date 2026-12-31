@@ -3,7 +3,7 @@
 A diameter that appears in your text, in a table and in three formulas is easy to forget in one of them. Give it a name
 instead, and write the number once. Next time it changes, every page follows.
 
-This is also how you make [variants](../words.md#variant) of an [exam](exams.md): the same questions with other numbers.
+This is also how you make [variants](../glossary.md#variant) of an [exam](exams.md): the same questions with other numbers.
 
 ## Add a value
 

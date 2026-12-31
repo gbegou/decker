@@ -21,7 +21,7 @@ so there's nothing else to install.
 3. Make [your first talk](first-talk.md). Ten more.
 
 After that, look things up as you need them: each page covers one task. If a word puzzles you, such as
-"edition" or "build", see [decker's words](words.md). In the programs, **F1**
+"edition" or "build", see the [glossary](glossary.md). In the programs, **F1**
 shows the keyboard shortcuts, and **Ctrl+Shift+P** finds a command when you type a few letters of its name.
 
 On a Mac, read ⌘ wherever this manual says Ctrl, and ⌥ for Alt.
