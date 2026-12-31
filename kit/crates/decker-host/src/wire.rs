@@ -13,7 +13,7 @@
 //! A test fails when the files are out of date, and the TypeScript compiler then
 //! points at every place of the front end the change concerns.
 //!
-//! The Python package has the same messages as a JSON schema, `kit/python/decker/_wire/
+//! The Python package has the same messages as a JSON schema, `kit/python/decker_kit/_wire/
 //! schema.json`, written by the same command from the same Rust types (they derive
 //! `schemars::JsonSchema` beside `TS`). `kit/python/tools/wire.py` turns it into the
 //! Python types. The schema is the first-class description of the wire for any language

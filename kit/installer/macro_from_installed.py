@@ -4,8 +4,8 @@ Usage: python3 macro_from_installed.py <decker program> <installed package folde
 
 The program is the installed `decker` (`<prefix>/usr/bin/decker` on Linux,
 `%LOCALAPPDATA%\Programs\decker\decker.exe` on Windows), the package folder the installed
-`decker` Python package (`<prefix>/usr/lib/decker/python/decker`, `...\decker\python\decker`).
-The macro prints where `decker` was imported from; it must be the installed package, not the
+`decker_kit` Python package (`<prefix>/usr/lib/decker/python/decker_kit`, `...\decker\python\decker_kit`).
+The macro prints where `decker_kit` was imported from; it must be the installed package, not the
 source checkout. This is the lookup the apps use too (decker-host/src/macros/python.rs).
 The macro runs with the Python the host finds: in CI on Windows, that of the active conda
 environment, as on the owner's computer. Plain Python, so it runs on Linux and Windows alike.
@@ -21,7 +21,7 @@ program, package = sys.argv[1], sys.argv[2]
 folder = Path(tempfile.mkdtemp(prefix="decker-macro-"))
 (folder / "document.md").write_text("# Tank\n\nThree words here.\n", encoding="utf-8")
 macro = folder / "where.py"
-macro.write_text("import decker\nprint('IMPORTED-FROM', decker.__file__)\n", encoding="utf-8")
+macro.write_text("import decker_kit as decker\nprint('IMPORTED-FROM', decker.__file__)\n", encoding="utf-8")
 
 # UTF-8 whatever the system says: on Windows Python would read the messages as cp1252.
 host = subprocess.Popen([program, "host"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")

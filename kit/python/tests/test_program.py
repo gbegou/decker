@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-import decker
-from decker import _match, _transport
+import decker_kit as decker
+from decker_kit import _match, _transport
 
 
 def test_a_missing_program_is_explained(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

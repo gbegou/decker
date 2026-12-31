@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 
 def test_a_document_is_read_block_by_block(doc: decker.Document):

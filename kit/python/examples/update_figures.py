@@ -9,8 +9,8 @@ import sys
 
 import numpy as np
 
-import decker
-from decker import plot
+import decker_kit as decker
+from decker_kit import plot
 
 folder = sys.argv[1] if len(sys.argv) > 1 else "tank-report"
 t = np.linspace(0, 10, 200)

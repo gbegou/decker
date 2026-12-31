@@ -130,7 +130,7 @@ fn a_macro_that_fails_leaves_the_document_as_it_was_and_says_where() {
     let path = write_macro(
         &window,
         "bad.py",
-        "import decker\ndoc = decker.current()\ndoc.append_paragraph('Never seen.')\ndoc.flush()\nraise ValueError('no such figure')\n",
+        "import decker_kit as decker\ndoc = decker.current()\ndoc.append_paragraph('Never seen.')\ndoc.flush()\nraise ValueError('no such figure')\n",
     );
     let before = words(&window);
     let end = run(&window, &path);
@@ -147,7 +147,7 @@ fn an_abort_shows_its_message_and_restores_the_document() {
     let path = write_macro(
         &window,
         "stop.py",
-        "import decker\ndoc = decker.current()\ndoc.append_paragraph('x')\nraise decker.Abort('Put the caret in a table first.')\n",
+        "import decker_kit as decker\ndoc = decker.current()\ndoc.append_paragraph('x')\nraise decker.Abort('Put the caret in a table first.')\n",
     );
     let before = words(&window);
     let end = run(&window, &path);
@@ -162,7 +162,7 @@ fn the_window_cannot_edit_while_a_macro_runs_and_stop_puts_the_document_back() {
     let path = write_macro(
         &window,
         "slow.py",
-        "import decker, time\ndoc = decker.current()\ndoc.append_paragraph('Half done.')\ndoc.flush()\nprint('ready', flush=True)\ntime.sleep(60)\n",
+        "import decker_kit as decker, time\ndoc = decker.current()\ndoc.append_paragraph('Half done.')\ndoc.flush()\nprint('ready', flush=True)\ntime.sleep(60)\n",
     );
     let before = words(&window);
     let started = on(&window.host, "RunMacro", json!({"path": path, "consent": true}));
@@ -239,7 +239,7 @@ fn a_macro_adds_a_slide_and_one_undo_takes_it_away() {
     let path = write_macro(
         &window,
         "slide.py",
-        "import decker\npres = decker.current()\nslide = pres.add_slide(layout='Title and content')\n\
+        "import decker_kit as decker\npres = decker.current()\nslide = pres.add_slide(layout='Title and content')\n\
          slide.placeholder('title').text = 'Waves'\nslide.placeholder('body1').text = 'One\\nTwo'\n",
     );
     let count =
@@ -268,7 +268,7 @@ fn a_macro_of_a_presentation_that_fails_is_rolled_back() {
     let path = write_macro(
         &window,
         "bad.py",
-        "import decker\npres = decker.current()\npres.add_slide(layout='Title and content')\npres.flush()\nraise RuntimeError('boom')\n",
+        "import decker_kit as decker\npres = decker.current()\npres.add_slide(layout='Title and content')\npres.flush()\nraise RuntimeError('boom')\n",
     );
     let end = run(&window, &path);
     assert_eq!(end.outcome, MacroOutcome::Failed, "{end:?}");

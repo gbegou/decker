@@ -24,13 +24,14 @@ Look at these three things first, because they affect many slides at once.
 
 ### 1. Fonts
 
-So that your talk looks the same everywhere, decker doesn't use the fonts on your computer. It replaces Calibri, Arial and any
-other font it doesn't have with the closest one it does, and tells you which.
+So that your talk looks the same everywhere, decker doesn't use the fonts on your computer. It shows Calibri in Carlito, and
+Arial and Helvetica in Liberation Sans. Their letters have the same width, so your lines end where they did. It
+replaces any other font it doesn't have with the closest one it does. **Problems** tells you which. Your presentation still says
+Calibri or Arial, and so does a PowerPoint file you export from it.
 
 If the new letters are wider, a text can run out of its box: **Problems** lists those boxes. Don't fix them one by one. First
 [add the original font](layouts.md#changing-the-font) to the presentation, and most of them go away. If you don't have
-it, add a free one with letters of the same width and decker uses it by itself: Carlito for Calibri, Liberation Sans for Arial,
-Liberation Serif for Times New Roman.
+it, add a free one with letters of the same width and decker uses it by itself, such as Liberation Serif for Times New Roman.
 
 For the boxes that are left, turn on **Shrink to fit**, or make them wider. If a short label breaks over two lines, turn on **No
 line wrap**.

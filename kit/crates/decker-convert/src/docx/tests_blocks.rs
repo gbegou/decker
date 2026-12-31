@@ -28,6 +28,15 @@ fn characters_keep_their_styles() {
 }
 
 #[test]
+fn arabic_names_its_font_after_the_style_of_its_characters() {
+    let document = body("[مرحبا](https://typst.app), **معادلات** and `رمز`.\n");
+    let font = "<w:rFonts w:cs=\"Noto Naskh Arabic\"/>";
+    assert!(document.contains(&format!("<w:rPr><w:rStyle w:val=\"Hyperlink\"/>{font}")), "{document}");
+    assert!(document.contains(&format!("<w:rPr>{font}<w:b/></w:rPr>")), "{document}");
+    assert_eq!(document.matches(font).count(), 2, "not in code, nor in the other words: {document}");
+}
+
+#[test]
 fn the_styles_come_from_the_layout() {
     let (_, parts) = exported(
         "+++\n[layout.text]\nfont = \"Garamond\"\nsize = \"12pt\"\n+++\n\n\

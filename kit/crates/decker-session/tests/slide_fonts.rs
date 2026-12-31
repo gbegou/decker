@@ -74,6 +74,23 @@ fn a_new_presentation_is_in_fira_sans_and_the_pdf_carries_it() {
 }
 
 #[test]
+fn arabic_is_printed_with_the_font_that_comes_with_decker() {
+    let place = tempfile::tempdir().expect("a folder");
+    create_presentation(place.path(), "Tides", "Plain").expect("made");
+    // No diagnostic either: no font of the computer is used.
+    let fonts = fonts_after(place.path(), |text| text + &ELEMENTS.replace("The viscosity", "**مرحبا** معادلات"));
+    for name in ["NotoNaskhArabic-Regular", "NotoNaskhArabic-Bold"] {
+        assert!(fonts.iter().any(|font| font.starts_with(name)), "{name} is not among {fonts:?}");
+    }
+
+    let engine = Engine::new();
+    let document = decker_doc::format::read("معادلات\n", &std::collections::BTreeSet::new()).expect("a document");
+    let done = decker_typeset::typeset(&engine, &document, &decker_typeset::Files::none(), &Default::default());
+    let pdf = done.expect("typeset").compiled.pdf("", None).expect("a PDF");
+    assert_eq!(fonts_of(&pdf), ["NotoNaskhArabic-Regular"]);
+}
+
+#[test]
 fn a_presentation_that_names_no_font_keeps_the_one_it_had() {
     let place = tempfile::tempdir().expect("a folder");
     create_presentation(place.path(), "Tides", "Plain").expect("made");

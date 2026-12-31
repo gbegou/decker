@@ -1,4 +1,4 @@
-"""How a macro file is run by the app: ``python -m decker._macro macro.py``.
+"""How a macro file is run by the app: ``python -m decker_kit._macro macro.py``.
 
 The app starts this instead of the file itself, for three reasons. What a script queued and did
 not read is sent when it ends. A ``decker.Abort`` ends the run quietly, with only its message
@@ -56,6 +56,8 @@ def run(path: str) -> int:
         return 1
     except BaseException as error:  # a script's error is shown, whatever it is
         traceback.print_exception(type(error), error, _own_lines(error.__traceback__))
+        if isinstance(error, ModuleNotFoundError) and error.name == "decker":
+            print("The package is called decker_kit. Write: import decker_kit as decker", file=sys.stderr)
         return 1
     finally:
         _attach.leave()
@@ -65,7 +67,7 @@ def run(path: str) -> int:
 def main() -> None:
     """The entry point: one argument, the macro's file."""
     if len(sys.argv) != 2:
-        print("usage: python -m decker._macro macro.py", file=sys.stderr)
+        print("usage: python -m decker_kit._macro macro.py", file=sys.stderr)
         sys.exit(2)
     sys.exit(run(sys.argv[1]))
 

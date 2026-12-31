@@ -1,4 +1,4 @@
-"""Macros outside the app: ``python -m decker run``, ``decker.current()`` and the example
+"""Macros outside the app: ``python -m decker_kit run``, ``decker.current()`` and the example
 macros of ``examples/macros`` run on copies of small documents.
 
 What the app adds (the listener, the one undo step, the rollback) is tested where it lives, in
@@ -15,17 +15,17 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 PYTHON = Path(__file__).resolve().parents[1]
 MACROS = PYTHON / "examples" / "macros"
 
 
 def run_macro(macro: Path, folder: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-    """Runs ``python -m decker run macro folder`` as a person would from a terminal."""
+    """Runs ``python -m decker_kit run macro folder`` as a person would from a terminal."""
     environment = {**os.environ, "PYTHONPATH": str(PYTHON)}
     return subprocess.run(
-        [sys.executable, "-m", "decker", "run", str(macro), str(folder), *arguments],
+        [sys.executable, "-m", "decker_kit", "run", str(macro), str(folder), *arguments],
         capture_output=True, text=True, timeout=120, env=environment,
     )
 
@@ -33,13 +33,13 @@ def run_macro(macro: Path, folder: Path, *arguments: str) -> subprocess.Complete
 def test_current_outside_a_macro_says_how_to_run_one(monkeypatch: pytest.MonkeyPatch):
     for name in ("DECKER_ADDRESS", "DECKER_TOKEN", "DECKER_SESSION", "DECKER_KIND"):
         monkeypatch.delenv(name, raising=False)
-    with pytest.raises(RuntimeError, match="python -m decker run"):
+    with pytest.raises(RuntimeError, match="python -m decker_kit run"):
         decker.current()
 
 
 def test_a_macro_run_from_a_terminal_changes_and_saves_the_document(folder: Path, tmp_path: Path):
     macro = tmp_path / "add.py"
-    macro.write_text("import decker\ndoc = decker.current()\ndoc.append_paragraph('Added by a macro.')\n")
+    macro.write_text("import decker_kit as decker\ndoc = decker.current()\ndoc.append_paragraph('Added by a macro.')\n")
     done = run_macro(macro, folder)
     assert done.returncode == 0, done.stderr
     assert "Added by a macro." in (folder / "document.md").read_text(encoding="utf-8")
@@ -47,19 +47,19 @@ def test_a_macro_run_from_a_terminal_changes_and_saves_the_document(folder: Path
 
 def test_dry_run_saves_nothing_and_an_abort_is_quiet(folder: Path, tmp_path: Path):
     macro = tmp_path / "add.py"
-    macro.write_text("import decker\ndoc = decker.current()\ndoc.append_paragraph('Not saved.')\n")
+    macro.write_text("import decker_kit as decker\ndoc = decker.current()\ndoc.append_paragraph('Not saved.')\n")
     assert run_macro(macro, folder, "--dry-run").returncode == 0
     assert "Not saved." not in (folder / "document.md").read_text(encoding="utf-8")
 
     stopping = tmp_path / "stop.py"
-    stopping.write_text("import decker\ndecker.current()\nraise decker.Abort('Select a table first.')\n")
+    stopping.write_text("import decker_kit as decker\ndecker.current()\nraise decker.Abort('Select a table first.')\n")
     done = run_macro(stopping, folder)
     assert done.returncode == 3 and done.stderr.strip() == "Select a table first."
 
 
 def test_an_error_shows_the_macros_own_lines_only(folder: Path, tmp_path: Path):
     macro = tmp_path / "bad.py"
-    macro.write_text("import decker\ndoc = decker.current()\n\ndef go():\n    return 1 / 0\n\ngo()\n")
+    macro.write_text("import decker_kit as decker\ndoc = decker.current()\n\ndef go():\n    return 1 / 0\n\ngo()\n")
     done = run_macro(macro, folder)
     assert done.returncode == 1
     assert "ZeroDivisionError" in done.stderr and f'File "{macro}", line 7' in done.stderr

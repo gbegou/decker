@@ -31,7 +31,7 @@ pub const PROTOCOL: u32 = 1;
 /// were generated from. The client sends the fingerprint of its own copy in
 /// [`Call::Hello`]'s answer check, so that a package and a program that differ are told
 /// apart (see `docs/dev/python.md`, section 5).
-const SCHEMA: &str = include_str!("../../../python/decker/_wire/schema.json");
+const SCHEMA: &str = include_str!("../../../python/decker_kit/_wire/schema.json");
 
 /// What a script can ask of this host, by name: the answer to [`Call::Hello`] lists them,
 /// so that a client can say "this program is too old for this" in its own words.

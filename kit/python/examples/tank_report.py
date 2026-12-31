@@ -7,7 +7,7 @@ typeset it as a PDF.
 import csv
 from pathlib import Path
 
-import decker
+import decker_kit as decker
 
 here = Path(__file__).resolve().parent
 rows = list(csv.DictReader(open(here / "runs.csv")))

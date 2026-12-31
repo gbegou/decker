@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="red"/></svg>'
 SQUARE = SVG.replace(b'width="40"', b'width="20"')
@@ -145,7 +145,7 @@ def test_a_file_made_by_the_script_can_be_opened_by_it(tmp_path: Path, program: 
 
 def test_a_figure_of_matplotlib_fits_the_slides(pres: decker.Presentation):
     pytest.importorskip("matplotlib", reason="matplotlib is not installed")
-    from decker import plot
+    from decker_kit import plot
 
     measures = pres.measures()
     assert 0 < measures.text_width < measures.page_width

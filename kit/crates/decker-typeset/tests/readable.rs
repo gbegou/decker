@@ -137,9 +137,9 @@ fn letters_of_a_font_of_the_computer_name_it_and_the_pages_are_the_same() {
     let done =
         typeset_for_export(&Engine::new(), &document(text), &Files::none(), &Options::default()).expect("typeset");
     assert!(done.readable, "{}", done.source);
-    // Arabic is in decker's font of code, for a computer without another; one without any font for Japanese prints
-    // boxes.
-    assert!(done.source.contains("text(font: \""), "{}", done.source);
+    // decker has a font for Arabic; a computer without any font for Japanese prints boxes.
+    assert!(done.source.contains("text(font: \"Noto Naskh Arabic\""), "{}", done.source);
+    assert!(!done.borrowed.contains(&"Noto Naskh Arabic".to_string()));
     assert!(!done.borrowed.contains(&"DejaVu Sans Mono".to_string()));
     for family in &done.borrowed {
         assert!(done.source.contains(&format!("text(font: \"{family}\"")), "{}", done.source);

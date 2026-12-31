@@ -74,7 +74,7 @@ pub fn typeset_drawing(
 /// Typesets a drawing, whose own files are given.
 fn typeset_with(engine: &Engine, text: &str, own: Files, fonts: &[String]) -> Result<DrawingTypeset, String> {
     let presentation = decker_slides::format::read(text, &BTreeSet::new()).map_err(|error| error.to_string())?;
-    let options = slides::Options { fonts: fonts.to_vec(), ..slides::Options::default() };
+    let options = slides::Options { fonts: crate::fonts::with_as_wide(fonts), ..slides::Options::default() };
     let done = slides::typeset(engine, &presentation, &own, &options).map_err(|error| error.to_string())?;
     if done.compiled.page_count() == 0 {
         return Err(String::from("the drawing has no slide"));

@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-WIRE = HERE.parent / "decker" / "_wire"
+WIRE = HERE.parent / "decker_kit" / "_wire"
 SCHEMA = WIRE / "schema.json"
 TYPES = WIRE / "types.py"
 

@@ -89,8 +89,8 @@ class Link:
     def call(self, call: dict[str, Any]) -> dict[str, Any]:
         """Sends a call and gives the reply, as the dict the program wrote.
 
-        Raises :class:`~decker.errors.Refused` when the reply is ``Failed``, with the
-        program's sentence, and :class:`~decker.errors.ConnectionLost` when the program
+        Raises :class:`~decker_kit.errors.Refused` when the reply is ``Failed``, with the
+        program's sentence, and :class:`~decker_kit.errors.ConnectionLost` when the program
         is gone.
         """
         reply = self.call_unchecked(call)
@@ -222,7 +222,7 @@ class MacroLink(Link):
 def greet(host: Link) -> dict[str, Any]:
     """Says hello to a program and checks that it understands the messages of the package.
 
-    Raises :class:`~decker.errors.VersionMismatch` when it does not (see ``_match``).
+    Raises :class:`~decker_kit.errors.VersionMismatch` when it does not (see ``_match``).
     """
     mine = f"decker-kit {__version__}"
     reply = host.call_unchecked({"type": "Hello", "value": {"protocol": PROTOCOL, "client": mine}})

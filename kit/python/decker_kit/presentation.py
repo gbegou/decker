@@ -5,7 +5,7 @@ be undone.
 
 Changes are **queued** and sent together before the next thing that reads, saves or exports, or at the end
 of a ``with pres.step(...)`` block. If decker refuses one, that's where
-:class:`~decker.errors.Refused` is raised, with the reason.
+:class:`~decker_kit.errors.Refused` is raised, with the reason.
 """
 
 from __future__ import annotations
@@ -49,9 +49,9 @@ class Selection:
 class Presentation(Versioned):
     """An open presentation.
 
-    You get one from :func:`decker.open` or :func:`decker.create_presentation`. Use it in a ``with`` block,
+    You get one from :func:`decker_kit.open` or :func:`decker_kit.create_presentation`. Use it in a ``with`` block,
     which closes it at the end. Closing doesn't save, so call :meth:`save` first. In a macro,
-    :func:`decker.current` gives you the presentation open in decker Stage.
+    :func:`decker_kit.current` gives you the presentation open in decker Stage.
     """
 
     def __init__(self, host: Link, session: int, path: Path, attached: bool = False, folder: Path | None = None) -> None:
@@ -151,7 +151,7 @@ class Presentation(Versioned):
         return copy.deepcopy(self.model["meta"])
 
     def set_metadata(self, **fields: Any) -> None:
-        """Changes fields in the title block: see :meth:`decker.Document.set_metadata`."""
+        """Changes fields in the title block: see :meth:`decker_kit.Document.set_metadata`."""
         self._run_whole({"type": "SetMetadata", "value": title_block(self.metadata, fields)})
 
     def picture(self, file: str) -> Picture:
@@ -266,7 +266,7 @@ class Presentation(Versioned):
 
     def measures(self) -> Measures:
         """The slide size, and the width, the fonts and the text size of the layouts' main text box, in points.
-        :func:`decker.plot.figure` uses it."""
+        :func:`decker_kit.plot.figure` uses it."""
         self._look()
         return Measures(**self._call("Measures")["value"])
 
@@ -389,7 +389,7 @@ class Presentation(Versioned):
         leaves no slide out, drafts included. If you don't say, you get the talk with ``per_click`` or ``with_notes``,
         and the handout otherwise.
 
-        The other options work as in :meth:`decker.Document.export_pdf`. They're for this file only; for anything
+        The other options work as in :meth:`decker_kit.Document.export_pdf`. They're for this file only; for anything
         you leave out, decker uses what the presentation says."""
         if [per_click, with_notes, per_page is not None].count(True) > 1:
             raise ValueError("choose one of per_click, with_notes and per_page")
@@ -416,7 +416,7 @@ class Presentation(Versioned):
         metadata: Mapping[str, Any] | None = None,
     ) -> list[Diagnostic]:
         """Lists what stops the presentation from being the PDF you ask for: see
-        :meth:`decker.Document.check_pdf`. It looks at the slides of the handout, or of ``edition``."""
+        :meth:`decker_kit.Document.check_pdf`. It looks at the slides of the handout, or of ``edition``."""
         self._look()
         asked = choices(self.metadata["file"], standard=standard, pages=pages, tagged=tagged, anonymous=anonymous, hide_authors=hide_authors, edition=edition, metadata=metadata)
         return [Diagnostic.of(one) for one in self._call("PdfCheck", choices=asked)["value"]["problems"]]
@@ -472,7 +472,7 @@ class Presentation(Versioned):
 
     def _flush(self) -> None:
         """Sends the queued commands as one batch. A command the program refuses raises
-        :class:`~decker.errors.Refused`; if the commands were not inside a step, those
+        :class:`~decker_kit.errors.Refused`; if the commands were not inside a step, those
         before it are undone."""
         if not self._pending:
             return
@@ -491,7 +491,7 @@ class Presentation(Versioned):
 
     def _look(self) -> None:
         """Before the presentation is read: has the program look at the files, as a document does (see
-        :class:`decker.Document`)."""
+        :class:`decker_kit.Document`)."""
         self._flush()
         if self._step_depth == 0:
             self._saves_seen = shared.saves
@@ -512,7 +512,7 @@ class Presentation(Versioned):
         return [slide["id"] for slide in self._model()["slides"]]
 
     def _slide_data(self, slide: int) -> dict[str, Any]:
-        """The program's record of a slide; raises :class:`~decker.slides.ElementGone`."""
+        """The program's record of a slide; raises :class:`~decker_kit.slides.ElementGone`."""
         for found in self._model()["slides"]:
             if found["id"] == slide:
                 return found  # type: ignore[no-any-return]

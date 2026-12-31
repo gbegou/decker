@@ -20,6 +20,11 @@ use crate::languages::{office, same, NO_PROOFING};
 /// The fonts of code, in the order Word tries them.
 const CODE_FONT: &str = "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\" w:cs=\"Courier New\"/>";
 
+/// The font of Arabic for a run that has some. The other letters keep that of their style.
+fn arabic_font() -> String {
+    format!("<w:rFonts w:cs=\"{}\"/>", decker_typeset::ARABIC_FONT)
+}
+
 impl Writer<'_> {
     /// The runs of a text, with the passages of its comments when it is in the body.
     pub(super) fn text(&mut self, text: &Text) -> String {
@@ -107,13 +112,20 @@ impl Writer<'_> {
         if words.is_empty() {
             return String::new();
         }
-        self.run("", &text(words))
+        let font = if words.chars().any(decker_typeset::is_arabic) { arabic_font() } else { String::new() };
+        self.run(&font, &text(words))
     }
 
     /// Characters with their style. A link is a `HYPERLINK` field around them, which needs
     /// no relationship and so works in notes as well as in the body.
     pub(super) fn styled(&mut self, characters: &str, style: &CharStyle) -> String {
-        let properties = self.run_properties(style);
+        let mut properties = self.run_properties(style);
+        if !style.code && characters.chars().any(decker_typeset::is_arabic) {
+            // After the style of the characters, if there is one: the order of the schema.
+            let at =
+                if properties.starts_with("<w:rStyle ") { properties.find("/>").map_or(0, |at| at + 2) } else { 0 };
+            properties.insert_str(at, &arabic_font());
+        }
         let mut content = String::new();
         // A tab is an element of its own in Word, not a character of `w:t`.
         for (rank, piece) in characters.split('\t').enumerate() {

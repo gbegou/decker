@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 BANK = """# Pipes
 

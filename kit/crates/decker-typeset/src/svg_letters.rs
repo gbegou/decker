@@ -30,7 +30,7 @@ pub(crate) fn as_printed(path: &std::path::Path, file: Bytes) -> Bytes {
 }
 
 /// An SVG file with decker's nearest font at the end of each list of fonts: `font-family="Arial"` is
-/// `font-family="Arial, Fira Sans"`.
+/// `font-family="Arial, Liberation Sans"`.
 // The answer is kept from one run to the next.
 #[comemo::memoize]
 pub(crate) fn with_stand_ins(file: Bytes) -> Bytes {
@@ -174,7 +174,7 @@ mod tests {
     fn a_list_of_fonts_ends_with_one_decker_has() {
         let read = |svg: &str| completed(svg);
         let said = |svg: &str| read(svg).unwrap_or_default();
-        assert_eq!(said(r#"<text font-family="Arial">"#), r#"<text font-family="Arial, Fira Sans">"#);
+        assert_eq!(said(r#"<text font-family="Arial">"#), r#"<text font-family="Arial, Liberation Sans">"#);
         assert_eq!(
             said(r#"<g style="font-family:'Times New Roman', serif;x:1"/>"#),
             r#"<g style="font-family:'Times New Roman', serif, Libertinus Serif;x:1"/>"#
@@ -183,10 +183,10 @@ mod tests {
             said(r#"<g style="font: 12px 'Courier New'"/>"#),
             r#"<g style="font: 12px 'Courier New', DejaVu Sans Mono"/>"#
         );
-        assert_eq!(said("<style>a{font-family:Arial}</style>"), "<style>a{font-family:Arial, Fira Sans}</style>");
+        assert_eq!(said("<style>a{font-family:Arial}</style>"), "<style>a{font-family:Arial, Liberation Sans}</style>");
         assert_eq!(
             said(r#"<g style="font-family:&quot;Arial&quot;;x:1"/>"#),
-            r#"<g style="font-family:&quot;Arial&quot;, Fira Sans;x:1"/>"#
+            r#"<g style="font-family:&quot;Arial&quot;, Liberation Sans;x:1"/>"#
         );
         assert_eq!(said(r#"<g font-family="monospace"/>"#), r#"<g font-family="monospace, DejaVu Sans Mono"/>"#);
         for same in
@@ -217,7 +217,8 @@ mod tests {
         };
         let arial = page("Arial");
         assert!(!arial.contains("<text") && arial.contains("<path"), "{arial}");
-        assert_eq!(arial, page("Fira Sans"), "decker's font without serifs");
+        assert_eq!(arial, page("Liberation Sans"), "as wide");
+        assert_eq!(page("Verdana"), page("Fira Sans"), "decker's font without serifs");
         assert_ne!(arial, page("Times"));
     }
 }

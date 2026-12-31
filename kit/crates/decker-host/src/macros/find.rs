@@ -156,7 +156,7 @@ fn starter(title: &str, presentation: bool, from: Option<&str>) -> Result<String
         "\"\"\"{title}\n\n\
          One or two sentences about what this macro does: they are shown in the Macros panel.\n\
          The first line above is its name in the Macros menu.\n\"\"\"\n\n\
-         import decker\n\n\
+         import decker_kit as decker\n\n\
          # The {kind} that is open in the window, as it is now (what is selected is {variable}.selection).\n\
          {variable} = decker.current()\n\n\
          # Everything the macro does is one step of Undo. If it raises an error, or if you press\n\
@@ -222,7 +222,7 @@ mod tests {
             from_comment,
             Heading { name: "Tidy the tables".into(), description: "Aligns every column.".into() }
         );
-        let nothing = heading_of("import decker\n", "check_numbers.py");
+        let nothing = heading_of("import decker_kit as decker\n", "check_numbers.py");
         assert_eq!(nothing, Heading { name: "Check numbers".into(), description: String::new() });
     }
 

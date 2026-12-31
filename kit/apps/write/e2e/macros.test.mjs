@@ -104,7 +104,7 @@ test("a macro is made from the menu, listed and run; a name that is taken is sai
   await box.waitFor({ state: "detached" });
   const listed = page.locator('[data-macro="count_the_tides.py"]');
   await listed.waitFor();
-  assert.match(await readFile(join(rig.settingsFolder, "macros", "count_the_tides.py"), "utf8"), /import decker/);
+  assert.match(await readFile(join(rig.settingsFolder, "macros", "count_the_tides.py"), "utf8"), /import decker_kit as decker/);
   await listed.getByRole("button", { name: "Run" }).click();
   await page.locator("[data-outcome=Done]").waitFor();
 

@@ -41,7 +41,7 @@ version=$(dpkg-deb -f "$deb" Version)
 
 echo "1. files"
 for file in usr/bin/decker \
-            usr/lib/decker/python/decker/__init__.py \
+            usr/lib/decker/python/decker_kit/__init__.py \
             usr/share/applications/decker-write.desktop usr/share/applications/decker-stage.desktop \
             usr/share/applications/decker-talk.desktop \
             usr/share/icons/hicolor/128x128/apps/decker-write.png usr/share/icons/hicolor/128x128/apps/decker-stage.png \
@@ -97,7 +97,7 @@ echo "   ok: $said"
 "$root/usr/bin/decker" doctor || fail "decker doctor found something broken"
 
 echo "5. a macro finds the Python package of the installed layout"
-python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker" || fail "the macro did not import the installed package"
+python3 "$(dirname "$0")/macro_from_installed.py" "$root/usr/bin/decker" "$root/usr/lib/decker/python/decker_kit" || fail "the macro did not import the installed package"
 
 echo "6. the four apps start (virtual screen)"
 for app in write stage talk library; do
@@ -112,7 +112,7 @@ if [ "$install" = yes ]; then
   [ "$(decker --version)" = "decker $version" ] || fail "the installed decker has another version"
   decker doctor || fail "decker doctor found something broken once installed"
   # Run a macro as root, which makes Python write caches into /usr/lib/decker: removal must still clean it.
-  python3 "$(dirname "$0")/macro_from_installed.py" /usr/bin/decker /usr/lib/decker/python/decker > /dev/null || true
+  python3 "$(dirname "$0")/macro_from_installed.py" /usr/bin/decker /usr/lib/decker/python/decker_kit > /dev/null || true
   dpkg -r decker
   left=$(ls -d /usr/lib/decker /usr/bin/decker /usr/bin/decker-* /usr/share/applications/decker-* /usr/share/mime/packages/decker.xml \
               /usr/share/icons/hicolor/*/apps/decker-* /usr/share/doc/decker 2> /dev/null || true)
