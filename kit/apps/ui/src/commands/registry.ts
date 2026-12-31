@@ -8,7 +8,7 @@
 
 import type { How } from "../document/order";
 import type { Words } from "../words/en";
-import { kindOf, say } from "../words/words";
+import { kindOf, say, told } from "../words/words";
 import { shortcutOf, shownShortcut, type Pressed } from "./shortcut";
 
 export interface Command {
@@ -121,7 +121,7 @@ export class Registry {
   /** The name of a command, for a button or a menu. */
   name(id: CommandId): string {
     const what = this.commands.get(id)?.about?.();
-    return what ? say("command.about", { name: say(id), what }) : say(id);
+    return what ? say("command.about", { name: say(id), what: told(what) }) : say(id);
   }
 
   /**

@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import type { OpenLibrary } from "$ui/library/open.svelte";
   import type { BibEntryEdit } from "$ui/wire/BibEntryEdit";
-  import { say } from "$ui/words/words";
+  import { say, told } from "$ui/words/words";
   import AskLookUp from "./AskLookUp.svelte";
   import type { LibraryBackend } from "./backend";
   import type { Tools } from "./tools";
@@ -56,7 +56,7 @@
   {#if step === "asking"}
     <AskLookUp {backend} {tools} onallowed={() => void look()} {oncancel} />
   {:else}
-    {#if failed}<p class="failed" role="alert">{failed}</p>{/if}
+    {#if failed}<p class="failed" role="alert">{told(failed)}</p>{/if}
     <div class="actions start">
       {#if step === "looking"}<span class="hint" role="status">{say("manager.looking")}</span>{/if}
       <button type="submit" class="main" disabled={step === "looking" || typed.trim() === ""}>{say("manager.find")}</button>

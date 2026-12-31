@@ -13786,6 +13786,30 @@
         {
           "properties": {
             "type": {
+              "const": "SetLanguage",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "NewKeys",
               "type": "string"
             },
@@ -14074,6 +14098,12 @@
         },
         "key_rule": {
           "$ref": "#/$defs/KeyRule"
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "may_look_up": {
           "type": "boolean"

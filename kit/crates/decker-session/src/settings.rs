@@ -14,6 +14,7 @@
 //! bibliography_library = "/home/ana/papers/library.bib"
 //! notations_library = "/home/ana/papers/notations.toml"
 //! name = "Ana Silva"
+//! language = "fr"
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -27,6 +28,9 @@ pub const SETTINGS_FILE: &str = "settings.toml";
 
 /// The key of the settings file that holds the name that signs.
 const NAME: &str = "name";
+
+/// The key of the settings file that holds the language of the interface.
+const LANGUAGE: &str = "language";
 
 /// Which library file a setting is about. Both are read, chosen and cleared the same way
 /// (see `library_file.rs`).
@@ -177,6 +181,20 @@ impl Settings {
         self.set(NAME, Some(toml::Value::String(name.trim().to_string())))
     }
 
+    /// The language of the interface (`fr`); `None` for that of the system.
+    pub fn language(&self) -> Option<String> {
+        self.table().ok()?.get(LANGUAGE)?.as_str().map(str::to_string)
+    }
+
+    /// Keeps the language of the interface; `None` for that of the system.
+    ///
+    /// # Errors
+    ///
+    /// [`SettingsError`], as [`Settings::set_library`].
+    pub fn set_language(&self, language: Option<&str>) -> Result<(), SettingsError> {
+        self.set(LANGUAGE, language.map(|language| toml::Value::String(language.to_string())))
+    }
+
     /// Writes one setting (`None` removes it), keeping the others.
     pub(crate) fn set(&self, name: &str, value: Option<toml::Value>) -> Result<(), SettingsError> {
         let file = self.file().ok_or(SettingsError::NoFolder)?;
@@ -248,6 +266,17 @@ mod tests {
         assert!(!format!("{:?}", settings.described()).contains("Ana"), "a report does not say it");
         settings.set_signer("").expect("written");
         assert_eq!(settings.signer().as_deref(), Some(""));
+    }
+
+    #[test]
+    fn the_language_of_the_interface_is_kept_and_taken_away() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let settings = Settings::at(Some(folder.path().to_path_buf()));
+        assert_eq!(settings.language(), None);
+        settings.set_language(Some("fr")).expect("written");
+        assert_eq!(settings.language().as_deref(), Some("fr"));
+        settings.set_language(None).expect("written");
+        assert_eq!(settings.language(), None);
     }
 
     #[test]

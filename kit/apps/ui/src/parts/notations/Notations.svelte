@@ -35,7 +35,7 @@
   import type { NotationUse } from "../../wire/NotationUse";
   import type { Notations } from "../../wire/Notations";
   import type { Words } from "../../wire/Words";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import ManagerFrame from "../library/ManagerFrame.svelte";
   import UnsavedForm from "../library/UnsavedForm.svelte";
   import SourceTabs from "../library/SourceTabs.svelte";
@@ -384,7 +384,7 @@
       </div>
     {/if}
   {/if}
-  {#if said}<p class="said" class:failed role={failed ? "alert" : "status"}>{said}</p>{/if}
+  {#if said}<p class="said" class:failed role={failed ? "alert" : "status"}>{told(said)}</p>{/if}
   {#if found && found.undefined.length > 0}
     <p class="said failed">{say("notations.undefined", { names: found.undefined.join(", ") })}</p>
   {/if}

@@ -15,7 +15,7 @@
   import type { Received } from "../wire/Received";
   import type { Version } from "../wire/Version";
   import type { VersionList } from "../wire/VersionList";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
   import Sharing from "./Sharing.svelte";
 
   interface Props {
@@ -114,12 +114,12 @@
   {/if}
 
   {#if refused}
-    <p class="refused" role="alert">{refused}</p>
+    <p class="refused" role="alert">{told(refused)}</p>
   {/if}
 
   {#each list?.versions ?? [] as version (version.id)}
     <article class="card" aria-label={say("versions.version")}>
-      <p class="note">{version.note === "" ? say("versions.noNote") : version.note}</p>
+      <p class="note">{version.note === "" ? say("versions.noNote") : told(version.note)}</p>
       <p class="soft">{signed(version)}</p>
       {#if same === version.id}
         <p role="status" data-compared>{say("versions.same")}</p>

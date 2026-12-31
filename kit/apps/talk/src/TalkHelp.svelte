@@ -7,6 +7,7 @@
   import { keepTab } from "$ui/parts/dialog";
   import type { Registry } from "$ui/commands/registry";
   import { onMac, shownShortcut } from "$ui/commands/shortcut";
+  import LanguageField from "$ui/parts/LanguageField.svelte";
   import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import { SPEAKER_KEYS } from "$ui/talk/keys";
   import type { Words } from "$ui/words/en";
@@ -60,6 +61,7 @@
     </dl>
     <p class="note">{say("talk.help.ink")}</p>
     <p class="note">{say("talk.help.oneScreen")}</p>
+    <LanguageField />
     <DiagnosisRow />
   </div>
 </div>

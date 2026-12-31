@@ -15,7 +15,7 @@
   import type { SlidesCompared } from "../../wire/SlidesCompared";
   import type { Version } from "../../wire/Version";
   import type { VersionId } from "../../wire/VersionId";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
 
   interface Props {
     /** What asks for the comparison. */
@@ -111,7 +111,7 @@
     </div>
     <div class="list">
       {#if refused}
-        <p class="refused" role="alert">{refused}</p>
+        <p class="refused" role="alert">{told(refused)}</p>
       {:else if !compared}
         <p class="soft" role="status">{say("compare.reading")}</p>
       {:else}

@@ -14,7 +14,7 @@
   import type { ManagerOptions } from "$ui/wire/ManagerOptions";
   import type { OnClash } from "$ui/wire/OnClash";
   import type { OpenPlace } from "$ui/wire/OpenPlace";
-  import { say } from "$ui/words/words";
+  import { say, told } from "$ui/words/words";
   import { kindOf, type LibraryBackend } from "./backend";
   import HelpBox from "./HelpBox.svelte";
   import OptionsBox from "./OptionsBox.svelte";
@@ -233,7 +233,7 @@
   {/if}
   {#if said}
     <div class="toast" role={said.failed ? "alert" : "status"}>
-      <span>{said.text}</span>
+      <span>{told(said.text)}</span>
       {#if said.path}
         <button type="button" onclick={() => open(false)}>{say("export.open")}</button>
         <button type="button" onclick={() => open(true)}>{say("export.show")}</button>

@@ -2,6 +2,7 @@
 
 import { mount } from "svelte";
 import "$ui/theme.css";
+import { followLanguage, startLanguage } from "$ui/words/language.svelte";
 import App from "./App.svelte";
 import { chooseBackend, chooseWindows } from "./backend";
 import { startDiagnosis } from "$ui/diagnosis/diagnosis.svelte";
@@ -13,11 +14,14 @@ speakOfSlides();
 const target = document.getElementById("app");
 if (!target) throw new Error("the page has no #app element");
 
+// The language comes first: everything drawn has words.
+await startLanguage();
 const backend = chooseBackend();
 const audience = new URLSearchParams(location.search).has("audience");
 // What this window does and what goes wrong in it is watched before anything else is made. The
 // audience's window is watched too, but shows nothing of it.
 const diagnosis = startDiagnosis(backend, audience ? "audience" : "main");
+void followLanguage(backend);
 if (!audience) mount(DiagnosisLayer, { target, props: { diagnosis, first: true } });
 // The window the audience sees shows the slides and nothing else.
 if (!audience) mount(Tooltips, { target });

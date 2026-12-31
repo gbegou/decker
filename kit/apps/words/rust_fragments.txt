@@ -1,0 +1,212 @@
+# Words of the Rust side that a window shows, alone or inside a sentence, and that nothing tells from
+# other code. A line for each, as it is in the code; `{1}` and `{name}` are its holes. `npm run words:check`
+# says when one is not in the code any more.
+
+# The names of steps, after "Undo:".
+Typing
+Delete
+Cut
+Paste
+Nudge
+Move
+Rotate
+Ungroup
+Group
+Format
+Indent
+Duplicate
+Insert
+
+# Why the system refused a file.
+the file was not found
+you do not have permission
+the file is read-only
+the disk is full
+the file is open in another program
+the disk is read-only
+the name or the path is too long or not allowed
+the network folder does not answer
+this is a folder, not a file
+there is already something with this name
+the file is damaged, or is not the kind of file expected
+the system refused
+“{name}” was not found in {1}.
+“{name}” was not found.
+“{name}” is read-only.
+“{name}” is open in another program.
+“{name}” is on a read-only disk.
+“{name}” is a folder, not a file.
+“{name}” already exists.
+the server cannot be reached
+nothing was found at this address
+the server did not accept them
+the server could not prove its identity
+the server has a problem
+the folder already holds files
+another program is using them
+their files are damaged
+something unexpected happened
+
+# What a file or a picture is.
+it is empty
+it is not text
+it is too large to be a document
+it is outside the folder of the document
+it could not be drawn
+it is not in the document folder
+the file is outside the document folder
+the file is outside the presentation folder
+the file is empty
+the file is too large
+the picture size could not be read
+its kind is not known
+no library file is chosen
+the name points outside the folder
+decker has no settings folder on this computer
+decker cannot read it
+
+# What a value, a name or a formula is.
+it is computed from itself
+no value is named {name}
+its computation has no result, such as a division by zero
+its computation has too many brackets
+a bracket is not closed
+its computation is not finished
+could not read “{sign}” in its computation
+a name has only letters and digits, and starts with a letter
+it has no value
+it has a `value` and a `compute`: keep one
+its value is a number, or a word between quotes
+the name is used twice
+the symbol is missing
+the short form is missing
+the long form is missing
+refers to itself, directly or through other entries
+the character {c} has no LaTeX equivalent
+the formula is nested too deeply
+
+# What Typst does with the person's own code.
+its Typst code is still tried, as it takes long
+its Typst code was stopped, as it takes too much memory
+its Typst code stops Typst
+its Typst code was stopped, as it takes too long
+the document
+a piece of its code
+
+# What a problem is about.
+the title block
+the layout
+the tags
+the entry "{1}"
+the notation "{1}"
+the file {1}
+the field "{1}" of the title block
+the caption or the credit of {1}
+whether changes are tracked
+when the numbers are updated
+the files of the chapters
+receive changes
+merge a Word file
+choose between two versions
+save the document under another name
+a citation key
+an acronym
+the section
+the paragraph
+an equation
+no points
+1 received change waits
+1 is used.
+"{key}" is read as a cross-reference, but it's an entry in your bibliography.
+"{1}" is the label of {2}, not an entry.
+“{typed}” is printed as it is typed.
+decker doesn't know the {what} `{name}`.
+decker doesn't know the attribute `{name}`{times}.
+decker doesn't know the field `{name}`{times}.
+, used {count} times
+page width
+page height
+column spacing
+left and right
+top and bottom
+text size
+line spacing
+paragraph indent
+paragraph spacing
+doi.org took too long to answer. Try again later.
+doi.org could not give the record ({0}). Try again later.
+`{0}` is not a length. Enter a number and a unit, such as 25mm, 11pt, 2.5cm or 1in.
+no LaTeX was found on this computer
+nobody agreed to run LaTeX on this document
+
+# What a limit is about, and what is wrong with a number
+undo
+redo
+rectangle of a placeholder
+text size of a placeholder
+space before the paragraphs of a placeholder
+space after the paragraphs of a placeholder
+line spacing of a placeholder
+text size of a list level
+transition duration
+click of a build
+rectangle of a build
+rotation of a build
+opacity of a build
+duration of a build
+delay of a build
+first click of a reveal
+number of steps
+text area
+corner radius
+line width
+column width
+text size of a paragraph
+space before a paragraph
+space after a paragraph
+line spacing of a paragraph
+click of a paragraph
+it must be a number
+it is too large
+it must be at least {1}
+it must be from {1} to {2}
+
+# What a label has, and what has one
+a space
+a "{letter}"
+Insert Markdown
+
+# Not for a window: names, data, and what only a program or an assistant is told
+- {1} bytes, as it was read or written here
+- {1} bytes, changed by someone else
+- {file}; {lock}; unsaved work: {1}
+- {1} et al. 
+- {1} and {last}. 
+- {1} and {last}
+- {1} and {2}
+- {1} as {short}
+- Share of all
+- {upper} slash {lower}
+- {number} thin {printed}
+- Public domain
+- US Letter article
+- OpenDocument text
+- Approximate Riemann solvers, parameter vectors, and difference schemes
+- Title slide
+- Title and content
+- Two content
+- Title only
+- This call is not about a picture.
+- This call is not about a library.
+- This call is not a question.
+- The document has no pages yet: ask to settle before asking for a picture.
+- The document has no page {page} (its pages count from 0).
+- A place in a presentation names no text of a document.
+- A place in a document names no text of a presentation.
+- {MOST} proposals wait for an answer already. Ask the person to look at them first.
+- A step is open already ("{open}"): end it before beginning another.
+- No step is open.
+- {label} is not the name of a panel window
+- Failed to initialize gtk
+- Could not start {1}: no display was found. This is usual over ssh or on a server. Start it from the desktop of the computer.
+- Quit {1}

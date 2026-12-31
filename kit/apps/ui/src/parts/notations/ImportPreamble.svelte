@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { ImportItem } from "../../wire/ImportItem";
   import type { MacroReview } from "../../wire/MacroReview";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import { acceptable, itemsOf, takenAtFirst } from "./notations";
 
   interface Props {
@@ -92,7 +92,7 @@
       <button type="button" onclick={oncancel}>{say("notations.cancel")}</button>
     </div>
   {/if}
-  {#if failed}<p class="note failed" role="alert">{failed}</p>{/if}
+  {#if failed}<p class="note failed" role="alert">{told(failed)}</p>{/if}
 </section>
 
 <style>

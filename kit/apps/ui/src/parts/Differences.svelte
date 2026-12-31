@@ -15,7 +15,7 @@
   import type { Keep } from "../wire/Keep";
   import type { Readable } from "../wire/Readable";
   import type { ShownDifference } from "../wire/ShownDifference";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
   import Symbol from "./notations/Symbol.svelte";
 
   interface Props {
@@ -116,7 +116,7 @@
       {dayText(one.date)}
     </p>
     {#if refused?.id === one.id}
-      <p class="refused" role="alert">{refused.why}</p>
+      <p class="refused" role="alert">{told(refused.why)}</p>
     {/if}
     <div class="row">
       {#if one.proposed}

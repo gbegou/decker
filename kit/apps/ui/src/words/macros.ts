@@ -46,4 +46,5 @@ export const macros = {
   "macros.consentLead": hint("A macro is a Python program with full access to your files, not only to this document. Run it only if you trust where the document came from. decker asks once for this folder."),
   "macros.consentAllow": command("Run macro"),
   "macros.consentFile": heading("Macro code"),
+  "macros.atLine": status("{what} (line {line})"),
 } satisfies Table;
