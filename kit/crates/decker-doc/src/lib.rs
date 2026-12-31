@@ -95,7 +95,7 @@ pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, Picture
 pub use points::{exercise_points, points_among, points_around};
 pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata};
 pub use proposed_field::{ChangedSince, ProposedField};
-pub use questions::Question;
+pub use questions::{PaperQuestion, PrintedQuestion, Question};
 pub use readable::{Readable, ReadableLine, ReadableSymbol};
 pub use review::{review, PlacedComment, Review, TrackedChange};
 pub use section_language::SectionLanguages;

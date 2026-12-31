@@ -87,8 +87,8 @@
     documents: DocumentWindows;
     /** Asks which document and opens it instead of this one. */
     onopen: () => void;
-    /** Asks where and makes a new document, or an exam, opened instead of this one. */
-    oncreate: (exam: boolean) => void;
+    /** Asks where and makes a new document, or an exam, or one from a template, opened instead of this one. */
+    oncreate: (exam: boolean, template?: string) => void;
     /** Opens the document in a folder instead of this one. */
     onopenat: (path: string) => void;
     /** Closes the file and shows the start screen. */
@@ -285,9 +285,10 @@
     void tick().then(() => enterPane("whole"));
   });
 
+  const fromTemplate = (template: string): void => oncreate(false, template);
   // The editor is made anew for another document: what kind it is does not change.
   // svelte-ignore state_referenced_locally
-  const menus = document.sourceOnly ? PROJECT_MENUS : document.chapter ? chapterMenus(macros) : documentMenus(macros);
+  const menus = document.sourceOnly ? PROJECT_MENUS : document.chapter ? chapterMenus(macros, fromTemplate) : documentMenus(macros, fromTemplate);
 
   /**
    * Puts something new in the document and opens its panel with the keyboard in it.
@@ -374,7 +375,7 @@
     // panel, of the source editor) keeps the keys that mean something in a field.
     const inField = target.matches("input, textarea:not(.field), select, [contenteditable=true]");
     work.dismiss(event);
-    if (commands.press(event, onMac(), inField)) event.preventDefault();
+    if (commands.press(event, onMac(), inField) || macros.press(event, inField)) event.preventDefault();
     else if (leavesPane(event)) pages?.focus();
   }
 
@@ -674,7 +675,7 @@
       { rank: reading, label: document.pages[reading]?.label ?? null },
     )} zoom={view.zoom ?? view.fits} />
 
-  <Boxes {document} {commands} bind:view {work} menus={document.chapter ? chapterMenus(macros) : documentMenus(macros)} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
+  <Boxes {document} {commands} bind:view {work} menus={document.chapter ? chapterMenus(macros) : documentMenus(macros)} {macros} bind:pageMenu bind:languagePlace onback={() => pages?.focus()} />
   <BankPicker picking={bank} onclose={() => pages?.focus()} />
 </div>
 

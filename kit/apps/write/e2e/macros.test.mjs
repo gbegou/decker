@@ -137,3 +137,42 @@ test("a macro that does not end is stopped from the menu, and what it did is und
   assert.match(text, /After\./);
   assert.doesNotMatch(text, /Half done/);
 });
+
+test("a macro of an extension asks in the panel, can be copied, and an extension can be turned off", async () => {
+  const { page, file } = await rig.open('1.  How deep?\n\n    ::: {.answer lines="3" points="2"}\n    :::\n');
+  await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+  await page.locator('[data-submenu="Exams"]').click();
+  await page.locator('[data-menu-entry="Marking grid"]').click();
+  const form = page.locator("[data-macro-asks]");
+  await form.getByLabel("For").selectOption({ label: "questions" });
+  await form.getByRole("button", { name: "Continue" }).click();
+  await page.locator("[data-outcome=Done]").waitFor();
+  assert.match(await page.locator(".macros").innerText(), /1 question\(s\), 2 points/);
+  await save(page);
+  assert.match(await readFile(file, "utf8"), /\| Total \| 2 \|/);
+
+  await page.locator('[data-extension="exams"] summary').click();
+  const packed = page.locator('[data-extension="exams"] [data-macro="marking_grid.py"]');
+  await packed.locator("[data-macro-copy]").click();
+  await until(async () => (await page.locator('[data-macro="marking_grid.py"]').count()) === 2, "the copy to be listed");
+  const copy = await readFile(join(rig.settingsFolder, "macros", "marking_grid.py"), "utf8");
+  assert.match(copy, /# Copied from exams\/marking_grid\.py, version 1/);
+
+  // Cancel ends the macro, and nothing changes.
+  await packed.getByRole("button", { name: "Run" }).click();
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await page.locator("[data-outcome=Aborted]").waitFor();
+
+  await page.locator('[data-extension="exams"] input[type=checkbox]').uncheck();
+  await until(async () => (await packed.count()) === 0, "its macros to go");
+  await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+  assert.equal(await page.locator('[data-submenu="Exams"]').count(), 0);
+  await page.keyboard.press("Escape");
+  await page.locator('[data-extension="exams"] input[type=checkbox]').check();
+  await packed.waitFor({ state: "attached" });
+  // The palette runs it too.
+  await page.keyboard.press("Control+Shift+p");
+  await page.keyboard.type("points totals");
+  await page.keyboard.press("Enter");
+  await page.locator("[data-outcome=Done]").waitFor();
+});

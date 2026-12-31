@@ -14,11 +14,13 @@ program is, set ``DECKER_BIN`` (see :func:`decker._transport.find_program`).
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
-from . import errors
-from ._transport import shared
+from . import errors, fields
+from ._ask import ask
+from ._transport import find_program, shared
 from ._version import __version__
 from .blocks import (
     AnswerSpace,
@@ -53,12 +55,12 @@ from .sharing import Choice, Received, Version, join
 from .slides import Element, ElementGone, Rect, Slide, SlideMatch
 
 __all__ = [
-    "open", "create", "create_presentation", "import_file", "questions", "join", "current",
+    "open", "create", "create_presentation", "import_file", "questions", "join", "current", "ask", "show",
     "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "SlideMatch", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak", "AnswerSpace",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
     "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic", "Version", "Received", "Choice",
     "DeckerError", "Refused", "Abort", "VersionMismatch", "ProgramNotFound", "ConnectionLost", "StaleMatch",
-    "BlockGone", "errors", "plot", "__version__",
+    "BlockGone", "errors", "fields", "plot", "__version__",
 ]
 
 
@@ -126,18 +128,20 @@ def _same_place(one: Path, other: Path) -> bool:
 
 
 def create(
-    path: str | os.PathLike[str], title: str = "", author: str | None = None, *, language: str = "en-US", exam: bool = False
+    path: str | os.PathLike[str], title: str = "", author: str | None = None, *, language: str = "en-US", exam: bool = False,
+    template: str | None = None,
 ) -> Document:
     """Makes a new document and opens it. If ``path`` ends in ``.dkw`` you get a file, otherwise a
     folder, which is created if needed. ``language`` is the language it's written in, such as ``"fr"``.
     With ``exam=True``, it has the editions of an exam (questions, answer booklet, paper with answer spaces, answer key) and no
-    question yet.
+    question yet. ``template`` starts from a template of an extension, such as ``"exams/exam"``.
 
     Raises :class:`Refused` if there is already a document there.
     """
     host = shared.acquire()
     try:
-        host.call({"type": "Create", "value": {"path": str(Path(path).resolve()), "title": title, "locale": language, "exam": exam}})
+        asked = {"path": str(Path(path).resolve()), "title": title, "locale": language, "exam": exam, "template": template}
+        host.call({"type": "Create", "value": asked})
     finally:
         shared.release()
     document = open(path, author)
@@ -201,6 +205,14 @@ def questions(bank: str | os.PathLike[str]) -> list[dict[str, Any]]:
     finally:
         shared.release()
     return [dict(one) for one in reply["value"]["questions"]]
+
+
+def show(path: str | os.PathLike[str]) -> None:
+    """Opens a document or a presentation in decker Write or decker Stage, in a window of its own: one your macro has
+    just made, for instance. Save it and close it first."""
+    window: dict[str, Any] = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
+    silent = subprocess.DEVNULL
+    subprocess.Popen([find_program(), str(Path(path).resolve())], stdin=silent, stdout=silent, stderr=silent, **window)
 
 
 def current() -> Document | Presentation:

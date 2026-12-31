@@ -380,7 +380,7 @@
   background: var(--surface);
   box-shadow: var(--shadow-menu);
 }
-:where(.menu-box > button) {
+:where(.menu-box > button, .submenu > button) {
   display: flex;
   justify-content: flex-start;
   width: 100%;
@@ -392,7 +392,7 @@
   text-align: left;
   white-space: nowrap;
 }
-:where(.menu-box > button:hover:not(:disabled), .menu-box > button:focus-visible) {
+:where(:is(.menu-box, .submenu) > button:hover:not(:disabled), :is(.menu-box, .submenu) > button:focus-visible) {
   background: var(--accent-soft);
   outline: none;
 }

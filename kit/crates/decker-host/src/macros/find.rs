@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use super::types::{MacroEntry, MacroExample, MacroScope};
+use crate::extensions::{is_outdated, Extension};
 
 /// The name of the folder of macros, in a document and in the settings folder.
 pub(crate) const FOLDER: &str = "macros";
@@ -90,9 +91,23 @@ fn comment_head(source: &str) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
+/// The text of a file, when it can be read.
+pub(crate) fn read_text(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+/// A macro as the list has it, from its file.
+pub(crate) fn entry_of(path: &Path, scope: MacroScope, trusted: bool) -> Option<MacroEntry> {
+    let file = path.file_name()?.to_str()?.to_string();
+    let Heading { name, description } = heading_of(&read_text(path).unwrap_or_default(), &file);
+    let path = path.to_string_lossy().into_owned();
+    Some(MacroEntry { path, file, name, description, scope, trusted, is_outdated: false, ..MacroEntry::default() })
+}
+
 /// The macros in a folder, by name: the `.py` files in it, but not those whose name starts
-/// with `_` or `.` (helpers a macro imports).
-fn in_folder(folder: &Path, scope: MacroScope, trusted: bool) -> Vec<MacroEntry> {
+/// with `_` or `.` (helpers a macro imports). Those that are copies from one of the `extensions` are looked at for a
+/// newer version.
+fn in_folder(folder: &Path, scope: MacroScope, trusted: bool, extensions: &[Extension]) -> Vec<MacroEntry> {
     let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
     let mut found: Vec<MacroEntry> = entries
         .flatten()
@@ -102,9 +117,9 @@ fn in_folder(folder: &Path, scope: MacroScope, trusted: bool) -> Vec<MacroEntry>
             if !path.is_file() || !file.ends_with(".py") || file.starts_with(['_', '.']) {
                 return None;
             }
-            let source = std::fs::read_to_string(&path).unwrap_or_default();
-            let Heading { name, description } = heading_of(&source, &file);
-            Some(MacroEntry { path: path.to_string_lossy().into_owned(), file, name, description, scope, trusted })
+            let entry = entry_of(&path, scope, trusted)?;
+            let is_outdated = read_text(&path).is_some_and(|source| is_outdated(&source, extensions));
+            Some(MacroEntry { is_outdated, ..entry })
         })
         .collect();
     found.sort_by_key(|entry| entry.name.to_lowercase());
@@ -113,10 +128,10 @@ fn in_folder(folder: &Path, scope: MacroScope, trusted: bool) -> Vec<MacroEntry>
 
 /// Every macro the person can run on a document: its own first, then theirs.
 /// `agreed` says whether they agreed to run the macros that come with that document.
-pub(crate) fn all(person: Option<&Path>, document: &Path, agreed: bool) -> Vec<MacroEntry> {
-    let mut found = in_folder(&document.join(FOLDER), MacroScope::Document, agreed);
+pub(crate) fn all(person: Option<&Path>, document: &Path, agreed: bool, extensions: &[Extension]) -> Vec<MacroEntry> {
+    let mut found = in_folder(&document.join(FOLDER), MacroScope::Document, agreed, &[]);
     if let Some(person) = person {
-        found.extend(in_folder(person, MacroScope::Person, true));
+        found.extend(in_folder(person, MacroScope::Person, true, extensions));
     }
     found
 }
@@ -246,7 +261,7 @@ mod tests {
         std::fs::write(own.join("_helper.py"), "x = 1\n").expect("a file");
         std::fs::write(own.join("notes.txt"), "not a macro").expect("a file");
         std::fs::write(person.path().join("mine.py"), "# Mine\n").expect("a file");
-        let found = all(Some(person.path()), document.path(), false);
+        let found = all(Some(person.path()), document.path(), false, &[]);
         let names: Vec<(&str, MacroScope, bool)> =
             found.iter().map(|entry| (entry.name.as_str(), entry.scope, entry.trusted)).collect();
         assert_eq!(

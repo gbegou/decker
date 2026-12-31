@@ -25,7 +25,7 @@ test = ["pytest"]
 packages = ["decker", "decker._wire"]
 
 [tool.setuptools.package-data]
-decker = ["py.typed"]
+decker = ["py.typed", "extensions/**/*"]
 "decker._wire" = ["schema.json"]
 
 [tool.pytest.ini_options]

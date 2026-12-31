@@ -1,0 +1,61 @@
+# The Exams extension: macros and an exam to start from. How an extension is made is in
+# docs/dev/architecture/extensions.md.
+id = "exams"
+name = "Exams"
+description = "Make an exam, its variants and its marking grid from your questions."
+version = "1.0.0"
+decker = ">=0.1"
+author = "The decker project"
+license = "MIT OR Apache-2.0"
+works_on = "documents"
+translated.fr = { name = "Examens", description = "Composez un examen, ses variantes et sa grille de notation à partir de vos questions." }
+
+# The documents that New from template offers. Each is a folder with one document for each language.
+[[templates]]
+path = "templates/exam"
+name = "Exam"
+description = "A first question to replace, and four copies to print: questions, answer booklet, paper with answer spaces, answer key."
+translated.fr = { name = "Examen", description = "Une première question à remplacer, et quatre copies à imprimer : sujet, cahier de réponses, sujet avec espaces de réponse, corrigé." }
+
+[[templates]]
+path = "first_page"
+name = "First page of an exam"
+description = "Lines for the student's name and number. Change it, then use it with your own copy of the macro Add a first page."
+translated.fr = { name = "Première page d'examen", description = "Des lignes pour le nom et le numéro de l'étudiant. Modifiez-la, puis utilisez-la avec votre copie de la macro d'ajout." }
+
+# The macros, in the order of the menu. Each says its own name and description in English at its top.
+[[macros]]
+file = "pick_questions.py"
+translated.fr = { name = "Choisir des questions dans une banque" }
+
+[[macros]]
+file = "draw_questions.py"
+translated.fr = { name = "Tirer des questions au sort" }
+
+[[macros]]
+file = "first_page.py"
+translated.fr = { name = "Ajouter une première page" }
+
+[[macros]]
+file = "new_variant.py"
+translated.fr = { name = "Nouvelle variante" }
+
+[[macros]]
+file = "draw_variants.py"
+translated.fr = { name = "Tirer des variantes au sort" }
+
+[[macros]]
+file = "points_totals.py"
+translated.fr = { name = "Totaux des points" }
+
+[[macros]]
+file = "marking_grid.py"
+translated.fr = { name = "Grille de notation" }
+
+[[macros]]
+file = "check_answer_key.py"
+translated.fr = { name = "Vérifier le corrigé" }
+
+[[macros]]
+file = "export_copies.py"
+translated.fr = { name = "Exporter toutes les copies" }
