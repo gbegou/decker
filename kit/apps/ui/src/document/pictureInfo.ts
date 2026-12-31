@@ -7,16 +7,17 @@ import { plainOf } from "./plain";
 import type { PictureInfo } from "../wire/PictureInfo";
 import type { KeptPicture } from "../wire/KeptPicture";
 import type { PictureThere } from "../wire/PictureThere";
+import type { TextsHere } from "../wire/TextsHere";
 import type { Text } from "../wire/Text";
 
 /** What a panel asks about a picture of an open file: a document, a presentation, a drawing (`session/openFile.svelte.ts`). */
 export interface PictureCalls {
   /** What the file of the picture says of itself. */
   pictureSays(file: string): Promise<PictureInfo | null>;
-  /** What the person's library says of it; `null` when it is not there. */
-  pictureThere(file: string): Promise<PictureThere | null>;
-  /** Sends it to the person's library, with its alt text; `replace` changes what the library says otherwise. */
-  sendPicture(file: string, alt: string, replace: boolean): Promise<KeptPicture | null>;
+  /** What the person's library says of it, beside the caption printed under it here; `null` when it is not there. */
+  pictureThere(file: string, caption: Text): Promise<PictureThere | null>;
+  /** Sends it to the person's library, with what is said of it here; `replace` changes what the library says otherwise. */
+  sendPicture(file: string, texts: TextsHere, replace: boolean): Promise<KeptPicture | null>;
   /** Grows when the library changed. */
   readonly libraryRevision?: number;
 }

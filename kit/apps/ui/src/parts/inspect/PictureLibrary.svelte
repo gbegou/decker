@@ -14,6 +14,8 @@
   import type { PictureChange } from "../../wire/PictureChange";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import type { PictureThere } from "../../wire/PictureThere";
+  import type { TextsHere } from "../../wire/TextsHere";
+  import { untrack } from "svelte";
   import { say, told } from "../../words/words";
 
   interface Props {
@@ -21,13 +23,13 @@
     file: string;
     /** What the document knows of it. */
     info: PictureInfo;
-    /** Its alt text here. */
-    alt: string;
+    /** Its alt text and the caption printed under it, here. */
+    texts: TextsHere;
     calls: PictureCalls;
     /** Takes what the library says into the document. */
     ontake: (change: Partial<PictureChange>) => void;
   }
-  let { file, info, alt, calls, ontake }: Props = $props();
+  let { file, info, texts, calls, ontake }: Props = $props();
   const unsent = unsentFields();
 
   /** What the library says of it; `null` when it is not there. */
@@ -39,11 +41,11 @@
 
   // Asked again when the document or the library says something else of it. The text of what is known is compared: a
   // new page of the document makes the same words anew.
-  const known = $derived(JSON.stringify(info));
+  const known = $derived(JSON.stringify([info, texts.caption]));
   $effect(() => {
     void [known, calls.libraryRevision, kept];
     let late = false;
-    calls.pictureThere(file).then(
+    calls.pictureThere(file, untrack(() => texts.caption)).then(
       (found) => late || (there = found),
       // The library cannot be asked: the picture is of use without it.
       () => late || (there = null),
@@ -56,7 +58,7 @@
     unsent.send();
     failed = "";
     try {
-      kept = await calls.sendPicture(file, alt, replace);
+      kept = await calls.sendPicture(file, texts, replace);
     } catch (error) {
       failed = told(error instanceof Error ? error.message : String(error));
     }

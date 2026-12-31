@@ -55,6 +55,16 @@ impl PictureInfo {
     pub fn is_empty(&self) -> bool {
         self.caption.is_empty() && self.credit.is_empty() && self.unread.is_empty()
     }
+
+    /// The same with the words printed under the picture as its caption, when it has none of its own: a reader sees one
+    /// caption, wherever the file keeps it.
+    #[must_use]
+    pub fn captioned(mut self, printed: &Text) -> PictureInfo {
+        if self.caption.is_empty() {
+            self.caption = crate::edit::plain_caption(printed);
+        }
+        self
+    }
 }
 
 impl Credit {
@@ -114,6 +124,25 @@ impl Credit {
             _ => (line, ""),
         };
         Credit { author: author.to_string(), license: license.to_string(), link }
+    }
+
+    /// Whether the license asks that the author be named wherever the picture is shown: the licenses of Creative Commons
+    /// with "BY", by their short name, their full name or their address.
+    ///
+    /// ```
+    /// use decker_doc::Credit;
+    ///
+    /// let under = |license: &str| Credit { license: license.into(), ..Credit::default() }.must_be_shown();
+    /// assert!(under("CC BY 4.0") && under("cc-by-sa") && under("Creative Commons Attribution 4.0"));
+    /// assert!(!under("CC0") && !under("Used by permission") && !under("No attribution required"));
+    /// ```
+    pub fn must_be_shown(&self) -> bool {
+        let license = self.license.to_lowercase();
+        let words: Vec<&str> = license.split(|c: char| !c.is_alphanumeric()).collect();
+        let has = |word: &str| words.contains(&word);
+        (has("cc") && has("by"))
+            || (has("attribution") && !has("no"))
+            || self.link.to_lowercase().contains("creativecommons.org/licenses/by")
     }
 
     /// The address the line leads to; `None` for something that is not one of the web, which a reader

@@ -94,6 +94,7 @@ export const library = {
   // What was done.
   "manager.cited": status("Cited in {name}"),
   "manager.inserted": status("Inserted in {name}"),
+  "manager.insertedCredited": status("Inserted in {name}. Its credit shows too, because its license asks for one."),
   "manager.added": status("Added to {name}"),
   "manager.exported": status("Exported to {path}"),
   "manager.copied": status("Copied"),

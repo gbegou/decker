@@ -97,6 +97,8 @@ pub enum Done {
         clashes: Vec<String>,
         /// Those that have another key in the document than they came with, or than they had.
         renamed: Vec<(String, String)>,
+        /// Whether a picture came with its credit printed.
+        credited: bool,
     },
     /// Where entries are cited.
     Cited(Vec<Citing>),
@@ -236,8 +238,12 @@ impl Host {
             LibraryKind::Pictures => return self.give_pictures(session, OpenedKind::Document, &text, &names),
         };
         match reply {
-            Reply::BibEntriesChanged(done) => Done::Given { clashes: done.clashes, renamed: done.told_apart },
-            Reply::NotationsChanged(done) => Done::Given { clashes: done.clashes, renamed: Vec::new() },
+            Reply::BibEntriesChanged(done) => {
+                Done::Given { clashes: done.clashes, renamed: done.told_apart, credited: false }
+            }
+            Reply::NotationsChanged(done) => {
+                Done::Given { clashes: done.clashes, renamed: Vec::new(), credited: false }
+            }
             Reply::Failed(why) => Done::Failed(why),
             _ => Done::NotHere,
         }
@@ -254,7 +260,9 @@ impl Host {
             let replace = clash == OnClash::Replace;
             let change = Box::new(NotationChange::Take { text, names, replace, insert });
             return match self.call(Call::ChangeNotations { session, change }) {
-                Reply::NotationsChanged(done) => Done::Given { clashes: done.clashes, renamed: Vec::new() },
+                Reply::NotationsChanged(done) => {
+                    Done::Given { clashes: done.clashes, renamed: Vec::new(), credited: false }
+                }
                 Reply::Failed(why) => Done::Failed(why),
                 _ => Done::NotHere,
             };
@@ -278,7 +286,7 @@ impl Host {
                 return Done::Failed(why);
             }
         }
-        Done::Given { clashes: Vec::new(), renamed: added.told_apart }
+        Done::Given { clashes: Vec::new(), renamed: added.told_apart, credited: false }
     }
 }
 

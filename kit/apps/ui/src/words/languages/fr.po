@@ -11716,6 +11716,12 @@ msgstr "Inséré dans {name}"
 
 #. status
 #: library
+msgctxt "manager.insertedCredited"
+msgid "Inserted in {name}. Its credit shows too, because its license asks for one."
+msgstr "Insérée dans {name}. Son crédit s’affiche aussi, car sa licence en demande un."
+
+#. status
+#: library
 msgctxt "manager.added"
 msgid "Added to {name}"
 msgstr "Ajouté à {name}"

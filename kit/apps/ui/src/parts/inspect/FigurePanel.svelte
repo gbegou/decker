@@ -92,7 +92,7 @@
         {pictures}
         alt={picture.alt}
         {calls}
-        captioned={(figure.pictures.length > 1 ? picture.caption : figure.caption).length > 0}
+        printed={figure.pictures.length > 1 ? picture.caption : figure.caption}
         credit={picture.credit}
         onchange={oninfo}
         oncaption={(shown) => oncaption(rank, shown)}

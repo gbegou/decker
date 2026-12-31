@@ -10,6 +10,7 @@
   import { changeOf, infoOf, offered, offerWords, type PictureCalls } from "../../document/pictureInfo";
   import type { CreditPlace } from "../../wire/CreditPlace";
   import type { PictureChange } from "../../wire/PictureChange";
+  import type { Text } from "../../wire/Text";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import { say } from "../../words/words";
   import WrappedField from "../WrappedField.svelte";
@@ -20,8 +21,8 @@
     file: string;
     /** What is known of the pictures; `null` until it is read. */
     pictures: PictureInfo[] | null;
-    /** Whether words are printed under it here. */
-    captioned: boolean;
+    /** The caption printed under it here; empty for none. */
+    printed: Text;
     /** Where its credit is printed here. */
     credit: CreditPlace;
     /** Whether the credit can go elsewhere than under the picture: on a slide. */
@@ -37,7 +38,7 @@
     /** Shows the credit at a place, or not. */
     oncredit: (place: CreditPlace) => void;
   }
-  let { file, pictures, captioned, credit, onSlide = false, alt, calls, onchange, oncaption, oncredit }: Props = $props();
+  let { file, pictures, printed, credit, onSlide = false, alt, calls, onchange, oncaption, oncredit }: Props = $props();
   const kept = keptFields();
   const unsent = unsentFields();
 
@@ -103,8 +104,8 @@
     <input
       type="checkbox"
       data-show-caption
-      checked={captioned}
-      disabled={!captioned && !worded}
+      checked={printed.length > 0}
+      disabled={printed.length === 0 && !worded}
       onchange={(event) => {
         // What the fields hold goes first: it is what the box shows.
         unsent.send();
@@ -156,7 +157,7 @@
   <!-- A drawing is a folder of the document, not a file a library can hold. -->
   {#if !isDrawing(file)}
     <!-- What was said of one picture is not said of the next. -->
-    {#key file}<PictureLibrary {file} {info} {alt} {calls} ontake={(change) => onchange(changeOf(file, change))} />{/key}
+    {#key file}<PictureLibrary {file} {info} texts={{ alt, caption: printed }} {calls} ontake={(change) => onchange(changeOf(file, change))} />{/key}
   {/if}
 </div>
 

@@ -151,7 +151,7 @@ test("a picture is sent to the library with its words, and what the library says
   // What is still in the field goes along.
   await send.click();
   await panel.getByText("Sent to library").waitFor();
-  assert.match(await readFile(library, "utf8"), /file = "tank\.png"\ncredit = "Ana Le Gall"/);
+  assert.match(await readFile(library, "utf8"), /file = "tank\.png"\ncaption = "The wave tank"\ncredit = "Ana Le Gall"/);
   await send.click();
   await panel.getByText("Already in library").waitFor();
 

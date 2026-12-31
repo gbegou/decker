@@ -32,7 +32,7 @@ use decker_session::{Event, LibraryKind, OpenLibrary, Settings};
 
 pub use citing::Citing;
 pub use errands::{Done, Errand, Gift, Neighbors, OpenPlace, Shown};
-pub use messages::{ManagerCall, ManagerOptions, ManagerReply};
+pub use messages::{ManagerCall, ManagerOptions, ManagerReply, TextsHere};
 
 use crate::host::{unknown, Host};
 use crate::messages::{Call, Push, Reply, SessionId};

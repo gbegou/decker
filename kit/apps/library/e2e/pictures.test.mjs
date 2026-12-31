@@ -103,7 +103,8 @@ test("a picture goes to the document that is open, with its caption and credit, 
   await paper.keyboard.press("Control+End");
   await card(page, "The wave tank").click();
   await button(page, "Insert").click();
-  await page.getByText(/^Inserted in/).waitFor();
+  // CC BY asks for the name of the author: it is printed, and the window says so.
+  await page.getByText(/^Inserted in .*Its credit shows too, because its license asks for one\.$/).waitFor();
   const written = () => readFile(join(folder, "document.md"), "utf8");
   await until(async () => {
     await paper.keyboard.press("Control+s");
@@ -112,6 +113,7 @@ test("a picture goes to the document that is open, with its caption and credit, 
   const text = await written();
   assert.match(text, /credit = "Ana Le Gall"\nlicense = "CC BY 4\.0"/);
   assert.match(text, /The wave tank\]?.*figures\/tank\.svg/);
+  assert.match(text, /credit="under"/);
   assert.equal(await readFile(join(folder, "figures/tank.svg"), "utf8"), svg("teal"));
 
   // The list says that the document has it.
@@ -146,6 +148,22 @@ test("a picture goes to the document that is open, with its caption and credit, 
   await button(known, "Keep library version").click();
   await button(known, "Send to library").waitFor();
   assert.ok((await readFile(file, "utf8")).includes("Ana Le Gall"));
+  await paper.close();
+  await page.close();
+});
+
+test("a caption typed under a figure goes to the library with its picture", async () => {
+  const { page, file } = await rig.open("", { kind: "Pictures" });
+  await page.getByText("Use as my library").click();
+  await page.getByText("My library", { exact: true }).waitFor();
+  const { page: paper } = await rig.document("![The new tank](new.svg)\n", { "new.svg": svg("lime") });
+  await paper.locator(".sheet img").first().waitFor();
+  await paper.keyboard.press("Control+End");
+  await paper.keyboard.press("F4");
+  const known = paper.locator("[data-picture-credit]");
+  await button(known, "Send to library").click();
+  await known.getByText("Sent to library").waitFor();
+  assert.match(await readFile(file, "utf8"), /file = "new\.svg"\ncaption = "The new tank"/);
   await paper.close();
   await page.close();
 });

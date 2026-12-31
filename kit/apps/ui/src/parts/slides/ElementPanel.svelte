@@ -220,7 +220,7 @@
     <PictureCredit
       file={picture.picture.source}
       {pictures}
-      captioned={picture.picture.caption.length > 0}
+      printed={picture.picture.caption}
       credit={picture.picture.credit}
       onSlide={clicks !== null}
       alt={picture.picture.alt}

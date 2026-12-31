@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "c0d9c73e0ed4ae5a"
+SCHEMA_FINGERPRINT = "14dff109915c60c1"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4464,10 +4464,10 @@ class ManagerCall_KeepPictureData(t.TypedDict):
 
 
 class ManagerCall_SendPicture_Value(t.TypedDict):
-    alt: str
     clash: "OnClash"
     file: str
     session: "SessionId"
+    texts: "TextsHere"
 
 
 class ManagerCall_SendPicture(t.TypedDict):
@@ -4784,6 +4784,7 @@ class ManagerCall_UsedIn(t.TypedDict):
 
 
 class ManagerCall_PictureThere_Value(t.TypedDict):
+    caption: "Text"
     file: str
     session: "SessionId"
 
@@ -4985,6 +4986,7 @@ class ManagerReply_Names(t.TypedDict):
 
 class ManagerReply_Used_Value(t.TypedDict):
     clashes: t.List[str]
+    credited: bool
     renamed: t.List[t.Tuple[str, str]]
 
 
@@ -8304,6 +8306,11 @@ class TextShown(_TextShown_Optional):
     boxes: t.List["Spot"]
     element: "ElementId"
     style: "CharStyle"
+
+
+class TextsHere(t.TypedDict):
+    alt: str
+    caption: "Text"
 
 
 class _Theme_Optional(t.TypedDict, total=False):

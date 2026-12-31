@@ -13960,9 +13960,6 @@
             },
             "value": {
               "properties": {
-                "alt": {
-                  "type": "string"
-                },
                 "clash": {
                   "$ref": "#/$defs/OnClash"
                 },
@@ -13971,12 +13968,15 @@
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
+                },
+                "texts": {
+                  "$ref": "#/$defs/TextsHere"
                 }
               },
               "required": [
                 "session",
                 "file",
-                "alt",
+                "texts",
                 "clash"
               ],
               "type": "object"
@@ -14884,6 +14884,9 @@
             },
             "value": {
               "properties": {
+                "caption": {
+                  "$ref": "#/$defs/Text"
+                },
                 "file": {
                   "type": "string"
                 },
@@ -14893,7 +14896,8 @@
               },
               "required": [
                 "session",
-                "file"
+                "file",
+                "caption"
               ],
               "type": "object"
             }
@@ -15576,6 +15580,9 @@
                   },
                   "type": "array"
                 },
+                "credited": {
+                  "type": "boolean"
+                },
                 "renamed": {
                   "items": {
                     "maxItems": 2,
@@ -15595,7 +15602,8 @@
               },
               "required": [
                 "clashes",
-                "renamed"
+                "renamed",
+                "credited"
               ],
               "type": "object"
             }
@@ -26825,6 +26833,21 @@
         "element",
         "boxes",
         "style"
+      ],
+      "type": "object"
+    },
+    "TextsHere": {
+      "properties": {
+        "alt": {
+          "type": "string"
+        },
+        "caption": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "alt",
+        "caption"
       ],
       "type": "object"
     },

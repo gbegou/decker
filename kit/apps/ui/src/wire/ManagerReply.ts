@@ -65,4 +65,8 @@ clashes: Array<string>,
 /**
  * Those that have another key there than they came with, or than they had.
  */
-renamed: Array<[string, string]>, } } | { "type": "NewKeys", "value": Array<[string, string]> } | { "type": "Cited", "value": Array<Citing> };
+renamed: Array<[string, string]>, 
+/**
+ * Whether a picture came with its credit printed, since its license asks for it.
+ */
+credited: boolean, } } | { "type": "NewKeys", "value": Array<[string, string]> } | { "type": "Cited", "value": Array<Citing> };

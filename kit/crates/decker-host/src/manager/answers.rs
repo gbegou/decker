@@ -98,7 +98,7 @@ fn told(added: Option<Added>) -> Reply {
 /// What a document did with entries it was given, or with keys that changed.
 fn used(place: &Path, done: Done) -> Reply {
     match done {
-        Done::Given { clashes, renamed } => said(ManagerReply::Used { clashes, renamed }),
+        Done::Given { clashes, renamed, credited } => said(ManagerReply::Used { clashes, renamed, credited }),
         Done::Failed(why) => Reply::Failed(why),
         _ => Reply::Failed(format!("{} is no longer open.", place.display())),
     }

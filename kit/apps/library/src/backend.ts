@@ -68,10 +68,18 @@ class BrowserBackend extends SocketBackend implements LibraryBackend {
     return { kind, path: query.get("path"), from: query.get("from") };
   }
 
-  showing(): void {}
+  showing(kind: LibraryKind, path: string): void {
+    // The address says what the page shows, whatever way it came to it: whoever opens pages (the trials) finds it by that.
+    const url = new URL(location.href);
+    url.searchParams.set("kind", kind);
+    url.searchParams.set("path", path);
+    history.replaceState(null, "", url);
+  }
 
-  onAsked(): () => void {
-    return () => {};
+  onAsked(listener: (from: string | null) => void): () => void {
+    const hear = (event: Event): void => listener((event as CustomEvent<string | null>).detail);
+    window.addEventListener("decker-asked", hear);
+    return () => window.removeEventListener("decker-asked", hear);
   }
 
   onDrop(listener: (files: Dropped[], at: Point) => void, over: (at: Point | null) => void): () => void {

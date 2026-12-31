@@ -227,3 +227,25 @@ pub fn run(start: Start) {
         leave_start(app);
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_library_has_one_window_whichever_document_asks_for_it() {
+        let windows = Windows::default();
+        let shown = |path: &str, from: Option<&str>| Shown {
+            kind: LibraryKind::Pictures,
+            path: Some(path.into()),
+            from: from.map(PathBuf::from),
+        };
+        // Chosen on the start screen, so that no document had asked.
+        windows.all().insert("library-1".into(), Some(shown("/p/pictures.toml", None)));
+        windows.all().insert("library-2".into(), None);
+        let held = |path: &str, from: &str| windows.holding(&shown(path, Some(from)));
+        assert_eq!(held("/p/pictures.toml", "/paper").as_deref(), Some("library-1"));
+        assert_eq!(held("/p/pictures.toml", "/talk").as_deref(), Some("library-1"));
+        assert_eq!(held("/other/pictures.toml", "/paper"), None);
+    }
+}
