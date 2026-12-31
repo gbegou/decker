@@ -42,6 +42,6 @@ for file in dict.fromkeys(one["values"] for one in editions):
                 tell(question, decker.say("{copy} prints no solution: {why}", copy=key["name"], why=why))
 
 if problems:
-    print(decker.say("{count} problem(s)", count=problems))
+    print(decker.say("{count} {count|problem|problems}", count=problems))
 else:
-    print(decker.say("The {copies} copies agree on {questions} question(s).", copies=len(editions), questions=len(questions)))
+    print(decker.say("The {copies} copies agree on {questions} {questions|question|questions}.", copies=len(editions), questions=len(questions)))

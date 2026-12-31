@@ -9,7 +9,7 @@
 //! 4. [`OpenDocument::delta`], when the whole shows the document as it is: the pages with
 //!    everything there is to say about them.
 
-use decker_doc::{ChaptersKept, Diagnostic};
+use decker_doc::{ChaptersKept, Diagnostic, Place};
 use decker_typeset::{ByParts, EchoPage, Engine, Files, Options};
 use serde::Serialize;
 use ts_rs::TS;
@@ -167,6 +167,7 @@ impl OpenDocument {
         diagnostics.extend(self.chapter_problems());
         diagnostics.extend(self.view.said().iter().cloned());
         diagnostics.extend(check(&checked));
+        drop_said_twice(&mut diagnostics);
         // A stable sort keeps the order of the document among equals.
         diagnostics.sort_by_key(|one| one.severity);
         let (pages, blank) = self.view.news();
@@ -229,6 +230,20 @@ impl OpenDocument {
             redo: self.history.redo_name().map(str::to_string),
         }
     }
+}
+
+/// Takes out what Typst says of a value the file does not have ("unknown variable: val"): the check of the values
+/// says it better, by its name.
+fn drop_said_twice(diagnostics: &mut Vec<Diagnostic>) {
+    let block_of = |one: &Diagnostic| match one.place {
+        Place::Block(block) | Place::Text { block, .. } => Some(block),
+        _ => None,
+    };
+    let missing: Vec<_> = diagnostics.iter().filter(|one| one.code == "values.missing").filter_map(block_of).collect();
+    diagnostics.retain(|one| {
+        let is_typst = one.code.starts_with("typeset.") && one.message.contains("unknown variable: val");
+        !(is_typst && block_of(one).is_some_and(|block| missing.contains(&block)))
+    });
 }
 
 #[cfg(test)]

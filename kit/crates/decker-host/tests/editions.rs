@@ -199,3 +199,18 @@ fn an_edition_of_a_presentation_prints_its_own_values() {
     assert_eq!(present(Value::Null)["type"], "Done");
     assert_eq!(page()["value"]["page"]["svg"], talk["value"]["page"]["svg"]);
 }
+
+#[test]
+fn a_pdf_says_what_its_edition_leaves_out() {
+    let place = tempfile::tempdir().expect("a folder");
+    let text = "1.  Why?\n\n    ::: {.solution}\n    So.\n    :::\n";
+    std::fs::write(place.path().join("document.md"), text).expect("written");
+    let host = Host::new(|_| {}).with_area(place::away());
+    call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
+    let said = |choices: Value| {
+        let asked = json!({"session": 1, "path": place.path().join("out.pdf"), "choices": choices});
+        call(&host, json!({"type": "ExportPdf", "value": asked}))["value"][0]["message"].clone()
+    };
+    assert_eq!(said(json!({})), "One solution was left out.");
+    assert_eq!(said(json!({"edition": "all"})), Value::Null);
+}

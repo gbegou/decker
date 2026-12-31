@@ -2,10 +2,10 @@
 //! (formulas, citations), an atom edited in its panel, a whole block.
 
 use decker_doc::edit::{Command, EditError, Shape, Span};
-use decker_doc::{Block, BlockId, BlockKind, Part, Position};
+use decker_doc::{Block, BlockId, BlockKind, Part, Position, Theorem};
 use decker_text::{Inline, InlineKind, Note, Text};
 
-use super::{Offer, Offered, Selection};
+use super::{insertion, Offer, Offered, Selection};
 use crate::complete::formula_closed;
 use crate::label_names::suggested;
 use crate::open::bibliography::BibChange;
@@ -82,6 +82,26 @@ impl OpenDocument {
         }
         self.join_gesture(depth);
         Ok(true)
+    }
+
+    /// Starts the solution of the question whose words the caret is in, a numbered item or an exercise, at its end.
+    /// `None` elsewhere: the words there are what becomes a solution.
+    pub(super) fn solution_of_question(&mut self) -> Result<Option<bool>, EditError> {
+        let Selection::Text { anchor, focus } = &self.selection else { return Ok(None) };
+        let asked = self.document.block(focus.block).filter(|_| anchor.block == focus.block);
+        let is_question = asked.is_some_and(|block| match &block.kind {
+            BlockKind::ListItem(item) => item.ordered && !item.text.is_empty(),
+            BlockKind::Theorem(one) => matches!(one.kind.as_str(), "exercise" | "problem") && !one.text.is_empty(),
+            _ => false,
+        });
+        let Some((end, depth)) = self.end_of_question(focus.block).filter(|_| is_question) else { return Ok(None) };
+        let solution = Theorem { kind: Theorem::SOLUTION.into(), ..Theorem::default() };
+        self.command(insertion(Some(end), BlockKind::Theorem(solution), depth))?;
+        let made = self.document.index_of(end).and_then(|rank| self.document.blocks().get(rank + 1));
+        if let Some(made) = made {
+            self.selection = Selection::caret(Position::body(made.id, 0));
+        }
+        Ok(Some(true))
     }
 
     /// Puts a note at the caret and the caret in it, ready for its words. A note is

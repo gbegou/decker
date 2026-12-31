@@ -42,9 +42,14 @@ pub struct BroughtQuestions {
 }
 
 impl OpenDocument {
-    /// The questions of the document.
+    /// The questions of the document, with the numbers of its values in their words.
     pub fn questions(&self) -> Vec<Question> {
-        self.document.questions()
+        let comma = decker_text::language::has_decimal_comma(&self.document.meta.language);
+        let mut questions = self.document.questions();
+        for question in &mut questions {
+            question.text = self.companions.values.in_words(&question.text, comma);
+        }
+        questions
     }
 
     /// The questions with their numbers, and what each edition prints of them.

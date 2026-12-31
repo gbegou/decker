@@ -7,6 +7,7 @@
 // ("Heading properties"), only while the panel is closed, as a word processor's contextual
 // tab does; F4 does the same from the keyboard. Once the panel is open it follows the caret.
 
+import { THEOREMS } from "./shapes";
 import type { Shown } from "../wire/Shown";
 import type { Words } from "../words/en";
 
@@ -37,8 +38,11 @@ export function propertiesOf(shown: Shown | null): keyof Words | null {
       return "inspector.heading";
     case "Item":
       return "inspector.item";
-    case "Theorem":
-      return "inspector.theorem";
+    case "Theorem": {
+      // A solution, a lemma: by its own name. One of a kind of the author's own has none here.
+      const known = THEOREMS.find((kind) => shown.shape?.type === "Theorem" && kind === shown.shape.value);
+      return known ? `shape.${known}` : "inspector.title";
+    }
     default:
       return null;
   }

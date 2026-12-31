@@ -34,9 +34,12 @@ search box looks at both. Tags on a question in the bank stay in the bank, since
 
 ## Write a solution
 
-Under a question, choose **Solution** in the toolbar's list, or press **Ctrl+Shift+P** and type "solution".
-Then write as usual. A solution can hold several paragraphs, formulas, figures, tables and lists. To leave it, press
-**Enter** twice.
+Click in the question and choose **Solution** in the toolbar's list, or press **Ctrl+Shift+P** and type "solution". A solution starts
+under the question, after its answer space. Then write as usual. A solution can hold several paragraphs, formulas, figures, tables and lists.
+In ordinary text, **Solution** turns the paragraph you're in into one.
+
+To add the next question, press **Enter** three times at the end of the solution. After two, the cursor is
+back in the question, and after three it has left the question too. Then press **Ctrl+Shift+O** for a numbered item: it gets the next number.
 
 In the file, a solution is a block like a theorem:
 
@@ -77,6 +80,9 @@ decker typeset exam.dkw -o key.pdf --edition all
 Click in a question and choose **Insert, Answer space**. You get six ruled lines after the question. In the panel, **Form** can also
 be blank paper, a box or squared paper, and you set the number of **Lines** or the **Height**. Type the **Points** there too: they're
 printed at the right, such as "(2 points)".
+
+To change a space later, click on it, or press **Down** at the end of the question: the panel shows its settings again. **Delete**
+removes it.
 
 A question always stays on the same page as its answer space. If a question has parts, give each part its own space: then a part
 can go to the next page, but it's never cut from its lines.

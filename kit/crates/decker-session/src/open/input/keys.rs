@@ -91,6 +91,21 @@ impl OpenDocument {
         }))
     }
 
+    /// The first answer space between the text of the caret and the one the lines lead to, `found`: an arrow stops on
+    /// it, though it has no line.
+    fn answer_between(&self, from: &Position, found: Option<&Position>, down: bool) -> Option<Stop> {
+        let rank = |at: &Position| self.document.index_of(at.block);
+        let blocks = self.document.blocks();
+        let (here, there) = (rank(from)?, found.and_then(rank));
+        let is_space = |rank: &usize| blocks[*rank].kind.answer().is_some();
+        let space = if down {
+            (here + 1..there.unwrap_or(blocks.len())).find(is_space)
+        } else {
+            (there.map_or(0, |there| there + 1)..here).rev().find(is_space)
+        };
+        space.map(|rank| Stop::On(blocks[rank].id))
+    }
+
     /// Down past the end of a document that ends with a table, a figure or an equation, or up past
     /// the start of one that begins with it (an imported file that opens with a chart): a new
     /// paragraph there, since no other place is there to go to. Gives whether it was made.
@@ -129,7 +144,8 @@ impl OpenDocument {
                 let caption = if extend { None } else { self.by_empty_caption(focus, down, found.as_ref()) };
                 // The caption of a table is written after its cells and drawn above them: what
                 // the lines lead to can be the table again, from its last row.
-                caption.or_else(|| found.map(Stop::At))
+                let space = if extend { None } else { self.answer_between(focus, found.as_ref(), down) };
+                caption.or(space).or_else(|| found.map(Stop::At))
             }
         };
         if !extend && target.is_none() && self.past_the_edge(down)? {

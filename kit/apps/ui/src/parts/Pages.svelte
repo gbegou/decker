@@ -372,6 +372,8 @@
     }
     opening = false;
     if (movedWithPages(sheet.offsetTop + place.top * scale) && !force) return;
+    // The title was clicked: the caret is elsewhere, and opening the panel must not go back to it.
+    if (document.shown?.title_part && !force) return;
     if (dragging && !force) return;
     const view = area.getBoundingClientRect();
     const box = sheet.getBoundingClientRect();

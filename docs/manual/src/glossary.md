@@ -92,12 +92,13 @@ files](write/chapters.md).
 
 ### Template
 
-The page design your document starts from, such as a journal's, **Thesis** or **Book**. You can change any of its
-settings. See [Page layout and journals](write/layout.md).
+A document that **File, New from template** copies to start yours, such as a report, a letter or an exam. See
+[Start from a template](macros.md#start-from-a-template).
 
 ### Layout
 
-In decker Write, how your pages look: paper, margins, fonts, numbering. In decker Stage, a layout is a type of slide,
+In decker Write, how your pages look: paper, margins, fonts, numbering. You start from a **base layout**, such as a journal's,
+**Thesis** or **Book**, and change what you like. In decker Stage, a layout is a type of slide,
 such as "Title and content". See [Page layout and journals](write/layout.md) and [Layouts and themes](stage/layouts.md).
 
 ### Label

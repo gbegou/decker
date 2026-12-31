@@ -152,7 +152,7 @@ test("a macro of an extension asks in the panel, can be copied, and an extension
   await form.getByLabel("For").selectOption({ label: "questions" });
   await form.getByRole("button", { name: "Continue" }).click();
   await page.locator("[data-outcome=Done]").waitFor();
-  assert.match(await page.locator(".macros").innerText(), /1 question\(s\), 2 points/);
+  assert.match(await page.locator(".macros").innerText(), /1 question, 2 points/);
   await save(page);
   assert.match(await readFile(file, "utf8"), /\| Total \| 2 \|/);
 

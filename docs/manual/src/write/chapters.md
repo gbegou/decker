@@ -9,7 +9,7 @@ chapters you changed, so two people can write two chapters without touching the 
 ## Start a thesis
 
 1. On the start screen, make a new document. In **View, Document and layout**, choose the
-   [**Thesis**](layout.md#writing-a-thesis-or-a-book) template.
+   [**Thesis**](layout.md#writing-a-thesis-or-a-book) layout.
 2. Choose **File, Save as folder…** if you want to see the chapter files. A `.dkw` file works as well: the same files
    are inside it.
 3. Type your chapter titles as **Heading 1**, and add **Insert, Table of contents** at the start. You don't need
