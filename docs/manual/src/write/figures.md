@@ -48,7 +48,7 @@ Many photo files already say who took them. If yours does, the panel shows it, a
 the empty fields. decker reads this on your computer and sends nothing.
 
 If you use a picture in several documents, **Send to library** keeps it, with its caption and credit, in your [picture
-library](../library/pictures.md). **Insert, Picture from library…** puts it in another document.
+library](../library/pictures.md). The caption is the one in **Picture caption**; if that field is empty, it's what you typed under the figure. **Insert, Picture from library…** puts it in another document.
 
 To print all the credits in one place, choose **Insert, List of picture credits**. The list says which figures each
 credit is for, and includes the ones you don't show under a figure.

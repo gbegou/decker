@@ -153,7 +153,7 @@ impl Words {
             if token.nature == Nature::Atom && token.key == "LineBreak" {
                 (meets[at], meets[at + 1]) = (true, true);
             }
-            if !ends_sentence(token) || at.checked_sub(1).is_some_and(|before| is_short(&self.tokens[before].key)) {
+            if !ends_sentence(token) || is_short(&self.tokens[..at]) {
                 continue;
             }
             let closes = |token: &&Token| matches!(token.key.as_str(), ")" | "\"" | "”" | "»" | "’");
@@ -175,12 +175,19 @@ fn ends_sentence(token: &Token) -> bool {
     matches!(token.key.as_str(), "." | "!" | "?" | "…")
 }
 
-/// Whether a word is one that a point shortens: "Fig. A", "J. Smith".
-fn is_short(word: &str) -> bool {
+/// Whether the last word is one that a point shortens: "Fig. A", "J. Smith", "e.g. Roe". A letter after a number is a
+/// unit, and any other small letter is a symbol: "It is 10 m. It is cold." is two sentences.
+fn is_short(before: &[Token]) -> bool {
     const SHORT: [&str; 14] =
         ["al", "cf", "ch", "dr", "eq", "eqs", "fig", "figs", "mr", "no", "ref", "sec", "tab", "vol"];
-    let word = word.to_lowercase();
-    (word.chars().count() == 1 && word.chars().all(char::is_alphabetic)) || SHORT.contains(&word.as_str())
+    let Some((word, before)) = before.split_last() else { return false };
+    let mut letters = word.key.chars();
+    if let (Some(letter), None) = (letters.next(), letters.next()) {
+        let last = before.iter().rev().find(|token| !token.is_space()).map_or("", |token| &token.key);
+        let is_unit = last.ends_with(|end: char| end.is_ascii_digit());
+        return letter.is_alphabetic() && !is_unit && (letter.is_uppercase() || last == ".");
+    }
+    SHORT.contains(&word.key.to_lowercase().as_str())
 }
 
 #[cfg(test)]
@@ -203,6 +210,8 @@ mod tests {
         assert_eq!(cut("It is deep. It is cold."), "|It is deep.| |It is cold.|");
         assert_eq!(cut("See Fig. A and e.g. water, 10.5 m"), "|See Fig. A and e.g. water, 10.5 m");
         assert_eq!(cut("(Is it?) Yes"), "|(Is it?)| |Yes");
+        assert_eq!(cut("By J. Smith, e.g. Roe"), "|By J. Smith, e.g. Roe");
+        assert_eq!(cut("It is 10 m. At 5 K. The"), "|It is 10 m.| |At 5 K.| |The");
     }
 
     #[test]

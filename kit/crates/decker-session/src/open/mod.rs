@@ -58,7 +58,7 @@ mod labels;
 mod last_build;
 mod left_at;
 mod library;
-mod library_pictures;
+pub(crate) mod library_pictures;
 mod lines;
 pub(crate) mod notations;
 mod numbers;

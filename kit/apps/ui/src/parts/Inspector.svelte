@@ -444,8 +444,7 @@
       {pictures}
       oninfo={changeInfo}
       oncaption={showCaptionOf}
-      says={(file) => document.pictureSays(file)}
-      onsend={(file, alt, replace) => document.sendPicture(file, alt, replace)}
+      calls={document}
       {ondrawing}
       {onaddpicture}
     >

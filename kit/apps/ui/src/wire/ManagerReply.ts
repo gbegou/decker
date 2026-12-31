@@ -10,6 +10,7 @@ import type { LibraryProposal } from "./LibraryProposal";
 import type { LibraryState } from "./LibraryState";
 import type { ManagerOptions } from "./ManagerOptions";
 import type { OpenPlace } from "./OpenPlace";
+import type { PictureThere } from "./PictureThere";
 import type { SessionId } from "./SessionId";
 import type { Taking } from "./Taking";
 
@@ -24,7 +25,7 @@ session: SessionId,
 /**
  * Where it is and what can be undone.
  */
-state: LibraryState, } } | { "type": "NoLibrary" } | { "type": "State", "value": LibraryState } | { "type": "Pictures", "value": LibraryPictures } | { "type": "SmallPicture", "value": string | null } | { "type": "PictureKept", "value": KeptPicture } | { "type": "Text", "value": string } | { "type": "Formatted", "value": Array<[string, string]> } | { "type": "PaperTaken", "value": { 
+state: LibraryState, } } | { "type": "NoLibrary" } | { "type": "State", "value": LibraryState } | { "type": "Pictures", "value": LibraryPictures } | { "type": "SmallPicture", "value": string | null } | { "type": "PictureKept", "value": KeptPicture } | { "type": "PictureThere", "value": PictureThere | null } | { "type": "Text", "value": string } | { "type": "Formatted", "value": Array<[string, string]> } | { "type": "PaperTaken", "value": { 
 /**
  * The key of its entry.
  */
@@ -64,4 +65,8 @@ clashes: Array<string>,
 /**
  * Those that have another key there than they came with, or than they had.
  */
-renamed: Array<[string, string]>, } } | { "type": "NewKeys", "value": Array<[string, string]> } | { "type": "Cited", "value": Array<Citing> };
+renamed: Array<[string, string]>, 
+/**
+ * Whether a picture came with its credit printed, since its license asks for it.
+ */
+credited: boolean, } } | { "type": "NewKeys", "value": Array<[string, string]> } | { "type": "Cited", "value": Array<Citing> };

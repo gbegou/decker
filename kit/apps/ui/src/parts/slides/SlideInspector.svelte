@@ -123,8 +123,7 @@
           cell={cellOf(presentation.selection)}
           rank={paragraphOf(presentation.selection)}
           pictures={presentation.model?.meta.pictures ?? []}
-          says={(file) => presentation.pictureSays(file)}
-          onsend={(file, alt, replace) => presentation.sendPicture(file, alt, replace)}
+          calls={presentation}
           measure={(source) => presentation.pictureSize(source)}
           onundo={() => presentation.undo()}
           onredo={() => presentation.redo()}

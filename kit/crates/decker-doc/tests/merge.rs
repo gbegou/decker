@@ -438,3 +438,14 @@ fn a_paragraph_joined_by_one_and_given_a_tag_by_the_other_is_a_choice() {
         assert_eq!(merged.conflicts, 1, "{}", write(&merged.document));
     }
 }
+
+#[test]
+fn a_sentence_both_took_out_is_no_choice_where_one_of_them_added_another() {
+    let merged = both_apply(
+        "It b1.\n\nIt b2 m. It b3 the.\n",
+        "It b1.\n\nIt b2 m.\n",
+        "It b1.\n\nIt their2 falls. It b2 m.\n",
+        "It b1.\n\nIt their2 falls. It b2 m.\n",
+    );
+    assert_eq!(merged.same_sentence, 0);
+}

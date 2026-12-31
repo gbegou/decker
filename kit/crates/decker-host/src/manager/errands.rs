@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use decker_doc::BlockKind;
 use decker_session::{BibChange, LibraryKind, NotationChange, OnClash, Selection, SlideInput};
 use decker_text::{Citation, CitationForm, CitationItem, Inline, InlineKind, Text};
 use serde::{Deserialize, Serialize};
@@ -57,7 +58,7 @@ pub struct Gift {
 pub enum Errand {
     /// What it has open.
     Places,
-    /// What the document at a full path cites, or the notations it uses.
+    /// What the document at a full path cites, or the notations it uses, or the full paths of its pictures.
     Used(LibraryKind, PathBuf),
     /// To put entries in the document at a full path.
     Give(PathBuf, Gift),
@@ -96,6 +97,8 @@ pub enum Done {
         clashes: Vec<String>,
         /// Those that have another key in the document than they came with, or than they had.
         renamed: Vec<(String, String)>,
+        /// Whether a picture came with its credit printed.
+        credited: bool,
     },
     /// Where entries are cited.
     Cited(Vec<Citing>),
@@ -235,8 +238,12 @@ impl Host {
             LibraryKind::Pictures => return self.give_pictures(session, OpenedKind::Document, &text, &names),
         };
         match reply {
-            Reply::BibEntriesChanged(done) => Done::Given { clashes: done.clashes, renamed: done.told_apart },
-            Reply::NotationsChanged(done) => Done::Given { clashes: done.clashes, renamed: Vec::new() },
+            Reply::BibEntriesChanged(done) => {
+                Done::Given { clashes: done.clashes, renamed: done.told_apart, credited: false }
+            }
+            Reply::NotationsChanged(done) => {
+                Done::Given { clashes: done.clashes, renamed: Vec::new(), credited: false }
+            }
             Reply::Failed(why) => Done::Failed(why),
             _ => Done::NotHere,
         }
@@ -253,7 +260,9 @@ impl Host {
             let replace = clash == OnClash::Replace;
             let change = Box::new(NotationChange::Take { text, names, replace, insert });
             return match self.call(Call::ChangeNotations { session, change }) {
-                Reply::NotationsChanged(done) => Done::Given { clashes: done.clashes, renamed: Vec::new() },
+                Reply::NotationsChanged(done) => {
+                    Done::Given { clashes: done.clashes, renamed: Vec::new(), credited: false }
+                }
                 Reply::Failed(why) => Done::Failed(why),
                 _ => Done::NotHere,
             };
@@ -277,7 +286,7 @@ impl Host {
                 return Done::Failed(why);
             }
         }
-        Done::Given { clashes: Vec::new(), renamed: added.told_apart }
+        Done::Given { clashes: Vec::new(), renamed: added.told_apart, credited: false }
     }
 }
 
@@ -290,8 +299,14 @@ fn names_in(open: &decker_session::OpenDocument, kind: LibraryKind) -> Vec<Strin
             let used = seen.rows.into_iter().filter(|row| !row.uses.is_empty()).map(|row| row.entry.name);
             used.collect()
         }
-        // A document has copies, under names of its own.
-        LibraryKind::Pictures => Vec::new(),
+        // A document has copies under names of its own: the library compares the files.
+        LibraryKind::Pictures => {
+            let figures = open.document().blocks().iter().filter_map(|block| match &block.kind {
+                BlockKind::Figure(figure) => Some(&figure.pictures),
+                _ => None,
+            });
+            figures.flatten().map(|picture| open.folder().path().join(&picture.source).display().to_string()).collect()
+        }
     };
     each_once(names)
 }
@@ -299,7 +314,8 @@ fn names_in(open: &decker_session::OpenDocument, kind: LibraryKind) -> Vec<Strin
 /// The entries of the files of a presentation that its text names.
 fn names_in_slides(open: &decker_session::OpenPresentation, kind: LibraryKind) -> Vec<String> {
     if kind == LibraryKind::Pictures {
-        return Vec::new();
+        let files = open.presentation().picture_files();
+        return files.iter().map(|file| open.folder().path().join(file).display().to_string()).collect();
     }
     if kind == LibraryKind::Notations {
         let rows = open.notations().rows.into_iter().filter(|row| !row.uses.is_empty());

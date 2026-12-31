@@ -85,6 +85,29 @@ impl LibraryPicture {
         }
     }
 
+    /// What the library says otherwise than a document does of the same picture: only those texts are filled in, so
+    /// nothing is there when both agree. What the library does not say is no difference. The alt text is left out: a
+    /// document has one for each place it shows the picture.
+    #[must_use]
+    pub fn differing(&self, info: &PictureInfo) -> PictureInfo {
+        let mut other = self.info(&info.file);
+        // Both captions are compared as decker writes them: how the person typed the Markdown is no difference.
+        if markdown::write_on_one_line(&other.caption) == markdown::write_on_one_line(&info.caption) {
+            other.caption = Default::default();
+        }
+        let pairs = [
+            (&mut other.credit.author, &info.credit.author),
+            (&mut other.credit.license, &info.credit.license),
+            (&mut other.credit.link, &info.credit.link),
+        ];
+        for (theirs, mine) in pairs {
+            if theirs.trim() == mine.trim() {
+                theirs.clear();
+            }
+        }
+        other
+    }
+
     /// Its texts that a document has too, each with its name.
     fn shared(&mut self) -> [(PictureField, &mut String); 5] {
         [

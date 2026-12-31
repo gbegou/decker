@@ -36,7 +36,9 @@
   import type { Notations } from "../../wire/Notations";
   import type { Words } from "../../wire/Words";
   import { say, told } from "../../words/words";
+  import ManagedList from "../library/ManagedList.svelte";
   import ManagerFrame from "../library/ManagerFrame.svelte";
+  import SearchFilter from "../library/SearchFilter.svelte";
   import UnsavedForm from "../library/UnsavedForm.svelte";
   import SourceTabs from "../library/SourceTabs.svelte";
   import EntryForm from "./EntryForm.svelte";
@@ -46,7 +48,7 @@
   import NotationLibraryList from "./NotationLibraryList.svelte";
   import PerLanguage from "./PerLanguage.svelte";
   import Values from "./Values.svelte";
-  import { allKeywords, emptyEntry, filterLibrary, filterRows, insertionOf, moveTarget, namesOf, nameProblem, sectionsOf } from "./notations";
+  import { allKeywords, emptyEntry, filterLibrary, filterRows, insertionOf, keywordCounts, moveTarget, namesOf, nameProblem, sectionsOf, withKeywords } from "./notations";
 
   interface Props {
     document: SharedFile | OpenLibrary;
@@ -74,6 +76,8 @@
 
   let found = $state<Notations | null>(null);
   let query = $state("");
+  /** The keywords the list is reduced to. */
+  let wanted: string[] = $state([]);
   /** The entry in the form, and the name it has in the file (`null` for a new one). */
   let editing: { entry: EntryEdit; old: string | null } | null = $state(null);
   /** The form, asked whether it holds something not saved before it goes away. */
@@ -95,11 +99,11 @@
   /** What the last change said, or why it failed. */
   let said = $state("");
   let failed = $state(false);
-  /** The search box, which has the keyboard when the manager opens in a window. */
-  let searchBox: HTMLInputElement | undefined = $state();
+  /** The list, whose search has the keyboard when the manager opens in a window. */
+  let entryList: { find: () => void } | undefined = $state();
 
   $effect(() => {
-    if (windowed) searchBox?.focus();
+    if (windowed) entryList?.find();
   });
 
   $effect(() => {
@@ -138,7 +142,11 @@
   const names = $derived(namesOf(rows));
   /** The entries of the document the library lacks: they can go there at once. */
   const unsent = $derived(library?.path ? rows.filter((row) => row.in_library === false).map((row) => row.entry.name) : []);
-  const sections = $derived(sectionsOf(filterRows(rows, query), found?.groups ?? [], language));
+  const known = $derived(keywordCounts(rows));
+  /** The keywords chosen that some entry still has: one that went must not hide them all. */
+  const kept = $derived(wanted.filter((word) => known.some((one) => one.keyword === word)));
+  const listed = $derived(filterRows(withKeywords(rows, kept), query));
+  const sections = $derived(sectionsOf(listed, found?.groups ?? [], language).map((section) => ({ ...section, title: section.key === "" ? say("notations.ungrouped") : section.title })));
   const shownLibrary = $derived(filterLibrary(library?.entries ?? [], query));
   const languages = $derived(found?.languages?.length ? found.languages : ["en"]);
   const keywordChoices = $derived(allKeywords(found));
@@ -269,7 +277,7 @@
   function exportRows(): void {
     const groups = sectionsOf(rows, found?.groups ?? [], language).filter((section) => section.key !== "");
     onexport?.(
-      filterRows(rows, query).map((row) => row.entry.name),
+      listed.map((row) => row.entry.name),
       names,
       groups.map((section): [string, string[]] => [section.title, section.rows.map((row) => row.entry.name)]),
     );
@@ -391,35 +399,41 @@
   {#each found?.conflicts ?? [] as group (group.join())}
     <p class="said conflict">{say("manager.conflict", { names: group.join(", ") })}</p>
   {/each}
-  {#if !ofLibrary || library?.path}
-    <input type="search" bind:this={searchBox} bind:value={query} aria-label={say("notations.search")} placeholder={say("notations.search")} />
-  {/if}
   {#if source === "library" && inDocument}
+    {#if library?.path}<SearchFilter bind:query label={say("notations.search")} />{/if}
     <NotationLibraryList document={inDocument} {library} shown={shownLibrary} {language} run={change} {refresh} {onwent} oninsertexisting={insertNamed} />
   {:else}
-    {#each sections as section (section.key)}
-      <h3 style:padding-left="{section.depth * 10}px">{section.key === "" ? say("notations.ungrouped") : section.title}</h3>
-      {#each section.rows as row (row.entry.name)}
-        <NotationItem
-          {row}
-          {language}
-          draw={(symbols) => document.drawSymbols(symbols)}
-          oninsert={inDocument || mayUse ? () => insert(row) : undefined}
-          alone={!inDocument}
-          usedIn={used?.names.includes(row.entry.name) ? used.name : null}
-          onedit={() => openForm(row.entry, row.entry.name)}
-          onrename={() => leaveForm(() => ((editing = null), (renaming = { old: row.entry.name, name: row.entry.name })))}
-          onduplicate={() => void change(() => document.changeNotations({ type: "Duplicate", value: { name: row.entry.name } }))}
-          ondelete={() => void change(() => document.changeNotations({ type: "Remove", value: { name: row.entry.name } }))}
-          onmove={(direction) => move(row, direction)}
-          ongo={go}
-          onupdate={() => void update(row)}
-          onsend={library?.path && (row.differs || row.in_library === false) ? () => void send([row.entry.name]) : undefined}
-        />
-      {/each}
-    {:else}
-      <p class="empty">{say(rows.length === 0 && !found?.readable && found ? "notations.noFile" : rows.length === 0 ? "notations.none" : "notations.noMatch")}</p>
-    {/each}
+    <ManagedList
+      bind:this={entryList}
+      {sections}
+      shape={{ type: "sections" }}
+      keyOf={(row) => row.entry.name}
+      label={say("notations.title")}
+      empty={say(rows.length === 0 && !found?.readable && found ? "notations.noFile" : rows.length === 0 ? "notations.none" : "notations.noMatch")}
+      bind:query
+      searchLabel={say("notations.search")}
+      keywords={known}
+      bind:wanted
+    >
+      {#snippet row(row)}
+      <NotationItem
+        {row}
+        {language}
+        draw={(symbols) => document.drawSymbols(symbols)}
+        oninsert={inDocument || mayUse ? () => insert(row) : undefined}
+        alone={!inDocument}
+        usedIn={used?.names.includes(row.entry.name) ? used.name : null}
+        onedit={() => openForm(row.entry, row.entry.name)}
+        onrename={() => leaveForm(() => ((editing = null), (renaming = { old: row.entry.name, name: row.entry.name })))}
+        onduplicate={() => void change(() => document.changeNotations({ type: "Duplicate", value: { name: row.entry.name } }))}
+        ondelete={() => void change(() => document.changeNotations({ type: "Remove", value: { name: row.entry.name } }))}
+        onmove={(direction) => move(row, direction)}
+        ongo={go}
+        onupdate={() => void update(row)}
+        onsend={library?.path && (row.differs || row.in_library === false) ? () => void send([row.entry.name]) : undefined}
+      />
+      {/snippet}
+    </ManagedList>
     {#if document instanceof DocumentCalls}<Values {document} {onwent} />{/if}
   {/if}
   {/snippet}
@@ -443,9 +457,6 @@
     padding: 4px 8px;
     border-radius: var(--radius);
     background: var(--warning-soft);
-  }
-  .empty {
-    color: var(--ink-soft);
   }
   .sure {
     display: flex;
