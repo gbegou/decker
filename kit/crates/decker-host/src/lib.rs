@@ -68,7 +68,9 @@ pub use decker_container::Area;
 pub use follow::Followed;
 pub use host::Host;
 pub use inside::OpenedPlace;
-pub use macros::{random_word, Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope};
+pub use macros::{
+    random_word, Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope, PythonEntry, PythonKind,
+};
 pub use manager::{
     Citing, Done as ErrandDone, Errand, Gift, ManagerCall, ManagerOptions, ManagerReply, Neighbors, OpenPlace, Shown,
 };

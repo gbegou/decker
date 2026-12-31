@@ -65,6 +65,36 @@ pub struct MacroList {
     pub running: Option<String>,
 }
 
+/// Where a Python comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS, JsonSchema)]
+pub enum PythonKind {
+    /// The one that came with decker.
+    Own,
+    /// A virtual environment: a folder made by `python -m venv`, often `.venv` beside a document.
+    Venv,
+    /// An environment of conda (Anaconda, Miniconda, Miniforge).
+    Conda,
+    /// A version that pyenv installed.
+    Pyenv,
+    /// One installed for the whole computer or by hand.
+    System,
+}
+
+/// A Python found on this computer, one line of the list to choose from.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
+pub struct PythonEntry {
+    /// The program, to give to [`crate::Call::SetMacroInterpreter`].
+    pub path: String,
+    /// The name of its environment: `base`, `thesis`, `.venv`; empty when it has none.
+    pub name: String,
+    /// Its version, such as `3.12.3`; `None` when it is not known before it is chosen.
+    pub version: Option<String>,
+    /// Where it comes from.
+    pub kind: PythonKind,
+    /// Why macros cannot run on it; `None` when they can, as far as is known without starting it.
+    pub problem: Option<String>,
+}
+
 /// Which Python runs macros, and whether it can.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
 pub struct Interpreter {
@@ -72,8 +102,14 @@ pub struct Interpreter {
     pub path: Option<String>,
     /// Its version, such as `3.12.3`.
     pub version: Option<String>,
+    /// Where it comes from; `None` when none was found.
+    pub kind: Option<PythonKind>,
+    /// The name of its environment; empty when it has none.
+    pub name: String,
     /// Whether the person chose it (and not decker's own search).
     pub chosen: bool,
+    /// Whether they chose it for this document alone.
+    pub for_document: bool,
     /// Why macros cannot run, as a sentence for the person; `None` when they can.
     pub problem: Option<String>,
 }

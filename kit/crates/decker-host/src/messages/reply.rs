@@ -11,7 +11,7 @@ use crate::clipboard::{LatexFormula, RichCopy};
 use crate::comparison::Compared;
 use crate::diagnosis::DiagnosisReply;
 use crate::follow::Followed;
-use crate::macros::{Interpreter, MacroConsent, MacroList};
+use crate::macros::{Interpreter, MacroConsent, MacroList, PythonEntry};
 use crate::manager::ManagerReply;
 use crate::scripting::Measures;
 use crate::sharing::Received;
@@ -314,6 +314,8 @@ pub enum Reply {
     MacroList(Box<MacroList>),
     /// Which Python runs macros.
     MacroInterpreter(Interpreter),
+    /// The Pythons of this computer, decker's own first.
+    MacroPythons(Vec<PythonEntry>),
     /// The macro came with the document and the person has not agreed yet to run those: the
     /// window shows its text and asks, then makes the call again with `consent`.
     MacroNeedsConsent(MacroConsent),
