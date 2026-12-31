@@ -16,14 +16,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use super::component;
 use super::python::{answer, too_old, Program, Tried};
 use super::types::{PythonEntry, PythonKind};
-
-/// What decker's own Python is called in the folder of each installer, and in [`own_folder`].
-const OWN: &str = "python-runtime";
-
-/// The file that says the version of decker's own Python (`kit/installer/python.mjs` writes it).
-const OWN_VERSION: &str = "VERSION";
 
 /// The names of the folders that conda and its relatives are installed in.
 const CONDAS: [&str; 7] =
@@ -36,7 +31,7 @@ pub(crate) struct Computer {
     pub windows: bool,
     /// The folder of the person.
     pub home: Option<PathBuf>,
-    /// The folder of decker's own Python, when the installer brought one.
+    /// The folder of decker's own Python, when the person got it (see `component.rs`).
     pub own: Option<PathBuf>,
     /// The folder a document is in, where a `.venv` may be.
     pub beside: PathBuf,
@@ -53,8 +48,8 @@ pub(crate) struct Computer {
 }
 
 impl Computer {
-    /// This computer, for a document in the folder `beside`.
-    pub(crate) fn here(beside: &Path) -> Computer {
+    /// This computer, for a document in the folder `beside` and a person whose settings are in `settings`.
+    pub(crate) fn here(beside: &Path, settings: Option<&Path>) -> Computer {
         let folder = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
         let home = folder(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
         let mut programs: Vec<PathBuf> =
@@ -69,7 +64,7 @@ impl Computer {
             windows: cfg!(windows),
             pyenv: folder("PYENV_ROOT").or_else(|| home.as_ref().map(|home| home.join(".pyenv"))),
             home,
-            own: own_folder(),
+            own: component::folder(settings).filter(|folder| folder.is_dir()),
             beside: beside.to_path_buf(),
             conda: folder("CONDA_PREFIX")
                 .into_iter()
@@ -105,27 +100,26 @@ impl Computer {
         self.conda.iter().filter_map(|folder| self.program_in(folder)).filter(|path| path.is_file()).collect()
     }
 
-    /// The Pythons in the folders of programs, `PATH` first: `python3`, `python`, then those named after their
-    /// version.
+    /// The folders of programs that are worth a look: `.` on the `PATH` is wherever decker was started, and pyenv puts
+    /// scripts in `shims` that choose a Python for themselves.
+    fn program_folders(&self) -> impl Iterator<Item = &PathBuf> {
+        self.programs.iter().filter(|folder| folder.is_absolute() && !folder.ends_with("shims"))
+    }
+
+    /// `python3` and `python` in the folders of programs, those of `PATH` first.
     pub(crate) fn on_path(&self) -> Vec<PathBuf> {
-        let mut found = Vec::new();
-        for folder in &self.programs {
-            // `.` on the PATH is wherever decker was started, and pyenv puts scripts there that choose for themselves.
-            if !folder.is_absolute() || folder.ends_with("shims") {
-                continue;
-            }
-            let names: &[&str] = if self.windows { &["python.exe", "python3.exe"] } else { &["python3", "python"] };
-            found.extend(names.iter().map(|name| folder.join(name)).filter(|path| path.is_file()));
-            if self.windows {
-                continue;
-            }
-            let mut versions: Vec<PathBuf> =
-                inside(folder).into_iter().filter(|path| is_named_after_version(path) && path.is_file()).collect();
-            // `python3.13` before `python3.9`.
-            versions.sort_by_key(|path| std::cmp::Reverse(numbers(&path.to_string_lossy().replace("python", "."))));
-            found.append(&mut versions);
-        }
-        found.retain(|path| !is_only_a_sign(path));
+        let names: &[&str] = if self.windows { &["python.exe", "python3.exe"] } else { &["python3", "python"] };
+        let files = self.program_folders().flat_map(|folder| names.iter().map(|name| folder.join(name)));
+        files.filter(|path| path.is_file() && !is_only_a_sign(path)).collect()
+    }
+
+    /// Those named after their version, `python3.12`, the newest first. Every name of the folders is read, some
+    /// thousands: for the list, and not each time a Python is needed.
+    fn by_version(&self) -> Vec<PathBuf> {
+        let files = self.program_folders().flat_map(|folder| inside(folder));
+        let mut found: Vec<PathBuf> =
+            files.filter(|path| is_named_after_version(path) && path.is_file() && !is_only_a_sign(path)).collect();
+        found.sort_by_key(|path| std::cmp::Reverse(numbers(&name_of(path).replace("python", ""))));
         found
     }
 
@@ -160,6 +154,7 @@ impl Computer {
         let mut found: Vec<PathBuf> = self.own_program().into_iter().chain(self.beside_document()).collect();
         found.extend(environments.filter_map(|folder| self.program_in(&folder)));
         found.extend(self.on_path());
+        found.extend(self.by_version());
         found.extend(self.named.iter().filter(|path| path.is_file() && !is_only_a_sign(path)).cloned());
         let mut seen = HashSet::new();
         found.retain(|path| seen.insert(identity(path)));
@@ -224,9 +219,7 @@ impl Computer {
     fn version_said(&self, program: &Path, kind: PythonKind) -> Option<String> {
         let folder = prefix_of(program);
         match kind {
-            PythonKind::Own => {
-                std::fs::read_to_string(folder.join(OWN_VERSION)).ok().map(|text| text.trim().to_string())
-            }
+            PythonKind::Own => component::installed(&folder).map(|version| component::shown(&version)),
             PythonKind::Venv => {
                 let text = std::fs::read_to_string(folder.join("pyvenv.cfg")).ok()?;
                 let of = |line: &str| {
@@ -248,34 +241,6 @@ impl Computer {
             PythonKind::System => None,
         }
     }
-}
-
-/// The folder of decker's own Python: the one `DECKER_OWN_PYTHON` names, for tests and for those who build decker, else
-/// where the installers put it, as for the package (`INSTALLED_LAYOUTS` of `python.rs`). On a Mac only decker Write
-/// has it.
-pub(crate) fn own_folder() -> Option<PathBuf> {
-    if let Some(folder) = std::env::var_os("DECKER_OWN_PYTHON") {
-        return Some(PathBuf::from(folder)).filter(|folder| folder.is_dir());
-    }
-    let program = decker_session::full_path(&std::env::current_exe().ok()?);
-    let mut folders = own_places(program.parent()?);
-    if cfg!(target_os = "macos") {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        folders.extend(
-            [PathBuf::from("/"), home]
-                .map(|root| root.join("Applications/decker Write.app/Contents/Resources").join(OWN)),
-        );
-    }
-    folders.into_iter().find(|folder| folder.is_dir()).map(|folder| decker_session::full_path(&folder))
-}
-
-/// Where the installers put decker's own Python, for a program in `folder`: beside it on Windows, then as on Linux, in
-/// the bundle of decker Write on a Mac, and in that bundle for the other apps beside it.
-fn own_places(folder: &Path) -> Vec<PathBuf> {
-    ["", "../lib/decker", "../Resources", "../../../decker Write.app/Contents/Resources"]
-        .iter()
-        .map(|place| folder.join(place).join(OWN))
-        .collect()
 }
 
 /// Folders where Python is usually installed and that `PATH` may lack: an app started from the desktop of a Mac does

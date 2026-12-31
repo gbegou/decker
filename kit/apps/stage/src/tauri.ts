@@ -126,6 +126,11 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [pictures] });
   }
 
+  async choosePython(): Promise<string | null> {
+    // No filter: the program has no ending but on Windows.
+    return open({ multiple: false, title: say("python.title") });
+  }
+
   async chooseVideo(): Promise<string | null> {
     // The kinds of videos a window plays, and animated pictures.
     return open({ multiple: false, filters: [fileFilter("file.videos", "mp4", "webm", "ogv", "mov", "gif")] });

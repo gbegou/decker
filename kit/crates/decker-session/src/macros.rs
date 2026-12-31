@@ -71,6 +71,15 @@ pub enum MacroEvent {
         /// The line, without its end.
         text: String,
     },
+    /// decker's own Python is being fetched: how far that is. The answer of the call says how it ended.
+    GettingPython {
+        /// How many bytes came.
+        #[ts(type = "number")]
+        done: u64,
+        /// How many there are.
+        #[ts(type = "number")]
+        total: u64,
+    },
     /// The run ended.
     Finished(MacroEnd),
 }
@@ -120,6 +129,25 @@ impl Settings {
             None => all.remove(&key_of(document)),
         };
         self.put(PYTHONS_KEY, kept.filter(|all| !all.is_empty()).map(toml::Value::Table))
+    }
+
+    /// Forgets that this Python was chosen, for all documents and for each: it is about to be removed.
+    ///
+    /// # Errors
+    ///
+    /// As [`Settings::set_python`].
+    pub fn forget_python(&self, path: &Path) -> Result<(), SettingsError> {
+        if self.python().as_deref() == Some(path) {
+            self.set_python(None)?;
+        }
+        let Some(kept) = self.table()?.remove(PYTHONS_KEY).and_then(|all| all.try_into::<toml::Table>().ok()) else {
+            return Ok(());
+        };
+        let named = path.to_string_lossy();
+        for (document, _) in kept.iter().filter(|(_, python)| python.as_str() == Some(named.as_ref())) {
+            self.set_python_for(Path::new(document), None)?;
+        }
+        Ok(())
     }
 
     /// Whether the person agreed to run the macros that come with the document in `folder`.

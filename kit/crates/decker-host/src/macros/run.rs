@@ -64,7 +64,8 @@ impl Host {
     /// Starts a macro on a session; answers at once, the run goes on in threads and tells the
     /// window of it with pushes. Refused with a sentence when no Python can run it, when
     /// another macro runs on the session, or (as [`Reply::MacroNeedsConsent`]) when the macro
-    /// came with the document and the person has not yet agreed to run those.
+    /// came with the document and the person has not yet agreed to run those, or (as
+    /// [`Reply::MacroNeedsPython`]) when nobody has said yet which Python runs macros.
     pub(crate) fn run_macro(&self, session: SessionId, path: &str, consent: bool) -> Reply {
         let Some(place) = self.macro_place(session) else { return crate::host::unknown(session) };
         let file = PathBuf::from(path);
@@ -80,6 +81,9 @@ impl Host {
             }
             // Not being able to remember the answer only means being asked again.
             let _ = settings.trust_macros(&place.key);
+        }
+        if !self.python_is_settled(session, &place) {
+            return Reply::MacroNeedsPython;
         }
         match self.launch(session, &place, &file, name) {
             Ok(_) => Reply::Done,

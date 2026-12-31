@@ -160,6 +160,10 @@ export class SocketBackend implements Backend {
     return askPath(say("file.pictures"));
   }
 
+  async choosePython(): Promise<string | null> {
+    return askPath(say("python.title"));
+  }
+
   async chooseVideo(): Promise<string | null> {
     return askPath(fileFilter("file.videos", "mp4", "webm", "gif").name);
   }

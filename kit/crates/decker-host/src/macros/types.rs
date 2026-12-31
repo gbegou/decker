@@ -95,6 +95,29 @@ pub struct PythonEntry {
     pub problem: Option<String>,
 }
 
+/// The Pythons a person chooses from.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
+pub struct PythonList {
+    /// Those found on this computer, decker's own first when it is there.
+    pub pythons: Vec<PythonEntry>,
+    /// decker's own Python as this decker can get it; `None` when it was built without one.
+    pub offer: Option<PythonOffer>,
+    /// Whether decker's own Python is there and can be removed.
+    pub removable: bool,
+}
+
+/// decker's own Python, to get or to update.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
+pub struct PythonOffer {
+    /// Its version, such as `3.14.1`.
+    pub version: String,
+    /// How large the file to fetch is, in bytes.
+    #[ts(type = "number")]
+    pub size: u64,
+    /// Whether it is there already, this one or another.
+    pub update: bool,
+}
+
 /// Which Python runs macros, and whether it can.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
 pub struct Interpreter {

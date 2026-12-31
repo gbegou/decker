@@ -138,6 +138,11 @@ export class TauriBackend implements Backend {
     return open({ multiple: false, filters: [pictures] });
   }
 
+  async choosePython(): Promise<string | null> {
+    // No filter: the program has no ending but on Windows.
+    return open({ multiple: false, title: say("python.title") });
+  }
+
   async chooseLibrary(kind: LibraryKind): Promise<string | null> {
     const filter = kind === "Notations" ? fileFilter("file.notations", "toml") : fileFilter("file.bibtex", "bib");
     return open({ multiple: false, filters: [filter] });

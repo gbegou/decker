@@ -160,31 +160,16 @@ fn a_python_of_the_system_is_started_once_and_listed_once() {
 }
 
 #[test]
-fn deckers_own_python_is_first_and_known_in_the_layout_of_each_installer() {
+fn deckers_own_python_is_first() {
     let place = tempfile::tempdir().expect("a folder");
     let root = place.path();
     put(&root.join("own/bin/python3"), "");
-    put(&root.join("own/VERSION"), "3.14.1\n");
+    put(&root.join("own/VERSION"), "3.14.1+20260101\n");
     put(&root.join("home/.pyenv/versions/3.13.0/bin/python"), "");
     let mut computer = computer(root, false);
     computer.own = Some(root.join("own"));
     let expected = [line(PythonKind::Own, "", "3.14.1", true), line(PythonKind::Pyenv, "3.13.0", "3.13.0", true)];
     assert_eq!(lines(&computer), expected);
-
-    let layouts = [
-        ("usr/bin", "usr/lib/decker/python-runtime"),
-        ("decker", "decker/python-runtime"),
-        ("decker Write.app/Contents/MacOS", "decker Write.app/Contents/Resources/python-runtime"),
-        ("decker Stage.app/Contents/MacOS", "decker Write.app/Contents/Resources/python-runtime"),
-    ];
-    for (program, own) in layouts {
-        let disk = tempfile::tempdir().expect("a folder");
-        std::fs::create_dir_all(disk.path().join(program)).expect("a folder");
-        std::fs::create_dir_all(disk.path().join(own)).expect("a folder");
-        let found = own_places(&disk.path().join(program)).into_iter().find(|folder| folder.is_dir());
-        let full = |path: PathBuf| std::fs::canonicalize(path).expect("it is there");
-        assert_eq!(found.map(full), Some(full(disk.path().join(own))), "{program}");
-    }
 }
 
 #[test]

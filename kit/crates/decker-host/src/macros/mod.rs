@@ -16,12 +16,14 @@
 //! | `find.rs` | listing the macros of a person and a document, their names, a new macro |
 //! | `python.rs` | which Python runs macros, the package that comes with the app |
 //! | `pythons.rs` | every Python of the computer, for the list to choose from |
+//! | `component.rs` | decker's own Python: getting it, updating it, removing it |
 //! | `run.rs` | starting the interpreter, the listener the script talks to, ending the run |
 //!
 //! While a macro runs, the window may read the document but not change it: its calls that
 //! edit are refused with a sentence ([`Host::macro_guard`]), since what the person typed would
 //! be taken back with the macro if it failed. The macro's own connection is not refused.
 
+mod component;
 mod find;
 pub(crate) mod python;
 mod pythons;
@@ -35,7 +37,10 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use decker_session::{MacroEnd, Settings};
 
 pub use run::random_word;
-pub use types::{Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope, PythonEntry, PythonKind};
+pub use types::{
+    Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope, PythonEntry, PythonKind, PythonList,
+    PythonOffer,
+};
 
 use crate::host::{unknown, Host};
 use crate::messages::{Call, Reply, SessionId};
@@ -127,6 +132,8 @@ impl Host {
             Call::MacroList { session } => self.macro_list(session),
             Call::MacroInterpreter { session } => self.macro_interpreter(session),
             Call::MacroPythons { session } => self.pythons(session),
+            Call::GetPython { session } => self.get_python(session).map_or_else(Reply::Failed, Reply::Path),
+            Call::RemovePython => self.remove_python().map_or_else(Reply::Failed, |()| Reply::Done),
             Call::SetMacroInterpreter { path, session, for_document } => {
                 self.set_interpreter(path, session, for_document)
             }
@@ -193,9 +200,14 @@ impl Host {
     /// Every Python of this computer that macros could run on.
     fn pythons(&self, session: SessionId) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
-        let mut computer = pythons::Computer::here(place.beside());
+        let settings = self.macros.settings();
+        let mut computer = pythons::Computer::here(place.beside(), settings.folder());
         computer.named = pythons::of_the_launcher();
-        Reply::MacroPythons(computer.list(&self.macros.pythons))
+        Reply::MacroPythons(PythonList {
+            pythons: computer.list(&self.macros.pythons),
+            offer: component::offer(settings.folder()),
+            removable: component::is_removable(settings.folder()),
+        })
     }
 
     /// Sets the Python of macros, or clears it so that decker takes the first it finds: for the document of a session,
@@ -207,7 +219,7 @@ impl Host {
         let set = || -> Result<(), String> {
             let package = python::package_folder();
             let path = path
-                .map(|path| python::usable(Path::new(&path), package.as_deref(), &self.macros.pythons))
+                .map(|path| python::usable(Path::new(&path), &settings, package.as_deref(), &self.macros.pythons))
                 .transpose()?;
             let place =
                 session.map(|session| self.macro_place(session).ok_or("The document was closed.")).transpose()?;

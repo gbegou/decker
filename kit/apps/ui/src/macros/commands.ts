@@ -16,6 +16,6 @@ export function macroCommands(macros: Macros): Command[] {
     },
     { id: "openMacroFolder", run: () => void macros.openFolder("Person") },
     { id: "stopMacro", run: () => void macros.stop(), enabled: () => macros.busy },
-    { id: "macroInterpreter", run: () => (macros.panel = true) },
+    { id: "macroInterpreter", run: () => macros.pythons.show() },
   ];
 }

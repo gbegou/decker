@@ -6,7 +6,7 @@
 //! 1. the one chosen for this document, then the one chosen for all (`Settings::python_for`, `Settings::python`), then
 //!    the one the environment variable `DECKER_PYTHON` names. One that was *chosen* is never replaced by another when
 //!    it does not work: the reason is said instead;
-//! 2. decker's own, which the installer brings, so that macros run where nobody installed Python;
+//! 2. decker's own (`component.rs`), so that macros run where nobody installed Python;
 //! 3. a virtual environment beside the document, only once the person trusts the macros of that document: it may come
 //!    from somebody else, and its `python` may be any program;
 //! 4. the conda environment decker was started from, then `python3` and `python` on the `PATH`, then any other that
@@ -49,10 +49,8 @@ impl Program {
         without_console(&mut command);
         let mut paths: Vec<PathBuf> = package.map(Path::to_path_buf).into_iter().collect();
         if self.own {
-            // What the person set up for their own Python is made for another version. Nor does decker's own write the
-            // `.pyc` files it already has: the uninstaller would leave them behind.
-            command.env_remove("PYTHONHOME").env_remove("PYTHONPATH");
-            command.env("PYTHONNOUSERSITE", "1").env("PYTHONDONTWRITEBYTECODE", "1");
+            // What the person set up for their own Python is made for another version.
+            command.env_remove("PYTHONHOME").env_remove("PYTHONPATH").env("PYTHONNOUSERSITE", "1");
         } else if package.is_some() {
             paths.extend(std::env::split_paths(&std::env::var_os("PYTHONPATH").unwrap_or_default()));
         }
@@ -184,6 +182,127 @@ const ASK_VERSION: [&str; 2] = ["-c", "import sys; print('%d.%d.%d' % sys.versio
 
 /// Why a version is too old for macros; `None` when it is not.
 pub(crate) fn too_old(version: &str) -> Option<String> {
+    let numbers: Vec<u32> = version.split('.').filter_map(|part| part.parse().ok()).collect();
+    let is_old = numbers.len() < 2 || (numbers[0], numbers[1]) < OLDEST;
+    is_old.then(|| format!("Macros need Python {}.{} or newer.", OLDEST.0, OLDEST.1))
+}
+
+/// Which document macros are for, as the choice of a Python needs it.
+pub(crate) struct ForDocument<'a> {
+    /// What the choice for this document alone is kept under: its file, or its folder.
+    pub key: &'a Path,
+    /// The folder it is in, where a `.venv` may be.
+    pub beside: &'a Path,
+}
+
+/// Looks for the Python macros run on, and checks it can import the package; `tried` remembers
+/// those that can.
+pub(crate) fn find(settings: &Settings, document: &ForDocument, package: Option<&Path>, tried: &Tried) -> Found {
+    let computer = Computer::here(document.beside, settings.folder());
+    let unfit = |problem: String, chosen: bool, for_document: bool| Found {
+        program: None,
+        report: Interpreter {
+            path: None,
+            version: None,
+            kind: None,
+            name: String::new(),
+            chosen,
+            for_document,
+            problem: Some(problem),
+        },
+    };
+    let fit = |program: Program, version: String, chosen: bool, for_document: bool| {
+        let (kind, name) = computer.kind_of(&program.path);
+        let path = Some(program.path.to_string_lossy().into_owned());
+        let report =
+            Interpreter { path, version: Some(version), kind: Some(kind), name, chosen, for_document, problem: None };
+        Found { program: Some(program), report }
+    };
+    if let Some((path, for_document)) = chosen(settings, document.key) {
+        let program = program_of(&computer, path);
+        return match tried.version(&program, package) {
+            Ok(version) => fit(program, version, true, for_document),
+            Err(why) => unfit(why, true, for_document),
+        };
+    }
+    let mut paths: Vec<PathBuf> = computer.own_program().into_iter().collect();
+    if settings.macros_trusted(document.key) {
+        paths.extend(computer.beside_document());
+    }
+    paths.extend(computer.active_conda());
+    paths.extend(computer.on_path());
+    let mut problem = None;
+    for program in paths.into_iter().map(|path| program_of(&computer, path)) {
+        match tried.version(&program, package) {
+            Ok(version) => return fit(program, version, false, false),
+            Err(why) => problem = problem.or(Some(why)),
+        }
+    }
+    // The rest takes longer to find: conda where it is usually installed, pyenv.
+    let others = computer.list(tried).into_iter().filter(|one| one.problem.is_none() && one.kind != PythonKind::Venv);
+    for program in others.map(|one| program_of(&computer, PathBuf::from(one.path))) {
+        if let Ok(version) = tried.version(&program, package) {
+            return fit(program, version, false, false);
+        }
+    }
+    unfit(problem.unwrap_or_else(|| NOT_FOUND.to_string()), false, false)
+}
+
+/// Whether a macro of this document runs without asking which Python is meant: one was chosen, or decker's own is there.
+pub(crate) fn is_settled(settings: &Settings, document: &ForDocument) -> bool {
+    chosen(settings, document.key).is_some()
+        || Computer::here(document.beside, settings.folder()).own_program().is_some()
+}
+
+/// The Python that was chosen, and whether it was for this document alone.
+fn chosen(settings: &Settings, key: &Path) -> Option<(PathBuf, bool)> {
+    if let Some(path) = settings.python_for(key) {
+        return Some((path, true));
+    }
+    let named = || std::env::var_os("DECKER_PYTHON").filter(|path| !path.is_empty()).map(PathBuf::from);
+    settings.python().or_else(named).map(|path| (path, false))
+}
+
+/// A Python of this computer, which may be decker's own.
+fn program_of(computer: &Computer, path: PathBuf) -> Program {
+    let own = computer.own_program().is_some_and(|own| own == path);
+    Program { path, own }
+}
+
+/// Checks that macros can run on a Python the person gives, as its program or as the folder of its environment, and
+/// gives its program; else a sentence says why not.
+pub(crate) fn usable(
+    given: &Path,
+    settings: &Settings,
+    package: Option<&Path>,
+    tried: &Tried,
+) -> Result<PathBuf, String> {
+    let computer = Computer::here(Path::new(""), settings.folder());
+    // Typed from another folder, a path would mean something else the next time.
+    let given = &std::path::absolute(given).unwrap_or_else(|_| given.to_path_buf());
+    let path = if given.is_dir() { computer.program_in(given) } else { Some(given.to_path_buf()) };
+    let Some(path) = path.filter(|path| path.is_file()) else {
+        return Err(format!("There is no Python at {}. Choose the Python program.", given.display()));
+    };
+    tried.version(&program_of(&computer, path.clone()), package).map(|_| path)
+}
+
+/// The sentence for a computer with no Python at all.
+const NOT_FOUND: &str = "Python was not found. Macros need Python 3.10 or newer. Install it from python.org (or \
+ with the package manager of your system), then choose Macros ▸ Python interpreter.";
+
+/// Starts a Python to see its version and whether it imports the package. Gives the version,
+/// or the sentence that says why it cannot run macros.
+fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
+    let name = program.path.display();
+    let output = program.command(package).args(ASK_VERSION).output().map_err(|error| {
+        let why = decker_disk::why(&program.path, &error);
+        format!("Could not start {name}: {why}. Choose another in Macros ▸ Python interpreter.")
+    })?;
+    if !output.status.success() {
+        return Err(format!("{name} is not a working Python. Choose another in Macros ▸ Python interpreter."));
+    }
+    let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if let Some(why) = too_old(&version) {
         return Err(format!("{name} is Python {version}. {why} Choose another in Macros ▸ Python interpreter."));
     }
@@ -273,7 +392,8 @@ mod tests {
     #[test]
     fn a_folder_is_enough_to_name_a_python_and_what_is_no_python_is_refused() {
         let folder = tempfile::tempdir().expect("a folder");
-        let refused = |path: &Path| usable(path, None, &Tried::default()).expect_err("it is no Python");
+        let refused =
+            |path: &Path| usable(path, &Settings::at(None), None, &Tried::default()).expect_err("it is no Python");
         assert!(refused(&folder.path().join("none")).contains("There is no Python at"));
         assert!(refused(folder.path()).contains("There is no Python at"));
         let inside = if cfg!(windows) { "python.exe" } else { "bin/python" };

@@ -1,4 +1,4 @@
-//! The one question decker may ask over the network: what is the record of this DOI?
+//! The question decker may ask over the network: what is the record of this DOI?
 //!
 //! The question goes to `https://doi.org/`, which sends it on to the agency the DOI is
 //! registered with (Crossref for most journals, DataCite for arXiv and data); the answer is
@@ -8,13 +8,10 @@
 //! [`fetch`] is only called for a command of the person who allowed it: whoever calls it checks
 //! that first. It never tries twice, and gives up after `PATIENCE`.
 
-use std::net::IpAddr;
-use std::sync::Arc;
 use std::time::Duration;
 
-use ureq::tls::{Certificate, RootCerts, TlsConfig, TlsProvider};
-
 use crate::identifier::Identifier;
+use crate::network::{agent, is_on_this_computer};
 
 /// Where the records are asked.
 const REGISTRY: &str = "https://doi.org/";
@@ -28,9 +25,6 @@ const PATIENCE: Duration = Duration::from_secs(20);
 
 /// The longest record read: a thousand times a usual one.
 const LARGEST: u64 = 4 << 20;
-
-/// How the program names itself. No version, no person, no address.
-const PROGRAM: &str = "decker";
 
 /// The form of the record asked for.
 const RECORD: &str = "application/vnd.citationstyles.csl+json";
@@ -76,10 +70,7 @@ impl Registry {
     /// computer.
     #[must_use]
     pub fn on_this_computer(address: &str) -> Option<Registry> {
-        let host = address.strip_prefix("http://")?.split('/').next()?;
-        let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
-        let local = name.parse::<IpAddr>().is_ok_and(|address| address.is_loopback());
-        local.then(|| Registry { address: format!("{}/", address.trim_end_matches('/')) })
+        is_on_this_computer(address).then(|| Registry { address: format!("{}/", address.trim_end_matches('/')) })
     }
 
     /// Whether it is a test's.
@@ -95,7 +86,7 @@ impl Registry {
 /// [`LookupError`]: why there is none.
 pub fn fetch(registry: &Registry, paper: &Identifier) -> Result<String, LookupError> {
     let doi = paper.doi();
-    let agent = agent(registry)?;
+    let agent = agent(registry.is_local(), PATIENCE).map_err(LookupError::Insecure)?;
     let asked = agent.get(format!("{}{}", registry.address, in_an_address(&doi))).header("Accept", RECORD).call();
     let mut answer = asked.map_err(|error| told(&doi, error))?;
     let kind = answer.headers().get("content-type").and_then(|kind| kind.to_str().ok()).unwrap_or_default().to_string();
@@ -104,35 +95,6 @@ pub fn fetch(registry: &Registry, paper: &Identifier) -> Result<String, LookupEr
         return Err(LookupError::Unknown(doi));
     }
     answer.body_mut().with_config().limit(LARGEST).read_to_string().map_err(|error| told(&doi, error))
-}
-
-/// The client: `https` only (but for a test), the certificates of this computer, a limited
-/// time.
-fn agent(registry: &Registry) -> Result<ureq::Agent, LookupError> {
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(PATIENCE))
-        .user_agent(PROGRAM)
-        .https_only(!registry.is_local())
-        .max_redirects(6);
-    if registry.is_local() {
-        return Ok(config.proxy(None).build().into());
-    }
-    let found = rustls_native_certs::load_native_certs();
-    if found.certs.is_empty() {
-        return Err(LookupError::Insecure("this computer has no list of trusted certificates".to_string()));
-    }
-    let certificates: Vec<Certificate<'static>> =
-        found.certs.iter().map(|one| Certificate::from_der(one.as_ref()).to_owned()).collect();
-    // `rustls` would rather have a larger library, which needs CMake to be built, for the keys of
-    // a future with quantum computers. What travels here is the DOI of a published paper.
-    #[allow(deprecated)]
-    let cryptography = rustls::crypto::ring::default_provider();
-    let tls = TlsConfig::builder()
-        .provider(TlsProvider::Rustls)
-        .unversioned_rustls_crypto_provider(Arc::new(cryptography))
-        .root_certs(RootCerts::Specific(Arc::new(certificates)))
-        .build();
-    Ok(config.tls_config(tls).build().into())
 }
 
 /// The sentence for what went wrong.

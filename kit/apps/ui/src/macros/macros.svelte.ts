@@ -8,7 +8,6 @@
 
 import type { Backend } from "../backend/backend";
 import { CallFailed } from "../backend/backend";
-import type { Interpreter } from "../wire/Interpreter";
 import type { MacroConsent } from "../wire/MacroConsent";
 import type { MacroEnd } from "../wire/MacroEnd";
 import type { MacroEvent } from "../wire/MacroEvent";
@@ -16,6 +15,7 @@ import type { MacroList } from "../wire/MacroList";
 import type { MacroScope } from "../wire/MacroScope";
 import type { SessionId } from "../wire/SessionId";
 import { say } from "../words/words";
+import { Pythons } from "./pythons.svelte";
 
 /** One printed line of a macro: ordinary output, or what it wrote as an error. */
 export interface Printed {
@@ -27,8 +27,8 @@ export interface Printed {
 export class Macros {
   /** What the host lists: person's and document's macros, the examples. */
   list = $state<MacroList | null>(null);
-  /** The Python decker would use, and why not when it would not; `null` until the panel asked. */
-  interpreter = $state<Interpreter | null>(null);
+  /** The Pythons macros can run on, the one in use, and the list to choose from. */
+  readonly pythons: Pythons;
   /** The name of the macro that runs now, `null` when none does. */
   running = $state<string | null>(null);
   /** What the current or last run printed. */
@@ -49,7 +49,9 @@ export class Macros {
   constructor(
     private backend: Backend,
     private session: SessionId,
-  ) {}
+  ) {
+    this.pythons = new Pythons(backend, session);
+  }
 
   /** Whether a macro is running: the window must not offer edits then. */
   get busy(): boolean {
@@ -83,6 +85,8 @@ export class Macros {
       this.panel = true;
     } else if (event.type === "Output") {
       this.output = [...this.output, event.value];
+    } else if (event.type === "GettingPython") {
+      this.pythons.progress = event.value.total > 0 ? event.value.done / event.value.total : 0;
     } else {
       this.running = null;
       this.end = event.value;
@@ -121,7 +125,7 @@ export class Macros {
 
   /**
    * Asks the host again for the list of macros: when the document opens, when the menu does.
-   * Python is not looked for here: that starts it, which is slow (see `findPython`).
+   * Python is not looked for here: that starts it, which is slow (see `Pythons.find`).
    */
   async refresh(): Promise<void> {
     const list = await this.ask(() => this.backend.call({ type: "MacroList", value: { session: this.session } }));
@@ -131,12 +135,6 @@ export class Macros {
     }
   }
 
-  /** Asks the host which Python runs the macros: for the panel, which is what shows it. */
-  async findPython(): Promise<void> {
-    const python = await this.ask(() => this.backend.call({ type: "MacroInterpreter", value: { session: this.session } }));
-    if (python?.type === "MacroInterpreter") this.interpreter = python.value;
-  }
-
   /** Runs a macro; a first run of one from the document's folder asks for consent first. */
   async run(path: string, consent = false): Promise<void> {
     const reply = await this.act(() =>
@@ -144,6 +142,8 @@ export class Macros {
     );
     if (reply?.type === "MacroNeedsConsent") this.consent = reply.value;
     else this.consent = null;
+    // Nobody said yet which Python: the list asks, then the macro runs.
+    if (reply?.type === "MacroNeedsPython") this.pythons.show(() => this.run(path, consent));
   }
 
   /** The person has read the consent text and agrees: runs the macro for good. */
@@ -174,14 +174,5 @@ export class Macros {
   /** Shows a macros folder in the file manager of the system. */
   async openFolder(scope: MacroScope): Promise<void> {
     await this.act(() => this.backend.call({ type: "OpenMacroFolder", value: { session: this.session, scope } }));
-  }
-
-  /** Chooses the interpreter (`null` goes back to finding one by itself). */
-  async choose(path: string | null): Promise<void> {
-    await this.ask(() => this.backend.call({ type: "SetMacroInterpreter", value: { path } }));
-    const refused = this.problem;
-    await this.refresh();
-    await this.findPython();
-    this.problem ??= refused;
   }
 }

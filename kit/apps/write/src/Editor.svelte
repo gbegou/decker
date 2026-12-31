@@ -662,7 +662,7 @@
   </div>
   {/if}
 
-  <WriteStatus {document} tracking={view.tracking} changes={view.changes} onreview={() => (view.review = true)} onproblems={view.problems ? null : () => (view.problems = true)} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
+  <WriteStatus {document} {macros} tracking={view.tracking} changes={view.changes} onreview={() => (view.review = true)} onproblems={view.problems ? null : () => (view.problems = true)} inspector={view.inspector} onproperties={() => view.toggleProperties()} onchoose={(x, y) => {
       languagePlace = { x, y };
       view.language = "selection";
     }} counts={documentCounts(

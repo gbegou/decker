@@ -42,6 +42,15 @@ fn on(host: &Host, kind: &str, fields: Value) -> Value {
     call(host, json!({"type": kind, "value": value}))
 }
 
+/// The first Python on the `PATH`.
+fn python_of_the_machine() -> Option<std::path::PathBuf> {
+    let names = if cfg!(windows) { ["python.exe", "python3.exe"] } else { ["python3", "python"] };
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .flat_map(|folder| names.map(|name| folder.join(name)))
+        .find(|file| file.is_file() && !file.to_string_lossy().contains("WindowsApps"))
+}
+
 /// A window on a folder that `fill` prepares, opened as session 1.
 fn window(fill: impl FnOnce(&std::path::Path)) -> Window {
     let folder = tempfile::tempdir().expect("a folder");
@@ -54,7 +63,10 @@ fn window(fill: impl FnOnce(&std::path::Path)) -> Window {
         }
     })
     .with_area(place::away());
-    host.set_macro_settings(Settings::at(Some(settings.path().to_path_buf())));
+    let kept = Settings::at(Some(settings.path().to_path_buf()));
+    // The Python of the machine is chosen: a macro would ask which one first.
+    kept.set_python(python_of_the_machine().as_deref()).expect("written");
+    host.set_macro_settings(kept);
     let reply = call(&host, json!({"type": "Open", "value": {"path": folder.path(), "author": "Ana"}}));
     assert_eq!(reply["value"]["session"], 1, "{reply}");
     Window { host, events, folder, _settings: settings }
@@ -92,7 +104,7 @@ fn finished(window: &Window) -> MacroEnd {
     loop {
         match window.events.recv_timeout(Duration::from_secs(60)).expect("the macro ends in time") {
             MacroEvent::Finished(end) => return end,
-            MacroEvent::Started { .. } | MacroEvent::Output { .. } => {}
+            MacroEvent::Started { .. } | MacroEvent::Output { .. } | MacroEvent::GettingPython { .. } => {}
         }
     }
 }
@@ -273,4 +285,25 @@ fn a_macro_of_a_presentation_that_fails_is_rolled_back() {
     let end = run(&window, &path);
     assert_eq!(end.outcome, MacroOutcome::Failed, "{end:?}");
     assert_eq!(on(&window.host, "SlidesModel", json!({}))["value"]["slides"].as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn a_macro_asks_once_which_python_when_none_was_chosen() {
+    let window = document();
+    let path = write_macro(&window, "say.py", "print('hello')\n");
+    let run = json!({"path": path, "consent": true});
+    // Back to automatic, with nothing of decker's own: the window has to ask.
+    assert_eq!(on(&window.host, "SetMacroInterpreter", json!({"path": null}))["type"], "Done");
+    assert_eq!(on(&window.host, "RunMacro", run.clone())["type"], "MacroNeedsPython");
+    let list = on(&window.host, "MacroPythons", json!({}));
+    let fit = |one: &&Value| one["problem"].is_null() && one["version"].is_string();
+    let python = list["value"]["pythons"].as_array().expect("a list").iter().find(fit).expect("a Python").clone();
+    // Chosen for this document alone, which is said.
+    let chosen = json!({"path": python["path"], "for_document": true});
+    let reply = on(&window.host, "SetMacroInterpreter", chosen);
+    assert_eq!(reply["type"], "Done", "{reply}");
+    let used = on(&window.host, "MacroInterpreter", json!({}));
+    assert_eq!((&used["value"]["for_document"], &used["value"]["path"]), (&json!(true), &python["path"]));
+    assert_eq!(on(&window.host, "RunMacro", run)["type"], "Done");
+    assert_eq!(finished(&window).outcome, MacroOutcome::Done);
 }

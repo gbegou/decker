@@ -1215,6 +1215,17 @@ pub enum Call {
         /// The session of the document or presentation, which may have an environment beside it.
         session: SessionId,
     },
+    /// Fetches decker's own Python, or a newer one in place of the one that is there, and unpacks it in the folder of
+    /// settings. Only for a click of the person: it goes to the network, unless the installer brought the file. The
+    /// window is told how far it is ([`decker_session::MacroEvent::GettingPython`]). Answered by [`Reply::Path`], its
+    /// program, once it is there and works.
+    GetPython {
+        /// The session of the window that is told.
+        session: SessionId,
+    },
+    /// Removes decker's own Python. What was chosen to run on it goes back to being automatic. Answered by
+    /// [`Reply::Done`].
+    RemovePython,
     /// Sets the Python macros run on (a program, or the folder of an environment), or `None` to let decker take the
     /// first it finds. It is tried first: [`Reply::Failed`] says why macros cannot run on it. A setting of the person,
     /// kept in decker's settings file and never in the document. Answered by [`Reply::Done`].

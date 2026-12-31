@@ -16,4 +16,12 @@ error: boolean,
 /**
  * The line, without its end.
  */
-text: string, } } | { "type": "Finished", "value": MacroEnd };
+text: string, } } | { "type": "GettingPython", "value": { 
+/**
+ * How many bytes came.
+ */
+done: number, 
+/**
+ * How many there are.
+ */
+total: number, } } | { "type": "Finished", "value": MacroEnd };
