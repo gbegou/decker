@@ -39,6 +39,8 @@ As you type:
   out of the list.
 - **Tab** moves a list item one level in, and **Shift+Tab** one level out.
 - **Ctrl+Enter** starts a new page.
+- In a table, **Enter** goes to the cell below. In the last row, it takes you out, to a new paragraph under the table. That's
+  how you go on writing when a table ends your document.
 
 decker numbers headings, theorems, figures and equations for you. Don't type numbers yourself: refer to things
 [by their label](references.md), and the numbers stay right.

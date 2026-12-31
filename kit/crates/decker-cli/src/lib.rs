@@ -68,7 +68,8 @@ mod typeset;
 
 use clap::{Parser, Subcommand};
 use decker_host::diagnosis;
-use decker_session::LibraryKind;
+use decker_session::{LibraryKind, Settings};
+use decker_words::told;
 
 /// What the help says of the apps, which the program starts before it comes here.
 const APPS: &str = "\
@@ -170,11 +171,15 @@ pub fn run(has_apps: bool) -> bool {
     let arguments = Arguments::parse();
     let how = diagnosis::Start { debug: arguments.debug, ..diagnosis::Start::default() };
     diagnosis::start(arguments.command.program(), how);
+    // What is written for another program, or for a developer, stays in English.
+    if arguments.command.program() == "decker-cli" {
+        decker_words::speak(Settings::standard().language().as_deref());
+    }
     match done(arguments.command, has_apps) {
         Ok(()) => true,
         Err(message) => {
             log::error!("{}", diagnosis::sentence(&message));
-            eprintln!("decker: {message}");
+            eprintln!("decker: {}", told(&message));
             false
         }
     }

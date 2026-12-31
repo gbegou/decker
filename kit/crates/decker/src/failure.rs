@@ -126,6 +126,7 @@ fn start_again(asked: &Start) {
 /// Shows a sentence in a small window made by the system itself: decker's own windows cannot
 /// be counted on. On a system with no such means, the sentence is only in the terminal.
 pub fn tell(sentence: &str) {
+    let sentence = &decker_words::told(sentence);
     eprintln!("{sentence}");
     // A test has nobody to close the window.
     if std::env::var("DECKER_DRIVEN").is_ok_and(|driven| driven == "1") {

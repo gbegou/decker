@@ -47,8 +47,9 @@ export function shortcutOf(pressed: Pressed, mac: boolean): string | null {
 
 /** The names of keys, as they are written on the person's keyboard: "Maj" for "Shift" in French. */
 export function shownKeys(keys: string): string {
-  return keys.replace(/Page Up|Page Down|[A-Z][a-z]+/g, (key) => {
-    const name = `key.${key}`;
+  // A shortcut has the browser's names, "PageDown"; the lists of keys of Talk have "Page Down".
+  return keys.replace(/Page ?(?:Up|Down)|[A-Z][a-z]+/g, (key) => {
+    const name = `key.${key.replace(/^Page(?=[UD])/, "Page ")}`;
     return known(name) ? say(name) : key;
   });
 }

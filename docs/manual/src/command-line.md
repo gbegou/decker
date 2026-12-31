@@ -5,6 +5,9 @@ Makefile. You can give it a `.dkw` or `.dks` file, or a folder.
 
 `decker help` lists the commands. To see what one of them can do, add `--help`, as in `decker typeset --help`.
 
+The messages are in [the interface language](files.md#interface-language); the help is in English. If a script reads
+what a command prints, set the variable `DECKER_LANGUAGE` to `en`, so that it reads the same thing on every computer.
+
 ## Open an app
 
 ```text

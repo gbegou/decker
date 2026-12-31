@@ -145,7 +145,7 @@ pub fn run(arguments: &Arguments) -> Result<(), String> {
             return Err("A document can be exported as latex, word, pandoc or typst.".to_string());
         }
     };
-    println!("{} ({})", output.display(), counted(files.len(), "file"));
+    println!("{} ({})", output.display(), counted(files.len(), "{count} file", "{count} files"));
     Ok(())
 }
 

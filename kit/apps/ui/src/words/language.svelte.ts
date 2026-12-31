@@ -54,6 +54,23 @@ export function systemLanguage(wanted: readonly string[] = navigator.languages):
 export const dateLocale = (): string | undefined =>
   navigator.language.split("-")[0] === shownLanguage().split("-")[0] ? undefined : shownLanguage();
 
+/** Where English and French are written in ways of their own, that decker can spell. */
+const OWN_REGIONS: Record<string, string[]> = { en: ["US", "GB", "CA", "AU"], fr: ["CA", "CH", "BE"] };
+
+/**
+ * The locale a new document takes its language and its paper from: the interface's language, as the person's system has it
+ * ("fr-CA"). For a language the system does not have, the region of the system is kept when it has a way of its own.
+ */
+export function localeOfNew(shown = shownLanguage(), system: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages): string {
+  const [own = ENGLISH] = shown.split("-");
+  const same = system.find((tag) => tag.split("-")[0] === own);
+  if (same || shown !== own) return same ?? shown;
+  const region = system[0]?.split("-").find((part, rank) => rank > 0 && /^[A-Z]{2}$/.test(part));
+  if (region && OWN_REGIONS[own]?.includes(region)) return `${own}-${region}`;
+  // English with no region is American, on American paper: not for someone whose system is in another language.
+  return own === ENGLISH && region ? "en-GB" : own;
+}
+
 async function show(choice: string | null): Promise<void> {
   const turn = ++asked;
   const language = choice !== null && languages.includes(choice) ? choice : systemLanguage();

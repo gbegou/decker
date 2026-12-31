@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 
 use decker_container::{recover, recovered_name, Area};
+use decker_words::tell;
 
 /// The arguments of `decker recover`.
 #[derive(clap::Args)]
@@ -23,6 +24,6 @@ pub struct Arguments {
 pub fn run(arguments: &Arguments) -> Result<(), String> {
     let target = arguments.output.clone().unwrap_or_else(|| recovered_name(&arguments.file));
     let done = recover(&Area::standard(), &arguments.file, &target).map_err(|error| error.to_string())?;
-    println!("{done}");
+    tell!("{done}");
     Ok(())
 }

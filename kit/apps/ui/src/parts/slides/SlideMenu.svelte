@@ -11,6 +11,7 @@
   import { columnsOf, gridStep } from "../../slides/grid";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { menuAt } from "../../slides/sorter";
+  import { layoutName } from "../../slides/model";
   import { say } from "../../words/words";
   import Icon from "../../icons/Icon.svelte";
   import { scrolls } from "../scrolls";
@@ -115,7 +116,7 @@
     <div class="layouts" role="presentation">
       {#each layouts as layout (layout)}
         <button type="button" role="menuitem" class="tile" data-new-slide-layout={layout} onclick={() => chose(() => onlayout(layout))}>
-          <LayoutTile name={layout} picture={presentation.layoutPictures.address(layout)} size={presentation.size} />
+          <LayoutTile name={layoutName(layout)} picture={presentation.layoutPictures.address(layout)} size={presentation.size} />
         </button>
       {/each}
     </div>

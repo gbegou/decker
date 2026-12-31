@@ -87,7 +87,8 @@ if not works():
     if not works():
         sys.exit("the Python that was packed does not work")
 
-licences = [file for file in small.rglob("LICENSE*") if "PYTHON SOFTWARE FOUNDATION" in file.read_text("utf-8", "replace")]
+# Windows matches names whatever their capitals, so pip's "licenses" folder comes up too: files only.
+licences = [file for file in small.rglob("LICENSE*") if file.is_file() and "PYTHON SOFTWARE FOUNDATION" in file.read_text("utf-8", "replace")]
 if not licences:
     sys.exit("the licence of Python is not among the files")
 others = Path(__file__).with_name("python-licences.txt").read_text("utf-8")

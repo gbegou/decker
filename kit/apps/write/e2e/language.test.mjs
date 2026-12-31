@@ -1,7 +1,9 @@
 // decker Write in another language than English.
 
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { languageTests } from "../../ui/e2e/language.mjs";
@@ -28,5 +30,18 @@ test("a macro of an extension asks and answers in French", async () => {
   await form.getByLabel("Pour").waitFor();
   await form.getByRole("button", { name: "Continuer" }).click();
   await page.locator(".macros").getByText("Sans solution : 1").waitFor();
+  await page.close();
+});
+
+test("a new document is in the language of the interface, whatever that of the system", async () => {
+  await writeFile(join(rig.settingsFolder, "settings.toml"), 'language = "fr"\n');
+  const { page } = await rig.open(TEXT);
+  await page.goto(page.url().replace(/&open=[^&]*/, ""));
+  const fresh = join(await mkdtemp(join(tmpdir(), "decker-new-")), "eau");
+  page.once("dialog", (dialog) => dialog.accept(fresh));
+  await page.getByRole("button", { name: "Nouveau document…" }).click();
+  await page.waitForSelector(".sheet img");
+  const made = execFileSync("unzip", ["-p", `${fresh}.dkw`, "document.md"], { encoding: "utf8" });
+  assert.match(made, /language = "fr/);
   await page.close();
 });

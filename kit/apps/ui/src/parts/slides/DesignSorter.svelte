@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { CommandId, Registry } from "../../commands/registry";
   import type { Container } from "../../wire/Container";
-  import { shownColors } from "../../slides/model";
+  import { layoutName, shownColors } from "../../slides/model";
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { nothingIn, sameContainer } from "../../slides/selection";
   import { say } from "../../words/words";
@@ -70,7 +70,7 @@
           onclick={() => presentation.select(nothingIn(item.container))}
         >
           {#if item.container.type === "Layout"}
-            <LayoutTile name={item.container.value} picture={presentation.layoutPictures.address(item.container.value)} size={presentation.size} />
+            <LayoutTile name={layoutName(item.container.value)} picture={presentation.layoutPictures.address(item.container.value)} size={presentation.size} />
           {:else}
             <span class="kind">{item.kind}</span>
             <span class="name">{item.container.value}</span>

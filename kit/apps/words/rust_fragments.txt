@@ -1,5 +1,6 @@
 # Words of the Rust side that a window shows, alone or inside a sentence, and that nothing tells from
-# other code. A line for each, as it is in the code; `{1}` and `{name}` are its holes. `npm run words:check`
+# other code. A line that starts with `- ` is not for a person; one that starts with `+ ` is put together from
+# pieces, so that the code does not have it whole. A line for each, as it is in the code; `{1}` and `{name}` are its holes. `npm run words:check`
 # says when one is not in the code any more.
 
 # The names of steps, after "Undo:".
@@ -208,9 +209,105 @@ Insert Markdown
 - No step is open.
 - {label} is not the name of a panel window
 - Failed to initialize gtk
-- Could not start {1}: no display was found. This is usual over ssh or on a server. Start it from the desktop of the computer.
-- Quit {1}
 - {COPIED}{1}/{inside}{VERSION}{2} ({3}). It is yours: decker never changes it.
+# What a command says in a terminal (decker-cli).
+error: {message}
+warning: {message}
+note: {message}
+warning: {what}: {1}.
+note: {1} kept the original formatting, because the presentation has no layout named {2}.
+{count} page
+{count} pages
+{count} word
+{count} words
+{count} block
+{count} blocks
+{count} problem
+{count} problems
+{count} file
+{count} files
+{count} notation
+{count} notations
+{count} notation added
+{count} notations added
+{count} slide
+{count} slides
+{count} slide added
+{count} slides added
+{count} layout copied
+{count} layouts copied
+{count} click
+{count} clicks
+and {count} more place
+and {count} more places
+{count} change to review
+{count} changes to review
+{count} place where you both changed the same words
+{count} places where you both changed the same words
+{count} sentence to read again: you both changed it
+{count} sentences to read again: you both changed them
+{count} choice to make outside the text
+{count} choices to make outside the text
+{count} change to decide
+{count} changes to decide
+{1} x {2} points
+block {1}, {2}
+a slide
+slide {count}
+slides {ranks}
+Editions: {1}
+Layouts: {1}
+Layout: {1}
+File: {file}
+shown in {1}
+(removed)
+(none)
+now:
+yours:
+theirs:
+Someone
+words that are gone
+{author} added "{words}"
+{author} removed "{words}"
+{1} proposes: {theirs}
+{1} proposes: {2}
+choice {1}: {2}, which {3} changed too
+{1} (theme {theme})
+Files not found beside the slides
+Notations with another meaning here, which is used
+Typst definitions to add by hand
+`decker review` lists them.
+# The menu of a Mac (quitting.rs).
+About {app}
+Hide {app}
+Quit {app}
+Services
+Hide Others
+Edit
+Undo
+Redo
+Cut
+Copy
+Paste
+Select All
+View
+Enter Full Screen
+Close Window
+Window
+Minimize
+Zoom
+File
+Help
+- Typeset, convert and check decker documents and presentations
++ Paragraph: {words}
++ Section: {words}
++ Figure: {words}
++ Table: {words}
++ Equation: {words}
++ Listing: {words}
++ List item: {words}
++ Quotation: {words}
++ it ended at once
 
 # Why decker's own Python could not be fetched.
 the server refused it (answer {code}). Try again later.

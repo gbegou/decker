@@ -31,8 +31,8 @@ test("an entry pasted as BibTeX is cited, listed on the page, renamed everywhere
   await menu(page, "View", "toggleBibliography");
 
   // Paste the BibTeX: the work is in the panel and in a file made for it.
-  await panel.getByRole("button", { name: "Paste BibTeX" }).click();
-  await panel.getByLabel("BibTeX or CSL-JSON").fill(BOOK);
+  await panel.getByRole("button", { name: "Paste entries" }).click();
+  await panel.getByLabel("BibTeX, RIS or CSL-JSON").fill(BOOK);
   await panel.getByRole("button", { name: "Add entries" }).click();
   const entry = panel.getByRole("article", { name: "knuth1984" });
   await entry.waitFor();

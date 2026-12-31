@@ -16,6 +16,7 @@ use decker_container::Area;
 use decker_host::OtherPresentation;
 use decker_session::{slides_of, Carried, OpenPresentation};
 use decker_slides::{BroughtFormatting, SlideId};
+use decker_words::told;
 
 use crate::place;
 use crate::report::counted;
@@ -46,7 +47,7 @@ pub struct Arguments {
 pub fn run(arguments: &Arguments) -> Result<(), String> {
     let other = OtherPresentation::read(&Area::standard(), &arguments.from)?;
     let (done, carried) = place::change(&arguments.to, |folder| add(arguments, &other.open, folder))?;
-    said(&carried).iter().for_each(|line| eprintln!("{line}"));
+    said(&carried).iter().for_each(|line| eprintln!("{}", told(line)));
     println!("{} ({done})", arguments.to.display());
     Ok(())
 }
@@ -58,8 +59,8 @@ fn add(arguments: &Arguments, from: &OpenPresentation, folder: &Path) -> Result<
     let (mut open, _) = OpenPresentation::open(folder, "").map_err(|error| error.to_string())?;
     let done = if arguments.layouts {
         let carried = open.apply_layouts(from).map_err(|error| error.to_string())?;
-        let layouts = counted(from.presentation().layouts().len(), "layout");
-        (format!("{layouts} copied"), carried)
+        let count = from.presentation().layouts().len();
+        (counted(count, "{count} layout copied", "{count} layouts copied"), carried)
     } else {
         let count = from.presentation().slides().len();
         let ranks = match &arguments.slides {
@@ -70,7 +71,7 @@ fn add(arguments: &Arguments, from: &OpenPresentation, folder: &Path) -> Result<
         let formatting = if arguments.keep_formatting { BroughtFormatting::Theirs } else { BroughtFormatting::Ours };
         let carried =
             open.bring_named("Insert slides", from, &ranks, formatting, after).map_err(|error| error.to_string())?;
-        (format!("{} added", counted(ranks.len(), "slide")), carried)
+        (counted(ranks.len(), "{count} slide added", "{count} slides added"), carried)
     };
     open.save().map_err(|error| error.to_string())?;
     Ok(done)
@@ -80,7 +81,12 @@ fn add(arguments: &Arguments, from: &OpenPresentation, folder: &Path) -> Result<
 fn slide_at(open: &OpenPresentation, number: usize) -> Result<SlideId, String> {
     let slides = open.presentation().slides();
     let found = slides.get(number - 1).map(|slide| slide.id);
-    found.ok_or_else(|| format!("There is no slide {number}: the presentation has {}.", counted(slides.len(), "slide")))
+    found.ok_or_else(|| {
+        format!(
+            "There is no slide {number}: the presentation has {}.",
+            counted(slides.len(), "{count} slide", "{count} slides")
+        )
+    })
 }
 
 /// What did not come along as it was, a sentence each.
@@ -95,7 +101,7 @@ fn said(carried: &Carried) -> Vec<String> {
     if carried.kept > 0 {
         said.push(format!(
             "note: {} kept the original formatting, because the presentation has no layout named {}.",
-            counted(carried.kept, "slide"),
+            counted(carried.kept, "{count} slide", "{count} slides"),
             carried.layouts.join(", ")
         ));
     }

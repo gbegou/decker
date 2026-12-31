@@ -15,6 +15,7 @@ use decker_host::{completed_notations, notations_to_import};
 use decker_science::notations::NOTATIONS_FILE;
 use decker_science::NotationSet;
 use decker_session::{ExportForm, LibraryKind, NotationChange, OpenLibrary, Settings};
+use decker_words::told;
 
 use crate::place::{self, Named};
 use crate::report::counted;
@@ -115,7 +116,7 @@ fn export(arguments: &Arguments, form: Form) -> Result<(), String> {
     }
     let output = arguments.output.clone().unwrap_or(beside);
     library.export(&names, form, &output)?;
-    println!("{} ({})", output.display(), counted(names.len(), "notation"));
+    println!("{} ({})", output.display(), counted(names.len(), "{count} notation", "{count} notations"));
     Ok(())
 }
 
@@ -167,7 +168,7 @@ fn import(to: &Path, preamble: &Path, replace: bool) -> Result<(), String> {
             add(&folder.join(NOTATIONS_FILE), &text, replace)
         })?
     };
-    println!("{} ({} added)", to.display(), counted(added, "notation"));
+    println!("{} ({})", to.display(), counted(added, "{count} notation added", "{count} notations added"));
     Ok(())
 }
 
@@ -177,7 +178,7 @@ fn add(file: &Path, text: &str, replace: bool) -> Result<usize, String> {
     let there = file.is_file().then(|| OpenLibrary::open(file, LibraryKind::Notations)).transpose()?;
     let set = there.as_ref().and_then(OpenLibrary::notation_source).and_then(|source| source.set().ok());
     let (items, left) = notations_to_import(text, set.as_ref(), replace);
-    left.iter().for_each(|line| eprintln!("warning: {line}"));
+    left.iter().for_each(|line| eprintln!("{}", told(&format!("warning: {line}"))));
     if items.is_empty() {
         return Ok(0);
     }

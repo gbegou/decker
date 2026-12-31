@@ -1,0 +1,19 @@
+[package]
+name = "decker-words"
+description = "The sentences of the program in the person's language, where there is no window to translate them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The language of the system: Windows and macOS have no environment variable that says it.
+sys-locale = "0.3"
+# Which form of a word goes with a number, in every language.
+icu_plurals = "2"
+icu_locale_core = "2"
+
+[lints]
+workspace = true

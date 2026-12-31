@@ -7,10 +7,13 @@
 //
 // Run by CI at each push (.github/workflows/kit.yml). See docs/dev/installer.md, "First test on Windows".
 
-import { copyFileSync, existsSync, readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { load } from "../apps/words/load.mjs";
+import { files } from "../apps/words/translations.mjs";
 import { carryPython } from "./python.mjs";
 import { apps, copyPythonPackage, fail, freshFolder, icon, kit, notices, out, program, run, target, version } from "./common.mjs";
+import { languageFile } from "./languages.mjs";
 
 /** Where `makensis.exe` may be, in order: the variable MAKENSIS, the PATH, the active conda
  *  environment (conda-forge's `nsis` package of conda/environment-windows.yml does not put it
@@ -68,6 +71,20 @@ function webviewLoader() {
   return null;
 }
 
+/** Writes the languages of the installer in a file for windows.nsi; gives its path. */
+async function writeLanguages(makensis, script) {
+  const [{ readPo }] = await load("po.ts");
+  const translations = Object.fromEntries(files().map(({ language, path }) => [language, readPo(readFileSync(path, "utf8"))]));
+  // Beside makensis.exe, or above it when it is in a folder `Bin`, as conda has it.
+  const folders = [dirname(makensis), dirname(dirname(makensis))].map((folder) => join(folder, "Contrib", "Language files"));
+  const folder = folders.find((one) => existsSync(one));
+  if (!folder) fail(`The language files of NSIS were not found: ${folders.join(" or ")}.`);
+  const file = join(freshFolder("windows", "languages"), "languages.nsh");
+  // NSIS tells UTF-8 by the mark at the start of a file.
+  writeFileSync(file, `\ufeff${languageFile(readFileSync(script, "utf8"), translations, (language) => existsSync(join(folder, `${language}.nlf`)))}`);
+  return file;
+}
+
 /** Builds the installer; gives the path of the .exe file. */
 export async function pack() {
   const makensis = findMakensis();
@@ -93,6 +110,8 @@ export async function pack() {
   copyPythonPackage(join(stage, "python"));
   carryPython(stage);
   for (const file of notices) copyFileSync(file, join(stage, basename(file)));
+  const script = join(kit, "installer", "windows.nsi");
+  const languages = await writeLanguages(makensis, script);
   const file = join(out, `decker-${version()}-setup.exe`);
   run(makensis, [
     "-V2", // only warnings and errors, not every file
@@ -100,7 +119,8 @@ export async function pack() {
     `-DSTAGING=${stage}`,
     `-DOUT=${file}`,
     `-DICON=${icon(apps[0], "icon.ico")}`,
-    join(kit, "installer", "windows.nsi"),
+    `-DLANGUAGES=${languages}`,
+    script,
   ]);
   return file;
 }
