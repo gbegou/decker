@@ -2,7 +2,7 @@
 
 ## Versions
 
-Save a version when you reach a point you may want to come back to: "sent to the group", "submitted".
+Save a [version](../words.md#version) when you reach a point you may want to come back to: "sent to the group", "submitted".
 Versions are kept inside the document file, so they travel with it.
 
 Open the panel with **File, Versions**, say in a few words what changed if you like, and click

@@ -40,3 +40,4 @@ Press **→** to go on, **←** to go back and **Escape** to stop.
 - [Builds](stage/builds.md): make things appear, move and change color.
 - [Layouts and themes](stage/layouts.md): use your own colors and logo.
 - [Presenting](talk/presenting.md): rehearse, use two screens, jump to a slide.
+- [decker's words](words.md): what "build", "layout" and "handout" mean here.

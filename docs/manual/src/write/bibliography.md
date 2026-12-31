@@ -1,6 +1,6 @@
 # The bibliography
 
-decker prints the entries you cite at the end of your document, in the [layout](layout.md)'s style. To see and
+decker prints the [entries](../words.md#entry) you cite at the end of your document, in the [layout](layout.md)'s style. To see and
 edit them, choose **View, Bibliography**. The manager opens in its own window; **Dock** moves it into the main
 one.
 
