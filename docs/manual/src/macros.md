@@ -118,7 +118,7 @@ Choose **Macros, Python interpreter…** to see every Python that decker found o
 
 - **decker's Python** is the simplest choice if you don't use Python for anything else. If you see
   **Get decker's Python**, click it: decker downloads it into your [settings folder](files.md#your-settings), so you don't
-  need to be an administrator. Later, you can update or remove it from this list.
+  need to be an administrator. **Cancel** stops the download. Later, you can update or remove it from this list.
 - **conda environments** have their name in brackets, such as `Python 3.12.4 (thesis)`. Choose one if your macros need
   packages like numpy that you've installed there.
 - **Virtual environments** are listed when they're in a `.venv` or `venv` folder next to your document.
