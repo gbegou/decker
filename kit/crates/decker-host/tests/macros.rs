@@ -23,8 +23,8 @@ struct Window {
     events: Receiver<MacroEvent>,
     /// The document or presentation's folder.
     folder: tempfile::TempDir,
-    /// The settings folder: kept alive for the test.
-    _settings: tempfile::TempDir,
+    /// The settings folder: kept alive for the test, and where a person's extensions are.
+    settings: tempfile::TempDir,
 }
 
 /// Makes a call given as JSON and gives the reply as JSON.
@@ -57,7 +57,7 @@ fn window(fill: impl FnOnce(&std::path::Path)) -> Window {
     host.set_macro_settings(Settings::at(Some(settings.path().to_path_buf())));
     let reply = call(&host, json!({"type": "Open", "value": {"path": folder.path(), "author": "Ana"}}));
     assert_eq!(reply["value"]["session"], 1, "{reply}");
-    Window { host, events, folder, _settings: settings }
+    Window { host, events, folder, settings }
 }
 
 /// A window on a document of three words.
@@ -92,7 +92,7 @@ fn finished(window: &Window) -> MacroEnd {
     loop {
         match window.events.recv_timeout(Duration::from_secs(60)).expect("the macro ends in time") {
             MacroEvent::Finished(end) => return end,
-            MacroEvent::Started { .. } | MacroEvent::Output { .. } => {}
+            MacroEvent::Started { .. } | MacroEvent::Output { .. } | MacroEvent::Asks(_) => {}
         }
     }
 }
@@ -273,4 +273,138 @@ fn a_macro_of_a_presentation_that_fails_is_rolled_back() {
     let end = run(&window, &path);
     assert_eq!(end.outcome, MacroOutcome::Failed, "{end:?}");
     assert_eq!(on(&window.host, "SlidesModel", json!({}))["value"]["slides"].as_array().map(Vec::len), Some(1));
+}
+
+/// Waits for the macro to ask, and gives the labels of the fields.
+fn asked(window: &Window) -> Vec<String> {
+    loop {
+        match window.events.recv_timeout(Duration::from_secs(60)).expect("the macro asks in time") {
+            MacroEvent::Asks(form) => return form.fields.into_iter().map(|field| field.label).collect(),
+            MacroEvent::Finished(end) => panic!("ended too early: {end:?}"),
+            MacroEvent::Started { .. } | MacroEvent::Output { .. } => {}
+        }
+    }
+}
+
+/// A macro that asks two things and writes them down.
+const ASKS: &str = "import decker_kit as decker\nfrom decker_kit import fields\n\
+    doc = decker.current()\n\
+    said = decker.ask('Tide', height=fields.Number('Height', 2, whole=True), place=fields.Choice('Place', ['Brest', 'Oban']))\n\
+    doc.append_paragraph(f'{said.height} at {said.place}')\n";
+
+#[test]
+fn a_macro_asks_the_person_and_waits_for_the_answer() {
+    let window = document();
+    let path = write_macro(&window, "ask.py", ASKS);
+    let started = on(&window.host, "RunMacro", json!({"path": path, "consent": true}));
+    assert_eq!(started["type"], "Done", "{started}");
+    assert_eq!(asked(&window), ["Height", "Place"]);
+    // A window that opens now shows the question too.
+    let list = on(&window.host, "MacroList", json!({}));
+    assert_eq!(list["value"]["asking"]["title"], "Tide", "{list}");
+    let answers = json!([{"type": "Number", "value": 4.0}, {"type": "Chosen", "value": [1]}]);
+    let said = on(&window.host, "AnswerMacro", json!({"answers": answers}));
+    assert_eq!(said["type"], "Done", "{said}");
+    let end = finished(&window);
+    assert_eq!(end.outcome, MacroOutcome::Done, "{end:?}");
+    let source = on(&window.host, "Source", json!({}));
+    assert!(source["value"].as_str().is_some_and(|text| text.contains("4 at Oban")), "{source}");
+    assert_eq!(on(&window.host, "AnswerMacro", json!({"answers": null}))["type"], "Failed", "nothing is asked");
+}
+
+#[test]
+fn giving_up_ends_the_macro_and_an_assistant_cannot_answer_for_the_person() {
+    let window = document();
+    let path = write_macro(&window, "ask.py", ASKS);
+    on(&window.host, "RunMacro", json!({"path": path, "consent": true}));
+    asked(&window);
+    on(&window.host, "AnswerMacro", json!({"answers": null}));
+    let end = finished(&window);
+    assert_eq!((end.outcome, end.message.as_str()), (MacroOutcome::Aborted, "Canceled."));
+
+    let (end, _) = window
+        .host
+        .run_macro_once(serde_json::from_value(json!(1)).expect("a session"), &path, ASKS)
+        .expect("it starts");
+    assert_eq!(end.outcome, MacroOutcome::Failed);
+    assert!(end.message.contains("run it from the Macros menu"), "{end:?}");
+}
+
+/// The extension with an id in the answer of `MacroList`.
+fn extension(window: &Window, id: &str) -> Value {
+    let list = on(&window.host, "MacroList", json!({}));
+    let all = list["value"]["extensions"].as_array().expect("extensions");
+    all.iter().find(|one| one["id"] == id).unwrap_or_else(|| panic!("no {id} in {list}")).clone()
+}
+
+#[test]
+fn an_extension_of_decker_runs_without_a_question_and_its_macros_are_copied() {
+    let window = document();
+    let exams = extension(&window, "exams");
+    assert_eq!((exams["problem"].clone(), exams["scope"].as_str()), (Value::Null, Some("Decker")));
+    let macros = exams["macros"].as_array().expect("macros");
+    let grid = macros.iter().find(|one| one["file"] == "marking_grid.py").expect("the grid")["path"].clone();
+    // It starts without asking for consent; it then stops itself, for there is no question here.
+    assert_eq!(on(&window.host, "RunMacro", json!({"path": grid, "consent": false}))["type"], "Done");
+    assert_eq!(finished(&window).outcome, MacroOutcome::Aborted);
+
+    let copied = on(&window.host, "CopyMacro", json!({"path": grid}));
+    assert_eq!(copied["type"], "Path", "{copied}");
+    let list = on(&window.host, "MacroList", json!({}));
+    let mine = &list["value"]["macros"][0];
+    assert_eq!((mine["scope"].as_str(), mine["is_outdated"].as_bool()), (Some("Person"), Some(false)), "{list}");
+
+    assert_eq!(
+        call(&window.host, json!({"type": "SetExtension", "value": {"id": "exams", "on": false}}))["type"],
+        "Done"
+    );
+    assert_eq!(extension(&window, "exams")["is_on"], false);
+    let slides = presentation();
+    assert_eq!(extension(&slides, "exams")["macros"], json!([]), "it is for documents");
+}
+
+#[test]
+fn an_extension_that_did_not_come_with_decker_asks_once_and_an_id_counts_once() {
+    let window = document();
+    let put = |home: &std::path::Path, id: &str| {
+        let folder = home.join("extensions").join(id);
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let manifest = format!("id = '{id}'\nname = '{id}'\nversion = '1.0.0'\nmacros = [{{file = 'say.py'}}]\n");
+        std::fs::write(folder.join("extension.toml"), manifest).expect("written");
+        std::fs::write(folder.join("say.py"), "\"\"\"Say\"\"\"\nprint('said')\n").expect("written");
+    };
+    put(window.settings.path(), "labs");
+    put(window.folder.path(), "labs");
+    put(window.folder.path(), "minutes");
+
+    let list = on(&window.host, "MacroList", json!({}));
+    let all = list["value"]["extensions"].as_array().expect("extensions").clone();
+    let labs: Vec<&Value> = all.iter().filter(|one| one["id"] == "labs").collect();
+    assert_eq!((labs[0]["scope"].as_str(), labs[0]["problem"].is_null()), (Some("Person"), true));
+    assert!(labs[1]["problem"].as_str().expect("why").contains("another extension"), "{labs:?}");
+
+    for (id, name) in [("labs", json!("labs")), ("minutes", Value::Null)] {
+        let path = extension(&window, id)["macros"][0]["path"].clone();
+        let asks = on(&window.host, "RunMacro", json!({"path": path, "consent": false}));
+        assert_eq!((asks["type"].as_str(), &asks["value"]["extension"]), (Some("MacroNeedsConsent"), &name), "{asks}");
+        assert_eq!(on(&window.host, "RunMacro", json!({"path": path, "consent": true}))["type"], "Done");
+        assert_eq!(finished(&window).outcome, MacroOutcome::Done);
+        assert_eq!(on(&window.host, "RunMacro", json!({"path": path, "consent": false}))["type"], "Done", "asked once");
+        assert_eq!(finished(&window).outcome, MacroOutcome::Done);
+    }
+}
+
+#[test]
+fn a_macro_asks_from_a_presentation_too() {
+    let window = presentation();
+    let text = "import decker_kit as decker\nfrom decker_kit import fields\n\
+        slides = decker.current()\n\
+        if decker.ask('Slides', fields.Check('Add one')):\n    slides.add_slide()\n";
+    let path = write_macro(&window, "ask.py", text);
+    let started = on(&window.host, "RunMacro", json!({"path": path, "consent": true}));
+    assert_eq!(started["type"], "Done", "{started}");
+    assert_eq!(asked(&window), ["Add one"]);
+    on(&window.host, "AnswerMacro", json!({"answers": [{"type": "Check", "value": true}]}));
+    let end = finished(&window);
+    assert_eq!(end.outcome, MacroOutcome::Done, "{end:?}");
 }

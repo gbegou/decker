@@ -10,6 +10,7 @@ use crate::chapter::OpenedChapter;
 use crate::clipboard::{LatexFormula, RichCopy};
 use crate::comparison::Compared;
 use crate::diagnosis::DiagnosisReply;
+use crate::extensions::Extension;
 use crate::follow::Followed;
 use crate::macros::{Interpreter, MacroConsent, MacroList};
 use crate::manager::ManagerReply;
@@ -19,13 +20,16 @@ use crate::talk::PdfTalk;
 use crate::versions::VersionList;
 use crate::word::MergedWord;
 use decker_doc::edit::Span;
-use decker_doc::{Block, BlockId, Diagnostic, Edition, Metadata, PictureInfo, Question, Review, WrittenMetadata};
+use decker_doc::{
+    Block, BlockId, Diagnostic, Edition, Metadata, PaperQuestion, PictureInfo, Question, Review, WrittenMetadata,
+};
 use decker_layout::Layout;
 use decker_session::{
     BibEntries, BibEntriesChanged, BroughtQuestions, Carried, Citable, EntrySummary, FoundAgain, FoundChange,
-    FoundMisspelt, LabelHints, LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroReview,
-    NotCopied, NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled, SlideLayers,
-    SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, SourceView, Squiggle, Suggestion, ValuesView,
+    FoundMisspelt, LabelHints, LabelMark, LanguageUse, LayoutPicture, LibraryChanged, LibraryView, MacroAnswer,
+    MacroReview, NotCopied, NotationLibraryView, Notations, NotationsChanged, Offer, PageView, Selection, Settled,
+    SlideLayers, SlidePage, SlideSquiggle, SlidesCompared, SlidesOverview, SourceView, Squiggle, Suggestion,
+    ValuesView,
 };
 use decker_slides::edit::{Clipboard, Selection as SlideSelection, SlideSpan};
 use decker_slides::{Presentation, SlidesShown};
@@ -235,6 +239,8 @@ pub enum Reply {
     SlidesBrought(Carried),
     /// The questions of another document, to pick some.
     Questions(Bank),
+    /// The questions of an open document.
+    PaperQuestions(Vec<PaperQuestion>),
     /// Questions were copied: what the person should know of it. Boxed because it is large.
     QuestionsBrought(Box<BroughtQuestions>),
     /// A window is attached to a session: what it holds.
@@ -317,6 +323,10 @@ pub enum Reply {
     /// The macro came with the document and the person has not agreed yet to run those: the
     /// window shows its text and asks, then makes the call again with `consent`.
     MacroNeedsConsent(MacroConsent),
+    /// The extensions of this computer.
+    Extensions(Vec<Extension>),
+    /// What the person answered to a macro, for each field in order; `None` when they gave up.
+    MacroAnswers(Option<Vec<MacroAnswer>>),
     /// What a window asked for a diagnosis. Boxed because the state is large.
     Diagnosis(Box<DiagnosisReply>),
     /// What the window of a library is answered.

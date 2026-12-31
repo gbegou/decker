@@ -19,8 +19,10 @@ sends `Call::RunMacro`; the host opens a step on the session, starts the person'
 `python -m decker_kit._macro file` with a one-time token, and the script connects back over a loopback
 socket (`decker.current()` then talks to that same session). Exit 0 ends the step as one undo
 step; any other end rolls it back. The window only hears `Event::Macro` pushes (started, printed
-lines, finished) and, while a macro runs, the host refuses the window's own edits to that session.
-The window code is `kit/apps/ui/src/macros` and `parts/macros`.
+lines, a question for the person, finished) and, while a macro runs, the host refuses the window's own edits to that session.
+The window code is `kit/apps/ui/src/macros` and `parts/macros`. `decker.ask` is a call on that socket
+(`Call::AskPerson`) that waits in `macros/ask.rs` for the window's `Call::AnswerMacro`. The macros that come with decker are in
+[extensions](extensions.md).
 
 ## Assistants
 

@@ -22,6 +22,8 @@
     items: (CommandId | "|")[];
     /** What a command is called in this menu, when its usual name would repeat the title. */
     names?: Partial<Record<CommandId, keyof Words>>;
+    /** An entry made from what the window knows now, shown under a command: the templates under New document. */
+    under?: Partial<Record<CommandId, () => MenuEntry | null>>;
     /**
      * Entries that are not commands of the registry but come from what the window knows
      * now (the macros found): shown after a line under `items`. Asked each time the menu opens.
@@ -41,7 +43,10 @@
     note?: string;
     /** Whether it can be chosen now. */
     enabled?: boolean;
-    run: () => void;
+    /** What choosing it does; a submenu has `entries` instead. */
+    run?: () => void;
+    /** The entries of a submenu, which opens under its name: beside it, it would leave the window. */
+    entries?: MenuEntry[];
   }
 
   interface Props {
@@ -56,7 +61,11 @@
   /** The rank of the menu that is open, `null` when none is. */
   let open: number | null = $state(null);
 
+  /** The name of the submenu that is open. */
+  let submenu: string | null = $state(null);
+
   function close(): void {
+    submenu = null;
     if (open === null) return;
     open = null;
     onclose?.();
@@ -65,7 +74,7 @@
   /** Runs an entry made from the window's data. */
   function runEntry(entry: MenuEntry): void {
     close();
-    entry.run();
+    entry.run?.();
   }
 
   let bar: HTMLElement | undefined = $state();
@@ -80,6 +89,7 @@
 
   function show(rank: number): void {
     open = rank;
+    submenu = null;
     menus[rank]?.onopen?.();
     void tick().then(() => focusOn(rank));
   }
@@ -95,7 +105,11 @@
     const entries = [...bar!.children[rank]!.querySelectorAll<HTMLElement>(ENTRIES)];
     const at = entries.indexOf(event.target as HTMLElement);
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (step !== undefined) {
+    // Right opens the submenu the keyboard is on, and left closes it.
+    const own = (event.target as HTMLElement).dataset.submenu;
+    if (own !== undefined && (event.key === "ArrowRight" ? submenu !== own : event.key === "ArrowLeft" && submenu === own)) {
+      submenu = submenu === own ? null : own;
+    } else if (step !== undefined) {
       const next = (rank + step + menus.length) % menus.length;
       if (open === null) focusOn(next);
       else show(next);
@@ -139,6 +153,49 @@
     }
   }}
 />
+
+{#snippet chosen(entry: MenuEntry)}
+  <button
+    type="button"
+    role="menuitem"
+    data-menu-entry={entry.name}
+    data-tip={entry.help}
+    disabled={entry.enabled === false}
+    onmousedown={(event) => event.preventDefault()}
+    onclick={() => runEntry(entry)}
+  >
+    <span class="mark"></span>
+    <span class="name">{entry.name}</span>
+    {#if entry.note}<kbd>{entry.note}</kbd>{/if}
+  </button>
+{/snippet}
+
+<!-- An entry made from the window's data, or a submenu of them. -->
+{#snippet given(entry: MenuEntry)}
+  {#if entry.entries}
+    <button
+      type="button"
+      role="menuitem"
+      aria-haspopup="menu"
+      aria-expanded={submenu === entry.name}
+      data-submenu={entry.name}
+      data-tip={entry.help}
+      onmousedown={(event) => event.preventDefault()}
+      onclick={() => (submenu = submenu === entry.name ? null : entry.name)}
+    >
+      <span class="mark"></span>
+      <span class="name">{entry.name}</span>
+      <kbd aria-hidden="true">{submenu === entry.name ? "▾" : "▸"}</kbd>
+    </button>
+    {#if submenu === entry.name}
+      <div class="submenu" role="group" aria-label={entry.name}>
+        {#each entry.entries as inner}{@render chosen(inner)}{/each}
+      </div>
+    {/if}
+  {:else}
+    {@render chosen(entry)}
+  {/if}
+{/snippet}
 
 <!-- svelte-ignore a11y_interactive_supports_focus -->
 <div class="menus" role="menubar" bind:this={bar} onkeydown={keyInBar}>
@@ -189,25 +246,15 @@
                 <span class="name">{menu.names?.[item] ? say(menu.names[item]) : commands.name(item)}</span>
                 {#if command.shortcut}<kbd>{shownShortcut(command.shortcut, mac)}</kbd>{/if}
               </button>
+              {@const under = menu.under?.[item]?.()}
+              {#if under}{@render given(under)}{/if}
             {/if}
           {/each}
           {#if menu.more}
             {@const entries = menu.more()}
             {#if entries.length > 0}<hr />{/if}
             {#each entries as entry}
-              <button
-                type="button"
-                role="menuitem"
-                data-menu-entry={entry.name}
-                data-tip={entry.help}
-                disabled={entry.enabled === false}
-                onmousedown={(event) => event.preventDefault()}
-                onclick={() => runEntry(entry)}
-              >
-                <span class="mark"></span>
-                <span class="name">{entry.name}</span>
-                {#if entry.note}<kbd>{entry.note}</kbd>{/if}
-              </button>
+              {@render given(entry)}
             {/each}
           {/if}
         </div>
@@ -234,6 +281,9 @@
   }
   .title.open {
     background-color: var(--accent-soft);
+  }
+  .submenu {
+    padding-left: 14px;
   }
   .list {
     position: absolute;

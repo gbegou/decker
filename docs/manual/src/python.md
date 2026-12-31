@@ -257,6 +257,9 @@ the bank doesn't change. The last block has the tag `solution`, so only the answ
 `decker.questions` gives a list of dictionaries. Choose with their `tags`, `points`, `section` (the heading they're under), `text`
 or `values`.
 
+To copy a whole document into another, such as a first page, use `exam.insert_document("first-page.dkw", show_in=["cover"])`. It goes
+at the start, with its pictures and values, and only the editions that show the tag `cover` print it.
+
 ## Points in an exam
 
 Each [answer space](write/exams.md#leave-room-for-the-answers) is a block with a `form`, a `size` and `points`. To add up the points
@@ -268,6 +271,19 @@ import decker_kit as decker
 with decker.open("midterm") as doc:
     spaces = [block for block in doc.blocks if isinstance(block, decker.AnswerSpace)]
     print(sum(space.points or 0 for space in spaces), "points")
+```
+
+`doc.questions()` gives the questions with their numbers and what each edition prints of them, and `doc.editions()` the editions with
+their totals:
+
+```python
+import decker_kit as decker
+
+with decker.open("midterm") as doc:
+    for question in doc.questions():
+        print(question["number"], question["points"], question["has_solution"], list(question["printed"]))
+    for edition in doc.editions():
+        print(edition["name"], edition["points"])
 ```
 
 ## Chapters in files

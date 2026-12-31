@@ -61,7 +61,7 @@ impl Host {
     /// Answers the calls that name a file, or that a file changes the meaning of. Any other
     /// call is given back (`Err`), for the sessions to answer as they answer for folders.
     pub(crate) fn file_call(&self, call: Call) -> Result<Reply, Call> {
-        let is_file = |path: &str| Home::of(Path::new(path)).is_file();
+        let is_file = |path: &str| self.is_file(path);
         let reply = match call {
             Call::Open { path, author } if is_file(&path) => {
                 self.tidy_once();
@@ -74,11 +74,11 @@ impl Host {
                 }
                 return Err(Call::Open { path, author });
             }
-            Call::Create { path, title, locale, exam } if is_file(&path) => {
+            Call::Create { path, title, locale, exam, .. } if is_file(&path) => {
                 let starting = decker_layout::starting_for(&locale);
-                self.make_file(&path, Kind::Document, |folder| {
+                self.make_document_file(&path, |folder| {
                     let create = if exam { create_exam } else { Folder::create_with };
-                    create(folder, &title, &starting).map(|_| ()).map_err(|error| Failure::Said(error.to_string()))
+                    create(folder, &title, &starting).map(|_| ()).map_err(|error| error.to_string())
                 })
             }
             Call::CreatePresentation { path, title, theme, locale } if is_file(&path) => {
@@ -225,6 +225,16 @@ impl Host {
             Ok(()) => Reply::Done,
             Err(failure) => failure.reply(),
         }
+    }
+
+    /// Whether a document at a path is a file, by its ending, and not a folder.
+    pub(crate) fn is_file(&self, path: &str) -> bool {
+        Home::of(Path::new(path)).is_file()
+    }
+
+    /// Makes a new document file, whose content `make` writes in a folder.
+    pub(crate) fn make_document_file(&self, path: &str, make: impl FnOnce(&Path) -> Result<(), String>) -> Reply {
+        self.make_file(path, Kind::Document, |folder| make(folder).map_err(Failure::Said))
     }
 
     /// Reads a file of another format as a new document or presentation file.

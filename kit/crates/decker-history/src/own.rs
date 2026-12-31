@@ -14,13 +14,14 @@ use crate::versions::IGNORED;
 use crate::{HistoryError, Versions};
 
 /// The files with a set name, and the folders, that a document or a presentation keeps its things in.
-const KNOWN: [&str; 10] = [
+const KNOWN: [&str; 11] = [
     ".gitignore",
     "definitions.typ",
     "notations.toml",
     "references.bib",
     "values.toml",
     "chapters/",
+    "extensions/",
     "figures/",
     "fonts/",
     "macros/",

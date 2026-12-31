@@ -10,6 +10,10 @@ spaces together) and *Answer key*.
 
 You don't have to start there. Everything below works in any document.
 
+decker also comes with [macros for exams](../macros.md#extensions), under **Macros, Exams**. They draw questions and numbers at
+random, add a first page and a marking grid, and export all your copies at once. They need Python on your computer; nothing else on this page does,
+unless it says so.
+
 ## Pick questions from a bank
 
 A bank is a document like any other, with questions you want to use again. Write each one as an item of a numbered list, or as an
@@ -125,8 +129,9 @@ If you add [editions](../editions.md) of your own, each has an **Answers** list:
 spaces*. Check **Question text** to print the questions in the booklet too. For an answer key laid out like the booklet, choose *Answer
 booklet* and show the tag `solution`: your solutions are then where the students write.
 
-To put something of your own in the booklet, such as a first page with a line for the name, give it a tag that only the booklet shows, and
-end it with a page break. In the file, the editions of such an exam are:
+For a first page with lines for the name and the student number, choose **Macros, Exams, Add a first page** (it needs Python). You can
+[use your school's page](../macros.md#change-a-macro-from-an-extension) instead of decker's. Without Python, write the page yourself: give it a tag that
+only the booklet shows, and end it with a page break. In the file, the editions of such an exam are:
 
 ```toml
 [editions.questions]
@@ -159,6 +164,12 @@ the tag `marking`, and add an edition for each reader:
 
 For a textbook that always has its solutions, add one edition that shows `solution`.
 
+## Add a marking grid
+
+**Macros, Exams, Marking grid** adds a table with a line for each question, its points and an empty column for the mark. You choose
+the copy it's for, usually the answer key, and only that copy prints it. Under the table, it lists the questions that have no
+solution yet. Run it again when you've changed the questions, and the new grid replaces the old one. It needs Python.
+
 ## Make variant B
 
 Two students sitting side by side can have the same questions with other numbers. This works for every number that's a
@@ -180,7 +191,15 @@ digits = 2
 When you export, the **Edition** list has a copy of each edition for B, such as *Answer key B*. The letter prints wherever you write
 `$val.variant$`. An exam made with **New exam…** has it in the title, so it's on the paper, the booklet and the answer key.
 
-To draw the questions and the numbers at random, use [Python](../python.md#make-an-exam-from-a-bank).
+To make several variants at once with random numbers, choose **Macros, Exams, Draw variants**. You check the values to draw and give
+the limits of each, such as `0.2 to 0.4 by 0.05`. **Draw questions from a bank** picks the questions at random too, and writes in the
+answer key which seed it used, so you can draw the same ones again. Both need Python. You can also [write your own
+program](../python.md#make-an-exam-from-a-bank).
+
+## Export all the copies
+
+**Macros, Exams, Export every copy** writes a PDF of each edition you check, for each variant, in one folder. The files are named after
+your exam and the copy, such as `Midterm - Answer key B.pdf`. It needs Python too.
 
 ## Check that the paper and the answer key agree
 
@@ -190,7 +209,7 @@ To draw the questions and the numbers at random, use [Python](../python.md#make-
 - a question's points aren't the same everywhere,
 - an answer key prints a question but leaves out its solution, because of a tag you gave the solution.
 
-A question you never wrote a solution for isn't in the list.
+A question you never wrote a solution for isn't in the list. **Macros, Exams, Check the answer key** lists those too.
 
 ## Numbers are the same in both copies
 

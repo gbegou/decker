@@ -1,0 +1,12 @@
+[values.variant]
+value = "A"
+
+[values.depth]
+value = 1.2
+unit = "m"
+digits = 2
+
+[values.speed]
+compute = "sqrt(2 * 9.81 * depth)"
+unit = "m/s"
+digits = 2

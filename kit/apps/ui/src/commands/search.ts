@@ -9,12 +9,14 @@ export interface Named {
   isWhole?: boolean;
 }
 
-/** Somewhere to go, among the commands: a slide. */
+/** Somewhere to go, among the commands: a slide, a macro. */
 export interface Place {
   key: string;
   name: string;
   /** What to know before going there, at the end of its line, which is then pale. */
   aside?: string;
+  /** What it is of, at the end of its line: the menu of a macro. */
+  note?: string;
   go: () => void;
 }
 

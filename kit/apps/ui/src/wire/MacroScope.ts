@@ -3,4 +3,4 @@
 /**
  * Where a macro lives.
  */
-export type MacroScope = "Person" | "Document";
+export type MacroScope = "Person" | "Document" | "Extension";
