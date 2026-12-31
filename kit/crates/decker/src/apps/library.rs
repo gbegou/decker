@@ -105,7 +105,12 @@ fn show(app: &AppHandle, shown: Option<Shown>) {
     });
     if let Some(label) = shown.as_ref().and_then(|shown| windows.holding(shown)) {
         if let Some(window) = app.get_webview_window(&label) {
-            let _ = window.emit_to(&label, ASKED, shown.and_then(|shown| shown.from));
+            let from = shown.and_then(|shown| shown.from);
+            // A window whose page is not there yet asks for this, and does not hear the event.
+            if let Some(shown) = windows.all().get_mut(&label).and_then(Option::as_mut) {
+                shown.from.clone_from(&from);
+            }
+            let _ = window.emit_to(&label, ASKED, from);
             if let Err(error) = window.unminimize().and_then(|()| window.show()).and_then(|()| window.set_focus()) {
                 log::warn!("window {label} did not come to the front: {error}");
             }

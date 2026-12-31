@@ -165,7 +165,9 @@ fn info(rank: usize, screen: &Monitor, main: Option<PhysicalPosition<i32>>) -> S
 
 /// Opens the audience's window on the page `query` asks for (the app's page, with the session to
 /// follow in its query), full screen on the screen whose top left corner is (`x`, `y`) when
-/// one is given; otherwise as an ordinary window. A window opened before is closed first.
+/// one is given; otherwise as an ordinary window. The window that is open already is moved there (the screens were
+/// swapped), and shows the page when it is another one: a window closed now would keep its name for a moment more, and
+/// no other could be made.
 /// `folder` is the presentation's: its files (the videos) become readable by the windows.
 ///
 /// `async` because a window made from a command that is not would wait for the thread
@@ -173,8 +175,8 @@ fn info(rank: usize, screen: &Monitor, main: Option<PhysicalPosition<i32>>) -> S
 #[tauri::command(async)]
 fn open_audience(app: AppHandle, query: String, folder: String, x: Option<i32>, y: Option<i32>) -> Result<(), String> {
     allow_presentation(&app, Path::new(&folder))?;
-    if let Some(old) = app.get_webview_window(AUDIENCE) {
-        old.destroy().map_err(|error| error.to_string())?;
+    if let Some(open) = app.get_webview_window(AUDIENCE) {
+        return show_again(&open, &query, x, y).map_err(|error| error.to_string());
     }
     let builder = tauri::WebviewWindowBuilder::new(&app, AUDIENCE, identity::page(App::Talk, &query))
         .title("decker Talk")
@@ -182,16 +184,30 @@ fn open_audience(app: AppHandle, query: String, folder: String, x: Option<i32>, 
         .visible(false);
     let window = shell::made_alike(builder).build().map_err(|error| error.to_string())?;
     if let (Some(x), Some(y)) = (x, y) {
-        full_screen_at(&window, PhysicalPosition::new(x, y))?;
+        full_screen_at(&window, PhysicalPosition::new(x, y)).map_err(|error| error.to_string())?;
     }
     window.show().map_err(|error| error.to_string())
 }
 
+/// Shows a page in the audience's window that is open, on the screen given.
+fn show_again(window: &WebviewWindow, query: &str, x: Option<i32>, y: Option<i32>) -> tauri::Result<()> {
+    let shown = window.url()?;
+    let mut wanted = shown.clone();
+    wanted.set_query(Some(query));
+    if wanted != shown {
+        window.navigate(wanted)?;
+    }
+    if let (Some(x), Some(y)) = (x, y) {
+        full_screen_at(window, PhysicalPosition::new(x, y))?;
+    }
+    window.show()
+}
+
 /// Moves a window to the screen whose top left corner is given, and makes it fill that screen.
-fn full_screen_at(window: &WebviewWindow, place: PhysicalPosition<i32>) -> Result<(), String> {
-    window.set_fullscreen(false).map_err(|error| error.to_string())?;
-    window.set_position(Position::Physical(place)).map_err(|error| error.to_string())?;
-    window.set_fullscreen(true).map_err(|error| error.to_string())
+fn full_screen_at(window: &WebviewWindow, place: PhysicalPosition<i32>) -> tauri::Result<()> {
+    window.set_fullscreen(false)?;
+    window.set_position(Position::Physical(place))?;
+    window.set_fullscreen(true)
 }
 
 /// Puts the presenter's window on the screen whose top left corner is given, filling it (the
@@ -201,7 +217,7 @@ fn full_screen_at(window: &WebviewWindow, place: PhysicalPosition<i32>) -> Resul
 fn place_presenter(app: AppHandle, x: i32, y: i32, full: bool) -> Result<(), String> {
     let window = app.get_webview_window(MAIN).ok_or("the presenter's window is gone")?;
     if full {
-        return full_screen_at(&window, PhysicalPosition::new(x, y));
+        return full_screen_at(&window, PhysicalPosition::new(x, y)).map_err(|error| error.to_string());
     }
     window.set_fullscreen(false).map_err(|error| error.to_string())?;
     window

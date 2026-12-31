@@ -10,10 +10,12 @@ import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { inPlace } from "$ui/backend/aside";
+import { passDrops, refuseStrayDrops } from "$ui/backend/dropped";
 import { Closing } from "$ui/backend/closing";
 import type { HandedFiles } from "$ui/backend/handed";
 import { isAlone } from "$ui/panels/documents";
@@ -27,6 +29,12 @@ export class TauriBackend implements Backend {
 
   /** Asks before the window closes, or the app quits. */
   private readonly closing = new Closing({ onCloseRequested: (heard) => getCurrentWindow().onCloseRequested(heard), invoke });
+
+  constructor() {
+    refuseStrayDrops(window);
+    // Of the window of the app only: a browser gives a page its files.
+    passDrops({ listen: (told) => getCurrentWebview().onDragDropEvent(told), take: (rank) => invoke("take_dropped", { rank }) });
+  }
 
   /**
    * `call` is the one command the Rust side has; the name of what is asked is inside the

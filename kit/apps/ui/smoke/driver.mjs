@@ -66,11 +66,11 @@ function freePort() {
  * Starts the test again under a virtual screen when there is no screen, and gives
  * whether it did (the caller then stops: the run under `xvfb-run` does the work).
  */
-export function onAScreen() {
+export function onAScreen({ width = 1600 } = {}) {
   // Only Linux may be without a screen (a server, CI).
   if (process.platform !== "linux" || process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return false;
-  // The screen is large enough for the windows of the apps, in full color.
-  const run = spawnSync("xvfb-run", ["-a", "-s", "-screen 0 1600x1000x24", process.execPath, ...process.argv.slice(1)], {
+  // The screen is large enough for the windows of the apps, in full color, and stays as it is between two programs.
+  const run = spawnSync("xvfb-run", ["-a", "-s", `-screen 0 ${width}x1000x24 -noreset`, process.execPath, ...process.argv.slice(1)], {
     stdio: "inherit",
   });
   if (run.error) throw new Error("no screen, and no xvfb-run to make one: install the package xvfb");
@@ -78,13 +78,21 @@ export function onAScreen() {
   return true;
 }
 
+/** How many things were waited for in vain, which numbers the pictures. */
+let vain = 0;
+
 /** Waits until a function gives something true, and returns it. */
 export async function until(check, what = "the expected state", patience = 30000) {
   const end = Date.now() + patience;
   for (;;) {
     const found = await check().catch(() => null);
     if (found) return found;
-    if (Date.now() > end) throw new Error(`waited in vain for ${what}`);
+    if (Date.now() > end) {
+      // The screen as it is now: the windows are closed once the test has failed.
+      const shots = process.env.DECKER_SHOTS;
+      if (shots && patience >= 30000) desktop.screenshot(join(shots, `in-vain-${process.pid}-${++vain}.png`));
+      throw new Error(`waited in vain for ${what}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
@@ -180,6 +188,8 @@ async function underEdgeDriver(program, args, environment) {
 export async function startApp(name, args = [], beside = null) {
   const settingsFolder = beside?.settingsFolder ?? (await mkdtemp(join(tmpdir(), "decker-smoke-config-")));
   const environment = { DECKER_DEBUG: "1", ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder };
+  // What the web view keeps for a page (the recent files) goes beside them, not with that of the person who runs the test.
+  if (process.platform === "linux") environment.XDG_DATA_HOME = join(settingsFolder, "data");
   const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(programOf(name), [name, ...args], environment);
   const { address } = started;
 
@@ -251,21 +261,21 @@ export async function startApp(name, args = [], beside = null) {
     },
     /**
      * The point of the screen at the middle of the part of an element that shows, in pixels:
-     * where a real click (desktop.mjs) lands on it. The page's place in the window is the
+     * where a real click (desktop.mjs) lands on it; or a point at other parts of its width and height. The page's place in the window is the
      * window's frame: the borders are the same on the left, right and bottom; the title bar
      * is the rest of the height. A screen scaled above 100% is not taken into account.
      */
-    async screenPoint(selector) {
+    async screenPoint(selector, { across = 0.5, down = 0.5 } = {}) {
       const script = `
         const box = document.querySelector(arguments[0]).getBoundingClientRect();
         const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
         const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
         const border = (outerWidth - innerWidth) / 2;
         return {
-          x: screenX + border + (left + right) / 2,
-          y: screenY + (outerHeight - innerHeight - border) + (top + bottom) / 2,
+          x: screenX + border + left + (right - left) * arguments[1],
+          y: screenY + (outerHeight - innerHeight - border) + top + (bottom - top) * arguments[2],
         };`;
-      return app.run(script, selector);
+      return app.run(script, selector, across, down);
     },
     /** Clicks an element with the system's mouse, as a person does (desktop.mjs). */
     async realClick(selector) {
@@ -304,6 +314,11 @@ export async function startApp(name, args = [], beside = null) {
       await new Promise((resolve) => setTimeout(resolve, 500));
       desktop.press("Enter");
       return within(asked, "the dialog to close");
+    },
+    /** Ends the driver of a program that is gone already: nothing is asked of it. */
+    async leave() {
+      await sayRefusals(join(settingsFolder, "logs"));
+      started.end();
     },
     async stop() {
       await keepDiagnostics(app, `decker-${name}`, settingsFolder);

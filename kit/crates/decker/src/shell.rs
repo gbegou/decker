@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
+use crate::dropped::{self, Dropped};
 use crate::failure;
 use crate::handed::{self, FromSystem, Handed};
 use crate::identity;
@@ -54,6 +55,8 @@ fn configured(mut context: tauri::Context) -> tauri::Context {
     let driven = decker_host::webview::driven();
     for window in &mut context.config_mut().app.windows {
         window.devtools = Some(debug_is_on());
+        // Its web view gives a page no file of another program: they come by Tauri (`dropped.rs`).
+        window.drag_drop_enabled |= cfg!(target_os = "linux");
         if let Some(driven) = &driven {
             window.additional_browser_args = Some(driven.arguments.clone());
             window.data_directory.clone_from(&driven.data_folder);
@@ -78,14 +81,19 @@ pub fn made_alike<'a, M: Manager<tauri::Wry>>(
 }
 
 /// A window whose title follows its page's: the name of the document and whether it is saved show in
-/// the title bar, the taskbar and the window switcher. Tauri does not pass the page's title on.
+/// the title bar, the taskbar and the window switcher. Tauri does not pass the page's title on. No file takes the
+/// place of the page, as a web view does with one that is dropped on it. On Linux the page is let read the clipboard: the
+/// styles of what is copied in a browser or a text editor come that way. Only the scripts of decker run in it.
 pub fn titled<'a, M: Manager<tauri::Wry>>(
     builder: WebviewWindowBuilder<'a, tauri::Wry, M>,
 ) -> WebviewWindowBuilder<'a, tauri::Wry, M> {
-    builder.on_document_title_changed(|window, title| {
-        // A window that is gone needs no title.
-        let _ = window.set_title(&title);
-    })
+    let builder = if cfg!(target_os = "linux") { builder.enable_clipboard_access() } else { builder };
+    builder
+        .on_document_title_changed(|window, title| {
+            // A window that is gone needs no title.
+            let _ = window.set_title(&title);
+        })
+        .on_navigation(|address| address.scheme() != "file")
 }
 
 /// Makes the app's windows as `tauri.conf.json` describes them (`create` is off there).
@@ -207,8 +215,8 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         }
         WindowEvent::Resized(size) => log::trace!("window {label}: {}x{}", size.width, size.height),
         WindowEvent::Moved(place) => log::trace!("window {label}: at {},{}", place.x, place.y),
-        // Files dragged: how many, never which.
-        WindowEvent::DragDrop(_) => log::trace!("window {label}: something is dragged over it"),
+        // In the log: how many files, never which.
+        WindowEvent::DragDrop(event) => dropped::heard(window, event),
         _ => {}
     }
 }
@@ -223,7 +231,7 @@ pub fn run(app: App, builder: tauri::Builder<tauri::Wry>) {
 /// Runs the app as [`run`] does, and tells it which files the system hands over while it runs:
 /// macOS gives a program the files to open that way, never on its command line.
 pub fn run_opening(app: App, builder: tauri::Builder<tauri::Wry>, open: impl Fn(&AppHandle, PathBuf) + 'static) {
-    let builder = quitting::with_menu(builder.manage(Quitting::default()));
+    let builder = quitting::with_menu(builder.manage(Quitting::default()).manage(Dropped::default()));
     match builder.build(configured(identity::context(app))) {
         Ok(app) => {
             let open = move |app: &AppHandle, file: PathBuf| {
