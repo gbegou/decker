@@ -17,13 +17,15 @@ You need Python 3.10 or newer, but no extra packages. decker looks for Python it
 
 Prints the headings of the document.
 """
-import decker
+import decker_kit as decker
 
 doc = decker.current()
 for heading in doc.headings():
     print(heading.text)
 ```
 
+   Every macro needs the `import decker_kit as decker` line. The [package](python.md) can't simply be called `decker`,
+   because another project on PyPI already has that name.
 3. Run it from the **Macros** menu, or click **Run** in the panel. Whatever it prints appears there.
 
 The first line is the name you'll see in the menu, and the lines below it explain what the macro does.

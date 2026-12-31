@@ -224,7 +224,7 @@ On Windows a release build has windows and shows nothing in a terminal (that is 
 [installer](installer.md) is for): use a development build, or this one.
 
 The Python package starts `decker host` with the first `decker` it finds (`DECKER_BIN`, the PATH, `target/`:
-`kit/python/decker/_transport.py`); both kinds have that command.
+`kit/python/decker_kit/_transport.py`); both kinds have that command.
 
 ## The kinds of test
 

@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 pytest.importorskip("matplotlib", reason="matplotlib is not installed")
 
-from decker import plot  # noqa: E402
+from decker_kit import plot  # noqa: E402
 
 
 def test_the_figure_is_as_wide_as_the_text_share_asked_for(doc: decker.Document):

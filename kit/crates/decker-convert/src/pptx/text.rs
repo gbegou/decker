@@ -167,7 +167,9 @@ impl Writer<'_> {
         if characters.is_empty() {
             return String::new();
         }
+        self.arabic = characters.chars().any(decker_typeset::is_arabic);
         let properties = self.properties(part, style, defaults);
+        self.arabic = false;
         format!("<a:r>{properties}<a:t>{}</a:t></a:r>", xml(characters))
     }
 
@@ -239,6 +241,9 @@ impl Writer<'_> {
         let font = if style.code { Some(CODE_FONT) } else { defaults.font.as_deref() };
         if let Some(font) = font {
             children.push_str(&format!("<a:latin typeface=\"{}\"/>", xml(font)));
+        }
+        if self.arabic {
+            children.push_str(&format!("<a:cs typeface=\"{}\"/>", decker_typeset::ARABIC_FONT));
         }
         if let Some(link) = &style.link {
             let id = part.relations.link(link);

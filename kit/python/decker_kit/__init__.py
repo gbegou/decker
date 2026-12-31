@@ -1,6 +1,6 @@
 """decker from Python: open, read and change decker documents.
 
->>> import decker
+>>> import decker_kit as decker
 >>> with decker.open("report") as doc:                 # doctest: +SKIP
 ...     doc.append_markdown("# Results\\n\\nIt works.")
 ...     doc.save()
@@ -8,7 +8,9 @@
 
 You need the ``decker`` program installed, because it does the work: your changes are checked,
 typeset and undone exactly as if you'd made them in decker Write. To tell the package where the
-program is, set ``DECKER_BIN`` (see :func:`decker._transport.find_program`).
+program is, set ``DECKER_BIN`` (see :func:`decker_kit._transport.find_program`).
+
+The package is called ``decker_kit`` because another project on PyPI already has the name ``decker``.
 """
 
 from __future__ import annotations
@@ -209,7 +211,7 @@ def current() -> Document | Presentation:
 
     Your changes show in the window as the macro makes them. They count as one step of undo, and
     decker reverses them if the macro fails or is stopped. Outside a macro, this raises
-    ``RuntimeError``: use :func:`open`, or run the script with ``python -m decker run``.
+    ``RuntimeError``: use :func:`open`, or run the script with ``python -m decker_kit run``.
     """
     from ._attach import attach
 
@@ -223,5 +225,5 @@ def __getattr__(name: str) -> Any:
         import importlib
 
         return importlib.import_module(".plot", __name__)
-    raise AttributeError(f"module 'decker' has no attribute {name!r}")
+    raise AttributeError(f"module 'decker_kit' has no attribute {name!r}")
 

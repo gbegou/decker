@@ -21,7 +21,7 @@ class Version:
     """A saved version of a document or presentation."""
 
     id: str
-    """What :meth:`~decker.Document.restore_version` takes."""
+    """What :meth:`~decker_kit.Document.restore_version` takes."""
     author: str
     date: str
     """When it was saved, such as ``"2026-12-07T14:30:00Z"``."""
@@ -31,7 +31,7 @@ class Version:
 
 @dataclass(frozen=True)
 class Received:
-    """What :meth:`~decker.Document.receive` or :meth:`~decker.Document.merge_word` brought."""
+    """What :meth:`~decker_kit.Document.receive` or :meth:`~decker_kit.Document.merge_word` brought."""
 
     author: str | None
     """Who sent it, or ``None`` if there was nothing new."""
@@ -42,7 +42,7 @@ class Received:
     same_sentence: int
     """How many sentences you both changed in different words. Both changes are in: read them again."""
     choices: int
-    """How many things you both changed outside the text: see :meth:`~decker.Document.choices`."""
+    """How many things you both changed outside the text: see :meth:`~decker_kit.Document.choices`."""
     moved: list[str]
     """What they did that isn't marked in the text, such as ``"Section 3.2 moved after Section 4.1"``."""
     problems: list[Diagnostic]
@@ -55,7 +55,7 @@ class Choice:
     notation, a file or a field of the title block. Yours stays until you choose."""
 
     id: int
-    """What :meth:`~decker.Document.choose` takes."""
+    """What :meth:`~decker_kit.Document.choose` takes."""
     kind: str
     """``"entry"``, ``"notation"``, ``"file"``, ``"title"`` or ``"picture"``."""
     name: str
@@ -211,7 +211,7 @@ def _received(wire: dict[str, Any]) -> Received:
 
 def join(place: str | os.PathLike[str], path: str | os.PathLike[str], *, user: str = "", token: str = "") -> None:
     """Makes your own copy of a document that somebody shares, at ``path``: a ``.dkw`` file or a new folder. Then open
-    it with :func:`decker.open`."""
+    it with :func:`decker_kit.open`."""
     from ._transport import shared
 
     where = str(place)

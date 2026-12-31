@@ -70,14 +70,21 @@ you keep open. A dot on a folded group means you've changed something in it. If 
   acronyms uses the same choice.
 - **Symbol list title**: leave it empty for "List of Symbols", or type your own, such as "Nomenclature".
 
+### Calibri and Arial
+
+If your text is in Calibri, decker prints it in Carlito. For Arial and Helvetica, it uses Liberation Sans. Their letters have the
+same width, so your lines end at the same words. A Word file in one of these fonts keeps it when you import it, and when you
+export it again. To print in the original font, put its file in the document's `fonts` folder.
+
 ### Fonts for other scripts
 
-decker's own fonts have the Latin, Greek and Cyrillic letters. For anything else, such as Japanese, Arabic or emoji, decker
-borrows a font from your computer and tells you its name. To get the same pages on every computer, put that font file in the
-document's `fonts` folder.
+decker's own fonts have the Latin, Greek, Cyrillic, Hebrew and Arabic letters. Arabic is printed in Noto Naskh Arabic,
+unless the font you chose for the text has Arabic letters too. For anything else, such as Japanese, Hindi or emoji,
+decker borrows a font from your computer and tells you its name. To get the same pages on every computer, put that font
+file in the document's `fonts` folder.
 
-If no font has a character, a warning tells you which one. You also get a warning for Arabic when the only font
-decker finds for it is the one for code, where all letters have the same width.
+If no font has a character, a warning tells you which one. You also get a warning when the only font
+decker finds, for Georgian for example, is the one for code, where all letters have the same width.
 
 ## Headers and footers
 

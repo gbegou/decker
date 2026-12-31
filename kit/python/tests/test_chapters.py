@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 #: Three chapters, with a list that closes the document and is in none.
 THESIS = """# Preface

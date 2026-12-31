@@ -79,7 +79,8 @@ An anonymous file can be PDF/A (its date is then 1 January 2000), but not PDF/UA
 `main.typ` is easy to read and edit: `See @eq:energy`, `*bold*`, one setting per line. `decker.typ`, next to
 it, holds the layout.
 
-decker prints Japanese, Arabic, emoji and other scripts it has no font for with a font from your computer.
+If you wrote some Arabic, its font is in the project's `fonts` folder. decker prints Japanese, emoji and other scripts it has
+no font for with a font from your computer.
 `main.typ` names that font, and the export tells you so. Install it on any other computer where you want the same
 pages.
 
@@ -102,7 +103,7 @@ the same instructions.
 - **The layout.** A journal's class sets the page itself. For any other layout, decker writes the paper size, margins,
   numbering, headers and footers, but not the fonts. If you use a watermark or endnotes, it tells you they're left out.
 - **Other scripts.** pdfLaTeX stops at Japanese, Chinese, Arabic, Cyrillic or emoji. If you have any, decker writes the
-  folder for LuaLaTeX instead and tells you which characters are the reason. Many journals only accept pdfLaTeX, so take
+  folder for LuaLaTeX instead, adds its font for Arabic if you need it, and tells you which characters are the reason. Many journals only accept pdfLaTeX, so take
   those characters out if you can.
 - **The bibliography.** decker rewrites Zotero and JabRef entries for BibTeX (`journaltitle` becomes `journal`,
   `date` becomes `year`). Your own file doesn't change.

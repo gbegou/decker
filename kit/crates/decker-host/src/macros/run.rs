@@ -37,7 +37,7 @@ const LOOK: Duration = Duration::from_millis(20);
 /// How long a script that was asked to end may take before it is made to.
 const GRACE: Duration = Duration::from_secs(2);
 
-/// The exit code of the runner (`decker/_macro.py`) when the script raised `decker.Abort`.
+/// The exit code of the runner (`decker_kit/_macro.py`) when the script raised `decker.Abort`.
 const ABORTED: i32 = 3;
 
 /// How many lines of the error output are kept to find the traceback in.
@@ -161,7 +161,7 @@ impl Host {
         }
         let spawned = program
             .command(package)
-            .args(["-u", "-m", "decker._macro"])
+            .args(["-u", "-m", "decker_kit._macro"])
             .arg(file)
             .current_dir(&place.folder)
             .env("DECKER_ADDRESS", address.to_string())

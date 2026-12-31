@@ -8,7 +8,7 @@
 //   Contents/MacOS/decker-write (-stage, -talk, -library)  a small program that loads it, whose name
 //     says which app it is (kit/crates/decker-mode)
 //   decker Write.app/Contents/MacOS/decker                 the command line: a link to that program
-//   Contents/Resources/python/decker                       the Python package for the macros
+//   Contents/Resources/python/decker_kit                       the Python package for the macros
 // An app without decker Write beside it or in Applications says that it needs it.
 // Uninstalling is dragging the apps to the Trash, as for any Mac app.
 //

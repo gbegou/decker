@@ -123,7 +123,7 @@ Three more rules:
 Presentations cannot be shared yet. Their notations are in the same file as a document's, so they will merge by name
 as they are.
 
-The command line (`decker-cli/src/together/`), Python (`decker/sharing.py`) and the assistants (`decker-mcp/src/tools/share.rs`)
+The command line (`decker-cli/src/together/`), Python (`decker_kit/sharing.py`) and the assistants (`decker-mcp/src/tools/share.rs`)
 make the calls of the panel, so the rules are the same everywhere. An assistant cannot say where a document is shared: one that
 a document misled could send it to anybody. It asks before each Send (`Permission::Share`).
 

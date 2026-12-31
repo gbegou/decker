@@ -10,7 +10,7 @@
 ;    %LOCALAPPDATA%\Programs\decker, which it owns completely: the uninstaller deletes the
 ;    whole folder, so the folder is not a choice;
 ;  - puts the files of ${STAGING} there: `deckerw.exe`, which is every app and every command;
-;    `decker.exe`, the small one a terminal starts; the icons; `python\decker`; the notices;
+;    `decker.exe`, the small one a terminal starts; the icons; `python\decker_kit`; the notices;
 ;  - gives `deckerw.exe` a name for each app (`decker-write.exe`...): the same file on the disk;
 ;  - makes a Start menu entry for each app, with its icon, and two for decker Library:
 ;    "decker Bibliography" and "decker Notations";
@@ -139,7 +139,7 @@ Section "decker"
   Call CheckWebView2
   Call LeaveEarlier
   SetOutPath "$INSTDIR"
-  ; Everything in the staging folder, with its sub-folders (`python\decker`).
+  ; Everything in the staging folder, with its sub-folders (`python\decker_kit`).
   File /r "${STAGING}\*.*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 

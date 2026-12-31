@@ -29,7 +29,7 @@ trap 'stop_all; hdiutil detach "$disk" -force -quiet' EXIT
 for app in write stage talk library; do codesign --verify --deep --strict "$disk/$(bundle $app).app"; done
 decker="$disk/decker Write.app/Contents/MacOS/decker"
 "$decker" --version
-test -f "$disk/decker Stage.app/Contents/Resources/python/decker/__init__.py"
+test -f "$disk/decker Stage.app/Contents/Resources/python/decker_kit/__init__.py"
 echo "SIZE image $(du -m "$image" | cut -f1) MB, apps $(du -cm "$disk"/*.app | tail -1 | cut -f1) MB"
 
 # Each app starts and is still there after a few seconds.

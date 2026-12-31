@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import decker
+import decker_kit as decker
 
 
 def test_rows_and_columns_are_added_and_taken_out_with_their_words(doc: decker.Document):
@@ -48,7 +48,7 @@ def test_reading_again_drops_what_was_not_saved(doc: decker.Document):
 
 
 def test_the_author_is_the_one_given(monkeypatch: pytest.MonkeyPatch):
-    from decker.document import default_author
+    from decker_kit.document import default_author
 
     monkeypatch.setenv("DECKER_AUTHOR", "Ana Lopes")
     assert default_author() == "Ana Lopes"

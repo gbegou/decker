@@ -10,7 +10,7 @@ Run it in Stage: the new slides are one step of Undo.
 
 from pathlib import Path
 
-import decker
+import decker_kit as decker
 
 pres = decker.current()
 if not isinstance(pres, decker.Presentation):
