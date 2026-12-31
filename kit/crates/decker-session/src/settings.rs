@@ -29,10 +29,13 @@ pub const SETTINGS_FILE: &str = "settings.toml";
 /// The key of the settings file that holds the name that signs.
 const NAME: &str = "name";
 
+/// The name of the file of a library of pictures. It is always this one, which tells it from a file of notations.
+pub const PICTURES_FILE: &str = "pictures.toml";
+
 /// The key of the settings file that holds the language of the interface.
 const LANGUAGE: &str = "language";
 
-/// Which library file a setting is about. Both are read, chosen and cleared the same way
+/// Which library file a setting is about. All are read, chosen and cleared the same way
 /// (see `library_file.rs`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum LibraryKind {
@@ -40,14 +43,20 @@ pub enum LibraryKind {
     Bibliography,
     /// The library `notations.toml`.
     Notations,
+    /// The library of pictures: a `pictures.toml` with the pictures beside it (see `picture_library.rs`).
+    Pictures,
 }
 
 impl LibraryKind {
+    /// Every kind of library there is.
+    pub const ALL: [LibraryKind; 3] = [LibraryKind::Bibliography, LibraryKind::Notations, LibraryKind::Pictures];
+
     /// The key of the settings file that holds the path.
     fn key(self) -> &'static str {
         match self {
             LibraryKind::Bibliography => "bibliography_library",
             LibraryKind::Notations => "notations_library",
+            LibraryKind::Pictures => "pictures_library",
         }
     }
 
@@ -57,13 +66,27 @@ impl LibraryKind {
         match self {
             LibraryKind::Bibliography => "bibliography",
             LibraryKind::Notations => "notations",
+            LibraryKind::Pictures => "pictures",
+        }
+    }
+
+    /// What a library file holds, by its name, for a file chosen without saying what it is.
+    #[must_use]
+    pub fn of_file(path: &Path) -> LibraryKind {
+        let is_toml = path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("toml"));
+        if path.file_name().is_some_and(|name| name.eq_ignore_ascii_case(PICTURES_FILE)) {
+            LibraryKind::Pictures
+        } else if is_toml {
+            LibraryKind::Notations
+        } else {
+            LibraryKind::Bibliography
         }
     }
 
     /// What such a word names.
     #[must_use]
     pub fn of_word(word: &str) -> Option<LibraryKind> {
-        [LibraryKind::Bibliography, LibraryKind::Notations].into_iter().find(|kind| kind.word() == word)
+        LibraryKind::ALL.into_iter().find(|kind| kind.word() == word)
     }
 }
 

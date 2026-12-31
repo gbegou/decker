@@ -134,11 +134,13 @@ fn leave_start(app: &AppHandle) {
     }
 }
 
-/// The icon of the windows of a kind of library: it tells the two apart in the task bar.
+/// The icon of the windows of a kind of library: it tells them apart in the task bar.
 fn icon_of(kind: LibraryKind) -> tauri::image::Image<'static> {
     match kind {
         LibraryKind::Bibliography => tauri::include_image!("icons/library/bibliography.png"),
         LibraryKind::Notations => tauri::include_image!("icons/library/notations.png"),
+        // It has none of its own yet: that of the app.
+        LibraryKind::Pictures => tauri::include_image!("icons/library/icon.png"),
     }
 }
 

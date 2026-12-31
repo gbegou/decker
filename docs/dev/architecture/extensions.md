@@ -43,6 +43,10 @@ translated.fr = { name = "Examen" }
 file = "marking_grid.py"
 key = "Mod+Alt+G"             # optional
 translated.fr = { name = "Grille de notation" }
+
+[words.fr]                    # what the macros ask and print
+"How many" = "Combien"
+"{count} question(s) drawn" = "{count} question(s) tirée(s)"
 ```
 
 `id`, `name` and `version` are required. The code is `decker-host/src/extensions/manifest.rs`.
@@ -51,6 +55,7 @@ translated.fr = { name = "Grille de notation" }
   older one, and the `decker` line is only for what it cannot do without.
 - A path cannot leave the folder of the extension.
 - `translated` has a table for each language, with a name, a description or both. English fills what is missing.
+- `words` has a table for each language too, by the English text in the macros. See [Words of a macro](#words-of-a-macro).
 
 ### Macros
 
@@ -64,6 +69,19 @@ Exams gives none.
 A macro is **one file**, since a person copies one and must be able to read it whole. What two macros need alike belongs in the package. What a
 macro reads is in a folder of its own name beside it, found with `Path(__file__).with_suffix("")`, and is only read: an installed folder cannot
 be written.
+
+### Words of a macro
+
+A macro is written in English, and `[words.fr]` has the same texts in French. `decker.ask` and `decker.Abort` look for theirs without being
+told. For what the macro prints, and for a text with a number in it, there is `decker.say("{count} question(s) drawn", count=3)`: the text
+with its holes is what is looked up, so an f-string never finds its translation.
+
+The window says its language when it runs a macro (`Call::RunMacro`). The host reads the table of `fr-CA`, else of `fr`, and gives it to Python in
+`DECKER_WORDS` (`extensions/words.rs`, `decker_kit/_words.py`). A person's own copy finds its words through its line `# Copied from`. A
+missing text, or one with a wrong hole, shows in English. So does everything in a terminal and for an assistant. One table is at most 30,000
+letters, because Windows takes no more in a variable.
+
+What a macro writes **in the document** goes by the language of the document, not of the window: `marking_grid.py` shows how.
 
 ### Templates
 
@@ -80,8 +98,8 @@ A template with chapters in files works when they are in `chapters/`. Templates 
 | Place | Folder | Trust |
 |---|---|---|
 | With decker | `extensions` in the Python package (`kit/python/decker_kit/extensions`) | runs without a question |
-| The person's | `extensions` in the settings folder | asks before the first macro, once for each extension |
-| A document's | `extensions` in the document's folder; saved in the `.dkw`, in versions and when shared | the same question as for its `macros` folder |
+| The person's | `extensions` in the settings folder | asks before the first macro, and again when a file changed |
+| A document's | `extensions` in the document's folder; saved in the `.dkw`, in versions and when shared | the same, for each extension; its `macros` folder is another question |
 
 One loader reads the three (`find.rs`), each time a window asks for its macros. Those of decker are in the Python package so that every installer
 and `pip` carry them, always of the same version as the program.
@@ -92,8 +110,9 @@ another decker. The templates of a document's extension are not offered, since N
 
 The Macros panel lists all of them, with a switch. Those that are off are in `extensions_off` in `settings.toml`.
 
-The yes to a macro of the person's extension is kept for its folder. It is not asked again when the files in there change: that is for the
-installer to do, when there is one.
+The yes is kept in `extensions_agreed` in `settings.toml`: for the folder of the extension, the fingerprint of all its files (`agreed.rs`). When
+one changes, comes or goes, the next macro asks again, a new version included. An extension of a `.dkw` file goes by the path of that
+file. Two things are not seen: what is in `__pycache__`, where Python writes by itself, and what is behind a link to another folder.
 
 ## A person's own copy
 
@@ -131,8 +150,8 @@ Four pieces are in decker itself, and work without Python. The extension has the
 
 The extension alone has: questions drawn at random, first page, several drawn variants, marking grid, every copy exported.
 
-What goes into the document is in English or French, by the document's language. The names of the macros are in both. What a macro asks and
-prints is in English for now.
+What goes into the document is in English or French, by the document's language. What a macro is called, asks and prints is in both, by the
+language of the window. A test fails when one of its texts has no French.
 
 ## Write one
 
@@ -162,8 +181,7 @@ decker's own. What each step would need:
   is put in place, then the folder moved in one step so that a failure leaves nothing.
 - *One question at the installation*, which says who made it, from where, its license, and whether it has macros. An extension of data alone needs
   no warning. With macros, the question is as serious as for a program: a macro has the person's rights, and no promise of the file can limit it.
-- *A note of what was installed*: address, version or commit, fingerprint of the files. With it decker can see that files changed since the yes, and ask
-  again.
+- *A note of what was installed*: address, version or commit, fingerprint of the files. The fingerprint is there already, with the yes.
 - *Updates*: only when the person asks, never in silence; what changes is shown, and new macros in an extension that had none ask again. The
   version before is kept, to go back.
 - *Removal*, and what becomes of documents made with it: nothing, since a template and a macro leave plain content behind. A theme or a citation

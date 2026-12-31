@@ -1285,8 +1285,11 @@ pub enum Call {
         session: SessionId,
         /// The path of the macro's file, as [`Call::MacroList`] gave it.
         path: String,
-        /// That the person agreed to run the macros that come with this document: it is kept.
+        /// That the person agreed to run the macros that come with this document, or those of the extension: it is
+        /// kept.
         consent: bool,
+        /// The language of the window, in which a macro of an extension speaks when it can; left out: English.
+        language: Option<String>,
     },
     /// Stops the macro that runs on a session: the document is put back as it was. Answered by
     /// [`Reply::Done`]; the end comes as a push.

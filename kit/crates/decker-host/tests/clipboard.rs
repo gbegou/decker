@@ -64,6 +64,31 @@ fn a_selection_is_copied_as_source_and_as_html() {
 }
 
 #[test]
+fn a_copy_has_the_points_of_its_exercise() {
+    let place = tempfile::tempdir().expect("a folder");
+    let (host, received) = host();
+    let text =
+        "+++\n[editions.paper]\n\n[editions.long]\nshows = [\"long\"]\n+++\n\n# Tides ($val.exercisePoints$)\n\n\
+                ::: {.answer points=\"2\"}\n:::\n\n::: {.answer points=\"3\" only=\"long\"}\n:::\n\n\
+                # Waves ($val.exercisePoints$)\n\n::: {.answer points=\"4\"}\n:::\n";
+    let session = open(&host, &received, place.path(), text);
+    let copied = |edition: &str| {
+        let asked = json!({"type": "CopyRich", "value": {"session": session, "edition": edition}});
+        call(&host, asked)["value"]["html"].as_str().expect("html").to_string()
+    };
+    call(&host, json!({"type": "Input", "value": {"session": session, "input": {"type": "SelectAll"}}}));
+    let (paper, long) = (copied("paper"), copied("long"));
+    assert!(paper.contains("$2$") && paper.contains("$4$"), "{paper}");
+    assert!(long.contains("$5$"), "{long}");
+    // Some words of the heading alone.
+    let text = json!({"anchor": {"block": 1, "part": {"type": "Body"}, "offset": 0}, "focus": {"block": 1, "part": {"type": "Body"}, "offset": 9}});
+    let select = json!({"type": "Select", "value": {"type": "Text", "value": text}});
+    call(&host, json!({"type": "Input", "value": {"session": session, "input": select}}));
+    let words = copied("long");
+    assert!(words.contains("$5$") && !words.contains("<h1>"), "{words}");
+}
+
+#[test]
 fn html_from_another_program_is_pasted_as_blocks_in_one_step() {
     let place = tempfile::tempdir().expect("a folder");
     let (host, received) = host();

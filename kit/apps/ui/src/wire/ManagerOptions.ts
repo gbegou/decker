@@ -58,4 +58,8 @@ bibliography: string | null,
 /**
  * The path of the person's notation library.
  */
-notations: string | null, };
+notations: string | null, 
+/**
+ * The path of the person's library of pictures.
+ */
+pictures: string | null, };

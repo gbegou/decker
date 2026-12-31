@@ -4,7 +4,7 @@
 //! decker write [file]                          decker Write
 //! decker stage [file]                          decker Stage
 //! decker talk [file]                           decker Talk
-//! decker library [bibliography|notations] [file]   decker Library
+//! decker library [bibliography|notations|pictures] [file]   decker Library
 //! decker report.dkw                            the app of the file
 //! decker export report.dkw --to word           the command line (the crate `decker-cli`)
 //! ```

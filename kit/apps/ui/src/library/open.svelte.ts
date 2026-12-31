@@ -1,4 +1,5 @@
-// A library that is open by itself: a person's `.bib` file or notation file, without a document.
+// A library that is open by itself: a person's `.bib` file, notation file or folder of pictures, without a
+// document.
 //
 // The window of decker Library has one. It is to a library what `OpenDocument` is to a document:
 // the calls, and what is shown, asked again whenever the file changes, by this window or by
@@ -22,12 +23,15 @@ import type { MacroReview } from "../wire/MacroReview";
 import type { ManagerCall } from "../wire/ManagerCall";
 import type { ManagerOptions } from "../wire/ManagerOptions";
 import type { ManagerReply } from "../wire/ManagerReply";
+import type { KeptPicture } from "../wire/KeptPicture";
 import type { LibraryKind } from "../wire/LibraryKind";
+import type { LibraryPictures } from "../wire/LibraryPictures";
 import type { NotationChange } from "../wire/NotationChange";
 import type { Notations } from "../wire/Notations";
 import type { NotationsChanged } from "../wire/NotationsChanged";
 import type { OnClash } from "../wire/OnClash";
 import type { OpenPlace } from "../wire/OpenPlace";
+import type { PictureLibraryChange } from "../wire/PictureLibraryChange";
 import type { ProposalAnswer } from "../wire/ProposalAnswer";
 import type { SessionId } from "../wire/SessionId";
 import type { Spelled } from "../wire/Spelled";
@@ -162,6 +166,35 @@ export class OpenLibrary {
     const reply = await this.backend.call({ type: "ChangeNotations", value: { session: this.session, change } });
     if (reply.type === "NotationsChanged") return reply.value;
     throw new CallFailed(reply.type === "Failed" ? reply.value : "no answer");
+  }
+
+  /** The pictures, for a library of them. */
+  async pictures(): Promise<LibraryPictures | null> {
+    const reply = await this.ask({ type: "Pictures", value: { session: this.session } });
+    return reply?.type === "Pictures" ? reply.value : null;
+  }
+
+  /** Changes what is said of the pictures. The file is saved, and the change is one step of undo. */
+  async changePictures(change: PictureLibraryChange): Promise<void> {
+    await this.ask({ type: "ChangePictures", value: { session: this.session, change } });
+  }
+
+  /** A picture drawn small, as an address for an `<img>`; `null` when its file is missing or cannot be drawn. */
+  async smallPicture(file: string): Promise<string | null> {
+    const reply = await this.ask({ type: "SmallPicture", value: { session: this.session, file } });
+    return reply?.type === "SmallPicture" && reply.value ? `data:image/png;base64,${reply.value}` : null;
+  }
+
+  /** Copies a picture file into the library. Those with the same `group` are one step of undo. */
+  async keepPicture(file: string | File, group: number | null = null): Promise<KeptPicture> {
+    const session = this.session;
+    const reply = await this.ask(
+      typeof file === "string"
+        ? { type: "KeepPicture", value: { session, path: file, group } }
+        : { type: "KeepPictureData", value: { session, name: file.name, data: await base64(file), group } },
+    );
+    if (reply?.type !== "PictureKept") throw new CallFailed("unexpected answer");
+    return reply.value;
   }
 
   /** Draws symbols as they print, each an SVG; `null` for one that cannot be drawn. */

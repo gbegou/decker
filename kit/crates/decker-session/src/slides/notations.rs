@@ -53,6 +53,7 @@ impl OpenPresentation {
         match kind {
             LibraryKind::Bibliography => self.library.choose(path)?,
             LibraryKind::Notations => self.notation_library.choose(path)?,
+            LibraryKind::Pictures => return Err(crate::open::NOT_FROM_HERE.to_string()),
         }
         Ok(LibraryChanged { count: 0 })
     }

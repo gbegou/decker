@@ -58,6 +58,7 @@ mod labels;
 mod last_build;
 mod left_at;
 mod library;
+mod library_pictures;
 mod lines;
 pub(crate) mod notations;
 mod numbers;
@@ -82,6 +83,7 @@ pub use input::{CaptionPlace, Copied, CopiedPart, Input, Key, NotCopied, Selecti
 pub use label_marks::LabelMark;
 pub use labels::LabelHints;
 pub use left_at::{FoundAgain, LeftAt};
+pub(crate) use library::NOT_FROM_HERE;
 pub(crate) use notations::{apply as apply_notations, Applied as AppliedNotations, Context as NotationContext};
 pub use notations::{NotationsChanged, NotationsError};
 pub use pages::{Delta, EchoDelta};

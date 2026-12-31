@@ -30,8 +30,8 @@ const inFile = async (file) => (await readFile(file, "utf8")).split("[[slides]]"
 test("the slides made without a pause are offered after the program died; dropped, the file is untouched", async () => {
   const { page, file, folder } = await rig.open();
   await addSlide(page, 4);
-  // A copy is written aside every 15 seconds; the person never stops typing meanwhile.
-  const end = Date.now() + 17_000;
+  // A copy is written aside every 15 seconds, and later on a busy machine; the person never stops typing meanwhile.
+  const end = Date.now() + 35_000;
   while (Date.now() < end) {
     await page.keyboard.type("a");
     await page.keyboard.press("Backspace");

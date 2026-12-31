@@ -10,7 +10,7 @@ name = "Cahier de réponses"
 answers = "booklet"
 
 [editions.spaces]
-name = "Sujet avec espaces de réponse"
+name = "Sujet avec zones de réponse"
 
 [editions.key]
 name = "Corrigé"

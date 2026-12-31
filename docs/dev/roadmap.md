@@ -84,11 +84,11 @@ spaces, exercises and solutions), and what is about exams is made from now on as
 public Python package alone. A teacher can change it, and it shows what the package lacks.
 
 - Done: extensions (a folder with `extension.toml`, that comes with decker, with the person or with a document), with macros and templates; a
-  switch for each; `decker.ask`; the Exams extension (`kit/python/decker_kit/extensions/exams`): an exam and a first page to start from, questions
+  switch for each; `decker.ask`, in the language of the window; the Exams extension (`kit/python/decker_kit/extensions/exams`): an exam and a first page to start from, questions
   picked or drawn from a bank, first page, a variant or several drawn ones, totals, marking grid with the questions that have no
   solution, comparison of the copies, every copy exported.
 - Left for exams: the first page of the owner's school, which is a file to put beside a copy of the macro; the last bank and the last limits
-  kept from one run to the next; the questions the macros ask in the language of the interface; picking questions for assistants.
+  kept from one run to the next; picking questions for assistants.
 - To decide by the owner: whether the four pieces built in decker (New exam, Questions from bank, New variant, the totals with the check in
   Problems) go, now that the extension has them. [What each still has that the other has not](architecture/extensions.md#the-exams-extension-and-what-is-built-in).
 - Later kinds of things an extension can bring, all plain data: layouts and themes, layouts of journals, citation styles, Typst definitions,
@@ -133,10 +133,9 @@ installed Python.
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
 - **The rest in French.** The windows have a first draft ([translating](translating.md)). Left: the command line, the
   other words that the search of commands finds, the manual.
-- **A library of pictures**, optional, like the libraries of entries and notations: a picture that is used
-  often keeps its caption and its credit from one document to the next. Most pictures will never be in it, so
-  nothing may depend on it: a picture works the same without. To be designed once the caption and credit of
-  a picture are in use.
+- The rest of [the library of pictures](architecture/pictures.md#the-library), whose first part works: tell a document that the
+  library has another caption now, drag a picture from the window to a page, find it from an assistant, a script and
+  the command line.
 
 ## When the lists above are empty: the audit cycle
 

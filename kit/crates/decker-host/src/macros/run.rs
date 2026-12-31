@@ -27,6 +27,7 @@ use serde_json::Value;
 
 use super::python::{self, Program};
 use super::{Place, Run};
+use crate::extensions::{words_for, Agreement};
 use crate::frame::{Answer, Asked};
 use crate::host::Host;
 use crate::messages::{Call, Push, Reply, SessionId};
@@ -46,6 +47,16 @@ const KEPT: usize = 400;
 /// How many of the last lines a run printed are kept, for whoever waits for its end.
 const PRINTED: usize = 60;
 
+/// What a run is started with, besides the macro and the document.
+struct Starting {
+    /// The name of the macro.
+    name: String,
+    /// What it says in the language of the window (`extensions/words.rs`); `None` for English.
+    words: Option<String>,
+    /// Whether somebody can answer what it asks.
+    has_person: bool,
+}
+
 impl Run {
     /// Waits until the run has ended, and says how.
     fn wait(&self) -> MacroEnd {
@@ -64,9 +75,9 @@ impl Host {
     /// Starts a macro on a session; answers at once, the run goes on in threads and tells the
     /// window of it with pushes. Refused with a sentence when no Python can run it, when
     /// another macro runs on the session, or (as [`Reply::MacroNeedsConsent`]) when the macro
-    /// came with the document, or is in an extension they added, and the person has not yet agreed to run those, or
-    /// (as [`Reply::MacroNeedsPython`]) when nobody has said yet which Python runs macros.
-    pub(crate) fn run_macro(&self, session: SessionId, path: &str, consent: bool) -> Reply {
+    /// came with the document, or is in an extension that did not come with decker, and the person has not yet agreed
+    /// to run those, or (as [`Reply::MacroNeedsPython`]) when nobody has said yet which Python runs macros.
+    pub(crate) fn run_macro(&self, session: SessionId, path: &str, consent: bool, language: Option<&str>) -> Reply {
         let Some(place) = self.macro_place(session) else { return crate::host::unknown(session) };
         let file = PathBuf::from(path);
         let Ok(text) = std::fs::read_to_string(&file) else {
@@ -74,25 +85,29 @@ impl Host {
         };
         let name = super::find::heading_of(&text, &file_name(&file)).name;
         let settings = self.macros.settings();
-        // Whose macros the person must agree to: the document's, or an extension's that they added.
-        let source = if comes_with_document(&file, &place.folder) {
-            Some((place.key.clone(), None))
-        } else {
-            crate::extensions::of_person_with(&file, &settings).map(|(folder, name)| (folder, Some(name)))
+        // Whose macros the person must agree to: an extension's, or those that came with the document.
+        let extension = Agreement::of(&file, &settings, &place.beside());
+        let is_agreed = match &extension {
+            Some(extension) => extension.is_agreed(&settings),
+            None => !comes_with_document(&file, &place.folder) || settings.macros_trusted(&place.key),
         };
-        if let Some((key, extension)) = source.filter(|(key, _)| !settings.macros_trusted(key)) {
-            if !consent {
-                let folder = key.to_string_lossy().into_owned();
-                let path = path.to_string();
-                return Reply::MacroNeedsConsent(super::MacroConsent { path, name, extension, folder, text });
-            }
+        if !is_agreed && !consent {
+            let folder = extension.as_ref().map_or(&place.key, |one| &one.key).to_string_lossy().into_owned();
+            let (path, extension) = (path.to_string(), extension.map(|one| one.name));
+            return Reply::MacroNeedsConsent(super::MacroConsent { path, name, extension, folder, text });
+        }
+        if !is_agreed {
             // Not being able to remember the answer only means being asked again.
-            let _ = settings.trust_macros(&key);
+            let _ = match &extension {
+                Some(extension) => extension.agree(&settings),
+                None => settings.trust_macros(&place.key),
+            };
         }
         if !self.python_is_settled(session, &place) {
             return Reply::MacroNeedsPython;
         }
-        match self.launch(session, &place, &file, name, true) {
+        let words = language.and_then(|to| words_for(&file, &text, &place.extensions(&settings), to));
+        match self.launch(session, &place, &file, Starting { name, words, has_person: true }) {
             Ok(_) => Reply::Done,
             Err(why) => Reply::Failed(why),
         }
@@ -118,22 +133,16 @@ impl Host {
             return Err(format!("{path} has changed since you allowed it. Run the macro again."));
         }
         let name = super::find::heading_of(text, &file_name(&file)).name;
-        let run = self.launch(session, &place, &file, name, false)?;
+        let run = self.launch(session, &place, &file, Starting { name, words: None, has_person: false })?;
         let end = run.wait();
         let printed = run.printed.lock().unwrap_or_else(PoisonError::into_inner).clone();
         Ok((end, printed))
     }
 
     /// Finds the interpreter and starts a run with it, once it is agreed that the macro may
-    /// run. `has_person` says whether somebody can answer what it asks.
-    fn launch(
-        &self,
-        session: SessionId,
-        place: &Place,
-        file: &Path,
-        name: String,
-        has_person: bool,
-    ) -> Result<Arc<Run>, String> {
+    /// run.
+    fn launch(&self, session: SessionId, place: &Place, file: &Path, starting: Starting) -> Result<Arc<Run>, String> {
+        let Starting { name, words, has_person } = starting;
         let package = python::package_folder();
         let found = self.macros.python_for(place);
         let Some(program) = found.program else {
@@ -154,7 +163,7 @@ impl Host {
             }
             runs.insert(session, Arc::clone(&run));
         }
-        if let Err(why) = self.start(session, place, file, &program, package.as_deref(), &run) {
+        if let Err(why) = self.start(session, place, file, (&program, package.as_deref(), words), &run) {
             self.macros.runs().remove(&session);
             return Err(why);
         }
@@ -168,8 +177,7 @@ impl Host {
         session: SessionId,
         place: &Place,
         file: &Path,
-        program: &Program,
-        package: Option<&Path>,
+        (program, package, words): (&Program, Option<&Path>, Option<String>),
         run: &Arc<Run>,
     ) -> Result<(), String> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| error.to_string())?;
@@ -183,6 +191,9 @@ impl Host {
         if let Some(own) = python::own_program() {
             // Another document that the macro opens is opened by this very decker.
             command.env("DECKER_BIN", own);
+        }
+        if let Some(words) = words {
+            command.env("DECKER_WORDS", words);
         }
         let spawned = command
             .args(["-u", "-m", "decker_kit._macro"])

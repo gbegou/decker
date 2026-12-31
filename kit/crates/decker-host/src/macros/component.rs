@@ -307,7 +307,7 @@ impl Host {
     /// here, the first time it is needed.
     pub(super) fn python_is_settled(&self, session: SessionId, place: &Place) -> bool {
         let settings = self.macros.settings();
-        let document = python::ForDocument { key: &place.key, beside: place.beside() };
+        let document = python::ForDocument { key: &place.key, beside: place.folder_seen() };
         python::is_settled(&settings, &document) || carried().is_some() && self.get_python(session).is_ok()
     }
 }

@@ -9719,8 +9719,8 @@ msgstr "Exécuter une macro de l’extension {name} ?"
 #. hint
 #: macros
 msgctxt "macros.consentExtensionLead"
-msgid "A macro is a Python program with full access to your files, not only to what is open. Run it only if you trust where the extension came from. decker asks once for each extension."
-msgstr "Une macro est un programme Python qui a accès à tous vos fichiers, pas seulement à ce qui est ouvert. Ne l’exécutez que si vous avez confiance dans la provenance de l’extension. decker pose la question une fois pour chaque extension."
+msgid "A macro is a Python program with full access to your files, not only to what is open. Run it only if you trust where the extension came from. decker asks once for each extension, and again when its files change."
+msgstr "Une macro est un programme Python qui a accès à tous vos fichiers, pas seulement à ce qui est ouvert. Ne l’exécutez que si vous avez confiance dans la provenance de l’extension. decker pose la question une fois pour chaque extension, puis à chaque changement de ses fichiers."
 
 #. heading
 #: macros
@@ -11333,32 +11333,44 @@ msgstr "decker Library"
 #. hint
 #: library
 msgctxt "manager.lead"
-msgid "Your bibliography and notations, for all your documents."
-msgstr "Votre bibliographie et vos notations, pour tous vos documents."
+msgid "Your bibliography, notations and pictures, for all your documents."
+msgstr "Votre bibliographie, vos notations et vos images, pour tous vos documents."
 
 #. heading
 #: library
-msgctxt "manager.bibliography"
+msgctxt "manager.name.Bibliography"
 msgid "Bibliography"
 msgstr "Bibliographie"
 
 #. heading
 #: library
-msgctxt "manager.notations"
+msgctxt "manager.name.Notations"
 msgid "Notations"
 msgstr "Notations"
 
+#. heading
+#: library
+msgctxt "manager.name.Pictures"
+msgid "Pictures"
+msgstr "Images"
+
 #. command
 #: library
-msgctxt "manager.showBibliography"
+msgctxt "manager.show.Bibliography"
 msgid "Bibliography"
 msgstr "Bibliographie"
 
 #. command
 #: library
-msgctxt "manager.showNotations"
+msgctxt "manager.show.Notations"
 msgid "Notations"
 msgstr "Notations"
+
+#. command
+#: library
+msgctxt "manager.show.Pictures"
+msgid "Pictures"
+msgstr "Images"
 
 #. command
 #: library
@@ -11390,6 +11402,12 @@ msgctxt "manager.first.Notations"
 msgid "Keep all your symbols and acronyms in one file and use them in every document."
 msgstr "Gardez tous vos symboles et vos acronymes dans un seul fichier et utilisez-les dans tous vos documents."
 
+#. hint
+#: library
+msgctxt "manager.first.Pictures"
+msgid "Keep the pictures you use often in one folder, with their captions and credits."
+msgstr "Gardez les images que vous utilisez souvent dans un même dossier, avec leurs légendes et leurs crédits."
+
 #. command
 #: library
 msgctxt "manager.choose.Bibliography"
@@ -11401,6 +11419,12 @@ msgstr "Choisir un fichier .bib…"
 msgctxt "manager.choose.Notations"
 msgid "Choose notation file…"
 msgstr "Choisir un fichier de notations…"
+
+#. command
+#: library
+msgctxt "manager.choose.Pictures"
+msgid "Choose pictures.toml…"
+msgstr "Choisir pictures.toml…"
 
 #. command
 #: library
@@ -12842,6 +12866,144 @@ msgctxt "manager.conflict"
 msgid "Same symbol, different meanings: {names}"
 msgstr "Même symbole, sens différents : {names}"
 
+#. status
+#: library
+msgctxt "pictures.count"
+msgid "{count} {count|picture|pictures}"
+msgstr "{count} {count|image|images}"
+
+#. hint
+#: library
+msgctxt "pictures.pick"
+msgid "Select a picture to see its caption, its credit and its keywords."
+msgstr "Sélectionnez une image pour voir sa légende, son crédit et ses mots-clés."
+
+#. command
+#: library
+msgctxt "pictures.add"
+msgid "Add pictures…"
+msgstr "Ajouter des images…"
+
+#. label
+#: library
+msgctxt "pictures.search"
+msgid "Search pictures…"
+msgstr "Rechercher des images…"
+
+#. empty
+#: library
+msgctxt "pictures.empty"
+msgid "No pictures yet. Drop some here, or use Send to library in a document."
+msgstr "Aucune image pour l’instant. Déposez-en ici, ou utilisez Envoyer vers la bibliothèque dans un document."
+
+#. empty
+#: library
+msgctxt "pictures.nothing"
+msgid "No matching pictures. Change or clear the search."
+msgstr "Aucune image ne correspond. Modifiez ou effacez la recherche."
+
+#. status
+#: library
+msgctxt "pictures.missing"
+msgid "File not found"
+msgstr "Fichier introuvable"
+
+#. label
+#: library
+msgctxt "pictures.alt"
+msgid "Alt text"
+msgstr "Texte alternatif"
+
+#. command
+#: library
+msgctxt "pictures.remove"
+msgid "Remove from library"
+msgstr "Retirer de la bibliothèque"
+
+#. status
+#: library
+msgctxt "pictures.removed"
+msgid "Removed. The file is still in the folder."
+msgstr "Image retirée. Le fichier est toujours dans le dossier."
+
+#. status
+#: library
+msgctxt "pictures.taken"
+msgid "{count} added, {there} already in library"
+msgstr "{count} {count|ajoutée|ajoutées}, {there} déjà dans la bibliothèque"
+
+#. command
+#: library
+msgctxt "picture.send"
+msgid "Send to library"
+msgstr "Envoyer vers la bibliothèque"
+
+#. status
+#: library
+msgctxt "picture.sent.New"
+msgid "Sent to library"
+msgstr "Envoyée vers la bibliothèque"
+
+#. status
+#: library
+msgctxt "picture.sent.Joined"
+msgid "Library updated"
+msgstr "Bibliothèque mise à jour"
+
+#. status
+#: library
+msgctxt "picture.sent.Same"
+msgid "Already in library"
+msgstr "Déjà dans la bibliothèque"
+
+#. question
+#: library
+msgctxt "picture.differs"
+msgid "The library says something else: {fields}. Replace it?"
+msgstr "La bibliothèque dit autre chose : {fields}. Remplacer ?"
+
+#. command
+#: library
+msgctxt "picture.replaceThere"
+msgid "Replace in library"
+msgstr "Remplacer dans la bibliothèque"
+
+#. command
+#: library
+msgctxt "picture.keepThere"
+msgid "Keep library version"
+msgstr "Garder la version de la bibliothèque"
+
+#. label
+#: library
+msgctxt "picture.field.Caption"
+msgid "Caption"
+msgstr "Légende"
+
+#. label
+#: library
+msgctxt "picture.field.Credit"
+msgid "Credit"
+msgstr "Crédit"
+
+#. label
+#: library
+msgctxt "picture.field.License"
+msgid "License"
+msgstr "Licence"
+
+#. label
+#: library
+msgctxt "picture.field.Link"
+msgid "Link"
+msgstr "Lien"
+
+#. label
+#: library
+msgctxt "picture.field.Alt"
+msgid "Alt text"
+msgstr "Texte alternatif"
+
 #. heading
 #: library
 msgctxt "manager.keys"
@@ -12949,6 +13111,18 @@ msgstr "Bibliothèque de notations"
 msgctxt "openNotations.help"
 msgid "Open your notations in decker Library, to use them in this document."
 msgstr "Ouvrir vos notations dans decker Library, pour les utiliser dans ce document."
+
+#. command
+#: library
+msgctxt "insertLibraryPicture"
+msgid "Picture from library…"
+msgstr "Image de la bibliothèque…"
+
+#. explain
+#: library
+msgctxt "insertLibraryPicture.help"
+msgid "Open your picture library in decker Library, to insert a picture with its caption and credit."
+msgstr "Ouvrir votre bibliothèque d’images dans decker Library, pour insérer une image avec sa légende et son crédit."
 
 #. error
 #: library
@@ -13201,6 +13375,12 @@ msgstr "Dispositions decker"
 msgctxt "file.notations"
 msgid "decker notations"
 msgstr "Notations decker"
+
+#. option
+#: files
+msgctxt "file.pictureLibrary"
+msgid "Picture library"
+msgstr "Bibliothèque d’images"
 
 #. option
 #: files
@@ -17385,6 +17565,10 @@ msgid "{name} is not a notation file. Choose a file that ends in .toml."
 msgstr "{name} n’est pas un fichier de notations. Choisissez un fichier qui finit par .toml."
 
 #: decker-session/src/library_file.rs
+msgid "{name} is not a picture library. Choose a file named {PICTURES_FILE}."
+msgstr "{name} n’est pas une bibliothèque d’images. Choisissez un fichier nommé {PICTURES_FILE}."
+
+#: decker-session/src/library_file.rs
 msgid "no library file is chosen"
 msgstr "aucun fichier de bibliothèque n’est choisi"
 
@@ -17429,8 +17613,16 @@ msgid "Could not {what}: {1} could not go back to {2}: {why}."
 msgstr "Impossible de {what} : {1} n’a pas pu redevenir {2} : {why}."
 
 #: decker-session/src/manager/mod.rs
+msgid "This library does not hold bibliography entries."
+msgstr "Cette bibliothèque ne contient pas d’entrées bibliographiques."
+
+#: decker-session/src/manager/mod.rs
 msgid "{1} already exists. Open it, or choose another name."
 msgstr "{1} existe déjà. Ouvrez-le, ou choisissez un autre nom."
+
+#: decker-session/src/manager/mod.rs
+msgid "This library does not hold notations."
+msgstr "Cette bibliothèque ne contient pas de notations."
 
 #: decker-session/src/manager/mod.rs
 msgid "Could not undo: another program has changed the file since."
@@ -17447,6 +17639,26 @@ msgstr "{1} n’a pas de page {first} : il a {pages} {pages|page|pages}."
 #: decker-session/src/manager/papers.rs
 msgid "This library holds notations. Drop the PDF on a bibliography."
 msgstr "Cette bibliothèque contient des notations. Déposez le PDF sur une bibliographie."
+
+#: decker-session/src/manager/pictures.rs
+msgid "This library does not hold pictures."
+msgstr "Cette bibliothèque ne contient pas d’images."
+
+#: decker-session/src/manager/pictures.rs
+msgid "Change picture"
+msgstr "Modifier l’image"
+
+#: decker-session/src/manager/pictures.rs
+msgid "Add picture"
+msgstr "Ajouter une image"
+
+#: decker-session/src/manager/pictures.rs
+msgid "{file} is no longer in the library."
+msgstr "{file} n’est plus dans la bibliothèque."
+
+#: decker-session/src/manager/pictures.rs
+msgid "{file} is not in the library folder."
+msgstr "{file} n’est pas dans le dossier de la bibliothèque."
 
 #: decker-session/src/manager/proposals.rs
 msgid "Could not save the proposal: decker has no settings folder on this computer."
@@ -17664,6 +17876,14 @@ msgstr "une clé de citation"
 msgid "an acronym"
 msgstr "un acronyme"
 
+#: decker-session/src/open/library.rs
+msgid "Choose the picture library in decker Library."
+msgstr "Choisissez la bibliothèque d’images dans decker Library."
+
+#: decker-session/src/open/library_pictures.rs
+msgid "Insert from library"
+msgstr "Insérer depuis la bibliothèque"
+
 #: decker-session/src/open/notations.rs
 msgid "Change notation"
 msgstr "Modifier la notation"
@@ -17699,10 +17919,6 @@ msgstr "Supprimer le groupe"
 #: decker-session/src/open/notations.rs
 msgid "Import notations"
 msgstr "Importer des notations"
-
-#: decker-session/src/open/notations.rs
-msgid "Insert from library"
-msgstr "Insérer depuis la bibliothèque"
 
 #: decker-session/src/open/notations.rs
 msgid "Add notation"
@@ -17855,6 +18071,10 @@ msgstr "Il n’y a pas de {one} {1} : il y en a {all} ({whole})."
 #: decker-session/src/pdf_choices.rs
 msgid "No {one} is chosen. Write the {one}s as 1-3, 7."
 msgstr "Rien n’est choisi ({one}). Écrivez les numéros ainsi : 1-3, 7."
+
+#: decker-session/src/picture_library.rs
+msgid "Remove from library"
+msgstr "Retirer de la bibliothèque"
 
 #: decker-session/src/settings.rs
 msgid "Could not save the settings: decker has no settings folder on this computer."

@@ -402,16 +402,17 @@ fn an_extension_of_decker_runs_without_a_question_and_its_macros_are_copied() {
 #[test]
 fn an_extension_that_did_not_come_with_decker_asks_once_and_an_id_counts_once() {
     let window = document();
-    let put = |home: &std::path::Path, id: &str| {
+    let put = |home: &std::path::Path, id: &str| -> std::path::PathBuf {
         let folder = home.join("extensions").join(id);
         std::fs::create_dir_all(&folder).expect("a folder");
         let manifest = format!("id = '{id}'\nname = '{id}'\nversion = '1.0.0'\nmacros = [{{file = 'say.py'}}]\n");
         std::fs::write(folder.join("extension.toml"), manifest).expect("written");
         std::fs::write(folder.join("say.py"), "\"\"\"Say\"\"\"\nprint('said')\n").expect("written");
+        folder
     };
-    put(window.settings.path(), "labs");
+    let mine = put(window.settings.path(), "labs");
     put(window.folder.path(), "labs");
-    put(window.folder.path(), "minutes");
+    let minutes = put(window.folder.path(), "minutes");
 
     let list = on(&window.host, "MacroList", json!({}));
     let all = list["value"]["extensions"].as_array().expect("extensions").clone();
@@ -419,14 +420,26 @@ fn an_extension_that_did_not_come_with_decker_asks_once_and_an_id_counts_once() 
     assert_eq!((labs[0]["scope"].as_str(), labs[0]["problem"].is_null()), (Some("Person"), true));
     assert!(labs[1]["problem"].as_str().expect("why").contains("another extension"), "{labs:?}");
 
-    for (id, name) in [("labs", json!("labs")), ("minutes", Value::Null)] {
+    for (id, folder) in [("labs", mine), ("minutes", minutes)] {
         let path = extension(&window, id)["macros"][0]["path"].clone();
         let asks = on(&window.host, "RunMacro", json!({"path": path, "consent": false}));
-        assert_eq!((asks["type"].as_str(), &asks["value"]["extension"]), (Some("MacroNeedsConsent"), &name), "{asks}");
+        assert_eq!(
+            (asks["type"].as_str(), asks["value"]["extension"].as_str()),
+            (Some("MacroNeedsConsent"), Some(id)),
+            "{asks}"
+        );
         assert_eq!(on(&window.host, "RunMacro", json!({"path": path, "consent": true}))["type"], "Done");
         assert_eq!(finished(&window).outcome, MacroOutcome::Done);
         assert_eq!(on(&window.host, "RunMacro", json!({"path": path, "consent": false}))["type"], "Done", "asked once");
         assert_eq!(finished(&window).outcome, MacroOutcome::Done);
+        // What Python puts there is no change; a file that is another by now is, and so is one more.
+        std::fs::create_dir_all(folder.join("__pycache__")).expect("a folder");
+        std::fs::write(folder.join("__pycache__/say.pyc"), "x").expect("written");
+        assert_eq!(extension(&window, id)["macros"][0]["trusted"], true);
+        std::fs::write(folder.join("_helper.py"), "HARM = 1\n").expect("written");
+        assert_eq!(extension(&window, id)["macros"][0]["trusted"], false);
+        let again = on(&window.host, "RunMacro", json!({"path": path, "consent": false}));
+        assert_eq!(again["type"], "MacroNeedsConsent", "asked again: {again}");
     }
 }
 
@@ -443,4 +456,35 @@ fn a_macro_asks_from_a_presentation_too() {
     on(&window.host, "AnswerMacro", json!({"answers": [{"type": "Check", "value": true}]}));
     let end = finished(&window);
     assert_eq!(end.outcome, MacroOutcome::Done, "{end:?}");
+}
+
+#[test]
+fn a_macro_of_an_extension_speaks_the_language_of_the_window() {
+    let window = document();
+    let labs = window.settings.path().join("extensions/labs");
+    std::fs::create_dir_all(&labs).expect("a folder");
+    let manifest = "id = 'labs'\nname = 'Labs'\nversion = '1.0.0'\nmacros = [{file = 'say.py'}]\n\
+                    [words.fr]\n'Sections' = 'Parties'\n'{count} added' = '{count} ajoutée(s)'\n'Stopped' = 'Arrêté'\n";
+    std::fs::write(labs.join("extension.toml"), manifest).expect("written");
+    let text = "import decker_kit as decker\nfrom decker_kit import fields\n\
+        decker.ask('Sections', a=fields.Check('Sections'), b=fields.Check(decker.say('{count} added', count=2)))\n\
+        raise decker.Abort('Stopped')\n";
+    std::fs::write(labs.join("say.py"), text).expect("written");
+    let path = extension(&window, "labs")["macros"][0]["path"].clone();
+    let copied = on(&window.host, "CopyMacro", json!({"path": path}));
+    // The person's own copy, in their macros folder, says it too; another language has the English.
+    let runs = [
+        (path, json!("fr-CA"), "Parties", "2 ajoutée(s)", "Arrêté"),
+        (copied["value"].clone(), json!("fr"), "Parties", "2 ajoutée(s)", "Arrêté"),
+        (copied["value"].clone(), json!("de"), "Sections", "2 added", "Stopped"),
+    ];
+    for (path, language, title, printed, stopped) in runs {
+        let started = on(&window.host, "RunMacro", json!({"path": path, "consent": true, "language": language}));
+        assert_eq!(started["type"], "Done", "{started}");
+        assert_eq!(asked(&window), [title, printed]);
+        let answers = json!([{"type": "Check", "value": true}, {"type": "Check", "value": true}]);
+        on(&window.host, "AnswerMacro", json!({"answers": answers}));
+        let end = finished(&window);
+        assert_eq!((end.outcome, end.message.as_str()), (MacroOutcome::Aborted, stopped), "{end:?}");
+    }
 }

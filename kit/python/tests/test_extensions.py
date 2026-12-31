@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -94,6 +95,38 @@ def test_an_extension_names_its_macros_and_each_uses_only_the_public_package():
                 assert not node.attr.startswith("_"), f"{macro.name}: {node.attr} is not public"
             if isinstance(node, ast.ImportFrom):
                 assert node.module == "pathlib" or (node.module, node.names[0].name) == ("decker_kit", "fields"), macro.name
+
+
+def said_by(macro: Path) -> set[str]:
+    """Every text a macro asks, prints or stops with, in English."""
+    texts: set[str] = set()
+    for node in ast.walk(ast.parse(macro.read_text(encoding="utf-8"))):
+        if not isinstance(node, ast.Call):
+            continue
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        owner = getattr(getattr(node.func, "value", None), "id", "")
+        given = [word.value for word in node.keywords if word.arg == "help"]
+        if name in ("say", "ask", "Abort") or owner == "fields":
+            given += node.args[:1]
+        elif name == "print":
+            assert not any(isinstance(one, ast.Constant) for one in node.args), f"{macro.name}, line {node.lineno}: use decker.say"
+        texts.update(one.value for one in given if isinstance(one, ast.Constant))
+    return texts
+
+
+def test_what_the_macros_say_is_in_french_too():
+    words = pytest.importorskip("tomllib").loads((EXAMS / "extension.toml").read_text(encoding="utf-8"))["words"]["fr"]
+    said = set().union(*(said_by(macro) for macro in MACROS))
+    assert said - words.keys() == set(), "these have no French in extension.toml"
+    assert words.keys() - said == set(), "no macro says these any more"
+    for english, french in words.items():
+        assert sorted(re.findall(r"{.*?}", english)) == sorted(re.findall(r"{.*?}", french)), english
+
+
+def test_a_macro_runs_in_french(tmp_path: Path, exam: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("DECKER_WORDS", '{"{low:g} to {high:g} by {step:g}": "{low:g} à {high:g} par pas de {step:g}", "Seed {seed}": "Graine {graine}"}')
+    # The limits proposed are in French, and read back; a wrong hole gives the English.
+    assert "Seed 5" in run("draw_variants", exam, names="D", seed=5)
 
 
 def test_an_exam_starts_from_the_template(tmp_path: Path, program: str):

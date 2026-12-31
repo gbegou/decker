@@ -1227,9 +1227,14 @@ session: SessionId,
  */
 path: string, 
 /**
- * That the person agreed to run the macros that come with this document: it is kept.
+ * That the person agreed to run the macros that come with this document, or those of the extension: it is
+ * kept.
  */
-consent: boolean, } } | { "type": "StopMacro", "value": { 
+consent: boolean, 
+/**
+ * The language of the window, in which a macro of an extension speaks when it can; left out: English.
+ */
+language: string | null, } } | { "type": "StopMacro", "value": { 
 /**
  * The session of the document or presentation.
  */

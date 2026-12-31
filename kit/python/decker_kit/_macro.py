@@ -17,6 +17,7 @@ import traceback
 from types import TracebackType
 
 from . import _attach
+from ._words import say
 from .errors import Abort
 
 #: The exit code that says the macro stopped itself with ``decker.Abort``.
@@ -45,7 +46,7 @@ def run(path: str) -> int:
         runpy.run_path(path, run_name="__main__")
         _attach.flush()
     except Abort as stop:
-        print(str(stop) or "The macro stopped.", file=sys.stderr)
+        print(say(str(stop)) or "The macro stopped.", file=sys.stderr)
         return ABORTED
     except SystemExit as leaving:
         code = leaving.code

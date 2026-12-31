@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "63a713b1eb1fe7bf"
+SCHEMA_FINGERPRINT = "299646b159c39222"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1982,7 +1982,11 @@ class Call_SetMacroInterpreter(t.TypedDict):
     value: "Call_SetMacroInterpreter_Value"
 
 
-class Call_RunMacro_Value(t.TypedDict):
+class _Call_RunMacro_Value_Optional(t.TypedDict, total=False):
+    language: t.Optional[str]
+
+
+class Call_RunMacro_Value(_Call_RunMacro_Value_Optional):
     consent: bool
     path: str
     session: "SessionId"
@@ -3872,6 +3876,12 @@ class Interpreter(_Interpreter_Optional):
 Keep = t.Literal["Mine", "Theirs", "Both"]
 
 
+class KeptPicture(t.TypedDict):
+    differ: t.List["PictureField"]
+    file: str
+    how: "Taking"
+
+
 Key = t.Literal["Left", "Right", "Up", "Down", "LineStart", "LineEnd", "DocumentStart", "DocumentEnd", "Backspace", "Delete", "Enter", "Tab", "Escape"]
 
 
@@ -4051,7 +4061,7 @@ class LibraryEntry(t.TypedDict):
     year: str
 
 
-LibraryKind = t.Literal["Bibliography", "Notations"]
+LibraryKind = t.Literal["Bibliography", "Notations", "Pictures"]
 
 
 class LibraryNotation(t.TypedDict):
@@ -4063,6 +4073,11 @@ class LibraryNotation(t.TypedDict):
     kind: "EntryKind"
     name: str
     summary: str
+
+
+class LibraryPictures(t.TypedDict):
+    keywords: t.List["KeywordCount"]
+    pictures: t.List["PictureRow"]
 
 
 class LibraryProposal(t.TypedDict):
@@ -4431,6 +4446,76 @@ class ManagerCall_ExportText(t.TypedDict):
     value: "ManagerCall_ExportText_Value"
 
 
+class ManagerCall_Pictures_Value(t.TypedDict):
+    session: "SessionId"
+
+
+class ManagerCall_Pictures(t.TypedDict):
+    type: t.Literal["Pictures"]
+    value: "ManagerCall_Pictures_Value"
+
+
+class ManagerCall_ChangePictures_Value(t.TypedDict):
+    change: "PictureLibraryChange"
+    session: "SessionId"
+
+
+class ManagerCall_ChangePictures(t.TypedDict):
+    type: t.Literal["ChangePictures"]
+    value: "ManagerCall_ChangePictures_Value"
+
+
+class ManagerCall_SmallPicture_Value(t.TypedDict):
+    file: str
+    session: "SessionId"
+
+
+class ManagerCall_SmallPicture(t.TypedDict):
+    type: t.Literal["SmallPicture"]
+    value: "ManagerCall_SmallPicture_Value"
+
+
+class _ManagerCall_KeepPicture_Value_Optional(t.TypedDict, total=False):
+    group: t.Optional[int]
+
+
+class ManagerCall_KeepPicture_Value(_ManagerCall_KeepPicture_Value_Optional):
+    path: str
+    session: "SessionId"
+
+
+class ManagerCall_KeepPicture(t.TypedDict):
+    type: t.Literal["KeepPicture"]
+    value: "ManagerCall_KeepPicture_Value"
+
+
+class _ManagerCall_KeepPictureData_Value_Optional(t.TypedDict, total=False):
+    group: t.Optional[int]
+
+
+class ManagerCall_KeepPictureData_Value(_ManagerCall_KeepPictureData_Value_Optional):
+    data: str
+    name: str
+    session: "SessionId"
+
+
+class ManagerCall_KeepPictureData(t.TypedDict):
+    type: t.Literal["KeepPictureData"]
+    value: "ManagerCall_KeepPictureData_Value"
+
+
+class ManagerCall_SendPicture_Value(t.TypedDict):
+    alt: str
+    clash: "OnClash"
+    file: str
+    session: "SessionId"
+
+
+class ManagerCall_SendPicture(t.TypedDict):
+    type: t.Literal["SendPicture"]
+    value: "ManagerCall_SendPicture_Value"
+
+
 class ManagerCall_ReadFile_Value(t.TypedDict):
     path: str
 
@@ -4764,13 +4849,14 @@ class ManagerCall_Show(t.TypedDict):
     value: "ManagerCall_Show_Value"
 
 
-ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_SetSigner", "ManagerCall_SetLanguage", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
+ManagerCall = t.Union["ManagerCall_Open", "ManagerCall_Create", "ManagerCall_Choose", "ManagerCall_State", "ManagerCall_Step", "ManagerCall_Export", "ManagerCall_ExportText", "ManagerCall_Pictures", "ManagerCall_ChangePictures", "ManagerCall_SmallPicture", "ManagerCall_KeepPicture", "ManagerCall_KeepPictureData", "ManagerCall_SendPicture", "ManagerCall_ReadFile", "ManagerCall_Formatted", "ManagerCall_TakePaper", "ManagerCall_TakePaperData", "ManagerCall_AttachFile", "ManagerCall_AttachFileData", "ManagerCall_Dropped", "ManagerCall_Files", "ManagerCall_OpenAttached", "ManagerCall_LocateFile", "ManagerCall_OpenPage", "ManagerCall_FilePlan", "ManagerCall_FileAway", "ManagerCall_OpenPaper", "ManagerCall_LookUp", "ManagerCall_AllowLookUp", "ManagerCall_TakeFields", "ManagerCall_Proposals", "ManagerCall_AnswerProposal", "ManagerCall_Options", "ManagerCall_SetProfile", "ManagerCall_SetKeyRule", "ManagerCall_SetFileRule", "ManagerCall_SetSigner", "ManagerCall_SetLanguage", "ManagerCall_NewKeys", "ManagerCall_CitedIn", "ManagerCall_FollowKeys", "ManagerCall_Places", "ManagerCall_UsedIn", "ManagerCall_Use", "ManagerCall_Show"]
 
 
 class _ManagerOptions_Optional(t.TypedDict, total=False):
     bibliography: t.Optional[str]
     language: t.Optional[str]
     notations: t.Optional[str]
+    pictures: t.Optional[str]
     signer: t.Optional[str]
 
 
@@ -4803,6 +4889,21 @@ class ManagerReply_NoLibrary(t.TypedDict):
 class ManagerReply_State(t.TypedDict):
     type: t.Literal["State"]
     value: "LibraryState"
+
+
+class ManagerReply_Pictures(t.TypedDict):
+    type: t.Literal["Pictures"]
+    value: "LibraryPictures"
+
+
+class ManagerReply_SmallPicture(t.TypedDict):
+    type: t.Literal["SmallPicture"]
+    value: t.Optional[str]
+
+
+class ManagerReply_PictureKept(t.TypedDict):
+    type: t.Literal["PictureKept"]
+    value: "KeptPicture"
 
 
 class ManagerReply_Text(t.TypedDict):
@@ -4918,7 +5019,7 @@ class ManagerReply_Cited(t.TypedDict):
     value: t.List["Citing"]
 
 
-ManagerReply = t.Union["ManagerReply_Opened", "ManagerReply_NoLibrary", "ManagerReply_State", "ManagerReply_Text", "ManagerReply_Formatted", "ManagerReply_PaperTaken", "ManagerReply_Dropped", "ManagerReply_Files", "ManagerReply_FilePlan", "ManagerReply_Filed", "ManagerReply_Found", "ManagerReply_MayNotLookUp", "ManagerReply_Taken", "ManagerReply_Proposals", "ManagerReply_Options", "ManagerReply_Places", "ManagerReply_Names", "ManagerReply_Used", "ManagerReply_NewKeys", "ManagerReply_Cited"]
+ManagerReply = t.Union["ManagerReply_Opened", "ManagerReply_NoLibrary", "ManagerReply_State", "ManagerReply_Pictures", "ManagerReply_SmallPicture", "ManagerReply_PictureKept", "ManagerReply_Text", "ManagerReply_Formatted", "ManagerReply_PaperTaken", "ManagerReply_Dropped", "ManagerReply_Files", "ManagerReply_FilePlan", "ManagerReply_Filed", "ManagerReply_Found", "ManagerReply_MayNotLookUp", "ManagerReply_Taken", "ManagerReply_Proposals", "ManagerReply_Options", "ManagerReply_Places", "ManagerReply_Names", "ManagerReply_Used", "ManagerReply_NewKeys", "ManagerReply_Cited"]
 
 
 class _Margins_Optional(t.TypedDict, total=False):
@@ -5711,6 +5812,9 @@ class PictureChange(_PictureChange_Optional):
     pass
 
 
+PictureField = t.Literal["Caption", "Credit", "License", "Link", "Alt"]
+
+
 class _PictureInfo_Optional(t.TypedDict, total=False):
     unread: t.Dict[str, str]
 
@@ -5719,6 +5823,52 @@ class PictureInfo(_PictureInfo_Optional):
     caption: "Text"
     credit: "Credit"
     file: str
+
+
+class PictureLibraryChange_Set_Value(t.TypedDict):
+    file: str
+    texts: "PictureTexts"
+
+
+class PictureLibraryChange_Set(t.TypedDict):
+    type: t.Literal["Set"]
+    value: "PictureLibraryChange_Set_Value"
+
+
+class PictureLibraryChange_Remove_Value(t.TypedDict):
+    files: t.List[str]
+
+
+class PictureLibraryChange_Remove(t.TypedDict):
+    type: t.Literal["Remove"]
+    value: "PictureLibraryChange_Remove_Value"
+
+
+PictureLibraryChange = t.Union["PictureLibraryChange_Set", "PictureLibraryChange_Remove"]
+
+
+class PictureRow(t.TypedDict):
+    alt: str
+    caption: str
+    credit: str
+    file: str
+    keywords: t.List[str]
+    license: str
+    link: str
+    missing: bool
+
+
+class _PictureTexts_Optional(t.TypedDict, total=False):
+    alt: t.Optional[str]
+    caption: t.Optional[str]
+    credit: t.Optional[str]
+    keywords: t.Optional[t.List[str]]
+    license: t.Optional[str]
+    link: t.Optional[str]
+
+
+class PictureTexts(_PictureTexts_Optional):
+    pass
 
 
 class Place_Document(t.TypedDict):
@@ -6940,7 +7090,6 @@ class _Shown_Optional(t.TypedDict, total=False):
     caption_place: t.Optional["CaptionPlace"]
     caret: t.Optional["Caret"]
     chapter_file: t.Optional[str]
-    exercise_points: t.Optional[float]
     heading: t.Optional["BlockId"]
     language: t.Optional[str]
     only: t.Optional[t.List[str]]
@@ -6955,6 +7104,7 @@ class Shown(_Shown_Optional):
     boxes: t.List["Spot"]
     cells: t.List["CellPlace"]
     empty_caption: bool
+    exercise_points: t.Dict[str, float]
     selection: "Selection"
     style: "CharStyle"
 

@@ -1,5 +1,5 @@
 <!--
-  A window of decker Library: the start screen, the bibliography, or the notations.
+  A window of decker Library: the start screen, the bibliography, the notations or the pictures.
 
   A window shows one file and a file has one window: the Rust side sees to that (it brings the
   window there is to the front). The first time, there is no library: the window asks for one.
@@ -12,10 +12,12 @@
   import { forget, recent, remember } from "$ui/settings/settings";
   import type { LibraryKind } from "$ui/wire/LibraryKind";
   import { say } from "$ui/words/words";
-  import { kindOf, type LibraryBackend } from "./backend";
+  import type { LibraryBackend } from "./backend";
   import BibliographyWindow from "./BibliographyWindow.svelte";
   import Frame from "./Frame.svelte";
+  import { ALL_KINDS, kindOf, KINDS, nameOf } from "$ui/library/kinds";
   import NotationsWindow from "./NotationsWindow.svelte";
+  import PicturesWindow from "./PicturesWindow.svelte";
 
   interface Props {
     backend: LibraryBackend;
@@ -39,7 +41,7 @@
       wanted = kind;
       if (!open) return;
       library = open;
-      window.document.title = `${open.name} – ${say(`manager.${kind === "Bibliography" ? "bibliography" : "notations"}`)}`;
+      window.document.title = `${nameOf(kind, open.state.path)} – ${say(`manager.name.${kind}`)}`;
       remember(localStorage, open.state.path);
       backend.showing(kind, open.state.path);
     } catch (error) {
@@ -87,13 +89,12 @@
     run: () => void;
     shortcut?: string;
   }
-  /** What the start screen offers: a library of the kind asked for, or one of the two. */
+  /** What the start screen offers: a library of the kind asked for, or one of all. */
   const actions: Action[] = $derived.by(() => {
     const kind = wanted;
     if (!kind) {
       return [
-        { name: say("manager.bibliography"), icon: "library", run: () => void show("Bibliography", null) },
-        { name: say("manager.notations"), icon: "formula", run: () => void show("Notations", null) },
+        ...ALL_KINDS.map((one): Action => ({ name: say(`manager.name.${one}`), icon: KINDS[one].icon, run: () => void show(one, null) })),
         { name: say("manager.openFile"), icon: "folder", run: () => void openAny(), shortcut: "Mod+O" },
       ];
     }
@@ -109,6 +110,8 @@
     {#snippet content(tools)}
       {#if library?.state.kind === "Bibliography"}
         <BibliographyWindow {backend} {library} {tools} />
+      {:else if library?.state.kind === "Pictures"}
+        <PicturesWindow {backend} {library} {tools} />
       {:else if library}
         <NotationsWindow {backend} {library} {tools} />
       {/if}
@@ -116,7 +119,7 @@
   </Frame>
 {:else if ready}
   <StartScreen
-    title={wanted ? say(`manager.${wanted === "Bibliography" ? "bibliography" : "notations"}`) : say("manager.title")}
+    title={wanted ? say(`manager.name.${wanted}`) : say("manager.title")}
     lead={wanted ? say(`manager.first.${wanted}`) : say("manager.lead")}
     {actions}
     lately={wanted ? [] : lately}

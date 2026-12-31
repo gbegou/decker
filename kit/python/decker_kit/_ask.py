@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from . import _attach
+from ._words import say
 from .errors import Abort
 from .fields import Choice, Choices, Field
 
@@ -44,8 +45,8 @@ def _in_window(document: Any, title: str, asked: dict[str, Field]) -> dict[str, 
     """Asks in the window. What the macro changed before is sent first, so that the person sees it."""
     document.flush()
     form = {
-        "title": title,
-        "fields": [{"label": one.label, "help": getattr(one, "help", ""), "kind": one._wire()} for one in asked.values()],
+        "title": say(title),
+        "fields": [{"label": say(one.label), "help": say(getattr(one, "help", "")), "kind": one._wire()} for one in asked.values()],
     }
     answers = document._call("AskPerson", form=form)["value"]
     if answers is None:

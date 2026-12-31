@@ -62,20 +62,16 @@ impl Host {
     }
 }
 
-/// The two kinds of libraries, with a name for each.
-const KINDS: [(&str, LibraryKind); 2] =
-    [("bibliography", LibraryKind::Bibliography), ("notations", LibraryKind::Notations)];
-
 impl Seen {
     /// Notes the dates, and says which of the person's own libraries and which proposals changed.
     fn look(&mut self, libraries: &Libraries, settings: &Settings) -> (Vec<LibraryKind>, Vec<SessionId>) {
         let mut own = Vec::new();
-        for (name, kind) in KINDS {
+        for kind in LibraryKind::ALL {
             let now = settings.library(kind).and_then(|path| {
                 let metadata = std::fs::metadata(path).ok()?;
                 Some((metadata.modified().ok()?, metadata.len()))
             });
-            if self.own.insert(name, now).is_some_and(|before| before != now) {
+            if self.own.insert(kind.word(), now).is_some_and(|before| before != now) {
                 own.push(kind);
             }
         }

@@ -9,22 +9,18 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Listener } from "$ui/backend/backend";
 import { inPlace } from "$ui/backend/aside";
-import { exportFilter, fileFilter, withExtension } from "$ui/backend/files";
+import { exportFilter, fileFilter, libraryFilter, withExtension } from "$ui/backend/files";
 import { Pushes } from "$ui/backend/pushes";
+import { PICTURE_ENDINGS } from "$ui/slides/pictures";
 import { showLibrary } from "$ui/library/open.svelte";
 import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
 import type { Push } from "$ui/wire/Push";
 import type { Reply } from "$ui/wire/Reply";
-import { NEW_FILE, type Asked, type Dropped, type LibraryBackend, type Point } from "./backend";
+import type { Asked, Dropped, LibraryBackend, Point } from "./backend";
 import { say } from "$ui/words/words";
-
-/** The filters of the boxes that ask for a library. */
-const LIBRARY_FILTERS = {
-  Bibliography: fileFilter("file.bibtex", "bib"),
-  Notations: fileFilter("file.notations", "toml"),
-};
+import { KINDS, newPath } from "$ui/library/kinds";
 
 export class TauriBackend implements LibraryBackend {
   /** What the host pushes, heard once for the whole window (`backend/pushes.ts`). */
@@ -82,12 +78,16 @@ export class TauriBackend implements LibraryBackend {
     return (await open({ multiple: true })) ?? [];
   }
 
+  async choosePictures(): Promise<string[]> {
+    return (await open({ multiple: true, filters: [fileFilter("file.pictures", ...PICTURE_ENDINGS)] })) ?? [];
+  }
+
   async chooseFile(): Promise<string | null> {
     return open({ multiple: false });
   }
 
   async chooseLibrary(kind: LibraryKind): Promise<string | null> {
-    return open({ multiple: false, filters: [LIBRARY_FILTERS[kind]] });
+    return open({ multiple: false, filters: [libraryFilter(kind)] });
   }
 
   async chooseAnyLibrary(): Promise<string | null> {
@@ -95,8 +95,8 @@ export class TauriBackend implements LibraryBackend {
   }
 
   async chooseNewLibrary(kind: LibraryKind): Promise<string | null> {
-    const path = await save({ title: say("file.newLibrary"), defaultPath: NEW_FILE[kind], filters: [LIBRARY_FILTERS[kind]] });
-    return path ? withExtension(path, LIBRARY_FILTERS[kind].extensions[0] ?? "bib") : null;
+    const path = await save({ title: say("file.newLibrary"), defaultPath: KINDS[kind].newFile, ...(kind === "Pictures" ? {} : { filters: [libraryFilter(kind)] }) });
+    return path ? newPath(kind, path) : null;
   }
 
   async chooseCiting(): Promise<string | null> {

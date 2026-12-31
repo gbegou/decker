@@ -155,15 +155,15 @@ pub struct Interpreter {
     pub problem: Option<String>,
 }
 
-/// What the person must see before a macro that came with the document, or that is in an extension they added, runs the
-/// first time.
+/// What the person must see before a macro that came with the document, or that is in an extension that did not come with
+/// decker, runs the first time, and again when a file of the extension has changed.
 #[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
 pub struct MacroConsent {
     /// The path of the macro.
     pub path: String,
     /// What the menu calls it: see [`MacroEntry::name`].
     pub name: String,
-    /// The person's extension it is in; `None` for a macro that came with the document.
+    /// The name of the extension it is in; `None` for a macro of the document's own folder.
     pub extension: Option<String>,
     /// The folder that agreeing is remembered for: the document's, or the extension's.
     pub folder: String,

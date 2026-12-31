@@ -172,6 +172,9 @@ asked = decker.ask("Export", folder=fields.Folder("Folder"), color=fields.Check(
 asked.folder, asked.color             # a Path, a bool
 ```
 
+If your macro is in an extension, its `extension.toml` can have the same texts in other languages, and `ask` shows those of the
+window. For what you print, use `decker.say("{count} question(s) drawn", count=3)` instead of an f-string.
+
 The macros in **Macros > Exams** come with the package, in `extensions/exams`. They're commented for you to read, and
 **Make my own copy** in the panel gives you one to change.
 

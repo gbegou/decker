@@ -4,6 +4,7 @@ Makes several variants at once, and draws the numbers of each at random, within 
 the same numbers. The answers are computed again for each variant, and printed below for you to check.
 """
 import random
+import re
 
 import decker_kit as decker
 from decker_kit import fields
@@ -27,7 +28,7 @@ if not asked.names:
 def usual(value):
     """The limits proposed for a value: a fifth below and above it, in ten steps."""
     step = float(f"{abs(value) / 25:.1g}") or 1
-    return f"{value - 5 * step:g} to {value + 5 * step:g} by {step:g}"
+    return decker.say("{low:g} to {high:g} by {step:g}", low=value - 5 * step, high=value + 5 * step, step=step)
 
 
 limits = decker.ask(
@@ -44,15 +45,13 @@ limits = decker.ask(
 
 
 def values_in(text):
-    """The values in "0.2 to 0.4 by 0.05": 0.2, 0.25, 0.3, 0.35 and 0.4."""
+    """The values in "0.2 to 0.4 by 0.05": 0.2, 0.25, 0.3, 0.35 and 0.4. The three numbers count, not the words."""
     try:
-        low, rest = text.split(" to ")
-        high, step = rest.split(" by ")
-        low, high, step = float(low), float(high), float(step)
+        low, high, step = (float(number) for number in re.findall(r"-?[\d.]+(?:e[-+]?\d+)?", text.replace(",", ".")))
         # The digits after the 12th are only the computer's rounding.
         return [float(f"{low + rank * step:.12g}") for rank in range(round((high - low) / step) + 1)]
     except (ValueError, ZeroDivisionError):
-        raise decker.Abort(f'Write the limits as "0.2 to 0.4 by 0.05", not "{text}".') from None
+        raise decker.Abort(decker.say('Write the limits as "0.2 to 0.4 by 0.05", not "{text}".', text=text)) from None
 
 
 draw = random.Random(asked.seed)
@@ -61,7 +60,7 @@ for name in asked.names:
     # No two variants have the same value, nor that of the first one, as long as there are enough.
     values = [value for value in values_in(getattr(limits, name)) if value != given[name]["value"]]
     if not values:
-        raise decker.Abort(f"There is no other value for {name} within these limits.")
+        raise decker.Abort(decker.say("There is no other value for {name} within these limits.", name=name))
     drawn[name] = draw.sample(values, asked.count) if len(values) >= asked.count else draw.choices(values, k=asked.count)
 
 for rank in range(asked.count):
@@ -71,4 +70,4 @@ for rank in range(asked.count):
     results = doc.values(file)
     shown = [f"{name} = {results[name]['value']:.4g}" for name in results if not isinstance(results[name]["value"], str)]
     print(f"{file}: {', '.join(shown)}")
-print(f"Seed {asked.seed}")
+print(decker.say("Seed {seed}", seed=asked.seed))

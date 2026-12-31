@@ -10,6 +10,7 @@ export const files = {
   "file.presentation": option("decker presentation"),
   "file.layouts": option("decker layouts"),
   "file.notations": option("decker notations"),
+  "file.pictureLibrary": option("Picture library"),
   "file.deckerFiles": option("decker files"),
   "file.documentFolder": option("Document folder"),
   "file.presentationFolder": option("Presentation folder"),

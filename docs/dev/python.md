@@ -425,7 +425,8 @@ The owner accepted the five recommended answers:
 - The package comes from `DECKER_PYTHONPATH`, the `python` folder the installer puts beside the
   program (`INSTALLED_LAYOUTS` in `decker-host/src/macros/python.rs`), or a checkout of the repository.
 - Consent is per document folder (`macro_folders` in `settings.toml`), not per file, as the task
-  said; the person's own macros never ask. No network use by decker itself.
+  said; the person's own macros never ask, and those of an extension ask by its files
+  ([Where extensions are](architecture/extensions.md#where-extensions-are)). No network use by decker itself.
 
 ### Where the code differs from the note
 

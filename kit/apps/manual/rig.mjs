@@ -121,7 +121,7 @@ export async function start(config = {}) {
     },
     /**
      * Opens decker Library on a copy of the sample library, which becomes the person's own.
-     * `kind` is `Bibliography` or `Notations`. Gives the page and the folder of the copy.
+     * `kind` is `Bibliography`, `Notations` or `Pictures`. Gives the page and the folder of the copy.
      */
     async library(kind, name) {
       const folder = await this.copy("library");
@@ -129,6 +129,8 @@ export async function start(config = {}) {
       // An entry of the sample names a paper: only whether it is there shows.
       await mkdir(join(folder, "papers"), { recursive: true });
       await writeFile(join(folder, "papers", "marsh2021.pdf"), "%PDF-1.4\n");
+      // Two pictures of the library are those of the sample paper.
+      if (kind === "Pictures") await cp(join(samples, "pendulum", "figures"), join(folder, "pictures"), { recursive: true });
       const page = await this.open("library", null, { query: `&kind=${kind}&path=${encodeURIComponent(path)}` });
       await page.getByRole("button", { name: "Use as my library" }).click();
       await page.getByText("My library", { exact: true }).waitFor();

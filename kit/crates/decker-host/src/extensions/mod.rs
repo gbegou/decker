@@ -9,34 +9,29 @@
 //! | `types.rs` | what a window is told |
 //! | `manifest.rs` | reading `extension.toml` |
 //! | `find.rs` | the three places of extensions: with decker, the person's, the document's |
+//! | `agreed.rs` | the yes of a person to the macros of one, kept with the fingerprint of its files |
 //! | `copy.rs` | a person's own copy of a macro, to change it |
+//! | `words.rs` | what its macros say, in the language of the window |
 
+mod agreed;
 mod copy;
 mod find;
 mod manifest;
 mod types;
+mod words;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use decker_session::{create_from, Settings};
+use decker_session::create_from;
 
+pub(crate) use agreed::Agreement;
 pub(crate) use copy::{copy, is_outdated};
 pub(crate) use find::{all, Beside};
 pub use types::{Extension, ExtensionScope, InLanguage, TemplateEntry};
+pub(crate) use words::words_for;
 
 use crate::host::Host;
 use crate::messages::{Call, Reply};
-
-/// The folder and the name of the person's extension a file is in; `None` when it is in none.
-pub(crate) fn of_person_with(file: &Path, settings: &Settings) -> Option<(PathBuf, String)> {
-    let mine = find::of_person(settings)?.canonicalize().ok()?;
-    let file = file.canonicalize().ok()?;
-    let folder = mine.join(file.strip_prefix(&mine).ok()?.components().next()?);
-    let name =
-        all(settings, None).into_iter().find(|one| Path::new(&one.folder).canonicalize().is_ok_and(|at| at == folder));
-    let named = name.map(|one| one.name).unwrap_or_default();
-    Some((folder, named))
-}
 
 impl Host {
     /// Answers the calls about extensions. Any other call is given back (`Err`), for the rest of the host to answer.

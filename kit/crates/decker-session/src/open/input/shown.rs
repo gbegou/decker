@@ -1,5 +1,7 @@
 //! What a window draws of the selection, and what it says of the place it is at.
 
+use std::collections::BTreeMap;
+
 use decker_doc::edit::Shape;
 use decker_doc::{Block, BlockId, BlockKind, Heading, Part, Position};
 use decker_text::{CharStyle, InlineKind, Text};
@@ -60,8 +62,9 @@ pub struct Shown {
     pub only: Option<Vec<String>>,
     /// The tags they need as well, being written inside something that has them (`BlockAttrs::around`).
     pub around: Vec<Vec<String>>,
-    /// The points of the exercise the caret is in, in the edition used by itself; `None` outside any.
-    pub exercise_points: Option<f64>,
+    /// The points of the exercise the caret is in, as each edition prints it, by the name of the edition in the file.
+    /// `""` is the edition used by itself. Empty outside any exercise.
+    pub exercise_points: BTreeMap<String, f64>,
 }
 
 /// Where a caption can be typed.

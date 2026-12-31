@@ -103,7 +103,7 @@ impl Macros {
 
     /// The Python that runs the macros of a document, or why there is none.
     fn python_for(&self, place: &Place) -> python::Found {
-        let document = python::ForDocument { key: &place.key, beside: place.beside() };
+        let document = python::ForDocument { key: &place.key, beside: place.folder_seen() };
         python::find(&self.settings(), &document, python::package_folder().as_deref(), &self.pythons)
     }
 }
@@ -122,17 +122,21 @@ struct Place {
 
 impl Place {
     /// The folder the document is in as the person sees it: its own, or the one that holds its `.dkw` file.
-    fn beside(&self) -> &Path {
+    fn folder_seen(&self) -> &Path {
         if self.key == self.folder {
             return &self.folder;
         }
         self.key.parent().unwrap_or(&self.folder)
     }
 
+    /// It, as what looks for extensions takes it.
+    fn beside(&self) -> Beside<'_> {
+        Beside { folder: &self.folder, key: &self.key, presentation: self.presentation }
+    }
+
     /// The extensions there are for it.
     fn extensions(&self, settings: &Settings) -> Vec<Extension> {
-        let beside = Beside { folder: &self.folder, key: &self.key, presentation: self.presentation };
-        extensions::all(settings, Some(&beside))
+        extensions::all(settings, Some(&self.beside()))
     }
 }
 
@@ -158,7 +162,9 @@ impl Host {
             Call::SetMacroInterpreter { path, session, for_document } => {
                 self.set_interpreter(path, session, for_document)
             }
-            Call::RunMacro { session, path, consent } => self.run_macro(session, &path, consent),
+            Call::RunMacro { session, path, consent, language } => {
+                self.run_macro(session, &path, consent, language.as_deref())
+            }
             Call::StopMacro { session } => {
                 self.stop_macro(session);
                 Reply::Done
@@ -229,7 +235,7 @@ impl Host {
     fn pythons(&self, session: SessionId) -> Reply {
         let Some(place) = self.macro_place(session) else { return unknown(session) };
         let settings = self.macros.settings();
-        let mut computer = pythons::Computer::here(place.beside(), settings.folder());
+        let mut computer = pythons::Computer::here(place.folder_seen(), settings.folder());
         computer.named = pythons::of_the_launcher();
         Reply::MacroPythons(PythonList {
             pythons: computer.list(&self.macros.pythons),
