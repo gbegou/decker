@@ -140,6 +140,11 @@ export class Pythons {
     else await this.choose(reply.value);
   }
 
+  /** Hears how much came. What is said after the answer comes too late: there is nothing on its way any more. */
+  hear(done: number, total: number): void {
+    if (this.progress !== null && total > 0) this.progress = done / total;
+  }
+
   /** Removes decker's own Python. */
   async remove(): Promise<void> {
     this.problem = null;
@@ -161,7 +166,7 @@ export class Pythons {
   lines(): Line[] {
     const { list, used } = this;
     const command = (key: string, name: string, go: () => unknown, aside = ""): Line => ({ key, name, aside, detail: "", used: false, enabled: true, go });
-    const lines = (list?.pythons ?? []).map((python) => ({
+    const lines: Line[] = (list?.pythons ?? []).map((python) => ({
       key: python.path,
       name: pythonName(python),
       aside: from(python.kind),

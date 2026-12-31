@@ -133,6 +133,7 @@ Function LeaveEarlier
   ${Loop}
   Delete "$INSTDIR\decker*.exe"
   RMDir /r "$INSTDIR\python"
+  Delete "$INSTDIR\python-runtime.zip"
 FunctionEnd
 
 Section "decker"

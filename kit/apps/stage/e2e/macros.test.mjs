@@ -2,14 +2,19 @@
 // presentation from the Macros menu, and one undo takes it away.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
 
+/** The Python of this computer: a macro would ask which one first. */
+const python = execFileSync(process.platform === "win32" ? "python" : "python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+
 let rig;
 before(async () => {
   rig = await start();
+  await writeFile(join(rig.settingsFolder, "settings.toml"), `python = ${JSON.stringify(python)}\n`);
 });
 after(() => rig.stop());
 

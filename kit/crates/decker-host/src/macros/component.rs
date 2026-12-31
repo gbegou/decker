@@ -114,11 +114,12 @@ pub(crate) fn is_removable(settings: Option<&Path>) -> bool {
     named_folder().is_none() && settings.is_some_and(|settings| settings.join(FOLDER).is_dir())
 }
 
-/// The file the installer carries: beside the program on Windows, `/usr/lib/decker` on Linux, `Resources` on a Mac.
+/// The file the installer carries: beside the program on Windows, in `/usr/lib/decker` on Linux, and on a Mac in decker
+/// Write, where the other apps look too.
 fn carried() -> Option<PathBuf> {
     let program = decker_session::full_path(&std::env::current_exe().ok()?);
     let folder = program.parent()?;
-    ["", "../lib/decker", "../Resources"]
+    ["", "../lib/decker", "../Resources", "../../../decker Write.app/Contents/Resources"]
         .iter()
         .map(|place| folder.join(place).join(CARRIED))
         .find(|file| file.is_file())

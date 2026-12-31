@@ -86,7 +86,7 @@ export class Macros {
     } else if (event.type === "Output") {
       this.output = [...this.output, event.value];
     } else if (event.type === "GettingPython") {
-      this.pythons.progress = event.value.total > 0 ? event.value.done / event.value.total : 0;
+      this.pythons.hear(event.value.done, event.value.total);
     } else {
       this.running = null;
       this.end = event.value;

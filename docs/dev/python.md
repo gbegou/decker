@@ -288,13 +288,9 @@ What the scripts imply:
 
 ## 6. Finding Python and installing the package
 
-- **The person's own interpreter, never a bundled one.** A setting, *Python
-  interpreter*, in the app's settings (`apps/ui/src/settings/`). If empty: `DECKER_PYTHON`;
-  then `.venv/` in the document's folder; then `python3`, `python` (Windows: `py -3`) on
-  `PATH`. Apps started from the desktop do not see a shell's `PATH` on macOS (to verify
-  for Tauri), so the setting is the reliable way and the first-run message points to it.
-  A conda or venv interpreter is chosen by putting its path in the setting. The settings
-  show the interpreter found and its version.
+- **The person's own interpreter, or decker's.** This page first said "never a bundled one". The owner decided otherwise on
+  31 December, since macros must run where nobody installed Python. The order, the list to choose from and decker's own Python are in
+  [Python](architecture/python.md).
 - **Pure Python, no compiled part.** `pip install decker-kit` (question 1) from PyPI;
   `pip install -e kit/python` from the repository; the same package is copied into the
   app's resources for macros. One `pyproject.toml`, setuptools, no dependency.

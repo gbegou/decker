@@ -46,6 +46,7 @@
     else if (typed.trim() !== "" && !busy) void pythons.choose(typed.trim());
   }
 
+  /** Heard before the box hears it (`onkeydowncapture`): `use:dialog` keeps the keys from what is above it. */
   function keyDown(event: KeyboardEvent): void {
     if (event.key === "ArrowDown") move(1);
     else if (event.key === "ArrowUp") move(-1);
@@ -60,8 +61,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="veil" onclick={() => pythons.close()}>
   <div class="dialog pythons" role="dialog" tabindex="-1" aria-label={say("python.title")} aria-busy={busy} onclick={(event) => event.stopPropagation()} use:dialog={() => pythons.close()}>
-    {#if pythons.waiting}<p class="question">{say("python.ask")}</p>{/if}
-    <input bind:value={typed} placeholder={hint} aria-label={hint} oninput={() => (at = null)} onkeydown={keyDown} />
+    {#if pythons.waiting}<p class="ask">{say("python.ask")}</p>{/if}
+    <input bind:value={typed} placeholder={hint} aria-label={hint} oninput={() => (at = null)} onkeydowncapture={keyDown} />
     {#if pythons.problem}<p class="problem" role="alert">{pythons.problem}</p>{/if}
     {#if pythons.progress !== null}
       <p class="soft" role="status">{say("python.getting", { percent: Math.floor(pythons.progress * 100) })}</p>
@@ -103,7 +104,7 @@
     width: min(620px, 92vw);
     overflow: hidden;
   }
-  .question,
+  .ask,
   .problem,
   p.soft {
     margin: 10px 16px;
