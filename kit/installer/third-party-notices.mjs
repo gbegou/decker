@@ -164,6 +164,12 @@ function fonts() {
   }));
 }
 
+/** What decker's own Python holds, which decker gets for a person who asks (python.mjs). */
+function ownPython() {
+  const text = readFileSync(join(kit, "installer", "python-licences.txt"), "utf8").trim();
+  return [{ name: "decker's own Python", version: "", licence: "PSF-2.0 and others; the whole texts are in its LICENCES.txt", files: [{ name: "python-licences.txt", text }] }];
+}
+
 /** What is copied into the source from elsewhere, under a license that asks to be said. */
 function copied() {
   const licence = join(kit, "crates", "decker-convert", "src", "symbol_fonts.LICENSE");
@@ -221,6 +227,7 @@ export function notices() {
     part("4. Fonts for slides and for Arabic", fonts()),
     part("5. JavaScript packages compiled into the windows", npmPackages()),
     part("6. Tables copied into the programs", copied()),
+    part("7. The Python that decker can get", ownPython()),
     "",
   ].join("\n\n");
 }

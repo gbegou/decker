@@ -187,7 +187,7 @@ decker's own. What each step would need:
   version before is kept, to go back.
 - *Removal*, and what becomes of documents made with it: nothing, since a template and a macro leave plain content behind. A theme or a citation
   style must be copied into the document that uses it, or the document looks different elsewhere.
-- *Python packages from outside*: an extension that needs numpy can only say so. That waits for the decision on the Python that comes with decker.
+- *Python packages from outside*: an extension that needs numpy can only say so. [Python](python.md#packages-from-outside-design) has a design for it.
 - *Privacy*: the address is asked only when the person installs or updates.
 
 **A public catalog**, besides:

@@ -53,7 +53,7 @@ decker doctor
 ```
 
 It checks the program, the dictionaries, the fonts and Python. Each line starts with `[ok]` or `[missing]` and says
-what that part is for. You only need Python (3.10 or newer) for [macros](macros.md).
+what that part is for. You only need Python for [macros](macros.md#which-python).
 
 ## Building it yourself
 

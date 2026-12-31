@@ -211,3 +211,14 @@ Insert Markdown
 - Could not start {1}: no display was found. This is usual over ssh or on a server. Start it from the desktop of the computer.
 - Quit {1}
 - {COPIED}{1}/{inside}{VERSION}{2} ({3}). It is yours: decker never changes it.
+
+# Why decker's own Python could not be fetched.
+the server refused it (answer {code}). Try again later.
+the server took too long to answer. Try again later.
+the server could not be reached. Check the network connection, then try again.
+the connection is not secure ({why}).
+decker's Python is not complete. Try again.
+decker's Python does not start on this computer.
+decker has no settings folder on this computer.
+decker's Python is already on its way.
+decker's Python is not there.

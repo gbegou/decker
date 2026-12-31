@@ -34,6 +34,6 @@ test("the macros of a document are listed at opening without looking for Python"
   const macros = new Macros({ call } as unknown as Backend, 1);
   await macros.refresh();
   expect(asked).toEqual(["MacroList"]);
-  await macros.findPython();
+  await macros.pythons.find();
   expect(asked).toEqual(["MacroList", "MacroInterpreter"]);
 });

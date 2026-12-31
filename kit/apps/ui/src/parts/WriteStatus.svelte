@@ -11,6 +11,7 @@
   import type { OpenDocument } from "../document/open.svelte";
   import StatusBar from "./StatusBar.svelte";
   import { propertiesOf } from "../document/properties";
+  import type { Macros } from "../macros/macros.svelte";
   import { say } from "../words/words";
 
   interface Props {
@@ -28,10 +29,11 @@
     onreview?: () => void;
     /** Opens the problems; `null` while they show. */
     onproblems?: (() => void) | null;
+    macros?: Macros;
     /** Opens the panel of properties with the keyboard in it. */
     onproperties?: () => void;
   }
-  let { document, counts, zoom, onchoose, inspector = true, tracking = false, changes = 0, onreview, onproblems = null, onproperties }: Props = $props();
+  let { document, counts, zoom, onchoose, inspector = true, tracking = false, changes = 0, onreview, onproblems = null, onproperties, macros }: Props = $props();
 
   /** What the caret is in that has properties, offered while the panel is closed. */
   const properties = $derived.by(() => {
@@ -68,6 +70,7 @@
   {review}
   {document}
   {onproblems}
+  {macros}
   numbers={document.oldNumbers ? () => document.updateNumbers() : null}
   {counts}
   {zoom}

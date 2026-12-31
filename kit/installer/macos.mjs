@@ -19,6 +19,7 @@
 
 import { copyFileSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { carryPython } from "./python.mjs";
 import { apps, copyPythonPackage, freshFolder, icon, kit, notices, out, run, target, version } from "./common.mjs";
 
 /** The files decker Library opens: named by their endings, since macOS has no type for `.bib`. */
@@ -109,6 +110,8 @@ function makeApp(disk, app) {
   run("cc", ["-Os", "-Wall", "-mmacosx-version-min=10.15", "-o", own, join(kit, "crates", "decker-mac", "launcher.c")]);
   copyFileSync(icon(app, "icon.icns"), join(contents, "Resources", "icon.icns"));
   copyPythonPackage(join(contents, "Resources", "python"));
+  // Once for the four, as the library is.
+  if (app.id === "write") carryPython(join(contents, "Resources"));
   return contents;
 }
 

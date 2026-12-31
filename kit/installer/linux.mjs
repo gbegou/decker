@@ -15,6 +15,7 @@
 import { chmodSync, copyFileSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { carryPython } from "./python.mjs";
 import { apps, copyPythonPackage, fail, freshFolder, icon, notices, out, program, run, version } from "./common.mjs";
 
 /** The menu category of each app (the freedesktop menu specification's names). */
@@ -101,6 +102,7 @@ function stage(root) {
   put(root, program("decker"), join("usr", "bin", "decker"), 0o755);
   for (const app of apps) symlinkSync("decker", join(root, "usr", "bin", `decker-${app.id}`));
   copyPythonPackage(join(root, "usr", "lib", "decker", "python"));
+  carryPython(join(root, "usr", "lib", "decker"));
   text(root, join("usr", "share", "mime", "packages", "decker.xml"), mimeTypes);
   for (const app of apps) {
     if (app.entries) {

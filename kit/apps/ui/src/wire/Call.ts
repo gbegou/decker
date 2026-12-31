@@ -1197,11 +1197,27 @@ session: SessionId, } } | { "type": "MacroInterpreter", "value": {
 /**
  * The session of the document or presentation.
  */
-session: SessionId, } } | { "type": "SetMacroInterpreter", "value": { 
+session: SessionId, } } | { "type": "MacroPythons", "value": { 
 /**
- * The program.
+ * The session of the document or presentation, which may have an environment beside it.
  */
-path: string | null, } } | { "type": "RunMacro", "value": { 
+session: SessionId, } } | { "type": "GetPython", "value": { 
+/**
+ * The session of the window that is told.
+ */
+session: SessionId, } } | { "type": "StopPython" } | { "type": "RemovePython" } | { "type": "SetMacroInterpreter", "value": { 
+/**
+ * The program, or a folder.
+ */
+path: string | null, 
+/**
+ * The session of the document it is chosen in.
+ */
+session?: SessionId, 
+/**
+ * Whether it is for the document of `session` alone.
+ */
+for_document?: boolean, } } | { "type": "RunMacro", "value": { 
 /**
  * The session of the document or presentation.
  */
