@@ -26,6 +26,39 @@ const isOurs = (line) => /^#(?:[.:|]|, fuzzy)/.test(line);
 /** What tells an entry from the others: its name, or the sentence when it has none. */
 const keyOf = ({ name, english }) => name ?? `\0${english}`;
 
+const placeOf = ({ comments }) => comments.find((line) => line.startsWith("#: "));
+const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []);
+
+/** How much two sentences share, from 0 to 1: twice the words in both, over the words of each. */
+function likeness(one, other) {
+  const [a, b] = [wordsOf(one), wordsOf(other)];
+  return (2 * [...a].filter((word) => b.has(word)).length) / (a.size + b.size || 1);
+}
+
+/** From this likeness on, a new sentence is taken for an old one put otherwise. */
+const ALIKE = 0.6;
+
+/**
+ * The sentences without a name whose English was put otherwise: each new one with the entry it had before. That
+ * entry is no longer in the program, is from the same file, and is the nearest.
+ */
+function reworded(own, texts) {
+  const [now, had] = [texts, own].map((all) => new Set(all.map(keyOf)));
+  const left = new Set(own.filter((one) => one.name === null && one.text !== "" && !now.has(keyOf(one))));
+  const pairs = new Map();
+  for (const text of texts.filter((one) => one.name === null && !had.has(keyOf(one)))) {
+    const [nearest] = [...left]
+      .filter((old) => placeOf(old) === placeOf(text))
+      .map((old) => ({ old, like: likeness(old.english, text.english) }))
+      .filter(({ like }) => like >= ALIKE)
+      .sort((a, b) => b.like - a.like);
+    if (!nearest) continue;
+    left.delete(nearest.old);
+    pairs.set(keyOf(text), nearest.old);
+  }
+  return pairs;
+}
+
 /** The signs a language wants, put right by the update so that nobody has to find them on a keyboard. */
 export const SIGNS = {
   // Unbreakable spaces: before : and % and inside the quotation marks, thin before ; ? and !
@@ -52,15 +85,17 @@ export function compared(entries, texts, fits) {
   const now = new Map(texts.map((one) => [keyOf(one), one]));
   const done = new Map(own.map((one) => [keyOf(one), one]));
   const translated = own.filter(({ text }) => text !== "");
+  const otherwise = reworded(own, texts);
+  const kept = new Set(otherwise.values());
   return {
     /** Holes that differ from the English beside them: the window would show the English. */
     broken: translated.filter(({ text, english }) => !fits(text, english)),
     /** Nothing in this language: shown in English. */
-    missing: texts.filter((one) => !done.get(keyOf(one))?.text),
-    /** The English has changed since: the translation still shows if its holes fit. */
-    changed: translated.filter((one) => isFuzzy(one) || (now.get(keyOf(one)) ?? one).english !== one.english),
+    missing: texts.filter((one) => !done.get(keyOf(one))?.text && !otherwise.has(keyOf(one))),
+    /** The English has changed since. The translation still shows if its holes fit; one of a sentence without a name, after an update. */
+    changed: translated.filter((one) => kept.has(one) || isFuzzy(one) || (now.get(keyOf(one)) ?? one).english !== one.english),
     /** No longer in the program. */
-    gone: own.filter((one) => !now.has(keyOf(one))),
+    gone: own.filter((one) => !now.has(keyOf(one)) && !kept.has(one)),
   };
 }
 
@@ -69,8 +104,10 @@ export function updated(entries, texts, language) {
   const [header, ...own] = entries;
   const done = new Map(own.map((one) => [keyOf(one), one]));
   const signs = SIGNS[language] ?? ((text) => text);
+  const otherwise = reworded(own, texts);
   const brought = texts.map(({ comments, name, english }) => {
-    const old = done.get(keyOf({ name, english }));
+    const key = keyOf({ name, english });
+    const old = done.get(key) ?? otherwise.get(key);
     const theirs = old?.comments.filter((line) => !isOurs(line)) ?? [];
     const has = old && old.text !== "";
     // Kept until the translator takes the mark off: what the English was, and that it changed.

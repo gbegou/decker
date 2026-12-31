@@ -40,6 +40,19 @@ test("the update adds, marks and drops, and keeps the comments of a translator",
   assert.deepEqual(compared(after, now, fits).changed.map(({ name }) => name), ["open"]);
 });
 
+test("a sentence of the Rust side put otherwise keeps its translation, marked", () => {
+  const old = [header, entry(null, "The folder {1} is full.", "Le dossier {1} est plein.", ["#: disk.rs"]), entry(null, "Nothing to print.", "Rien.", ["#: disk.rs"])];
+  const texts = [
+    entry(null, "The folder {1} is already full.", undefined, ["#: disk.rs"]),
+    entry(null, "Nothing to print at all.", undefined, ["#: other.rs"]),
+  ];
+  const { missing, changed, gone } = compared(old, texts, fits);
+  assert.deepEqual([missing, changed, gone].map((some) => some.length), [1, 1, 1]);
+  const [, first, second] = updated(old, texts, "xx");
+  assert.deepEqual(first, entry(null, "The folder {1} is already full.", "Le dossier {1} est plein.", ["#: disk.rs", "#, fuzzy", '#| msgid "The folder {1} is full."']));
+  assert.equal(second.text, "");
+});
+
 test("French gets its unbreakable spaces and its apostrophes", () => {
   assert.equal(SIGNS.fr("Remplacer « {name} » ? L'autre : 5 % !"), "Remplacer «\u00a0{name}\u00a0»\u202f? L’autre\u00a0: 5\u00a0%\u202f!");
   assert.equal(SIGNS.fr("val :snake"), "val :snake");

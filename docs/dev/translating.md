@@ -64,6 +64,8 @@ those two lines. Poedit does it when you confirm the text.
 
 The continuous integration fails on wrong holes and never on a missing translation: whoever changes an English text
 doesn't have to speak your language. A translation goes on showing when its English has changed, if its holes still fit.
+A Rust sentence that was reworded shows in English until the update is run: the update finds its old translation by the words
+the two have in common, and marks it like the others.
 
 ## Tone
 

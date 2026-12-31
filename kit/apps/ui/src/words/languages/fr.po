@@ -16261,8 +16261,8 @@ msgid "{name} is Python {version}; macros need Python {1}.{2} or newer. Install 
 msgstr "{name} est Python {version} ; les macros ont besoin de Python {1}.{2} ou plus récent. Installez une version plus récente, puis choisissez Macros ▸ Interpréteur Python."
 
 #: decker-host/src/macros/python.rs
-msgid "{name} (Python {version}) could not import the decker package ({last}). The copy included in decker was {1}."
-msgstr "{name} (Python {version}) n’a pas pu importer le paquet decker ({last}). La copie fournie avec decker était {1}."
+msgid "{name} (Python {version}) could not import the decker_kit package ({last}). The copy included in decker was {1}."
+msgstr "{name} (Python {version}) n’a pas pu importer le paquet decker_kit ({last}). La copie fournie avec decker était {1}."
 
 #: decker-host/src/macros/python.rs
 msgid "Could not start {name}: {1}."
@@ -17041,8 +17041,8 @@ msgid "No font for reading has these characters: {1}. They are printed with the 
 msgstr "Aucune police de lecture n’a ces caractères : {1}. Ils sont imprimés avec les lettres du code, toutes de même largeur."
 
 #: decker-session/src/letters.rs
-msgid "Add a font that has them to the fonts folder of the document, such as Noto Naskh Arabic or Amiri."
-msgstr "Ajoutez une police qui les a dans le dossier fonts du document, comme Noto Naskh Arabic ou Amiri."
+msgid "Add a font that has them to the fonts folder of the document, such as one of the Noto fonts."
+msgstr "Ajoutez une police qui les a dans le dossier fonts du document, par exemple l’une des polices Noto."
 
 #: decker-session/src/letters.rs
 msgid "These characters are printed with {family}, a font of this computer: {1}."
