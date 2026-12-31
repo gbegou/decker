@@ -105,6 +105,9 @@ installed Python.
   updates and removes ([Python](architecture/python.md)). An installer can carry it.
 - **To decide by the owner**: whether the installers carry it or decker fetches it at a click (CI prints the size of both, `SIZE` in the
   packaging jobs), and where the file is published if it is fetched.
+- **Where it all comes from**, to decide later with the owner, who suggests plain GitHub repositories: decker's
+  Python as an archive attached to a release, an extension as a repository (or a folder of one) installed by its
+  address and updated from its tags, a list of known extensions as one more repository. No server of decker's own.
 - **Packages from outside** (numpy, pandas, matplotlib…): [designed](architecture/python.md#packages-from-outside-design), not built.
 - Once this is in, the built-in exam commands can give way to the [Exams pack](#exam-papers) if the owner wishes.
 
