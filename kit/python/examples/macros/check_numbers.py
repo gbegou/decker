@@ -14,7 +14,7 @@ and are left alone. Nothing is changed but the comments.
 import json
 import re
 
-import decker
+import decker_kit as decker
 
 doc = decker.current()
 if not isinstance(doc, decker.Document):

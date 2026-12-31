@@ -29,7 +29,7 @@ covered **presentations only**; there was nothing for papers. It read and wrote
 | `scripts/*.py`, side-panel list, "Run script…" | Macros stored in the deck folder | **change**: `macros/` and a Macros menu |
 | stdout/stderr shown after the run; a raising script left the deck untouched | Output and errors | **keep** the rollback; **change** to a live output panel |
 | `DECKER_PYTHON`, `python3`/`python` on `PATH`; package shipped in app resources, `DECKER_PYTHONPATH` | Finding Python | **keep**, plus a setting |
-| `python -m decker run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | Run a macro without the app | **keep** `run`; **drop** `info` (`decker check` exists) |
+| `python -m decker_kit run macro.py talk.deck [--slide] [--dry-run]`, `info`, `decker-py` | Run a macro without the app | **keep** `run`; **drop** `info` (`decker check` exists) |
 | Pure Python, no dependency, 3.9+, `unittest` | Packaging | **keep** pure Python; 3.10+, pytest |
 
 ## 2. One mechanism: a thin client of the host protocol
@@ -56,7 +56,7 @@ Rejected:
 
 What the client costs:
 
-- **A process.** Standalone, `import decker` starts the `decker` program once per script
+- **A process.** Standalone, `decker.open` starts the `decker` program once per script
   (loading fonts: well under a second, to verify). In a macro, no new process but Python.
 - **A round trip per call** over a pipe or loopback socket (well under a millisecond,
   to verify), and the JSON of what is read. Reading a whole document is one call
@@ -113,7 +113,7 @@ runs a macro, the app:
    is as before the run, as in the old code.
 
 `decker.current()` reads those variables; the same line in a standalone run raises
-`RuntimeError` unless the script is started by `python -m decker run macro.py <folder>`,
+`RuntimeError` unless the script is started by `python -m decker_kit run macro.py <folder>`,
 which opens the folder and plays the macro's part (and saves unless `--dry-run`).
 
 Output: `print` and the traceback go to stdout/stderr of the child, which the app streams
@@ -133,7 +133,7 @@ against a copy of a test folder).
 
 ```python
 import csv
-import decker
+import decker_kit as decker
 
 rows = list(csv.DictReader(open("runs.csv")))
 
@@ -157,8 +157,8 @@ with decker.create("tank-report", title="Tank runs, March") as doc:
 
 ```python
 import numpy as np
-import decker
-from decker import plot                       # needs matplotlib; imported only here
+import decker_kit as decker
+from decker_kit import plot                       # needs matplotlib; imported only here
 
 t = np.linspace(0, 10, 200)
 curves = {"fig:decay": np.exp(-t / 3), "fig:growth": 1 - np.exp(-t / 3)}
@@ -183,7 +183,7 @@ if not, `svg.fonttype = "path"` with the font set in matplotlib.
 **3. Slides from a list**
 
 ```python
-import decker
+import decker_kit as decker
 
 topics = [
     ("Why a tank", ["Cheap", "Repeatable", "Visible"]),
@@ -204,7 +204,7 @@ with decker.create_presentation("talk", title="Tank runs", theme="Plain") as pre
 **4. A lint: figures never referred to** (a macro, or standalone with `decker.open`)
 
 ```python
-import decker
+import decker_kit as decker
 
 doc = decker.current()                 # the document open in Write
 used = {ref.label for ref in doc.references()}
@@ -217,7 +217,7 @@ for fig in doc.figures():
 **5. Format the selected table** (a macro)
 
 ```python
-import decker
+import decker_kit as decker
 
 doc = decker.current()
 table = doc.selection.block
@@ -268,8 +268,8 @@ What the scripts imply:
 - **Generated types.** `ts-rs` writes TypeScript only. Each type that derives `TS`
   (about 175) also derives `schemars::JsonSchema` (schemars 1.x; it reads the same serde
   attributes). `cargo run -p decker-host --example wire` writes, beside the TypeScript,
-  `kit/python/decker/_wire/schema.json`. A stdlib-only script,
-  `kit/python/tools/wire.py`, turns it into `kit/python/decker/_wire/types.py`
+  `kit/python/decker_kit/_wire/schema.json`. A stdlib-only script,
+  `kit/python/tools/wire.py`, turns it into `kit/python/decker_kit/_wire/types.py`
   (`TypedDict`s and `Literal` unions; never edited by hand). The hand-written classes
   wrap those dicts.
 - **Stale checks.** `decker-host/tests/wire.rs` already fails when the TypeScript is stale;
@@ -359,7 +359,7 @@ need not open, design preamble).
 ## 10. Questions for the owner
 
 1. **PyPI name `decker-kit`, imported as `decker`?** Recommended: yes (`decker-slides` no
-   longer fits; whether `decker` itself is free on PyPI is to verify).
+   longer fits). Answered below: `decker-kit`, imported as `decker_kit`.
 2. **Minimum Python 3.10?** Recommended: yes.
 3. **Drop the CeTZ `add_plot`/`add_bars` for the matplotlib helper?** Recommended: yes.
 4. **A macro that fails or is stopped undoes everything it did?** Recommended: yes, as in
@@ -371,8 +371,11 @@ need not open, design preamble).
 
 The owner accepted the five recommended answers:
 
-1. The package is published as `decker-kit` and imported as `decker` (to verify: whether
-   the plain name `decker` is free).
+1. The package is published as `decker-kit` and imported as `decker_kit` (decided 31 December). The name
+   `decker` on PyPI belongs to another package, last released in 2021, whose module is also `decker`: with both
+   installed, one would overwrite the other without a word. Scripts start with `import decker_kit as decker`, so
+   the rest of each example here stays as it is. No module named `decker` is shipped; a macro that still imports
+   it is told what to write (`_macro.py`).
 2. Python 3.10 at least.
 3. The old CeTZ helpers (`add_plot`, `add_bars`) are dropped; a matplotlib helper replaces them.
 4. A macro that fails or is stopped undoes everything it did.
@@ -391,12 +394,12 @@ The owner accepted the five recommended answers:
   scripts needed: `InsertBlocks` (blocks built in Python, with their labels) and `PutPicture`
   (writes `figures/<name>`, replacing it, so a plot can be redrawn).
 - The schema of the wire: every wire type derives `schemars::JsonSchema` beside `TS`;
-  `decker-host/src/wire.rs` writes `kit/python/decker/_wire/schema.json`; the Python types
+  `decker-host/src/wire.rs` writes `kit/python/decker_kit/_wire/schema.json`; the Python types
   (`_wire/types.py`, `TypedDict`s) are generated from it by `kit/python/tools/wire.py`. Two
   tests fail when a file is stale: `decker-host/tests/wire.rs` (schema) and
   `python/tests/test_wire.py` (types). Regenerate with `cargo run -p decker-host --example wire`
   then `python3 python/tools/wire.py`.
-- The package `kit/python` (`decker-kit`, import `decker`): documents (blocks, find and
+- The package `kit/python` (`decker-kit`, import `decker_kit`): documents (blocks, find and
   replace, comments, Markdown, tables, figures, steps, diagnostics, export, PNG), the
   presentations that need no editing (open, settle, export, PNG), the matplotlib helper
   `decker.plot`, four example scripts, and pytest tests that run the real binary
@@ -419,7 +422,7 @@ The owner accepted the five recommended answers:
 - While a macro runs the window's edits to that session are refused with a message and the pages
   are read-only ("Macro running" bar with Stop); closing the document stops the macro first.
 - Interpreter order: setting `python`, `DECKER_PYTHON`, `.venv/bin/python` of the document,
-  `python3`/`python`. A chosen one is never replaced silently; version 3.10+ and `import decker`
+  `python3`/`python`. A chosen one is never replaced silently; version 3.10+ and `import decker_kit`
   are probed and the problem is shown in the panel.
 - The package comes from `DECKER_PYTHONPATH`, the `python` folder the installer puts beside the
   program (`INSTALLED_LAYOUTS` in `decker-host/src/macros/python.rs`), or a checkout of the repository.
@@ -449,6 +452,6 @@ The owner accepted the five recommended answers:
   command palette (they are in the Macros menu and the panel), Windows stop (a hard kill only).
 - Adding entries to the bibliography; `Element.style(...)`. (Slide shapes, tables, videos, Typst
   figures, the outline, the references and the builds `appear`, `disappear`, `move_to`, `color_at`
-  are done: `decker/_builds.py`, `tests/test_builds.py`, the macro `curves_one_per_click.py`.)
+  are done: `decker_kit/_builds.py`, `tests/test_builds.py`, the macro `curves_one_per_click.py`.)
 - PyPI publishing, and whether the name `decker` is free.
 - Quieter host: do not send `Delta` pushes to a client that does not want them.

@@ -52,7 +52,7 @@ Look through the file before you send it. In particular:
 - **Fonts.** A PDF contains its fonts, but a PowerPoint file only names them. On a computer without Fira Sans, PowerPoint uses
   another font, usually Calibri or Arial, and lines may break in different places. You can install Fira Sans there for free
   from [fonts.google.com](https://fonts.google.com/specimen/Fira+Sans), or set your theme to Arial before you
-  export.
+  export. Arabic is in [Noto Naskh Arabic](https://fonts.google.com/noto/specimen/Noto+Naskh+Arabic).
 - **Citations** and the bibliography become ordinary text, in your citation style.
 - **Formulas** are real PowerPoint formulas that you can edit there. Programs that can't read them, such as LibreOffice, show
   a picture instead.

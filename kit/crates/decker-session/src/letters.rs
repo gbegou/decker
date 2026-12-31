@@ -25,9 +25,11 @@ pub(crate) fn letters_said(apart: &LettersApart, place: impl Fn(&LettersApart) -
             "No font for reading has these characters: {}. They are printed with the letters of code, all as wide.",
             shown(&apart.spaced)
         );
-        said.push(Diagnostic::warning("typeset.letter-spaced", place(apart), message).with_hint(
-            "Add a font that has them to the fonts folder of the document, such as Noto Naskh Arabic or Amiri.",
-        ));
+        said.push(
+            Diagnostic::warning("typeset.letter-spaced", place(apart), message).with_hint(
+                "Add a font that has them to the fonts folder of the document, such as one of the Noto fonts.",
+            ),
+        );
     }
     said.extend(apart.borrowed.iter().map(|(family, letters)| {
         let message = format!("These characters are printed with {family}, a font of this computer: {}.", shown(letters));

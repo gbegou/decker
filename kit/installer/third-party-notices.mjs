@@ -218,7 +218,7 @@ export function notices() {
     part("1. Rust crates linked into the programs", crates()),
     part("2. Typst packages carried by the typesetter", typstPackages()),
     part("3. Spelling dictionaries", dictionaries()),
-    part("4. Fonts for slides", fonts()),
+    part("4. Fonts for slides and for Arabic", fonts()),
     part("5. JavaScript packages compiled into the windows", npmPackages()),
     part("6. Tables copied into the programs", copied()),
     "",

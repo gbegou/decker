@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from decker import plot
+from decker_kit import plot
 
 KIT = Path(__file__).resolve().parents[2]
 MANUAL = KIT.parent / "docs" / "manual" / "src"

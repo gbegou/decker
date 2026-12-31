@@ -22,11 +22,11 @@ plot = ["matplotlib", "numpy"]
 test = ["pytest"]
 
 [tool.setuptools]
-packages = ["decker", "decker._wire"]
+packages = ["decker_kit", "decker_kit._wire"]
 
 [tool.setuptools.package-data]
-decker = ["py.typed"]
-"decker._wire" = ["schema.json"]
+decker_kit = ["py.typed"]
+"decker_kit._wire" = ["schema.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

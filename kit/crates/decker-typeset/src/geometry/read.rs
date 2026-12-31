@@ -417,8 +417,10 @@ impl Reader<'_> {
             let mut left = if found.rtl { found.right - step } else { found.left };
             for place in placed.offset + within..placed.offset + within + count {
                 // The first glyph of a character wins: the hyphen added where a word is
-                // cut comes from the same place as the letter before it.
-                if let Some(slot @ None) = spots.get_mut(place) {
+                // cut comes from the same place as the letter before it. But a font of Arabic may draw the dots
+                // of a letter apart: from the right they come before it, and take no room.
+                let is_mark = |known: &Spot| known.rtl && found.rtl && known.right - known.left < 0.01;
+                if let Some(slot) = spots.get_mut(place).filter(|slot| slot.as_ref().is_none_or(is_mark)) {
                     *slot = Some(Spot { left, right: left + step, ..found });
                 }
                 left += if found.rtl { -step } else { step };

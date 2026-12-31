@@ -75,7 +75,8 @@
 //! # What is not read
 //!
 //! Shapes that are not in a SmartArt diagram (said, and left out), the layout of a
-//! co-author's file (page, margins, fonts, columns, numbering patterns), and a list of
+//! co-author's file (page, margins, columns, numbering patterns; of the fonts, only that of the text is, when
+//! decker comes with one as wide: Calibri, Arial or Helvetica), and a list of
 //! entries typed as text, which stays text.
 //!
 //! # The files of this module
@@ -322,6 +323,21 @@ pub fn import(from: &Path, to: &Path) -> Result<Imported, ConvertError> {
 }
 
 impl<'p> Importer<'p> {
+    /// The font of the text, when decker comes with one as wide; else nothing, and the layout chooses.
+    fn font_of_the_text(&self) -> String {
+        let named = match &self.styles.font {
+            styles::TextFont::Named(font) => Some(font.clone()),
+            styles::TextFont::OfTheTheme => self.package.text("word/theme/theme1.xml").and_then(|theme| {
+                let tree = roxmltree::Document::parse(&theme).ok()?;
+                let minor = tree.descendants().find(|node| node.tag_name().name() == "minorFont")?;
+                let latin = minor.children().find(|node| node.tag_name().name() == "latin")?;
+                latin.attribute("typeface").map(str::to_string)
+            }),
+            styles::TextFont::Unsaid => None,
+        };
+        named.filter(|font| decker_typeset::bundled_as_wide(font).is_some()).unwrap_or_default()
+    }
+
     /// An importer of a package, with its styles, numberings, comments and notes read.
     fn new(package: &'p Package) -> Importer<'p> {
         let styles = package.text("word/styles.xml").map(|text| styles::Styles::read(&text)).unwrap_or_default();
@@ -364,6 +380,7 @@ impl<'p> Importer<'p> {
             said: BTreeSet::new(),
         };
         importer.document.meta.language = importer.styles.language.clone();
+        importer.document.layout.text.font = importer.font_of_the_text();
         importer.comments();
         importer.bibliography.sources(package);
         importer.notes();

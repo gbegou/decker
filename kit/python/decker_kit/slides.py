@@ -2,7 +2,7 @@
 
 A :class:`Slide` or an :class:`Element` is a handle, not a copy: each time you read from it, you get the
 presentation as it is *now*. When you change one, you make an edit, as you would with the mouse in decker
-Stage (see :class:`decker.Presentation`).
+Stage (see :class:`decker_kit.Presentation`).
 """
 
 from __future__ import annotations
@@ -212,7 +212,7 @@ class Element:
     @property
     def picture(self) -> Picture:
         """The caption and credit stored with this element's picture, wherever you use it (see
-        :class:`decker.Picture`)."""
+        :class:`decker_kit.Picture`)."""
         if self.kind != "picture":
             raise TypeError(f"A {self.kind} has no picture.")
         return self._presentation.picture(self.source)
@@ -624,7 +624,7 @@ def picture_bytes(data: bytes) -> str:
 
 
 class SlideMatch:
-    """A piece of text found by :meth:`decker.Presentation.find`.
+    """A piece of text found by :meth:`decker_kit.Presentation.find`.
 
     Use it right away: once the presentation changes, the words may have moved.
     """

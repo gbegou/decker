@@ -111,7 +111,7 @@ const TERMS = [
 export function misworded(apps, spelling) {
   const kit = join(apps, "..");
   const rust = [join(kit, "crates")];
-  const sources = [...rust.flatMap((folder) => files(folder, ".rs")), ...files(join(kit, "python", "decker"), ".py")];
+  const sources = [...rust.flatMap((folder) => files(folder, ".rs")), ...files(join(kit, "python", "decker_kit"), ".py")];
   return sources.flatMap((path) =>
     plain(readFileSync(path, "utf8"), path.endsWith(".py")).flatMap(({ line, text }) => {
       const words = text.replace(/\{\w+[^}]*\}/g, "{}");

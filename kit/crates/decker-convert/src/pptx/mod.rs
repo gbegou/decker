@@ -156,6 +156,8 @@ struct Writer<'a> {
     element_language: Option<String>,
     /// The language of the passage the formula or acronym being written stands in.
     atom_language: Option<String>,
+    /// Whether the run being written has Arabic, whose font is then named.
+    arabic: bool,
     /// The bibliography and how citations are printed.
     bibliography: crate::cited::Bibliography,
     /// The list of the entries cited is written.
@@ -296,6 +298,7 @@ pub fn write(printed: &Printed<'_, Presentation>, folder: &Path) -> Result<Writt
         symbols: Symbols::new(notations, &presentation.meta.language),
         element_language: None,
         atom_language: None,
+        arabic: false,
         bibliography,
         listed: false,
         media: Vec::new(),
