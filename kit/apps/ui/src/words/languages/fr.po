@@ -11354,6 +11354,12 @@ msgctxt "manager.incomplete"
 msgid "Incomplete"
 msgstr "Incomplètes"
 
+#. status
+#: library
+msgctxt "manager.entryIncomplete"
+msgid "Incomplete"
+msgstr "Incomplète"
+
 #. option
 #: library
 msgctxt "manager.toRead"

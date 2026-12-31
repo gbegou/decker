@@ -98,7 +98,7 @@
         <span class="line">
           <span class="who">{authorsLine(entry, say("bibliography.and"), say("bibliography.etAl")) || entry.key}</span>
           <span class="year">{entry.year}</span>
-          {#if entry.missing.length > 0}<span class="badge warn">{say("manager.incomplete")}</span>{/if}
+          {#if entry.missing.length > 0}<span class="badge warn">{say("manager.entryIncomplete")}</span>{/if}
           {#if entry.summary}<span class="mark" data-tip={say("manager.summary")}><Icon name="note" size={13} /></span>{/if}
           {#if entry.attached.length > 0}<span class="mark" data-tip={say("manager.files")}><Icon name="file" size={13} /></span>{/if}
         </span>
