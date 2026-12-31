@@ -367,12 +367,16 @@ test("the first time, a library is made or chosen; the profile is kept", async (
   await page.keyboard.press("F1");
   await page.getByRole("dialog", { name: "Keyboard shortcuts" }).waitFor();
   await page.keyboard.press("Escape");
+  // The page keeps its library when it is loaded again.
   await page.reload();
-  // It is the person's now: the next window opens on it at once.
-  await button(page, "Bibliography").click();
-  await button(page, "Options").click();
-  assert.equal(await page.getByLabel("Research profile").inputValue(), "I model tidal bores.");
+  await page.getByRole("heading", { level: 1, name: "all.bib" }).waitFor();
   await page.close();
+  // It is the person's now: the next window opens on it at once.
+  const next = await rig.page();
+  await button(next, "Bibliography").click();
+  await button(next, "Options").click();
+  assert.equal(await next.getByLabel("Research profile").inputValue(), "I model tidal bores.");
+  await next.close();
 });
 
 test("what an assistant proposes waits for the person, who takes a part of it", async () => {
