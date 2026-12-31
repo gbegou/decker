@@ -40,7 +40,7 @@
 </script>
 
 <article aria-label={picture.file}>
-  <SmallPicture {library} file={picture.file} missing={picture.missing} />
+  <SmallPicture {library} file={picture.file} missing={picture.missing} large />
   <p class="file">{picture.file}</p>
   <div class="tools">
     <button type="button" class="main" disabled={!mayInsert || picture.missing} onclick={oninsert}>{say("manager.insert")}</button>
@@ -73,7 +73,6 @@
     flex-direction: column;
     gap: 10px;
     width: 100%;
-    --picture-height: 200px;
   }
   .file {
     overflow-wrap: anywhere;

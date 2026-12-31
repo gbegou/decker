@@ -11,8 +11,10 @@
     file: string;
     /** Whether the file is not in the folder. */
     missing: boolean;
+    /** Whether it is the one beside the fields, which is taller. */
+    large?: boolean;
   }
-  let { library, file, missing }: Props = $props();
+  let { library, file, missing, large = false }: Props = $props();
 
   let address: string | null = $state(null);
   let seen = $state(false);
@@ -41,7 +43,7 @@
   });
 </script>
 
-<span class="frame" {@attach inSight}>
+<span class="frame" class:large {@attach inSight}>
   {#if missing}
     <span class="missing">{say("pictures.missing")}</span>
   {:else if address}
@@ -55,12 +57,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    /* The one beside the fields is taller. */
-    height: var(--picture-height, 96px);
+    height: 96px;
     overflow: hidden;
     border-radius: var(--radius);
     /* Under every theme: most pictures are made for a white page. */
     background: var(--paper);
+  }
+  .large {
+    height: 200px;
   }
   img {
     max-width: 100%;

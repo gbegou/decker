@@ -88,7 +88,7 @@ pub enum ManagerCall {
         /// The library.
         session: SessionId,
         /// What to change.
-        change: PictureLibraryChange,
+        change: Box<PictureLibraryChange>,
     },
     /// A picture drawn small, for the list. Answered by [`ManagerReply::SmallPicture`].
     SmallPicture {

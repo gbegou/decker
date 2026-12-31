@@ -83,7 +83,7 @@ impl Host {
                 |library| said(ManagerReply::Pictures(Box::new(locked(&library).pictures_view()))),
             ),
             ManagerCall::ChangePictures { session, change } => {
-                self.change_library_of(session, |open| done(open.change_pictures(change)))
+                self.change_library_of(session, |open| done(open.change_pictures(*change)))
             }
             ManagerCall::SmallPicture { session, file } => self.small_picture(session, &file),
             ManagerCall::KeepPicture { session, path, group } => {
