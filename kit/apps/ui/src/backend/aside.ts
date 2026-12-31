@@ -21,6 +21,12 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
   // They look at the person's macros and their Python, not at the text.
   "MacroList",
   "MacroInterpreter",
+  "MacroPythons",
+  "SetMacroInterpreter",
+  // A file of some 25 MB is fetched.
+  "GetPython",
+  "StopPython",
+  "RemovePython",
   "OpenMacroFolder",
   // Where dictionaries go; the page styles there are; an address given to the browser, an export to its program.
   "DictionaryFolder",

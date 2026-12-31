@@ -9,6 +9,7 @@
   import { boxOf, languageAtCaret } from "../../slides/languageChoice";
   import { findElement } from "../../slides/model";
   import type { OpenPresentation } from "../../slides/open.svelte";
+  import type { Macros } from "../../macros/macros.svelte";
   import StatusBar from "../StatusBar.svelte";
 
   interface Props {
@@ -19,8 +20,9 @@
     onchoose: (x: number, y: number) => void;
     /** Opens the problems; `null` while they show. */
     onproblems?: (() => void) | null;
+    macros?: Macros;
   }
-  let { presentation, counts, zoom, onchoose, onproblems = null }: Props = $props();
+  let { presentation, counts, zoom, onchoose, onproblems = null, macros }: Props = $props();
 
   const name = $derived.by(() => {
     const id = boxOf(presentation.selection);
@@ -33,6 +35,7 @@
 <StatusBar
   document={presentation}
   {onproblems}
+  {macros}
   {counts}
   {zoom}
   language={{

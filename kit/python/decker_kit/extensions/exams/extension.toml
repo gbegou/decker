@@ -70,7 +70,7 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "no solution" = "sans solution"
 "The bank has no numbered question and no exercise." = "La banque n'a ni question numérotée, ni exercice."
 "You checked no question." = "Vous n'avez coché aucune question."
-"{count} question(s) inserted, {points:g} points" = "{count} question(s) insérée(s), {points:g} points"
+"{count} {count|question|questions} inserted, {points:g} {points|point|points}" = "{count} {count|question|questions} {count|insérée|insérées}, {points:g} {points|point|points}"
 
 "Draw questions" = "Tirer des questions au sort"
 "Tag" = "Marqueur"
@@ -79,7 +79,7 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "Seed" = "Graine"
 "The same number draws the same questions." = "Le même nombre tire les mêmes questions."
 "No question of the bank fits. Try another tag or more points." = "Aucune question de la banque ne convient. Essayez un autre marqueur, ou plus de points."
-"{count} question(s) drawn with seed {seed}, {points:g} points" = "{count} question(s) tirée(s) avec la graine {seed}, {points:g} points"
+"{count} {count|question|questions} drawn with seed {seed}, {points:g} {points|point|points}" = "{count} {count|question|questions} {count|tirée|tirées} avec la graine {seed}, {points:g} {points|point|points}"
 "No draw gives {asked:g} points: {found:g} is the closest below." = "Aucun tirage ne donne {asked:g} points : {found:g} est le plus proche en dessous."
 
 "First page" = "Première page"
@@ -113,7 +113,7 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "For" = "Pour"
 "The copy whose questions and points it has." = "La copie dont elle a les questions et les points."
 "No solution yet: {questions}" = "Sans solution : {questions}"
-"{count} question(s), {points:g} points" = "{count} question(s), {points:g} points"
+"{count} {count|question|questions}, {points:g} {points|point|points}" = "{count} {count|question|questions}, {points:g} {points|point|points}"
 
 "There is only one copy: there is nothing to compare." = "Il n'y a qu'une copie : rien à comparer."
 "Question {number} ({text}): {problem}" = "Question {number} ({text}) : {problem}"
@@ -123,10 +123,10 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "its solution has a tag that the copy doesn't show" = "sa solution a un marqueur que la copie n'affiche pas"
 "it has no solution" = "la question n'en a pas"
 "{copy} prints no solution: {why}" = "{copy} n'imprime pas de solution : {why}"
-"{count} problem(s)" = "{count} problème(s)"
-"The {copies} copies agree on {questions} question(s)." = "Les {copies} copies concordent sur {questions} question(s)."
+"{count} {count|problem|problems}" = "{count} {count|problème|problèmes}"
+"The {copies} copies agree on {questions} {questions|question|questions}." = "Les {copies} copies concordent sur {questions} {questions|question|questions}."
 
 "Export every copy" = "Exporter toutes les copies"
 "Folder" = "Dossier"
 "Paper" = "Sujet"
-"{count} file(s) in {folder}" = "{count} fichier(s) dans {folder}"
+"{count} {count|file|files} in {folder}" = "{count} {count|fichier|fichiers} dans {folder}"

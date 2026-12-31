@@ -232,6 +232,11 @@ impl Writer<'_> {
     fn formula(&mut self, source: &str, language: &str, origin: Origin, out: &mut Content) {
         let printed =
             math::printed(source, has_decimal_comma(language), &self.options.values_in(self.texts[origin.text].block));
+        // A word alone is a word of the text, in its font and its weight: the letter of a variant in a title.
+        if let Some(word) = self.options.values.word_of(source) {
+            out.text(word);
+            return;
+        }
         let message = math::formula_problem(source).or_else(|| self.options.refusal(source, &printed).cloned());
         let Some(message) = message else {
             self.mark_first_uses(source, out);

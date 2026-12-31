@@ -1,7 +1,7 @@
 // The words of macros: Python scripts run from the window on the open document.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, empty, error, explain, heading, help, hint, label, option, question, status, type Table } from "./kinds";
+import { command, empty, error, example, explain, heading, help, hint, label, option, question, status, type Table } from "./kinds";
 
 export const macros = {
   // Macros: Python scripts run from the window on the open document.
@@ -35,10 +35,29 @@ export const macros = {
   "macros.python": heading("Python"),
   "macros.pythonAuto": status("Automatic"),
   "macros.pythonChosen": status("Chosen by you"),
-  "macros.pythonChoose": label("Python path"),
   "macros.pythonSet": command("Use"),
   "macros.pythonAutomatic": command("Detect automatically"),
-  "macros.examples": label("Template"),
+  "python.title": heading("Python interpreter"),
+  "python.ask": question("Which Python should run your macros?"),
+  "python.filter": example("Type to filter the list"),
+  "python.pathHint": example("Path of a Python program or its folder"),
+  "python.own": option("decker's Python {version}"),
+  "python.get": command("Get decker's Python (about {size} MB)"),
+  "python.update": command("Update decker's Python to {version} (about {size} MB)"),
+  "python.remove": command("Remove decker's Python"),
+  "python.getting": status("Getting decker's Python: {percent} %"),
+  "python.looking": status("Looking for Pythons…"),
+  "python.enter": command("Enter path…"),
+  "python.browse": command("Browse…"),
+  "python.recommended": status("Recommended"),
+  "python.used": status("In use"),
+  "python.missing": status("No Python"),
+  "python.conda": status("conda"),
+  "python.venv": status("Virtual environment"),
+  "python.pyenv": status("pyenv"),
+  "python.system": status("System"),
+  "python.only": label("Document only"),
+  "macros.examples": label("Example"),
   "macros.starter": option("Commented starter"),
   "macros.newTitle": heading("New macro"),
   "macros.newName": label("Macro name"),

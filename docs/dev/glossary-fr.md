@@ -45,7 +45,8 @@ Un mot anglais a ici un seul mot français, dans toute l'interface.
 | layout (of a slide) | disposition | le mot de PowerPoint |
 | theme | thème | |
 | placeholder | emplacement réservé | |
-| template | modèle | |
+| template (document) | modèle | |
+| base layout | mise en page de base | |
 | chapter in its own file | chapitre dans son propre fichier | |
 
 ## Les mots du métier

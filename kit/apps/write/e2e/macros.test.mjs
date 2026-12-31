@@ -4,15 +4,20 @@
 // macro that comes with the document asks once before it runs.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
 import { menu, save, TEXT } from "./steps.mjs";
 
+/** The Python of this computer: a macro would ask which one first. */
+const python = execFileSync(process.platform === "win32" ? "python" : "python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+
 let rig;
 before(async () => {
   rig = await start();
+  await writeFile(join(rig.settingsFolder, "settings.toml"), `python = ${JSON.stringify(python)}\n`);
 });
 after(() => rig.stop());
 
@@ -147,7 +152,7 @@ test("a macro of an extension asks in the panel, can be copied, and an extension
   await form.getByLabel("For").selectOption({ label: "questions" });
   await form.getByRole("button", { name: "Continue" }).click();
   await page.locator("[data-outcome=Done]").waitFor();
-  assert.match(await page.locator(".macros").innerText(), /1 question\(s\), 2 points/);
+  assert.match(await page.locator(".macros").innerText(), /1 question, 2 points/);
   await save(page);
   assert.match(await readFile(file, "utf8"), /\| Total \| 2 \|/);
 

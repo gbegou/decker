@@ -560,7 +560,7 @@
     {/if}
   </div>
 
-  <SlideStatus {presentation} {counts} onproblems={view.problems ? null : () => (view.problems = true)} zoom={view.zoom} onchoose={chooseFromStatus} />
+  <SlideStatus {presentation} {macros} {counts} onproblems={view.problems ? null : () => (view.problems = true)} zoom={view.zoom} onchoose={chooseFromStatus} />
 
   {#if wordMenu}
     <SlideTextMenu

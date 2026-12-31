@@ -111,7 +111,7 @@ fn a_panel_reads_a_block_changes_a_field_and_sends_it_back() {
 
     let pdf = place.path().join("out.pdf");
     let export = call(&host, json!({"type": "ExportPdf", "value": {"session": 1, "path": pdf}}));
-    assert_eq!(export, json!({"type": "Done"}));
+    assert_eq!(export, json!({"type": "Exported", "value": []}));
     assert!(std::fs::read(&pdf).expect("the PDF is there").starts_with(b"%PDF"));
 
     // What a PDF would be, before it is made: a choice left out is as the document says.

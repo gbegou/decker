@@ -1242,11 +1242,40 @@ pub enum Call {
         /// The session of the document or presentation.
         session: SessionId,
     },
-    /// Sets the Python macros run on (a path), or `None` to let decker look for one. A setting
-    /// of the person, kept in decker's settings file. Answered by [`Reply::Done`].
+    /// Every Python of this computer, to choose the one macros run on. It looks in many folders and may start some
+    /// Pythons: asked when the list opens. Answered by [`Reply::MacroPythons`].
+    MacroPythons {
+        /// The session of the document or presentation, which may have an environment beside it.
+        session: SessionId,
+    },
+    /// Fetches decker's own Python, or a newer one in place of the one that is there, and unpacks it in the folder of
+    /// settings. Only for a click of the person: it goes to the network, unless the installer brought the file. The
+    /// window is told how far it is ([`decker_session::MacroEvent::GettingPython`]). Answered by [`Reply::Path`], its
+    /// program, once it is there and works.
+    GetPython {
+        /// The session of the window that is told.
+        session: SessionId,
+    },
+    /// Gives up fetching decker's own Python: the call that fetches it is then answered by [`Reply::Failed`]. Answered by
+    /// [`Reply::Done`].
+    StopPython,
+    /// Removes decker's own Python. What was chosen to run on it goes back to being automatic. Answered by
+    /// [`Reply::Done`].
+    RemovePython,
+    /// Sets the Python macros run on (a program, or the folder of an environment), or `None` to let decker take the
+    /// first it finds. It is tried first: [`Reply::Failed`] says why macros cannot run on it. A setting of the person,
+    /// kept in decker's settings file and never in the document. Answered by [`Reply::Done`].
     SetMacroInterpreter {
-        /// The program.
+        /// The program, or a folder.
         path: Option<String>,
+        /// The session of the document it is chosen in.
+        #[serde(default)]
+        #[ts(optional)]
+        session: Option<SessionId>,
+        /// Whether it is for the document of `session` alone.
+        #[serde(default)]
+        #[ts(as = "Option<bool>", optional)]
+        for_document: bool,
     },
     /// Runs a macro on a session. Answered at once by [`Reply::Done`] (what it does arrives as
     /// pushes of [`decker_session::MacroEvent`]), by [`Reply::MacroNeedsConsent`] the first

@@ -4,8 +4,8 @@ A macro is a small Python program that works on the open document. You could use
 check that the values in your text match your results, or to make a slide for every picture in a folder. You'll find
 the **Macros** menu in decker Write and decker Stage.
 
-You need Python 3.10 or newer, but no extra packages. decker looks for Python itself and shows which one it uses in the
-**Macros panel**. You can choose a different one there; for conda, pick its `python.exe`.
+Macros run on Python 3.10 or newer, with no extra packages. You don't have to install it first: the first time you run a
+macro, decker asks [which Python](#which-python) to use, and it may offer one of its own.
 
 ## Your first macro
 
@@ -69,7 +69,8 @@ the keyboard, give the answers with it: `--answer count=5`.
 
 ## Extensions
 
-An extension adds macros and templates to decker for one kind of work. decker comes with one, **Exams**, for decker Write. Its macros
+An extension adds macros and templates to decker for one kind of work. decker comes with two, both for decker Write. **Everyday
+documents** has [templates](#start-from-a-template) and no macros. The macros of **Exams**
 are under **Exams** at the end of the **Macros** menu, and you can find them with **Ctrl+Shift+P** too. They work like your own macros: they
 need Python, and **Undo** reverses them.
 
@@ -85,8 +86,43 @@ need Python, and **Undo** reverses them.
 | Check the answer key | Compares your copies, and finds questions without a solution |
 | Export every copy | Writes a PDF of each edition, for each variant, in one folder |
 
-Its templates are in **File, New from template**, and on the start screen: an exam with a first question, and a first page to change. A
-template doesn't need Python.
+### Start from a template
+
+Choose **File, New from template**, or click a template on the start screen. You get a copy to fill in, and the template doesn't
+change. It doesn't need Python. decker comes with these:
+
+| Template | What you get |
+|---|---|
+| Report | A summary, a table of contents and numbered sections |
+| Meeting report | Who was there, what was decided, and who does what by when |
+| Letter | Your address, the reader's, and a subject |
+| Exam | A first question, and [four copies to print](write/exams.md#start-an-exam) |
+| First page of an exam | Lines for the student's name and number |
+
+If all you want is a journal's look, you don't need a template: pick a [base layout](write/layout.md) in any document.
+
+### Make your own template
+
+Write the document, and type `TITLE` as its title: each new document gets its own title there. Save it, then make an extension for it:
+
+1. In your [settings folder](files.md#your-settings), open or make the folder `extensions`. In it, make a folder such as `my-templates`.
+2. Copy your document there, for example as `lab-report.dkw`.
+3. Beside it, make a text file named `extension.toml`:
+
+```toml
+id = "my-templates"
+name = "My templates"
+version = "1.0.0"
+works_on = "documents"
+
+[[templates]]
+path = "lab-report.dkw"
+name = "Lab report"
+description = "The sections we always have."
+```
+
+**Lab report** is then in **File, New from template**. For a second one, add another `[[templates]]` with its three lines. To give your
+templates to a colleague, send the folder.
 
 ### Turn an extension off
 
@@ -111,6 +147,28 @@ If somebody gives you an extension, it's a folder with a file named `extension.t
 macros folder, and it shows in the panel. A document can bring its own in an `extensions` folder too. The first time you run a macro
 from one, decker shows you the code and asks, because a macro can do anything on your computer that you can. It asks again when a file in
 the extension has changed.
+
+## Which Python
+
+Choose **Macros, Python interpreter…** to see every Python that decker found on your computer. The status bar and the
+**Macros panel** show the one in use, and a click on it in the status bar opens the same list.
+
+- **decker's Python** is the simplest choice if you don't use Python for anything else. If you see
+  **Get decker's Python**, click it: decker downloads it into your [settings folder](files.md#your-settings), so you don't
+  need to be an administrator. **Cancel** stops the download. Later, you can update or remove it from this list.
+- **conda environments** have their name in brackets, such as `Python 3.12.4 (thesis)`. Choose one if your macros need
+  packages like numpy that you've installed there.
+- **Virtual environments** are listed when they're in a `.venv` or `venv` folder next to your document.
+- **pyenv** versions and your system's own Pythons come last.
+
+Type a few letters to shorten the list, then press **Enter**. A Python that can't run macros is grey, and the line says why:
+it may be too old, for instance.
+
+If yours isn't there, choose **Enter path…** and type or browse to the Python program (`python.exe` on Windows). An
+environment's folder works too.
+
+Your choice applies to all your documents. To change it for the open document only, tick **Document only** before you choose. decker
+keeps this in your settings, so your co-authors can each use their own Python. **Detect automatically** forgets your choice.
 
 ## Where macros are kept
 

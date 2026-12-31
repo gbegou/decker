@@ -18,8 +18,8 @@ header = { left = "Fluid mechanics", right = "{section}" }
 footer = { left = "Midterm", center = "{page} / {pages}" }
 ```
 
-`base` is a name from **Template**. Below it, write only what you want to change: everything else stays as the
-template has it. If you misspell an option, decker keeps it, ignores it and tells you in **View, Problems**.
+`base` is a name from **Base layout**. Below it, write only what you want to change: everything else stays as the
+base layout has it. If you misspell an option, decker keeps it, ignores it and tells you in **View, Problems**.
 
 Lengths need a unit: `"25mm"`, `"2.5cm"`, `"11pt"` or `"1in"`. A choice is `true` or `false`.
 
@@ -168,7 +168,7 @@ These go under `[layout.output]`.
 | Option | What it does |
 |---|---|
 | `pdf_standard` | the PDF standard, such as `"a-2b"`; see [PDF options](write/export.md#pdf-options) |
-| `latex_class` | the journal's LaTeX class: `{ name = "jfm", options = ["lineno"], preamble = "" }`; the templates fill it in |
+| `latex_class` | the journal's LaTeX class: `{ name = "jfm", options = ["lineno"], preamble = "" }`; the journals fill it in |
 | `typst_template` | a Typst template in the document folder, such as `"template.typ"`, used instead of this layout |
 
 `preamble` is for LaTeX lines of your own, printed before `\begin{document}`.

@@ -53,6 +53,8 @@
   const selection = $derived(document.shown?.selection ?? null);
   /** The cell of a table the caret is in, if it is in one. */
   const cell = $derived(cellOf(selection));
+  /** The kinds that carry the name of a person. */
+  const NAMED: readonly string[] = ["theorem", "lemma", "proposition", "corollary"];
   /** Whether the caret is in the words of a theorem, which has a panel. */
   const inTheorem = $derived(document.shown?.shape?.type === "Theorem");
   /** Whether the caret is in a heading or a list item, which have panels. */
@@ -395,7 +397,8 @@
     {@render labelField(block)}
   {:else if block?.kind.type === "Theorem"}
     {@const theorem = block.kind.value}
-    <h2>{say("inspector.theorem")}</h2>
+    {@const known = THEOREMS.find((kind) => kind === theorem.kind)}
+    <h2>{known ? say(`shape.${known}`) : theorem.kind}</h2>
     <label>
       <span>{say("theorem.kind")}</span>
       <select
@@ -414,7 +417,7 @@
           <option value={kind}>{say(`shape.${kind}`)}</option>
         {/each}
         <!-- A kind of one's own, written in the source, is kept as it is. -->
-        {#if !THEOREMS.some((kind) => kind === theorem.kind)}
+        {#if !known}
           <option value={theorem.kind}>{theorem.kind}</option>
         {/if}
       </select>
@@ -422,7 +425,7 @@
     <label>
       <span>{say("theorem.name")}</span>
       <input
-        placeholder={say("theorem.nameHint")}
+        placeholder={NAMED.includes(theorem.kind) ? say("theorem.nameHint") : theorem.kind === "solution" ? say("theorem.solutionHint") : ""}
         {@attach kept(() => theorem.name, (typed) =>
           changeBlock((copy) => {
             if (copy.kind.type === "Theorem") copy.kind.value.name = typed.trim();
@@ -470,6 +473,9 @@
     padding: 9px 0 1px;
   }
   .inspector > :global(h2:first-child) {
+    /* As wide as the panel, so that nothing shows beside it. */
+    margin: 0 -12px;
+    padding-inline: 12px;
     position: sticky;
     top: 0;
     z-index: 1;

@@ -204,6 +204,17 @@ what a release would be with what exists today, then what is missing for one tha
    of later ones (`old_files.rs`, in [the kinds of test](building.md#what-the-tests-cover)) if a format changed.
 7. **The files**, given to people as you like: a page of GitHub's Releases takes them by hand.
 
+**decker's own Python.** With `DECKER_PACKAGE_PYTHON=carry`, as in CI, `npm run installer` also makes the file that holds it
+(`kit/installer/python.mjs`; it fetches 25 to 45 MB from GitHub), puts it in the installer and prints the size without and with it. With
+`offer` and `DECKER_PYTHON_URL`, decker fetches it instead, and the file in `kit/target/installer/python` is to be published first.
+Without either, decker offers none. See [Python](architecture/python.md).
+
+On macOS, once decker is signed: Apple's notarisation looks inside zip files, so an installer that carries this Python needs each program and
+library in it (`bin/python3`, the `.so` files) signed with the same certificate, a hardened runtime and a timestamp, before it is zipped. A program with the
+hardened runtime loads only libraries of its own team, so to use packages from outside it also needs the entitlement
+`com.apple.security.cs.disable-library-validation`. A file that decker fetches itself carries no quarantine mark, and the builds have an ad
+hoc signature, which Apple silicon asks for. None of this has been tried.
+
 **What does not exist**, and is in the [roadmap](roadmap.md):
 
 - **Signing.** Without it, Windows and macOS warn whoever downloads the installer ([below](#what-is-installed-and-where), "Not signed").

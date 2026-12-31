@@ -9,6 +9,7 @@
 
 import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
+import { carryPython } from "./python.mjs";
 import { apps, copyPythonPackage, fail, freshFolder, icon, kit, notices, out, program, run, target, version } from "./common.mjs";
 
 /** Where `makensis.exe` may be, in order: the variable MAKENSIS, the PATH, the active conda
@@ -90,6 +91,7 @@ export async function pack() {
     console.log("no WebView2Loader.dll found in the build: fine with the Microsoft toolchain, not with the GNU one");
   }
   copyPythonPackage(join(stage, "python"));
+  carryPython(stage);
   for (const file of notices) copyFileSync(file, join(stage, basename(file)));
   const file = join(out, `decker-${version()}-setup.exe`);
   run(makensis, [

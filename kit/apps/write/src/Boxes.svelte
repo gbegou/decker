@@ -105,8 +105,7 @@
       onback();
       void work.exportWith(`${choices.chapter ? document.partName : document.name}.pdf`, async (path) => {
         await keep();
-        await document.exportPdf(path, choices);
-        return [];
+        return (await document.exportPdf(path, choices)).map((one) => one.message);
       });
     }}
     onclose={() => {

@@ -318,7 +318,7 @@ test("the list of problems, once closed, stays closed until it is asked for", as
   await page.close();
 });
 
-test("the groups of the layout fold, stay as they were left, and show a mark when one is not the template's", async () => {
+test("the groups of the layout fold, stay as they were left, and show a mark when one is not the base layout's", async () => {
   const { page } = await rig.open(TEXT);
   await menu(page, "View", "toggleDocument");
   const panel = page.getByRole("region", { name: "Document" });
@@ -331,7 +331,7 @@ test("the groups of the layout fold, stay as they were left, and show a mark whe
   await panel.getByRole("button", { name: "Page", exact: true }).press("Enter");
   await panel.getByRole("button", { name: "Headings", exact: true }).click();
   // The mark of the folded group is said in words too.
-  await panel.getByRole("button", { name: "Headings Changed from the template" }).waitFor();
+  await panel.getByRole("button", { name: "Headings Changed from the base layout" }).waitFor();
   assert.equal(await panel.locator("[data-changed]").count(), 1);
   await menu(page, "View", "toggleDocument");
   await menu(page, "View", "toggleDocument");

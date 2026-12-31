@@ -9,6 +9,7 @@
   import type { Macros } from "../../macros/macros.svelte";
   import { inLanguage } from "../../macros/extensions";
   import { failureTitle } from "../../macros/macros";
+  import { pythonInUse } from "../../macros/pythons.svelte";
   import type { MacroEntry } from "../../wire/MacroEntry";
   import { say, told } from "../../words/words";
   import MacroQuestion from "./MacroQuestion.svelte";
@@ -18,12 +19,12 @@
   }
   let { macros }: Props = $props();
 
-  /** The path typed in the field of the interpreter, empty until the person types. */
-  let typed = $state("");
+  /** The Python in use, once it is known. */
+  const used = $derived(macros.pythons.used);
 
   // The panel asks the host for the list, and for the Python that runs them, when it opens.
   $effect(() => {
-    void macros.refresh().then(() => macros.findPython());
+    void macros.refresh().then(() => macros.pythons.find());
   });
 
   /** The sentence that says how the last run ended. */
@@ -111,29 +112,13 @@
   {/if}
 
   <h3>{say("macros.python")}</h3>
-  {#if macros.interpreter}
-    <p class="soft">
-      {macros.interpreter.path ?? ""}
-      {macros.interpreter.version ?? ""}
-      ({macros.interpreter.chosen ? say("macros.pythonChosen") : say("macros.pythonAuto")})
-    </p>
-    {#if macros.interpreter.problem}<p class="problem" role="alert">{told(macros.interpreter.problem)}</p>{/if}
+  {#if used}
+    <p data-python-used>{pythonInUse(used)} <span class="soft">({used.chosen ? say("macros.pythonChosen") : say("macros.pythonAuto")})</span></p>
+    {#if used.path}<p class="soft">{used.path}</p>{/if}
+    {#if used.problem}<p class="problem" role="alert">{told(used.problem)}</p>{/if}
   {/if}
-  <form
-    class="python"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void macros.choose(typed.trim() === "" ? null : typed.trim());
-    }}
-  >
-    <input bind:value={typed} aria-label={say("macros.pythonChoose")} placeholder={say("macros.pythonChoose")} />
-    <button type="submit">{say("macros.pythonSet")}</button>
-  </form>
   <div class="row">
-    <button type="button" onclick={() => {
-        typed = "";
-        void macros.choose(null);
-      }}>{say("macros.pythonAutomatic")}</button>
+    <button type="button" onclick={() => macros.pythons.show()}>{say("macroInterpreter")}</button>
     <button type="button" onclick={() => void macros.openFolder("Person")}>{say("openMacroFolder")}</button>
     <button type="button" disabled={macros.busy} onclick={() => macros.startMaking()}>{say("newMacro")}</button>
   </div>
@@ -232,13 +217,6 @@
   }
   .printed .error {
     color: var(--error);
-  }
-  .python {
-    display: flex;
-    gap: 6px;
-  }
-  .python input {
-    flex: 1;
   }
   .row {
     display: flex;

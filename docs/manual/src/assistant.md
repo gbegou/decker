@@ -97,7 +97,7 @@ well. A mark on the slide shows where each comment is; click it to read the comm
 Its edits then wait in the same panel until you accept or reject them, each with a picture of how the slide would look. If it wants to
 change a theme, a layout, or the talk's title and authors, you see a list of the changes and a sample slide.
 
-In a paper, its edits show up in the text as tracked changes. If it proposes a different template, margins, fonts or columns, that
+In a paper, its edits show up in the text as tracked changes. If it proposes a different base layout, margins, fonts or columns, that
 waits in the **Changes and comments** panel, with a preview page. Be aware that changes to a paper's title and abstract aren't
 held back: they happen right away.
 

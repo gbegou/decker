@@ -11,7 +11,7 @@ use decker_layout::ResolvedLayout;
 use decker_text::Text;
 
 use super::inline::wrap;
-use super::Writer;
+use super::{Writer, BLOCK_LABEL};
 use crate::source::{Call, Content, Value};
 
 /// How many blocks stay with what follows them. With more, half a page could be left white.
@@ -79,6 +79,8 @@ impl Writer<'_> {
             AnswerForm::None => "none",
         };
         let mut call = Call::new("decker.answer-space").arg(form);
+        // What is drawn does not say which block it is.
+        call = call.named("name", Value::Label(format!("{BLOCK_LABEL}{}", block.id.0)));
         if answer.height() * CENTIMETER > self.page_room() {
             call = call.named("long", true);
         }

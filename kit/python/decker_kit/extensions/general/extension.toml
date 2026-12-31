@@ -1,0 +1,28 @@
+# Templates for everyday documents. How an extension is made is in docs/dev/architecture/extensions.md.
+id = "general"
+name = "Everyday documents"
+description = "Templates for a report, a meeting report and a letter."
+version = "1.0.0"
+decker = ">=0.1"
+author = "The decker project"
+license = "MIT OR Apache-2.0"
+works_on = "documents"
+translated.fr = { name = "Documents courants", description = "Des modèles pour un rapport, un compte rendu de réunion et une lettre." }
+
+[[templates]]
+path = "templates/report"
+name = "Report"
+description = "A summary, a table of contents and numbered sections."
+translated.fr = { name = "Rapport", description = "Un résumé, une table des matières et des sections numérotées." }
+
+[[templates]]
+path = "templates/meeting"
+name = "Meeting report"
+description = "Who was there, what was decided, and who does what by when."
+translated.fr = { name = "Compte rendu de réunion", description = "Qui était là, ce qui a été décidé, et qui fait quoi pour quand." }
+
+[[templates]]
+path = "templates/letter"
+name = "Letter"
+description = "Your address, the reader's, and a subject."
+translated.fr = { name = "Lettre", description = "Votre adresse, celle du destinataire, et un objet." }

@@ -4,6 +4,7 @@ person would give in the window."""
 from __future__ import annotations
 
 import ast
+import json
 import os
 import re
 import subprocess
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 
 import decker_kit as decker
+from decker_kit import _words
 
 PYTHON = Path(__file__).resolve().parents[1]
 EXAMS = Path(decker.__file__).parent / "extensions" / "exams"
@@ -120,7 +122,19 @@ def test_what_the_macros_say_is_in_french_too():
     assert said - words.keys() == set(), "these have no French in extension.toml"
     assert words.keys() - said == set(), "no macro says these any more"
     for english, french in words.items():
-        assert sorted(re.findall(r"{.*?}", english)) == sorted(re.findall(r"{.*?}", french)), english
+        # A French word can agree where the English one does not: the names count, not how often.
+        assert set(re.findall(r"{(\w+)", english)) == set(re.findall(r"{(\w+)", french)), english
+
+
+def test_what_a_macro_says_agrees_with_its_numbers(monkeypatch: pytest.MonkeyPatch):
+    english = "{count} {count|question|questions}"
+    _words._words.cache_clear()
+    assert [decker.say(english, count=count) for count in (0, 1, 3)] == ["0 questions", "1 question", "3 questions"]
+    monkeypatch.setenv("DECKER_WORDS", json.dumps({english: "{count} {count|tirée|tirées}"}))
+    monkeypatch.setenv("DECKER_LANGUAGE", "fr-CA")
+    _words._words.cache_clear()
+    assert [decker.say(english, count=count) for count in (0, 1, 3)] == ["0 tirée", "1 tirée", "3 tirées"]
+    _words._words.cache_clear()
 
 
 def test_a_macro_runs_in_french(tmp_path: Path, exam: Path, monkeypatch: pytest.MonkeyPatch):
@@ -143,9 +157,19 @@ def test_an_exam_starts_from_the_template(tmp_path: Path, program: str):
         decker.create(tmp_path / "other", template="exams/none")
 
 
+@pytest.mark.parametrize("name", ["report", "meeting", "letter"])
+@pytest.mark.parametrize("language", ["en-GB", "fr-FR"])
+def test_the_templates_for_everyday_documents_print(tmp_path: Path, program: str, name: str, language: str):
+    with decker.create(tmp_path / "made", "Dam", template=f"general/{name}", language=language) as made:
+        assert made.title == "Dam" and made.metadata["language"].startswith(language[:2])
+        assert made.diagnostics() == []
+        made.export_pdf(tmp_path / "made.pdf")
+        assert (tmp_path / "made.pdf").stat().st_size > 1000
+
+
 def test_pick_questions(folder: Path, bank: Path):
     # Two questions asked one after the other: `picked` would be the second.
-    assert "2 question(s) inserted, 5 points" in run("pick_questions", folder, bank=bank, questions="1,3")
+    assert "2 questions inserted, 5 points" in run("pick_questions", folder, bank=bank, questions="1,3")
     with decker.open(folder) as made:
         assert [one["points"] for one in made.questions()] == [2, 3] and list(made.values()) == ["U", "D", "Q"]
 
@@ -154,7 +178,7 @@ def test_draw_questions(tmp_path: Path, bank: Path):
     with decker.create(tmp_path / "quiz", "Quiz", exam=True) as quiz:
         quiz.save()
     printed = run("draw_questions", tmp_path / "quiz", bank=bank, points=4, seed=7)
-    assert "2 question(s) drawn with seed 7, 4 points" in printed
+    assert "2 questions drawn with seed 7, 4 points" in printed
     with decker.open(tmp_path / "quiz") as quiz:
         assert sum(one["points"] for one in quiz.questions()) == 4
         assert quiz.blocks[-1].text == "Questions drawn from bank, seed 7." and quiz.blocks[-1].show_in == ["solution"]
@@ -230,7 +254,7 @@ def test_check_answer_key(exam: Path):
 
 def test_export_copies(exam: Path):
     run("new_variant", exam, D=1)
-    assert "8 file(s)" in run("export_copies", exam)
+    assert "8 files" in run("export_copies", exam)
     files = sorted(one.name for one in (exam.parent / "midterm PDF").iterdir())
     assert "midterm - Answer key.pdf" in files and "midterm - Answer key B.pdf" in files
 

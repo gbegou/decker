@@ -51,8 +51,8 @@ const PRINTED: usize = 60;
 struct Starting {
     /// The name of the macro.
     name: String,
-    /// What it says in the language of the window (`extensions/words.rs`); `None` for English.
-    words: Option<String>,
+    /// What it says in the language of the window (`extensions/words.rs`), and that language; `None` for English.
+    words: Option<(String, String)>,
     /// Whether somebody can answer what it asks.
     has_person: bool,
 }
@@ -76,7 +76,7 @@ impl Host {
     /// window of it with pushes. Refused with a sentence when no Python can run it, when
     /// another macro runs on the session, or (as [`Reply::MacroNeedsConsent`]) when the macro
     /// came with the document, or is in an extension that did not come with decker, and the person has not yet agreed
-    /// to run those.
+    /// to run those, or (as [`Reply::MacroNeedsPython`]) when nobody has said yet which Python runs macros.
     pub(crate) fn run_macro(&self, session: SessionId, path: &str, consent: bool, language: Option<&str>) -> Reply {
         let Some(place) = self.macro_place(session) else { return crate::host::unknown(session) };
         let file = PathBuf::from(path);
@@ -103,7 +103,11 @@ impl Host {
                 None => settings.trust_macros(&place.key),
             };
         }
-        let words = language.and_then(|to| words_for(&file, &text, &place.extensions(&settings), to));
+        if !self.python_is_settled(session, &place) {
+            return Reply::MacroNeedsPython;
+        }
+        let words =
+            language.and_then(|to| Some((words_for(&file, &text, &place.extensions(&settings), to)?, to.to_string())));
         match self.launch(session, &place, &file, Starting { name, words, has_person: true }) {
             Ok(_) => Reply::Done,
             Err(why) => Reply::Failed(why),
@@ -141,7 +145,7 @@ impl Host {
     fn launch(&self, session: SessionId, place: &Place, file: &Path, starting: Starting) -> Result<Arc<Run>, String> {
         let Starting { name, words, has_person } = starting;
         let package = python::package_folder();
-        let found = self.macros.python_for(&place.folder);
+        let found = self.macros.python_for(place);
         let Some(program) = found.program else {
             return Err(found.report.problem.unwrap_or_else(|| "Python was not found.".to_string()));
         };
@@ -174,7 +178,7 @@ impl Host {
         session: SessionId,
         place: &Place,
         file: &Path,
-        (program, package, words): (&Program, Option<&Path>, Option<String>),
+        (program, package, words): (&Program, Option<&Path>, Option<(String, String)>),
         run: &Arc<Run>,
     ) -> Result<(), String> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| error.to_string())?;
@@ -189,8 +193,8 @@ impl Host {
             // Another document that the macro opens is opened by this very decker.
             command.env("DECKER_BIN", own);
         }
-        if let Some(words) = words {
-            command.env("DECKER_WORDS", words);
+        if let Some((words, language)) = words {
+            command.env("DECKER_WORDS", words).env("DECKER_LANGUAGE", language);
         }
         let spawned = command
             .args(["-u", "-m", "decker_kit._macro"])

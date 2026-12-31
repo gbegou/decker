@@ -1,13 +1,11 @@
-# Wide margins, larger headings, the title and the section at the head of
-# the pages.
+# Wide margins, larger headings in a font without serifs, the title and the section at the head of the pages.
 base = "Technical report"
 
 [page]
 margins = { top = "30mm", bottom = "30mm", left = "30mm", right = "30mm" }
 
 [headings]
-# The font of the document, until decker carries a sans-serif one: naming a font that is
-# not there would give this one anyway, and a problem.
+font = "Liberation Sans"
 sizes = ["15pt", "12.5pt", "11pt"]
 above = "22pt"
 below = "11pt"

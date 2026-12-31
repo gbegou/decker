@@ -338,7 +338,7 @@ test("the layout of a thesis is one choice, and chapters asked for in another ha
   const size = panel.getByLabel("Heading 1 size", { exact: true });
   await panel.getByLabel("Chapter headings", { exact: true }).check();
   await until(async () => (await size.inputValue()) === "20pt", "the size of the titles of chapters");
-  await panel.getByLabel(/^Template/).selectOption("Thesis");
+  await panel.getByLabel(/^Base layout/).selectOption("Thesis");
   await until(async () => (await size.inputValue()) === "22pt", "the layout of a thesis");
   // The title has a page, and so has the one behind it: the text is on the third.
   await until(async () => (await page.locator(".sheet").count()) >= 3, "the pages of a thesis");
@@ -358,7 +358,7 @@ test("the title block and the layout are set in the panel of the document", asyn
   await panel.getByRole("textbox", { name: "Author name", exact: true }).press("Tab");
   // The name of a choice holds the words of its options: it is not matched exactly.
   await panel.getByLabel("Columns").selectOption("2");
-  await panel.getByLabel(/^Template/).selectOption("JFM");
+  await panel.getByLabel(/^Base layout/).selectOption("JFM");
   await unfold(page);
   // Every field of the layout found its value: none shows a value that is not there.
   await until(async () => (await panel.getByLabel("Text size", { exact: true }).inputValue()) === "10pt", "the layout of the journal");
