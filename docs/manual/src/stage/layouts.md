@@ -1,6 +1,6 @@
 # Layouts and themes
 
-A **theme** sets how your whole talk looks: fonts, colors, background, logo, footer. A **layout** is a type of slide that
+A **theme** sets how your whole talk looks: fonts, colors, background, logo, footer. A **[layout](../words.md#layout)** is a type of slide that
 uses the theme, such as "Title slide" or "Title and content". When you change a theme or a layout, every slide that uses
 it changes too.
 

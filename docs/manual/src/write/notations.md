@@ -1,6 +1,6 @@
 # Notations and acronyms
 
-A **notation** is a symbol with a name. You write `amplitude` in a formula and decker prints *θ₀*. If a
+A **[notation](../words.md#notation)** is a symbol with a name. You write `amplitude` in a formula and decker prints *θ₀*. If a
 referee asks for *A* instead, you change it in one place.
 
 An **acronym** prints in full the first time you use it, and short after that.
