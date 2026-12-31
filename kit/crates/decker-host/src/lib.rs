@@ -76,6 +76,7 @@ pub use macros::{
 };
 pub use manager::{
     Citing, Done as ErrandDone, Errand, Gift, ManagerCall, ManagerOptions, ManagerReply, Neighbors, OpenPlace, Shown,
+    TextsHere,
 };
 pub use messages::{Bank, Call, DrawingsAsked, ExportFormat, Now, OpenedKind, OutlineEntry, Push, Reply, SessionId};
 pub use notations::{completed as completed_notations, to_import as notations_to_import};

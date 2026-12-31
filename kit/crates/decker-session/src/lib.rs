@@ -116,7 +116,7 @@ pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
 pub use manager::{
     is_opened, read_paper, read_references, Added, EntryFiles, EntryLink, ExportForm, FieldProposal, FilePlan, FileRow,
     FileRule, FileState, FilesFiled, Filing, Focus, GivenPicture, KeptPicture, LibraryProposal, LibraryState,
-    OpenLibrary, PaperText, Profile, ProposalAnswer, ProposalKind, Proposals, Taking,
+    OpenLibrary, PaperText, PictureThere, Profile, ProposalAnswer, ProposalKind, Proposals, Taking,
 };
 pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
 pub use notations::{

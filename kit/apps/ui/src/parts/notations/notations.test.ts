@@ -28,7 +28,9 @@ import {
   sampleOf,
   sectionsOf,
   symbolLine,
+  keywordCounts,
   keywordsOf,
+  withKeywords,
   takenAtFirst,
 } from "./notations";
 
@@ -64,6 +66,13 @@ describe("names", () => {
 });
 
 describe("search", () => {
+  it("offers the keywords in use, and keeps what has all those chosen", () => {
+    const more = [...ROWS, row("speed", { keywords: ["fluid", "wave"] })];
+    expect(keywordCounts(more)).toEqual([{ keyword: "fluid", count: 2 }, { keyword: "wave", count: 1 }]);
+    expect(withKeywords(more, ["fluid", "wave"]).map((one) => one.entry.name)).toEqual(["speed"]);
+    expect(withKeywords(more, [])).toEqual(more);
+  });
+
   it("looks in names, symbols, words and keywords, every word of the query", () => {
     expect(filterRows(ROWS, "").length).toBe(3);
     expect(filterRows(ROWS, "rho").map((one) => one.entry.name)).toEqual(["density"]);

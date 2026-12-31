@@ -116,7 +116,9 @@ impl Host {
         }
         let change = Box::new(BibChange::RenameMany { keys });
         match self.call(Call::ChangeBibEntries { session, file: None, change }) {
-            Reply::BibEntriesChanged(done) => Done::Given { clashes: done.clashes, renamed: done.renamed },
+            Reply::BibEntriesChanged(done) => {
+                Done::Given { clashes: done.clashes, renamed: done.renamed, credited: false }
+            }
             Reply::Failed(why) => Done::Failed(why),
             _ => Done::NotHere,
         }

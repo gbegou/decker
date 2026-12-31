@@ -11902,6 +11902,12 @@ msgstr "Inséré dans {name}"
 
 #. status
 #: library
+msgctxt "manager.insertedCredited"
+msgid "Inserted in {name}. Its credit shows too, because its license asks for one."
+msgstr "Insérée dans {name}. Son crédit s’affiche aussi, car sa licence en demande un."
+
+#. status
+#: library
 msgctxt "manager.added"
 msgid "Added to {name}"
 msgstr "Ajouté à {name}"
@@ -13033,6 +13039,24 @@ msgstr "Déjà dans la bibliothèque"
 msgctxt "picture.differs"
 msgid "The library says something else: {fields}. Replace it?"
 msgstr "La bibliothèque dit autre chose : {fields}. Remplacer ?"
+
+#. hint
+#: library
+msgctxt "picture.librarySays"
+msgid "Your library says: {words}"
+msgstr "Votre bibliothèque indique : {words}"
+
+#. command
+#: library
+msgctxt "picture.useLibrary"
+msgid "Use library version"
+msgstr "Utiliser la version de la bibliothèque"
+
+#. status
+#: library
+msgctxt "picture.inLibrary"
+msgid "In library"
+msgstr "Dans la bibliothèque"
 
 #. command
 #: library
@@ -18166,6 +18190,30 @@ msgstr "{name} n’est pas une bibliothèque d’images. Choisissez un fichier n
 msgid "no library file is chosen"
 msgstr "aucun fichier de bibliothèque n’est choisi"
 
+#: decker-session/src/manager/content.rs
+msgid "This library holds entries, not notations."
+msgstr "Cette bibliothèque contient des entrées, pas des notations."
+
+#: decker-session/src/manager/content.rs
+msgid "This library does not hold bibliography entries."
+msgstr "Cette bibliothèque ne contient pas d’entrées bibliographiques."
+
+#: decker-session/src/manager/content.rs
+msgid "This library holds notations, not entries."
+msgstr "Cette bibliothèque contient des notations, pas des entrées."
+
+#: decker-session/src/manager/content.rs
+msgid "This library does not hold notations."
+msgstr "Cette bibliothèque ne contient pas de notations."
+
+#: decker-session/src/manager/content.rs
+msgid "This library holds pictures. Copy the files from its folder."
+msgstr "Cette bibliothèque contient des images. Copiez les fichiers depuis son dossier."
+
+#: decker-session/src/manager/content.rs
+msgid "This library does not hold pictures."
+msgstr "Cette bibliothèque ne contient pas d’images."
+
 #: decker-session/src/manager/export.rs
 msgid "Could not import {1}. Choose a file that ends in .bib, .ris or .json."
 msgstr "Impossible d’importer {1}. Choisissez un fichier qui finit par .bib, .ris ou .json."
@@ -18173,14 +18221,6 @@ msgstr "Impossible d’importer {1}. Choisissez un fichier qui finit par .bib, .
 #: decker-session/src/manager/export.rs
 msgid "The library has this name. Choose another name for the export."
 msgstr "La bibliothèque porte ce nom. Choisissez un autre nom pour l’export."
-
-#: decker-session/src/manager/export.rs
-msgid "This library holds notations, not entries."
-msgstr "Cette bibliothèque contient des notations, pas des entrées."
-
-#: decker-session/src/manager/export.rs
-msgid "This library holds entries, not notations."
-msgstr "Cette bibliothèque contient des entrées, pas des notations."
 
 #: decker-session/src/manager/files.rs
 msgid "There is no entry with the key {key}."
@@ -18207,16 +18247,8 @@ msgid "Could not {what}: {1} could not go back to {2}: {why}."
 msgstr "Impossible de {what} : {1} n’a pas pu redevenir {2} : {why}."
 
 #: decker-session/src/manager/mod.rs
-msgid "This library does not hold bibliography entries."
-msgstr "Cette bibliothèque ne contient pas d’entrées bibliographiques."
-
-#: decker-session/src/manager/mod.rs
 msgid "{1} already exists. Open it, or choose another name."
 msgstr "{1} existe déjà. Ouvrez-le, ou choisissez un autre nom."
-
-#: decker-session/src/manager/mod.rs
-msgid "This library does not hold notations."
-msgstr "Cette bibliothèque ne contient pas de notations."
 
 #: decker-session/src/manager/mod.rs
 msgid "Could not undo: another program has changed the file since."
@@ -18233,10 +18265,6 @@ msgstr "{1} n’a pas de page {first} : il a {pages} {pages|page|pages}."
 #: decker-session/src/manager/papers.rs
 msgid "This library holds notations. Drop the PDF on a bibliography."
 msgstr "Cette bibliothèque contient des notations. Déposez le PDF sur une bibliographie."
-
-#: decker-session/src/manager/pictures.rs
-msgid "This library does not hold pictures."
-msgstr "Cette bibliothèque ne contient pas d’images."
 
 #: decker-session/src/manager/pictures.rs
 msgid "Change picture"

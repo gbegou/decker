@@ -16,6 +16,7 @@
 //! | File | Contents |
 //! | --- | --- |
 //! | `mod.rs` | the open file: reading, changing, undoing, watching |
+//! | `content.rs` | what tells the kinds of libraries apart: their changes, their lists |
 //! | `export.rs` | a part of a library as a file of its own |
 //! | `files.rs` | the files of an entry: where each is, what may be opened; its pages on the web |
 //! | `pictures.rs` | the pictures of a library of them: one that comes in, one that goes to a document |
@@ -24,6 +25,7 @@
 //! | `profile.rs` | what a person looks for in a paper, and their other choices |
 //! | `storing.rs` | files kept in one folder, under the names of a pattern |
 
+mod content;
 mod export;
 mod files;
 mod papers;
@@ -32,68 +34,36 @@ mod profile;
 mod proposals;
 mod storing;
 
+use std::any::Any;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
-use decker_doc::Document;
 use decker_science::bib::{BibSource, KeyRule};
 use decker_science::notations::NotationSource;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use content::{Held, LibraryContent};
 pub use export::{read_references, ExportForm};
 pub use files::{is_opened, EntryFiles, EntryLink, FileRow, FileState};
 pub use papers::{read_paper, PaperText};
-pub use pictures::{GivenPicture, KeptPicture};
+pub use pictures::{GivenPicture, KeptPicture, PictureThere};
 pub use profile::{Focus, Profile};
 pub use proposals::{FieldProposal, LibraryProposal, ProposalAnswer, ProposalKind, Proposals};
 use storing::{put, put_back, Moved};
 pub use storing::{FilePlan, FileRule, FilesFiled, Filing};
 
-use crate::bib_entries::{bib_entries_of, BibEntries, BibEntryEdit};
+use crate::bib_entries::{BibEntries, BibEntryEdit};
 use crate::kept_text::{self, Encoding};
-use crate::library_file::{not_a_library, LibraryNotations, LibraryText};
-use crate::notations::{notations, NotationChange, Notations};
-use crate::open::{apply, apply_notations, Applied, AppliedNotations};
-use crate::open::{BibContext, NotationContext};
-use crate::picture_library::PictureSource;
+use crate::library_file::{not_a_library, LibraryNotations};
+use crate::notations::{NotationChange, Notations};
+use crate::open::{apply, BibContext};
 use crate::settings::{LibraryKind, Settings};
 use crate::written::Written;
 use crate::{BibChange, BibEntriesChanged, Done, NotationsChanged};
 
 /// How many steps can be undone.
 const STEPS: usize = 200;
-
-/// What a library file holds.
-#[derive(Debug, Clone)]
-enum Content {
-    /// The entries of a `.bib` file.
-    Bibliography(BibSource),
-    /// The entries of a notation file.
-    Notations(LibraryNotations),
-    /// What is said of the pictures of a folder.
-    Pictures(PictureSource),
-}
-
-impl Content {
-    /// Reads a text.
-    fn parse(kind: LibraryKind, text: &str) -> Content {
-        match kind {
-            LibraryKind::Bibliography => Content::Bibliography(BibSource::parse(text)),
-            LibraryKind::Notations => Content::Notations(LibraryNotations::parse(text)),
-            LibraryKind::Pictures => Content::Pictures(PictureSource::parse(text)),
-        }
-    }
-
-    /// Why the text is not what it should be. A `.bib` file with faults is read all the same, entry by entry.
-    fn error(&self) -> Option<&str> {
-        match self {
-            Content::Bibliography(_) => None,
-            Content::Notations(library) => library.set.as_ref().err().map(String::as_str),
-            Content::Pictures(source) => source.error(),
-        }
-    }
-}
 
 /// One step that can be undone: the part of the text that changed.
 #[derive(Debug, Clone)]
@@ -164,7 +134,7 @@ pub struct OpenLibrary {
     /// Its text, as last read or written.
     text: String,
     /// What the text says.
-    content: Content,
+    content: Box<dyn Held>,
     /// The encoding of the file.
     encoding: Encoding,
     /// The version of the file, as last seen.
@@ -211,6 +181,11 @@ pub struct Added {
     pub identified: bool,
 }
 
+/// The last name of a path.
+fn name_of(path: &Path) -> String {
+    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
 /// Moves the files of a step back, or once more. Copies are left alone.
 fn moved_again(files: &[Moved], back: bool) -> Result<Vec<Moved>, String> {
     let mut made: Vec<Moved> = Vec::new();
@@ -243,7 +218,7 @@ impl OpenLibrary {
         }
         let stamp = Written::of(path);
         let (text, encoding) = kept_text::read(path)?;
-        let content = Content::parse(kind, &text);
+        let content = content::read(kind, &text);
         if let Some(error) = content.error() {
             return Err(format!("{}: {error}", path.display()));
         }
@@ -319,12 +294,7 @@ impl OpenLibrary {
         if path.exists() {
             return Err(format!("{} already exists. Open it, or choose another name.", path.display()));
         }
-        let text = match kind {
-            LibraryKind::Bibliography => "",
-            LibraryKind::Notations => "languages = [\"en\"]\n",
-            LibraryKind::Pictures => "",
-        };
-        kept_text::write(path, text, Encoding::Utf8)
+        kept_text::write(path, content::new_text(kind), Encoding::Utf8)
     }
 
     /// The full path of the file.
@@ -342,25 +312,48 @@ impl OpenLibrary {
     /// The name of the file.
     #[must_use]
     pub fn name(&self) -> String {
-        self.path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+        name_of(&self.path)
+    }
+
+    /// What it holds, for the code of one kind.
+    fn content<C: LibraryContent>(&self) -> Result<&C, String> {
+        let held: &dyn Any = &*self.content;
+        held.downcast_ref().ok_or_else(|| C::NOT_THIS.to_string())
+    }
+
+    /// The list of its window; an empty one when it is of another kind.
+    fn view<C: LibraryContent>(&self) -> C::View {
+        self.content::<C>().map(|content| content.view(&self.path)).unwrap_or_default()
+    }
+
+    /// Changes what it holds and writes the file. Files that `moved` for it are kept with the step.
+    fn change<C: LibraryContent>(&mut self, change: C::Change, moved: Vec<Moved>) -> Result<C::Applied, String> {
+        self.fresh()?;
+        let mut content = self.content::<C>()?.clone();
+        let (name, applied) = content.change(change, self.keys())?;
+        self.save(name, content.kept(), moved)?;
+        Ok(applied)
+    }
+
+    /// What a document is given to take some of the entries.
+    ///
+    /// # Errors
+    ///
+    /// A sentence when an entry cannot be written.
+    pub fn given(&self, names: &[String]) -> Result<String, String> {
+        self.content.given(&self.path, names)
     }
 
     /// The entries, when it is a bibliography.
     #[must_use]
     pub fn bibliography(&self) -> Option<&BibSource> {
-        match &self.content {
-            Content::Bibliography(source) => Some(source),
-            _ => None,
-        }
+        self.content::<BibSource>().ok()
     }
 
     /// The text of the notations, when it is a notation file.
     #[must_use]
     pub fn notation_source(&self) -> Option<&NotationSource> {
-        match &self.content {
-            Content::Notations(library) => Some(&library.source),
-            _ => None,
-        }
+        self.content::<LibraryNotations>().ok().map(|library| &library.source)
     }
 
     /// What a window shows beside the entries.
@@ -380,19 +373,13 @@ impl OpenLibrary {
     /// The entries of a bibliography, for its window.
     #[must_use]
     pub fn bib_entries_view(&self) -> BibEntries {
-        self.bibliography().map(|source| bib_entries_of(&self.name(), source)).unwrap_or_default()
+        self.view::<BibSource>()
     }
 
     /// The entries of a notation file, for its window.
     #[must_use]
     pub fn notations_view(&self) -> Notations {
-        let Content::Notations(library) = &self.content else { return Notations::default() };
-        // No document: the forms shown are those of the default language of the file.
-        let mut alone = Document::default();
-        if let Ok(set) = &library.set {
-            alone.meta.language = set.default_language().to_string();
-        }
-        notations(&alone, library.set.as_ref().ok(), None)
+        self.view::<LibraryNotations>()
     }
 
     /// Reads the file again when something else wrote it. Says whether anything changed.
@@ -425,7 +412,7 @@ impl OpenLibrary {
 
     /// Takes a text as what the file holds now.
     fn holds(&mut self, text: String) {
-        self.content = Content::parse(self.kind, &text);
+        self.content = content::read(self.kind, &text);
         self.text = text;
         self.revision += 1;
     }
@@ -495,18 +482,8 @@ impl OpenLibrary {
 
     /// Changes the entries, and keeps with the step the files that `moved`.
     fn change_entries(&mut self, change: BibChange, moved: Vec<Moved>) -> Result<BibEntriesChanged, String> {
-        self.fresh()?;
-        let name = self.name();
-        let Content::Bibliography(source) = &self.content else {
-            return Err("This library does not hold bibliography entries.".to_string());
-        };
-        let mut source = source.clone();
-        let cited = source.entries().map(|entry| entry.key.clone()).collect();
-        let context = BibContext { library: None, cited, keys: self.keys() };
-        let applied: Applied = apply(&mut source, change, &context).map_err(|error| error.to_string())?;
-        self.save(applied.name, source.text(), moved)?;
-        let done = Done { revision: self.revision, caret: None };
-        Ok(applied.told(done, name))
+        let applied = self.change::<BibSource>(change, moved)?;
+        Ok(applied.told(Done { revision: self.revision, caret: None }, self.name()))
     }
 
     /// Changes the entries of a notation file. The file is written.
@@ -515,14 +492,7 @@ impl OpenLibrary {
     ///
     /// As [`OpenLibrary::change_bib_entries`].
     pub fn change_notations(&mut self, change: NotationChange) -> Result<NotationsChanged, String> {
-        self.fresh()?;
-        let Content::Notations(library) = &self.content else {
-            return Err("This library does not hold notations.".to_string());
-        };
-        let mut source = library.source.clone();
-        let applied: AppliedNotations =
-            apply_notations(&mut source, change, &NotationContext::default()).map_err(|error| error.to_string())?;
-        self.save(applied.name, source.text().to_string(), Vec::new())?;
+        let applied = self.change::<LibraryNotations>(change, Vec::new())?;
         Ok(applied.told(Done { revision: self.revision, caret: None }))
     }
 
