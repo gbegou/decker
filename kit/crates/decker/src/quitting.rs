@@ -145,10 +145,17 @@ pub fn with_menu(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
     })
 }
 
-/// The usual menu of a Mac app, in the person's language, whose Quit is ours. The system does the
-/// rest of what is in it: the names alone are given.
-fn asking_menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    type Usual = PredefinedMenuItem<Wry>;
+/// A line of the menu that the system knows.
+type Usual = PredefinedMenuItem<Wry>;
+
+/// The name of a line of the menu, in the person's language.
+#[allow(clippy::unnecessary_wraps)] // As the lines of the system take it.
+fn named(text: &str) -> Option<String> {
+    Some(told(text))
+}
+
+/// The menu with the name of the app.
+fn menu_of_app(handle: &AppHandle) -> tauri::Result<Submenu<Wry>> {
     let (config, info) = (&handle.config().bundle, handle.package_info());
     let app = &info.name;
     let about = AboutMetadata {
@@ -160,9 +167,7 @@ fn asking_menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     };
     let (line, line_before_hide, line_before_quit) =
         (Usual::separator(handle)?, Usual::separator(handle)?, Usual::separator(handle)?);
-    let (line_in_edit, line_in_window) = (Usual::separator(handle)?, Usual::separator(handle)?);
-    let named = |text: &str| Some(told(text));
-    let of_app = Submenu::with_items(
+    Submenu::with_items(
         handle,
         app,
         true,
@@ -176,7 +181,14 @@ fn asking_menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &line_before_quit,
             &MenuItem::with_id(handle, QUIT, told(&format!("Quit {app}")), true, Some("Cmd+Q"))?,
         ],
-    )?;
+    )
+}
+
+/// The usual menu of a Mac app, in the person's language, whose Quit is ours. The system does the
+/// rest of what is in it: the names alone are given.
+fn asking_menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let of_app = menu_of_app(handle)?;
+    let (line_in_edit, line_in_window) = (Usual::separator(handle)?, Usual::separator(handle)?);
     let edit = Submenu::with_items(
         handle,
         told("Edit"),
