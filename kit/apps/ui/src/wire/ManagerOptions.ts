@@ -12,6 +12,10 @@ export type ManagerOptions = {
  */
 signer: string | null, 
 /**
+ * The language of the interface, by its tag (`fr`); `None` for that of the system.
+ */
+language: string | null, 
+/**
  * Whether DOIs may be looked up.
  */
 may_look_up: boolean, 

@@ -39,14 +39,14 @@ export interface FileKind {
   /** What the box calls them: the name of "decker document" in the words table. */
   words: Name;
   /** The name a new one is proposed under, with its ending. */
-  proposed: string;
+  readonly proposed: string;
 }
 
 /** A document of decker Write. */
-export const DOCUMENT_FILE: FileKind = { extension: "dkw", words: "file.document", proposed: `${say("file.untitled")}.dkw` };
+export const DOCUMENT_FILE: FileKind = { extension: "dkw", words: "file.document", get proposed() { return `${say("file.untitled")}.dkw`; } };
 
 /** A presentation of decker Stage. */
-export const PRESENTATION_FILE: FileKind = { extension: "dks", words: "file.presentation", proposed: `${say("file.untitled")}.dks` };
+export const PRESENTATION_FILE: FileKind = { extension: "dks", words: "file.presentation", get proposed() { return `${say("file.untitled")}.dks`; } };
 
 /**
  * The path with the ending a file of that kind has: added when the person typed none

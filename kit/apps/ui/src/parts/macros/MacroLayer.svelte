@@ -9,7 +9,7 @@
   import type { Macros } from "../../macros/macros.svelte";
   import { macroFileName } from "../../macros/macros";
   import type { MacroScope } from "../../wire/MacroScope";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import { dialog } from "../dialog";
 
   interface Props {
@@ -74,7 +74,7 @@
     >
       <h2>{say("macros.newTitle")}</h2>
       <label>{say("macros.newName")} <input bind:value={name} /></label>
-      {#if macros.problem}<p class="problem" role="alert">{macros.problem}</p>{/if}
+      {#if macros.problem}<p class="problem" role="alert">{told(macros.problem)}</p>{/if}
       <label>
         {say("macros.newScope")}
         <select bind:value={scope}>

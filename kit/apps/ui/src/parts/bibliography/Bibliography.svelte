@@ -25,7 +25,7 @@
   import type { BibEntryRow } from "../../wire/BibEntryRow";
   import type { BibEntryEdit } from "../../wire/BibEntryEdit";
   import type { BibEntries } from "../../wire/BibEntries";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import ManagerFrame from "../library/ManagerFrame.svelte";
   import UnsavedForm from "../library/UnsavedForm.svelte";
   import SourceTabs from "../library/SourceTabs.svelte";
@@ -358,7 +358,7 @@
     {/if}
   {/if}
   {#if said}
-    <p class="said" class:failed role={failed ? "alert" : "status"}>{said}</p>
+    <p class="said" class:failed role={failed ? "alert" : "status"}>{told(said)}</p>
   {/if}
   {#if source === "document" && entries && entries.unknown.length > 0}
     <p class="said failed">{say("bibliography.unknown", { keys: entries.unknown.join(", ") })}</p>

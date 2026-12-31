@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import type { KeptPicture } from "../../wire/KeptPicture";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import { unsentFields } from "../../document/kept.svelte";
 
   interface Props {
@@ -24,7 +24,7 @@
     try {
       kept = await send(replace);
     } catch (error) {
-      failed = error instanceof Error ? error.message : String(error);
+      failed = told(error instanceof Error ? error.message : String(error));
     }
   }
 </script>

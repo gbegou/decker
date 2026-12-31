@@ -16,7 +16,7 @@
   import type { SharedFile } from "../session/shared.svelte";
   import { nameOf } from "../settings/settings";
   import { diagnosis } from "../diagnosis/diagnosis.svelte";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
   import DiagnosisRow from "./diagnosis/DiagnosisRow.svelte";
 
   interface Props {
@@ -111,7 +111,7 @@
     <p class="failure" role="status">{say("panel.closed")}</p>
   {/if}
   {#if document?.refused}
-    <p class="failure" role="alert">{document.refused}</p>
+    <p class="failure" role="alert">{told(document.refused)}</p>
   {/if}
 </main>
 {#if help}

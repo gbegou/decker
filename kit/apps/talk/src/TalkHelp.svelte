@@ -6,7 +6,8 @@
 <script lang="ts">
   import { keepTab } from "$ui/parts/dialog";
   import type { Registry } from "$ui/commands/registry";
-  import { onMac, shownShortcut } from "$ui/commands/shortcut";
+  import { onMac, shownKeys, shownShortcut } from "$ui/commands/shortcut";
+  import LanguageField from "$ui/parts/LanguageField.svelte";
   import DiagnosisRow from "$ui/parts/diagnosis/DiagnosisRow.svelte";
   import { SPEAKER_KEYS } from "$ui/talk/keys";
   import type { Words } from "$ui/words/en";
@@ -51,7 +52,7 @@
     <dl>
       {#each SPEAKER_KEYS as line (line.does)}
         <dt>{say(line.does as keyof Words)}</dt>
-        <dd><kbd>{line.keys}</kbd></dd>
+        <dd><kbd>{shownKeys(line.keys)}</kbd></dd>
       {/each}
       {#each shortcuts as command (command.id)}
         <dt>{say(command.id)}</dt>
@@ -60,6 +61,7 @@
     </dl>
     <p class="note">{say("talk.help.ink")}</p>
     <p class="note">{say("talk.help.oneScreen")}</p>
+    <LanguageField />
     <DiagnosisRow />
   </div>
 </div>

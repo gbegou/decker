@@ -16,7 +16,7 @@
   import type { FileMetadata } from "../wire/FileMetadata";
   import type { PdfChoices } from "../wire/PdfChoices";
   import type { SlidesPages } from "../wire/SlidesPages";
-  import { say } from "../words/words";
+  import { say, told } from "../words/words";
   import { dialog } from "./dialog";
   import { usualEdition } from "../slides/editions";
   import EditionField from "./EditionField.svelte";
@@ -244,9 +244,9 @@
               {#each checked.problems as problem}
                 <li>
                   {#if subject.reach(problem)}
-                    <button type="button" class="link" onclick={() => go(problem)}>{problem.message}</button>
+                    <button type="button" class="link" onclick={() => go(problem)}>{told(problem.message)}</button>
                   {:else}
-                    {problem.message}
+                    {told(problem.message)}
                   {/if}
                 </li>
               {/each}

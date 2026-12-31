@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { DeckNotes } from "../../talk/deck";
   import type { PdfDeck } from "../../talk/pdfDeck.svelte";
-  import { say } from "../../words/words";
+  import { say, told } from "../../words/words";
   import SpeakerNotes from "../slides/SpeakerNotes.svelte";
 
   interface Props {
@@ -76,7 +76,7 @@
       <div class="actions">
         <button type="button" onclick={keep}>{say("talk.keepNote")}</button>
         <button type="button" onclick={() => (editing = null)}>{say("talk.cancelNote")}</button>
-        {#if failure}<span class="failure" role="alert">{failure}</span>{/if}
+        {#if failure}<span class="failure" role="alert">{told(failure)}</span>{/if}
       </div>
     {:else}
       {#if notes.text.trim() === ""}

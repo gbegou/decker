@@ -1,7 +1,7 @@
 // The words of what one does in a document: the commands of decker Write, by menu.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, error, heading, explain, help, hint, label, question, type Table } from "./kinds";
+import { command, error, heading, explain, help, hint, label, name, option, question, type Table } from "./kinds";
 
 export const editing = {
   // Commands: the name on the button or in the menu, then what it does.
@@ -214,12 +214,26 @@ export const editing = {
   "newDocument": command("New document…"),
   "newDocument.help": help("Create a document. Its pictures and versions are kept in the same file."),
   "settings": command("Settings…"),
-  "settings.help": help("Set the name shown on your tracked changes and comments."),
+  "settings.help": help("Set the name shown on your tracked changes and comments, and the interface language."),
   "quit": command("Quit"),
   "quit.help": help("Close this window and every window you opened from it. decker asks about unsaved changes first."),
   "settings.title": heading("Settings"),
   "settings.name": label("Your name"),
   "settings.lead": hint("Shown on your tracked changes and comments."),
+  "settings.language": label("Interface language"),
+  "settings.systemLanguage": option("System language ({language})"),
   "settings.done": command("Apply"),
   "settings.cancel": command("Cancel"),
+
+  // The keys, as a keyboard has them written.
+  "key.Shift": name("Shift"),
+  "key.Enter": name("Enter"),
+  "key.Escape": name("Escape"),
+  "key.Delete": name("Delete"),
+  "key.Backspace": name("Backspace"),
+  "key.Space": name("Space"),
+  "key.Home": name("Home"),
+  "key.End": name("End"),
+  "key.Page Up": name("Page Up"),
+  "key.Page Down": name("Page Down"),
 } satisfies Table;

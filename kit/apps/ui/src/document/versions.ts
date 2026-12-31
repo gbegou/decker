@@ -8,6 +8,7 @@ import type { SlidesCompared } from "../wire/SlidesCompared";
 import type { Version } from "../wire/Version";
 import type { VersionId } from "../wire/VersionId";
 import type { VersionList } from "../wire/VersionList";
+import { dateLocale } from "../words/language.svelte";
 
 /** The document or the presentation the versions are of. */
 export interface Versioned {
@@ -23,7 +24,7 @@ export interface Versioned {
 
 /** Who saved a version and when, as one line: "Ana, 8 Dec 2026, 14:30". */
 export function signed(version: Version): string {
-  const when = new Date(version.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const when = new Date(version.date).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" });
   return [version.author, when].filter((part) => part !== "").join(", ");
 }
 

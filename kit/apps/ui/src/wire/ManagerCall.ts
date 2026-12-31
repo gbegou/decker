@@ -354,7 +354,11 @@ answer: ProposalAnswer, } } | { "type": "Options" } | { "type": "SetProfile", "v
 /**
  * The name; empty to sign nothing.
  */
-name: string, } } | { "type": "NewKeys", "value": { 
+name: string, } } | { "type": "SetLanguage", "value": { 
+/**
+ * Its tag (`fr`); `None` for the language of the system.
+ */
+language: string | null, } } | { "type": "NewKeys", "value": { 
 /**
  * The library.
  */

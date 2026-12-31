@@ -27,7 +27,7 @@
   import { PresentationDeck } from "$ui/talk/presentationDeck.svelte";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import type { SlideId } from "$ui/wire/SlideId";
-  import { say } from "$ui/words/words";
+  import { say, told } from "$ui/words/words";
   import { commandOfKey, commandsOf, type Window } from "./commands";
   import { Screens } from "./screens.svelte";
   import TalkHelp from "./TalkHelp.svelte";
@@ -290,7 +290,7 @@
     named={["talkBlack", "talkWhite", "talkFreeze", "talkEnd"]}
   >
     {#snippet status()}
-      {#if talk.refused}<span class="refused" role="alert">{talk.refused}</span>{/if}
+      {#if talk.refused}<span class="refused" role="alert">{told(talk.refused)}</span>{/if}
       {#if rehearsal}
         <span class="badge" data-rehearsing>{say("talk.rehearsing")}</span>
       {:else if pace}
