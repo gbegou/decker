@@ -4,9 +4,10 @@
 //! $ decker info talk
 //! Why the sea rises
 //! Ana Lopes
-//! 960 x 540 points, 3 slides, 4 clicks
-//!   1  Why the sea rises       Title slide
-//!   2  The moon pulls          Title and text, 2 clicks, shown in talk
+//! 960 x 540 points, 4 slides, 4 clicks
+//!    1  Why the sea rises       Title slide
+//!    2  The moon pulls          Title and text, 2 clicks, shown in talk
+//!    -  More on the moon        Title and text, draft
 //! Layouts: Title slide, Title and text (theme Deep)
 //! Editions: talk, handout, short (Short version), all
 //! ```
@@ -88,9 +89,12 @@ fn slides(presentation: &Presentation) {
         counted(presentation.slides().len(), "slide"),
         counted(clicks as usize, "click")
     );
-    for (index, slide) in presentation.slides().iter().enumerate() {
-        // `{:>3}` pads on the left to three characters, `{:<40}` on the right to forty.
-        println!("{:>3}  {:<40}  {}", index + 1, slide.title(), details(slide));
+    // The number the audience sees, as the list of slides in Stage has it: that of the talk, else that of the handout.
+    let shown = presentation.shown();
+    for (slide, number) in presentation.slides().iter().zip(&shown.numbers) {
+        let number = number.talk.as_deref().or(number.handout.as_deref()).unwrap_or("-");
+        // `{:>4}` pads on the left to four characters, `{:<40}` on the right to forty.
+        println!("{:>4}  {:<40}  {}", number, slide.title(), details(slide));
     }
     let layouts: Vec<String> = presentation
         .layouts()

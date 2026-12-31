@@ -48,6 +48,6 @@ else:
 note = doc.append_paragraph(line)
 note.show_in = ["solution"]
 
-print(f"{len(drawn)} question(s) drawn with seed {asked.seed}, {total:g} points")
+print(decker.say("{count} question(s) drawn with seed {seed}, {points:g} points", count=len(drawn), seed=asked.seed, points=total))
 if total < asked.points:
-    print(f"No draw gives {asked.points:g} points: {total:g} is the closest below.")
+    print(decker.say("No draw gives {asked:g} points: {found:g} is the closest below.", asked=asked.points, found=total))

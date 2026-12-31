@@ -4,8 +4,9 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
+  import { on } from "svelte/events";
   import { editionHint, editionId, editionName, newEdition, tagsOf } from "../../document/editions.svelte";
-  import { keptFields } from "../../document/kept.svelte";
+  import { keptFields, unsentFields } from "../../document/kept.svelte";
   import { TAKEN } from "../../slides/editions";
   import Icon from "../../icons/Icon.svelte";
   import type { Answers } from "../../wire/Answers";
@@ -25,6 +26,7 @@
   }
   let { editions, hasAnswers = false, points = {}, slides = false, onchange }: Props = $props();
   const kept = keptFields();
+  const unsent = unsentFields();
   const ANSWERS = ["space", "booklet", "none"] as const satisfies readonly Answers[];
   let group: HTMLElement | undefined = $state();
 
@@ -64,8 +66,20 @@
     });
   }
 
-  function makeFirst(id: string): void {
-    onchange((copy) => copy.sort((one, other) => Number(other.id === id) - Number(one.id === id)));
+  const makeFirst = (rank: number): void => onchange((copy) => copy.unshift(...copy.splice(rank, 1)));
+
+  /**
+   * Keeps the buttons in place while they are clicked. A button that takes the keyboard makes the field before send
+   * what was typed; the sentence of its edition can then have one more line, and the button is gone from under the
+   * pointer before the click ends. So the field keeps the keyboard, and sends what it has just before the click counts.
+   */
+  function buttonsHoldStill(node: HTMLElement): () => void {
+    const isButton = (event: Event): boolean => event.target instanceof Element && event.target.closest("button") !== null;
+    const stops = [
+      on(node, "mousedown", (event) => isButton(event) && event.preventDefault()),
+      on(node, "click", (event) => isButton(event) && unsent.send(), { capture: true }),
+    ];
+    return () => stops.forEach((stop) => stop());
   }
 </script>
 
@@ -74,7 +88,7 @@
   {#if count !== undefined}<p class="hint" data-edition-points>{say("edition.points", { count })}</p>{/if}
 {/snippet}
 
-<fieldset bind:this={group} data-field="editions">
+<fieldset bind:this={group} data-field="editions" {@attach buttonsHoldStill}>
   <legend>{say("edition.title")}</legend>
   {#if editions.length === 0}{@render total("")}{/if}
   {#each editions as edition, rank (rank)}
@@ -131,12 +145,11 @@
         {/if}
       {/if}
       {@render total(edition.id)}
-      {#if slides}
-        <p class="hint">{editionHint(edition, true)}</p>
-      {:else if rank === 0}
+      <p class="hint" data-edition-hint>{editionHint(edition, slides)}</p>
+      {#if !slides && rank === 0}
         <p class="hint">{say("edition.default")}</p>
-      {:else}
-        <button type="button" class="quiet first" onclick={() => makeFirst(edition.id)}>{say("edition.makeFirst")}</button>
+      {:else if !slides}
+        <button type="button" class="quiet first" onclick={() => makeFirst(rank)}>{say("edition.makeFirst")}</button>
       {/if}
       <button
         type="button"

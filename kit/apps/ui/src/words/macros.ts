@@ -50,7 +50,7 @@ export const macros = {
   "macros.consentTitle": question("Run a macro that came with this document?"),
   "macros.consentLead": hint("A macro is a Python program with full access to your files, not only to this document. Run it only if you trust where the document came from. decker asks once for this folder."),
   "macros.consentExtension": question("Run a macro from the extension {name}?"),
-  "macros.consentExtensionLead": hint("A macro is a Python program with full access to your files, not only to what is open. Run it only if you trust where the extension came from. decker asks once for each extension."),
+  "macros.consentExtensionLead": hint("A macro is a Python program with full access to your files, not only to what is open. Run it only if you trust where the extension came from. decker asks once for each extension, and again when its files change."),
   "extensions.title": heading("Extensions"),
   "extensions.on": label("On"),
   "extensions.version": status("Version {version}"),

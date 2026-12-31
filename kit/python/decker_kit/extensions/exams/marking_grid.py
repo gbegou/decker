@@ -19,7 +19,7 @@ edition = decker.ask(
         editions,
         value=next((one for one in editions if "solution" in one["shows"]), None),
         help="The copy whose questions and points it has.",
-        name=lambda one: one["name"] or "Without tagged blocks",
+        name=lambda one: one["name"] or decker.say("Without tagged blocks"),
     ),
 )
 
@@ -46,7 +46,7 @@ missing = [one["number"] for one in questions if not one["has_solution"]]
 if missing:
     line = "Sans solution : " if french else "No solution yet: "
     grid.append(doc.append_paragraph(line + ", ".join(missing)))
-    print(line + ", ".join(missing))
+    print(decker.say("No solution yet: {questions}", questions=", ".join(missing)))
 
 # Only the copies that show one of these tags print the grid: that copy, and those that show the same tags.
 for block in grid:
@@ -58,4 +58,4 @@ for one in own:
     one["shows"] = others + ["grid"] if others == same and one["exam"]["answers"] == edition["answers"] else others
 if own:
     doc.set_metadata(editions=own)
-print(f"{len(questions)} question(s), {sum(points.values()):g} points")
+print(decker.say("{count} question(s), {points:g} points", count=len(questions), points=sum(points.values())))

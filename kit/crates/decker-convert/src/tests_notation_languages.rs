@@ -89,14 +89,17 @@ fn pandoc_writes_out_what_differs_in_another_language() {
 #[test]
 fn the_clipboard_prints_the_symbols_of_each_place() {
     let set = set();
-    let context = crate::html::Context { notations: Some(&set), values: None, language: "en" };
+    let context = crate::html::Context { notations: Some(&set), values: None, by_exercise: None, language: "en" };
     let names = Names { acronyms: ["cfd".to_string()].into(), ..Names::default() };
     let text = decker_text::markdown::read("$ratio$ [et $ratio$ @cfd]{lang=\"fr\"}", &names);
     let html = crate::html::write_words(&text, None, &context);
     assert!(html.contains(r"$\alpha$") && html.contains(r"$\beta$"), "{html}");
     assert!(html.contains("fluides numériques (MFN)"), "{html}");
-    let in_french_block =
-        crate::html::write_words(&Text::from_inlines(vec![decker_text::Inline::math("ratio")]), Some("fr"), &context);
+    let in_french_block = crate::html::write_words(
+        &Text::from_inlines(vec![decker_text::Inline::math("ratio")]),
+        Some((decker_doc::BlockId(1), Some("fr"))),
+        &context,
+    );
     assert!(in_french_block.contains(r"$\beta$"), "{in_french_block}");
     let blocks = crate::html::write_document_blocks(document().blocks(), &context);
     assert!(blocks.contains(r"$\beta$"), "{blocks}");

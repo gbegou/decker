@@ -6,8 +6,11 @@
 //! as a line naming the picture, since a file in the document's folder means nothing to
 //! another program.
 
-use decker_doc::{Align, Block, BlockKind, Figure, Heading, ListItem, Table, Theorem};
+use std::collections::BTreeMap;
+
+use decker_doc::{Align, Block, BlockId, BlockKind, Figure, Heading, ListItem, Table, Theorem};
 use decker_science::notations::NotationSet;
+use decker_science::values::EXERCISE_POINTS;
 use decker_science::Values;
 use decker_text::Text;
 
@@ -21,11 +24,19 @@ pub struct Context<'a> {
     pub notations: Option<&'a NotationSet>,
     /// Its named values.
     pub values: Option<&'a Values>,
+    /// What `val.exercisePoints` is in each block that prints it (`decker_doc::exercise_points`).
+    pub by_exercise: Option<&'a BTreeMap<BlockId, f64>>,
     /// The language of the document (`Metadata::language`).
     pub language: &'a str,
 }
 
 impl<'a> Context<'a> {
+    /// The values with the points of the exercise a block is in; `None` when the block does not print them.
+    fn values_in(&self, block: BlockId) -> Option<Values> {
+        let points = self.by_exercise?.get(&block)?;
+        Some(self.values.cloned().unwrap_or_default().with_number(EXERCISE_POINTS, *points))
+    }
+
     /// The fragment a writing starts with, in a block of language `block`.
     fn fragment(&self, block: Option<&str>) -> Fragment<'a> {
         Fragment {
@@ -44,10 +55,12 @@ pub fn write_text(text: &Text) -> String {
     write_words(text, None, &Context::default())
 }
 
-/// Words of a block in `block` (its language, when it has one) of a document, as inline
+/// Words of a document, in the block of the first number (its language beside, when it has one), as inline
 /// HTML: [`write_text`], formulas and acronyms printed as the document prints them.
-pub fn write_words(text: &Text, block: Option<&str>, context: &Context<'_>) -> String {
-    let mut fragment = context.fragment(block);
+pub fn write_words(text: &Text, block: Option<(BlockId, Option<&str>)>, context: &Context<'_>) -> String {
+    let own = block.and_then(|(block, _)| context.values_in(block));
+    let mut fragment = context.fragment(block.and_then(|(_, language)| language));
+    fragment.values = own.as_ref().or(context.values);
     let mut out = text_html(text, &mut fragment);
     out.push_str(&notes_html(&fragment));
     out
@@ -74,9 +87,11 @@ pub fn write_blocks(blocks: &[BlockKind]) -> String {
 /// Blocks of a document as an HTML fragment: [`write_blocks`], formulas and acronyms
 /// printed as the document prints them, in the language of each block.
 pub fn write_document_blocks(blocks: &[Block], context: &Context<'_>) -> String {
+    let own: Vec<Option<Values>> = blocks.iter().map(|block| context.values_in(block.id)).collect();
     let mut writer = Writer { fragment: context.fragment(None), out: String::new(), lists: Vec::new() };
-    for block in blocks {
+    for (block, own) in blocks.iter().zip(&own) {
         writer.fragment.block = block.attrs.language.clone();
+        writer.fragment.values = own.as_ref().or(context.values);
         writer.block(&block.kind);
     }
     writer.finish()

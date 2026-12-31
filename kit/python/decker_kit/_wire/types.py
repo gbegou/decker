@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "e930996eb65a941a"
+SCHEMA_FINGERPRINT = "c0d9c73e0ed4ae5a"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -1954,7 +1954,11 @@ class Call_SetMacroInterpreter(t.TypedDict):
     value: "Call_SetMacroInterpreter_Value"
 
 
-class Call_RunMacro_Value(t.TypedDict):
+class _Call_RunMacro_Value_Optional(t.TypedDict, total=False):
+    language: t.Optional[str]
+
+
+class Call_RunMacro_Value(_Call_RunMacro_Value_Optional):
     consent: bool
     path: str
     session: "SessionId"
@@ -7037,7 +7041,6 @@ class _Shown_Optional(t.TypedDict, total=False):
     caption_place: t.Optional["CaptionPlace"]
     caret: t.Optional["Caret"]
     chapter_file: t.Optional[str]
-    exercise_points: t.Optional[float]
     heading: t.Optional["BlockId"]
     language: t.Optional[str]
     only: t.Optional[t.List[str]]
@@ -7052,6 +7055,7 @@ class Shown(_Shown_Optional):
     boxes: t.List["Spot"]
     cells: t.List["CellPlace"]
     empty_caption: bool
+    exercise_points: t.Dict[str, float]
     selection: "Selection"
     style: "CharStyle"
 

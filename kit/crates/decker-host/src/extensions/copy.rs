@@ -74,14 +74,20 @@ fn noted(text: &str, note: &str) -> String {
 
 /// Whether a macro is a copy of one of these extensions whose text is another by now.
 pub(crate) fn is_outdated(source: &str, extensions: &[Extension]) -> bool {
-    let changed = |note: &str| {
-        let (place, rest) = note.split_once(VERSION)?;
-        let (id, file) = place.split_once('/')?;
-        let mark = rest.split_once('(')?.1.split_once(')')?.0;
-        let extension = extensions.iter().find(|one| one.id == id && one.problem.is_none())?;
+    let changed = |(extension, file, mark): (&Extension, &str, &str)| {
         Some(fingerprint(&read_text(&Path::new(&extension.folder).join(file))?) != mark)
     };
-    source.lines().find_map(|line| line.strip_prefix(COPIED)).and_then(changed).unwrap_or(false)
+    origin(source, extensions).and_then(changed).unwrap_or(false)
+}
+
+/// Where a copy comes from: the extension, the file in it, and the fingerprint that this had. `None` when the macro is
+/// no copy, or the extension is not there.
+pub(super) fn origin<'a>(source: &'a str, extensions: &'a [Extension]) -> Option<(&'a Extension, &'a str, &'a str)> {
+    let (place, rest) = source.lines().find_map(|line| line.strip_prefix(COPIED))?.split_once(VERSION)?;
+    let (id, file) = place.split_once('/')?;
+    let mark = rest.split_once('(')?.1.split_once(')')?.0;
+    let extension = extensions.iter().find(|one| one.id == id && one.problem.is_none())?;
+    Some((extension, file, mark))
 }
 
 #[cfg(test)]

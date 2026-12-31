@@ -238,11 +238,14 @@ impl OpenDocument {
         options
     }
 
-    /// The points of the exercise the caret is in, as the edition used by itself prints it; `None` outside any.
-    pub(super) fn points_here(&self) -> Option<f64> {
+    /// The points of the exercise the caret is in, as each edition prints it, by its name in the file; `""` is the one
+    /// used by itself. Empty outside any exercise.
+    pub(super) fn points_here(&self) -> BTreeMap<String, f64> {
         let has_answers = self.document.blocks().iter().any(|block| block.kind.answer().is_some());
-        let block = self.block_here().filter(|_| has_answers)?;
-        points_around(self.document.blocks(), block, self.document.shown_tags())
+        let Some(block) = self.block_here().filter(|_| has_answers) else { return BTreeMap::new() };
+        let of = |id: String, shows: &[String]| Some((id, points_around(self.document.blocks(), block, shows)?));
+        let named = self.editions().into_iter().filter_map(|edition| of(edition.id, &edition.shows));
+        named.chain(of(String::new(), self.document.shown_tags())).collect()
     }
 
     /// The points that each edition prints, added up, by its name in the file; nothing for one without points.

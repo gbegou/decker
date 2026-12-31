@@ -75,9 +75,14 @@ pub struct Measures {
 /// bits, as 16 hexadecimal digits. Line ends are read as `\n`. The Python package computes
 /// the same number from its copy of the schema.
 pub fn fingerprint(text: &str) -> String {
+    fingerprint_of_bytes(text.replace("\r\n", "\n").as_bytes())
+}
+
+/// The same of any file, as it is.
+pub(crate) fn fingerprint_of_bytes(bytes: &[u8]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.replace("\r\n", "\n").bytes() {
-        hash ^= u64::from(byte);
+    for byte in bytes {
+        hash ^= u64::from(*byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     format!("{hash:016x}")

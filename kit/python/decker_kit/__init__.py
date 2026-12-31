@@ -24,6 +24,7 @@ from . import errors, fields
 from ._ask import ask
 from ._transport import find_program, shared
 from ._version import __version__
+from ._words import say
 from .blocks import (
     AnswerSpace,
     Block,
@@ -57,7 +58,7 @@ from .sharing import Choice, Received, Version, join
 from .slides import Element, ElementGone, Rect, Slide, SlideMatch
 
 __all__ = [
-    "open", "create", "create_presentation", "import_file", "questions", "join", "current", "ask", "show",
+    "open", "create", "create_presentation", "import_file", "questions", "join", "current", "ask", "say", "show",
     "Document", "Presentation", "Slide", "Element", "Rect", "ElementGone", "SlideMatch", "PresentationSelection", "Picture", "Block", "Paragraph", "Heading", "ListItem", "Quote", "Theorem", "PageBreak", "AnswerSpace",
     "Equation", "Code", "Figure", "Table", "Cell", "TableColumn",
     "Match", "Reference", "Chapter", "Citation", "Entry", "Selection", "Measures", "Diagnostic", "Version", "Received", "Choice",

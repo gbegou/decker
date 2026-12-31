@@ -9605,8 +9605,8 @@ msgstr "Exécuter une macro de l’extension {name} ?"
 #. hint
 #: macros
 msgctxt "macros.consentExtensionLead"
-msgid "A macro is a Python program with full access to your files, not only to what is open. Run it only if you trust where the extension came from. decker asks once for each extension."
-msgstr "Une macro est un programme Python qui a accès à tous vos fichiers, pas seulement à ce qui est ouvert. Ne l’exécutez que si vous avez confiance dans la provenance de l’extension. decker pose la question une fois pour chaque extension."
+msgid "A macro is a Python program with full access to your files, not only to what is open. Run it only if you trust where the extension came from. decker asks once for each extension, and again when its files change."
+msgstr "Une macro est un programme Python qui a accès à tous vos fichiers, pas seulement à ce qui est ouvert. Ne l’exécutez que si vous avez confiance dans la provenance de l’extension. decker pose la question une fois pour chaque extension, puis à chaque changement de ses fichiers."
 
 #. heading
 #: macros
@@ -12852,7 +12852,7 @@ msgstr "La bibliothèque dit autre chose : {fields}. Remplacer ?"
 #: library
 msgctxt "picture.librarySays"
 msgid "Your library says: {words}"
-msgstr "Votre bibliothèque indique : {words}"
+msgstr "Votre bibliothèque indique : {words}"
 
 #. command
 #: library

@@ -109,7 +109,8 @@ with a page break.
 
 If somebody gives you an extension, it's a folder with a file named `extension.toml`. Put the folder in `extensions`, next to your
 macros folder, and it shows in the panel. A document can bring its own in an `extensions` folder too. The first time you run a macro
-from one, decker shows you the code and asks, because a macro can do anything on your computer that you can.
+from one, decker shows you the code and asks, because a macro can do anything on your computer that you can. It asks again when a file in
+the extension has changed.
 
 ## Where macros are kept
 

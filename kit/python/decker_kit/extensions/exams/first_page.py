@@ -43,4 +43,4 @@ for edition in own:
     others = [tag for tag in edition["shows"] if tag != "cover"]
     edition["shows"] = others + ["cover"] if edition in chosen else others
 doc.set_metadata(editions=own)
-print("First page added to:", ", ".join(one["name"] or one["id"] for one in chosen))
+print(decker.say("First page added to: {copies}", copies=", ".join(one["name"] or one["id"] for one in chosen)))

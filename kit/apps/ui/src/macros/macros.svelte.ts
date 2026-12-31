@@ -22,6 +22,7 @@ import type { SessionId } from "../wire/SessionId";
 import type { MenuEntry } from "../parts/Menus.svelte";
 import type { Place } from "../commands/search";
 import { onMac, shortcutOf, shownShortcut, type Pressed } from "../commands/shortcut";
+import { shownLanguage } from "../words/language.svelte";
 import { say } from "../words/words";
 import { inLanguage, macroOf, templatesOf, used } from "./extensions";
 
@@ -198,7 +199,7 @@ export class Macros {
   /** Runs a macro; a first run of one that came with the document, or in an extension the person added, asks for consent first. */
   async run(path: string, consent = false): Promise<void> {
     const reply = await this.act(() =>
-      this.backend.call({ type: "RunMacro", value: { session: this.session, path, consent } }),
+      this.backend.call({ type: "RunMacro", value: { session: this.session, path, consent, language: shownLanguage() } }),
     );
     if (reply?.type === "MacroNeedsConsent") this.consent = reply.value;
     else this.consent = null;
