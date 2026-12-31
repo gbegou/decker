@@ -243,6 +243,7 @@ impl Host {
             styles: STYLES.iter().map(|(name, shown)| ((*name).to_string(), (*shown).to_string())).collect(),
             bibliography: place(LibraryKind::Bibliography),
             notations: place(LibraryKind::Notations),
+            pictures: place(LibraryKind::Pictures),
         }
     }
 
@@ -300,8 +301,13 @@ impl Host {
         let (kind, text) = {
             let open = locked(&library);
             let kind = open.kind();
-            let form = if kind == LibraryKind::Notations { ExportForm::Notations } else { ExportForm::Bibtex };
-            match open.exported(&names, form) {
+            let text = match kind {
+                LibraryKind::Bibliography => open.exported(&names, ExportForm::Bibtex),
+                LibraryKind::Notations => open.exported(&names, ExportForm::Notations),
+                // The pictures are read where they go (`pictures.rs`).
+                LibraryKind::Pictures => Ok(open.path().display().to_string()),
+            };
+            match text {
                 Ok(text) => (kind, text),
                 Err(why) => return Reply::Failed(why),
             }

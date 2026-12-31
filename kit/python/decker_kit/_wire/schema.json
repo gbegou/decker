@@ -11552,6 +11552,28 @@
         }
       ]
     },
+    "KeptPicture": {
+      "properties": {
+        "differ": {
+          "items": {
+            "$ref": "#/$defs/PictureField"
+          },
+          "type": "array"
+        },
+        "file": {
+          "type": "string"
+        },
+        "how": {
+          "$ref": "#/$defs/Taking"
+        }
+      },
+      "required": [
+        "file",
+        "how",
+        "differ"
+      ],
+      "type": "object"
+    },
     "Key": {
       "oneOf": [
         {
@@ -12247,6 +12269,10 @@
         {
           "const": "Notations",
           "type": "string"
+        },
+        {
+          "const": "Pictures",
+          "type": "string"
         }
       ]
     },
@@ -12289,6 +12315,27 @@
         "keywords",
         "in_document",
         "differs"
+      ],
+      "type": "object"
+    },
+    "LibraryPictures": {
+      "properties": {
+        "keywords": {
+          "items": {
+            "$ref": "#/$defs/KeywordCount"
+          },
+          "type": "array"
+        },
+        "pictures": {
+          "items": {
+            "$ref": "#/$defs/PictureRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "pictures",
+        "keywords"
       ],
       "type": "object"
     },
@@ -13058,6 +13105,198 @@
                 "session",
                 "names",
                 "form"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Pictures",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ChangePictures",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "change": {
+                  "$ref": "#/$defs/PictureLibraryChange"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "change"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SmallPicture",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "file"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "KeepPicture",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "group": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "path": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "KeepPictureData",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "data": {
+                  "type": "string"
+                },
+                "group": {
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "name",
+                "data"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SendPicture",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "alt": {
+                  "type": "string"
+                },
+                "clash": {
+                  "$ref": "#/$defs/OnClash"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "file",
+                "alt",
+                "clash"
               ],
               "type": "object"
             }
@@ -14084,6 +14323,12 @@
             "null"
           ]
         },
+        "pictures": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "profile": {
           "$ref": "#/$defs/Profile"
         },
@@ -14173,6 +14418,57 @@
             },
             "value": {
               "$ref": "#/$defs/LibraryState"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Pictures",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/LibraryPictures"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SmallPicture",
+              "type": "string"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PictureKept",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/KeptPicture"
             }
           },
           "required": [
@@ -17247,6 +17543,30 @@
       },
       "type": "object"
     },
+    "PictureField": {
+      "oneOf": [
+        {
+          "const": "Caption",
+          "type": "string"
+        },
+        {
+          "const": "Credit",
+          "type": "string"
+        },
+        {
+          "const": "License",
+          "type": "string"
+        },
+        {
+          "const": "Link",
+          "type": "string"
+        },
+        {
+          "const": "Alt",
+          "type": "string"
+        }
+      ]
+    },
     "PictureInfo": {
       "properties": {
         "caption": {
@@ -17270,6 +17590,157 @@
         "caption",
         "credit"
       ],
+      "type": "object"
+    },
+    "PictureLibraryChange": {
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "Set",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "texts": {
+                  "$ref": "#/$defs/PictureTexts"
+                }
+              },
+              "required": [
+                "file",
+                "texts"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "Remove",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "files"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PictureRow": {
+      "properties": {
+        "alt": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "credit": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "license": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "file",
+        "caption",
+        "credit",
+        "license",
+        "link",
+        "alt",
+        "keywords",
+        "missing"
+      ],
+      "type": "object"
+    },
+    "PictureTexts": {
+      "properties": {
+        "alt": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caption": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "credit": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "keywords": {
+          "default": null,
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "license": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "Place": {

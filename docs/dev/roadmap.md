@@ -124,10 +124,9 @@ installed Python. Today a macro needs a Python 3.10 or newer that decker finds o
 
 - [Pictures of layouts, and themes](architecture/themes.md) for Stage: a proposal that waits for the owner.
 - The French interface.
-- **A library of pictures**, optional, like the libraries of entries and notations: a picture that is used
-  often keeps its caption and its credit from one document to the next. Most pictures will never be in it, so
-  nothing may depend on it: a picture works the same without. To be designed once the caption and credit of
-  a picture are in use.
+- The rest of [the library of pictures](architecture/pictures.md#the-library), whose first part works: tell a document that the
+  library has another caption now, drag a picture from the window to a page, find it from an assistant, a script and
+  the command line.
 
 ## When the lists above are empty: the audit cycle
 

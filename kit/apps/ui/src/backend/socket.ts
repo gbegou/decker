@@ -11,7 +11,7 @@ import type { Reply } from "../wire/Reply";
 import type { Backend, ClipboardContents, Listener } from "./backend";
 import { openWritten } from "./written";
 import { contentsNow, writeRich } from "./clipboard";
-import { askPath, DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, exportFilter, fileFilter, withExtension, type FileKind } from "./files";
+import { askPath, DOCUMENT_FILE, endingOf, EXPORT_ENDINGS, exportFilter, fileFilter, libraryFilter, withExtension, type FileKind } from "./files";
 import { say } from "../words/words";
 
 /** Whether the page only notes what it would open (see `addressOpener`). */
@@ -169,7 +169,7 @@ export class SocketBackend implements Backend {
   }
 
   async chooseLibrary(kind: LibraryKind): Promise<string | null> {
-    return askPath((kind === "Notations" ? fileFilter("file.notations", "toml") : fileFilter("file.bibtex", "bib")).name);
+    return askPath(libraryFilter(kind).name);
   }
 
   async chooseTarget(proposed: string): Promise<string | null> {

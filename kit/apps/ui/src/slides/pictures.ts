@@ -10,7 +10,7 @@ import type { Size } from "../wire/Size";
 import type { SlideSource } from "./source";
 
 /** The endings of the names of pictures the typesetter reads. */
-const ENDINGS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf"];
+export const PICTURE_ENDINGS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf"];
 
 /** The ending a kind of picture is written with, by its media type. */
 const ENDING_OF_TYPE: Record<string, string> = {
@@ -28,7 +28,7 @@ const LARGEST = 0.5;
 /** Whether a file is a picture decker can show: by its name, else by its media type. */
 export function isPicture(name: string, type: string): boolean {
   const ending = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
-  return ENDINGS.includes(ending) || type in ENDING_OF_TYPE;
+  return PICTURE_ENDINGS.includes(ending) || type in ENDING_OF_TYPE;
 }
 
 /**
@@ -37,7 +37,7 @@ export function isPicture(name: string, type: string): boolean {
  */
 export function pictureName(name: string, type: string): string {
   const ending = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
-  if (ENDINGS.includes(ending)) return name;
+  if (PICTURE_ENDINGS.includes(ending)) return name;
   const stem = name === "" ? "pasted" : name;
   return `${stem}.${ENDING_OF_TYPE[type] ?? "png"}`;
 }

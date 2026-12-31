@@ -7,8 +7,9 @@
 
 use decker_science::bib::KeyRule;
 use decker_session::{
-    BibEntryEdit, BibEntryField, EntryFiles, ExportForm, FilePlan, FileRule, FilesFiled, Filing, LibraryKind,
-    LibraryProposal, LibraryState, OnClash, Profile, ProposalAnswer, Taking,
+    BibEntryEdit, BibEntryField, EntryFiles, ExportForm, FilePlan, FileRule, FilesFiled, Filing, KeptPicture,
+    LibraryKind, LibraryPictures, LibraryProposal, LibraryState, OnClash, PictureLibraryChange, Profile,
+    ProposalAnswer, Taking,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -76,6 +77,57 @@ pub enum ManagerCall {
         names: Vec<String>,
         /// What to write.
         form: ExportForm,
+    },
+    /// The pictures of a library of them. Answered by [`ManagerReply::Pictures`].
+    Pictures {
+        /// The library.
+        session: SessionId,
+    },
+    /// Change what a library says of its pictures, or take some out. Answered by [`crate::Reply::Done`].
+    ChangePictures {
+        /// The library.
+        session: SessionId,
+        /// What to change.
+        change: PictureLibraryChange,
+    },
+    /// A picture drawn small, for the list. Answered by [`ManagerReply::SmallPicture`].
+    SmallPicture {
+        /// The library.
+        session: SessionId,
+        /// The file of the picture in it.
+        file: String,
+    },
+    /// Copy a picture file into the library. Answered by [`ManagerReply::PictureKept`].
+    KeepPicture {
+        /// The library.
+        session: SessionId,
+        /// The path of the file.
+        path: String,
+        /// The number of the drop it is of: files of one drop are one step of undo.
+        group: Option<u64>,
+    },
+    /// The same with a file dropped in a browser, which has no path. Answered by [`ManagerReply::PictureKept`].
+    KeepPictureData {
+        /// The library.
+        session: SessionId,
+        /// The name of the file.
+        name: String,
+        /// Its bytes, in base64.
+        data: String,
+        /// The number of the drop it is of.
+        group: Option<u64>,
+    },
+    /// Copy a picture of a document into the person's own library, with its caption and its credit. Answered by
+    /// [`ManagerReply::PictureKept`], or [`ManagerReply::NoLibrary`] when they have no library of pictures.
+    SendPicture {
+        /// The session of the document or presentation.
+        session: SessionId,
+        /// The file, as figures and slides name it.
+        file: String,
+        /// The description it has where it was chosen.
+        alt: String,
+        /// Whether what the library says otherwise is replaced (`Replace`) or named in the answer.
+        clash: OnClash,
     },
     /// The text of a file to import (`.bib`, `.ris`, `.json`, `.txt`), whatever its encoding.
     /// Answered by [`ManagerReply::Text`].
@@ -349,6 +401,8 @@ pub struct ManagerOptions {
     pub bibliography: Option<String>,
     /// The path of the person's notation library.
     pub notations: Option<String>,
+    /// The path of the person's library of pictures.
+    pub pictures: Option<String>,
 }
 
 /// What a window of a library is answered.
@@ -366,6 +420,12 @@ pub enum ManagerReply {
     NoLibrary,
     /// Where the library is and what can be undone.
     State(LibraryState),
+    /// The pictures of a library.
+    Pictures(Box<LibraryPictures>),
+    /// A small picture, as a PNG in base64; `None` when the file is missing or cannot be drawn.
+    SmallPicture(Option<String>),
+    /// A picture was given to a library: what became of it.
+    PictureKept(KeptPicture),
     /// What was asked for as a text: a file to import, or entries in another form.
     Text(String),
     /// Entries as a style prints them: key and HTML, those that could be read.

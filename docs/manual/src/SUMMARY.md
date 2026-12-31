@@ -50,6 +50,7 @@
 
 - [Your bibliography library](library/bibliography.md)
 - [Your notation library](library/notations.md)
+- [Your picture library](library/pictures.md)
 
 # More
 

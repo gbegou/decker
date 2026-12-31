@@ -42,8 +42,8 @@ const ASIDE: ReadonlySet<Call["type"]> = new Set<Call["type"]>([
   "SharedName",
 ]);
 
-/** The questions about a library that take long: doi.org answers when it likes, a PDF is read. */
-const SLOW_QUESTIONS: ReadonlySet<ManagerCall["type"]> = new Set<ManagerCall["type"]>(["LookUp", "Show", "Places", "UsedIn", "Formatted"]);
+/** The questions about a library that take long: doi.org answers when it likes, a photograph is drawn small. */
+const SLOW_QUESTIONS: ReadonlySet<ManagerCall["type"]> = new Set<ManagerCall["type"]>(["LookUp", "Show", "Places", "UsedIn", "Formatted", "SmallPicture"]);
 
 /** Whether a call goes at once, whatever is still waiting for its answer. */
 export function standsAside(call: Call): boolean {

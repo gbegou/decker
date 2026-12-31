@@ -4,6 +4,7 @@
   same words come back wherever the picture is; the two boxes are of this place alone.
 -->
 <script lang="ts">
+  import { isDrawing } from "../../document/drawing";
   import { keptFields, unsentFields } from "../../document/kept.svelte";
   import { plainOf, textOf } from "../../document/plain";
   import { changeOf, infoOf, offered, offerWords } from "../../document/pictureInfo";
@@ -11,7 +12,9 @@
   import type { PictureChange } from "../../wire/PictureChange";
   import type { PictureInfo } from "../../wire/PictureInfo";
   import { say } from "../../words/words";
+  import type { KeptPicture } from "../../wire/KeptPicture";
   import WrappedField from "../WrappedField.svelte";
+  import SendPicture from "./SendPicture.svelte";
 
   interface Props {
     /** The file, as the figure or the slide names it. */
@@ -26,6 +29,8 @@
     onSlide?: boolean;
     /** Asks what the file of a picture says of itself. */
     says: (file: string) => Promise<PictureInfo | null>;
+    /** Sends it to the person's library of pictures; `replace` changes what the library says otherwise. */
+    onsend: (file: string, replace: boolean) => Promise<KeptPicture | null>;
     /** Called with a change of what is known of the picture. */
     onchange: (change: PictureChange) => void;
     /** Shows the caption here, or not. */
@@ -33,7 +38,7 @@
     /** Shows the credit at a place, or not. */
     oncredit: (place: CreditPlace) => void;
   }
-  let { file, pictures, captioned, credit, onSlide = false, says, onchange, oncaption, oncredit }: Props = $props();
+  let { file, pictures, captioned, credit, onSlide = false, says, onsend, onchange, oncaption, oncredit }: Props = $props();
   const kept = keptFields();
   const unsent = unsentFields();
 
@@ -148,6 +153,11 @@
         {/each}
       </select>
     </label>
+  {/if}
+  <!-- A drawing is a folder of the document, not a file a library can hold. -->
+  {#if !isDrawing(file)}
+    <!-- What was said of one picture is not said of the next. -->
+    {#key file}<SendPicture send={(replace) => onsend(file, replace)} />{/key}
   {/if}
 </div>
 

@@ -23,6 +23,7 @@
 //! |---|---|
 //! | `spelling` | which words are wrong |
 //! | `source_view` | the text of the Source panel, and where each block or slide is in it |
+//! | `picture_library` | the person's own pictures, which decker Library keeps and documents copy from |
 //! | `library`, `notation_library`, over `library_file` | the person's own bibliography and notations, from which documents take |
 //! | `manager` | such a file open by itself, in decker Library |
 //! | `settings` | the settings of the person |
@@ -67,6 +68,7 @@ mod others;
 mod pdf_check;
 mod pdf_choices;
 pub mod pdf_notes;
+mod picture_library;
 mod places;
 mod project;
 mod put_whole;
@@ -110,8 +112,8 @@ pub use library_file::{LibraryFile, LibraryText, Presence};
 pub use macros::{MacroEnd, MacroEvent, MacroOutcome};
 pub use manager::{
     is_opened, read_paper, read_references, Added, EntryFiles, EntryLink, ExportForm, FieldProposal, FilePlan, FileRow,
-    FileRule, FileState, FilesFiled, Filing, Focus, LibraryProposal, LibraryState, OpenLibrary, PaperText, Profile,
-    ProposalAnswer, ProposalKind, Proposals, Taking,
+    FileRule, FileState, FilesFiled, Filing, Focus, GivenPicture, KeptPicture, LibraryProposal, LibraryState,
+    OpenLibrary, PaperText, Profile, ProposalAnswer, ProposalKind, Proposals, Taking,
 };
 pub use notation_library::{LibraryNotation, NotationLibrary, NotationLibraryChange, NotationLibraryView};
 pub use notations::{
@@ -130,10 +132,13 @@ pub use pdf_check::{check_pdf, check_slides_pdf};
 // It is kept in the presentation, and named with the calls that make the PDF.
 pub use decker_slides::{Sheets, SlidesPages};
 pub use pdf_choices::{pages_of, slides_of, GivenMetadata, PdfChoices};
+pub use picture_library::{
+    LibraryPicture, LibraryPictures, PictureField, PictureLibraryChange, PictureRow, PictureSource, PictureTexts,
+};
 pub use project::{OpenProject, ProjectRequest, ProjectSession};
 pub use receiving::{TheirCopy, TheirFile, Told};
 pub use recovery::has_unsaved_work;
-pub use settings::{LibraryKind, Settings, SettingsError, SETTINGS_FILE};
+pub use settings::{LibraryKind, Settings, SettingsError, PICTURES_FILE, SETTINGS_FILE};
 pub use slides::{
     create_drawing, create_presentation, create_presentation_with, drawing_folder, ElementFrame, LayerPicture,
     MisspeltSlide, OpenPresentation, Pointer, Presenting, SlideDelta, SlideHistory, SlideInput, SlideLayer,

@@ -245,3 +245,55 @@ fn a_misspelt_word_of_a_presentation_is_corrected_ignored_and_learnt() {
         assert_eq!(call(host, "Suggest", json!({"session": session, "at": wrong_place}))["type"], "Failed");
     });
 }
+
+/// A picture Typst reads.
+const PICTURE: &str =
+    "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='9' height='9'/></svg>";
+
+/// Asks something of the libraries, and gives the reply of the manager.
+fn manager(host: &Host, kind: &str, value: Value) -> Value {
+    asked(host, "Manager", json!({"type": kind, "value": value}))
+}
+
+#[test]
+fn a_picture_goes_from_a_document_to_the_library_and_from_it_to_a_presentation() {
+    at_home("a_picture_goes_from_a_document_to_the_library_and_from_it_to_a_presentation", |host, home| {
+        let text = "+++\n[[pictures]]\nfile = \"figures/tank.svg\"\ncaption = \"The tank.\"\ncredit = \"Ana\"\n+++\n\nWords.\n";
+        let paper = document(host, home, text);
+        std::fs::create_dir_all(home.join("paper/figures")).expect("made");
+        std::fs::write(home.join("paper/figures/tank.svg"), PICTURE).expect("written");
+        let send = |file: &str| json!({"session": paper, "file": file, "alt": "A tank.", "clash": "Ask"});
+        // Without a library, the window is told so and nothing is written.
+        assert_eq!(manager(host, "SendPicture", send("figures/tank.svg"))["type"], "NoLibrary");
+
+        let path = home.join("Pictures/pictures.toml");
+        let library = json!({"kind": "Pictures", "path": path});
+        assert_eq!(call(host, "Manager", json!({"type": "Create", "value": library}))["type"], "Done");
+        assert_eq!(call(host, "Manager", json!({"type": "Choose", "value": library}))["type"], "Done");
+        let kept = manager(host, "SendPicture", send("figures/tank.svg"));
+        assert_eq!(kept["value"], json!({"file": "tank.svg", "how": "New", "differ": []}));
+        let refused = call(host, "Manager", json!({"type": "SendPicture", "value": send("../../secret.svg")}));
+        assert_eq!(refused["type"], "Failed");
+
+        let opened = manager(host, "Open", json!({"kind": "Pictures", "path": null}));
+        let session = opened["value"]["session"].clone();
+        let seen = manager(host, "Pictures", json!({"session": session}));
+        let first = &seen["value"]["pictures"][0];
+        assert_eq!(
+            (&first["caption"], &first["credit"], &first["alt"]),
+            (&json!("The tank."), &json!("Ana"), &json!("A tank."))
+        );
+        let small = manager(host, "SmallPicture", json!({"session": session, "file": "tank.svg"}));
+        assert!(small["value"].as_str().expect("drawn").starts_with("iVBOR"), "a PNG in base64");
+        assert!(manager(host, "SmallPicture", json!({"session": session, "file": "gone.svg"}))["value"].is_null());
+
+        let talk = home.join("talk");
+        asked(host, "CreatePresentation", json!({"path": talk, "title": "Waves", "theme": "Ocean", "author": "Ana"}));
+        let shown = asked(host, "Open", json!({"path": talk, "author": "Ana"}))["session"].as_u64().expect("a session");
+        let given = json!({"session": session, "names": ["tank.svg"], "place": talk, "clash": "Ask", "insert": true});
+        assert_eq!(manager(host, "Use", given)["type"], "Used");
+        let text = source(host, shown);
+        assert!(text.contains("figures/tank.svg") && text.contains("credit = \"Ana\""), "{text}");
+        assert!(talk.join("figures/tank.svg").is_file());
+    });
+}

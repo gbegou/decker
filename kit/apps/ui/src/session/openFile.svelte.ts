@@ -15,7 +15,7 @@ import { InOrder } from "../document/order";
 import type { PdfChecked } from "../document/pdf";
 import { Unsent } from "../document/unsent";
 import { VersionCalls } from "../document/versions";
-import { showLibrary } from "../library/open.svelte";
+import { askLibraries, showLibrary } from "../library/open.svelte";
 import { nameOf } from "../settings/settings";
 import type { Call } from "../wire/Call";
 import type { Citable } from "../wire/Citable";
@@ -26,6 +26,7 @@ import type { DrawingsAsked } from "../wire/DrawingsAsked";
 import type { Edition } from "../wire/Edition";
 import type { NotCopied } from "../wire/NotCopied";
 import type { ExportFormat } from "../wire/ExportFormat";
+import type { KeptPicture } from "../wire/KeptPicture";
 import type { LibraryKind } from "../wire/LibraryKind";
 import type { Now } from "../wire/Now";
 import type { Offer } from "../wire/Offer";
@@ -443,6 +444,17 @@ export abstract class OpenFile {
   async pictureSays(file: string): Promise<PictureInfo | null> {
     const reply = await this.backend.call({ type: "PictureSays", value: { session: this.session, file } });
     return reply.type === "PictureSays" ? reply.value : null;
+  }
+
+  /**
+   * Copies a picture of this file into the person's library, with its caption and its credit; `replace` puts them in the
+   * place of what the library says otherwise. Without a library, the window that makes one is shown: gives `null`.
+   */
+  async sendPicture(file: string, alt: string, replace: boolean): Promise<KeptPicture | null> {
+    const reply = await askLibraries(this.backend, { type: "SendPicture", value: { session: this.session, file, alt, clash: replace ? "Replace" : "Ask" } });
+    if (reply?.type === "PictureKept") return reply.value;
+    await showLibrary(this.backend, "Pictures", this.session);
+    return null;
   }
 
   /**

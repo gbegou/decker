@@ -41,7 +41,7 @@ impl OpenPlace {
 pub struct Gift {
     /// What they are.
     pub kind: LibraryKind,
-    /// Them, as BibTeX or as a notation file.
+    /// Them, as BibTeX or as a notation file; for pictures, the full path of their library.
     pub text: String,
     /// Their keys or names.
     pub names: Vec<String>,
@@ -232,6 +232,7 @@ impl Host {
                 let change = Box::new(NotationChange::Take { text, names, replace, insert });
                 self.call(Call::ChangeNotations { session, change })
             }
+            LibraryKind::Pictures => return self.give_pictures(session, OpenedKind::Document, &text, &names),
         };
         match reply {
             Reply::BibEntriesChanged(done) => Done::Given { clashes: done.clashes, renamed: done.told_apart },
@@ -244,6 +245,9 @@ impl Host {
     /// Puts entries in an open presentation. A work it has already stays as it is; one whose key it
     /// has with another content gets another key. A notation it has otherwise is the person's to decide.
     fn give_presentation(&self, session: SessionId, gift: Gift) -> Done {
+        if gift.kind == LibraryKind::Pictures {
+            return self.give_pictures(session, OpenedKind::Presentation, &gift.text, &gift.names);
+        }
         if gift.kind == LibraryKind::Notations {
             let Gift { text, names, clash, insert, .. } = gift;
             let replace = clash == OnClash::Replace;
@@ -286,12 +290,17 @@ fn names_in(open: &decker_session::OpenDocument, kind: LibraryKind) -> Vec<Strin
             let used = seen.rows.into_iter().filter(|row| !row.uses.is_empty()).map(|row| row.entry.name);
             used.collect()
         }
+        // A document has copies, under names of its own.
+        LibraryKind::Pictures => Vec::new(),
     };
     each_once(names)
 }
 
 /// The entries of the files of a presentation that its text names.
 fn names_in_slides(open: &decker_session::OpenPresentation, kind: LibraryKind) -> Vec<String> {
+    if kind == LibraryKind::Pictures {
+        return Vec::new();
+    }
     if kind == LibraryKind::Notations {
         let rows = open.notations().rows.into_iter().filter(|row| !row.uses.is_empty());
         return each_once(rows.map(|row| row.entry.name).collect());

@@ -80,7 +80,7 @@ fn arguments(shown: &Shown) -> Vec<std::ffi::OsString> {
     arguments
 }
 
-/// Reads the arguments of decker Library: `bibliography` or `notations`, then a
+/// Reads the arguments of decker Library: `bibliography`, `notations` or `pictures`, then a
 /// file, which alone tells what it is by its end. `None` when they name nothing: the program
 /// then shows its start screen.
 #[must_use]
@@ -96,8 +96,8 @@ pub fn shown_by(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Opti
             shown.from = arguments.next().map(PathBuf::from);
         } else if !word.starts_with('-') {
             let path = PathBuf::from(&argument);
-            if !said && path.extension().is_some_and(|end| end.eq_ignore_ascii_case("toml")) {
-                shown.kind = LibraryKind::Notations;
+            if !said {
+                shown.kind = LibraryKind::of_file(&path);
             }
             // A second start has another folder than the program that will open the file.
             shown.path = Some(std::path::absolute(&path).unwrap_or(path));
@@ -195,6 +195,7 @@ mod tests {
         assert_eq!(read(&["notations"]).map(|one| (one.kind, one.path)), Some((LibraryKind::Notations, None)));
         let file = read(&["my.toml"]).expect("a file");
         assert!(file.kind == LibraryKind::Notations && file.path.is_some_and(|path| path.is_absolute()));
+        assert_eq!(read(&["x/pictures.toml"]).map(|one| one.kind), Some(LibraryKind::Pictures));
         let whole = Shown {
             kind: LibraryKind::Bibliography,
             path: Some(std::env::temp_dir().join("a b.bib")),

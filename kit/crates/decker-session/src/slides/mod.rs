@@ -37,6 +37,7 @@ mod editions;
 mod fields;
 mod found;
 mod history;
+mod library_pictures;
 mod notations;
 mod outputs;
 mod presenting;

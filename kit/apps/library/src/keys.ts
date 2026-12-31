@@ -20,8 +20,9 @@ const KEYS = [
   ["close", "Mod+W"],
 ] as const;
 
-/** The notations have the keys of the window, not those of the list. */
-const OF_BOTH: readonly string[] = ["open", "undo", "help", "close"];
+/** The notations and the pictures have the keys of the window, not those of the list. */
+const OF_ALL: readonly string[] = ["open", "undo", "help", "close"];
 
 /** The keys of the window of a library. */
-export const keysOf = (kind: LibraryKind) => KEYS.filter(([name]) => kind === "Bibliography" || OF_BOTH.includes(name));
+export const keysOf = (kind: LibraryKind) =>
+  KEYS.filter(([name]) => kind === "Bibliography" || OF_ALL.includes(name) || (kind === "Pictures" && name === "search"));

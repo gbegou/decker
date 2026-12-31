@@ -6,6 +6,7 @@ import type { Filing } from "./Filing";
 import type { KeyRule } from "./KeyRule";
 import type { LibraryKind } from "./LibraryKind";
 import type { OnClash } from "./OnClash";
+import type { PictureLibraryChange } from "./PictureLibraryChange";
 import type { Profile } from "./Profile";
 import type { ProposalAnswer } from "./ProposalAnswer";
 import type { SessionId } from "./SessionId";
@@ -77,7 +78,71 @@ names: Array<string>,
 /**
  * What to write.
  */
-form: ExportForm, } } | { "type": "ReadFile", "value": { 
+form: ExportForm, } } | { "type": "Pictures", "value": { 
+/**
+ * The library.
+ */
+session: SessionId, } } | { "type": "ChangePictures", "value": { 
+/**
+ * The library.
+ */
+session: SessionId, 
+/**
+ * What to change.
+ */
+change: PictureLibraryChange, } } | { "type": "SmallPicture", "value": { 
+/**
+ * The library.
+ */
+session: SessionId, 
+/**
+ * The file of the picture in it.
+ */
+file: string, } } | { "type": "KeepPicture", "value": { 
+/**
+ * The library.
+ */
+session: SessionId, 
+/**
+ * The path of the file.
+ */
+path: string, 
+/**
+ * The number of the drop it is of: files of one drop are one step of undo.
+ */
+group: number | null, } } | { "type": "KeepPictureData", "value": { 
+/**
+ * The library.
+ */
+session: SessionId, 
+/**
+ * The name of the file.
+ */
+name: string, 
+/**
+ * Its bytes, in base64.
+ */
+data: string, 
+/**
+ * The number of the drop it is of.
+ */
+group: number | null, } } | { "type": "SendPicture", "value": { 
+/**
+ * The session of the document or presentation.
+ */
+session: SessionId, 
+/**
+ * The file, as figures and slides name it.
+ */
+file: string, 
+/**
+ * The description it has where it was chosen.
+ */
+alt: string, 
+/**
+ * Whether what the library says otherwise is replaced (`Replace`) or named in the answer.
+ */
+clash: OnClash, } } | { "type": "ReadFile", "value": { 
 /**
  * The file the person chose.
  */

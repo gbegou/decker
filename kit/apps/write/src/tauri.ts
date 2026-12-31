@@ -18,7 +18,7 @@ import { Closing } from "$ui/backend/closing";
 import type { HandedFiles } from "$ui/backend/handed";
 import { isAlone } from "$ui/panels/documents";
 import { Pushes } from "$ui/backend/pushes";
-import { DOCUMENT_FILE, exportFilter, fileFilter, folderFilter, withExtension } from "$ui/backend/files";
+import { DOCUMENT_FILE, exportFilter, fileFilter, libraryFilter, folderFilter, withExtension } from "$ui/backend/files";
 import { say } from "$ui/words/words";
 
 export class TauriBackend implements Backend {
@@ -139,8 +139,7 @@ export class TauriBackend implements Backend {
   }
 
   async chooseLibrary(kind: LibraryKind): Promise<string | null> {
-    const filter = kind === "Notations" ? fileFilter("file.notations", "toml") : fileFilter("file.bibtex", "bib");
-    return open({ multiple: false, filters: [filter] });
+    return open({ multiple: false, filters: [libraryFilter(kind)] });
   }
 
   async chooseTarget(proposed: string): Promise<string | null> {
