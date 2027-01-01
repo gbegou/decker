@@ -4,6 +4,7 @@
 
 use decker_doc::{from_inside, Block, BlockAttrs, BlockKind, Diagnostic, Heading, ListItem, Listing, Place, Theorem};
 use decker_text::{Change, InlineKind, Text};
+use decker_typeset::printed_quotes;
 
 use super::equations::starts_lettered;
 use super::{escape, Writer};
@@ -232,7 +233,8 @@ impl Writer<'_> {
         self.packages.insert("amsthm");
         let environment = environment_name(&theorem.kind, &self.layout.latex_class.journal().latex.defines);
         self.theorems.insert(theorem.kind.clone());
-        let name = if theorem.name.is_empty() { String::new() } else { format!("[{}]", escape(&theorem.name)) };
+        let name = escape(&printed_quotes(&theorem.name, &self.language));
+        let name = if name.is_empty() { name } else { format!("[{name}]") };
         let text = self.text(&theorem.text, block.id);
         let body = self.with_inside(text, inside);
         format!("\\begin{{{environment}}}{name}{}\n{body}\\end{{{environment}}}", label(&block.attrs))

@@ -22,6 +22,7 @@
 use decker_doc::Align;
 use decker_slides::{Paragraph, TextBody, VerticalAlign};
 use decker_text::{AcronymForm, Change, CharStyle, Inline, InlineKind, Paint, Script, Text};
+use decker_typeset::with_printed_quotes;
 
 use super::lists::{automatic_numbers, bullet, paragraph_properties, usual_mark, BOX_INDENTS};
 use super::markup::{hundredths, solid, spacing, xml};
@@ -100,6 +101,9 @@ impl Writer<'_> {
 
     /// The runs of a text, each with `look`.
     pub(super) fn runs(&mut self, part: &mut Part, text: &Text, defaults: &RunDefaults) -> String {
+        let language = self.element_language.clone().unwrap_or_else(|| self.presentation.meta.language.clone());
+        // PowerPoint changes the marks as they are typed, not those of a file it opens.
+        let text = &*with_printed_quotes(text, &language);
         let mut out = String::new();
         for (inline, language) in text.inlines().iter().zip(text.languages()) {
             if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {

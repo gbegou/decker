@@ -17,6 +17,7 @@ use decker_text::Change;
 
 use super::inline::{with_change, wrap};
 use super::{credit_line, keep, language_call, math, Changes, Writer, DEFINITIONS_NAME};
+use crate::quotes::printed_quotes;
 use crate::said::in_a_box;
 use crate::source::{Call, Content, Piece, Value};
 
@@ -345,7 +346,9 @@ impl Writer<'_> {
 
     /// The call that prints a theorem, without its body yet.
     fn theorem_call(&self, theorem: &Theorem) -> Call {
-        let name = if theorem.name.is_empty() { Value::None } else { Value::string(&theorem.name) };
+        // Typst changes the marks of a text, not those of a name given to a function.
+        let name = printed_quotes(&theorem.name, &self.language);
+        let name = if name.is_empty() { Value::None } else { Value::string(&name) };
         Call::new("decker.theorem-block")
             .named("kind", theorem.kind.as_str())
             .named("title", self.layout.in_language(&self.language).name_of(&theorem.kind))

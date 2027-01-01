@@ -544,3 +544,12 @@ fn listings_and_theorems_are_numbered_as_the_figures() {
     assert!(by_section.contains("\\counterwithin{lstlisting}{section}"), "{by_section}");
     assert!(tex(true, false).contains("\\lstset{numberbychapter=false}"));
 }
+
+#[test]
+fn the_name_of_a_theorem_has_the_marks_of_its_language() {
+    let text = "+++\nlanguage = \"de\"\n+++\n\n::: {.theorem name=\"Der 'Satz'\"}\nA.\n:::\n\n\
+                ::: {.lemma lang=\"en\" name=\"Stokes' law\"}\nB.\n:::\n";
+    let tex = written(text).tex;
+    assert!(tex.contains("[Der ‚Satz‘]"), "{tex}");
+    assert!(tex.contains("[Stokes’ law]"), "{tex}");
+}

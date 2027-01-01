@@ -72,6 +72,55 @@ pub fn with_printed_quotes<'t>(text: &'t Text, language: &str) -> Cow<'t, Text> 
     Cow::Owned(Text::from_inlines(inlines))
 }
 
+/// The same for a text without styles, such as the name of a theorem.
+///
+/// ```
+/// assert_eq!(decker_typeset::printed_quotes("Stokes' \"law\"", "de"), "Stokes’ „law“");
+/// ```
+pub fn printed_quotes(text: &str, language: &str) -> String {
+    with_printed_quotes(&Text::plain(text), language).to_plain()
+}
+
+/// The other way: a text with the straight marks a person would type for the marks it has, for a file that comes back
+/// from PowerPoint. What the pages print does not change: a text whose marks are not those its language prints is given
+/// back as it is (a quotation in the marks of another language, a straight mark that was meant).
+///
+/// ```
+/// use decker_text::Text;
+/// use decker_typeset::with_typed_quotes;
+///
+/// let typed = |text: &str, language: &str| with_typed_quotes(&Text::plain(text), language).to_plain();
+/// assert_eq!(typed("„Auto“, it’s", "de"), "\"Auto\", it's");
+/// assert_eq!(typed("“Auto”", "de"), "“Auto”");
+/// ```
+pub fn with_typed_quotes<'t>(text: &'t Text, language: &str) -> Cow<'t, Text> {
+    let typed = |curved: char| {
+        let inlines = text.inlines().iter().cloned().map(|mut inline| {
+            if let InlineKind::Run(run) = &mut inline.kind {
+                run.text = typed(&run.text, curved);
+            }
+            inline
+        });
+        Text::from_inlines(inlines.collect())
+    };
+    // “ and ” are the first marks of some languages, and those inside « » in others: whichever gives the text again.
+    let found = ['"', '\''].into_iter().map(typed).find(|typed| *with_printed_quotes(typed, language) == *text);
+    found.map_or(Cow::Borrowed(text), Cow::Owned)
+}
+
+/// The characters with a straight mark for each mark of any language, `curved` for “ and ”. In French a narrow space
+/// goes with the mark.
+fn typed(text: &str, curved: char) -> String {
+    let marks = text.replace("«\u{202f}", "\"").replace("\u{202f}»", "\"");
+    let typed = marks.chars().map(|letter| match letter {
+        '“' | '”' | '„' => curved,
+        '‟' | '«' | '»' | '″' => '"',
+        '‘' | '’' | '‚' | '‛' | '‹' | '›' | '′' => '\'',
+        other => other,
+    });
+    typed.collect()
+}
+
 #[cfg(test)]
 mod tests {
     use decker_text::{CharStyle, Inline};
@@ -95,6 +144,22 @@ mod tests {
         ]);
         let printed = with_printed_quotes(&text, "en-GB").to_plain();
         assert_eq!(printed, "“the tank”, a = \"b\" and “\u{fffc}” or „Auto“");
+    }
+
+    #[test]
+    fn the_marks_printed_go_back_to_those_typed() {
+        let languages = ["en", "de", "de-CH", "fr", "nl", "es", "sv", "ru", "it"];
+        for (language, words) in languages
+            .iter()
+            .flat_map(|one| ["It's \"the 'deep' tank\"", "l'\"eau\" (\"a\")", "5\" x"].map(|words| (one, words)))
+        {
+            let text = Text::plain(words);
+            let printed = with_printed_quotes(&text, language).into_owned();
+            assert_eq!(with_typed_quotes(&printed, language).to_plain(), words, "{language}");
+        }
+        // Meant straight in a file made elsewhere: it stays.
+        let mixed = Text::plain("\"a\" and “b”");
+        assert_eq!(with_typed_quotes(&mixed, "en").to_plain(), "\"a\" and “b”");
     }
 
     #[test]
