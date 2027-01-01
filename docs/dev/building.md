@@ -196,6 +196,22 @@ page, words typed, Control+S; then it opens the `.dkw` file it made from the com
 and on Windows with a double-click (the installer's association). WebDriver hands keys to
 the page directly, so only this catches keys that the system does not give to the page.
 
+On Linux, `npm run smoke` goes on with `e2e/person.smoke.mjs`, which does what only a real window can. Its tools are in
+`apps/ui/smoke/person.mjs`:
+
+- every file box is filled in with the keyboard: new, open, save as, export, a picture, the file of an entry, a Python program;
+- files are dragged from a small GTK window (`drag_files.py`) onto Write, Stage, Talk and Library, there on a screen of twice the dots too;
+- text, styles and pictures go through the clipboard with `xclip`;
+- the program is killed with unsaved work, and the next start offers it; closing asks, and each answer is given;
+- two decker Writes share a document, and decker Library works for Write and Stage at once;
+- Talk presents on two screens (`xrandr --setmonitor` cuts the virtual one in two).
+
+`node e2e/person.smoke.mjs recovery --times 5` runs one part five times, to see that it is steady. Wait there for what
+shows that a step is done, never for a time. A step that waits in vain leaves a picture, `in-vain-….png`, in `DECKER_SHOTS`.
+Three things stay for a person: a window that fills its screen (the virtual screen has no window manager, so only the
+screen it is on is checked), printing (decker has no print box: one exports a PDF), and the notice that no Python was found
+(decker looks in `/usr/bin` too, so the browser tests have it).
+
 The apps run in debug mode, with settings and logs in a folder of their own.
 `DECKER_SHOTS=<folder>` keeps pictures, and in `diagnostics/` what each run of an app says of
 itself ([how to read it](diagnosing.md)). It needs:
@@ -418,7 +434,7 @@ Two more choices, which do not depend on each other:
 | check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licenses and known faults of the libraries) |
 | check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
 | app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
-| app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the four apps); `npm run e2e`; the time budgets of a release build |
+| app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the four apps, and a `.dkw` and a `.dks` opened by their file types); `npm run e2e`; the time budgets of a release build |
 | outside programs | Ubuntu | [`kit/tests/outside/run.sh`](#what-other-programs-say), every check; the tests of `decker-convert` again, with LaTeX there to compile the journals' classes |
 | macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |
 | check (Windows, MSVC) | Windows | The check with Microsoft's toolchain. Only with `extras` |

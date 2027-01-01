@@ -67,6 +67,17 @@ fn a_copy_leaves_out_what_the_edition_viewed_dims_unless_nothing_else_is_selecte
 }
 
 #[test]
+fn words_of_another_program_keep_the_spaces_around_them() {
+    let (_place, mut open) = open("Deep water.\n");
+    caret_at(&mut open, 0, 4);
+    paste(&mut open, " and cold\n", false);
+    assert_eq!(open.source().expect("written"), "Deep and cold water.\n");
+    // Several lines are paragraphs of their own, without the spaces around them.
+    paste(&mut open, " one \n two ", false);
+    assert_eq!(open.source().expect("written"), "Deep and cold\n\none\n\ntwo\n\nwater.\n");
+}
+
+#[test]
 fn blocks_are_pasted_between_the_halves_of_a_paragraph_in_one_step() {
     let (_place, mut open) = open("Deep water.\n");
     caret_at(&mut open, 0, 5);

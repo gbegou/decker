@@ -54,8 +54,9 @@ export class TauriBackend implements LibraryBackend {
   }
 
   onDrop(listener: (files: Dropped[], at: Point) => void, over: (at: Point | null) => void): () => void {
-    // The system counts the dots of the screen, the page its own pixels.
-    const inPage = ({ x, y }: Point): Point => ({ x: x / window.devicePixelRatio, y: y / window.devicePixelRatio });
+    // Windows counts the dots of the screen; a Mac and Linux give the pixels of the page, though Tauri calls them physical.
+    const dots = /Windows/.test(navigator.userAgent) ? window.devicePixelRatio : 1;
+    const inPage = ({ x, y }: Point): Point => ({ x: x / dots, y: y / dots });
     const stop = getCurrentWebview().onDragDropEvent(({ payload }) => {
       if (payload.type === "leave") over(null);
       else if (payload.type === "drop") {

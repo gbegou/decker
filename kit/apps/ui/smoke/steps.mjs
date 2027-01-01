@@ -118,3 +118,22 @@ export async function runsOnlyItsOwn(app) {
   assert.equal(await app.run("return window.__ranInline === undefined"), true, "no script but decker's runs");
   console.log("ok: the window runs only the scripts of decker, and asks nothing of the network");
 }
+
+/**
+ * Closes the window whose title holds a text by its own button, and answers the question about what is not saved:
+ * `stay`, `drop` or `save`, or `Escape`. Waits for the window to be there still, or gone.
+ */
+export async function answers(app, title, answer) {
+  const asked = "document.querySelector('[role=alertdialog]') !== null";
+  desktop.closeWindow(title);
+  await app.until(`return ${asked}`, "the question");
+  if (answer === "Escape") desktop.press("Escape");
+  // The window goes with the answer, sometimes before the driver has said where the button is.
+  else await app.realClick(`[data-answer=${answer}]`);
+  if (answer === "Escape" || answer === "stay") {
+    await app.until(`return !${asked}`, "the question to go");
+    assert.ok(desktop.windowTitled(title), "the window stays");
+  } else {
+    await until(async () => !desktop.windowTitled(title), "the window to close");
+  }
+}

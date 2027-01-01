@@ -315,8 +315,13 @@ fn trim(
     }
 }
 
-/// Plain text as paragraphs: one for each line that holds something.
+/// Plain text as paragraphs: one for each line that holds something. A few words of a line keep the spaces around
+/// them, which part them from those they go between.
 fn plain(text: &str) -> Vec<BlockKind> {
+    let line = text.trim_matches(|sign: char| sign.is_whitespace() && sign != ' ');
+    if !line.contains('\n') && !line.trim().is_empty() {
+        return vec![BlockKind::Paragraph(Paragraph { text: Text::plain(line) })];
+    }
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())

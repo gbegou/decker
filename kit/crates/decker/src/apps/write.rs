@@ -18,6 +18,7 @@ use tauri::{Emitter, Manager, State, WebviewWindow};
 
 use crate::apps::documents::{self, Asked, Windows};
 use crate::apps::panels;
+use crate::dropped;
 use crate::handed;
 use crate::quitting;
 use crate::shell;
@@ -92,6 +93,7 @@ pub fn run(asked: Start) {
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,
+            dropped::take_dropped,
             handed::take_handed,
             handed::open_another,
             quitting::quit,

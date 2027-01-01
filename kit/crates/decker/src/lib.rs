@@ -20,6 +20,8 @@
 #[cfg(feature = "apps")]
 mod apps;
 #[cfg(feature = "apps")]
+mod dropped;
+#[cfg(feature = "apps")]
 mod failure;
 #[cfg(feature = "apps")]
 mod handed;

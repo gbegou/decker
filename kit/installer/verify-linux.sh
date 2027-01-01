@@ -12,7 +12,8 @@
 #   5. a macro run through the installed program imports the Python package from the
 #      installed place (/usr/lib/decker/python), not from a source checkout;
 #   6. each of the four apps starts in a window on a virtual screen (xvfb-run) and passes its
-#      `npm run smoke` (that needs `npm ci` in kit/apps, tauri-driver, WebKitWebDriver, xdotool);
+#      `npm run smoke` (that needs `npm ci` in kit/apps, tauri-driver, WebKitWebDriver, xdotool, xclip);
+#      then the system opens a .dkw and a .dks with them, by the package's file types and menu entries;
 #   7. with --install (needs root; it really installs): `dpkg -i`, the same checks on /usr,
 #      then `dpkg -r` and a check that nothing is left behind.
 # It stops at the first step that fails.
@@ -109,6 +110,9 @@ echo "6. the four apps start (virtual screen)"
 for app in write stage talk library; do
   (cd apps/$app && env "DECKER_PROGRAM=$root/usr/bin/decker" npm run --silent smoke) || fail "decker $app: the smoke test failed"
 done
+
+echo "   and a double-click on a document and on a presentation starts them"
+node "$(dirname "$0")/open_by_association.mjs" "$root" || fail "a double-click does not open decker"
 
 if [ "$install" = yes ]; then
   echo "7. real installation"

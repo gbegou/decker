@@ -29,7 +29,7 @@
 // input, as a person's, is in desktop.mjs.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -66,11 +66,11 @@ function freePort() {
  * Starts the test again under a virtual screen when there is no screen, and gives
  * whether it did (the caller then stops: the run under `xvfb-run` does the work).
  */
-export function onAScreen() {
+export function onAScreen({ width = 1600 } = {}) {
   // Only Linux may be without a screen (a server, CI).
   if (process.platform !== "linux" || process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return false;
-  // The screen is large enough for the windows of the apps, in full color.
-  const run = spawnSync("xvfb-run", ["-a", "-s", "-screen 0 1600x1000x24", process.execPath, ...process.argv.slice(1)], {
+  // The screen is large enough for the windows of the apps, in full color, and stays as it is between two programs.
+  const run = spawnSync("xvfb-run", ["-a", "-s", `-screen 0 ${width}x1000x24 -noreset`, process.execPath, ...process.argv.slice(1)], {
     stdio: "inherit",
   });
   if (run.error) throw new Error("no screen, and no xvfb-run to make one: install the package xvfb");
@@ -78,13 +78,21 @@ export function onAScreen() {
   return true;
 }
 
+/** How many things were waited for in vain, which numbers the pictures. */
+let vain = 0;
+
 /** Waits until a function gives something true, and returns it. */
 export async function until(check, what = "the expected state", patience = 30000) {
   const end = Date.now() + patience;
   for (;;) {
     const found = await check().catch(() => null);
     if (found) return found;
-    if (Date.now() > end) throw new Error(`waited in vain for ${what}`);
+    if (Date.now() > end) {
+      // The screen as it is now: the windows are closed once the test has failed.
+      const shots = process.env.DECKER_SHOTS;
+      if (shots && patience >= 30000) desktop.screenshot(join(shots, `in-vain-${process.pid}-${++vain}.png`));
+      throw new Error(`waited in vain for ${what}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
@@ -180,6 +188,8 @@ async function underEdgeDriver(program, args, environment) {
 export async function startApp(name, args = [], beside = null) {
   const settingsFolder = beside?.settingsFolder ?? (await mkdtemp(join(tmpdir(), "decker-smoke-config-")));
   const environment = { DECKER_DEBUG: "1", ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder };
+  // What the web view keeps for a page (the recent files) goes beside them, not with that of the person who runs the test.
+  if (process.platform === "linux") environment.XDG_DATA_HOME = join(settingsFolder, "data");
   const started = await (process.platform === "win32" ? underEdgeDriver : underTauriDriver)(programOf(name), [name, ...args], environment);
   const { address } = started;
 
@@ -251,21 +261,23 @@ export async function startApp(name, args = [], beside = null) {
     },
     /**
      * The point of the screen at the middle of the part of an element that shows, in pixels:
-     * where a real click (desktop.mjs) lands on it. The page's place in the window is the
+     * where a real click (desktop.mjs) lands on it; or a point at other parts of its width and height. The page's place in the window is the
      * window's frame: the borders are the same on the left, right and bottom; the title bar
      * is the rest of the height. A screen scaled above 100% is not taken into account.
      */
-    async screenPoint(selector) {
+    async screenPoint(selector, { across = 0.5, down = 0.5 } = {}) {
       const script = `
         const box = document.querySelector(arguments[0]).getBoundingClientRect();
         const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
         const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
         const border = (outerWidth - innerWidth) / 2;
+        // GTK counts in the pixels of the page (GDK_SCALE), the mouse in the dots of the screen.
+        const dots = /Linux/.test(navigator.userAgent) ? devicePixelRatio : 1;
         return {
-          x: screenX + border + (left + right) / 2,
-          y: screenY + (outerHeight - innerHeight - border) + (top + bottom) / 2,
+          x: dots * (screenX + border + left + (right - left) * arguments[1]),
+          y: dots * (screenY + (outerHeight - innerHeight - border) + top + (bottom - top) * arguments[2]),
         };`;
-      return app.run(script, selector);
+      return app.run(script, selector, across, down);
     },
     /** Clicks an element with the system's mouse, as a person does (desktop.mjs). */
     async realClick(selector) {
@@ -305,14 +317,42 @@ export async function startApp(name, args = [], beside = null) {
       desktop.press("Enter");
       return within(asked, "the dialog to close");
     },
+    /** Ends the driver of a program that is gone already: nothing is asked of it. */
+    async leave() {
+      await sayRefusals(join(settingsFolder, "logs"));
+      started.end();
+    },
     async stop() {
       await keepDiagnostics(app, `decker-${name}`, settingsFolder);
       await sayRefusals(join(settingsFolder, "logs"));
       await request("DELETE", session).catch(() => {});
       started.end();
+      // Beside another app, the settings are that one's, and so are some of the programs.
+      if (process.platform === "linux" && !beside) await endAll(app);
     },
   };
   return app;
+}
+
+/** The processes of decker that run with the settings of an app: the ones this test started. */
+export function processesOf(app) {
+  const mark = `DECKER_SETTINGS_FOLDER=${app.settingsFolder}`;
+  return readdirSync("/proc").filter((pid) => {
+    if (!/^\d+$/.test(pid)) return false;
+    try {
+      return /\/decker[^/]*$/.test(readlinkSync(`/proc/${pid}/exe`)) && readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(mark);
+    } catch {
+      // It ended meanwhile, or is another person's.
+      return false;
+    }
+  });
+}
+
+/** Ends the programs of a run that outlive their driver: the window of one would be taken for that of the next. */
+async function endAll(app) {
+  await until(async () => processesOf(app).length === 0, "the programs to end", 3000).catch(() => {
+    for (const pid of processesOf(app)) process.kill(Number(pid), "SIGKILL");
+  });
 }
 
 /** Fails the test when the content security policy refused something to a window: it is in the logs (`watchPage` in lines.ts). */

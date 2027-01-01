@@ -71,6 +71,10 @@
   }
 
   onMount(() => {
+    // Heard first: another document may ask while the page starts.
+    const stop = backend.onAsked((place) => {
+      if (place) from = place;
+    });
     void backend.asked().then(async (asked) => {
       if (asked) {
         from = asked.from;
@@ -78,9 +82,7 @@
       }
       ready = true;
     });
-    return backend.onAsked((place) => {
-      if (place) from = place;
-    });
+    return stop;
   });
 
   interface Action {
