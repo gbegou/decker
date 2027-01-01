@@ -6,6 +6,7 @@
 //   node e2e/person.smoke.mjs recovery --times 5         (one part, five times)
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
@@ -247,6 +248,26 @@ async function language() {
   }
 }
 
+/** The first macro asks which Python runs it: one chosen in the box of the system does. */
+async function python() {
+  const real = execFileSync("python3", ["-c", "import sys; print(sys.executable)"], { encoding: "utf8" }).trim();
+  const app = await opened(await written("python"));
+  try {
+    await mkdir(join(app.settingsFolder, "macros"), { recursive: true });
+    await writeFile(join(app.settingsFolder, "macros", "hello.py"), '"""Say hello"""\nprint("hello")\n');
+    await app.run("[...document.querySelectorAll('[role=menubar] [role=menuitem]')].find((one) => one.innerText.trim() === 'Macros').click()");
+    await app.click('[data-menu-entry="Say hello"]');
+    await app.click("[data-python=path]");
+    const box = await person.fileBox(() => press(app, "Browse…"), real);
+    assert.equal(box.title, "Python interpreter");
+    await app.until("return document.querySelector('[data-outcome=Done]') !== null", "the macro to run on it");
+    assert.ok((await readFile(join(app.settingsFolder, "settings.toml"), "utf8")).includes(real), "the choice is kept");
+    assert.deepEqual(await app.errors(), [], "no error in the page");
+  } finally {
+    await app.stop();
+  }
+}
+
 /** Types the address of a shared folder in the field that asks for it. */
 async function inField(app, text) {
   const field = "[aria-label='Folder or web address']";
@@ -322,4 +343,4 @@ async function commandLine() {
 }
 
 if (process.platform !== "linux") console.log("skipped: these steps are done on Linux only");
-else if (!onAScreen()) await person.runParts({ files, drops, clipboard, recovery, closing, language, shared, commandLine });
+else if (!onAScreen()) await person.runParts({ files, drops, clipboard, recovery, closing, language, python, shared, commandLine });

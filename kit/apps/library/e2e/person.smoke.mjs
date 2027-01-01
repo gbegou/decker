@@ -65,6 +65,26 @@ async function papers() {
   }
 }
 
+/** On a screen of twice the dots, a file still goes to the entry it is dropped on. */
+async function scaled() {
+  const folder = await person.folderFor("library-scaled");
+  const [file, script] = [join(folder, "library.bib"), join(folder, "plot.py")];
+  await writeFile(file, LIBRARY);
+  await writeFile(script, "print()");
+  process.env.GDK_SCALE = "2";
+  const app = await startApp("library", [file]).finally(() => delete process.env.GDK_SCALE);
+  try {
+    await app.until("return document.querySelectorAll('.entries [role=option]').length > 1", "the entries");
+    assert.equal(await app.run("return devicePixelRatio"), 2);
+    await app.run("[...document.querySelectorAll('.entries [role=option]')].find((one) => one.innerText.includes('Channels of Made-Up')).dataset.smoke = 'here'");
+    await person.drop(app, [script], "[data-smoke=here]");
+    await app.until("return document.body.innerText.includes('plot.py attached to')", "the file attached");
+    assert.match(await app.run("return document.body.innerText"), /plot\.py attached to poe2002/);
+  } finally {
+    await app.stop();
+  }
+}
+
 /** The library asked for by decker Write, then by decker Stage: one window, which sends to either. */
 async function together() {
   const folder = await person.folderFor("library-together");
@@ -123,4 +143,4 @@ async function together() {
 }
 
 if (process.platform !== "linux") console.log("skipped: these steps are done on Linux only");
-else if (!onAScreen()) await person.runParts({ papers, together });
+else if (!onAScreen()) await person.runParts({ papers, scaled, together });

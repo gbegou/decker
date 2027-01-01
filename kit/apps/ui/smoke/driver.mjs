@@ -29,7 +29,7 @@
 // input, as a person's, is in desktop.mjs.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -271,9 +271,11 @@ export async function startApp(name, args = [], beside = null) {
         const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
         const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
         const border = (outerWidth - innerWidth) / 2;
+        // GTK counts in the pixels of the page (GDK_SCALE), the mouse in the dots of the screen.
+        const dots = /Linux/.test(navigator.userAgent) ? devicePixelRatio : 1;
         return {
-          x: screenX + border + left + (right - left) * arguments[1],
-          y: screenY + (outerHeight - innerHeight - border) + top + (bottom - top) * arguments[2],
+          x: dots * (screenX + border + left + (right - left) * arguments[1]),
+          y: dots * (screenY + (outerHeight - innerHeight - border) + top + (bottom - top) * arguments[2]),
         };`;
       return app.run(script, selector, across, down);
     },
@@ -325,9 +327,32 @@ export async function startApp(name, args = [], beside = null) {
       await sayRefusals(join(settingsFolder, "logs"));
       await request("DELETE", session).catch(() => {});
       started.end();
+      // Beside another app, the settings are that one's, and so are some of the programs.
+      if (process.platform === "linux" && !beside) await endAll(app);
     },
   };
   return app;
+}
+
+/** The processes of decker that run with the settings of an app: the ones this test started. */
+export function processesOf(app) {
+  const mark = `DECKER_SETTINGS_FOLDER=${app.settingsFolder}`;
+  return readdirSync("/proc").filter((pid) => {
+    if (!/^\d+$/.test(pid)) return false;
+    try {
+      return /\/decker[^/]*$/.test(readlinkSync(`/proc/${pid}/exe`)) && readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(mark);
+    } catch {
+      // It ended meanwhile, or is another person's.
+      return false;
+    }
+  });
+}
+
+/** Ends the programs of a run that outlive their driver: the window of one would be taken for that of the next. */
+async function endAll(app) {
+  await until(async () => processesOf(app).length === 0, "the programs to end", 3000).catch(() => {
+    for (const pid of processesOf(app)) process.kill(Number(pid), "SIGKILL");
+  });
 }
 
 /** Fails the test when the content security policy refused something to a window: it is in the logs (`watchPage` in lines.ts). */

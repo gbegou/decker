@@ -5,7 +5,7 @@
 // the one before is done: nothing waits for a time.
 
 import { spawn, spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import * as desktop from "./desktop.mjs";
-import { decker, until } from "./driver.mjs";
+import { decker, processesOf, until } from "./driver.mjs";
 
 /** Runs a program of the system, and gives what it says; `null` when it fails. */
 function said(program, args, options = {}) {
@@ -140,6 +140,8 @@ export async function fileBox(ask, path, { proposes = false } = {}) {
 export async function drop(app, files, selector, at = {}) {
   const source = spawn("python3", [fileURLToPath(new URL("drag_files.py", import.meta.url)), "1460", "10", ...files.map((file) => pathToFileURL(file).href)], {
     stdio: ["ignore", "pipe", "inherit"],
+    // Its place is in the dots of the screen, whatever the scale of the app.
+    env: { ...process.env, GDK_SCALE: "1" },
   });
   const heard = [];
   createInterface({ input: source.stdout }).on("line", (word) => heard.push(word));
@@ -168,20 +170,6 @@ export async function drop(app, files, selector, at = {}) {
 }
 
 // ---- Programs ----
-
-/** The processes of decker that run with the settings of an app: the ones this test started. */
-export function processesOf(app) {
-  const mark = `DECKER_SETTINGS_FOLDER=${app.settingsFolder}`;
-  return readdirSync("/proc").filter((pid) => {
-    if (!/^\d+$/.test(pid)) return false;
-    try {
-      return /\/decker[^/]*$/.test(readlinkSync(`/proc/${pid}/exe`)) && readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(mark);
-    } catch {
-      // It ended meanwhile, or is another person's.
-      return false;
-    }
-  });
-}
 
 /** How many decker Libraries run with the settings of an app. */
 export const librariesOf = (app) => processesOf(app).filter((pid) => readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[1] === "library").length;
@@ -218,6 +206,7 @@ export async function copiesIn(folder) {
  * `onAScreen({ width: 3200 })`. Gives whether the system took it.
  */
 export function twoScreens() {
+  if (/projector/.test(said("xrandr", ["--listmonitors"]) ?? "")) return true;
   const half = (left, name, output) => said("xrandr", ["--setmonitor", name, `1600/400x1000/250+${left}+0`, output]) !== null;
   const output = /^(\S+) connected/m.exec(said("xrandr", ["--query"]) ?? "")?.[1];
   return output !== undefined && half(0, "*laptop", output) && half(1600, "projector", output);
