@@ -5,7 +5,7 @@ check that the values in your text match your results, or to make a slide for ev
 the **Macros** menu in decker Write and decker Stage.
 
 Macros run on Python 3.10 or newer, with no extra packages. You don't have to install it first. If your computer has none,
-decker says so above the pages as soon as you have a macro or open the **Macros panel**. Click **Get decker's Python** there to
+decker says so above the pages as soon as you have a macro or open the **Macros panel**. Click **Get decker's Python** in that message, or in the panel, to
 download one (24 to 33 MB). The status bar shows how far it is.
 **Not now** hides the message for good; click **No Python** in the status bar when you change your mind.
 
@@ -128,6 +128,29 @@ description = "The sections we always have."
 **Lab report** is then in **File, New from template**. For a second one, add another `[[templates]]` with its three lines. To give your
 templates to a colleague, send the folder.
 
+### Share your macros as an extension
+
+To give your macros to colleagues, put them in an extension. The folder is the same as for a template, for example `lab-marks` in
+`extensions`. Copy the macro files there, and name each one in `extension.toml`:
+
+```toml
+id = "lab-marks"
+name = "Lab marks"
+version = "1.0.0"
+works_on = "documents"
+
+[[macros]]
+file = "mark.py"
+
+[[macros]]
+file = "total.py"
+```
+
+A macro you don't name here shows in no menu. Write `works_on = "presentations"` for macros that work on slides. One extension can have
+both macros and templates.
+
+If decker finds nothing to add, the **Macros panel** says why under the extension's name.
+
 ### Turn an extension off
 
 The **Macros panel** lists your extensions with a switch for each. Turn one off and its macros and templates leave the menus, in all the
@@ -149,7 +172,8 @@ with a page break.
 
 If somebody gives you an extension, it's a folder with a file named `extension.toml`. Put the folder in `extensions`, next to your
 macros folder, and it shows in the panel. A document can bring its own in an `extensions` folder too. The first time you run a macro
-from one, decker shows you the code and asks, because a macro can do anything on your computer that you can. It asks again when a file in
+from one, decker shows you its code and asks, because a macro can do anything on your computer that you can. Your answer covers the whole
+extension, so the message lists its other files too: click one to read it. decker asks again when a file in
 the extension has changed.
 
 ## Which Python
@@ -158,7 +182,8 @@ Choose **Macros, Python interpreter…** to see every Python that decker found o
 
 ![The list of Pythons](images/write-python.png)
 
-The **Macros panel** shows the one in use. So does the status bar, once you have a macro of your own; click it there to open the same list.
+The **Macros panel** shows the one in use. So does the status bar, once you have a macro of your own or have opened the panel. Click it
+there to open the same list, which starts on the Python in use.
 
 - **decker's Python** is the simplest choice if you don't use Python for anything else. If you see
   **Get decker's Python**, click it: decker downloads it into your [settings folder](files.md#your-settings), so you don't
