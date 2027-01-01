@@ -23,6 +23,11 @@ impl Writer<'_> {
         let document = self.document;
         let mut out = String::new();
         let mut written = 0;
+        if self.layout.page.letter {
+            written = decker_doc::before_subject(document.blocks());
+            self.blocks(&document.blocks()[..written], &mut out);
+            out.push_str(&self.subject());
+        }
         for (name, blocks) in document.exported_chapters(&OWN_NAMES) {
             self.blocks(&document.blocks()[written..blocks.start], &mut out);
             self.opener.clear();
@@ -146,6 +151,10 @@ impl Writer<'_> {
                 // A style of one's own is a matter of layout, which LaTeX is not told:
                 // the name stays as a comment for whoever wants to give it a meaning.
                 let text = self.text(&styled.text, block.id);
+                if let Some(part) = decker_doc::letter_part(block).filter(|_| self.layout.page.letter) {
+                    let text = self.with_inside(text, inside);
+                    return self.letter_part(part, text.trim_end());
+                }
                 format!("% style: {}\n{}", styled.style.replace('\n', " "), self.with_inside(text, inside).trim_end())
             }
             BlockKind::Answer(answer) => {

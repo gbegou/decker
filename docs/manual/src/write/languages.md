@@ -14,6 +14,10 @@ Presentation language…**.
 In French, just type ordinary spaces around punctuation. decker prints thin ones before `;`, `!` and `?` and inside
 « », and a full one before `:`. A line never breaks at any of them.
 
+References follow French usage too: "la section 2", with a capital only at the start of a sentence. Type `la @eq:flow` or
+`de @eq:flow` without thinking about the word decker prints: you get "l'équation (1)" and "de l'équation (1)". Captions start
+with "Figure 1 –".
+
 ## A passage in another language
 
 Select the passage and click the language in the status bar, or choose **Review, Selection language…**. For a whole

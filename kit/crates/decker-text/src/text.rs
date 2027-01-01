@@ -391,6 +391,35 @@ impl Text {
         self.inlines = normalised(inlines);
     }
 
+    /// The text cut where a line is empty: its paragraphs, for a text of several such as the notes of a slide. An
+    /// empty line more, or one before the first words, stays a line break of the paragraph after it.
+    ///
+    /// ```
+    /// use decker_text::Text;
+    ///
+    /// let words = |text: &str| Text::plain(text).paragraphs().iter().map(Text::to_plain).collect::<Vec<_>>();
+    /// assert_eq!(words("one\ntwo\n\nthree"), ["one\ntwo", "three"]);
+    /// assert_eq!(words("one\n\n\ntwo\n\n"), ["one", "\ntwo\n\n"]);
+    /// ```
+    pub fn paragraphs(&self) -> Vec<Text> {
+        let is_break = |inline: Option<&Inline>| inline.is_some_and(|one| matches!(one.kind, InlineKind::LineBreak));
+        let mut found = vec![Vec::new()];
+        let mut rank = 0;
+        while let Some(inline) = self.inlines.get(rank) {
+            let starts_empty =
+                found.last().is_some_and(|last: &Vec<Inline>| last.iter().all(|one| is_break(Some(one))));
+            let goes_on = self.inlines[rank..].iter().any(|one| !is_break(Some(one)));
+            if is_break(Some(inline)) && is_break(self.inlines.get(rank + 1)) && goes_on && !starts_empty {
+                found.push(Vec::new());
+                rank += 2;
+            } else if let Some(last) = found.last_mut() {
+                last.push(inline.clone());
+                rank += 1;
+            }
+        }
+        found.into_iter().map(Text::from_inlines).collect()
+    }
+
     /// Refuses a range that is not inside the text, or that ends before it starts.
     fn check(&self, range: &Range<usize>) -> Result<(), TextError> {
         let length = self.len();

@@ -346,7 +346,7 @@ pub(super) struct SlideRecord {
     /// the handout, `["draft"]` in neither.
     #[serde(skip_serializing_if = "is_default")]
     pub only: Vec<String>,
-    /// The speaker notes, as Markdown, one sentence per line.
+    /// The speaker notes, as Markdown, one sentence per line and an empty line between two paragraphs.
     #[serde(skip_serializing_if = "is_default")]
     pub notes: String,
     /// Its elements.

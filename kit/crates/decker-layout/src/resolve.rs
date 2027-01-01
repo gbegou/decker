@@ -95,6 +95,8 @@ pub struct ResolvedPage {
     pub watermark: String,
     /// The title on a page of its own.
     pub title_page: bool,
+    /// A letter, with a subject line in the place of the title block.
+    pub letter: bool,
 }
 
 /// The running text.
@@ -433,6 +435,7 @@ fn page(layout: &Layout) -> ResolvedPage {
         two_sided: page.two_sided,
         watermark: page.watermark.clone(),
         title_page: page.title_page,
+        letter: page.letter,
     }
 }
 

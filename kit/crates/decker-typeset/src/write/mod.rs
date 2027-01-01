@@ -333,7 +333,16 @@ fn content<'a>(document: &'a Document, options: &'a Options) -> (Content, Writer
         writer.start_alone(alone, &mut content);
     }
     content.mark();
-    writer.write_blocks(document.blocks(), &mut content);
+    let mut blocks = document.blocks();
+    if writer.layout.page.letter && alone.is_none() {
+        // The subject of a letter is under the sender, the recipient and the date.
+        let (before, after) = blocks.split_at(decker_doc::before_subject(blocks));
+        writer.write_blocks(before, &mut content);
+        content.value(Call::new("decker.subject"));
+        content.paragraph_break();
+        blocks = after;
+    }
+    writer.write_blocks(blocks, &mut content);
     if let Some(alone) = alone {
         writer.end_alone(alone, &mut content);
         return (content, writer);
@@ -432,6 +441,11 @@ impl<'a> Writer<'a> {
 }
 
 impl Writer<'_> {
+    /// Whether the layout pushes in the first line of its paragraphs.
+    fn indents(&self) -> bool {
+        self.layout.text.indent > 0.0
+    }
+
     /// Writes blocks one after the other. A block that holds others (a theorem and its
     /// paragraphs, the items of a list) is written with them.
     fn write_blocks(&mut self, blocks: &[Block], out: &mut Content) {
@@ -463,7 +477,18 @@ impl Writer<'_> {
                 self.write_block(block, &blocks[index + 1..end], &mut written);
             }
             let stays = keep::stays_with_next(blocks, index..end, &self.layout);
-            out.append(if stays { written.inside("decker.with-next") } else { written });
+            if stays {
+                // Typst pushes in a paragraph that follows another, but not the first of a block.
+                let is_paragraph = |block: &Block| matches!(block.kind, BlockKind::Paragraph(_));
+                if is_paragraph(block) && index > 0 && is_paragraph(&blocks[index - 1]) && self.indents() {
+                    let mut pushed = Content::new();
+                    pushed.value(Call::new("decker.indent"));
+                    pushed.append(written);
+                    written = pushed;
+                }
+                written = written.inside("decker.with-next");
+            }
+            out.append(written);
             out.paragraph_break();
             index = end;
         }

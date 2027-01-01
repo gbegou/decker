@@ -272,7 +272,8 @@ impl Writer<'_> {
         let name = format!("{}{counted}", plain_run(properties, &format!("{} ", number.word)));
         let name = self.labelled(block.attrs.label.as_ref(), name);
         let text = self.text(caption);
-        let separator = if text.is_empty() { String::new() } else { plain_run("", ": ") };
+        let separator =
+            if text.is_empty() { String::new() } else { plain_run("", &self.layout.words.caption_separator) };
         let whole = self.placed_in_lists(block.id, format!("{name}{separator}{text}"));
         self.paragraph(&style("Caption"), &whole)
     }

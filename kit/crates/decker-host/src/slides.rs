@@ -17,10 +17,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard};
 
 use decker_doc::edit::Query;
-use decker_doc::{Audience, EVERYTHING};
+use decker_doc::{Audience, Diagnostic, Printed, EVERYTHING};
 use decker_history::{Signer, VersionId};
 use decker_session::{check_slides_pdf, CopyOf, PdfChoices, PictureFormat, SlidesPages};
 use decker_session::{create_presentation_with, is_presentation, OpenPresentation, SlideRequest, SlideSession};
+use decker_slides::Presentation;
 use decker_typeset::Engine;
 
 use crate::exchange;
@@ -368,7 +369,8 @@ fn exported(
         ExportFormat::PowerPoint => {
             let folder = open.folder().path();
             open.for_powerpoint(edition.into()).and_then(|printed| {
-                decker_convert::pptx::export(&printed, folder, to).map_err(|error| error.to_string())
+                let problems = decker_convert::pptx::export(&printed, folder, to);
+                problems.map(|problems| with_left_out(problems, &printed)).map_err(|error| error.to_string())
             })
         }
         ExportFormat::Svg => pictures(open, engine, edition, (PictureFormat::Svg, to)),
@@ -376,7 +378,7 @@ fn exported(
         ExportFormat::TypstProject => open.for_file(Audience::Reads, edition.into()).and_then(|printed| {
             let (files, options) = open.export_options(&printed, SlidesPages::Slides);
             decker_convert::typst_project::export_presentation(engine, &printed, &files, &options, to)
-                .map(|(_, problems)| problems)
+                .map(|(_, problems)| with_left_out(problems, &printed))
                 .map_err(|error| error.to_string())
         }),
         ExportFormat::Latex | ExportFormat::Pandoc | ExportFormat::Word => {
@@ -389,18 +391,26 @@ fn exported(
     }
 }
 
+/// The problems of an export, with what its edition leaves out.
+fn with_left_out(mut problems: Vec<Diagnostic>, printed: &Printed<'_, Presentation>) -> Vec<Diagnostic> {
+    problems.extend_from_slice(printed.left_out());
+    problems
+}
+
 /// Writes a picture of each slide in a folder, cleaned when the presentation is to name nobody.
 fn pictures(
     open: &mut OpenPresentation,
     engine: &Engine,
     edition: Option<&str>,
     (format, to): (PictureFormat, &Path),
-) -> Result<Vec<decker_doc::Diagnostic>, String> {
-    let mut cleaner = decker_convert::Cleaner::of(&open.for_file(Audience::Reads, edition.into())?);
+) -> Result<Vec<Diagnostic>, String> {
+    let printed = open.for_file(Audience::Reads, edition.into())?;
+    let mut cleaner = decker_convert::Cleaner::of(&printed);
+    let left_out = printed.left_out().to_vec();
     open.pictures(engine, (SlidesPages::Slides, edition.into()), format, to, &mut |name, content| {
         cleaner.file(name, content)
     })?;
-    Ok(cleaner.finish())
+    Ok(cleaner.finish().into_iter().chain(left_out).collect())
 }
 
 /// What keeps a presentation from being the PDF chosen, and the metadata it would have.

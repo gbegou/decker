@@ -13,7 +13,7 @@
 //! starts on a page on the right, and Word leaves a blank page before it when it must. And the notes kept for the end are
 //! printed at the end of the section before the list of entries, as on decker's own pages.
 
-use decker_doc::{Block, BlockKind, Heading, ListItem, Listing, Theorem};
+use decker_doc::{letter_part, Block, BlockKind, Heading, ListItem, Listing, Theorem, ENCLOSURES, SIGNATURE};
 use decker_text::{InlineKind, Revision, Text};
 
 use super::answers::with_next;
@@ -119,9 +119,15 @@ impl Writer<'_> {
         if !out.is_empty() && self.layout.page.title_page && !asked {
             out.push_str("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>");
         }
+        let before_subject = self.layout.page.letter.then(|| decker_doc::before_subject(document.blocks()));
         for (rank, block) in document.blocks().iter().enumerate() {
+            if before_subject == Some(rank) {
+                out.push_str(&self.subject());
+            }
             self.block = block.id;
-            self.keep_next = decker_doc::leads_to_answer(&document.blocks()[rank + 1..]);
+            let after = &document.blocks()[rank + 1..];
+            let is_signed = self.layout.page.letter && after.first().and_then(letter_part) == Some(SIGNATURE);
+            self.keep_next = decker_doc::leads_to_answer(after) || is_signed;
             self.letter = self.numbers.letters.get(block.id).map(String::from);
             let before = self.before_block(block, &mut flow, out.is_empty());
             out.push_str(&before);
@@ -303,7 +309,10 @@ impl Writer<'_> {
                 self.paragraph(&style("Quote"), &content)
             }
             BlockKind::Styled(styled) => {
-                let content = self.text(&styled.text);
+                let mut content = self.text(&styled.text);
+                if self.layout.page.letter && letter_part(block) == Some(ENCLOSURES) {
+                    content.insert_str(0, &plain_run("", &self.layout.words.letter.enclosures));
+                }
                 self.paragraph(&style(&style_id(&styled.style)), &content)
             }
             BlockKind::Answer(answer) => self.answer(block, answer, &continued(flow.around(), &self.layout)),

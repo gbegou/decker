@@ -135,3 +135,30 @@ fn no_command_writes_what_the_edition_of_a_presentation_leaves_out() {
     }
     .check();
 }
+
+#[test]
+fn every_command_says_which_slides_were_left_out() {
+    let deck = "width = 960.0\nheight = 540.0\ntitle = \"Tides\"\n[[slides]]\n[[slides]]\nonly = [\"talk\"]\n\
+                [[slides]]\nonly = [\"draft\"]\n";
+    let home = written("talk", &[("presentation.toml", deck)]);
+    let said = |arguments: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_decker"));
+        command.args(arguments).current_dir(home.path());
+        command.env("DECKER_SETTINGS_FOLDER", home.path().join("config")).env("DECKER_LANGUAGE", "en");
+        let output = command.output().expect("the program runs");
+        let said = [output.stdout, output.stderr].concat();
+        assert!(output.status.success(), "{arguments:?}: {}", String::from_utf8_lossy(&said));
+        String::from_utf8_lossy(&said).into_owned()
+    };
+    let draft = "One draft slide was left out.";
+    for to in ["svg", "png", "typst"] {
+        let said = said(&["export", "talk", "--to", to]);
+        assert_eq!(said.matches("One slide was left out: it isn't in the handout.").count(), 1, "{to}: {said}");
+        assert_eq!(said.matches(draft).count(), 1, "{to}: {said}");
+    }
+    for arguments in [&["export", "talk", "--to", "powerpoint"][..], &["typeset", "talk", "--per-click"]] {
+        let said = said(arguments);
+        assert!(said.contains(draft) && !said.contains("One slide was"), "the talk has the other: {said}");
+    }
+    assert!(said(&["typeset", "talk"]).contains("it isn't in the handout"));
+}

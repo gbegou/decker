@@ -8,6 +8,7 @@ section = "Sezione"
 chapter = "Capitolo"
 appendix = "Appendice"
 page = "pagina"
+caption_separator = ": "
 contents = "Indice"
 figures = "Elenco delle figure"
 tables = "Elenco delle tabelle"
@@ -27,6 +28,10 @@ and = "e"
 months = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
 date = "{day} {month} {year}"
 first = "1º"
+
+[letter]
+subject = "Oggetto: "
+enclosures = "Allegati: "
 
 [theorems]
 theorem = "Teorema"

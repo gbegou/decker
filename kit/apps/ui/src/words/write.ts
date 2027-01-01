@@ -124,6 +124,11 @@ export const write = {
   "shape.example": option("Example"),
   "shape.proof": option("Proof"),
   "shape.solution": option("Solution"),
+  "shape.sender": option("Sender"),
+  "shape.recipient": option("Recipient"),
+  "shape.place-date": option("Place and date"),
+  "shape.signature": option("Signature"),
+  "shape.enclosures": option("Enclosures"),
   // The start screen.
   "start.title": name("decker Write"),
   "start.lead": hint("Scientific documents, typeset as you write."),

@@ -23,6 +23,14 @@ const ABSTRACT_WORDS: [&str; 3] = ["abstract", "summary", "résumé"];
 /// The words that start the keywords.
 const KEYWORD_WORDS: [&str; 4] = ["keywords", "key words", "index terms", "mots-clés"];
 
+/// A text without the words that decker prints at its start; `None` when it does not start with them.
+pub(super) fn without_start(text: &Text, words: &str) -> Option<Text> {
+    // The space before a French colon may be read as an ordinary one: one character for the other.
+    let plain = |words: &str| words.replace('\u{a0}', " ");
+    let start = plain(words.trim_end());
+    plain(&text.to_plain()).starts_with(&start).then(|| text.slice(start.chars().count()..text.len()).ok())?
+}
+
 impl Importer<'_> {
     /// Reads a paragraph of the title block into the document's metadata: `false` when
     /// the paragraph is not one.
@@ -49,6 +57,15 @@ impl Importer<'_> {
                 if !self.keywords(line) {
                     let summary = self.without_word(line, &ABSTRACT_WORDS).unwrap_or_else(|| line.text());
                     self.summary(summary);
+                }
+            }
+            // The subject line of a letter that decker wrote, which is the title of the document.
+            Role::Own(name) if name == "Subject" => {
+                let subject = &decker_layout::words(&self.document.meta.language).letter.subject;
+                let Some(title) = without_start(&line.text(), subject) else { return false };
+                self.document.meta.title = text::trimmed(title);
+                if let Some(letter) = decker_layout::newest_base("Letter") {
+                    self.document.layout = letter.clone();
                 }
             }
             Role::Normal if !self.headings_seen => return self.typed_front(line),

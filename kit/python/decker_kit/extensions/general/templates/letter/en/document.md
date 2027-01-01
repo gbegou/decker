@@ -1,18 +1,25 @@
 +++
 title = "TITLE"
 
-[layout.running]
-page_numbers = false
+[layout]
+base = "Letter"
+base_version = 1
 +++
 
+::: {custom-style="sender"}
 **Your name**\
 Your address\
 Your email
+:::
 
+::: {custom-style="place-date"}
+Place, date
+:::
+
+::: {custom-style="recipient"}
 Reader's name\
 Reader's address
-
-Place, date
+:::
 
 Dear reader,
 
@@ -22,4 +29,10 @@ Then give the details, one paragraph for each point.
 
 Yours sincerely,
 
+::: {custom-style="signature"}
 Your name
+:::
+
+::: {custom-style="enclosures"}
+what you send with the letter
+:::

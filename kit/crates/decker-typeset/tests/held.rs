@@ -82,7 +82,9 @@ fn places(done: &Typeset) -> Vec<(String, usize, i64, i64)> {
 fn numbers_just_updated_are_those_typst_counts() {
     let bench = Bench::new();
     let sections = "[layout.numbering]\nequations_by_section = true\nfigures_by_section = true\nroman_tables = true\n";
-    let bases = decker_layout::bases().iter().map(|layout| {
+    // A letter does not number its headings.
+    let numbered = decker_layout::bases().iter().filter(|layout| layout.headings.numbered);
+    let bases = numbered.map(|layout| {
         (layout.base.clone(), format!("[layout]\nbase = {:?}\nbase_version = {}\n", layout.base, layout.base_version))
     });
     let others = [

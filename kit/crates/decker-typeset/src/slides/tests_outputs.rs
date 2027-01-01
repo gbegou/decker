@@ -130,3 +130,26 @@ fn a_handout_on_paper_has_several_slides_on_a_page() {
         assert!((width.min(height) - 595.28).abs() < 0.1, "A4");
     }
 }
+
+#[test]
+fn the_notes_keep_their_paragraphs_and_have_the_font_of_the_slide() {
+    let mut presentation = Presentation::new();
+    presentation.push_layout(Layout {
+        name: "Plain".into(),
+        style: decker_slides::Style { font: Some("Fira Sans".into()), ..decker_slides::Style::default() },
+        ..Layout::default()
+    });
+    let layout = Some("Plain".into());
+    let slide = presentation.push_slide(SlideAttrs { layout, ..SlideAttrs::default() });
+    let names = decker_text::markdown::Names::default();
+    let notes = decker_text::markdown::read_paragraphs("Say *slowly*.\n\nThen pause.", &names);
+    presentation.apply(decker_slides::Operation::ReplaceNotes { slide, start: 0, end: 0, with: notes }).expect("set");
+    let options = Options { pages: Pages::Notes, ..Options::default() };
+    let written = write(&presentation, &options);
+    let page = written.source.split("slides.notes-page").nth(1).expect("a page of notes");
+    assert!(page.contains("parbreak()") && page.contains("font: \"Fira Sans\""), "{page}");
+    let done = typeset(&Engine::new(), &presentation, &Files::none(), &options).expect("typeset");
+    let pdf = done.compiled.pdf("", None).expect("a PDF");
+    let pdf = String::from_utf8_lossy(&pdf);
+    assert!(pdf.contains("FiraSans") && !pdf.contains("Libertinus"), "only one family is used");
+}

@@ -8,7 +8,7 @@
 //! others. A reference to a panel ("Figure 2b"), which Word cannot compute, and a reference
 //! to the number alone are links to the bookmark, with the text as it is.
 
-use decker_doc::Counted;
+use decker_doc::{Counted, Said};
 use decker_text::{Acronym, AcronymForm, CharStyle, Reference, ReferenceForm};
 
 use super::markup::xml;
@@ -18,8 +18,9 @@ use super::Writer;
 const NO_BREAK: char = '\u{a0}';
 
 impl Writer<'_> {
-    /// A cross-reference.
-    pub(super) fn reference(&mut self, reference: &Reference) -> String {
+    /// A cross-reference; `how` is how its sentence says it, when that is not by the word of the thing as it is.
+    pub(super) fn reference(&mut self, reference: &Reference, how: Option<&Said>) -> String {
+        let in_sentence = |word: &str| how.map_or_else(|| word.to_string(), |how| how.word(word));
         let found = self.numbers.labels.get(&reference.label).cloned();
         let bookmark = self.bookmarks.get(&reference.label).cloned();
         let (Some(target), Some(bookmark)) = (found, bookmark) else {
@@ -31,7 +32,7 @@ impl Writer<'_> {
         // Said in the language of the sentence. A figure or a table is said as at its caption, where Word finds the word again.
         let language = self.atom_language.clone().or_else(|| self.block_language.clone());
         let layout = self.layout.in_language(language.as_deref().unwrap_or(&self.document.meta.language));
-        let said = number.word_in(&layout);
+        let said = in_sentence(number.word_in(&layout));
         match reference.form {
             ReferenceForm::Page => {
                 self.update_fields = true;
@@ -41,13 +42,22 @@ impl Writer<'_> {
             ReferenceForm::Number => self.link(&bookmark, &number.text),
             ReferenceForm::Parens => self.link(&bookmark, &format!("({})", number.text)),
             ReferenceForm::Full => match number.kind {
-                Counted::Panel => self.link(&bookmark, &format!("{}{NO_BREAK}{}", number.word, number.text)),
+                Counted::Panel => {
+                    self.link(&bookmark, &format!("{}{NO_BREAK}{}", in_sentence(&number.word), number.text))
+                }
                 Counted::Figure | Counted::Table | Counted::Code | Counted::Theorem => {
                     // The bookmark holds the word and the number, as Word's own captions do.
-                    let result = self.words(&format!("{} {}", number.word, number.text));
+                    let article = self.words(how.map_or("", |how| how.article));
+                    // `Lower` has Word keep the small letter when it computes the field again.
+                    let (word, case) = match how {
+                        Some(how) if how.is_lower => (number.word.to_lowercase(), "\\* Lower "),
+                        _ => (number.word.clone(), ""),
+                    };
+                    let result = self.words(&format!("{word} {}", number.text));
                     // `CHARFORMAT` gives the result the style of the reference, not that of the caption,
                     // which may be in capitals.
-                    self.field(&format!("REF {bookmark} \\h \\* CHARFORMAT"), &result)
+                    let field = self.field(&format!("REF {bookmark} \\h {case}\\* CHARFORMAT"), &result);
+                    format!("{article}{field}")
                 }
                 Counted::Equation => {
                     let word = self.words(&format!("{said}{NO_BREAK}("));

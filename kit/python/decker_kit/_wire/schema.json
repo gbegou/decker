@@ -12342,6 +12342,7 @@
             "columns": 1,
             "gutter": "18pt",
             "height": "297mm",
+            "letter": false,
             "margins": {
               "bottom": "25mm",
               "left": "25mm",
@@ -17643,6 +17644,10 @@
         "height": {
           "$ref": "#/$defs/Length",
           "default": "297mm"
+        },
+        "letter": {
+          "default": false,
+          "type": "boolean"
         },
         "margins": {
           "$ref": "#/$defs/Margins",

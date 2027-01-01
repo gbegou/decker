@@ -45,6 +45,11 @@ export const SHAPES: ShapeChoice[] = [
   })),
 ];
 
+/** The parts of a letter, which the list offers in a document laid out as one. */
+export const LETTER_SHAPES: ShapeChoice[] = (["sender", "recipient", "place-date", "signature", "enclosures"] as const).map(
+  (part) => ({ key: part, shape: { type: "Styled", value: part }, words: `shape.${part}` }),
+);
+
 /**
  * The entry of the list for a shape; `null` for a shape the list does not offer (a
  * heading of level 5, a theorem of a kind of one's own, a named style), which the window then shows as it is.
@@ -53,5 +58,5 @@ export function choiceOf(shape: Shape): ShapeChoice | null {
   // Two shapes are the same when they are written the same as JSON: they are small
   // values whose fields always come in the same order.
   const wanted = JSON.stringify(shape);
-  return SHAPES.find((choice) => JSON.stringify(choice.shape) === wanted) ?? null;
+  return [...SHAPES, ...LETTER_SHAPES].find((choice) => JSON.stringify(choice.shape) === wanted) ?? null;
 }

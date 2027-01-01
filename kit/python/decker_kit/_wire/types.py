@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "db3781fdf1029921"
+SCHEMA_FINGERPRINT = "101d4b94783fdba8"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -5601,6 +5601,7 @@ class _Page_Optional(t.TypedDict, total=False):
     columns: int
     gutter: "Length"
     height: "Length"
+    letter: bool
     margins: "Margins"
     title_page: bool
     two_sided: bool

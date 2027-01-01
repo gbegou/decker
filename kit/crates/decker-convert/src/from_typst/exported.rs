@@ -20,7 +20,7 @@ use super::calls::aligns;
 use super::{arguments, arguments_of, callee, formula_of, named, share, source_of, string, Importer};
 
 /// The functions of decker's template that make a part of a text.
-const INLINE: [&str; 16] = [
+const INLINE: [&str; 17] = [
     "decker.acronym",
     "decker.anchor",
     "decker.bare",
@@ -34,6 +34,7 @@ const INLINE: [&str; 16] = [
     "decker.inserted",
     "decker.missing",
     "decker.in-parens",
+    "decker.in-sentence",
     "decker.indent",
     "decker.joined-by",
     "decker.page-of",
@@ -139,8 +140,21 @@ impl Importer<'_> {
                 let style = positional.first().copied().and_then(string).unwrap_or_default();
                 return self.with_rest(last, |text| BlockKind::Styled(Styled { style, text }));
             }
+            // The subject of a letter is the title of the document.
+            "decker.subject" => {
+                if let Some(letter) = decker_layout::newest_base("Letter") {
+                    self.document.layout = letter.clone();
+                }
+                return true;
+            }
             // A chapter starts a page by the layout.
             "decker.chapter-page" => return true,
+            // What stays on one page comes from what it is.
+            "decker.keep" | "decker.with-next" => {
+                let Some(ast::Expr::ContentBlock(block)) = last else { return false };
+                self.markup(block.body());
+                return true;
+            }
             "decker.landscape" | "decker.own-page" | "decker.inserted-block" | "decker.deleted-block" => {
                 return self.around_blocks(&name, last)
             }
@@ -428,6 +442,10 @@ impl Importer<'_> {
                     let class = if name == "decker.page-of" { "page" } else { "parens" };
                     format!("[@{}]{{.{class}}}", label.get())
                 }
+                _ => return None,
+            },
+            "decker.in-sentence" => match positional.first()? {
+                ast::Expr::Label(label) => format!("@{}", label.get()),
                 _ => return None,
             },
             "decker.index" => {

@@ -1,8 +1,13 @@
 # The words decker prints by itself in a document written in English.
 # To add a language, copy this file under the code of the language (`sv.toml`), translate
 # the values, and add the file to the list in `src/words.rs` (one line). Every key must be
-# there, except `first` and `[date_by_region]`: a test refuses an incomplete file.
+# there, except `first`, `[said_references]` and `[date_by_region]`: a test refuses an incomplete file.
 #
+# `caption_separator` what is between the number of a caption and its words ("Figure 1: The tank").
+# `[said_references]` how a sentence says its references, for a language that writes them with a small
+#            letter or changes the article before them (see `fr.toml`). Without it they have the words below.
+# `[letter]` what is before the subject of a letter and before what comes with it; `at_right = true` where the
+#            recipient, the date and the signature are on the right half of the page (French).
 # `and`      the word before the last of a list of names ("Ada, Ben and Chen").
 # `months`   the twelve names of the months, as they are written inside a date.
 # `date`     how a date is written, with {day}, {month} and {year}.
@@ -19,6 +24,7 @@ section = "Section"
 chapter = "Chapter"
 appendix = "Appendix"
 page = "page"
+caption_separator = ": "
 contents = "Contents"
 figures = "List of Figures"
 tables = "List of Tables"
@@ -41,6 +47,10 @@ date = "{day} {month} {year}"
 [date_by_region]
 US = "{month} {day}, {year}"
 CA = "{month} {day}, {year}"
+
+[letter]
+subject = "Subject: "
+enclosures = "Enclosures: "
 
 [theorems]
 theorem = "Theorem"

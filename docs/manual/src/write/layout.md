@@ -27,6 +27,18 @@ You can then [keep each chapter in its own file](chapters.md).
 
 Universities often have rules for margins. You can change those below.
 
+## Writing a letter
+
+Choose **File, New from template** and pick **Letter**, or set **Base layout** to **Letter** in a document you already have. Your
+document's title becomes the subject line, in bold. decker writes "Subject:" before it, or "Objet :" in French.
+
+The other parts are paragraphs with a style of their own. In a letter, the style list in the toolbar also has **Sender**,
+**Recipient**, **Place and date**, **Signature** and **Enclosures**. Start with the sender, the recipient and the date, in the order
+you like: the subject goes right under them. In an address, **Enter** starts a new line, and a second **Enter** leaves it. A signature has room above it to
+sign, and decker writes "Enclosures:" for you.
+
+In French, the recipient, the date and the signature go on the right half of the page. Change the document's language and they move.
+
 ## Changing the layout
 
 You can change everything else further down: paper, margins, columns, fonts, line spacing, headings, headers and footers,

@@ -103,6 +103,39 @@ pub fn write(text: &Text) -> String {
     write::Writer::new(false).write(text)
 }
 
+/// Reads a text of several paragraphs, the notes of a slide: an empty line is between two of them, as in
+/// [`write_paragraphs`].
+///
+/// ```
+/// use decker_text::markdown::{self, Names};
+///
+/// let notes = markdown::read_paragraphs("Start with\nthe tank.\n\n*Pause.*\n", &Names::default());
+/// assert_eq!(notes.to_plain(), "Start with the tank.\n\nPause.");
+/// assert_eq!(markdown::write_paragraphs(&notes), "Start with the tank.\n\n*Pause.*");
+/// ```
+pub fn read_paragraphs(source: &str, names: &Names) -> Text {
+    let mut text = Text::new();
+    let mut paragraph: Vec<&str> = Vec::new();
+    // An empty line more at the end, for the last paragraph.
+    for line in source.lines().chain([""]) {
+        if !line.trim().is_empty() {
+            paragraph.push(line);
+        } else if !paragraph.is_empty() {
+            if !text.is_empty() {
+                text.append(Text::plain("\n\n"));
+            }
+            text.append(read(&paragraph.join("\n"), names));
+            paragraph.clear();
+        }
+    }
+    text
+}
+
+/// Writes a text of several paragraphs, one sentence per line and an empty line between two paragraphs.
+pub fn write_paragraphs(text: &Text) -> String {
+    text.paragraphs().iter().map(write).collect::<Vec<_>>().join("\n\n")
+}
+
 /// Writes a text as inline Markdown on a single line, for the places where the file needs
 /// one: headings, captions, table cells.
 pub fn write_on_one_line(text: &Text) -> String {

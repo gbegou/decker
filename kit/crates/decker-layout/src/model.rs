@@ -134,6 +134,9 @@ pub struct Page {
     pub watermark: String,
     /// The title, the authors and the date on a page of their own, which has no number.
     pub title_page: bool,
+    /// The document is a letter: its title is the subject line, under the sender, the recipient and the date, which are
+    /// paragraphs in styles of these names. Its other details (authors, abstract…) are not printed.
+    pub letter: bool,
 }
 
 impl Default for Page {
@@ -148,6 +151,7 @@ impl Default for Page {
             two_sided: false,
             watermark: String::new(),
             title_page: false,
+            letter: false,
         }
     }
 }
