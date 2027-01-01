@@ -466,3 +466,20 @@ fn a_file_of_a_newer_decker_is_refused_with_what_to_do() {
     let said = read("format = 3\nwidth = \"wide\"\n", &BTreeSet::new()).expect_err("a wrong value").to_string();
     assert!(said.contains("line 2"), "{said}");
 }
+
+#[test]
+fn an_empty_line_in_the_notes_is_kept() {
+    let source =
+        "width = 1.0\nheight = 1.0\n[[slides]]\nnotes = \"\"\"\nStart with\nthe tank.\n\nThen *pause*.\n\"\"\"\n";
+    let presentation = read(source, &BTreeSet::new()).expect("a presentation");
+    assert_eq!(presentation.slides()[0].notes.to_plain(), "Start with the tank.\n\nThen pause.");
+    check(&presentation, None);
+    // Empty lines more, at the start or between, stay too.
+    for typed in ["One.\n\n\nTwo.", "\nOne.\nTwo.", "One.\n\n\n\nTwo.\nThree."] {
+        let mut presentation = Presentation::new();
+        let slide = presentation.push_slide(SlideAttrs::default());
+        let notes = Operation::ReplaceNotes { slide, start: 0, end: 0, with: Text::plain(typed) };
+        presentation.apply(notes).expect("set");
+        check(&presentation, None);
+    }
+}

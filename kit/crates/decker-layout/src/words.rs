@@ -29,6 +29,11 @@ pub struct Words {
     pub appendix: String,
     /// The word before the number of a page, in the sentence: *page 3*.
     pub page: String,
+    /// What is between the number of a caption and its words: *Figure 1**:** The tank*.
+    pub caption_separator: String,
+    /// How a sentence says its references, when it is not by the words above as they are.
+    #[serde(default)]
+    pub said_references: Option<SaidReferences>,
     /// The title of the table of contents.
     pub contents: String,
     /// The title of the list of figures.
@@ -68,6 +73,10 @@ pub struct Words {
     pub indents_first: bool,
     /// The names of the twelve months, as they are written inside a date.
     pub months: Vec<String>,
+    /// The title of a new section of slides, until it is typed over.
+    pub new_section: String,
+    /// What a new entry of the index says, until it is typed over.
+    pub new_term: String,
     /// How a date is written: `{day} {month} {year}`.
     pub date: String,
     /// How the first of a month is written when it is not `1` (`1er` in French); empty for
@@ -77,8 +86,38 @@ pub struct Words {
     /// The patterns of dates of some regions (`US`), where they differ from [`Words::date`].
     #[serde(default)]
     pub date_by_region: BTreeMap<String, String>,
+    /// What a letter prints around its parts.
+    pub letter: LetterWords,
     /// What each kind of theorem is called: `theorem`, `lemma`, `proof`…
     pub theorems: BTreeMap<String, String>,
+}
+
+/// What a letter prints around its parts, and where they are.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LetterWords {
+    /// What is before the subject, up to its space: *Subject:*.
+    pub subject: String,
+    /// What is before the list of what comes with the letter: *Enclosures:*.
+    pub enclosures: String,
+    /// Whether the recipient, the date and the signature are on the right half of the page, as in French.
+    #[serde(default)]
+    pub at_right: bool,
+}
+
+/// How a sentence of a language says its references: with a small letter except where a sentence starts, *la section 2*,
+/// and with the article that the word after it asks for, *l’équation (1)*.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SaidReferences {
+    /// The words that end with a full stop inside a sentence, without it: *cf*.
+    pub abbreviations: Vec<String>,
+    /// The articles that lose their vowel before another: *la*.
+    pub elided: Vec<String>,
+    /// The words after which a word that starts with a vowel takes the article: *de*.
+    pub takes_article: Vec<String>,
+    /// That article: *l’*.
+    pub article: String,
 }
 
 impl Words {
@@ -201,6 +240,8 @@ fn empty() -> Words {
         chapter: String::new(),
         appendix: String::new(),
         page: String::new(),
+        caption_separator: String::new(),
+        said_references: None,
         contents: String::new(),
         figures: String::new(),
         tables: String::new(),
@@ -218,10 +259,13 @@ fn empty() -> Words {
         one_below_two: false,
         and: String::new(),
         indents_first: false,
+        new_section: String::new(),
+        new_term: String::new(),
         months: Vec::new(),
         date: String::new(),
         first: String::new(),
         date_by_region: BTreeMap::new(),
+        letter: LetterWords { subject: String::new(), enclosures: String::new(), at_right: false },
         theorems: BTreeMap::new(),
     }
 }

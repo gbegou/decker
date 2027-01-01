@@ -91,6 +91,8 @@ status bar shows the language at the caret; a click opens the same list.
 | Hyphenation, smart quotes, French spaces before `:;!?` | the language of the passage | Typst: the builder writes `#text(lang: "fr")[…]` for a run and `#set text(lang: "fr")` inside a block; `setup.rs` passes `region: "GB"` instead of dropping it |
 | Spell-check dictionary | the language of the passage, with its region | section 2 |
 | Printed words ("Figure", "Chapter", "References", "Abstract", theorem names) | the **document** language only | `decker-layout/words/*.toml`; a layout or journal may override |
+| What decker writes until it is typed over ("New section" of slides, "term" in the index) | the **document** language | `new_section`, `new_term` in the same files |
+| The red boxes in the place of what Typst refused | the **interface** language, as the window shows it now | `Call::Speak`, `in_a_box` in `decker-typeset/src/said.rs` |
 | Bibliography terms ("and", "et al.", "edited by") and sorting | the document language | the CSL locale of Typst's bibliography (to verify that `text(lang)` selects it) |
 
 The printed words stay where they are. Two words are missing and are added to every

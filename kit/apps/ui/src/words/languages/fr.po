@@ -1648,12 +1648,6 @@ msgstr "marée!vive-eau (! avant une sous-entrée)"
 
 #. example
 #: write
-msgctxt "index.new"
-msgid "term"
-msgstr "terme"
-
-#. example
-#: write
 msgctxt "caption.here"
 msgid "Caption"
 msgstr "Légende"
@@ -2101,6 +2095,36 @@ msgstr "Démonstration"
 msgctxt "shape.solution"
 msgid "Solution"
 msgstr "Solution"
+
+#. option
+#: write
+msgctxt "shape.sender"
+msgid "Sender"
+msgstr "Expéditeur"
+
+#. option
+#: write
+msgctxt "shape.recipient"
+msgid "Recipient"
+msgstr "Destinataire"
+
+#. option
+#: write
+msgctxt "shape.place-date"
+msgid "Place and date"
+msgstr "Lieu et date"
+
+#. option
+#: write
+msgctxt "shape.signature"
+msgid "Signature"
+msgstr "Signature"
+
+#. option
+#: write
+msgctxt "shape.enclosures"
+msgid "Enclosures"
+msgstr "Pièces jointes"
 
 #. name
 #: write
@@ -3328,6 +3352,12 @@ msgstr "Page de titre séparée"
 
 #. label
 #: layout
+msgctxt "layout.asLetter"
+msgid "Letter layout"
+msgstr "Mise en page de lettre"
+
+#. label
+#: layout
 msgctxt "layout.pageNumbers"
 msgid "Page numbers"
 msgstr "Numéros de page"
@@ -3859,6 +3889,12 @@ msgstr "Thèse"
 msgctxt "template.Book"
 msgid "Book"
 msgstr "Livre"
+
+#. name
+#: layout
+msgctxt "template.Letter"
+msgid "Letter"
+msgstr "Lettre"
 
 #. name
 #: layout

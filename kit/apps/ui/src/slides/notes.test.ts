@@ -26,3 +26,9 @@ test("notes are paragraphs of pieces: styles kept, a formula as its source, a ci
   expect(paragraphs[1]?.[0]?.bold).toBe(true);
   expect(noteParagraphs([])).toEqual([]);
 });
+
+test("an empty line between two paragraphs is a paragraph with nothing in it, which the window draws as a space", () => {
+  const broken = inline({ type: "LineBreak" });
+  const words = (notes: Text) => noteParagraphs(notes).map((paragraph) => paragraph.map((piece) => piece.text).join(""));
+  expect(words([...textOf("One"), broken, broken, ...textOf("Two"), broken, ...textOf("Three")])).toEqual(["One", "", "Two", "Three"]);
+});

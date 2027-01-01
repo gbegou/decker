@@ -8,6 +8,7 @@ section = "Section"
 chapter = "Chapitre"
 appendix = "Annexe"
 page = "page"
+caption_separator = "\u00a0– "
 contents = "Table des matières"
 figures = "Liste des figures"
 tables = "Liste des tableaux"
@@ -22,6 +23,8 @@ abstract = "Résumé"
 keywords = "Mots-clés"
 point = "point"
 points = "points"
+new_section = "Nouvelle section"
+new_term = "terme"
 one_below_two = true
 
 and = "et"
@@ -29,6 +32,18 @@ indents_first = true
 months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 date = "{day} {month} {year}"
 first = "1er"
+
+# Dans la phrase : « la section 2 », « l’équation (1) » ; la majuscule seulement au début d’une phrase.
+[said_references]
+abbreviations = ["cf", "ex", "éq", "fig", "sect", "chap", "tab", "resp", "env", "etc", "vol", "p", "pp", "art", "al"]
+elided = ["la", "le"]
+takes_article = ["de", "à"]
+article = "l’"
+
+[letter]
+subject = "Objet\u00a0: "
+enclosures = "Pièces jointes\u00a0: "
+at_right = true
 
 [theorems]
 theorem = "Théorème"

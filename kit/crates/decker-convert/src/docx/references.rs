@@ -8,7 +8,7 @@
 //! others. A reference to a panel ("Figure 2b"), which Word cannot compute, and a reference
 //! to the number alone are links to the bookmark, with the text as it is.
 
-use decker_doc::Counted;
+use decker_doc::{Counted, Said};
 use decker_text::{Acronym, AcronymForm, CharStyle, Reference, ReferenceForm};
 
 use super::markup::xml;
@@ -17,9 +17,20 @@ use super::Writer;
 /// A space that does not break, between a word and its number.
 const NO_BREAK: char = '\u{a0}';
 
+/// The switch that has Word keep small letters when it computes a field again. It would change the letters of the
+/// number too: a number with a capital, `A.1` or `II`, goes without it.
+fn lower(number: &str) -> &'static str {
+    if number.chars().any(char::is_uppercase) {
+        ""
+    } else {
+        "\\* Lower "
+    }
+}
+
 impl Writer<'_> {
-    /// A cross-reference.
-    pub(super) fn reference(&mut self, reference: &Reference) -> String {
+    /// A cross-reference; `how` is how its sentence says it, when that is not by the word of the thing as it is.
+    pub(super) fn reference(&mut self, reference: &Reference, how: Option<&Said>) -> String {
+        let in_sentence = |word: &str| how.map_or_else(|| word.to_string(), |how| how.word(word));
         let found = self.numbers.labels.get(&reference.label).cloned();
         let bookmark = self.bookmarks.get(&reference.label).cloned();
         let (Some(target), Some(bookmark)) = (found, bookmark) else {
@@ -31,7 +42,7 @@ impl Writer<'_> {
         // Said in the language of the sentence. A figure or a table is said as at its caption, where Word finds the word again.
         let language = self.atom_language.clone().or_else(|| self.block_language.clone());
         let layout = self.layout.in_language(language.as_deref().unwrap_or(&self.document.meta.language));
-        let said = number.word_in(&layout);
+        let said = in_sentence(number.word_in(&layout));
         match reference.form {
             ReferenceForm::Page => {
                 self.update_fields = true;
@@ -41,13 +52,20 @@ impl Writer<'_> {
             ReferenceForm::Number => self.link(&bookmark, &number.text),
             ReferenceForm::Parens => self.link(&bookmark, &format!("({})", number.text)),
             ReferenceForm::Full => match number.kind {
-                Counted::Panel => self.link(&bookmark, &format!("{}{NO_BREAK}{}", number.word, number.text)),
+                Counted::Panel => {
+                    self.link(&bookmark, &format!("{}{NO_BREAK}{}", in_sentence(&number.word), number.text))
+                }
                 Counted::Figure | Counted::Table | Counted::Code | Counted::Theorem => {
                     // The bookmark holds the word and the number, as Word's own captions do.
-                    let result = self.words(&format!("{} {}", number.word, number.text));
+                    let article = self.words(how.map_or("", |how| how.article));
+                    let is_lower = how.is_some_and(|how| how.is_lower);
+                    let word = if is_lower { number.word.to_lowercase() } else { number.word.clone() };
+                    let case = if is_lower { lower(&number.text) } else { "" };
+                    let result = self.words(&format!("{word} {}", number.text));
                     // `CHARFORMAT` gives the result the style of the reference, not that of the caption,
                     // which may be in capitals.
-                    self.field(&format!("REF {bookmark} \\h \\* CHARFORMAT"), &result)
+                    let field = self.field(&format!("REF {bookmark} \\h {case}\\* CHARFORMAT"), &result);
+                    format!("{article}{field}")
                 }
                 Counted::Equation => {
                     let word = self.words(&format!("{said}{NO_BREAK}("));
@@ -63,6 +81,7 @@ impl Writer<'_> {
                     self.field(&format!("REF {bookmark} \\h"), &result)
                 }
                 Counted::Section | Counted::Chapter | Counted::Appendix => {
+                    let case = if how.is_some_and(|how| how.is_lower) { lower(&number.text) } else { "" };
                     let word = format!("{said}{NO_BREAK}");
                     // The number of a chapter has the word in it (`numbering.rs`), and so does the field.
                     let (before, inside) =
@@ -70,7 +89,7 @@ impl Writer<'_> {
                     let before = self.words(before);
                     let result = self.words(&format!("{inside}{}", number.text));
                     // `\r` asks for the number of the paragraph the bookmark is in.
-                    format!("{before}{}", self.field(&format!("REF {bookmark} \\r \\h"), &result))
+                    format!("{before}{}", self.field(&format!("REF {bookmark} \\r \\h {case}"), &result))
                 }
             },
         }

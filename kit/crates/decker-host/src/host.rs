@@ -17,7 +17,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use decker_container::{Area, OnlyWindow, Scratch, Working};
-use decker_session::{create_exam, ChapterAt, Event, Folder, ProjectSession, Request, Session};
+use decker_session::{create_exam, ChapterAt, Event, Folder, ProjectSession, Request, Session, SlideRequest};
 use decker_typeset::Engine;
 
 use crate::exchange::{fonts_of, import};
@@ -290,6 +290,7 @@ impl Host {
                 decker_typeset::computer_math_fonts().iter().map(|font| font.family.clone()).collect(),
             ),
             Call::SetAuthor { session, author } => self.send(session, Request::SetAuthor(author)),
+            Call::Speak { language } => self.speak(&language),
             Call::Save { session } => self.send(session, Request::Save),
             Call::Reload { session } => self.send(session, Request::Reload),
             Call::ReloadChapters { session } => self.send(session, Request::ReloadChapters),
@@ -517,6 +518,20 @@ impl Host {
         question: impl FnOnce(&decker_session::OpenDocument) -> T + Send + 'static,
     ) -> Option<Receiver<T>> {
         self.sessions().get(&id).and_then(|opened| opened.session.ask_later(question))
+    }
+
+    /// Speaks the language a window shows. The pages have messages in it, the boxes in the place of what Typst refused:
+    /// what is open is typeset again.
+    fn speak(&self, language: &str) -> Reply {
+        if decker_words::follow(language) {
+            for opened in self.sessions().values() {
+                opened.session.send(Request::Refresh);
+            }
+            for presentation in self.presentations().values() {
+                presentation.session().send(SlideRequest::Change(Box::new(|_| true)));
+            }
+        }
+        Reply::Done
     }
 
     /// The numbers of everything that is open: documents, presentations, Typst projects.

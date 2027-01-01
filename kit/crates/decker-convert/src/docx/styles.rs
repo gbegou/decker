@@ -18,7 +18,7 @@
 //! document defines itself (a paragraph in a "Key point" style, characters in a
 //! "Species" style) becomes a plain style of that name, for the co-author to change.
 
-use decker_doc::{BlockKind, Document};
+use decker_doc::{BlockKind, Document, ENCLOSURES, LETTER_PARTS, PLACE_DATE, RECIPIENT, SENDER, SIGNATURE};
 use decker_layout::HEADING_LEVELS;
 use decker_text::{InlineKind, Text};
 
@@ -151,11 +151,20 @@ impl Writer<'_> {
         self.heading_styles(&mut sheet);
         self.float_styles(&mut sheet);
         self.other_styles(&mut sheet);
+        if self.layout.page.letter {
+            let (before, after) = (twips(1.5 * size), twips(2.0 * size));
+            sheet.out.push_str(&format!(
+                "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"Subject\"><w:name w:val=\"Subject\"/>\
+                 <w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:spacing w:before=\"{before}\" \
+                 w:after=\"{after}\"/><w:ind w:firstLine=\"0\"/><w:jc w:val=\"left\"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>"
+            ));
+        }
         for name in &self.own.paragraphs {
             let id = style_id(name);
+            let properties = self.letter_style(name, size);
             sheet.out.push_str(&format!(
                 "<w:style w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"{id}\"><w:name w:val=\"{}\"/>\
-                 <w:basedOn w:val=\"Normal\"/><w:qFormat/></w:style>",
+                 <w:basedOn w:val=\"Normal\"/><w:qFormat/>{properties}</w:style>",
                 xml(name)
             ));
         }
@@ -169,6 +178,33 @@ impl Writer<'_> {
         }
         sheet.out.push_str("</w:styles>");
         sheet.out
+    }
+
+    /// The look of a part of a letter, as on the pages; empty for any other style.
+    fn letter_style(&self, name: &str, size: f64) -> String {
+        if !self.layout.page.letter || !LETTER_PARTS.contains(&name) {
+            return String::new();
+        }
+        let before = match name {
+            SENDER => 0.0,
+            // Room to sign.
+            SIGNATURE => 4.5,
+            _ => 2.0,
+        };
+        let on_the_right = self.layout.words.letter.at_right && [RECIPIENT, PLACE_DATE, SIGNATURE].contains(&name);
+        let left = if on_the_right { self.layout.page.text_width / 2.0 } else { 0.0 };
+        let run = if name == ENCLOSURES {
+            format!("<w:rPr><w:sz w:val=\"{}\"/></w:rPr>", half_points(0.9 * size))
+        } else {
+            String::new()
+        };
+        format!(
+            "<w:pPr><w:spacing w:before=\"{}\" w:after=\"{}\"/><w:ind w:left=\"{}\" w:firstLine=\"0\"/>\
+             <w:contextualSpacing/><w:jc w:val=\"left\"/></w:pPr>{run}",
+            twips(before * size),
+            twips(2.0 * size),
+            twips(left)
+        )
     }
 
     /// The styles of the running text and of the title block.

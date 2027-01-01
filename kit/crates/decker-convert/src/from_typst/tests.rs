@@ -319,3 +319,22 @@ fn the_widths_of_panels_and_a_page_of_its_own_come_back() {
     let source = std::fs::read_to_string(place.path().join("main.typ")).expect("read");
     assert!(imported(&source).0.contains(text), "{source}");
 }
+
+#[test]
+fn a_letter_and_what_stays_with_what_follows_come_back() {
+    let (_, back) = there_and_back(
+        "+++\ntitle = \"The tank\"\nlanguage = \"fr\"\n\n[layout]\nbase = \"Letter\"\nbase_version = 1\n+++\n\n\
+         ::: {custom-style=\"sender\"}\nAna\n:::\n\n::: {custom-style=\"recipient\"}\nMarc\n:::\n\n\
+         Il faut :\n\n- une cuve\n\nComme dit la @sec:a.\n\n::: {custom-style=\"signature\"}\nAna\n:::\n\n::: {custom-style=\"enclosures\"}\nun plan\n:::\n",
+    );
+    let written = decker_doc::format::write(&back.document).expect("written");
+    for part in [
+        "base = \"Letter\"",
+        "Il faut :\n\n- une cuve",
+        "{custom-style=\"signature\"}\nAna",
+        "\"enclosures\"}\nun plan",
+    ] {
+        assert!(written.contains(part), "{part}: {written}");
+    }
+    assert!(!written.contains("{=typst}"), "{written}");
+}

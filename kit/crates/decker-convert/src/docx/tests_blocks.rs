@@ -483,3 +483,20 @@ fn the_first_page_has_the_running_head_when_asked() {
     };
     assert_eq!((opens(""), opens("first_page_header = true\n")), (true, false));
 }
+
+#[test]
+fn a_french_sentence_says_its_references_with_small_letters() {
+    let text = "+++\nlanguage = \"fr\"\n+++\n\n# Cuve {#sec:a}\n\nDans la @sec:a, la @eq:b et de @eq:b. @eq:b suit, cf. @tab:c.\n\n\
+                $$ a = b $$ {#eq:b}\n\n| A |\n|---|\n| 1 |\n\n: Un. {#tab:c}\n";
+    let document = body(text);
+    // The words alone, without the codes of the fields.
+    let words: String =
+        document.split("<w:t ").skip(1).filter_map(|run| run.split_once('>')?.1.split('<').next()).collect();
+    let words = words.replace('\u{a0}', " ");
+    assert!(
+        words.contains("Dans la section 1, l’équation (1) et de l’équation (1). Équation (1) suit, cf. tableau 1."),
+        "{words}"
+    );
+    assert!(words.contains("Tableau 1 – Un."), "{words}");
+    assert!(document.contains("\\* Lower \\* CHARFORMAT"), "Word keeps the small letter: {document}");
+}

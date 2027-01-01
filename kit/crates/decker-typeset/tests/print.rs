@@ -192,7 +192,11 @@ fn digest(name: &str, text: &str, own_numbers: bool) -> String {
 
 /// The layouts decker comes with, and one that numbers all it can the other way.
 fn layouts() -> Vec<(String, Layout)> {
-    let mut layouts: Vec<(String, Layout)> = offered().map(|base| (base.base.clone(), base.clone())).collect();
+    let mut layouts: Vec<(String, Layout)> = {
+        // A letter does not number its headings.
+        let numbered = offered().filter(|base| base.headings.numbered);
+        numbered.map(|base| (base.base.clone(), base.clone())).collect()
+    };
     let mut other = Layout::default();
     other.numbering.equations_by_section = true;
     other.numbering.figures_by_section = true;

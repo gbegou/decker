@@ -408,8 +408,8 @@ impl Replacing<'_> {
         }
         for slide in presentation.slides().iter().filter(|slide| inside.is_none_or(|id| slide.id.0 == id)) {
             slide.elements.iter().for_each(|element| self.in_element(element));
-            if let Some(notes) = self.replaced(slide.id.0, &markdown::write(&slide.notes)) {
-                let with = markdown::read(notes.trim(), &self.names);
+            if let Some(notes) = self.replaced(slide.id.0, &markdown::write_paragraphs(&slide.notes)) {
+                let with = markdown::read_paragraphs(notes.trim(), &self.names);
                 let end = slide.notes.len();
                 self.operations.push(Operation::ReplaceNotes { slide: slide.id, start: 0, end, with });
             }

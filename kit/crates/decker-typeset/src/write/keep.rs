@@ -2,11 +2,12 @@
 //!
 //! A question that holds its space (an item of a list, an exercise) is put whole in `decker.keep`, which is not cut.
 //! What is only beside it, a paragraph under a heading, is put in `decker.with-next`, which goes to the next page with
-//! what follows. A heading does so by itself.
+//! what follows. So is a sentence that ends with a colon, before the list or the equation it introduces. A heading does
+//! so by itself.
 
 use std::ops::Range;
 
-use decker_doc::{leads_to_answer, AnswerForm, AnswerSpace, Block, BlockKind, Part};
+use decker_doc::{leads_to_answer, letter_part, AnswerForm, AnswerSpace, Block, BlockKind, Part, SIGNATURE};
 use decker_layout::ResolvedLayout;
 use decker_text::Text;
 
@@ -16,6 +17,9 @@ use crate::source::{Call, Content, Value};
 
 /// How many blocks stay with what follows them. With more, half a page could be left white.
 const MOST: usize = 3;
+/// The letters of the longest paragraph that goes to the next page with what it introduces, about six lines. Of a
+/// longer one, Typst leaves at least two lines at the foot of the page, and the white would be larger.
+const LONGEST: usize = 500;
 /// The points in a centimeter.
 const CENTIMETER: f64 = 72.0 / 2.54;
 
@@ -34,7 +38,27 @@ pub(super) fn stays_with_next(blocks: &[Block], at: Range<usize>, layout: &Resol
     if !is_text || !block.readers().are_all() {
         return false;
     }
-    leads_to_answer(&blocks[at.end..]) || layout.headings.keep_figure && is_before_figure(blocks, at)
+    // The last words of a letter stay with the name under them.
+    let is_signed =
+        || layout.page.letter && blocks.get(at.end).is_some_and(|next| letter_part(next) == Some(SIGNATURE));
+    leads_to_answer(&blocks[at.end..])
+        || is_signed()
+        || introduces(block, blocks.get(at.end))
+        || layout.headings.keep_figure && is_before_figure(blocks, at)
+}
+
+/// Whether a block is a paragraph that ends with a colon, and the one after it is what it introduces: a list, an
+/// equation, a table.
+fn introduces(block: &Block, next: Option<&Block>) -> bool {
+    use BlockKind::{Code, Equation, Figure, ListItem, Quote, Styled, Table, Theorem};
+    let BlockKind::Paragraph(paragraph) = &block.kind else { return false };
+    let is_introduced = next.is_some_and(|next| {
+        matches!(
+            next.kind,
+            Code(_) | Equation(_) | Figure(_) | ListItem(_) | Quote(_) | Styled(_) | Table(_) | Theorem(_)
+        )
+    });
+    is_introduced && paragraph.text.len() <= LONGEST && paragraph.text.to_plain().trim_end().ends_with([':', '：'])
 }
 
 /// Whether a block is between a heading and the figure or the table that comes soon after it.

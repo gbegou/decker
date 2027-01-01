@@ -34,15 +34,15 @@ fn a_chapter_has_the_words_of_its_language() {
     for by_parts in [ByParts::Never, ByParts::Always] {
         let text = printed(&thesis(THESIS), by_parts);
         let expected = [
-            "Tableau 1. –",
+            "Tableau 1 – ",
             "Table 2: ",
-            "Tableau 3. –",
+            "Tableau 3 – ",
             "Chapitre 1",
             "Chapter 2\nWaves",
             "Chapter 2. Waves\nMore.",
             "Chapitre 3",
             "See Table 2, Table 1 and Equation (1)",
-            "Voir Tableau 2 et Chapitre 2.",
+            "Voir tableau 2 et chapitre 2.",
             "Acronyms",
         ];
         for words in expected {

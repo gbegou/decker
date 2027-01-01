@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import type { OpenDocument } from "../document/open.svelte";
-  import { choiceOf, SHAPES } from "../document/shapes";
+  import { choiceOf, LETTER_SHAPES, SHAPES } from "../document/shapes";
   import type { BlockKind } from "../wire/BlockKind";
   import type { Words } from "../words/en";
   import { say } from "../words/words";
@@ -20,6 +20,13 @@
   const shape = $derived(document.shown?.shape ?? null);
   /** Its entry in the list; "other" for a shape the list does not offer. */
   const key = $derived(shape ? (choiceOf(shape)?.key ?? "other") : "");
+
+  /** Whether the document is laid out as a letter, asked when the list is about to be opened. */
+  let isLetter = $state(false);
+  function ask(): void {
+    void document.whole().then((whole) => (isLetter = whole?.layout.page.letter ?? false));
+  }
+  const choices = $derived(isLetter || LETTER_SHAPES.some((choice) => choice.key === key) ? [...SHAPES, ...LETTER_SHAPES] : SHAPES);
 
   /** The words for a shape that is not in the list. */
   function other(): string {
@@ -70,16 +77,16 @@
   }
 
   function chosen(event: Event): void {
-    const picked = SHAPES.find((choice) => choice.key === (event.currentTarget as HTMLSelectElement).value);
+    const picked = choices.find((choice) => choice.key === (event.currentTarget as HTMLSelectElement).value);
     if (picked) document.input({ type: "Shape", value: picked.shape });
     onwent?.();
   }
 </script>
 
-<select bind:this={list} value={key} disabled={!shape} aria-label={say("shape.title")} data-tip={say("shape.title")} onchange={chosen}>
+<select bind:this={list} value={key} disabled={!shape} aria-label={say("shape.title")} data-tip={say("shape.title")} onchange={chosen} onfocus={ask} onpointerenter={ask}>
   {#if !shape}<option value="">{kind}</option>{/if}
   {#if key === "other"}<option value="other">{other()}</option>{/if}
-  {#each SHAPES as choice (choice.key)}
+  {#each choices as choice (choice.key)}
     <option value={choice.key}>{say(choice.words)}</option>
   {/each}
 </select>

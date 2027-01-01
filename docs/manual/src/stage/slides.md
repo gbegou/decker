@@ -120,7 +120,7 @@ sides: if you turn a 16:9 talk into 4:3, it's above and below. One undo brings t
 ## Speaker notes
 
 Type what you want to say in the space under the slide. [decker Talk](../talk/presenting.md) shows it to you while you
-present. When you're done with a slide, press **Ctrl+Shift+N**: you get a new one, with the cursor in its title.
+present. Press **Enter** twice to start a new paragraph. When you're done with a slide, press **Ctrl+Shift+N**: you get a new one, with the cursor in its title.
 
 ## Finding
 

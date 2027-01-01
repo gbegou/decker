@@ -114,6 +114,12 @@
 // The number of what has a label between parentheses, "(2.3)", as a sentence names an equation.
 #let in-parens(target) = [(#ref(target, supplement: none))]
 
+// A reference in a sentence of a language that writes its word with a small letter: "l’équation (1)".
+#let in-sentence(target, article: none) = {
+  article
+  ref(target, supplement: it => lower(it.supplement))
+}
+
 // What pushes in the first paragraph after a heading: Typst does it for those that follow another.
 #let indent() = context h(setup.get().layout.text.indent)
 
@@ -743,17 +749,45 @@
 // A quotation set off from the text.
 #let quote-block(body) = quote(block: true, body)
 
+// The parts of a letter, by the names of their styles, with the space above and below each. The room above a
+// signature is to sign in.
+#let letter-parts = (
+  sender: (0em, 2em),
+  recipient: (2em, 2em),
+  place-date: (2em, 2em),
+  signature: (4.5em, 2em),
+  enclosures: (2em, 1em),
+)
+
+// A part of a letter. In French the recipient, the date and the signature are on the right half of the page.
+#let letter-part(name, body) = {
+  let words = setup.get().layout.words
+  let (above, below) = letter-parts.at(name)
+  // A paragraph is a line of the address: they are as close as its lines.
+  set par(justify: false, first-line-indent: 0pt, spacing: par.leading)
+  let on-the-right = words.at-right and name in ("recipient", "place-date", "signature")
+  let shown = if name == "enclosures" { text(size: 0.9em, words.enclosures + body) } else { body }
+  block(width: 100%, above: above, below: below, breakable: false, pad(left: if on-the-right { 50% } else { 0% }, shown))
+}
+
 // A paragraph in a style of the document's own: the function of the definitions of that
 // name, or else a paragraph set off by a rule on its left.
 #let styled-block(name, body, defs: none) = {
   let style = style-function(defs, name)
   if style != none { return style(body) }
-  block(
+  let usual = block(
     width: 100%,
     stroke: (left: 2pt + luma(180)),
     inset: (left: 8pt, y: 4pt),
     body,
   )
+  if name in letter-parts.keys() { context if setup.get().layout.page.letter { letter-part(name, body) } else { usual } } else { usual }
+}
+
+// The subject line of a letter: the title of the document, as large as the text.
+#let subject() = context {
+  let (layout, meta) = setup.get()
+  if meta.title != none { block(above: 2em, below: 2em, par(first-line-indent: 0pt, strong(layout.words.subject + meta.title))) }
 }
 
 // A question with the space for its answer, on one page. Only what is longer than a page, `most`, is cut.
@@ -761,7 +795,7 @@
   block(width: 100%, inset: (bottom: 1em), breakable: measure(width: room.width, body).height > most, body)
 })
 
-// Words that stay on the page of what follows them: the space for an answer, a figure.
+// Words that stay on the page of what follows them: the space for an answer, a figure, the list they introduce.
 #let with-next(body) = context block(width: 100%, sticky: true, above: par.spacing, below: par.spacing, body)
 
 // The space for an answer: ruled lines (`rows` of them, `pitch` apart), squared paper, a frame, or white paper of a
@@ -1009,7 +1043,8 @@
 #let title-block(meta, layout) = {
   let words = layout.words
   let has-title = meta.title != none
-  if not has-title-block(meta) { return }
+  // That of a letter is further down, under the sender and the recipient (`subject`).
+  if not has-title-block(meta) or layout.page.letter { return }
   // Alone on its page, it is a third of the way down, as on the cover of a report.
   let alone = layout.page.title-page and layout.page.columns == 1
   if alone { v(1fr) }
@@ -1170,7 +1205,7 @@
     if type(counted) != function or section == none or section.func() != heading or section.numbering != counted or it.form == "page" { return it }
     let place = section.location()
     let number = numbers-by(headings.numbering, trimmed: true, ..counter(heading).at(place))
-    let word = if it.supplement == auto { section.supplement } else { it.supplement }
+    let word = if it.supplement == auto { section.supplement } else if type(it.supplement) == function { (it.supplement)(section) } else { it.supplement }
     link(place, if word == none or word == [] { number } else [#word~#number])
   }
 
@@ -1259,6 +1294,7 @@
   let name-style = layout.captions.at("name-style", default: none)
   // A caption of one line is centered; a longer one is a paragraph, not a pile of centered lines.
   set figure(gap: 0.8em)
+  set figure.caption(separator: word("caption-separator"))
   show figure.caption: it => block(sticky: it.position == top, std.layout(room => {
     // The journals that number their tables I, II, III write TABLE I over them.
     let shown = if numbers.roman-tables and it.kind == table and it.numbering != none {

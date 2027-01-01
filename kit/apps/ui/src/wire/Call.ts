@@ -115,7 +115,11 @@ session: SessionId,
 /**
  * The name.
  */
-author: string, } } | { "type": "Close", "value": { 
+author: string, } } | { "type": "Speak", "value": { 
+/**
+ * Its tag (`fr`).
+ */
+language: string, } } | { "type": "Close", "value": { 
 /**
  * What to close: a document, a presentation, a library, a Typst project or a PDF.
  */

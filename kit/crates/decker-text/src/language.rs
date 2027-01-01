@@ -91,9 +91,11 @@ pub fn french_spaces(text: &str, before: Option<char>, after: Option<char>) -> C
 /// use decker_text::language::ordinary_spaces;
 ///
 /// assert_eq!(ordinary_spaces("«\u{202f}oui\u{202f}»\u{a0}: 10\u{a0}m"), "« oui » : 10\u{a0}m");
+/// // What keeps the place of the space of "la" in "l’équation" goes too.
+/// assert_eq!(ordinary_spaces("l’\u{2060}"), "l’");
 /// ```
 pub fn ordinary_spaces(text: &str) -> String {
-    let mut out = text.replace(&format!("{UNBROKEN}:"), " :");
+    let mut out = text.replace(&format!("{UNBROKEN}:"), " :").replace("’\u{2060}", "’");
     for sign in ['«', '‹'] {
         out = out.replace(&format!("{sign}{THIN}"), &format!("{sign} "));
     }

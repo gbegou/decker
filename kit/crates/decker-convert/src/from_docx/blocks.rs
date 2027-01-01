@@ -212,6 +212,10 @@ impl Importer<'_> {
                 self.continued(text, attrs, bookmarks);
             }
             Role::Own(style) => {
+                let enclosures = &decker_layout::words(&self.document.meta.language).letter.enclosures;
+                let is_list = style == decker_doc::ENCLOSURES && self.document.layout.page.letter;
+                let without = is_list.then(|| super::front::without_start(&text, enclosures)).flatten();
+                let text = without.map_or(text, super::text::trimmed);
                 self.push(attrs, BlockKind::Styled(Styled { style, text }), bookmarks);
             }
             role => self.paragraph_or_theorem(&role, &line, text, attrs),

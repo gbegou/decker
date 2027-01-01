@@ -298,7 +298,7 @@ pub(super) fn slide(slide: &Slide) -> SlideRecord {
         transition: attrs.transition.effect,
         transition_duration: attrs.transition.duration,
         only: attrs.only.clone(),
-        notes: markdown::write(&slide.notes),
+        notes: markdown::write_paragraphs(&slide.notes),
         elements: slide.elements.iter().map(element).collect(),
         unread: table(&attrs.unread),
     }

@@ -134,10 +134,9 @@ fn run_presentation(arguments: &Arguments, named: &Named) -> Result<(), String> 
     let delta = open.refresh(&engine);
     let mut errors = report::print_presentation(open.presentation(), &delta.diagnostics);
     let choices = arguments.pdf.choices(&open.presentation().meta);
-    errors |= report::print_presentation(
-        open.presentation(),
-        &check_slides_pdf(&open.for_file(pages.audience(), choices.copied())?, &choices),
-    );
+    let printed = open.for_file(pages.audience(), choices.copied())?;
+    errors |= report::print_presentation(open.presentation(), &check_slides_pdf(&printed, &choices));
+    errors |= report::print_presentation(open.presentation(), printed.left_out());
     let made = open.pdf(&engine, pages, &choices)?;
     let output = arguments.output.clone().unwrap_or_else(|| named.pdf(open.folder().path().join("presentation.pdf")));
     save(&output, &made.pdf, made.pages)?;

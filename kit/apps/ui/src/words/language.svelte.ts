@@ -81,6 +81,12 @@ async function show(choice: string | null): Promise<void> {
   now.catalog = file === null ? null : new Catalog(language, file);
   now.choice = choice;
   document.documentElement.lang = shownLanguage();
+  tellKeeper();
+}
+
+/** Tells the program which language this window shows: some messages are in the pages, which it makes. */
+function tellKeeper(): void {
+  keeper?.call({ type: "Speak", value: { language: shownLanguage() } }).catch(() => undefined);
 }
 
 /** Shows the interface in the language this program had last. Awaited before anything is drawn. */
@@ -93,6 +99,7 @@ export async function startLanguage(): Promise<void> {
 /** Takes the choice made in another program of decker, if there was one. */
 export async function followLanguage(backend: Backend): Promise<void> {
   keeper = backend;
+  tellKeeper();
   const turn = asked;
   try {
     const { language } = await libraryOptions(backend);

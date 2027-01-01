@@ -24,6 +24,8 @@ schemars.workspace = true
 # Reads the bytes of a picture a window sends as text (`Call::AddPictureData`).
 base64 = "0.22"
 decker-text.workspace = true
+# The language of the messages that are in the pages.
+decker-words.workspace = true
 decker-doc.workspace = true
 decker-layout.workspace = true
 decker-typeset.workspace = true
@@ -73,6 +75,10 @@ path = "tests/all.rs"
 [[test]]
 name = "budgets"
 path = "tests/budgets.rs"
+
+[[test]]
+name = "languages"
+path = "tests/languages.rs"
 
 [[test]]
 name = "opening"

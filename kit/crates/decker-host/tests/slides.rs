@@ -333,3 +333,19 @@ fn a_version_of_a_presentation_is_saved_and_restored() {
     assert_eq!(list["value"]["versions"].as_array().map(Vec::len), Some(3));
     assert_eq!(text(&host), before);
 }
+
+#[test]
+fn every_export_says_which_slides_were_left_out() {
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let path = place.path().join("talk");
+    std::fs::create_dir(&path).expect("made");
+    let deck = "width = 960.0\nheight = 540.0\n[[slides]]\n[[slides]]\nonly = [\"draft\"]\n";
+    std::fs::write(path.join("presentation.toml"), deck).expect("written");
+    let (host, _received) = host();
+    let session = &call(&host, json!({"type": "Open", "value": {"path": path, "author": "Ana"}}))["value"]["session"];
+    for (format, name) in [("PowerPoint", "a.pptx"), ("Svg", "svg"), ("Png", "png"), ("TypstProject", "typst")] {
+        let asked = json!({"session": session, "format": format, "path": place.path().join(name)});
+        let reply = call(&host, json!({"type": "Export", "value": asked}));
+        assert!(reply.to_string().contains("One draft slide was left out."), "{format}: {reply}");
+    }
+}

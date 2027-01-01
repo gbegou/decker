@@ -11,7 +11,8 @@
 //! </w:ins>
 //! ```
 
-use decker_text::{Change, CharStyle, Inline, InlineKind, Revision, Script, Text};
+use decker_doc::InSentence;
+use decker_text::{Change, CharStyle, Inline, InlineKind, Reference, Revision, Script, Text};
 
 use super::markup::{color, text, xml};
 use super::Writer;
@@ -29,6 +30,13 @@ impl Writer<'_> {
     /// The runs of a text, with the passages of its comments when it is in the body.
     pub(super) fn text(&mut self, text: &Text) -> String {
         let mut out = String::new();
+        let whole = self.block_language.clone().unwrap_or_else(|| self.document.meta.language.clone());
+        let word = |reference: &Reference, language: &str| {
+            let target = self.numbers.labels.get(&reference.label)?;
+            Some(target.number.word_in(&self.layout.in_language(language)).to_string())
+        };
+        let said = InSentence::of(text, &whole, word);
+        let mut at = 0;
         for (inline, language) in text.inlines().iter().zip(text.languages()) {
             self.atom_language = language.map(String::from);
             if !self.in_note {
@@ -36,7 +44,8 @@ impl Writer<'_> {
             }
             // A change of the element itself wins over one of its whole block.
             self.revision = inline.revision.clone().or_else(|| self.block_revision.clone());
-            out.push_str(&self.inline(inline));
+            out.push_str(&self.inline(inline, &said, at));
+            at += inline.len();
             self.revision = None;
             self.atom_language = None;
             if !self.in_note {
@@ -46,14 +55,14 @@ impl Writer<'_> {
         out
     }
 
-    /// One element of a text.
-    fn inline(&mut self, inline: &Inline) -> String {
+    /// One element of a text, at the place `at` of it. `said` is how the text says its references.
+    fn inline(&mut self, inline: &Inline, said: &InSentence, at: usize) -> String {
         match &inline.kind {
-            InlineKind::Run(run) => self.styled(&run.text, &run.style),
+            InlineKind::Run(run) => self.styled(&said.letters(&run.text, at, ""), &run.style),
             InlineKind::Math(math) => self.inline_formula(&math.source),
             InlineKind::Note(note) => self.note(&note.content),
             InlineKind::Citation(citation) => self.citation(citation),
-            InlineKind::Reference(reference) => self.reference(reference),
+            InlineKind::Reference(reference) => self.reference(reference, said.said(at)),
             InlineKind::IndexMark(mark) => self.index_mark(&mark.entry),
             InlineKind::Acronym(acronym) => self.acronym(acronym),
             InlineKind::LineBreak => self.run("", "<w:br/>"),

@@ -36,6 +36,7 @@ pub fn run(arguments: &Arguments, named: &Named) -> Result<(), String> {
             let written = typst_project::export_presentation(&engine, &printed, &files, &options, &to);
             let (files, problems) = written.map_err(|error| error.to_string())?;
             report::print_presentation(printed.with_names(), &problems);
+            report::print_presentation(printed.with_names(), printed.left_out());
             said(&to, files.len());
             Ok(())
         }
@@ -50,6 +51,7 @@ fn powerpoint(open: &OpenPresentation, copied: CopyOf<'_>, to: &Path) -> Result<
     let printed = open.for_powerpoint(copied)?;
     let problems = pptx::export(&printed, open.folder().path(), to).map_err(|error| error.to_string())?;
     report::print_presentation(printed.with_names(), &problems);
+    report::print_presentation(printed.with_names(), printed.left_out());
     println!("{}", to.display());
     Ok(())
 }
@@ -65,9 +67,11 @@ fn pictures(
     // The pages of every slide are the editor's: typeset first. It also says what is wrong.
     let delta = open.refresh(&engine);
     report::print_presentation(open.presentation(), &delta.diagnostics);
-    let mut cleaner = Cleaner::of(&open.for_file(of.0.audience(), of.1)?);
+    let printed = open.for_file(of.0.audience(), of.1)?;
+    let (mut cleaner, left_out) = (Cleaner::of(&printed), printed.left_out().to_vec());
     let files = open.pictures(&engine, of, format, to, &mut |name, content| cleaner.file(name, content))?;
     report::print_presentation(open.presentation(), &cleaner.finish());
+    report::print_presentation(open.presentation(), &left_out);
     said(to, files.len());
     Ok(())
 }
