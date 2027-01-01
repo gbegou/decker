@@ -104,6 +104,13 @@ async function around(page, locators, margin = 12) {
   return { x, y, width: right - x, height: bottom - y };
 }
 
+/** The picture of a start screen: its card, in a window high enough for the whole of it. */
+async function startCard(page) {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await settle(page, 400);
+  return { page, clip: await around(page, [page.locator(".card-of-start")], 40) };
+}
+
 /** Opens the box "Export as PDF" unless it is open, and gives the picture of the box alone. */
 async function pdfBox(page, open = true) {
   if (open) await page.keyboard.press("Control+Shift+E");
@@ -149,12 +156,66 @@ async function assistant(rig, folder) {
 
 // Each takes the rig, and gives the page to photograph, or `{ page, clip }` for a part of it.
 const pictures = {
+  // decker Library, first: it lists the documents opened before it, and its pictures show one paper alone.
+  "library-bibliography": async (rig) => {
+    // The paper is open too: the window names it, and filters by what it cites.
+    await rig.openPaper();
+    const { page } = await rig.library("Bibliography", "library.bib");
+    await page.getByRole("option", { name: /ninety degrees/ }).click();
+    await page.locator("article img.math").first().waitFor();
+    await settle(page, 5000);
+    return page;
+  },
+  "library-summary": async (rig) => {
+    const { page } = await rig.library("Bibliography", "library.bib");
+    await page.getByRole("option", { name: /ninety degrees/ }).click();
+    await button(page, "Edit summary").click();
+    await settle(page, 1500);
+    return { page, clip: { x: 712, y: 45, width: 568, height: 700 } };
+  },
+  "library-proposal": async (rig) => {
+    const { page, folder } = await rig.library("Bibliography", "library.bib");
+    const helper = await assistant(rig, folder);
+    await helper.call("propose_entry", {
+      key: "okoro2023",
+      fields: { number: "1", pages: "3--11", doi: "10.5555/nom.2023.3" },
+      keywords: ["measurement", "pendulum"],
+      summary:
+        "**For you**: a gate sees the edge of the bob, so the time read is early by $d \\/ (2 v)$ (p. 5).\n\n- For a bob of 2 cm it is 0.4 % of the period: more than the drag in [@marsh2021]\n- Table 2 could not be read",
+      why: "Read from the paper you attached.",
+    });
+    await page.getByRole("option", { name: /Timing gates/ }).click();
+    await button(page, "Review").click();
+    await settle(page, 1500);
+    return { page, after: helper.end };
+  },
+  "library-notations": async (rig) => {
+    const { page } = await rig.library("Notations", "notations.toml");
+    await page.getByRole("article", { name: "amplitude" }).getByRole("button", { name: "Edit" }).click();
+    await settle(page, 1500);
+    return page;
+  },
+  "library-pictures": async (rig) => {
+    // The paper is open too: a picture can be inserted in it.
+    await rig.openPaper();
+    const { page } = await rig.library("Pictures", "pictures/pictures.toml");
+    await page.getByRole("option", { name: /light gate/ }).click();
+    await page.locator("article img").waitFor();
+    await settle(page, 3000);
+    return page;
+  },
+
   // decker Write
   "write-start": async (rig) => {
     const page = await rig.open("write");
-    return { page, clip: { x: 240, y: 130, width: 800, height: 540 } };
+    return startCard(page);
   },
-  "write-window": async (rig) => rig.open("write", await rig.copy("pendulum")),
+  "write-window": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    // The name of the language comes after the pages.
+    await page.locator("button", { hasText: "English (United Kingdom)" }).waitFor();
+    return page;
+  },
   "write-first": async (rig) => {
     const page = await rig.open("write");
     answer(page, join(rig.work, "My first paper.dkw"));
@@ -348,9 +409,9 @@ const pictures = {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await menu(page, "View", "toggleOutline");
     await menu(page, "View", "toggleDocument");
-    await page.getByLabel("Template").selectOption({ label: "IEEE journal" });
+    await page.getByLabel(/^Base layout/).selectOption({ label: "IEEE journal" });
     await settle(page, 1500);
-    await page.getByLabel("Template").scrollIntoViewIfNeeded();
+    await page.getByLabel(/^Base layout/).scrollIntoViewIfNeeded();
     // Off the page: the mouse resting there shows a tooltip over the title.
     await page.mouse.move(4, 60);
     await settle(page, 600);
@@ -436,6 +497,14 @@ const pictures = {
     await settle(page);
     return page;
   },
+  "write-python": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pendulum"));
+    await menu(page, "Macros", "macroInterpreter");
+    const list = page.getByRole("dialog", { name: "Python interpreter" });
+    await list.locator("[data-python]", { hasText: "In use" }).waitFor();
+    await settle(page);
+    return { page, clip: await around(page, [list], 24) };
+  },
   "write-diagnostics": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));
     await openMenu(page, "Help");
@@ -452,7 +521,7 @@ const pictures = {
   // decker Stage
   "stage-start": async (rig) => {
     const page = await rig.open("stage");
-    return { page, clip: { x: 240, y: 130, width: 800, height: 540 } };
+    return startCard(page);
   },
   "stage-window": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
@@ -507,7 +576,7 @@ const pictures = {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
     await openMenu(page, "Insert");
     await settle(page, 400);
-    return { page, clip: { x: 0, y: 0, width: 640, height: 690 } };
+    return { page, clip: { x: 0, y: 0, width: 640, height: 800 } };
   },
   "stage-arrange": async (rig) => {
     const page = await rig.open("stage", await rig.copy("pendulum-talk"));
@@ -606,59 +675,10 @@ const pictures = {
     return { page, after: helper.end };
   },
 
-  // decker Library
-  "library-bibliography": async (rig) => {
-    // The paper is open too: the window names it, and filters by what it cites.
-    await rig.open("write", await rig.copy("pendulum"));
-    const { page } = await rig.library("Bibliography", "library.bib");
-    await page.getByRole("option", { name: /ninety degrees/ }).click();
-    await page.locator("article img.math").first().waitFor();
-    await settle(page, 5000);
-    return page;
-  },
-  "library-summary": async (rig) => {
-    const { page } = await rig.library("Bibliography", "library.bib");
-    await page.getByRole("option", { name: /ninety degrees/ }).click();
-    await button(page, "Edit summary").click();
-    await settle(page, 1500);
-    return { page, clip: { x: 712, y: 45, width: 568, height: 700 } };
-  },
-  "library-proposal": async (rig) => {
-    const { page, folder } = await rig.library("Bibliography", "library.bib");
-    const helper = await assistant(rig, folder);
-    await helper.call("propose_entry", {
-      key: "okoro2023",
-      fields: { number: "1", pages: "3--11", doi: "10.5555/nom.2023.3" },
-      keywords: ["measurement", "pendulum"],
-      summary:
-        "**For you**: a gate sees the edge of the bob, so the time read is early by $d \\/ (2 v)$ (p. 5).\n\n- For a bob of 2 cm it is 0.4 % of the period: more than the drag in [@marsh2021]\n- Table 2 could not be read",
-      why: "Read from the paper you attached.",
-    });
-    await page.getByRole("option", { name: /Timing gates/ }).click();
-    await button(page, "Review").click();
-    await settle(page, 1500);
-    return { page, after: helper.end };
-  },
-  "library-notations": async (rig) => {
-    const { page } = await rig.library("Notations", "notations.toml");
-    await page.getByRole("article", { name: "amplitude" }).getByRole("button", { name: "Edit" }).click();
-    await settle(page, 1500);
-    return page;
-  },
-  "library-pictures": async (rig) => {
-    // The paper is open too: a picture can be inserted in it.
-    await rig.open("write", await rig.copy("pendulum"));
-    const { page } = await rig.library("Pictures", "pictures/pictures.toml");
-    await page.getByRole("option", { name: /light gate/ }).click();
-    await page.locator("article img").waitFor();
-    await settle(page, 3000);
-    return page;
-  },
-
   // decker Talk
   "talk-start": async (rig) => {
     const page = await rig.open("talk");
-    return { page, clip: { x: 240, y: 180, width: 800, height: 440 } };
+    return startCard(page);
   },
   "talk-presenter": async (rig) => {
     const page = await rig.open("talk", await rig.copy("pendulum-talk"));
@@ -698,7 +718,6 @@ const pictures = {
     await settle(page, 1500);
     return page;
   },
-  // Last: decker Library lists the documents opened before it, and its pictures show the paper alone.
   "write-show-in": async (rig) => {
     const page = await rig.open("write", await rig.copy("pier"));
     // The second paragraph under the heading is the one that is only in one edition.

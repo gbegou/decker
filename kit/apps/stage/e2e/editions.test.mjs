@@ -61,10 +61,11 @@ test("what a slide is only in is set from the menu, marked, saved, and decides w
   assert.ok((await page.locator("[data-only-mark=talk]").getAttribute("data-tip")).startsWith("Shown in Talk"));
   await page.locator(`[data-slide-item="${fourth}"].draft`).waitFor();
   // Beside a thumbnail: the number in the talk, none when the slide is not in the talk.
-  const numbers = await page.locator("[data-slide-item] .rank").allInnerTexts();
-  assert.deepEqual(numbers, ["1", "", "2", ""]);
+  // The marks show at once; the numbers come with the answer of the program.
+  const numbers = async () => JSON.stringify(await page.locator("[data-slide-item] .rank").allInnerTexts());
+  await until(async () => (await numbers()) === '["1","","2",""]', "the numbers in the talk");
   // The mark of a slide only in the handout carries its number in the handout.
-  assert.equal((await page.locator("[data-only-mark=handout]").innerText()).trim(), "H 1.1");
+  await until(async () => (await page.locator("[data-only-mark=handout]").innerText()).trim() === "H 1.1", "the number in the handout");
   assert.equal((await page.locator("[data-only-mark=talk]").innerText()).trim(), "T");
   // The menu shows what the slide is only in.
   await page.locator(`[data-slide-item="${third}"]`).click({ button: "right" });

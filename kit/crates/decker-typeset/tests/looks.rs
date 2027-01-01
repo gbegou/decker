@@ -3,7 +3,9 @@
 
 use decker_doc::format::read;
 use decker_doc::{Document, Part, Position};
+use decker_science::values::Values;
 use decker_typeset::{typeset, Engine, Files, Geometry, Options, Typeset};
+use std::sync::Arc;
 
 fn done(header: &str, text: &str) -> (Document, Typeset) {
     let document = read(&format!("+++\n{header}+++\n\n{text}"), &[].into()).expect("a document");
@@ -104,4 +106,23 @@ fn the_title_of_a_list_is_as_far_below_the_text_as_that_of_a_section() {
     };
     let (list, section) = (space("::: {.contents}\n:::"), space("# Tides"));
     assert!((list - section).abs() < 4.0, "{list} against {section}");
+}
+
+#[test]
+fn the_letter_of_a_variant_in_a_title_is_in_the_font_of_the_title() {
+    let (values, wrong) = Values::parse("[values]\nvariant = \"B\"\n").expect("values");
+    assert!(wrong.is_empty(), "{wrong:?}");
+    let options = Options { values: Arc::new(values), ..Options::default() };
+    // The same page as with the letter typed in the title, and in a heading.
+    let page = |letter: &str| {
+        let text = format!("+++\ntitle = \"Exam {letter}\"\n+++\n\n# Paper {letter}\n\nTides.\n");
+        let document = read(&text, &[].into()).expect("a document");
+        let done = typeset(&Engine::new(), &document, &Files::none(), &options).expect("typeset");
+        assert!(done.failed.is_empty(), "{:?}", done.failed);
+        done.compiled.svg(0).unwrap_or_default()
+    };
+    let printed = page("$val.variant$");
+    assert!(!printed.is_empty());
+    assert!(printed == page("B"), "the letter is not that of the title");
+    assert!(printed != page("$\"B\"$"), "a word in a formula is in the font of formulas");
 }

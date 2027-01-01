@@ -84,6 +84,7 @@ export async function start(config = {}) {
     throw error;
   }
   let copies = 0;
+  let paper;
 
   return {
     work,
@@ -95,6 +96,11 @@ export async function start(config = {}) {
       const folder = join(work, `copy-${++copies}`, name);
       await cp(join(samples, name), folder, { recursive: true });
       return folder;
+    },
+    /** Opens the sample paper in a window that stays, for what the pictures of decker Library say of it: two would be told apart by their folders. */
+    async openPaper() {
+      paper ??= this.copy("pendulum").then((folder) => this.open("write", folder));
+      await paper;
     },
     /**
      * Opens an app, on its start screen or on the file or folder `path`. Gives the page.
@@ -145,8 +151,9 @@ export async function start(config = {}) {
       const text = line("bibliography_library", "library.bib") + line("notations_library", "notations.toml");
       await writeFile(join(settingsFolder, "settings.toml"), text);
     },
-    /** Forgets the settings, and the libraries with them: a picture does not depend on those before it. */
+    /** Forgets the settings, and the libraries and macros with them: a picture does not depend on those before it. */
     async forgetSettings() {
+      await rm(join(settingsFolder, "macros"), { recursive: true, force: true });
       await rm(join(settingsFolder, "settings.toml"), { force: true });
     },
     async stop() {

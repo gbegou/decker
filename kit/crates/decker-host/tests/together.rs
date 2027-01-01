@@ -129,8 +129,10 @@ fn closing_a_document_another_window_still_writes_in_ends_its_calls_with_a_sente
     let writer = {
         let (host, session) = (Arc::clone(&host), session.clone());
         std::thread::spawn(move || {
-            // Until the close is seen: each call is answered, done or refused.
-            for _ in 0..10_000 {
+            // Until the close is seen: each call is answered, done or refused. A time and not a number of calls:
+            // a fast machine makes ten thousand before the other thread is back from its sleep.
+            let started = Instant::now();
+            while started.elapsed() < Duration::from_secs(60) {
                 let reply = call(&host, "Outline", json!({"session": session}));
                 if reply["type"] == "Failed" {
                     return reply["value"].as_str().unwrap_or_default().to_string();

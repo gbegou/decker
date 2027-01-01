@@ -27,7 +27,8 @@ for (const first of [[], ["Tab"]]) {
 }
 
 test("the palette goes to a slide, and says which one the edition seen leaves out", async () => {
-  const { page } = await rig.open(1);
+  // Slowly: the palette is open before the numbers of the slides are known, and follows them.
+  const { page } = await rig.open(1, slowly);
   const third = page.locator("[data-slide-item]").nth(2);
   await third.click({ button: "right" });
   await page.locator("[data-slide-menu] [data-command=onlyInHandout]").click();

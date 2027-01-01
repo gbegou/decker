@@ -4,8 +4,9 @@ A macro is a small Python program that works on the open document. You could use
 check that the values in your text match your results, or to make a slide for every picture in a folder. You'll find
 the **Macros** menu in decker Write and decker Stage.
 
-Macros run on Python 3.10 or newer, with no extra packages. You don't have to install it first. If your computer has no
-Python, decker says so above the pages, and **Get decker's Python** downloads one (24 to 33 MB). The status bar shows how far it is.
+Macros run on Python 3.10 or newer, with no extra packages. You don't have to install it first. If your computer has none,
+decker says so above the pages as soon as you have a macro or open the **Macros panel**. Click **Get decker's Python** there to
+download one (24 to 33 MB). The status bar shows how far it is.
 **Not now** hides the message for good; click **No Python** in the status bar when you change your mind.
 
 If you run a macro before that, decker asks [which Python](#which-python) to use.
@@ -153,8 +154,11 @@ the extension has changed.
 
 ## Which Python
 
-Choose **Macros, Python interpreter…** to see every Python that decker found on your computer. The status bar and the
-**Macros panel** show the one in use, and a click on it in the status bar opens the same list.
+Choose **Macros, Python interpreter…** to see every Python that decker found on your computer.
+
+![The list of Pythons](images/write-python.png)
+
+The **Macros panel** shows the one in use. So does the status bar, once you have a macro of your own; click it there to open the same list.
 
 - **decker's Python** is the simplest choice if you don't use Python for anything else. If you see
   **Get decker's Python**, click it: decker downloads it into your [settings folder](files.md#your-settings), so you don't
