@@ -30,8 +30,9 @@ Use `num` where the unit would get in the way, as in `$A = pi num.D1^2 / 4$`.
 Numbers follow your document's language, so `val.D1` prints 0,250 m in French. Numbers from a million up, or below 0.0001,
 print with a power of ten.
 
-If you change a value's name, your formulas change with it. **View, Problems** lists any name you use that has no value,
-and the values you never use.
+If you change a value's name, your formulas change with it. If you type a name that has no value,
+a red box takes the formula's place and tells you: "No value is named P in values.toml." Correct the name, or add the value.
+**View, Problems** lists these names too, and the values you never use.
 
 ## Let decker compute a value
 

@@ -1,5 +1,5 @@
-//! The Rust side of decker Library: the bibliography and the notations of a person, each file
-//! in a window of its own.
+//! The Rust side of decker Library: the bibliography, the notations and the pictures of a person, each
+//! file in a window of its own.
 //!
 //! One program has all these windows, and it runs once: started a second time (from the menu,
 //! with `decker bibliography`, by a button in decker Write), it hands over what was asked to the

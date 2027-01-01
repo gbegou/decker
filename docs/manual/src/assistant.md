@@ -98,8 +98,7 @@ Its edits then wait in the same panel until you accept or reject them, each with
 change a theme, a layout, or the talk's title and authors, you see a list of the changes and a sample slide.
 
 In a paper, its edits show up in the text as tracked changes. If it proposes a different base layout, margins, fonts or columns, that
-waits in the **Changes and comments** panel, with a preview page. Be aware that changes to a paper's title and abstract aren't
-held back: they happen right away.
+waits in the **Changes and comments** panel, with a preview page. A new title, abstract or author list waits there too.
 
 > Keep each chapter of my thesis in a file, then work on the one about the tank only.
 

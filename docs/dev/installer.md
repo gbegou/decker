@@ -137,7 +137,7 @@ presentation a `.dks` file, and a folder still works, so:
   one starts the app once more, as on the other systems. `verify-macos.sh` tries it with `open`, which sends what a
   double-click does.
 
-**decker Library has two entries.** It shows a bibliography or notations, by the word it is started with. "decker Bibliography" and
+**decker Library has two entries.** It shows a bibliography, notations or pictures, by the word it is started with. "decker Bibliography" and
 "decker Notations" in the menu start it with `bibliography` and `notations`, each with its icon. It runs once whoever
 starts it ([why and how](architecture/managers.md#one-window-for-a-file)). On a Mac it is one bundle, since a bundle has
 one icon and no arguments; its first window offers the two.
@@ -289,12 +289,9 @@ Pitfalls of conda on Windows:
   and if you see "path too long", enable long paths:
   `git config --system core.longpaths true` and, as administrator,
   `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`.
-- **Macros** use your Python: the apps look for it in this order: the setting in Macros;
-  `DECKER_PYTHON`; `.venv` in the document; **the conda environment the app was started from**
-  (`CONDA_PREFIX`, `CONDA_PYTHON_EXE`, set in an Anaconda prompt); `python.exe`/`python3` on the `PATH`;
-  `py -3`. An app started from the Start menu knows no conda environment, so either start it
-  from the Anaconda prompt (`decker write`, since the install folder is on the PATH) or choose
-  the interpreter once in Macros, Python interpreter (for instance `C:\Users\you\anaconda3\python.exe`).
+- **Macros** run on the Python you choose, which decker asks for at the first macro
+  ([which one runs a macro](architecture/python.md#which-one-runs-a-macro)). The list has your conda environments; if one is missing,
+  choose **Enter path…** (for instance `C:\Users\you\anaconda3\python.exe`).
 
 **Line ends.** Git for Windows checks text files out with Windows line ends unless the
 repository says otherwise; `kit/.gitattributes` says otherwise (some files are built into

@@ -3,7 +3,8 @@
 //!
 //! The words under a figure are the figure's. They *start* as the caption of the picture, and while they
 //! are the same they follow it: changing the caption of the picture changes them in the same step of
-//! undo. Once somebody writes others under a figure, those stay.
+//! undo. Once somebody writes others under a figure, those stay, unless the change
+//! names them as the ones to replace ([`crate::PictureChange::printed`]).
 
 use decker_text::Text;
 

@@ -27,7 +27,7 @@ Un mot anglais a ici un seul mot français, dans toute l'interface.
 | click | clic | |
 | reveal | affichage progressif | |
 | exam | examen | |
-| questions (the edition) | sujet | |
+| questions (the edition) | énoncé | *sujet* est celui d'un PDF |
 | extension | extension | |
 | marking grid | grille de notation | |
 | answer key | corrigé | |

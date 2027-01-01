@@ -3,7 +3,7 @@
 //!
 //! As in a document, the words under a picture on a slide are the slide's. They start as the
 //! caption of the picture and follow it while they are the same; once somebody writes others there,
-//! those stay.
+//! those stay, unless the change names them ([`decker_doc::PictureChange::printed`]).
 
 use decker_doc::edit::plain_caption;
 use decker_doc::PictureChange;

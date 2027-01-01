@@ -257,7 +257,7 @@ is saved until you accept it. For example:
 2. Drop a paper's PDF on the window. You get an entry marked **Incomplete**.
 3. In your assistant's program, choose decker's **Summarize paper** request and give it the key. Or ask in your own words:
    "Complete and summarize roe2001 in my library".
-4. The entry now says **Your assistant proposes changes**. Click **Review**.
+4. The entry now says **Changes proposed by**, followed by your assistant's name. Click **Review**.
 
    ![An assistant's proposal](../images/library-proposal.png)
 

@@ -109,7 +109,7 @@ the page with events.
 
 **Kit.** The whole: the libraries, the command line and the four apps. **decker Write**
 edits documents, **decker Stage** edits slides, **decker Talk** presents, **decker Library**
-keeps the bibliography and the notations.
+keeps the bibliography, the notations and the pictures.
 
 **Document.** What Write edits: a folder with `document.md`, or that folder packed as one `.dkw` file.
 **Presentation.** What Stage edits and Talk shows: `presentation.toml`, or a `.dks` file. A `.dkl` file holds
@@ -151,7 +151,7 @@ here, the copy received.
 slide fills. **Element.** What is on a slide. **Build, click, step.** What happens on a slide: at a click, one or more
 steps (appear, move…).
 
-**Library.** The person's own `.bib` or `notations.toml`, shared by all their documents.
+**Library.** The person's own `.bib` or `notations.toml`, or their folder of pictures, for all their documents.
 
 **Host.** What holds the open sessions of a program and exchanges messages with its windows. **Call, reply, push.** A
 message of a window, its answer, and what a session says by itself.
@@ -181,7 +181,7 @@ two differ on purpose.
 | **Keyword** | a word on an entry or a notation, to find it | tag |
 | **Cross-reference** | a pointer to a figure, a table, an equation or a section of the document | reference |
 | **Bibliography** | the entries of a document, and their printed list | references (the usual title of the slide stays "References") |
-| **Library** | the person's own `.bib` or notations file, for all their documents | master, global library |
+| **Library** | the person's own `.bib` file, notations file or folder of pictures, for all their documents | master, global library |
 | **Summary** | the person's notes on a paper, in the library | comment (the BibTeX field) |
 | **Notation**, **Acronym** | a symbol with its meaning and units; a short form with its long form | macro, command |
 | **Problem** | what a check found wrong in a document | remark; `Diagnostic` in the code, where a `Problem` is the mistake of one reader (LaTeX, notations, formulas) |
@@ -190,7 +190,11 @@ two differ on purpose.
 | **Speaker notes** | what the speaker reads and the room does not see | notes, except where the panel names them |
 | **Alt text** | what a picture shows, for people who cannot see it | description |
 | **Caption** | the text under a figure or above a table | legend |
-| **Template** | the base layout a document takes its settings from | start from; `base` in the code and in a file |
+| **Template** | a document that **New from template** copies | base layout |
+| **Base layout** | the layout a document starts from, such as a journal's | template; `base` in the code and in a file |
+| **Edition** | a copy of a document or a presentation for some readers | version, variant |
+| **Variant** | the same document with other values | edition |
+| **Extension** | a folder that adds macros and templates | plugin, pack |
 | **Layout** | how a document looks; for slides, a kind of slide with its placeholders | master |
 | **Theme** | the fonts, the colors and the background the layouts of a presentation share | look |
 | **Placeholder** | a place of a layout that a slide fills | place, box |

@@ -11,7 +11,7 @@ In short:
 2. **Make a theme something one can change.** It was not: the colors of the starting theme were written in each
    layout and each shape. This comes before any second theme.
 3. **Then offer four themes**, shown on the person's own slides.
-4. **Write does not get themes.** Its **Template** is that choice already.
+4. **Write does not get themes.** Its **Base layout** is that choice already.
 
 ## Pictures of layouts
 
@@ -165,7 +165,7 @@ In Python, the colors of the theme could be read, so that a script draws the fig
 
 ## Why Write does not share them
 
-- In Write, **Template** is this choice already: it gives the fonts, the margins, the headings and the numbering of a
+- In Write, **Base layout** is this choice already: it gives the fonts, the margins, the headings and the numbering of a
   journal or a thesis, and shows the result at once.
 - What a paper looks like is the journal's decision. A theme of colors would be lost in the export to LaTeX.
 - The two hold different things: a theme has places on a slide and a background; a layout of Write has columns, running
@@ -174,7 +174,7 @@ In Python, the colors of the theme could be read, so that a script draws the fig
 What can be shared, without a shared theme:
 
 - **The color field**, with the same few colors to choose from. In Write they would be fixed colors.
-- **Pictures in Template**: the first page of the person's paper in each layout, as for themes. A separate piece of
+- **Pictures in Base layout**: the first page of the person's paper in each layout, as for themes. A separate piece of
   work: a page of a long paper costs more than a slide.
 - **Slides next to a paper**: **Paper** has the paper's font, which is what most people mean by "the same style".
 

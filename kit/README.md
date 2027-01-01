@@ -7,7 +7,7 @@ Four desktop programs for scientists, and the code behind them.
 | **decker Write** | papers, reports and theses, typed straight onto the page you'll print |
 | **decker Stage** | slides, with formulas, citations and builds |
 | **decker Talk** | your talk on the projector, with your notes and a timer on your own screen |
-| **decker Library** | one bibliography and one set of notations for all your papers and talks |
+| **decker Library** | one bibliography, one set of notations and one folder of pictures for all your papers and talks |
 
 ![A paper in decker Write](../docs/manual/src/images/write-window.png)
 

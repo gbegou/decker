@@ -133,5 +133,6 @@ The [commands in a terminal](command-line.md) answer in this language too.
 
 The French is a first draft. Anyone can correct it or add a language: it's one text file, and the developer guide explains how.
 
-decker goes online for two things only, and only when you ask: to look up a DOI, and to
-[share a document](write/versions.md#working-with-others) through a git repository.
+decker goes online for three things only, and only when you ask: to look up a DOI, to
+[share a document](write/versions.md#working-with-others) through a git repository, and to download
+[its own Python](macros.md#which-python).

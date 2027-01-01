@@ -73,7 +73,7 @@ pub enum App {
     Stage,
     /// decker Talk: presenting.
     Talk,
-    /// decker Library: the bibliography and the notations.
+    /// decker Library: the bibliography, the notations and the pictures.
     Library,
 }
 

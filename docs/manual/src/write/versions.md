@@ -86,7 +86,7 @@ outside the text, decker keeps yours until you choose.
   already moved in your copy, with your edits in it. Nothing marks it on the page, so use Undo if you disagree.
   It tells you the same way when he changed the title block or the layout.
 - **You both changed something outside the text**, such as an entry in the bibliography. Yours stays, and you choose
-  under **Review, Changes and comments**. The next section shows how.
+  under **View, Changes and comments**. The next section shows how.
 - **You both used one name for two things.** You added a paper as `ito2001`, and so did Ben, but his is another
   paper. Both are in, and his is now `ito2001ice`. His citations follow. decker does the same with two pictures.
 
@@ -114,7 +114,7 @@ brought together:
 | Pictures, drawings, PDFs and anything else | the whole file |
 
 When you both changed the same entry, notation, field, line or picture, decker doesn't pick a winner. It keeps yours for
-now and shows a card with both under **Review, Changes and comments**:
+now and shows a card with both under **View, Changes and comments**:
 
 - **Keep mine** drops Ben's.
 - **Take theirs** replaces yours.

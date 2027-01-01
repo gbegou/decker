@@ -7,6 +7,9 @@ fix it: it tells you what decker didn't understand. **View, Problems** lists the
 The list opens by itself the first time there's an error. Once you close it, it stays closed: click **3 problems** in the
 status bar to see it again.
 
+**A red box says "No value is named P in values.toml."** Your formula uses a [named value](write/values.md) that doesn't exist.
+Correct the name in the formula, or open **View, Notations** and add the value.
+
 **There's a name in red brackets, like `[fig:tank?]`.** Nothing has that label yet, or the entry isn't in your bibliography. Add
 it, and the number appears. **View, Problems** lists them all.
 
@@ -25,6 +28,10 @@ there.
 
 **I made a mistake.** Press **Ctrl+Z** as often as you need. To go back further, restore a
 [version](write/versions.md).
+
+**decker says "This window is not responding".** You tried to close a window that had stopped working. Click **Wait** if it may just
+be busy, or **Close window** if it's stuck. You won't lose your unsaved changes: decker offers to recover them the next time you
+open the file.
 
 **Nothing happens when I double-click a file.** Run `decker doctor` in a terminal. It checks the installation and tells you how to
 fix whatever is missing.
