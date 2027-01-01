@@ -73,6 +73,10 @@ pub struct Words {
     pub indents_first: bool,
     /// The names of the twelve months, as they are written inside a date.
     pub months: Vec<String>,
+    /// The title of a new section of slides, until it is typed over.
+    pub new_section: String,
+    /// What a new entry of the index says, until it is typed over.
+    pub new_term: String,
     /// How a date is written: `{day} {month} {year}`.
     pub date: String,
     /// How the first of a month is written when it is not `1` (`1er` in French); empty for
@@ -255,6 +259,8 @@ fn empty() -> Words {
         one_below_two: false,
         and: String::new(),
         indents_first: false,
+        new_section: String::new(),
+        new_term: String::new(),
         months: Vec::new(),
         date: String::new(),
         first: String::new(),

@@ -18,6 +18,7 @@ impl OpenDocument {
         if text.is_empty() {
             return Ok(false);
         }
+        let text = self.with_term(text);
         if let Selection::Block(block) = self.selection {
             return self.put_after(block, text);
         }
@@ -30,6 +31,18 @@ impl OpenDocument {
         self.delete_range()?;
         let Some(at) = self.selection.focus().cloned() else { return Ok(false) };
         self.command(Command::Insert { at, text })
+    }
+
+    /// The text, its entry of the index named when it says nothing yet: in the language of the document, since the index
+    /// prints it.
+    fn with_term(&self, text: Text) -> Text {
+        let mut inlines = text.into_inlines();
+        if let [Inline { kind: InlineKind::IndexMark(mark), .. }] = inlines.as_mut_slice() {
+            if mark.entry.iter().all(|level| level.trim().is_empty()) {
+                mark.entry = vec![decker_layout::words(&self.document.meta.language).new_term.clone()];
+            }
+        }
+        Text::from_inlines(inlines)
     }
 
     /// Types characters over the selection, in the style of the letter before or in the one set at the

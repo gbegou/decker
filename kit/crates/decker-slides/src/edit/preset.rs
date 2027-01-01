@@ -24,7 +24,7 @@ pub enum NewSlide {
     /// section and it follows the talk.
     Outline,
     /// The first slide of a section of this name: the slide starts the section, and its
-    /// title says it.
+    /// title says it. Without a name it is "New section" in the language of the presentation.
     Section(String),
     /// The list of the entries the presentation cites, titled "References" in the language of the presentation.
     References,
@@ -59,6 +59,7 @@ fn purpose(slide: &mut Slide, what: &NewSlide, language: &str) -> (String, Optio
     match what {
         NewSlide::Outline => (outline_word(language).to_string(), Some(ElementKind::Outline(Outline::default()))),
         NewSlide::Section(name) => {
+            let name = if name.is_empty() { &decker_layout::words(language).new_section } else { name };
             slide.attrs.section = Some(name.clone());
             (name.clone(), None)
         }

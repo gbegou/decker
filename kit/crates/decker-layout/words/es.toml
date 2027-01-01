@@ -23,6 +23,8 @@ abstract = "Resumen"
 keywords = "Palabras clave"
 point = "punto"
 points = "puntos"
+new_section = "Nueva sección"
+new_term = "término"
 
 and = "y"
 indents_first = true

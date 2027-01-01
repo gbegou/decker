@@ -23,6 +23,8 @@ abstract = "Resumo"
 keywords = "Palavras-chave"
 point = "ponto"
 points = "pontos"
+new_section = "Nova seção"
+new_term = "termo"
 
 and = "e"
 months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]

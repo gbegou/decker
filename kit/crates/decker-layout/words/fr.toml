@@ -23,6 +23,8 @@ abstract = "Résumé"
 keywords = "Mots-clés"
 point = "point"
 points = "points"
+new_section = "Nouvelle section"
+new_term = "terme"
 one_below_two = true
 
 and = "et"

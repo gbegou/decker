@@ -15,7 +15,6 @@ import type { NewElement } from "$ui/wire/NewElement";
 import type { NewSlide } from "$ui/wire/NewSlide";
 import type { Polygon } from "$ui/wire/Polygon";
 import { libraryCommands } from "$ui/library/commands";
-import { say } from "$ui/words/words";
 
 /** What these commands need from the window. */
 export interface InsertWindow {
@@ -101,7 +100,7 @@ export function insertCommands(presentation: OpenPresentation, window: InsertWin
     { id: "insertCredits", enabled: onCanvas, run: insert({ type: "Credits" }) },
     { id: "insertSymbolList", enabled: onCanvas, run: insert({ type: "Symbols" }) },
     { id: "newOutlineSlide", enabled: shown, run: addSlide({ type: "Outline" }) },
-    { id: "newSectionSlide", enabled: shown, run: addSlide({ type: "Section", value: say("newSectionSlide") }) },
+    { id: "newSectionSlide", enabled: shown, run: addSlide({ type: "Section", value: "" }) },
     { id: "newReferencesSlide", enabled: shown, run: addSlide({ type: "References" }) },
     { id: "newCreditsSlide", enabled: shown, run: addSlide({ type: "Credits" }) },
     { id: "newSymbolsSlide", enabled: shown, run: addSlide({ type: "Symbols" }) },

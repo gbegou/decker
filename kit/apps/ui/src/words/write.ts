@@ -47,7 +47,6 @@ export const write = {
   "raw.latex": label("LaTeX replacement"),
   "index.entry": label("Entry"),
   "index.entryHint": example("tide!spring (! before a subentry)"),
-  "index.new": example("term"),
   "caption.here": example("Caption"),
   "table.headerHere": example("Header"),
   "drawing.title": heading("Drawing"),

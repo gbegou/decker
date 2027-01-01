@@ -1642,12 +1642,6 @@ msgstr "marée!vive-eau (! avant une sous-entrée)"
 
 #. example
 #: write
-msgctxt "index.new"
-msgid "term"
-msgstr "terme"
-
-#. example
-#: write
 msgctxt "caption.here"
 msgid "Caption"
 msgstr "Légende"

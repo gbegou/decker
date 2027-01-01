@@ -109,7 +109,7 @@ fn other_blocks() {
         html,
         "<blockquote><p>q</p></blockquote><pre><code class=\"language-rust\">a&lt;b</code></pre>\
          <p><strong>Lemma (Zorn).</strong> t</p>\
-         <figure><p>[Picture: A tank]</p><figcaption>cap</figcaption></figure>"
+         <figure><p>[A tank]</p><figcaption>cap</figcaption></figure>"
     );
 }
 

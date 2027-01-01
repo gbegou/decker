@@ -115,6 +115,12 @@ pub enum Call {
         /// The name.
         author: String,
     },
+    /// Say the messages that are in the pages (the box in the place of what Typst refused) in this language from now on:
+    /// it is the one the window shows. It changes nothing that a document prints.
+    Speak {
+        /// Its tag (`fr`).
+        language: String,
+    },
     /// Close a session. Unsaved work is kept in a recovery copy.
     Close {
         /// What to close: a document, a presentation, a library, a Typst project or a PDF.

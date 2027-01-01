@@ -8,6 +8,7 @@
 #            letter or changes the article before them (see `fr.toml`). Without it they have the words below.
 # `[letter]` what is before the subject of a letter and before what comes with it; `at_right = true` where the
 #            recipient, the date and the signature are on the right half of the page (French).
+# `new_section`, `new_term` what a new section of slides and a new entry of the index say until it is typed over.
 # `and`      the word before the last of a list of names ("Ada, Ben and Chen").
 # `months`   the twelve names of the months, as they are written inside a date.
 # `date`     how a date is written, with {day}, {month} and {year}.
@@ -39,6 +40,8 @@ abstract = "Abstract"
 keywords = "Keywords"
 point = "point"
 points = "points"
+new_section = "New section"
+new_term = "term"
 
 and = "and"
 months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
