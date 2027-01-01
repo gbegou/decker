@@ -5,6 +5,8 @@ export interface Named {
   name: string;
   /** Other words for it: what the same thing is called elsewhere (otherWords.ts). */
   also?: readonly string[];
+  /** The words it comes first for, whatever else has them in its name (otherWords.ts). */
+  first?: readonly string[];
   /** Whether letters here and there are not enough to find it: a title has all of them somewhere. */
   isWhole?: boolean;
 }
@@ -71,8 +73,18 @@ export function foundBy(item: Named, typed: string): string | undefined {
   return named !== null && named < SCATTERED ? undefined : otherWord(item, typed);
 }
 
+/** How many letters of a word an item comes first for are enough: with fewer, every name is still possible. */
+const FIRST_LETTERS = 3;
+
+/** Whether an item comes before all others for what was typed: the start of one of its words, or that word in the plural. */
+function comesFirst(item: Named, typed: string): boolean {
+  const needle = bare(typed);
+  return needle.length >= FIRST_LETTERS && (item.first ?? []).some((word) => bare(word).startsWith(needle) || needle === `${bare(word)}s`);
+}
+
 /** How well an item answers what was typed. Its other words count after its name, and before scattered letters. */
 function scoreOf(item: Named, typed: string): number | null {
+  if (comesFirst(item, typed)) return -1;
   const named = score(item.name, typed);
   if (named !== null && named < SCATTERED) return named;
   const other = otherWord(item, typed);

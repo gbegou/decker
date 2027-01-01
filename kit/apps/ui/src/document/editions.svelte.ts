@@ -8,6 +8,7 @@ import type { SessionId } from "../wire/SessionId";
 import type { Spot } from "../wire/Spot";
 import type { Words } from "../words/en";
 import { say } from "../words/words";
+import { fileNameOf } from "../backend/files";
 
 /** The id of the edition that leaves nothing out, which every document has. */
 export const EVERYTHING = "all";
@@ -79,6 +80,32 @@ export function toggled(only: readonly string[], tag: string): string[] {
 
 /** Whether there is an edition to choose: more than one can be made. A presentation always has two, the talk and the handout. */
 export const isChoice = (editions: readonly Edition[]): boolean => editions.length > 1;
+
+/** The ids every document can have without anyone making the edition (`built_in.rs`), beside that of everything. */
+const OFFERED: readonly string[] = ["", "questions", "booklet"];
+
+/**
+ * The editions ticked by themselves when a PDF is made of each: all of them, but the one that leaves nothing out only
+ * when nobody made any. It is the rule of `to_hand_out` in `decker-doc`, which the command line follows.
+ */
+export function toHandOut(editions: readonly Edition[]): Edition[] {
+  const hasOwn = editions.some((edition) => edition.id !== EVERYTHING && !OFFERED.includes(edition.id));
+  return editions.filter((edition) => !hasOwn || edition.id !== EVERYTHING);
+}
+
+/**
+ * What tells the files of several editions apart, in the order given: "Answer key" for "exam - Answer key.pdf". Empty
+ * for the copy a document gives by itself, which keeps the name the person typed; in an exam it is the paper. Two
+ * editions with one name have their ids too, so that no file is written over another.
+ */
+export function copyNames(editions: readonly Edition[], slides = false): string[] {
+  const isExam = editions.some((edition) => edition.id === "questions" || edition.id === "booklet");
+  const plain = isExam ? say("edition.paper") : "";
+  const names = editions.map((edition) => (edition.id === "" && !edition.name ? plain : fileNameOf(editionName(edition, slides))));
+  // Some systems take "Key" and "key" for one file.
+  const alike = (name: string): number => names.filter((one) => one.toLowerCase() === name.toLowerCase()).length;
+  return names.map((name, rank) => (alike(name) > 1 ? `${name} (${editions[rank]?.id ?? rank})` : name));
+}
 
 /** The tags of a document, from the editions it can be made in: the one that has everything shows them all. */
 export const tagsAmong = (editions: readonly Edition[]): string[] => [...new Set(editions.flatMap((edition) => edition.shows))];

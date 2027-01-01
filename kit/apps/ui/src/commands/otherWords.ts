@@ -111,3 +111,11 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
   find: ["search"],
   help: ["keys"],
 };
+
+/**
+ * The words a command comes first for, before those that have them in their name. In decker Write a picture is put in the
+ * text with "Figure…": someone who types "picture" wants that before the picture library, which has the word in its name.
+ */
+export const FIRST_FOR: Partial<Record<CommandId, readonly string[]>> = {
+  insertFigure: ["picture", "image", "photo"],
+};

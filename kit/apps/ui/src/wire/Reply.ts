@@ -132,7 +132,7 @@ math: Array<string>,
 /**
  * Those for formulas of the `fonts` folder.
  */
-math_folder: Array<string>, } } | { "type": "ComputerFonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "SharedName", "value": string } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "DrawingsNeedConsent", "value": Array<string> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
+math_folder: Array<string>, } } | { "type": "ComputerFonts", "value": Array<string> } | { "type": "Path", "value": string } | { "type": "FilesThere", "value": Array<string> } | { "type": "Versions", "value": VersionList } | { "type": "NeedsKey" } | { "type": "SharedName", "value": string } | { "type": "Received", "value": Received } | { "type": "Exported", "value": Array<Diagnostic> } | { "type": "DrawingsNeedConsent", "value": Array<string> } | { "type": "FormulaSaid", "value": string | null } | { "type": "PdfCheck", "value": { 
 /**
  * What keeps the document from the standard chosen, each with its place.
  */

@@ -183,6 +183,20 @@ export async function lateMessages(page, pattern, by = 500) {
 }
 
 /**
+ * Has what the page asks of the session leave late when it matches a pattern, by `by` milliseconds: the answer comes late,
+ * and in its order, as when a file is large. Called before the page loads.
+ */
+export async function lateCalls(page, pattern, by) {
+  await page.addInitScript(({ late, by }) => {
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (message) {
+      if (new RegExp(late).test(message)) setTimeout(() => send.call(this, message), by);
+      else send.call(this, message);
+    };
+  }, { late: pattern, by });
+}
+
+/**
  * Lets what the page asks of the session be kept back, then sent all at once ([`atOnce`]): the keys of someone who
  * types faster than the pages are made. Called before the page loads.
  */

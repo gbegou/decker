@@ -44,8 +44,7 @@ export function menusOf(macros: Macros): Menu[] {
         "superscript", "subscript", "smallCaps", "|",
         "highlight", "textColor", "|",
         "link", "openLink", "removeLink", "|",
-        "clearStyle", "|",
-        "languageSelection", "languageTextBox", "languagePresentation", "toggleSpelling", "nextMisspelt", "previousMisspelt",
+        "clearStyle",
       ],
     },
     {
@@ -66,6 +65,8 @@ export function menusOf(macros: Macros): Menu[] {
         "rotateRight", "rotateLeft", "flipHorizontal", "flipVertical", "|", "editPoints", "|", "appearNext", "|", "lockElements", "hideElements",
       ],
     },
+    // As in decker Write: the same names, in the same order.
+    { title: "menu.review", items: ["nextMisspelt", "previousMisspelt", "toggleSpelling", "languageSelection", "languageTextBox", "languagePresentation"] },
     {
       title: "menu.view",
       items: [

@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { LibraryProposal } from "$ui/wire/LibraryProposal";
   import { say } from "$ui/words/words";
+  import { newEntries } from "./proposed";
 
   interface Props {
     proposals: LibraryProposal[];
@@ -10,7 +11,7 @@
   let { proposals, onreview }: Props = $props();
 
   /** The entries proposed that are new. */
-  const added = $derived(proposals.filter((proposal) => proposal.what.type === "Entry" && proposal.what.value.key === null));
+  const added = $derived(newEntries(proposals));
 
   /** The title of what is proposed, or who proposes it. */
   function titleOf({ what, by }: LibraryProposal): string {

@@ -43,6 +43,16 @@ pub fn usual_of_slides(audience: Audience) -> &'static str {
     }
 }
 
+/// The editions that "all editions" means, among those a person can choose: each of them, but the one that shows
+/// everything only when nobody made any. Someone who made editions said with them what each reader gets, and nobody was
+/// meant to get the drafts and the tags of all the others at once. The window ticks the same ones by itself
+/// (`toHandOut` in `editions.svelte.ts`).
+pub fn to_hand_out(editions: &[Edition]) -> Vec<&Edition> {
+    let is_offered = |edition: &&Edition| ["", QUESTIONS, BOOKLET, EVERYTHING].contains(&edition.id.as_str());
+    let has_own = editions.iter().any(|edition| !is_offered(&edition));
+    editions.iter().filter(|edition| !has_own || edition.id != EVERYTHING).collect()
+}
+
 impl Document {
     /// The editions a person can choose: those of the document, the one used by itself first, then the one that shows
     /// everything. Empty when nothing has a tag and there are no editions.

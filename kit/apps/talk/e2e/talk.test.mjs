@@ -228,3 +228,17 @@ test("another edition is presented, in the audience's window too", async () => {
   await placeIs(page, "Slide 1 of 3");
   await page.context().close();
 });
+
+test("on a small screen with large text, every button of the pen stays in the window", async () => {
+  const { page } = await rig.open();
+  // 1280 × 720 at 200 %.
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.keyboard.press("p");
+  const tools = page.locator("[data-ink-tools]");
+  await tools.locator("[data-color]").first().waitFor();
+  const out = await tools.locator("button").evaluateAll((all) =>
+    all.map((one) => one.getBoundingClientRect()).filter((box) => box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight).length,
+  );
+  assert.equal(out, 0, `${out} buttons are out of sight`);
+  await page.close();
+});

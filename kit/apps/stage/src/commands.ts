@@ -41,6 +41,8 @@ export interface Window extends InsertWindow, ArrangeWindow, ReuseWindow, PathWi
   notes: boolean;
   /** Whether the panel of what is selected shows. */
   inspector: boolean;
+  /** Shows or closes it because the person asked for that, which a small window remembers. */
+  showInspector: (isOpen: boolean) => void;
   /** Takes the keyboard to that panel, which opens; from the panel, back to the slide. */
   toggleProperties: () => void;
   /** Where a click goes between F4 and what it does (panes.ts). */
@@ -268,7 +270,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "editLayouts", run: editLayouts, active: () => presentation.design !== null, enabled: () => presentation.model !== null },
     { id: "toggleSorter", run: () => (window.sorter = !window.sorter), active: () => window.sorter },
     { id: "toggleNotes", run: () => (window.notes = !window.notes), active: () => window.notes },
-    { id: "toggleInspector", run: () => (window.inspector = !window.inspector), active: () => window.inspector },
+    { id: "toggleInspector", run: () => window.showInspector(!window.inspector), active: () => window.inspector },
     { id: "properties", shortcut: "F4", before: window.propertiesKey.asked, run: () => window.toggleProperties(), everywhere: true, opens: "perhaps" },
     { id: "nextPane", shortcut: "F6", run: () => window.movePane(true), everywhere: true, opens: "perhaps" },
     { id: "previousPane", shortcut: "Shift+F6", run: () => window.movePane(false), everywhere: true, opens: "perhaps" },

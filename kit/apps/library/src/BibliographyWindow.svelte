@@ -31,6 +31,7 @@
   import { Files, targetAt } from "./files.svelte";
   import FilingBox from "./FilingBox.svelte";
   import ExportBox from "./ExportBox.svelte";
+  import FilterButton from "./FilterButton.svelte";
   import Filters from "./Filters.svelte";
   import ImportSide from "./ImportSide.svelte";
   import KeysBox from "./KeysBox.svelte";
@@ -71,6 +72,10 @@
   /** What to do once the person agreed to drop what the form holds. */
   let leaving: (() => void) | null = $state.raw(null);
   let exporting = $state(false);
+  /** Where the filters hang, when a narrow window shows them: how far from the top. `null` while they are closed. */
+  let filtersAt: number | null = $state(null);
+  let filterButton: FilterButton | undefined = $state();
+  let filtersBox: HTMLElement | undefined = $state();
   /** The changes of keys. */
   // svelte-ignore state_referenced_locally
   const newKeys = new NewKeys({
@@ -305,6 +310,20 @@
     void tools.run(async () => say("keywords.changed", { count: (await library.changeBibEntries(change)).count }));
   }
 
+  /** Opens the filters in a narrow window, with the keyboard on the one that is on, or closes them. */
+  function toggleFilters(top: number): void {
+    filtersAt = filtersAt === null ? top : null;
+    void tick().then(() => filtersBox?.querySelector<HTMLElement>("[aria-pressed=true], button")?.focus());
+  }
+
+  /** Does what a filter is pressed for; one that hangs over the list then goes away. */
+  function filtered(work: () => void): void {
+    work();
+    if (filtersAt === null) return;
+    filtersAt = null;
+    list?.focus();
+  }
+
   /** When the entries were last read, while many are added. */
   let readAt = 0;
   $effect(() => {
@@ -325,7 +344,8 @@
     const mod = mac ? event.metaKey : event.ctrlKey;
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
     const key = event.key.toLowerCase();
-    if (mod && key === "f") list?.find();
+    if (key === "escape" && filtersAt !== null) ((filtersAt = null), filterButton?.focus());
+    else if (mod && key === "f") list?.find();
     else if (key === "/" && !typing && !mod) list?.find();
     else if (mod && key === "n") openForm(emptyBibEntry(), null, []);
     else if (mod && key === "enter") void tools.use(chosen.keys, true);
@@ -380,20 +400,28 @@
   });
 </script>
 
-<svelte:window onkeydown={keyDown} onpaste={pasted} />
+<!-- A click elsewhere closes the filters that hang over the list, and so does another width, which may have them at the side. -->
+<svelte:window
+  onkeydown={keyDown}
+  onpaste={pasted}
+  onresize={() => (filtersAt = null)}
+  onpointerdown={({ target }) => {
+    if (target instanceof Element && !target.closest(".filters, [data-filters-button]")) filtersAt = null;
+  }}
+/>
 
 {#if entries}
   <div class="columns">
-    <div class="filters">
-      <ProposedEntries proposals={library.proposals} onreview={review} />
+    <div class="filters" class:open={filtersAt !== null} style:top="{filtersAt ?? 0}px" style:max-height={filtersAt === null ? undefined : `calc(100% - ${filtersAt + 8}px)`} bind:this={filtersBox}>
+      <ProposedEntries proposals={library.proposals} onreview={(proposal) => filtered(() => review(proposal))} />
       <Filters
         {entries}
         {filter}
         places={tools.places}
-        onfilter={(next) => (filter = isSame(filter, next) ? { type: "all" } : next)}
-        oncited={(place, name) => void cited(place, name)}
-        onother={() => void citedElsewhere()}
-        onkeywords={() => leave(() => (side = { type: "keywords" }))}
+        onfilter={(next) => filtered(() => (filter = isSame(filter, next) ? { type: "all" } : next))}
+        oncited={(place, name) => filtered(() => void cited(place, name))}
+        onother={() => filtered(() => void citedElsewhere())}
+        onkeywords={() => filtered(() => leave(() => (side = { type: "keywords" })))}
       />
     </div>
     <div class="middle">
@@ -403,6 +431,7 @@
         <button type="button" onclick={() => leave(() => (side = { type: "lookUp", text: "", for: null }))}>{say("manager.lookUp")}</button>
         <button type="button" disabled={all.length === 0} onclick={() => (exporting = true)}>{say("manager.export")}</button>
       </div>
+      <FilterButton bind:this={filterButton} {filter} proposals={library.proposals} open={filtersAt !== null} ontoggle={toggleFilters} />
       <div class="list">
         <ManagedList
           bind:this={list}
@@ -559,6 +588,7 @@
 
 <style>
   .columns {
+    position: relative;
     display: grid;
     grid-template-columns: 200px minmax(280px, 1fr) minmax(320px, 1.15fr);
     height: 100%;
@@ -626,13 +656,25 @@
       gap: var(--space-2);
     }
   }
-  /* A narrow window leaves out the filters, then stacks the entry under the list. */
+  /* A narrow window has the filters behind a button (FilterButton.svelte), then stacks the entry under the list. */
   @media (max-width: 900px) {
     .columns {
       grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.15fr);
     }
     .filters {
       display: none;
+    }
+    .filters.open {
+      display: flex;
+      position: absolute;
+      z-index: 10;
+      left: var(--space-5);
+      width: 240px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow-menu);
     }
   }
   @media (max-width: 600px) {

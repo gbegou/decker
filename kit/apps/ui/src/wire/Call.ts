@@ -612,7 +612,11 @@ path: string,
 /**
  * Whether to show it in its folder rather than open it.
  */
-show: boolean, } } | { "type": "Diagnosis", "value": DiagnosisCall } | { "type": "Manager", "value": ManagerCall } | { "type": "CreatePresentation", "value": { 
+show: boolean, } } | { "type": "FilesThere", "value": { 
+/**
+ * The paths.
+ */
+paths: Array<string>, } } | { "type": "Diagnosis", "value": DiagnosisCall } | { "type": "Manager", "value": ManagerCall } | { "type": "CreatePresentation", "value": { 
 /**
  * The file or the folder of the new presentation.
  */

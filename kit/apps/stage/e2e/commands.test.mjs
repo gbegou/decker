@@ -326,3 +326,38 @@ test("the last command is done again, and the fields of the footer and the refer
   await until(async () => /type = "references"/.test(await text()), "the references in the file");
   await page.close();
 });
+
+test("the menus are in the order of decker Write's, and Review has the spelling and the languages", async () => {
+  const { page } = await boxes();
+  const titles = await page.getByRole("menubar").getByRole("menuitem").allInnerTexts();
+  assert.deepEqual(titles.map((title) => title.trim()), ["File", "Edit", "Insert", "Format", "Slide", "Table", "Arrange", "Review", "View", "Macros", "Help"]);
+  await page.getByRole("menuitem", { name: "Review", exact: true }).click();
+  const items = await page.locator("[data-menu-command]").evaluateAll((all) => all.map((one) => one.dataset.menuCommand));
+  assert.deepEqual(items, ["nextMisspelt", "previousMisspelt", "toggleSpelling", "languageSelection", "languageTextBox", "languagePresentation"]);
+  await page.keyboard.press("Escape");
+  await page.close();
+});
+
+test("in a small window the slide keeps its room, and Properties shows once the person wants it there", async () => {
+  const small = { width: 640, height: 360 };
+  const { page, folder } = await rig.open(1, (made) => made.setViewportSize(small));
+  const panel = page.locator("[data-pane=inspector]");
+  assert.equal(await panel.count(), 0, "it starts closed");
+  await run(page, "View", "toggleInspector");
+  await panel.waitFor();
+  // The choice is kept for the next time, in the same browser.
+  await page.reload();
+  await page.waitForSelector(".sheet img");
+  await panel.waitFor();
+  await panel.locator("[data-close-panel]").click();
+  await page.reload();
+  await page.waitForSelector(".sheet img");
+  assert.equal(await panel.count(), 0, "closed by the person, it stays so");
+  // F4 still brings it for once, and a large window has it from the start.
+  await page.keyboard.press("F4");
+  await panel.waitFor();
+  await page.close();
+  const large = await rig.openAt(folder);
+  await large.locator("[data-pane=inspector]").waitFor();
+  await large.close();
+});

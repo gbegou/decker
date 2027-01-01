@@ -14,6 +14,8 @@ export const write = {
   "format.removeLink": command("Remove link"),
   "format.open": command("Open"),
   "export.done": status("Exported to {path}"),
+  "export.doneSeveral": status("Exported {count} {count|file|files} to {folder}: {files}"),
+  "export.ofCopy": status("{copy}: {problem}"),
   "export.doing": status("Exporting {name}…"),
   "export.open": command("Open"),
   "export.show": command("Show in folder"),

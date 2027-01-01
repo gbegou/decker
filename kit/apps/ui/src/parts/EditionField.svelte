@@ -3,7 +3,7 @@
   uses by itself.
 -->
 <script lang="ts">
-  import { editionHint, editionName, isChoice } from "../document/editions.svelte";
+  import { copyNames, editionHint, editionName, isChoice, toHandOut } from "../document/editions.svelte";
   import type { Edition } from "../wire/Edition";
   import { say } from "../words/words";
 
@@ -14,8 +14,27 @@
     chosen: string | null;
     /** Whether they are those of a presentation. */
     slides?: boolean;
+    /** The ids of those to write a file each of, when that is chosen; `null` when one is. Left out where it can't be. */
+    several?: string[] | null;
   }
-  let { editions, chosen = $bindable(), slides = false }: Props = $props();
+  let { editions, chosen = $bindable(), slides = false, several = $bindable() }: Props = $props();
+
+  /** The value of the choice of all of them: no id has a space. */
+  const ALL = "all editions";
+  const offersAll = $derived(several !== undefined);
+  /** The end of a name, to show what the files are called. */
+  const example = $derived(copyNames(editions, slides).filter(Boolean).at(0) ?? "");
+
+  /** Ticks an edition or not. They stay in the order of the list. */
+  function tick(id: string, isOn: boolean): void {
+    several = editions.map((one) => one.id).filter((one) => (one === id ? isOn : several?.includes(one)));
+  }
+
+  /** One edition is chosen, or all of them. */
+  function choose(value: string): void {
+    if (offersAll) several = value === ALL ? toHandOut(editions).map((one) => one.id) : null;
+    if (value !== ALL) chosen = value || null;
+  }
   const now = $derived(editions.find((one) => one.id === chosen) ?? editions[0]);
   const hint = $derived(now && editionHint(now, slides));
 </script>
@@ -23,11 +42,23 @@
 {#if now && isChoice(editions)}
   <label class="row">
     <span>{say("edition.edition")}</span>
-    <select data-field="edition" value={now.id} onchange={(event) => (chosen = event.currentTarget.value || null)} aria-describedby="edition-hint">
+    <select data-field="edition" value={several ? ALL : now.id} onchange={(event) => choose(event.currentTarget.value)} aria-describedby="edition-hint">
       {#each editions as edition}<option value={edition.id}>{editionName(edition, slides)}</option>{/each}
+      {#if offersAll}<option value={ALL}>{say("edition.all")}</option>{/if}
     </select>
   </label>
-  {#if hint}<p class="hint" id="edition-hint">{hint}</p>{/if}
+  {#if several}
+    <p class="hint" id="edition-hint">{say("edition.allHint", { example: ` - ${example}.pdf` })}</p>
+    <div class="copies" role="group" aria-label={say("edition.copies")}>
+      {#each editions as edition}
+        <label>
+          <input type="checkbox" checked={several.includes(edition.id)} onchange={(event) => tick(edition.id, event.currentTarget.checked)} />
+          <span>{editionName(edition, slides)}</span>
+        </label>
+      {/each}
+    </div>
+    {#if several.length === 0}<p class="failure" role="alert">{say("edition.allNone")}</p>{/if}
+  {:else if hint}<p class="hint" id="edition-hint">{hint}</p>{/if}
 {/if}
 
 <style>
@@ -45,6 +76,16 @@
   }
   .row > select {
     flex: 1;
+  }
+  .copies {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .copies label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
   }
   .hint {
     margin: 0;

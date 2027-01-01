@@ -1,7 +1,7 @@
 // The words about the editions of a document: the panel, the export boxes, the view.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
-import { command, empty, example, explain, heading, help, hint, label, option, status, type Table } from "./kinds";
+import { command, empty, error, example, explain, heading, help, hint, label, option, status, type Table } from "./kinds";
 
 export const editions = {
   "edition.title": heading("Editions"),
@@ -32,6 +32,11 @@ export const editions = {
   "edition.showsSlides": hint("Shows the slides tagged {tags}, and those without tags."),
   "edition.exportSlidesHint": hint("Choose the slides to export."),
   "edition.exportPowerPointHint": hint("Choose the slides to export. Every slide also writes those that aren't in the talk, as hidden slides that anyone can show."),
+  "edition.paper": option("Paper"),
+  "edition.all": option("All editions"),
+  "edition.allHint": hint("Writes one PDF for each edition you check. Its name is added to the file name you choose, such as “{example}”."),
+  "edition.allNone": error("Check at least one edition."),
+  "edition.copies": label("Editions to export"),
   "edition.exportHint": hint("This document has several editions. Choose the one to export."),
   "edition.export": command("Export…"),
   "edition.answers": label("Answers"),

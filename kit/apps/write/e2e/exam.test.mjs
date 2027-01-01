@@ -2,7 +2,7 @@
 // numbers.
 
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -211,5 +211,53 @@ test("an answer space is selected with the arrows, a solution has a panel of its
   page.once("dialog", (dialog) => dialog.accept(target));
   await page.locator("[data-pdf-dialog]").getByRole("button", { name: "Export…" }).click();
   await page.getByText("One solution was left out.").waitFor();
+  await page.close();
+});
+
+test("every edition of an exam is exported at once, under one name asked once", async () => {
+  const { page } = await rig.open("1.  Why?\n\n    ::: {.answer lines=\"2\" points=\"1\"}\n    :::\n\n    ::: {.solution}\n    So.\n    :::\n");
+  const folder = await mkdtemp(join(tmpdir(), "decker-copies-"));
+  await writeFile(join(folder, "exam - Questions.pdf"), "Mine.");
+  const box = page.locator("[data-pdf-dialog]");
+  const ask = async () => {
+    await menu(page, "File", "exportPdf");
+    await box.locator(".body:not([inert])").waitFor();
+    await box.locator('[data-field="edition"]').selectOption({ label: "All editions" });
+  };
+  await ask();
+  const ticks = box.getByRole("group", { name: "Editions to export" });
+  assert.deepEqual(await ticks.getByRole("checkbox").evaluateAll((all) => all.map((one) => one.checked)), [true, true, true, true]);
+  await shoot(page, "editions-all");
+  await ticks.getByRole("checkbox", { name: "Everything" }).uncheck();
+  let asked = 0;
+  page.on("dialog", (dialog) => ((asked += 1), dialog.accept(join(folder, "exam.pdf"))));
+  await box.getByRole("button", { name: "Export…" }).click();
+
+  // One is there already: nothing is lost without a question, and Enter loses nothing.
+  const question = page.getByRole("alertdialog", { name: "Replace 1 file?" });
+  await question.getByText("exam - Questions.pdf").waitFor();
+  await page.keyboard.press("Enter");
+  await question.waitFor({ state: "detached" });
+  assert.deepEqual(await readdir(folder), ["exam - Questions.pdf"]);
+  assert.equal(await readFile(join(folder, "exam - Questions.pdf"), "utf8"), "Mine.");
+
+  await ask();
+  await ticks.getByRole("checkbox", { name: "Everything" }).uncheck();
+  await box.getByRole("button", { name: "Export…" }).click();
+  await question.getByRole("button", { name: "Replace" }).click();
+  const told = page.locator("[data-told]", { hasText: "Exported 3 files to" });
+  await told.getByText("exam - Paper.pdf, exam - Questions.pdf, exam - Answer booklet.pdf").waitFor();
+  await told.getByText("Paper: One solution was left out.").waitFor();
+  assert.equal(await told.getByRole("button", { name: "Open", exact: true }).count(), 0, "there is no one file to open");
+  await told.getByRole("button", { name: "Show in folder" }).waitFor();
+  assert.equal(asked, 2, "the name is asked once each time");
+  assert.deepEqual((await readdir(folder)).sort(), ["exam - Answer booklet.pdf", "exam - Paper.pdf", "exam - Questions.pdf"]);
+  for (const name of await readdir(folder)) assert.match(await readFile(join(folder, name), "latin1"), /^%PDF/);
+
+  // Nothing ticked is nothing to export.
+  await ask();
+  for (const one of await ticks.getByRole("checkbox").all()) await one.uncheck();
+  await box.getByText("Check at least one edition.").waitFor();
+  assert.ok(await box.getByRole("button", { name: "Export…" }).isDisabled());
   await page.close();
 });

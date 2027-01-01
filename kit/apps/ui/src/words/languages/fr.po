@@ -1222,6 +1222,24 @@ msgstr "Seul, le chapitre garde son numéro et ceux de ses figures et de ses éq
 
 #. question
 #: editing
+msgctxt "export.replace"
+msgid "Replace {count} {count|file|files}?"
+msgstr "Remplacer {count} {count|fichier|fichiers} ?"
+
+#. hint
+#: editing
+msgctxt "export.replaceHint"
+msgid "The folder already has these files."
+msgstr "Le dossier contient déjà ces fichiers."
+
+#. command
+#: editing
+msgctxt "export.replaceAll"
+msgid "Replace"
+msgstr "Remplacer"
+
+#. question
+#: editing
 msgctxt "drawings.question"
 msgid "Typeset the LaTeX drawings with the LaTeX installed on this computer?"
 msgstr "Composer les dessins LaTeX avec le LaTeX installé sur cet ordinateur ?"
@@ -1441,6 +1459,18 @@ msgstr "Ouvrir"
 msgctxt "export.done"
 msgid "Exported to {path}"
 msgstr "Exporté vers {path}"
+
+#. status
+#: write
+msgctxt "export.doneSeveral"
+msgid "Exported {count} {count|file|files} to {folder}: {files}"
+msgstr "{count} {count|fichier exporté|fichiers exportés} dans {folder} : {files}"
+
+#. status
+#: write
+msgctxt "export.ofCopy"
+msgid "{copy}: {problem}"
+msgstr "{copy} : {problem}"
 
 #. status
 #: write
@@ -11648,6 +11678,18 @@ msgctxt "manager.filters"
 msgid "Filters"
 msgstr "Filtres"
 
+#. command
+#: library
+msgctxt "manager.filter"
+msgid "Filter: {name}"
+msgstr "Filtre : {name}"
+
+#. status
+#: library
+msgctxt "manager.filterProposals"
+msgid "{count} {count|proposal|proposals}"
+msgstr "{count} {count|proposition|propositions}"
+
 #. option
 #: library
 msgctxt "manager.all"
@@ -14467,6 +14509,36 @@ msgstr "Choisissez les diapositives à exporter."
 msgctxt "edition.exportPowerPointHint"
 msgid "Choose the slides to export. Every slide also writes those that aren't in the talk, as hidden slides that anyone can show."
 msgstr "Choisissez les diapositives à exporter. Toutes les diapositives écrit aussi celles qui ne sont pas dans l’exposé, comme diapositives masquées que chacun peut afficher."
+
+#. option
+#: editions
+msgctxt "edition.paper"
+msgid "Paper"
+msgstr "Sujet"
+
+#. option
+#: editions
+msgctxt "edition.all"
+msgid "All editions"
+msgstr "Toutes les éditions"
+
+#. hint
+#: editions
+msgctxt "edition.allHint"
+msgid "Writes one PDF for each edition you check. Its name is added to the file name you choose, such as “{example}”."
+msgstr "Écrit un PDF par édition cochée. Le nom de l’édition s’ajoute au nom de fichier que vous choisissez, par exemple « {example} »."
+
+#. error
+#: editions
+msgctxt "edition.allNone"
+msgid "Check at least one edition."
+msgstr "Cochez au moins une édition."
+
+#. label
+#: editions
+msgctxt "edition.copies"
+msgid "Editions to export"
+msgstr "Éditions à exporter"
 
 #. hint
 #: editions

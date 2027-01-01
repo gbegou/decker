@@ -3640,6 +3640,33 @@
         {
           "properties": {
             "type": {
+              "const": "FilesThere",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "paths": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "paths"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Diagnosis",
               "type": "string"
             },
@@ -20669,6 +20696,25 @@
             },
             "value": {
               "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FilesThere",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [

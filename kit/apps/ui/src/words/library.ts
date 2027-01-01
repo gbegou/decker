@@ -45,6 +45,9 @@ export const library = {
   "manager.unread": error("Could not read {count} {count|entry|entries}: {names}. They are kept unchanged in the file. Correct them in a text editor."),
   // The filters at the side.
   "manager.filters": heading("Filters"),
+  // The button that opens them in a narrow window.
+  "manager.filter": command("Filter: {name}"),
+  "manager.filterProposals": status("{count} {count|proposal|proposals}"),
   "manager.all": option("All entries"),
   "manager.incomplete": option("Incomplete"),
   // The mark of one entry; the line above counts all of them.

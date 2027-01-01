@@ -323,6 +323,9 @@ impl Host {
                 crate::address::open(&address).map_or_else(Reply::Failed, |()| Reply::Done)
             }
             Call::OpenExported { path, show } => crate::address::exported_call(&path, show),
+            Call::FilesThere { paths } => {
+                Reply::FilesThere(paths.into_iter().filter(|path| Path::new(path).exists()).collect())
+            }
             Call::MergeWord { session, path, signer } => self.merge_word(session, path, signer),
             Call::Choose { session, difference, keep } => self.choose(session, difference, keep),
             Call::CompareVersion { session, version } => self.compare_version(session, &version),
