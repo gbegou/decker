@@ -543,7 +543,9 @@ jobs:
       # Only here is it seen that what decker leaves out of the archive is not missed on a Mac.
       - name: A macro with decker's own Python, downloaded
         if: success() || failure()
-        run: python3 kit/installer/macro_from_installed.py kit/target/release/decker kit/python/decker_kit --own
+        # The program and its package as installed from the disk image by the step above: the build of a Mac
+        # is not at kit/target/release (one per kind of processor, joined in the app).
+        run: python3 kit/installer/macro_from_installed.py "$HOME/Applications/decker Write.app/Contents/MacOS/decker" "$HOME/Applications/decker Write.app/Contents/Resources/python/decker_kit" --own
       - name: Start-up and memory
         run: cd ~/Applications && for app in Write Stage Talk Library; do echo "$PWD/decker $app.app/Contents/MacOS/decker-$(tr '[:upper:]' '[:lower:]' <<< $app)"; done | tr '\n' '\0' | xargs -0 node "$GITHUB_WORKSPACE/kit/installer/measure.mjs"
       - name: Keep the disk image
