@@ -72,9 +72,9 @@ fn words_of_another_program_keep_the_spaces_around_them() {
     caret_at(&mut open, 0, 4);
     paste(&mut open, " and cold\n", false);
     assert_eq!(open.source().expect("written"), "Deep and cold water.\n");
-    // Several lines are paragraphs, whose ends hold nothing.
+    // Several lines are paragraphs of their own, without the spaces around them.
     paste(&mut open, " one \n two ", false);
-    assert_eq!(open.source().expect("written"), "Deep and coldone\n\ntwo water.\n");
+    assert_eq!(open.source().expect("written"), "Deep and cold\n\none\n\ntwo\n\nwater.\n");
 }
 
 #[test]
