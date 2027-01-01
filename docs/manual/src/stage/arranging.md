@@ -33,7 +33,7 @@ them. If the list gets long, give your elements a **name**.
 
 ## Repeating what you did
 
-**Ctrl+Y** repeats the last thing you inserted or arranged. To make evenly spaced copies, duplicate an element with
+**Ctrl+Y** repeats the last thing you inserted or arranged; after an undo, it redoes. To make evenly spaced copies, duplicate an element with
 **Ctrl+D** and keep pressing **Ctrl+Y**: each copy lands one step further along.
 
 To make one element look like another, select the one you like and press **Ctrl+Alt+C** (**Edit, Copy style**). Then select

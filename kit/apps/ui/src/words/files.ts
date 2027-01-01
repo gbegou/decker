@@ -39,6 +39,7 @@ export const files = {
   "file.newPresentation": heading("New presentation"),
   "file.newLibrary": heading("New library"),
   "file.untitled": name("Untitled"),
+  "file.exam": name("Exam"),
   // Asked for in a browser, which cannot show the boxes of the system.
   "file.path": heading("Path: {kind}"),
 } satisfies Table;

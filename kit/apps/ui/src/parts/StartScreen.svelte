@@ -21,6 +21,8 @@
     run: () => void;
     /** Its keys ("Mod+O"), those it has in the menus once something is open. */
     shortcut?: string;
+    /** What it opens right under it, while that is open: the list of templates, the form to join a shared document. */
+    under?: Snippet | false | null;
   }
 
   interface Props {
@@ -38,10 +40,8 @@
     /** The name that signs, and what to do with a new one; without it there is no field. */
     name?: string;
     onname?: (name: string) => void;
-    /** What an action opens under the actions (the form to join a shared document). */
-    children?: Snippet;
   }
-  let { title, lead, actions, lately, onopen, failure, hint, name, onname, children }: Props = $props();
+  let { title, lead, actions, lately, onopen, failure, hint, name, onname }: Props = $props();
 
   const mac = onMac();
 
@@ -52,6 +52,20 @@
     if (!action || document.querySelector("[role=dialog], dialog[open]")) return;
     event.preventDefault();
     action.run();
+  }
+
+  /** What an action opened takes the keyboard. Escape closes it: its button, which has opened it, has the keyboard again. */
+  function opened(node: HTMLElement, close: () => void): { destroy: () => void } {
+    const button = node.previousElementSibling;
+    node.querySelector<HTMLElement>("input, button")?.focus();
+    const keyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      if (button instanceof HTMLElement) button.focus();
+      close();
+    };
+    node.addEventListener("keydown", keyDown);
+    return { destroy: () => node.removeEventListener("keydown", keyDown) };
   }
 </script>
 
@@ -67,10 +81,11 @@
     <div class="columns">
       <div class="actions-column">
         {#each actions as action, rank (action.name)}
-          <button type="button" class={rank === 0 ? "main" : "row-button"} aria-keyshortcuts={action.shortcut && shownShortcut(action.shortcut, mac)} onclick={action.run}>
+          <button type="button" class={rank === 0 ? "main" : "row-button"} aria-keyshortcuts={action.shortcut && shownShortcut(action.shortcut, mac)} aria-expanded={action.under === undefined ? undefined : !!action.under} onclick={action.run}>
             <Icon name={action.icon} />{action.name}
             {#if action.shortcut}<kbd aria-hidden="true">{shownShortcut(action.shortcut, mac)}</kbd>{/if}
           </button>
+          {#if action.under}<div class="under" use:opened={action.run}>{@render action.under()}</div>{/if}
         {/each}
         {#if hint}<p class="hint">{hint}</p>{/if}
       </div>
@@ -86,7 +101,6 @@
         </nav>
       {/if}
     </div>
-    {@render children?.()}
     <footer>
       {#if onname}
         <label>
@@ -143,15 +157,19 @@
     flex-direction: column;
     gap: var(--space-2);
   }
-  .actions-column button {
+  .actions-column > button {
     justify-content: flex-start;
     gap: 10px;
     min-height: 32px;
     padding: 4px 12px;
   }
-  .actions-column .main {
+  .actions-column > .main {
     min-height: 36px;
     margin-bottom: var(--space-2);
+  }
+  .under {
+    /* Under the words of the button, past its icon. */
+    margin: var(--space-2) 0 var(--space-5) 38px;
   }
   .actions-column kbd {
     margin-left: auto;

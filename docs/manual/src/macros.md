@@ -92,7 +92,7 @@ need Python, and **Undo** reverses them.
 
 ### Start from a template
 
-Choose **File, New from template**, or click a template on the start screen. You get a copy to fill in, and the template doesn't
+Choose **File, New from template**, or **New from template…** on the start screen. You get a copy to fill in, and the template doesn't
 change. It doesn't need Python. decker comes with these:
 
 | Template | What you get |

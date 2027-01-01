@@ -1442,6 +1442,12 @@ msgctxt "export.done"
 msgid "Exported to {path}"
 msgstr "Exporté vers {path}"
 
+#. status
+#: write
+msgctxt "export.doing"
+msgid "Exporting {name}…"
+msgstr "Exportation de {name}…"
+
 #. command
 #: write
 msgctxt "export.open"
@@ -2158,9 +2164,21 @@ msgstr "Importer…"
 
 #. status
 #: write
+msgctxt "start.opening"
+msgid "Opening {name}…"
+msgstr "Ouverture de {name}…"
+
+#. status
+#: write
 msgctxt "import.done"
 msgid "Imported"
 msgstr "Importé"
+
+#. status
+#: write
+msgctxt "import.doing"
+msgid "Importing {name}…"
+msgstr "Importation de {name}…"
 
 #. status
 #: write
@@ -6149,8 +6167,8 @@ msgstr "Répéter"
 #. explain
 #: stage
 msgctxt "repeatLast.help"
-msgid "Insert or arrange again, as you just did."
-msgstr "Insérer ou disposer à nouveau, comme vous venez de le faire."
+msgid "Insert or arrange again, as you just did. After an undo, redo it."
+msgstr "Insérer ou disposer à nouveau, comme vous venez de le faire. Après une annulation, rétablir."
 
 #. command
 #: stage
@@ -11621,8 +11639,8 @@ msgstr "Aucun document ouvert"
 #. heading
 #: library
 msgctxt "manager.options"
-msgid "Options"
-msgstr "Options"
+msgid "Settings"
+msgstr "Paramètres"
 
 #. heading
 #: library
@@ -12149,8 +12167,8 @@ msgstr "{count} non {count|complétée|complétées}"
 #. error
 #: library
 msgctxt "manager.batch.notAllowed"
-msgid "Lookups at doi.org are not allowed. Allow them in Options."
-msgstr "Les recherches sur doi.org ne sont pas autorisées. Autorisez-les dans les options."
+msgid "Lookups at doi.org are not allowed. Allow them in Settings."
+msgstr "Les recherches sur doi.org ne sont pas autorisées. Autorisez-les dans les paramètres."
 
 #. command
 #: library
@@ -12419,8 +12437,8 @@ msgstr "Tout changer"
 #. empty
 #: library
 msgctxt "manager.none"
-msgid "No entry selected."
-msgstr "Aucune entrée sélectionnée."
+msgid "Select an entry to see it here."
+msgstr "Sélectionnez une entrée pour la voir ici."
 
 #. heading
 #: library
@@ -12629,8 +12647,8 @@ msgstr "Chercher les DOI sur doi.org ?"
 #. hint
 #: library
 msgctxt "manager.askAllowMore"
-msgid "decker sends the DOI or the arXiv ID to doi.org, which asks Crossref, DataCite or another registry, and shows you what comes back. It sends nothing else, and only when you ask. You can turn this off in Options."
-msgstr "decker envoie le DOI ou l’identifiant arXiv à doi.org, qui interroge Crossref, DataCite ou un autre registre, et vous montre la réponse. Il n’envoie rien d’autre, et seulement à votre demande. Vous pouvez désactiver ceci dans les options."
+msgid "decker sends the DOI or the arXiv ID to doi.org, which asks Crossref, DataCite or another registry, and shows you what comes back. It sends nothing else, and only when you ask. You can turn this off in Settings."
+msgstr "decker envoie le DOI ou l’identifiant arXiv à doi.org, qui interroge Crossref, DataCite ou un autre registre, et vous montre la réponse. Il n’envoie rien d’autre, et seulement à votre demande. Vous pouvez désactiver ceci dans les paramètres."
 
 #. command
 #: library
@@ -13204,6 +13222,12 @@ msgstr "Annuler, rétablir"
 
 #. command
 #: library
+msgctxt "manager.key.settings"
+msgid "Settings"
+msgstr "Paramètres"
+
+#. command
+#: library
 msgctxt "manager.key.save"
 msgid "Save form"
 msgstr "Enregistrer le formulaire"
@@ -13675,6 +13699,12 @@ msgstr "Nouvelle bibliothèque"
 msgctxt "file.untitled"
 msgid "Untitled"
 msgstr "Sans titre"
+
+#. name
+#: files
+msgctxt "file.exam"
+msgid "Exam"
+msgstr "Examen"
 
 #. heading
 #: files

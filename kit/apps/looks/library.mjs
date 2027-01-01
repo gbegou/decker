@@ -57,7 +57,7 @@ export const libraryScenes = {
       await press(page, "Merge…");
     });
     await page.keyboard.press("Escape");
-    await step("options", () => press(page, "Options"));
+    await step("options", () => press(page, "Settings"));
   },
   async notations({ open, step }) {
     const page = await open({ kind: "Notations", path: await kept("notations.toml", NOTATIONS) });
@@ -90,13 +90,13 @@ export const libraryScenes = {
     await step("links", () => press(page, "Open link"));
     await page.keyboard.press("Escape");
     await step("options", async () => {
-      await press(page, "Options");
-      const box = page.getByRole("dialog", { name: "Options" });
+      await press(page, "Settings");
+      const box = page.getByRole("dialog", { name: "Settings" });
       await box.getByRole("checkbox", { name: "Keep in folder" }).check();
       await box.getByRole("combobox", { name: "File names" }).selectOption({ index: 1 });
     });
     await step("dropping", async () => {
-      await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Save" }).click();
+      await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Apply" }).click();
       await page.evaluate(() => {
         const data = new DataTransfer();
         data.items.add(new File(["x"], "paper.pdf"));

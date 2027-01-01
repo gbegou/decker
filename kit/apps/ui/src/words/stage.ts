@@ -176,7 +176,7 @@ export const stage = {
   "selectSameKind": command("Select same type"),
   "selectSameKind.help": explain("Select every element on the slide with the same type as the selected one."),
   "repeatLast": command("Repeat"),
-  "repeatLast.help": explain("Insert or arrange again, as you just did."),
+  "repeatLast.help": explain("Insert or arrange again, as you just did. After an undo, redo it."),
   "toggleSnapping": command("Snap to guides"),
   "toggleSnapping.help": help("Snap elements you drag to edges and centers, on the slide and on other elements. Hold Alt to move freely."),
   "toggleGrid": command("Grid"),

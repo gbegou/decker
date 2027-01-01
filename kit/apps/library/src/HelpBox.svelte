@@ -39,6 +39,8 @@
     gap: var(--space-5);
     width: 440px;
     max-width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
     padding: 20px;
     outline: none;
   }

@@ -51,12 +51,12 @@ async function drop(page, files, where = null) {
 
 /** Chooses in the options that files are kept in the folder, under the names of the pattern of years. */
 async function keepInFolder(page) {
-  await button(page, "Options").click();
-  const box = page.getByRole("dialog", { name: "Options" });
+  await button(page, "Settings").click();
+  const box = page.getByRole("dialog", { name: "Settings" });
   await box.getByRole("checkbox", { name: "Keep in folder" }).check();
   await box.getByRole("combobox", { name: "File names" }).selectOption({ index: 1 });
   assert.equal(await box.getByRole("textbox", { name: "Name pattern" }).inputValue(), "[year]_[auth:ascii]_[title:snake:ascii]");
-  await box.getByRole("button", { name: "Save" }).click();
+  await box.getByRole("button", { name: "Apply" }).click();
   await box.waitFor({ state: "detached" });
 }
 

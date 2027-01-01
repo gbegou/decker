@@ -4,7 +4,7 @@ These are in the File menu:
 
 | Export | What you get |
 |---|---|
-| **Export as PDF…** (Ctrl+Shift+E) | A PDF, for printing, reading or presenting. |
+| **Export as PDF…** (Ctrl+Shift+E, or Ctrl+P) | A PDF, for printing, reading or presenting. |
 | **Export as PowerPoint…** | A `.pptx` you can edit, with builds and transitions. |
 | **Export slides (PNG)…**, **Export slides (SVG)…** | A folder with one picture per slide. |
 | **Export as Typst project…** | A folder that Typst can typeset without decker. |

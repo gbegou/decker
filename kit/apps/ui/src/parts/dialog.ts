@@ -1,5 +1,5 @@
 // What every box over the window does with the keyboard: it takes it when it shows, keeps Tab
-// inside, closes on Escape, and gives the keyboard back to what had it.
+// inside, closes on Escape, sends its form on Enter from a list too, and gives the keyboard back to what had it.
 //
 //   <div role="dialog" aria-label=… use:dialog={close}>
 
@@ -34,6 +34,14 @@ export function dialog(node: HTMLElement, close: () => void): { destroy: () => v
       event.preventDefault();
       close();
       return;
+    }
+    if (event.key === "Enter" && event.target instanceof HTMLSelectElement && !event.defaultPrevented) {
+      // A list that is closed does nothing with Enter. It does what it does in the fields beside it: the main button.
+      const form = event.target.form;
+      if (form) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
     }
     keepTab(node, event);
   }

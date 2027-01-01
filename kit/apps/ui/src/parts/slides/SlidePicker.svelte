@@ -185,6 +185,8 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    /* Each row as high as its slides, and the grid scrolls: left to itself, it squeezes its rows when there are many. */
+    grid-auto-rows: max-content;
     gap: 14px;
     padding: 16px;
     overflow-y: auto;
