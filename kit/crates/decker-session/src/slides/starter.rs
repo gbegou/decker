@@ -84,7 +84,8 @@ fn theme(name: &str, size: Size) -> Theme {
 /// What the theme draws on every slide: the rule under the title, the foot.
 fn furnish(presentation: &mut Presentation, name: &str, size: Size) {
     let on = Container::Theme(name.to_string());
-    let rule = rect(size, [0.0575, 0.172, 0.045, 0.006]);
+    // Clear of the tail of a g over it.
+    let rule = rect(size, [0.0575, 0.178, 0.045, 0.006]);
     presentation.push_element(&on, at(rule), filled());
     let feet = [
         ("{{presentation, \"  ·  \", section}}", [0.05, 0.935, 0.7, 0.045], Align::Left),
@@ -126,7 +127,8 @@ fn place(placeholder: &mut Placeholder, preset: Preset, size: Size) {
             ([0.08, 0.3, 0.84, 0.24], style(42.0, true, Role::Background, VerticalAlign::Bottom))
         }
         (Preset::Section, _) => ([0.08, 0.56, 0.84, 0.2], style(22.0, false, Role::Background, VerticalAlign::Top)),
-        (_, "title") => ([0.05, 0.045, 0.9, 0.115], style(34.0, true, Role::Text, VerticalAlign::Bottom)),
+        // Room for two lines.
+        (_, "title") => ([0.05, 0.025, 0.9, 0.135], style(34.0, true, Role::Text, VerticalAlign::Bottom)),
         (_, "subtitle") => ([0.05, 0.22, 0.9, 0.1], style(TEXT_SIZE, false, Role::Quiet, VerticalAlign::Top)),
         (_, "heading1") => ([0.05, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, Role::Accent, VerticalAlign::Bottom)),
         (_, "heading2") => ([0.515, 0.21, 0.435, 0.08], style(TEXT_SIZE, true, Role::Accent, VerticalAlign::Bottom)),

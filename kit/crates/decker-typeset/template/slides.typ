@@ -666,7 +666,8 @@
     let under = ()
     if credit != none { under.push(pad(right: 3pt + aside, line(right, 0.5em, credit))) }
     if caption != none { under.push(line(center, 0.7em, caption)) }
-    grid(row-gutter: 4pt, ..under)
+    // As wide as the box: the caption is then under the middle of its picture.
+    grid(columns: 1fr, row-gutter: 4pt, ..under)
   }
   layout(size => {
     // The picture is made smaller to leave room for the words, never flatter: its box has the proportions it was

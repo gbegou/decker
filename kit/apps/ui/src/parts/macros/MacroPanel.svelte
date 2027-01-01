@@ -164,9 +164,12 @@
     position: absolute;
     top: 8px;
     right: 0;
+    display: flex;
+    gap: 4px;
+    align-items: center;
   }
   .extension summary {
-    padding-right: 48px;
+    padding-right: 72px;
   }
   .off {
     color: var(--ink-soft);

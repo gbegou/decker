@@ -251,8 +251,13 @@
   }
   .table {
     display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
+    grid-template-columns: 1fr 1fr;
     gap: 6px;
+  }
+  /* How many there are is over the two buttons: beside them it leaves no room for longer words than the English ones. */
+  .table > span {
+    grid-column: 1 / -1;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
   }
 </style>
