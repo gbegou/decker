@@ -33,9 +33,12 @@ export function screenWindows() {
   return found.map((id) => ({ id, title: xdotool("getwindowname", id)?.trim() ?? "" }));
 }
 
-/** Waits for a window whose title holds a text, and gives it. */
+/** Waits for a window whose title holds a text, and gives it. In vain, it says which windows there are. */
 export const windowCalled = (text, patience) =>
-  until(async () => screenWindows().find((one) => one.title.includes(text)), `a window called ${text}`, patience);
+  until(async () => screenWindows().find((one) => one.title.includes(text)), `a window called ${text}`, patience).catch((error) => {
+    const titles = screenWindows().map(({ title }) => title).filter(Boolean);
+    throw new Error(`${error.message}; on the screen: ${titles.join(", ") || "none"}`, { cause: error });
+  });
 
 /** Where a window is on the screen, and its size. */
 export function placeOf({ id }) {
@@ -110,9 +113,10 @@ export async function fileBox(ask, path, { proposes = false } = {}) {
   // What asks may answer only once the box is closed.
   const asked = Promise.resolve(ask());
   asked.catch(() => {});
-  const box = await until(async () => screenWindows().find(({ id }) => !before.has(id)), "the file box");
+  // By its title too: the system makes windows with no name that go at once, seen here when the computer is slow.
+  const box = await until(async () => screenWindows().find(({ id, title }) => !before.has(id) && title), "the file box");
   toFront(box);
-  const title = await until(async () => xdotool("getwindowname", box.id)?.trim(), "the title of the file box");
+  const { title } = box;
   // A name without its ending is what the box selects by itself.
   const proposed = proposes ? await until(fieldText, "the name proposed") : null;
   if (path === null) {
