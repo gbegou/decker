@@ -235,7 +235,7 @@ const pictures = {
     await page.keyboard.press("End");
     await page.keyboard.type(", as in @");
     await settle(page);
-    return { page, clip: { x: 220, y: 330, width: 1060, height: 400 } };
+    return { page, clip: { x: 220, y: 90, width: 1060, height: 400 } };
   },
   "write-formula": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));
@@ -335,7 +335,7 @@ const pictures = {
     await settle(page);
     await page.keyboard.press("Shift+F10");
     await settle(page);
-    return { page, clip: { x: 220, y: 330, width: 800, height: 470 } };
+    return { page, clip: { x: 220, y: 90, width: 800, height: 470 } };
   },
   "write-language": async (rig) => {
     const page = await rig.open("write", await rig.copy("pendulum"));
