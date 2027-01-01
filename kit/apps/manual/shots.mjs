@@ -410,6 +410,8 @@ const pictures = {
     await menu(page, "View", "toggleOutline");
     await menu(page, "View", "toggleDocument");
     await page.getByLabel(/^Base layout/).selectOption({ label: "IEEE journal" });
+    // In two columns the paper fits on one page: this is how the new layout is known to be drawn.
+    await page.getByText("1 page", { exact: true }).first().waitFor();
     await settle(page, 1500);
     await page.getByLabel(/^Base layout/).scrollIntoViewIfNeeded();
     // Off the page: the mouse resting there shows a tooltip over the title.
