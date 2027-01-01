@@ -52,6 +52,7 @@ mod scripting;
 mod scripting_slides;
 mod sharing;
 mod slides;
+mod small_views;
 mod spelling;
 mod spelling_slides;
 mod talk;

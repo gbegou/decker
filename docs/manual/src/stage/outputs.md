@@ -55,6 +55,8 @@ Look through the file before you send it. In particular:
   another font, usually Calibri or Arial, and lines may break in different places. You can install Fira Sans there for free
   from [fonts.google.com](https://fonts.google.com/specimen/Fira+Sans), or set your theme to Arial before you
   export. Arabic is in [Noto Naskh Arabic](https://fonts.google.com/noto/specimen/Noto+Naskh+Arabic).
+- **Quotation marks** are the same as in your PDF, in the language of each passage: “tank”, „tank“ or « tank ». If you import
+  the file into decker again, you get back the straight ones you typed.
 - **Citations** and the bibliography become ordinary text, in your citation style.
 - **Formulas** are real PowerPoint formulas that you can edit there. Programs that can't read them, such as LibreOffice, show
   a picture instead.

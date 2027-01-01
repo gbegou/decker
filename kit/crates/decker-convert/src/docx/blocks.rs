@@ -15,6 +15,7 @@
 
 use decker_doc::{letter_part, Block, BlockKind, Heading, ListItem, Listing, Theorem, ENCLOSURES, SIGNATURE};
 use decker_text::{InlineKind, Revision, Text};
+use decker_typeset::printed_quotes;
 
 use super::answers::with_next;
 use super::captions::name_properties;
@@ -467,7 +468,8 @@ impl Writer<'_> {
     /// brackets, then its text. A proof starts with its word in italics and ends with a
     /// square.
     fn theorem(&mut self, block: &Block, theorem: &Theorem, flow: &Flow) -> String {
-        let name = theorem.name.trim();
+        let language = self.block_language.as_ref().unwrap_or(&self.document.meta.language);
+        let name = &*printed_quotes(theorem.name.trim(), language);
         let (word, look) = self.look_of(block.id, &theorem.kind);
         let properties = name_properties(look.style);
         let head = if theorem.kind == "proof" {

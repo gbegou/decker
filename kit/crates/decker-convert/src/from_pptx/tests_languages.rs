@@ -78,3 +78,33 @@ fn the_most_common_language_is_the_presentations() {
     assert_eq!(back.meta.language, "en-GB");
     assert_eq!(languages(&back), [None, Some("fr".to_string())]);
 }
+
+/// The marks are those of the PDF, in the language of each passage and of each element; those typed come back.
+#[test]
+fn quotation_marks_are_those_of_the_language_and_come_back_as_typed() {
+    let runs = [("\"Auto\" it's, \"", None), ("unter", None), ("\" and ", None), ("\"deep\"", Some("en-GB"))];
+    let mut made = presentation("de", &runs);
+    // A whole element in another language, and one typed with the marks of a third, which stay.
+    let slide = Container::Slide(made.slides()[0].id);
+    for (words, language) in [("\"eau\"", Some("fr")), ("‹a›, «b»", None)] {
+        let text = TextBox { body: TextBody::plain(&[words]), ..TextBox::default() };
+        let attrs = ElementAttrs { language: language.map(String::from), ..ElementAttrs::default() };
+        made.push_element(&slide, attrs, ElementKind::Text(text));
+    }
+    let place = tempfile::tempdir().expect("a folder");
+    let written = write(&made.every_slide(), place.path()).expect("written");
+    let slide = part(&parts(&written.bytes), "ppt/slides/slide1.xml");
+    let words: String = slide.split("<a:t>").skip(1).filter_map(|rest| rest.split("</a:t>").next()).collect();
+    for printed in ["„Auto“ it’s, „unter“ and ", "“deep”", "«\u{202f}eau\u{202f}»", "‹a›, «b»"] {
+        assert!(words.contains(printed), "{printed} in {words}");
+    }
+    let back = read(&written.bytes).expect("read").presentation;
+    let texts = |presentation: &Presentation| -> Vec<String> {
+        let plain = |kind: &ElementKind| match kind {
+            ElementKind::Text(text) => text.body.paragraphs[0].text.to_plain(),
+            _ => String::new(),
+        };
+        presentation.slides()[0].elements.iter().map(|element| plain(&element.kind)).collect()
+    };
+    assert_eq!(texts(&back), texts(&made));
+}

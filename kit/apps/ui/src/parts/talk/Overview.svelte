@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { SlideImages } from "../../slides/pages";
+  import { pictureWidth } from "../../slides/width";
   import type { Deck } from "../../talk/deck";
   import type { SlideId } from "../../wire/SlideId";
   import { say } from "../../words/words";
@@ -25,6 +26,9 @@
 
   const images = new SlideImages();
   onDestroy(() => images.clear());
+
+  /** How wide a slide is in the grid, in pixels; 0 until it is laid out. */
+  let shown = $state(0);
 
   /** Puts the slide shown in view, and takes the keyboard for Escape. */
   function shownInView(item: HTMLElement, shown: boolean): void {
@@ -50,7 +54,7 @@
 >
   <div class="grid">
     {#each slides as slide, rank (slide)}
-      {@const page = deck.thumbnail(slide)}
+      {@const page = shown > 0 ? deck.thumbnail(slide, pictureWidth(shown)) : undefined}
       <button
         type="button"
         class:current={slide === current}
@@ -59,7 +63,7 @@
         use:shownInView={slide === current}
         onclick={() => onchoose(slide)}
       >
-        <span class="page" style:aspect-ratio="{deck.size.width} / {deck.size.height}">
+        <span class="page" bind:clientWidth={shown} style:aspect-ratio="{deck.size.width} / {deck.size.height}">
           {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
         </span>
         <span class="number">{rank + 1}</span>

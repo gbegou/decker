@@ -4013,12 +4013,55 @@
                 },
                 "slide": {
                   "$ref": "#/$defs/SlideId"
+                },
+                "width": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "session",
                 "slide",
                 "click"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SlidesThumbnail",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                },
+                "slide": {
+                  "$ref": "#/$defs/SlideId"
+                },
+                "width": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "session",
+                "slide",
+                "width"
               ],
               "type": "object"
             }
@@ -4072,6 +4115,15 @@
                 },
                 "slide": {
                   "$ref": "#/$defs/SlideId"
+                },
+                "width": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -6408,6 +6460,15 @@
                 },
                 "session": {
                   "$ref": "#/$defs/SessionId"
+                },
+                "width": {
+                  "default": null,
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               },
               "required": [

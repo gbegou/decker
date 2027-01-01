@@ -521,3 +521,12 @@ fn listings_and_theorems_are_numbered_as_the_figures() {
     assert_eq!(document.matches(">2.1<").count(), 2, "{document}");
     assert!(!document.contains("SEQ Listing") && !document.contains("SEQ Lemma"), "{document}");
 }
+
+#[test]
+fn the_name_of_a_theorem_has_the_marks_of_its_language() {
+    let text = "+++\nlanguage = \"de\"\n+++\n\n::: {.theorem name=\"Der 'Satz'\"}\nA.\n:::\n\n\
+                ::: {.lemma lang=\"en\" name=\"Stokes' law\"}\nB.\n:::\n";
+    let document = body(text);
+    assert!(document.contains("(Der ‚Satz‘)"), "{document}");
+    assert!(document.contains("(Stokes’ law)"), "{document}");
+}

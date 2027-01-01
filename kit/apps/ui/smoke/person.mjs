@@ -77,12 +77,18 @@ export async function type(app, text) {
 
 // ---- The clipboard, as other programs see it ----
 
-/** Puts something on the clipboard (or another selection) as another program does; `type` is its kind: `image/png`. */
-export function giveClipboard(content, type = null, selection = "clipboard") {
-  // xclip stays behind to serve it: its output is not waited for.
+/**
+ * Puts something on the clipboard (or another selection) as another program does; `type` is its kind: `image/png`.
+ * Done once the clipboard gives it back.
+ */
+export async function giveClipboard(content, type = null, selection = "clipboard") {
+  // xclip stays behind to serve it, and is heard of no more: it may not have the clipboard yet when this returns, and
+  // a paste would then get what was there before, or nothing.
   const args = ["-selection", selection, ...(type ? ["-t", type] : [])];
   const done = spawnSync("xclip", args, { input: content, stdio: ["pipe", "ignore", "ignore"] });
   if (done.error) throw new Error("xclip is needed: install the package xclip");
+  const given = Buffer.from(content);
+  await until(async () => clipboardAs(type ?? "UTF8_STRING", selection).equals(given), `the ${selection} to hold what it was given`);
 }
 
 /** What the clipboard holds in one of its kinds, as bytes; empty when there is none. */
@@ -98,7 +104,7 @@ export const clipboardKinds = () => clipboardAs("TARGETS").toString().split("\n"
 
 /** What the field with the keyboard holds: selecting it all shows it to the other programs. */
 async function fieldText() {
-  giveClipboard("", null, "primary");
+  await giveClipboard("", null, "primary");
   keys("ctrl+a");
   return until(async () => clipboardAs("UTF8_STRING", "primary").toString() || null, "the text of the field", 1000).catch(() => "");
 }
@@ -130,7 +136,7 @@ export async function fileBox(ask, path, { proposes = false, whole = false } = {
     keys("Escape");
   } else {
     await until(async () => {
-      giveClipboard(path);
+      await giveClipboard(path);
       keys("ctrl+a", "ctrl+v");
       return (await fieldText()) === path;
     }, `${path} in the file box`);

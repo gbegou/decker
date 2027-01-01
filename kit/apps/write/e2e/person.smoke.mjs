@@ -142,18 +142,18 @@ async function clipboard() {
   const app = await opened(file);
   try {
     await person.press(app, "End");
-    person.giveClipboard(" à marée");
+    await person.giveClipboard(" à marée");
     await person.press(app, "ctrl+v");
     await save(app);
     assert.match(await readFile(file, "utf8"), /^# Title à marée$/m);
 
     await person.press(app, "ctrl+End");
-    person.giveClipboard("<p>Read <b>twice</b></p>", "text/html");
+    await person.giveClipboard("<p>Read <b>twice</b></p>", "text/html");
     await person.press(app, "ctrl+v");
     await save(app);
     assert.match(await readFile(file, "utf8"), /Read \*\*twice\*\*/);
 
-    person.giveClipboard(person.png(), "image/png");
+    await person.giveClipboard(person.png(), "image/png");
     await person.press(app, "ctrl+v");
     await save(app);
     const [, name] = await until(async () => /\]\(<?([^)>]+\.png)>?\)/.exec(await readFile(file, "utf8")), "the picture pasted");

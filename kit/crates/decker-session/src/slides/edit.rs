@@ -408,6 +408,14 @@ impl OpenPresentation {
         Some(play(&mut self.view, asked))
     }
 
+    /// The page of a slide as the canvas shows it, as last typeset; `None` before it was.
+    pub fn page_shown(&self, slide: SlideId) -> Option<SlidePage> {
+        // `mut`: a slide typeset alone is the first page of its own; its rank is among them all.
+        let mut shown = self.view.page_shown(slide)?;
+        shown.page.index = self.presentation.slides().iter().position(|one| one.id == slide)?;
+        Some(shown)
+    }
+
     /// The layers of a slide, to play its builds; `Ok(None)` when it has none, or when
     /// the presentation has no such slide.
     ///

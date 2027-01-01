@@ -102,3 +102,12 @@ fn a_resolved_comment_leaves_no_mark_on_the_page() {
     assert!(of(""));
     assert!(!of("resolved = true\n"));
 }
+
+#[test]
+fn the_name_of_a_theorem_has_the_marks_of_its_language() {
+    let text = "+++\nlanguage = \"de\"\n+++\n\n::: {.theorem name=\"Der 'Satz'\"}\nA.\n:::\n\n\
+                ::: {.lemma lang=\"en\" name=\"Stokes' law\"}\nB.\n:::\n";
+    let document = decker_doc::format::read(text, &std::collections::BTreeSet::new()).unwrap();
+    let written = write(&document, &Options::default()).source;
+    assert!(written.contains("Der ‚Satz‘") && written.contains("Stokes’ law"), "{written}");
+}

@@ -13,6 +13,7 @@
 use decker_doc::Align;
 use decker_slides::{Paragraph, PlaceholderStyle, TextBody, VerticalAlign};
 use decker_text::{CharStyle, Color, Inline, InlineKind, Paint, Script, Text};
+use decker_typeset::with_typed_quotes;
 use roxmltree::Node;
 
 use super::master::{align, body_style, vertical};
@@ -337,7 +338,10 @@ impl Reader<'_> {
                 _ => {}
             }
         }
-        inlines
+        // The marks as they are typed in decker, which the export changed for those of the language: a
+        // presentation that comes back from PowerPoint then has the texts it had.
+        let text = Text::from_inlines(inlines);
+        with_typed_quotes(&text, &self.presentation.meta.language).inlines().to_vec()
     }
 
     /// A formula of Office math (`m:oMath`, `m:oMathPara`) in Typst, its characters in their colors but for those

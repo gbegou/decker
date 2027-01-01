@@ -178,7 +178,9 @@ fn doctor_speaks_to_the_person_and_a_report_of_a_problem_stays_in_english() {
     let told = decker(home.path(), "fr", &["doctor"]);
     assert!(told.contains("polices\u{a0}: ") && told.contains("familles de polices incluses"), "{told}");
     assert!(told.contains("dossiers de travail\u{a0}: decker peut écrire dans"), "{told}");
-    for english in ["fonts:", "programs:", "working folders:", "writable", "settings folder"] {
+    assert!(told.contains("dictionnaires\u{a0}: intégrés pour "), "{told}");
+    for english in ["built", "installed for", "fonts:", "programs:", "working folders:", "writable", "settings folder"]
+    {
         assert!(!told.contains(english), "{english} in {told}");
     }
     assert!(decker(home.path(), "en", &["doctor"]).contains("[ok] fonts: "));

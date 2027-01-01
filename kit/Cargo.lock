@@ -1376,6 +1376,7 @@ dependencies = [
 name = "decker-typeset"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "biblatex",
  "comemo",
  "decker-corpus",
@@ -1390,11 +1391,14 @@ dependencies = [
  "hayro",
  "hayro-svg",
  "hayro-syntax 0.4.0",
+ "image",
  "kurbo 0.12.0",
  "log",
  "rayon",
+ "roxmltree 0.20.0",
  "schemars 1.2.3",
  "serde",
+ "svgtypes",
  "tempfile",
  "thiserror 2.0.21",
  "ts-rs",

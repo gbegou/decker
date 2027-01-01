@@ -47,6 +47,12 @@ hayro = "0.4"
 hayro-syntax = "0.4"
 hayro-svg = "0.2"
 kurbo = "0.12"
+# Making the pictures of a page small for a small view (`small.rs`): reading the SVG and the
+# transforms in it, and the pictures. All are part of the program through Typst.
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+roxmltree = "0.20"
+svgtypes = "0.15"
 # The two libraries Typst reads a bibliography with: used to find what it would refuse.
 biblatex = "0.11"
 hayagriva = "0.9"

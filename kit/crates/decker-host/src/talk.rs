@@ -87,7 +87,7 @@ impl Host {
             Call::TalkShow { session, presenting } => self.show(session, presenting),
             Call::TalkInk { session, change } => self.ink(session, change),
             Call::PdfTalk { session } => self.pdf_talk(session),
-            Call::PdfPage { session, page, part } => self.pdf_page(session, page, part),
+            Call::PdfPage { session, page, part, width } => self.for_width(self.pdf_page(session, page, part), width),
             Call::PdfSetNote { session, page, text } => self.pdf_set_note(session, page, &text),
             other => return Err(other),
         };

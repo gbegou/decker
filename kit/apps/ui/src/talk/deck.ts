@@ -61,14 +61,20 @@ export interface Deck {
   readonly size: Size;
   /** Every moment of the talk, in order. */
   readonly moments: Moment[];
-  /** The picture of a slide at a click (or of a page); `null` when there is none such. */
-  present(slide: SlideId, click: number): Promise<PageView | null>;
+  /**
+   * The picture of a slide at a click (or of a page); `null` when there is none such. With a
+   * width, for a view that many pixels wide (see slides/width.ts); without, whole.
+   */
+  present(slide: SlideId, click: number, width?: number): Promise<PageView | null>;
   /** The layers of a slide with builds, to play them; `null` for a slide without, or a page of a PDF. */
-  layers(slide: SlideId): Promise<SlideLayers | null>;
+  layers(slide: SlideId, width?: number): Promise<SlideLayers | null>;
   /** The decker slide of a moment, for how it comes in and its videos; `null` for a page of a PDF. */
   slide(id: SlideId | null): Slide | null;
-  /** The small picture of a slide for the strip and the overview, once it has come (asked when first wanted). */
-  thumbnail(id: SlideId): PageView | undefined;
+  /**
+   * The picture of a slide for the strip and the overview, where it is `width` pixels wide, once
+   * it has come (asked when first wanted).
+   */
+  thumbnail(id: SlideId, width: number): PageView | undefined;
   /** The notes of a slide. */
   notes(id: SlideId | null): DeckNotes;
   /** The links of a slide (only a PDF has them). */

@@ -501,15 +501,21 @@ export class OpenPresentation extends SharedFile implements SlideSource {
   }
 
   /** The page of a slide at a click, to present it; `null` when there is no such slide. */
-  async present(slide: SlideId, click: number): Promise<PageView | null> {
-    const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click } });
+  async present(slide: SlideId, click: number, width?: number): Promise<PageView | null> {
+    const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click, width } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
   }
 
+  /** The page of a slide as it is now, its pictures small, for a thumbnail `width` pixels wide. */
+  async thumbnail(slide: SlideId, width: number): Promise<PageView | null> {
+    const reply = await this.backend.call({ type: "SlidesThumbnail", value: { session: this.session, slide, width } });
+    return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
+  }
+
   /** The layers of a slide with builds, to play them; `null` when it has none. */
-  async layers(slide: SlideId): Promise<SlideLayers | null> {
-    const reply = await this.backend.call({ type: "SlidesLayers", value: { session: this.session, slide } });
+  async layers(slide: SlideId, width?: number): Promise<SlideLayers | null> {
+    const reply = await this.backend.call({ type: "SlidesLayers", value: { session: this.session, slide, width } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
     return reply.type === "SlidesLayers" ? reply.value : null;
   }
