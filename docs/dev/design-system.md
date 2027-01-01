@@ -1,6 +1,6 @@
 # The look of the apps
 
-How decker Write, Stage and Talk get their look, and what to use when you add a panel, a
+How decker Write, Stage, Talk and Library get their look, and what to use when you add a panel, a
 dialog or a button. You need no CSS beyond what is here for an ordinary panel.
 
 | File (in `kit/apps/ui/src`) | Holds |
@@ -66,6 +66,9 @@ Plain HTML looks right without a class: `<button>`, `<input>`, `<select>`, `<tex
 
 Everything in `controls.css` is inside `:where(…)`, which makes it weaker than any rule of a
 component: write the exception in the component's `<style>`, without `!important`.
+
+What is off limits is pale, except a checkbox or a radio button: the browser draws it gray, and
+paler it could not be seen. Its words are in `--ink-soft` instead.
 
 ## A new panel
 
