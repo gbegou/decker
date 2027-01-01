@@ -56,6 +56,22 @@ test("Show in gives the selected blocks their tags, and an empty field takes the
   await page.close();
 });
 
+test("Make default is a button like the others, and moves an edition to the top", async () => {
+  const { page, file } = await rig.open(TEXT);
+  await menu(page, "View", "toggleDocument");
+  const look = (name) =>
+    page.getByRole("button", { name, exact: true }).evaluate((button) => {
+      const { borderTopWidth, borderTopColor, backgroundColor, fontSize } = getComputedStyle(button);
+      return { borderTopWidth, borderTopColor, backgroundColor, fontSize };
+    });
+  await page.getByRole("button", { name: "Make default", exact: true }).waitFor();
+  assert.deepEqual(await look("Make default"), await look("Add edition"));
+  await page.getByRole("button", { name: "Make default", exact: true }).click();
+  await page.keyboard.press("Control+s");
+  await until(async () => /editions\.internal\][^]*editions\.client\]/.test(await readFile(file, "utf8")), "the other edition first");
+  await page.close();
+});
+
 test("an edition added in the panel is in the file under its name", async () => {
   const { page, file } = await rig.open("One.\n");
   await menu(page, "View", "toggleDocument");

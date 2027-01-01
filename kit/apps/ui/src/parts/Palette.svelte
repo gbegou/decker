@@ -5,7 +5,8 @@
   by its title or its number, and in both apps it runs a macro (`places`).
 
   It opens at once, before the window knows what was done just before it: every key is then its
-  own. What can be run is looked up again when that is known, and Enter waits until then.
+  own. What can be run is looked up again when that is known, and Enter waits until then. The places follow what is
+  there: the number of a slide may change while the palette is open.
 -->
 <script lang="ts">
   import { keepTab } from "./dialog";
@@ -27,8 +28,8 @@
 
   const mac = onMac();
   let typed = $state("");
-  /** The rank of the highlighted command in the list. */
-  let chosen = $state(0);
+  /** The line the person went to; `null` for the first, whichever it is. */
+  let at = $state<string | null>(null);
   let field: HTMLInputElement | undefined = $state();
 
   /** A line of the list. */
@@ -41,17 +42,19 @@
     go: (word: string | undefined) => unknown;
   }
 
-  /** What can be done now: the commands that can be run, then the places. */
-  const runnable = (): Entry[] => [
-    ...commands
+  /** The commands that can be run now. */
+  const runnable = (): Entry[] =>
+    commands
       .all()
       .filter((command) => command.enabled?.() !== false)
-      .map(({ id, shortcut }) => ({ key: id, name: commands.name(id), also: OTHER_WORDS[id], shortcut, go: (word?: string) => commands.choose(id, word) })),
-    ...places.map((place) => ({ ...place, isWhole: true })),
-  ];
-  /** Those of the list. The palette lives for one question: they are looked up as it opens, and once more when `known`. */
+      .map(({ id, shortcut }) => ({ key: id, name: commands.name(id), also: OTHER_WORDS[id], shortcut, go: (word?: string) => commands.choose(id, word) }));
+  /** What can be done: these commands, then the places. */
+  const withPlaces = (now: Entry[]): Entry[] => [...now, ...places.map((place) => ({ ...place, isWhole: true }))];
+  /** The commands of the list. The palette lives for one question: they are looked up as it opens, and once more when `known`. */
   let all = $state.raw(runnable());
-  const found = $derived(matching(all, typed).filter((entry) => typed.trim() !== "" || !entry.isWhole));
+  const found = $derived(matching(withPlaces(all), typed).filter((entry) => typed.trim() !== "" || !entry.isWhole));
+  /** The rank of the highlighted line in the list. */
+  const chosen = $derived(Math.max(found.findIndex((entry) => entry.key === at), 0));
   /** Whether the window knows what was done before the palette opened, and so what can be run. */
   let known = false;
   /** What was picked before that: it gives the command among those that can be run by then. */
@@ -63,13 +66,9 @@
     commands.whenKnown(() => {
       known = true;
       const now = runnable();
-      const entry = picked?.(now);
+      const entry = picked?.(withPlaces(now));
       if (entry) return entry.go(foundBy(entry, typed));
-      if (picked) return;
-      // Who went down the list stays at the same command.
-      const at = chosen > 0 ? found[chosen]?.key : undefined;
-      all = now;
-      chosen = Math.max(found.findIndex((entry) => entry.key === at), 0);
+      if (!picked) all = now;
     });
   });
 
@@ -93,10 +92,13 @@
     if (known) commands.whenKnown(() => entry.go(word));
   }
 
+  /** Highlights a line of the list. */
+  const goTo = (rank: number) => (at = rank > 0 ? (found[rank]?.key ?? null) : null);
+
   function keyDown(event: KeyboardEvent): void {
     if (event.key === "Escape") onclose();
-    else if (event.key === "ArrowDown") chosen = Math.min(chosen + 1, found.length - 1);
-    else if (event.key === "ArrowUp") chosen = Math.max(chosen - 1, 0);
+    else if (event.key === "ArrowDown") goTo(Math.min(chosen + 1, found.length - 1));
+    else if (event.key === "ArrowUp") goTo(chosen - 1);
     else if (event.key === "Enter") enter();
     else return;
     event.preventDefault();
@@ -111,7 +113,7 @@
       bind:value={typed}
       placeholder={say("palette.hint")}
       aria-label={say("palette.hint")}
-      oninput={() => (chosen = 0)}
+      oninput={() => (at = null)}
       onkeydown={keyDown}
     />
     <ul role="listbox">
@@ -123,7 +125,7 @@
           aria-selected={rank === chosen}
           class:chosen={rank === chosen}
           class:out={entry.aside !== undefined}
-          onmousemove={() => (chosen = rank)}
+          onmousemove={() => goTo(rank)}
           onclick={() => run(entry)}
         >
           <span>{entry.name}{#if other}<span class="other">{other}</span>{/if}</span>

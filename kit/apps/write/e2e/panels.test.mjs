@@ -368,3 +368,33 @@ test("what the palette finds by another word is shown in its group, with the key
   assert.match(text, /## Method\n/);
   await page.close();
 });
+
+test("the title of a panel stays over its whole width while the panel scrolls", async () => {
+  const { page } = await rig.open(TEXT);
+  /** Scrolls a panel, and says what is at the four corners of its title. */
+  const covered = (panel) =>
+    panel.evaluate((side) => {
+      const title = side.querySelector("h2");
+      const scrolls = (one) => (one.scrollHeight > one.clientHeight + 40 && getComputedStyle(one).overflowY !== "visible" ? one : one.parentElement && scrolls(one.parentElement));
+      const area = scrolls(title.parentElement);
+      area.scrollTop = 30;
+      const box = area.getBoundingClientRect();
+      const { top, bottom } = title.getBoundingClientRect();
+      const [left, right] = [box.left + area.clientLeft + 1, box.left + area.clientLeft + area.clientWidth - 2];
+      const at = [left, right].flatMap((x) => [top + 1, bottom - 2].map((y) => document.elementFromPoint(x, y)));
+      return { scrolled: area.scrollTop, stays: Math.abs(top - box.top) < 2, over: at.map((one) => one === title || one?.tagName) };
+    });
+  const whole = { scrolled: 30, stays: true, over: [true, true, true, true] };
+  await menu(page, "View", "toggleDocument");
+  const panel = page.getByRole("region", { name: "Document" });
+  await panel.locator("[data-group]").first().waitFor();
+  assert.deepEqual(await covered(panel), whole, "the panel of the document");
+  await menu(page, "View", "toggleDocument");
+  // The properties, in a window too low for them.
+  await page.setViewportSize({ width: 1300, height: 300 });
+  await page.keyboard.press("F4");
+  const inspector = page.locator("[data-pane=inspector]");
+  await inspector.locator("h2").first().waitFor();
+  assert.deepEqual(await covered(inspector), whole, "the properties");
+  await page.close();
+});

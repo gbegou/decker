@@ -1,8 +1,8 @@
 # The bibliography
 
 decker prints the [entries](../glossary.md#entry) you cite at the end of your document, in the [layout](layout.md)'s style. To see and
-edit them, choose **View, Bibliography**. The manager opens in its own window; **Dock** moves it into the main
-one.
+edit them, choose **View, Bibliography**. The manager opens in its own window; **Dock**, the button at its top right,
+moves it into the main one.
 
 ![The bibliography manager](../images/write-bibliography.png)
 
