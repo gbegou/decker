@@ -101,7 +101,7 @@ async function pictures() {
     await until(async () => (await shown()) === before + 1, "the picture chosen");
     await person.drop(app, [dropped], ".sheet[data-slide]", { across: 0.3, down: 0.7 });
     await until(async () => (await shown()) === before + 2, "the picture dropped");
-    person.giveClipboard(person.png(60, 60, [0, 160, 60]), "image/png");
+    await person.giveClipboard(person.png(60, 60, [0, 160, 60]), "image/png");
     await person.press(app, "ctrl+v");
     await until(async () => (await shown()) === before + 3, "the picture pasted");
     await save(app);

@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "check": "npm run check --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present && node --test words/translations.test.mjs words/installer.test.mjs",
+    "test": "npm run test --workspaces --if-present && node --test ui/smoke/person.test.mjs words/translations.test.mjs words/installer.test.mjs",
     "build": "npm run build --workspace write && npm run build --workspace stage && npm run build --workspace talk && npm run build --workspace library",
     "installer": "npm run build && node ../installer/build.mjs",
     "e2e": "npm run e2e --workspace write && npm run e2e --workspace stage && npm run e2e --workspace talk && npm run e2e --workspace library",
