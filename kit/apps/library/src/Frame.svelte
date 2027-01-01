@@ -162,12 +162,15 @@
   }
 
   const mac = onMac();
+  /** The settings are about papers, keys and their files: a library of pictures has none. */
+  const hasSettings = $derived(kind !== "Pictures");
   function keyDown(event: KeyboardEvent): void {
     const mod = mac ? event.metaKey : event.ctrlKey;
     const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea, select") !== null;
     const key = event.key.toLowerCase();
     if (event.key === "F1") box = "help";
     else if (mod && key === "o") void openFile();
+    else if (mod && key === "," && hasSettings) box = "options";
     else if (mod && key === "w") backend.closeSelf();
     else if (mod && key === "z" && !typing) void run(() => library.step(!event.shiftKey));
     else if (mod && key === "y" && !typing) void run(() => library.step(false));
@@ -216,8 +219,7 @@
       <button type="button" class="quiet" onclick={() => void run(() => backend.showLibrary(other, null))}>{say(`manager.show.${other}`)}</button>
     {/each}
     <button type="button" class="quiet" data-tip="{say('manager.openFile')} ({shownShortcut('Mod+O', mac)})" onclick={() => void openFile()}>{say("manager.openFile")}</button>
-    <!-- The options are about papers, keys and their files: a library of pictures has none. -->
-    {#if kind !== "Pictures"}<button type="button" class="quiet" onclick={() => (box = "options")}>{say("manager.options")}</button>{/if}
+    {#if hasSettings}<button type="button" class="quiet" data-tip="{say('manager.options')} ({shownShortcut('Mod+,', mac)})" onclick={() => (box = "options")}>{say("manager.options")}</button>{/if}
     <button type="button" class="quiet" data-tip="{say('manager.help')} (F1)" onclick={() => (box = "help")}>{say("manager.help")}</button>
   </header>
   {#if library.state.error}

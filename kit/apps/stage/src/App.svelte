@@ -9,11 +9,13 @@
   import type { Backend } from "$ui/backend/backend";
   import { receive } from "$ui/backend/handed";
   import { showLibrary } from "$ui/library/open.svelte";
+  import Busy from "$ui/parts/Busy.svelte";
   import ImportNotice from "$ui/parts/ImportNotice.svelte";
   import LeaveBox from "$ui/parts/LeaveBox.svelte";
   import Settings from "$ui/parts/Settings.svelte";
+  import { fileAt, importedName } from "$ui/backend/files";
   import StartScreen from "$ui/parts/StartScreen.svelte";
-  import { author, forget, knownAuthor, recent, remember, setAuthor, shareAuthor } from "$ui/settings/settings";
+  import { author, forget, knownAuthor, nameOf, recent, remember, setAuthor, shareAuthor } from "$ui/settings/settings";
   import { OpenPresentation } from "$ui/slides/open.svelte";
   import { Leaving } from "$ui/session/leaving.svelte";
   import { importInto } from "$ui/session/openFile.svelte";
@@ -61,9 +63,13 @@
     await leaving.leave(presentation, () => show(path));
   }
 
+  /** What takes long enough to be said: a file being opened or imported. */
+  let busy: string | null = $state(null);
+
   /** Shows the presentation at a path; the one the window leaves is closed once this one is there. */
   async function show(path: string, made = false): Promise<void> {
     failure = null;
+    busy = say("start.opening", { name: nameOf(path) });
     try {
       const opened = await OpenPresentation.open(backend, path, name, say("stage.notPresentation"));
       await leaving.close(presentation);
@@ -75,6 +81,7 @@
       // A presentation that is gone is not offered again.
       forget(localStorage, path, failure);
     }
+    busy = null;
     lately = recent(localStorage);
   }
 
@@ -160,13 +167,14 @@
   async function importFile(): Promise<void> {
     const source = await backend.chooseImport();
     if (!source) return;
-    const path = await backend.chooseNewDocument();
+    const path = await backend.chooseNewDocument(importedName(source));
     if (path) await leaving.leave(presentation, () => importAt(source, path));
   }
 
   /** Reads a PowerPoint file as a new presentation at a path, and shows it. */
   async function importAt(source: string, path: string): Promise<void> {
     failure = null;
+    busy = say("import.doing", { name: fileAt(source) });
     try {
       const problems = await importInto(backend, source, path);
       await show(path);
@@ -174,6 +182,7 @@
     } catch (error) {
       failure = reason(error);
     }
+    busy = null;
   }
 
   /** Keeps the name of the person, and signs with it from now on. */
@@ -258,6 +267,7 @@
   />
 {/if}
 
+{#if busy}{#key busy}<Busy text={busy} />{/key}{/if}
 <LeaveBox {leaving} />
 {#if settings}
   <Settings {name} ondone={sign} />

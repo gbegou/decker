@@ -15,14 +15,15 @@ const KEYS = [
   ["all", "Mod+A"],
   ["delete", "Delete"],
   ["undo", "Mod+Z"],
+  ["settings", "Mod+,"],
   ["save", "Mod+Enter"],
   ["help", "F1"],
   ["close", "Mod+W"],
 ] as const;
 
-/** The notations and the pictures have the keys of the window, not those of the list. */
+/** The notations and the pictures have the keys of the window, not those of the list. A library of pictures has no settings. */
 const OF_ALL: readonly string[] = ["open", "undo", "help", "close"];
 
 /** The keys of the window of a library. */
 export const keysOf = (kind: LibraryKind) =>
-  KEYS.filter(([name]) => kind === "Bibliography" || OF_ALL.includes(name) || (kind === "Pictures" && name === "search"));
+  KEYS.filter(([name]) => kind === "Bibliography" || (kind === "Notations" && name === "settings") || OF_ALL.includes(name) || (kind === "Pictures" && name === "search"));

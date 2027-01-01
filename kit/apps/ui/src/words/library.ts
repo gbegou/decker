@@ -36,7 +36,7 @@ export const library = {
   "manager.redoStep": command("Redo {step}"),
   "manager.target": label("Document"),
   "manager.noTarget": option("No open document"),
-  "manager.options": heading("Options"),
+  "manager.options": heading("Settings"),
   "manager.help": heading("Help"),
   "manager.close": command("Close"),
   "manager.cancel": command("Cancel"),
@@ -130,7 +130,7 @@ export const library = {
   "manager.batch.whole": status("{count} had nothing to add"),
   "manager.batch.noIdentifier": status("{count} without a DOI or an arXiv ID"),
   "manager.batch.notCompleted": status("{count} not completed"),
-  "manager.batch.notAllowed": error("Lookups at doi.org are not allowed. Allow them in Options."),
+  "manager.batch.notAllowed": error("Lookups at doi.org are not allowed. Allow them in Settings."),
   "manager.batch.select": command("Select new entries"),
 
   "manager.files": heading("Files"),
@@ -180,7 +180,7 @@ export const library = {
   "manager.newKeys.uncited": command("Change uncited only"),
   "manager.newKeys.all": command("Change all"),
   // One entry.
-  "manager.none": empty("No entry selected."),
+  "manager.none": empty("Select an entry to see it here."),
   "manager.style": heading("Citation style"),
   "manager.unformatted": error("Could not format this entry: the citation style needs more fields. Complete the entry."),
   "manager.summary": heading("Summary"),
@@ -217,7 +217,7 @@ export const library = {
   // Looking up a DOI.
   "manager.identifier": label("DOI or arXiv ID"),
   "manager.askAllow": question("Look up DOIs at doi.org?"),
-  "manager.askAllowMore": hint("decker sends the DOI or the arXiv ID to doi.org, which asks Crossref, DataCite or another registry, and shows you what comes back. It sends nothing else, and only when you ask. You can turn this off in Options."),
+  "manager.askAllowMore": hint("decker sends the DOI or the arXiv ID to doi.org, which asks Crossref, DataCite or another registry, and shows you what comes back. It sends nothing else, and only when you ask. You can turn this off in Settings."),
   "manager.allow": command("Allow lookups"),
   "manager.find": command("Look up"),
   "manager.looking": status("Looking up…"),
@@ -319,6 +319,7 @@ export const library = {
   "manager.key.delete": command("Delete"),
   "manager.key.open": command("Open file"),
   "manager.key.undo": command("Undo, redo"),
+  "manager.key.settings": command("Settings"),
   "manager.key.save": command("Save form"),
   "manager.key.help": command("Help"),
   "manager.key.close": command("Close window"),

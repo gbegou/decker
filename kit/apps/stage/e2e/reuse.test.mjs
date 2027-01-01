@@ -99,6 +99,19 @@ test("slides chosen in another presentation come after the one shown, with their
   await page.close();
 });
 
+test("in a small window, the slides to choose from scroll and none covers another", async () => {
+  const { page, folder } = await rig.open();
+  const { other } = await another(folder);
+  await page.setViewportSize({ width: 640, height: 360 });
+  answer(page, other);
+  await menu(page, "Slide", "slidesFrom");
+  await until(async () => (await page.locator("[data-pick] img").count()) === 3, "a picture of each slide");
+  const places = await page.locator("[data-pick]").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
+  const [first, second, third] = places;
+  assert.ok(third.top >= Math.max(first.bottom, second.bottom), `the third slide starts at ${third.top}, the first ends at ${first.bottom}`);
+  await page.close();
+});
+
 test("slides brought with this presentation's formatting use its layouts, and Escape brings nothing", async () => {
   const { page, file, folder } = await rig.open();
   const { other } = await another(folder);

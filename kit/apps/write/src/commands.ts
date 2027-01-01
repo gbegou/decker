@@ -232,7 +232,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     { id: "importFile", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true, opens: true },
     { id: "quit", shortcut: "Mod+Q", run: () => window.quit?.(), enabled: () => window.quit !== null, everywhere: true },
-    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true, opens: true },
+    { id: "exportPdf", shortcut: "Mod+Shift+E", also: ["Mod+P"], run: window.exportPdf, everywhere: true, opens: true },
     { id: "exportTypst", run: window.exportTypst },
     { id: "exportLatex", run: window.exportLatex },
     { id: "exportWord", run: window.exportWord },

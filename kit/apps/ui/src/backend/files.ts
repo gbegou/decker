@@ -27,6 +27,15 @@ export function folderFilter(words: Name, file: string): FileFilter {
   return { name: `${say(words)} (${file})`, extensions: [file.slice(file.lastIndexOf(".") + 1)] };
 }
 
+/** A name as a file can have it on every system: without the characters Windows refuses. */
+export const fileNameOf = (name: string): string => name.replace(/[\\/:*?"<>|]+/g, "-").trim();
+
+/** The name of a file without its folder: "tides.docx" for "/home/ana/tides.docx". */
+export const fileAt = (path: string): string => path.split(/[\\/]/).pop() ?? "";
+
+/** The same without its ending, proposed for what is made from it: "tides" for "/home/ana/tides.docx". */
+export const importedName = (path: string): string => fileAt(path).replace(/\.[^.]+$/, "");
+
 /** Asks for a path in a browser, which cannot show the boxes of the system: while developing, typing it is enough. */
 export function askPath(kind: string, proposed?: string): string | null {
   return window.prompt(say("file.path", { kind }), proposed);

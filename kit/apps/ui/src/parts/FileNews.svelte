@@ -7,6 +7,8 @@
   import type { FileWork } from "../session/fileWork.svelte";
   import type { OpenFile } from "../session/openFile.svelte";
   import { say } from "../words/words";
+  import { fileAt } from "../backend/files";
+  import Busy from "./Busy.svelte";
   import Told from "./Told.svelte";
 
   interface Props {
@@ -38,6 +40,8 @@
     <button type="button" data-answer="stop" onclick={() => file.answerLong(false)}>{say("takesLong.stop")}</button>
   </div>
 {/if}
+<!-- Not while it waits for an answer about the drawings. -->
+{#if work.exporting && !work.drawings}<Busy text={say("export.doing", { name: fileAt(work.exporting) })} />{/if}
 {#if work.exported}
   <Told
     text={say("export.done", { path: work.exported.path })}

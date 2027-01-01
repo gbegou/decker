@@ -99,7 +99,7 @@
     {#if failed}<p class="failed" role="alert">{told(failed)}</p>{/if}
     <div class="actions form-end">
       <button type="button" onclick={() => ondone(null)}>{say("manager.cancel")}</button>
-      <button type="submit" class="main">{say("manager.save")}</button>
+      <button type="submit" class="main">{say("settings.done")}</button>
     </div>
   </form>
   </div>

@@ -26,6 +26,9 @@ export class FileWork {
   /** What was just exported: where, and what could not be written as it is; until the person has seen it. */
   exported = $state<{ path: string; problems: string[] } | null>(null);
 
+  /** Where an export is being written, while it is: that of a long document takes seconds. */
+  exporting = $state<string | null>(null);
+
   /** The drawings in LaTeX code an export waits to be told about, until it is (`parts/DrawingsBox.svelte`). */
   drawings = $state<{ files: string[]; answer: (answer: DrawingsAsked | null) => void } | null>(null);
 
@@ -111,10 +114,14 @@ export class FileWork {
   async exportWith(name: string, write: (path: string) => Promise<string[] | null>): Promise<void> {
     const path = await this.backend.chooseTarget(name);
     if (!path) return;
+    // What was exported before is not what is being written now.
+    this.exported = null;
+    this.exporting = path;
     await this.attempt(async () => {
       const problems = await write(path);
       if (problems) this.exported = { path, problems };
     });
+    this.exporting = null;
   }
 
   /**

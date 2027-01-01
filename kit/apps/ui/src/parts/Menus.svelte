@@ -79,6 +79,12 @@
 
   let bar: HTMLElement | undefined = $state();
 
+  /** Moves the menu left by what of it would be past the right edge of a small window. */
+  function inWindow(list: HTMLElement): void {
+    const past = list.getBoundingClientRect().right + 4 - document.documentElement.clientWidth;
+    if (past > 0) list.style.left = `${-past}px`;
+  }
+
   /** Gives the keyboard to a title of the bar, or, when its menu is open, to its first entry. */
   function focusOn(rank: number): void {
     const menu = bar?.children[rank];
@@ -226,7 +232,7 @@
         {say(menu.title)}
       </button>
       {#if open === rank}
-        <div class="list menu-box" use:scrolls role="menu" aria-label={say(menu.title)}>
+        <div class="list menu-box" use:scrolls use:inWindow role="menu" aria-label={say(menu.title)}>
           {#each menu.items as item}
             {#if item === "|"}
               <hr />

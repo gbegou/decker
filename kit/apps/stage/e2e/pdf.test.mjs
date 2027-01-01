@@ -22,6 +22,18 @@ async function boxOf(page) {
   return box;
 }
 
+test("the keys of Print open the box, and Enter in its list of editions exports", async () => {
+  const { page } = await rig.open();
+  await page.keyboard.press("Control+p");
+  const box = page.locator("[data-pdf-dialog]");
+  await box.locator(".body:not([inert])").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "SELECT");
+  const proposed = new Promise((resolve) => page.once("dialog", (asked) => (resolve(asked.defaultValue()), void asked.dismiss())));
+  await page.keyboard.press("Enter");
+  assert.match(await proposed, /\.pdf$/);
+  await page.close();
+});
+
 test("the box remembers the standard and the slides in the presentation", async () => {
   const { page, file } = await rig.open();
   let box = await boxOf(page);

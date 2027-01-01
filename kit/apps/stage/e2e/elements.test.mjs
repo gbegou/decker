@@ -249,3 +249,22 @@ test("Escape closes a menu opened with the mouse, and what is selected on the sl
   assert.equal(await page.locator("[data-element-panel]").count(), 1);
   await page.close();
 });
+
+test("Ctrl+Y redoes what was undone, and repeats when there is nothing to redo", async () => {
+  const { page } = await rig.open();
+  await showThird(page);
+  const count = async (wanted, what) => until(async () => (await elements(page)).length === wanted, what);
+  await page.locator("[data-canvas]").focus();
+  await page.getByRole("menuitem", { name: "Insert", exact: true }).click();
+  await page.locator('[data-menu-command="insertRectangle"]').click();
+  await count(8, "the rectangle");
+  await page.keyboard.press("Delete");
+  await count(7, "the rectangle to go");
+  await page.keyboard.press("Control+z");
+  await count(8, "the rectangle back");
+  await page.keyboard.press("Control+y");
+  await count(7, "the deletion done again");
+  await page.keyboard.press("Control+y");
+  await count(8, "another rectangle");
+  await page.close();
+});

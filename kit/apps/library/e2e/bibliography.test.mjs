@@ -171,11 +171,11 @@ test("a new entry gets a key by the pattern; several are given a keyword, rename
 test("a key that is taken gets a title word, and both entries can", async () => {
   const { page, file } = await rig.open("@book{poe2002,\n  title = {Channels of Islands},\n  author = {Poe, Bo},\n  year = 2002\n}\n");
   // The short pattern, from the ready-made ones.
-  await button(page, "Options").click();
-  const options = page.getByRole("dialog", { name: "Options" });
+  await button(page, "Settings").click();
+  const options = page.getByRole("dialog", { name: "Settings" });
   await options.getByRole("combobox", { name: "Citation key pattern" }).selectOption({ label: "roe1981" });
   assert.equal(await options.locator("#pattern").inputValue(), "[auth:lower][year]");
-  await options.getByRole("button", { name: "Save" }).click();
+  await options.getByRole("button", { name: "Apply" }).click();
   await options.waitFor({ state: "detached" });
   await page.keyboard.press("Control+n");
   const form = page.getByRole("form", { name: "New" });
@@ -194,9 +194,9 @@ test("a key that is taken gets a title word, and both entries can", async () => 
   await button(page, "Undo").click();
   await until(async () => (await read(file)).includes("@book{poe2002,"), "its key again");
   // The standard pattern again, for the tests that follow.
-  await button(page, "Options").click();
+  await button(page, "Settings").click();
   await options.getByRole("combobox", { name: "Citation key pattern" }).selectOption({ label: "roe1981approximate" });
-  await options.getByRole("button", { name: "Save" }).click();
+  await options.getByRole("button", { name: "Apply" }).click();
   await options.waitFor({ state: "detached" });
   await page.close();
 });
@@ -249,9 +249,9 @@ test("a DOI is looked up only once the person said yes, and nothing is replaced 
   assert.equal(rig.asked.length, 2);
   // And the choice can be taken back.
   await page.keyboard.press("Escape");
-  await button(page, "Options").click();
+  await button(page, "Settings").click();
   await page.getByLabel("Allow doi.org lookups").uncheck();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
   await button(page, "Look up DOI…").click();
   await page.getByLabel("DOI or arXiv ID").fill("10.5555/tides.1");
   await page.keyboard.press("Enter");
@@ -300,7 +300,7 @@ test("a part of the library is exported, without the person's notes unless asked
     await button(page, "Export…").click();
     const box = page.getByRole("dialog", { name: "Export" });
     if (personal) await box.getByLabel("Summaries and file paths").check();
-    await box.getByRole("button", { name: "Export", exact: true }).click();
+    await box.getByRole("button", { name: "Export…", exact: true }).click();
     await box.waitFor({ state: "detached" });
   }
   // The message says where, and opens it.
@@ -357,13 +357,13 @@ test("the first time, a library is made or chosen; the profile is kept", async (
   await page.getByText("My library", { exact: true }).waitFor();
   assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "all.bib");
   await page.getByText("No entries yet.").waitFor();
-  await button(page, "Options").click();
+  await button(page, "Settings").click();
   await page.getByLabel("Research profile").fill("I model tidal bores.");
   await button(page, "Add focus").click();
   await page.getByLabel("Keyword", { exact: true }).fill("tides");
   await page.getByLabel("Look for").fill("Which depths?");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("dialog", { name: "Options" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
   await page.keyboard.press("F1");
   await page.getByRole("dialog", { name: "Keyboard shortcuts" }).waitFor();
   await page.keyboard.press("Escape");
@@ -374,7 +374,7 @@ test("the first time, a library is made or chosen; the profile is kept", async (
   // It is the person's now: the next window opens on it at once.
   const next = await rig.page();
   await button(next, "Bibliography").click();
-  await button(next, "Options").click();
+  await button(next, "Settings").click();
   assert.equal(await next.getByLabel("Research profile").inputValue(), "I model tidal bores.");
   await next.close();
 });

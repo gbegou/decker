@@ -34,6 +34,8 @@ test("letters in order are enough, case and spaces aside", () => {
 test("a name typed whole comes before a longer one that starts like it", () => {
   const all = ["Table of contents", "Table…", "Add a table row"].map((name) => ({ name }));
   expect(matching(all, "table").map((item) => item.name)).toEqual(["Table…", "Table of contents", "Add a table row"]);
+  const notations = ["Notation library", "New notation…", "Notations"].map((name) => ({ name }));
+  expect(matching(notations, "notation").map((item) => item.name)).toEqual(["Notations", "Notation library", "New notation…"]);
   expect(matching(all, "table r").map((item) => item.name)).toEqual(["Add a table row"]);
 });
 
@@ -51,7 +53,7 @@ test("another word for a command finds it, after the names that have the word", 
 
 test("what people type for things decker names otherwise finds something", () => {
   const all = Object.values(OTHER_WORDS).flat();
-  for (const typed of ["title", "author", "margin", "font size", "print", "picture", "image", "math", "theorem", "align", "delete"]) {
+  for (const typed of ["title", "author", "margin", "font size", "print", "handout", "answer key", "interface language", "picture", "image", "math", "theorem", "align", "delete"]) {
     expect(all.some((word) => word.startsWith(typed)), typed).toBe(true);
   }
 });
