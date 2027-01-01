@@ -166,6 +166,42 @@ function longer({ fixed, holes }) {
   }
 }
 
+/** The words a text of the table becomes in a translation (`translationOf`). */
+function inTranslation({ fixed, holes }) {
+  const known = new Map(fixed);
+  const patterns = holes.map(([pattern, names, text]) => [new RegExp(pattern, "u"), names, text]);
+  const translate = (text) => {
+    if (known.has(text)) return known.get(text);
+    for (const [pattern, names, translation] of patterns) {
+      const found = pattern.exec(text);
+      if (!found) continue;
+      const values = Object.fromEntries(names.map((name, at) => [name, found[at + 1]]));
+      // What fills a hole may be a text of the table itself: "Undo Bold".
+      return translation.replace(/\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g, (_, name, one, more) =>
+        one === undefined ? (known.get(values[name]) ?? values[name] ?? "") : Number(values[name]) < 2 ? one : more);
+    }
+    return null;
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  globalThis.deckerShort = [];
+  for (const node of nodes) {
+    const text = node.data.trim();
+    if (!text || node.parentElement.closest(".sheet, .cm-editor, script, style, textarea")) continue;
+    const translation = translate(text);
+    if (!translation) continue;
+    globalThis.deckerShort.push([node, node.data]);
+    node.data = node.data.replace(text, () => translation);
+  }
+  for (const field of document.querySelectorAll("input[placeholder], textarea[placeholder]")) {
+    const translation = translate(field.placeholder);
+    if (!translation) continue;
+    globalThis.deckerShort.push([field, field.placeholder]);
+    field.placeholder = translation;
+  }
+}
+
 /** Puts the words back as they were, so that a scene finds its buttons by their names. */
 function asBefore() {
   for (const [node, text] of globalThis.deckerShort ?? []) {
@@ -189,6 +225,38 @@ export function wordsOf(table) {
     // A text that is all hole would find anything.
     holes: texts.filter((text) => text.includes("{") && /\p{L}{3}/u.test(text.replace(/\{[^{}]*\}/g, ""))).map(pattern),
   };
+}
+
+/** The entries of a file of translations (`readPo`), as `translated` looks for them in a window. */
+export function translationOf(entries) {
+  const done = entries.filter(({ english, text }) => english && text);
+  const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = ({ english, text }) => {
+    const names = [];
+    const parts = english.split(/(\{\w+(?:\|[^|{}]*\|[^|{}]*)?\})/).map((part) => {
+      const choice = /^\{\w+\|([^|{}]*)\|([^|{}]*)\}$/.exec(part);
+      if (choice) return `(?:${escaped(choice[1])}|${escaped(choice[2])})`;
+      const hole = /^\{(\w+)\}$/.exec(part);
+      if (!hole) return escaped(part);
+      names.push(hole[1]);
+      return "([^]+?)";
+    });
+    return [`^${parts.join("")}$`, names, text];
+  };
+  return {
+    fixed: done.filter(({ english }) => !english.includes("{")).map(({ english, text }) => [english, text]),
+    holes: done.filter(({ english }) => english.includes("{") && /\p{L}{3}/u.test(english.replace(/\{[^{}]*\}/g, ""))).map(pattern),
+  };
+}
+
+/** Does something while the words of the window are translated. The scenes go on finding their buttons in English. */
+export async function translated(page, translation, act) {
+  await page.evaluate(inTranslation, translation);
+  try {
+    return await act();
+  } finally {
+    await page.evaluate(asBefore);
+  }
 }
 
 /** Does something while the words of the window are as long as German ones. */

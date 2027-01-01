@@ -33,6 +33,8 @@ export const VIEWS = {
   deskdark: { width: 1920, height: 1080, scale: 2, scheme: "dark" },
   /** Words as long as German ones. */
   long: { width: 1280, height: 800, scale: 2, scheme: "light", long: true },
+  /** The words of the French translation. */
+  french: { width: 1280, height: 800, scale: 2, scheme: "light", french: true },
   /** A screen of 1920 × 1080 whose person enlarged everything to 200 %. */
   zoomed: { width: 960, height: 540, scale: 2, scheme: "light" },
 };

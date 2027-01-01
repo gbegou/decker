@@ -6,18 +6,19 @@
 //
 // Run it in kit/apps, after `cargo build -p decker`. DECKER_CHROMIUM names the browser,
 // as for the end-to-end tests. `--only` keeps the scenes whose name contains one of the
-// words (separated by commas). The views are in `rig.mjs`; in `long` the words are as long as German ones.
+// words (separated by commas). The views are in `rig.mjs`; in `long` the words are as long as German ones,
+// in `french` they are those of `languages/fr.po`.
 // `--contrast` also says what has too little of it (`contrast.mjs`), `--measure` what is cut, covered or
 // small, and `--way` what is wrong on the way through the last state of each scene with Tab
 // (`measure.mjs`). A step that fails is told and the walk goes on. Write the pictures outside the
 // repository.
 
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { load } from "../words/load.mjs";
 import { start, VIEWS } from "./rig.mjs";
 import { weakOf } from "./contrast.mjs";
-import { badOf, lengthened, wayOf, wordsOf } from "./measure.mjs";
+import { badOf, lengthened, translated, translationOf, wayOf, wordsOf } from "./measure.mjs";
 import { libraryScenes } from "./library.mjs";
 import { stageScenes } from "./stage.mjs";
 import { talkScenes } from "./talk.mjs";
@@ -40,8 +41,11 @@ const only = option("only", null);
 const weak = rest.includes("--contrast") ? new Map() : null;
 /** What else was found wrong, with the views and the picture where it was seen first. */
 const bad = new Map();
-const [{ en }] = await load("en.ts");
+const [{ en }, { readPo }] = await load("en.ts", "po.ts");
 const words = wordsOf(en);
+const french = translationOf(readPo(await readFile(new URL("../ui/src/words/languages/fr.po", import.meta.url), "utf8")));
+/** Does something in the words of a view. */
+const inWordsOf = (view, page, act) => (view.long ? lengthened(page, words, act) : view.french ? translated(page, french, act) : act());
 const scenes = { write: writeScenes, stage: stageScenes, talk: talkScenes, library: libraryScenes };
 
 /** Keeps what was found, each once. */
@@ -74,8 +78,8 @@ for (const app of names) {
           await target.screenshot({ path: join(into, `${app}-${name}-${String(count).padStart(2, "0")}-${label}.png`) });
         };
         // A title of the bar that grows would come under the pointer, and open its own menu.
-        if (VIEWS[view].long && (await target.locator(".menus .list").count()) > 0) await target.mouse.move(VIEWS[view].width - 5, VIEWS[view].height - 5);
-        await (VIEWS[view].long ? lengthened(target, words, picture) : picture());
+        if ((VIEWS[view].long || VIEWS[view].french) && (await target.locator(".menus .list").count()) > 0) await target.mouse.move(VIEWS[view].width - 5, VIEWS[view].height - 5);
+        await inWordsOf(VIEWS[view], target, picture);
       };
       const open = async (path, stored) => (page = await rig.page(app, view, path, stored));
       /** A step that may fail without stopping the scene. */

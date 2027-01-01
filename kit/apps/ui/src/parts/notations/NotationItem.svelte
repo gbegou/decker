@@ -56,11 +56,13 @@
   <div class="row">
     {#if oninsert}<button type="button" onclick={oninsert}>{say("notations.insert")}</button>{/if}
     <button type="button" onclick={onedit}>{say("notations.edit")}</button>
-    <button type="button" class="quiet icon" aria-label={say("notations.rename")} data-tip={say("notations.rename")} onclick={onrename}><Icon name="rename" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.duplicate")} data-tip={say("notations.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.delete")} data-tip={say("notations.delete")} onclick={ondelete}><Icon name="trash" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.up")} data-tip={say("notations.up")} onclick={() => onmove("up")}><Icon name="up" /></button>
-    <button type="button" class="quiet icon" aria-label={say("notations.down")} data-tip={say("notations.down")} onclick={() => onmove("down")}><Icon name="down" /></button>
+    <span class="icons">
+      <button type="button" class="quiet icon" aria-label={say("notations.rename")} data-tip={say("notations.rename")} onclick={onrename}><Icon name="rename" /></button>
+      <button type="button" class="quiet icon" aria-label={say("notations.duplicate")} data-tip={say("notations.duplicate")} onclick={onduplicate}><Icon name="copy" /></button>
+      <button type="button" class="quiet icon" aria-label={say("notations.delete")} data-tip={say("notations.delete")} onclick={ondelete}><Icon name="trash" /></button>
+      <button type="button" class="quiet icon" aria-label={say("notations.up")} data-tip={say("notations.up")} onclick={() => onmove("up")}><Icon name="up" /></button>
+      <button type="button" class="quiet icon" aria-label={say("notations.down")} data-tip={say("notations.down")} onclick={() => onmove("down")}><Icon name="down" /></button>
+    </span>
     {#if row.differs && onupdate}<button type="button" onclick={onupdate}>{say("library.update")}</button>{/if}
     {#if onsend}<button type="button" onclick={onsend}>{say("library.send")}</button>{/if}
     {#if row.uses.length > 0}
@@ -103,6 +105,10 @@
     align-items: center;
     gap: 4px;
     margin-top: 4px;
+  }
+  /* They go to the next line together, rather than the last arrow alone. */
+  .icons {
+    display: inline-flex;
   }
   .head {
     display: flex;

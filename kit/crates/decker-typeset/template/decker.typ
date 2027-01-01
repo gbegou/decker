@@ -722,7 +722,12 @@
 
 // How a theorem is printed (called by the rule on figures in `document`).
 #let theorem-shown(it) = {
+  let words-of-text = setup.get().layout.text
+  let usual = words-of-text.paragraph-spacing
+  // As around a list: see `apart` in `document`.
+  set par(spacing: calc.max(usual, words-of-text.leading + 0.4) * 1em)
   block(width: 100%, breakable: true, {
+    set par(spacing: usual * 1em)
     set align(start)
     strong({
       it.supplement
@@ -753,7 +758,7 @@
 
 // A question with the space for its answer, on one page. Only what is longer than a page, `most`, is cut.
 #let keep(most, body) = std.layout(room => {
-  block(width: 100%, inset: (bottom: 0.6em), breakable: measure(width: room.width, body).height > most, body)
+  block(width: 100%, inset: (bottom: 1em), breakable: measure(width: room.width, body).height > most, body)
 })
 
 // Words that stay on the page of what follows them: the space for an answer, a figure.
@@ -777,7 +782,7 @@
   }
   let said = if points == none { none } else if beside {
     context block(width: 100%, sticky: true, above: par.spacing, below: 0.2em, place(end + top, dy: -par.spacing - 0.66em, named(box(points))))
-  } else { block(width: 100%, sticky: true, above: 0.4em, below: 0.6em, align(end, named(box(points)))) }
+  } else { block(width: 100%, sticky: true, above: 0.65em, below: 0.6em, align(end, named(box(points)))) }
   if form == "none" { return said }
   said
   // Longer than a page, it is cut between two lines.
@@ -945,15 +950,25 @@
   let side(pieces) = pieces.map(piece => head-piece(piece, meta, words)).join()
   // With nothing in the center, a long title has the room that a page number, or nothing, leaves it.
   let is-short(pieces) = pieces.all(piece => type(piece) == str or piece.field in ("page", "pages"))
-  let columns = if heads.center.len() > 0 or is-short(heads.left) == is-short(heads.right) { (1fr, auto, 1fr) }
-    else if is-short(heads.left) { (auto, auto, 1fr) } else { (1fr, auto, auto) }
-  set text(size: 0.85em)
-  grid(
-    columns: columns,
-    column-gutter: 0.8em,
-    align: (left, center, right),
-    side(heads.left), side(heads.center), side(heads.right),
-  )
+  set text(size: 0.85em, hyphenate: false)
+  set par(justify: false)
+  let (left-side, right-side) = (side(heads.left), side(heads.right))
+  std.layout(room => {
+    let columns = if heads.center.len() > 0 { (1fr, auto, 1fr) } else if is-short(heads.left) != is-short(heads.right) {
+      if is-short(heads.left) { (auto, auto, 1fr) } else { (1fr, auto, auto) }
+    } else {
+      // Two titles: the shorter has the room it needs when that is less than half, the other all the rest.
+      let (left-width, right-width) = (measure(left-side).width, measure(right-side).width)
+      if calc.min(left-width, right-width) > room.width / 2 { (1fr, auto, 1fr) }
+      else if left-width < right-width { (auto, auto, 1fr) } else { (1fr, auto, auto) }
+    }
+    grid(
+      columns: columns,
+      column-gutter: 0.8em,
+      align: (left, center, right),
+      left-side, side(heads.center), right-side,
+    )
+  })
 }
 
 // The head of a page: that of the pages on the left is another, printed on both sides of the sheet.
@@ -972,6 +987,20 @@
   if layout.page.two-sided and calc.even(here().page()) { foot = (left: foot.right, center: foot.center, right: foot.left) }
   running(foot, meta, words)
 }
+
+// A centered title of several lines, in lines about as long as one another: no word is alone on the last one.
+#let balanced(title) = std.layout(room => {
+  let height(width) = measure(width: width, title).height
+  let most = height(room.width)
+  if measure(title).width <= room.width { return title }
+  // The narrowest width in which it takes no more lines.
+  let (narrow, wide) = (room.width / 2, room.width)
+  for _ in range(7) {
+    let middle = (narrow + wide) / 2
+    if height(middle) > most { narrow = middle } else { wide = middle }
+  }
+  block(width: wide, title)
+})
 
 // Whether there is something to print as a title block.
 #let has-title-block(meta) = meta.title != none or meta.authors.len() > 0 or meta.abstract != none
@@ -994,7 +1023,7 @@
     set par(first-line-indent: 0pt, justify: false)
     if has-title {
       // A title is never cut at the end of a line.
-      block(below: 1.4em, text(size: if alone { 2.2em } else { 1.7em }, weight: "bold", hyphenate: false, par(leading: 0.5em, meta.title)))
+      block(below: 1.4em, text(size: if alone { 2.2em } else { 1.7em }, weight: "bold", hyphenate: false, balanced(par(leading: 0.5em, meta.title))))
     }
     // Of a comparison: the names alone, those that came and those that went marked.
     if "shown-authors" in meta { block(below: 0.8em, meta.shown-authors.join(", ")) } else if meta.authors.len() > 0 {
@@ -1026,7 +1055,10 @@
         meta.abstract
         if meta.at("shown-keywords", default: meta.keywords).len() > 0 {
           parbreak()
-          [*#words.keywords:* #meta.at("shown-keywords", default: meta.keywords).join(", ")]
+          // French has a space before a colon.
+          let colon = if lower(meta.language).starts-with("fr") { [~:] } else { [:] }
+          set par(spacing: calc.max(layout.text.paragraph-spacing, 0.9) * 1em)
+          [*#words.keywords#colon* #meta.at("shown-keywords", default: meta.keywords).join(", ")]
         }
       })
     }
@@ -1203,6 +1235,7 @@
   // (12 pt at 10 pt) sets it.
   show figure.where(kind: image): set block(spacing: 1.4em)
   show figure.where(kind: table): set block(spacing: 1.4em)
+  show figure.where(kind: raw): set block(spacing: 1.4em)
   // Typst keeps a figure on one page, and prints what is too long for it over the foot.
   show figure.where(kind: table): set block(breakable: true)
   show figure.where(kind: raw): set block(breakable: true)
@@ -1220,7 +1253,7 @@
   }
   // Theorems are figures of a kind of their own, printed as paragraphs.
   show figure: it => if type(it.kind) == str and it.kind.starts-with("decker-") and it.kind != "decker-panel" {
-    theorem-shown(it)
+    context theorem-shown(it)
   } else { it }
 
   let name-style = layout.captions.at("name-style", default: none)
@@ -1241,6 +1274,19 @@
   // A quotation is seen to be one.
   show quote.where(block: true): set pad(x: 2em)
   show quote.where(block: true): set block(above: 1.2em, below: 1.2em)
+
+  // Where paragraphs are told apart by their first line alone, what is not a paragraph still has some room around it.
+  // Said of paragraphs and not of blocks: the distance under a heading stays that of the heading.
+  let apart = words-of-text.leading + 0.4
+  let is-tight = words-of-text.paragraph-spacing < apart
+  show selector.or(list, enum): it => {
+    if not is-tight { return it }
+    // A list in another follows its item.
+    show selector.or(list, enum): set par(spacing: words-of-text.paragraph-spacing * 1em)
+    set par(spacing: apart * 1em)
+    it
+  }
+  show raw.where(block: true): set par(spacing: apart * 1em) if is-tight
 
   set enum(numbering: layout.list-numbering) if type(layout.list-numbering) != dictionary
   set enum(numbering: item-number-by(layout.list-numbering), full: true) if type(layout.list-numbering) == dictionary
