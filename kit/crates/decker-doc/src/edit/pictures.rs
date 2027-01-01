@@ -51,8 +51,9 @@ impl Editor<'_> {
     ///
     /// None today; the `Result` is that of every command.
     pub fn set_picture_info(&mut self, change: impl Into<PictureChange>) -> Result<Change, EditError> {
-        let info = change.into().of(&self.document.meta);
-        let old = self.document.meta.picture(&info.file).map(|old| old.caption.clone()).unwrap_or_default();
+        let change = change.into();
+        let old = change.replaced(&self.document.meta);
+        let info = change.of(&self.document.meta);
         let mut meta = self.document.meta.clone();
         meta.set_picture(info.clone());
         let mut operations = vec![Operation::SetMetadata { meta: Box::new(meta) }];
@@ -153,6 +154,19 @@ mod tests {
         assert_eq!(words(&document, without, &Part::Caption), "");
         document.apply_all(change.undo).unwrap();
         assert_eq!(document, before, "one step of undo");
+    }
+
+    #[test]
+    fn a_caption_that_takes_the_place_of_the_printed_one_is_printed() {
+        // Typed under its picture, which has none of its own.
+        let mut document = Document::new();
+        let here = document.push(figure(&["tank.png"], "The wave tank."));
+        let other = document.push(figure(&["tank.png"], "Empty."));
+        let mut change = PictureChange::from(tank("The long tank."));
+        change.printed = Some(Text::plain("The wave tank."));
+        Editor::new(&mut document, Stamp::default()).set_picture_info(change).unwrap();
+        assert_eq!(words(&document, here, &Part::Caption), "The long tank.");
+        assert_eq!(words(&document, other, &Part::Caption), "Empty.");
     }
 
     #[test]

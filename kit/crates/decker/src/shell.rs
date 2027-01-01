@@ -7,7 +7,7 @@
 //! - [`configured`], [`open_windows`], [`made_alike`]: how a window is made, driven by a test or
 //!   with the web inspector in debug mode;
 //! - `watch_windows`: what the diagnostics may ask of the windows' library;
-//! - [`window_event`]: the events of the windows, in the log;
+//! - [`window_event`]: the events of the windows, in the log, and the close button of one whose page is dead;
 //! - [`run`]: the life of the app, and its proper end.
 //!
 //! Nothing here knows what a document is, but that the end of the app closes what is open.
@@ -22,6 +22,7 @@ use crate::failure;
 use crate::handed::{self, FromSystem, Handed};
 use crate::identity;
 use crate::quitting::{self, Quitting};
+use crate::unanswered::{self, Unanswered};
 use decker_host::diagnosis::{self, debug_is_on, Frame, Platform, Start, AFTER_CRASH};
 use decker_host::Host;
 use decker_mode::{App, Start as Asked};
@@ -90,8 +91,11 @@ pub fn titled<'a, M: Manager<tauri::Wry>>(
     let builder = if cfg!(target_os = "linux") { builder.enable_clipboard_access() } else { builder };
     builder
         .on_document_title_changed(|window, title| {
-            // A window that is gone needs no title.
-            let _ = window.set_title(&title);
+            // A page whose web view died has an empty one: the window keeps its name, to be known by. One that is gone
+            // needs no title.
+            if !title.is_empty() {
+                let _ = window.set_title(&title);
+            }
         })
         .on_navigation(|address| address.scheme() != "file")
 }
@@ -208,9 +212,13 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
     match event {
         WindowEvent::Focused(has) => log::debug!("window {label}: {} the keyboard", if *has { "has" } else { "lost" }),
         WindowEvent::ScaleFactorChanged { scale_factor, .. } => log::info!("window {label}: scale {scale_factor}"),
-        WindowEvent::CloseRequested { .. } => log::info!("window {label}: asked to close"),
+        WindowEvent::CloseRequested { .. } => {
+            log::info!("window {label}: asked to close");
+            unanswered::asked(window.app_handle(), label);
+        }
         WindowEvent::Destroyed => {
             log::info!("window {label}: closed");
+            unanswered::gone(window.app_handle(), label);
             quitting::window_gone(window.app_handle(), label);
         }
         WindowEvent::Resized(size) => log::trace!("window {label}: {}x{}", size.width, size.height),
@@ -231,7 +239,8 @@ pub fn run(app: App, builder: tauri::Builder<tauri::Wry>) {
 /// Runs the app as [`run`] does, and tells it which files the system hands over while it runs:
 /// macOS gives a program the files to open that way, never on its command line.
 pub fn run_opening(app: App, builder: tauri::Builder<tauri::Wry>, open: impl Fn(&AppHandle, PathBuf) + 'static) {
-    let builder = quitting::with_menu(builder.manage(Quitting::default()).manage(Dropped::default()));
+    let builder = builder.manage(Quitting::default()).manage(Unanswered::default()).manage(Dropped::default());
+    let builder = quitting::with_menu(builder);
     match builder.build(configured(identity::context(app))) {
         Ok(app) => {
             let open = move |app: &AppHandle, file: PathBuf| {

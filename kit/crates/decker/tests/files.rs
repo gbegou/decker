@@ -137,13 +137,19 @@ fn a_presentation_is_written_as_notes_pictures_and_a_typst_project() {
     for file in ["main.typ", "decker.typ", "slides.typ", "notations.typ", "references.bib", "tank.png"] {
         assert!(home.path().join("talk-typst").join(file).is_file(), "{file}");
     }
-    // A slide that nobody sees has no number, and moves no other.
+    // A slide for the handout alone has the number it is printed with, and moves none of the talk's.
     let file = folder.join("presentation.toml");
     let text = std::fs::read_to_string(&file).expect("the presentation");
     let second = text.match_indices("[[slides]]\n").nth(1).expect("a second slide").0 + "[[slides]]\n".len();
-    std::fs::write(&file, format!("{}only = [\"draft\"]\n{}", &text[..second], &text[second..])).expect("written");
-    let info = run(&["info"]);
-    let numbers: Vec<&str> = info.lines().skip(3).take(3).filter_map(|line| line.split_whitespace().next()).collect();
+    let numbers_with_second = |tag: &str| {
+        std::fs::write(&file, format!("{}only = [\"{tag}\"]\n{}", &text[..second], &text[second..])).expect("written");
+        let info = run(&["info"]);
+        let first = |line: &str| line.split_whitespace().next().map(str::to_string);
+        (info.lines().skip(3).take(3).filter_map(first).collect::<Vec<_>>(), info)
+    };
+    assert_eq!(numbers_with_second("handout").0, ["1", "1.1", "2"]);
+    // A slide that nobody sees has no number, and moves no other.
+    let (numbers, info) = numbers_with_second("draft");
     assert_eq!(numbers, ["1", "-", "2"], "{info}");
     assert!(info.contains("3 slides, 2 clicks") && info.contains("Why the sea rises"), "{info}");
     assert!(info.ends_with("Editions: talk, handout, all\n"), "{info}");

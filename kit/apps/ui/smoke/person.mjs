@@ -5,7 +5,7 @@
 // the one before is done: nothing waits for a time.
 
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { tmpdir } from "node:os";
@@ -180,6 +180,35 @@ export async function kill(app) {
   await until(async () => processesOf(app).length === 0, "the program to be gone");
   // The driver learns it by itself; what it answers does not matter.
   await app.leave();
+}
+
+/**
+ * Kills the web view of an app, as when it runs out of memory: the program goes on with a window whose page is dead.
+ * The driver is of no use from there on.
+ */
+export async function killPage(app) {
+  const mine = new Set(processesOf(app));
+  const parentOf = (pid) => readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").at(-1).split(" ")[1];
+  const pages = readdirSync("/proc").filter((pid) => {
+    if (!/^\d+$/.test(pid)) return false;
+    try {
+      return /WebKitWebProcess/.test(readFileSync(`/proc/${pid}/cmdline`, "utf8")) && mine.has(parentOf(pid));
+    } catch {
+      // It ended meanwhile.
+      return false;
+    }
+  });
+  if (pages.length === 0) throw new Error("no web process of this app was found");
+  for (const pid of pages) process.kill(Number(pid), "SIGKILL");
+}
+
+/** A box of the system asked for by nobody here: waits until it is on the screen beside the windows `before`, and gives it. */
+export const newWindow = (before, patience) => until(async () => screenWindows().find(({ id }) => !before.some((one) => one.id === id)), "a box of the system", patience);
+
+/** Presses keys in a window of the system. */
+export function pressIn(window, ...pressed) {
+  toFront(window);
+  keys(...pressed);
 }
 
 /**

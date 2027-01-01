@@ -68,6 +68,11 @@ impl Quitting {
     fn known(&self) -> MutexGuard<'_, Known> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    /// Whether the page of a window holds it open, to ask about unsaved work.
+    pub fn holds(&self, window: &str) -> bool {
+        self.known().unsaved.contains(window)
+    }
 }
 
 /// The app is asked to end. Gives whether it is held back: a window is being asked first.
@@ -128,8 +133,13 @@ pub fn holds_unsaved(window: WebviewWindow, quitting: State<'_, Quitting>, unsav
 // As above.
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command]
-pub fn stay(quitting: State<'_, Quitting>) {
-    quitting.known().asking = None;
+pub fn stay(app: AppHandle) {
+    stays(&app);
+}
+
+/// A window that was asked to close stays: nothing more is asked.
+pub fn stays(app: &AppHandle) {
+    app.state::<Quitting>().known().asking = None;
 }
 
 /// Gives the app the menu of a Mac, with a Quit that asks. The other systems have no menu but the

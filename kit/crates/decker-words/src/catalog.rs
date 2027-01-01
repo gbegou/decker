@@ -297,6 +297,14 @@ mod tests {
     }
 
     #[test]
+    fn a_sentence_not_translated_yet_stays_english() {
+        // What `words:update` leaves for a translator has an empty text.
+        let french = catalog("fr", &[("Nothing new.", ""), ("Could not save: {1}", "Échec : {1}")]);
+        assert_eq!(french.sentence("Nothing new."), None, "and not an empty line");
+        assert_eq!(french.sentence("Could not save: Nothing new.").as_deref(), Some("Échec : Nothing new."));
+    }
+
+    #[test]
     fn a_word_is_chosen_by_the_rules_of_the_language() {
         let said = |language: &str, text: &str, count: usize| {
             catalog(language, &[("{count} pages", text)]).sentence(&format!("{count} pages")).expect("known")

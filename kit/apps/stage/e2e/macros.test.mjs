@@ -1,5 +1,6 @@
 // decker Stage from end to end: a macro of the person's own folder adds a slide to the
-// presentation from the Macros menu, and one undo takes it away.
+// presentation from the Macros menu, and one undo takes it away. On a computer without Python, a notice says that macros
+// need one, and a macro that is run asks. How decker's own is got is in kit/apps/write/e2e/pythons.test.mjs.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -39,4 +40,40 @@ test("a macro adds a slide and one undo removes it", async () => {
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.locator("[data-menu-command=undo]").click();
   await until(async () => (await slides(page)).length === 3, "the slide to be taken back");
+});
+
+test("without a Python, a notice says so until it is put off, and a macro that is run asks", async () => {
+  const none = await start({ env: { DECKER_PYTHON: "", DECKER_OWN_PYTHON: "", DECKER_NO_OTHER_PYTHON: "1" } });
+  try {
+    const macros = join(none.settingsFolder, "macros");
+    await mkdir(macros, { recursive: true });
+    await writeFile(join(macros, "hello.py"), '"""Say hello"""\nprint("hello")\n');
+    const { page } = await none.open();
+    const notice = page.locator("[data-python-notice]");
+    await notice.getByText("Macros need Python").waitFor();
+    assert.equal(await page.locator("[data-status=python]").innerText(), "No Python");
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    await notice.locator("[data-answer=later]").click();
+    await notice.waitFor({ state: "detached" });
+
+    const question = page.getByRole("dialog", { name: "Macros need Python" });
+    const run = async () => {
+      await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+      await page.locator('[data-menu-entry="Say hello"]').click();
+      await question.waitFor();
+    };
+    await run();
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await question.waitFor({ state: "detached" });
+    await run();
+    await question.locator("[data-answer=choose]").click();
+    const list = page.getByRole("dialog", { name: "Python interpreter" });
+    await list.locator("[data-python=path]").click();
+    await list.getByLabel("Path of a Python program or its folder").fill(python);
+    await page.keyboard.press("Enter");
+    await page.locator("[data-outcome=Done]").waitFor();
+    assert.match(await page.locator(".macros").innerText(), /hello/);
+  } finally {
+    await none.stop();
+  }
 });

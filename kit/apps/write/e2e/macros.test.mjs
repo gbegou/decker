@@ -181,3 +181,38 @@ test("a macro of an extension asks in the panel, can be copied, and an extension
   await page.keyboard.press("Enter");
   await page.locator("[data-outcome=Done]").waitFor();
 });
+
+test("the macros of an extension ask once, and again when one of its files changed", async () => {
+  const extension = join(rig.settingsFolder, "extensions", "tides");
+  await put(extension, "extension.toml", 'id = "tides"\nname = "Tides"\nversion = "1.0.0"\n\n[[macros]]\nfile = "high.py"\n');
+  await put(extension, "high.py", '"""High tide"""\nimport heights\n\nprint("high", heights.TOP)\n');
+  await put(extension, "heights.py", "TOP = 7\n");
+  const { page } = await rig.open(TEXT);
+  const launch = async () => {
+    await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+    await page.locator('[data-submenu="Tides"]').click();
+    await page.locator('[data-menu-entry="High tide"]').click();
+  };
+  const question = page.getByRole("dialog", { name: "Run a macro from the extension Tides?" });
+  const said = (words) => page.locator(".macros").getByText(words).waitFor();
+  const allowed = async () => {
+    await question.waitFor();
+    await question.locator("[data-answer=allow]").click();
+    await question.waitFor({ state: "detached" });
+  };
+  await launch();
+  await allowed();
+  await said("high 7");
+  await page.locator("[data-outcome=Done]").waitFor();
+
+  // Agreed: it runs at once.
+  await launch();
+  await until(async () => (await page.locator("[data-outcome=Done]").count()) > 0, "the macro to end");
+  assert.equal(await question.count(), 0);
+
+  // Another file than the macro's own changed.
+  await put(extension, "heights.py", "TOP = 9\n");
+  await launch();
+  await allowed();
+  await said("high 9");
+});

@@ -11,7 +11,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import * as desktop from "../../ui/smoke/desktop.mjs";
-import { onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
+import { onAScreen, processesOf, startApp, until } from "../../ui/smoke/driver.mjs";
 import * as person from "../../ui/smoke/person.mjs";
 import { answers, menu } from "../../ui/smoke/steps.mjs";
 
@@ -222,6 +222,45 @@ async function closing() {
   }
 }
 
+/**
+ * The page dies with unsaved work: the close button still answers. The system offers to close, and to wait; the work
+ * is offered at the next start.
+ */
+async function deadPage() {
+  const file = await written("dead-page");
+  const app = await opened(file);
+  try {
+    await person.type(app, "Kept ");
+    await app.until(saved("Not saved"), "the change");
+    await person.killPage(app);
+    for (const answer of ["Wait", "Close window"]) {
+      const before = person.screenWindows();
+      desktop.closeWindow("Marées");
+      const box = await person.newWindow(before);
+      if (process.env.DECKER_SHOTS) desktop.screenshot(join(process.env.DECKER_SHOTS, "dead-page.png"));
+      // The box starts on one of its two buttons.
+      person.pressIn(box, ...(answer === "Wait" ? ["Escape"] : ["Return"]));
+      if (answer === "Wait") {
+        await until(async () => !person.screenWindows().some(({ id }) => id === box.id), "the box to go");
+        assert.ok(desktop.windowTitled("Marées"), "the window stays");
+      }
+    }
+    await until(async () => processesOf(app).length === 0, "the program to end");
+    assert.equal(await readFile(file, "utf8"), TEXT, "the document is as it was");
+    await app.leave();
+    const again = await startApp("write", [dirname(file)], app);
+    try {
+      await again.until("return document.querySelector('[data-answer=take]') !== null", "the question");
+      await again.realClick("[data-answer=take]");
+      await again.until("return document.querySelector('nav.outline button')?.innerText.trim() === 'Kept Title'", "the work, back");
+    } finally {
+      await again.stop();
+    }
+  } finally {
+    await person.kill(app);
+  }
+}
+
 /** The language chosen in the settings reaches the menus, the titles of the windows and those of the file boxes. */
 async function language() {
   const file = await written("language");
@@ -257,6 +296,8 @@ async function python() {
     await writeFile(join(app.settingsFolder, "macros", "hello.py"), '"""Say hello"""\nprint("hello")\n');
     await app.run("[...document.querySelectorAll('[role=menubar] [role=menuitem]')].find((one) => one.innerText.trim() === 'Macros').click()");
     await app.click('[data-menu-entry="Say hello"]');
+    // The lines move down as the Pythons of the computer are found: a click before that falls on the one above.
+    await app.until("return document.querySelector('.pythons li') !== null && document.querySelector('.pythons li[role=presentation]') === null", "the Pythons of this computer");
     await app.click("[data-python=path]");
     const box = await person.fileBox(() => press(app, "Browse…"), real);
     assert.equal(box.title, "Python interpreter");
@@ -343,4 +384,4 @@ async function commandLine() {
 }
 
 if (process.platform !== "linux") console.log("skipped: these steps are done on Linux only");
-else if (!onAScreen()) await person.runParts({ files, drops, clipboard, recovery, closing, language, python, shared, commandLine });
+else if (!onAScreen()) await person.runParts({ files, drops, clipboard, recovery, closing, deadPage, language, python, shared, commandLine });

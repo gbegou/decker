@@ -56,7 +56,7 @@ export function offerWords(offer: Partial<PictureChange>): string {
  * the other would undo each other if each came with the others as last seen.
  */
 export function changeOf(file: string, change: Partial<PictureChange>): PictureChange {
-  return { file, caption: null, author: null, license: null, link: null, ...change };
+  return { file, caption: null, author: null, license: null, link: null, printed: null, ...change };
 }
 
 // A window shows a change at once and sends the next one from what it shows. A figure is sent whole: were
@@ -68,7 +68,8 @@ const wordsOf = (figure: Figure, rank: number): { caption: Text } | undefined =>
 
 /** Has the words of a figure follow a change of what is known of a picture, as the session will: see `set_picture_info`. */
 export function followCaption(figure: Figure, known: PictureInfo[] | null, change: PictureChange): void {
-  const old = infoOf(known, change.file).caption;
+  const own = infoOf(known, change.file).caption;
+  const old = own.length > 0 ? own : (change.printed ?? []);
   if (change.caption === null || old.length === 0) return;
   for (const [rank, picture] of figure.pictures.entries()) {
     const words = wordsOf(figure, rank);

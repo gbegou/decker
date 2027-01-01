@@ -203,6 +203,7 @@ On Linux, `npm run smoke` goes on with `e2e/person.smoke.mjs`, which does what o
 - files are dragged from a small GTK window (`drag_files.py`) onto Write, Stage, Talk and Library, there on a screen of twice the dots too;
 - text, styles and pictures go through the clipboard with `xclip`;
 - the program is killed with unsaved work, and the next start offers it; closing asks, and each answer is given;
+- the web view alone is killed: the close button brings a box of the system, and the unsaved work is offered at the next start;
 - two decker Writes share a document, and decker Library works for Write and Stage at once;
 - Talk presents on two screens (`xrandr --setmonitor` cuts the virtual one in two).
 
@@ -219,7 +220,7 @@ itself ([how to read it](diagnosing.md)). It needs:
 - the program with the pages of the apps inside: `npm run build` in `kit/apps`, then in `kit`
   `cargo build -p decker --features custom-protocol`;
 - `tauri-driver` (`cargo install tauri-driver`), `WebKitWebDriver` (package
-  `webkit2gtk-driver`), `xdotool`, `xclip` and `xvfb-run`; without a screen the script starts
+  `webkit2gtk-driver`), `xdotool`, `xclip`, `xrandr` (package `x11-xserver-utils`) and `xvfb-run`; without a screen the script starts
   itself under `xvfb-run`. Talk's script also needs `ffmpeg` to make its video.
 - on Windows: Microsoft's `msedgedriver.exe` of the same version as the
   WebView2 runtime (named by `DECKER_NATIVE_DRIVER`); the CI workflow shows how to get it.

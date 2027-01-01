@@ -43,7 +43,8 @@ test("a person who stays stops the quitting", async () => {
   closing.listen(async () => answer);
   await later();
   expect(await ask()).toBe(false);
-  expect(told.at(-1)).toBe("stay");
+  // The page says first that it hears: a window whose page says nothing is offered to close by the app.
+  expect(told.slice(-2)).toEqual(["hears_close", "stay"]);
   answer = true;
   expect(await ask()).toBe(true);
   expect(told.filter((one) => one === "stay")).toHaveLength(1);

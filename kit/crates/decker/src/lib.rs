@@ -31,6 +31,8 @@ mod identity;
 mod quitting;
 #[cfg(feature = "apps")]
 mod shell;
+#[cfg(feature = "apps")]
+mod unanswered;
 
 #[cfg(feature = "apps")]
 use decker_mode::App;
