@@ -7,6 +7,7 @@
 
 import type { Layout } from "../wire/Layout";
 import type { Words } from "../words/en";
+import { captionGroups } from "./captionFields";
 
 /** What every field says. */
 interface Common {
@@ -257,23 +258,11 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "notes.numbering", words: "layout.noteNumbering", hint: "layout.patternHint" },
     ],
   },
+  // For the whole document: the panel has them for a kind too, when one is chosen.
+  ...captionGroups(null),
   {
-    title: "layout.captions",
+    title: "layout.floats",
     fields: [
-      { kind: "text", path: "captions.figure_name", words: "layout.figureName", hint: "layout.automatic", short: true },
-      { kind: "text", path: "captions.table_name", words: "layout.tableName", hint: "layout.automatic", short: true },
-      {
-        kind: "choice",
-        path: "captions.name_style",
-        words: "layout.nameStyle",
-        choices: [
-          { value: "plain", words: "layout.nameStylePlain" },
-          { value: "bold", words: "layout.nameStyleBold" },
-          { value: "small-caps", words: "layout.nameStyleSmallCaps" },
-        ],
-      },
-      { kind: "decimal", path: "captions.panel_size", words: "layout.panelSize", min: 0.5, max: 1.5 },
-      { kind: "check", path: "captions.table_above", words: "layout.tableAbove" },
       { kind: "check", path: "tables.grid", words: "layout.tableGrid" },
       { kind: "check", path: "figures.top", words: "layout.figuresTop" },
       { kind: "check", path: "figures.bottom", words: "layout.figuresBottom" },

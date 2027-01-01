@@ -1,14 +1,16 @@
 //! The layout and the title block as Typst values: what the template's `document`
 //! function is called with.
 //!
-//! The names given here (`table-above`, `own-numbers`…) are those `template/decker.typ` reads: Rust and Typst
+//! The names given here (`captions`, `own-numbers`…) are those `template/decker.typ` reads: Rust and Typst
 //! meet in this file, and the compiler checks neither side. An option added to the layout takes a
 //! line in [`layout`] and its use in the template; a test of the page is what shows that both agree.
 
 use std::collections::BTreeSet;
 
-use decker_doc::{Metadata, Part};
-use decker_layout::{FloatPlace, HeadPiece, NameStyle, Pattern, ResolvedHeads, ResolvedLayout, Words, HEADING_LEVELS};
+use decker_doc::{BlockKind, Metadata, Part};
+use decker_layout::{
+    Counted, FloatPlace, HeadPiece, Kind, NameStyle, Pattern, ResolvedHeads, ResolvedLayout, HEADING_LEVELS,
+};
 
 use super::{Options, Writer, TITLE_BLOCK};
 use crate::source::{Call, Content, Value};
@@ -107,13 +109,6 @@ fn layout(writer: &Writer) -> Value {
         ("line-numbers", text.line_numbers.into()),
     ]);
     let headings = headings_value(headings);
-    let captions = Value::dict([
-        ("table-above", layout.captions.table_above.into()),
-        ("figure", Value::string(&layout.captions.figure)),
-        ("table", Value::string(&layout.captions.table)),
-        ("name-style", name_style(layout.captions.name_style)),
-        ("panel-size", layout.captions.panel_size.into()),
-    ]);
     let notes = Value::dict([
         ("endnotes", layout.notes.endnotes.into()),
         ("numeral", layout.notes.numeral.to_char().to_string().into()),
@@ -124,7 +119,8 @@ fn layout(writer: &Writer) -> Value {
         ("headings", headings),
         ("numbering", numbering(writer)),
         ("list-numbering", numbers_by(&layout.list_numbering)),
-        ("captions", captions),
+        ("captions", captions(writer, layout)),
+        ("references", Value::dict([("links", layout.references.links.into())])),
         ("table-grid", layout.table_grid.into()),
         ("floating", floats_over_the_title(writer).into()),
         ("spanned", writer.spanned.into()),
@@ -135,7 +131,7 @@ fn layout(writer: &Writer) -> Value {
         ("header-on-first", layout.header_on_first.into()),
         ("footer", heads(&layout.footer, before.as_ref().map(|layout| &layout.footer))),
         ("notes", notes),
-        ("words", words(writer.layout.words)),
+        ("words", words(layout)),
         ("other-words", other_words(writer)),
     ])
 }
@@ -287,14 +283,17 @@ pub(crate) fn language_call(code: &str) -> Option<Call> {
 }
 
 /// The words of the language the template prints.
-fn words(words: &Words) -> Value {
+fn words(layout: &ResolvedLayout) -> Value {
+    let words = layout.words;
+    let name = |kind: Counted| Value::string(&layout.name_of(kind.key()));
     Value::dict([
-        ("equation", Value::string(&words.equation)),
-        ("listing", Value::string(&words.listing)),
-        ("section", Value::string(&words.section)),
-        ("chapter", Value::string(&words.chapter)),
-        ("appendix", Value::string(&words.appendix)),
-        ("caption-separator", Value::string(&words.caption_separator)),
+        ("figure", name(Counted::Figure)),
+        ("table", name(Counted::Table)),
+        ("equation", name(Counted::Equation)),
+        ("listing", name(Counted::Code)),
+        ("section", name(Counted::Section)),
+        ("chapter", name(Counted::Chapter)),
+        ("appendix", name(Counted::Appendix)),
         ("contents", Value::string(&words.contents)),
         ("figures", Value::string(&words.figures)),
         ("tables", Value::string(&words.tables)),
@@ -318,10 +317,9 @@ fn other_words(writer: &Writer) -> Value {
     let others = tags.filter(|tag| writer.layout.has_other_words(tag)).filter_map(split_tag);
     let others: BTreeSet<String> = others.map(|(language, _)| language).collect();
     let entries = others.into_iter().map(|language| {
-        let of = decker_layout::words(&language);
-        let Value::Dict(mut entries) = words(of) else { return (language, Value::None) };
-        entries.push((String::from("figure"), Value::string(&of.figure)));
-        entries.push((String::from("table"), Value::string(&of.table)));
+        let of = writer.layout.in_language(&language);
+        let Value::Dict(mut entries) = words(&of) else { return (language, Value::None) };
+        entries.push((String::from("captions"), captions(writer, &of)));
         (language, Value::Dict(entries))
     });
     Value::Dict(entries.collect())
@@ -378,13 +376,39 @@ fn meta(writer: &mut Writer) -> Value {
     Value::dict(lines)
 }
 
-/// How the names at the start of captions are printed, in the words of the template.
-fn name_style(style: NameStyle) -> Value {
-    match style {
-        NameStyle::Plain => Value::None,
-        NameStyle::Bold => Value::string("bold"),
-        NameStyle::SmallCaps => Value::string("small-caps"),
-    }
+/// How the captions of each kind are printed. `other` stands for the kinds of theorems that have nothing of their own:
+/// those of the document that do are there by their keys.
+fn captions(writer: &Writer, layout: &ResolvedLayout) -> Value {
+    let usual = look(layout, "");
+    let floats = Kind::all().into_iter().filter(|kind| kind.counted != Counted::Theorem && kind.has().label);
+    let mut kinds: BTreeSet<String> = floats.map(|kind| kind.key).collect();
+    kinds.extend(writer.document.blocks().iter().filter_map(|block| match &block.kind {
+        BlockKind::Theorem(theorem) if look(layout, &theorem.kind) != usual => Some(theorem.kind.clone()),
+        _ => None,
+    }));
+    let looks = kinds.into_iter().map(|key| {
+        let look = look(layout, &key);
+        (key, look)
+    });
+    let looks: Vec<(String, Value)> = looks.chain([(String::from("other"), usual)]).collect();
+    Value::Dict(looks)
+}
+
+/// How the captions of one kind are printed, in the words of the template.
+fn look(layout: &ResolvedLayout, key: &str) -> Value {
+    let look = layout.caption(key);
+    // The whole word comes with the thing, as what Typst calls its supplement.
+    let is_whole = !look.word.is_empty() && look.word.to_lowercase() == layout.name_of(key).to_lowercase();
+    Value::dict([
+        ("word", if is_whole || key.is_empty() { Value::Auto } else { Value::string(&look.word) }),
+        ("number", look.number.into()),
+        ("separator", Value::string(&look.separator)),
+        ("line-break", look.line_break.into()),
+        ("style", if look.style == NameStyle::Plain { Value::None } else { Value::string(look.style.name()) }),
+        ("size", look.size.into()),
+        ("above", look.above.into()),
+        ("align", Value::string(look.align.name())),
+    ])
 }
 
 /// The rule that starts the appendices, or goes on with them: with their numbers when these are not `A.1`.

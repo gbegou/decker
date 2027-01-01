@@ -25,6 +25,25 @@ own_number_only = true
 [numbering]
 roman_tables = true
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+size = 0.8
+
+[captions.kinds.figure]
+label = "short"
+
+[captions.kinds.table]
+style = "capitals"
+separator = "line-break"
+align = "centered"
+
+[references.kinds.figure]
+form = "short"
+
+[references.kinds.equation]
+form = "parens"
+
 [citations]
 style = "ieee"
 

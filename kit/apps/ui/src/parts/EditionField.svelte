@@ -3,7 +3,7 @@
   uses by itself.
 -->
 <script lang="ts">
-  import { copyNames, editionHint, editionName, isChoice, toHandOut } from "../document/editions.svelte";
+  import { editionHint, editionName, isChoice, toHandOut } from "../document/editions.svelte";
   import type { Edition } from "../wire/Edition";
   import { say } from "../words/words";
 
@@ -16,14 +16,16 @@
     slides?: boolean;
     /** The ids of those to write a file each of, when that is chosen; `null` when one is. Left out where it can't be. */
     several?: string[] | null;
+    /** What tells their files apart, in the same order. */
+    copies?: readonly string[];
   }
-  let { editions, chosen = $bindable(), slides = false, several = $bindable() }: Props = $props();
+  let { editions, chosen = $bindable(), slides = false, several = $bindable(), copies = [] }: Props = $props();
 
   /** The value of the choice of all of them: no id has a space. */
   const ALL = "all editions";
   const offersAll = $derived(several !== undefined);
   /** How the name of each file ends, after the one that will be asked. */
-  const ends = $derived(copyNames(editions, slides).map((name) => `…${name && ` - ${name}`}.pdf`));
+  const ends = $derived(copies.map((name) => `…${name && ` - ${name}`}.pdf`));
 
   /** Ticks an edition or not. They stay in the order of the list. */
   function tick(id: string, isOn: boolean): void {

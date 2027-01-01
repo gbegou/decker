@@ -22,6 +22,7 @@ use decker_doc::{BlockKind, Document, ENCLOSURES, LETTER_PARTS, PLACE_DATE, RECI
 use decker_layout::HEADING_LEVELS;
 use decker_text::{InlineKind, Text};
 
+use super::captions::{caption_style, justified};
 use super::markup::{half_points, style_id, twips, xml, HEAD, NAMESPACES};
 use super::Writer;
 use crate::languages::{office, NO_PROOFING};
@@ -299,8 +300,20 @@ impl Writer<'_> {
         };
         sheet.paragraph("Equation", "Equation", "Normal", &around(0.5 * size, 0.5 * size), "");
         sheet.paragraph("Figure", "Figure", "Caption", &format!("<w:keepNext/>{}", around(size, 0.4 * size)), "");
-        sheet.paragraph("Caption", "caption", "Normal", &around(0.4 * size, size), "");
-        let panel = format!("<w:sz w:val=\"{}\"/>", half_points(self.layout.captions.panel_size * size));
+        let captions = &self.layout.captions;
+        let sized = |share: f64| match half_points(share * size) {
+            same if same == half_points(size) => String::new(),
+            other => format!("<w:sz w:val=\"{other}\"/>"),
+        };
+        let lines = around(0.4 * size, size).replace("<w:jc w:val=\"center\"/>", justified(captions.align));
+        sheet.paragraph("Caption", "caption", "Normal", &lines, &sized(captions.size));
+        for (id, name, share) in
+            ["figure", "table", "listing"].iter().filter_map(|key| caption_style(&self.layout, key))
+        {
+            let own = format!("<w:sz w:val=\"{}\"/>", half_points(share * size));
+            sheet.paragraph(id, name, "Normal", &lines, &own);
+        }
+        let panel = format!("<w:sz w:val=\"{}\"/>", half_points(self.layout.caption("panel").size * size));
         sheet.paragraph("PanelCaption", "Panel Caption", "Caption", "", &panel);
         let small = format!("<w:sz w:val=\"{}\"/>", half_points(0.85 * size));
         // On the right, as on decker's pages: it is not read as a part of the caption.

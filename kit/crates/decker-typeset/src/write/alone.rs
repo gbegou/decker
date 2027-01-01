@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use decker_doc::{Block, BlockId, BlockKind, Document, Numbers};
+use decker_doc::{Block, BlockId, BlockKind, Document, Numbers, Target};
 use decker_layout::ResolvedLayout;
 use typst::layout::Frame;
 
@@ -294,18 +294,19 @@ pub(crate) struct WrittenAlone {
 }
 
 /// Writes the blocks of `document`, an excerpt of another, alone on a page as wide as a column
-/// and very tall. `labels` are those the whole document has, `beside` is what stands before and
+/// and very tall. `labels` are those the whole document has, with what they stand for, `beside` is what stands before and
 /// after the blocks.
 pub(crate) fn write_alone(
     document: &Document,
     options: &Options,
     printed: &AllPrinted,
-    labels: &BTreeSet<String>,
+    (labels, targets): (&BTreeSet<String>, &HashMap<String, Target>),
     counted: &Counted,
     beside: (Neighbour, Neighbour),
 ) -> WrittenAlone {
     let mut writer = Writer::new(document, options);
     writer.labels.clone_from(labels);
+    writer.targets = Some(targets);
     writer.alone = Some(Alone { printed, notes: counted.notes, boxes: HashMap::new() });
     writer.appendices = counted.appendices;
     writer.notes_apart.clone_from(&counted.notes_apart);
@@ -338,7 +339,8 @@ pub(crate) fn write_alone(
     let written = Written {
         start: 0,
         chapters: Vec::new(),
-        table_captions_above: writer.layout.captions.table_above,
+        table_captions_above: writer.layout.caption("table").above,
+        targets: HashMap::new(),
         source: rendered.text,
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,

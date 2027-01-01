@@ -63,14 +63,13 @@
   import { slidesFinder } from "$ui/slides/finder";
   import { SNAPPING } from "$ui/slides/snap";
   import { caretOf } from "$ui/slides/spelling";
-  import { EVERYTHING, HANDOUT, TALK } from "$ui/document/editions.svelte";
+  import { type EditionCopy, EVERYTHING, HANDOUT, TALK } from "$ui/document/editions.svelte";
   import EditionBox from "$ui/parts/EditionBox.svelte";
   import ReplaceBox from "$ui/parts/ReplaceBox.svelte";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import { editionsOf, shownNumber, slidePlaces, slidesIn } from "$ui/slides/editions";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
-  import type { Edition } from "$ui/wire/Edition";
   import type { PdfChoices } from "$ui/wire/PdfChoices";
   import type { SlidesPages } from "$ui/wire/SlidesPages";
   import { say } from "$ui/words/words";
@@ -337,10 +336,10 @@
   }
 
   /** The same for several editions, a file each: asks for one name. */
-  function exportEach(editions: Edition[], choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>): void {
+  function exportEach(copies: EditionCopy[], choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>): void {
     closePdf();
     const write = (path: string, edition: string) => presentation.exportPdf(path, pages, { ...choices, edition, values: null });
-    void work.exportEach(`${presentation.name}${endOfName(HANDOUT, pages)}.pdf`, editions, write, keep, true);
+    void work.exportEach(`${presentation.name}${endOfName(HANDOUT, pages)}.pdf`, copies, write, keep);
   }
 
   /** Closes the box of the PDF export; the slide has the keyboard again. */

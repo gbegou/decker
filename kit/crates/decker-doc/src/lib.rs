@@ -55,7 +55,9 @@ mod properties;
 mod proposed_field;
 mod questions;
 pub mod readable;
+mod reference;
 mod review;
+mod samples;
 mod section_language;
 
 mod spots;
@@ -87,14 +89,14 @@ pub use edition::{
 };
 pub use equation_row::row_length;
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};
-pub use in_sentence::{InSentence, Said};
+pub use in_sentence::InSentence;
 pub use label::{folded, label_fault, slug, usable_label, words_of_label};
 pub use layout_proposal::{LayoutProposal, ProposedLayout};
 pub use letter::{before_subject, letter_part, ENCLOSURES, LETTER_PARTS, PLACE_DATE, RECIPIENT, SENDER, SIGNATURE};
 pub use meta::{Author, Metadata};
 pub use nesting::{depth_next_to, from_inside, group_end};
 pub use notation_uses::{short_formula, NotationUse, UseKind};
-pub use numbers::{citations, numbers, numbers_of, panel_letter, Counted, Number, Numbers, Target};
+pub use numbers::{citations, numbers, numbers_of, panel_letter, Number, Numbers, Target};
 pub use operation::{Operation, OperationError, Transaction};
 pub use picture_info::{Credit, CreditPlace, PictureChange, PictureEntry, PictureInfo};
 pub use points::{exercise_points, points_among, points_around};
@@ -102,7 +104,9 @@ pub use properties::{FileDate, FileMetadata, FileMetadataEntry, WrittenMetadata}
 pub use proposed_field::{ChangedSince, ProposedField};
 pub use questions::{PaperQuestion, PrintedQuestion, Question};
 pub use readable::{Readable, ReadableLine, ReadableSymbol};
+pub use reference::{in_words, references_in_words, Piece, Says, TargetOf};
 pub use review::{review, PlacedComment, Review, TrackedChange};
+pub use samples::{form_samples, FormSample, KindSample};
 pub use section_language::SectionLanguages;
 
 pub use table::{Align, Column, Merge, Table};

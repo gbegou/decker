@@ -225,6 +225,9 @@ export const editing = {
   "settings.lead": hint("Shown on your tracked changes and comments."),
   "settings.language": label("Interface language"),
   "settings.systemLanguage": option("System language ({language})"),
+  "settings.newLanguage": label("New document language"),
+  "settings.newLanguageSame": option("Interface language"),
+  "settings.newLanguageHelp": hint("New documents and presentations start in this language. The ones you already have keep theirs."),
   "settings.done": command("Apply"),
   "settings.cancel": command("Cancel"),
 

@@ -1224,7 +1224,7 @@ msgstr "Seul, le chapitre garde son numéro et ceux de ses figures et de ses éq
 #: editing
 msgctxt "export.replace"
 msgid "Replace {count} {count|file|files}?"
-msgstr "Remplacer {count} {count|fichier|fichiers} ?"
+msgstr "Remplacer {count} {count|fichier|fichiers} ?"
 
 #. hint
 #: editing
@@ -1327,6 +1327,24 @@ msgstr "Langue de l’interface"
 msgctxt "settings.systemLanguage"
 msgid "System language ({language})"
 msgstr "Langue du système ({language})"
+
+#. label
+#: editing
+msgctxt "settings.newLanguage"
+msgid "New document language"
+msgstr "Langue des nouveaux documents"
+
+#. option
+#: editing
+msgctxt "settings.newLanguageSame"
+msgid "Interface language"
+msgstr "Langue de l’interface"
+
+#. hint
+#: editing
+msgctxt "settings.newLanguageHelp"
+msgid "New documents and presentations start in this language. The ones you already have keep theirs."
+msgstr "Les nouveaux documents et présentations commencent dans cette langue. Ceux que vous avez déjà gardent la leur."
 
 #. command
 #: editing
@@ -1464,13 +1482,13 @@ msgstr "Exporté vers {path}"
 #: write
 msgctxt "export.doneSeveral"
 msgid "Exported {count} {count|file|files} to {folder}: {files}"
-msgstr "{count} {count|fichier exporté|fichiers exportés} dans {folder} : {files}"
+msgstr "{count} {count|fichier exporté|fichiers exportés} dans {folder} : {files}"
 
 #. status
 #: write
 msgctxt "export.ofCopy"
 msgid "{copy}: {problem}"
-msgstr "{copy} : {problem}"
+msgstr "{copy} : {problem}"
 
 #. status
 #: write
@@ -2954,59 +2972,71 @@ msgctxt "reference.form"
 msgid "Format"
 msgstr "Format"
 
-#. option
+#. label
 #: write
-msgctxt "reference.full"
-msgid "Figure 3"
-msgstr "Figure 3"
+msgctxt "reference.labels"
+msgid "Refers to"
+msgstr "Renvoie à"
+
+#. hint
+#: write
+msgctxt "reference.labelsTitle"
+msgid "A label, or several with commas between them: fig:tank, fig:pump."
+msgstr "Une étiquette, ou plusieurs séparées par des virgules : fig:tank, fig:pump."
 
 #. option
 #: write
-msgctxt "reference.section"
-msgid "Section 3"
-msgstr "Section 3"
+msgctxt "reference.auto"
+msgid "{example} (layout)"
+msgstr "{example} (mise en page)"
 
 #. option
 #: write
-msgctxt "reference.table"
-msgid "Table 3"
-msgstr "Tableau 3"
+msgctxt "reference.asLayout"
+msgid "As in layout"
+msgstr "Comme la mise en page"
 
 #. option
 #: write
-msgctxt "reference.equation"
-msgid "Equation (3)"
-msgstr "Équation (3)"
+msgctxt "form.full"
+msgid "Word and number"
+msgstr "Mot et numéro"
 
 #. option
 #: write
-msgctxt "reference.listing"
-msgid "Listing 3"
-msgstr "Listing 3"
+msgctxt "form.short"
+msgid "Short word and number"
+msgstr "Mot abrégé et numéro"
 
 #. option
 #: write
-msgctxt "reference.theorem"
-msgid "Theorem 3"
-msgstr "Théorème 3"
+msgctxt "form.number"
+msgid "Number only"
+msgstr "Numéro seul"
 
 #. option
 #: write
-msgctxt "reference.number"
-msgid "3"
-msgstr "3"
+msgctxt "form.parens"
+msgid "Number in parentheses"
+msgstr "Numéro entre parenthèses"
 
 #. option
 #: write
-msgctxt "reference.parens"
-msgid "(3)"
-msgstr "(3)"
+msgctxt "form.title"
+msgid "Section title"
+msgstr "Titre de la section"
 
 #. option
 #: write
-msgctxt "reference.page"
+msgctxt "form.page"
 msgid "Page number"
 msgstr "Numéro de page"
+
+#. option
+#: write
+msgctxt "form.withPage"
+msgid "Number with page"
+msgstr "Avec le numéro de page"
 
 #. label
 #: write
@@ -3473,8 +3503,8 @@ msgstr "Numérotation"
 #. heading
 #: layout
 msgctxt "layout.captions"
-msgid "Captions and tables"
-msgstr "Légendes et tableaux"
+msgid "Captions"
+msgstr "Légendes"
 
 #. label
 #: layout
@@ -3764,23 +3794,341 @@ msgctxt "layout.noteNumbering"
 msgid "Footnote number format"
 msgstr "Format des appels de note"
 
-#. label
+#. heading
 #: layout
-msgctxt "layout.figureName"
-msgid "Figure name"
-msgstr "Nom des figures"
+msgctxt "layout.references"
+msgid "Cross-references"
+msgstr "Renvois"
+
+#. heading
+#: layout
+msgctxt "layout.floats"
+msgid "Figures and tables"
+msgstr "Figures et tableaux"
 
 #. label
 #: layout
-msgctxt "layout.tableName"
-msgid "Table name"
-msgstr "Nom des tableaux"
+msgctxt "layout.kind"
+msgid "Options for"
+msgstr "Réglages pour"
+
+#. option
+#: layout
+msgctxt "layout.allKinds"
+msgid "All kinds"
+msgstr "Tous les types"
+
+#. option
+#: layout
+msgctxt "layout.kindChanged"
+msgid "{kind} (own options)"
+msgstr "{kind} (réglages propres)"
+
+#. label
+#: layout
+msgctxt "layout.example"
+msgid "Example"
+msgstr "Exemple"
+
+#. option
+#: layout
+msgctxt "layout.auto"
+msgid "Automatic"
+msgstr "Automatique"
+
+#. option
+#: layout
+msgctxt "layout.asDocument"
+msgid "As for all kinds"
+msgstr "Comme pour tous les types"
+
+#. label
+#: layout
+msgctxt "layout.kindName"
+msgid "Word"
+msgstr "Mot"
+
+#. label
+#: layout
+msgctxt "layout.kindShortName"
+msgid "Short word"
+msgstr "Mot abrégé"
+
+#. label
+#: layout
+msgctxt "layout.captionLabel"
+msgid "Starts with"
+msgstr "Commence par"
+
+#. option
+#: layout
+msgctxt "layout.captionLabelNone"
+msgid "None"
+msgstr "Rien"
+
+#. label
+#: layout
+msgctxt "layout.separator"
+msgid "Separator"
+msgstr "Séparateur"
+
+#. option
+#: layout
+msgctxt "layout.separatorPeriod"
+msgid "Period (.)"
+msgstr "Point (.)"
+
+#. option
+#: layout
+msgctxt "layout.separatorColon"
+msgid "Colon (:)"
+msgstr "Deux-points (:)"
+
+#. option
+#: layout
+msgctxt "layout.separatorEnDash"
+msgid "En dash (–)"
+msgstr "Tiret moyen (–)"
+
+#. option
+#: layout
+msgctxt "layout.separatorEmDash"
+msgid "Em dash (—)"
+msgstr "Tiret long (—)"
+
+#. option
+#: layout
+msgctxt "layout.separatorSpace"
+msgid "Space"
+msgstr "Espace"
+
+#. option
+#: layout
+msgctxt "layout.separatorLineBreak"
+msgid "Line break"
+msgstr "Retour à la ligne"
+
+#. label
+#: layout
+msgctxt "layout.captionSize"
+msgid "Size (× text)"
+msgstr "Taille (× texte)"
+
+#. label
+#: layout
+msgctxt "layout.captionPosition"
+msgid "Position"
+msgstr "Position"
+
+#. option
+#: layout
+msgctxt "layout.captionAbove"
+msgid "Above"
+msgstr "Au-dessus"
+
+#. option
+#: layout
+msgctxt "layout.captionBelow"
+msgid "Below"
+msgstr "Au-dessous"
+
+#. label
+#: layout
+msgctxt "layout.captionAlign"
+msgid "Alignment"
+msgstr "Alignement"
+
+#. option
+#: layout
+msgctxt "layout.captionAlignOneLine"
+msgid "Centered, justified if long"
+msgstr "Centrée, justifiée si longue"
+
+#. option
+#: layout
+msgctxt "layout.captionAlignCentered"
+msgid "Centered"
+msgstr "Centrée"
+
+#. option
+#: layout
+msgctxt "layout.captionAlignLeft"
+msgid "Left"
+msgstr "À gauche"
+
+#. option
+#: layout
+msgctxt "layout.captionAlignJustified"
+msgid "Justified"
+msgstr "Justifiée"
+
+#. label
+#: layout
+msgctxt "layout.referenceForm"
+msgid "Form"
+msgstr "Forme"
+
+#. label
+#: layout
+msgctxt "layout.referencePage"
+msgid "Page number"
+msgstr "Numéro de page"
+
+#. option
+#: layout
+msgctxt "layout.referencePageYes"
+msgid "Shown"
+msgstr "Indiqué"
+
+#. option
+#: layout
+msgctxt "layout.referencePageNo"
+msgid "Not shown"
+msgstr "Non indiqué"
+
+#. label
+#: layout
+msgctxt "layout.referenceCapitals"
+msgid "First letter"
+msgstr "Première lettre"
+
+#. option
+#: layout
+msgctxt "layout.referenceCapitalsAlways"
+msgid "Always capital"
+msgstr "Toujours une majuscule"
+
+#. option
+#: layout
+msgctxt "layout.referenceCapitalsStart"
+msgid "Capital after full stop"
+msgstr "Majuscule en début de phrase"
+
+#. label
+#: layout
+msgctxt "layout.referenceNoBreak"
+msgid "Unbroken word-number"
+msgstr "Mot et numéro sur la même ligne"
+
+#. label
+#: layout
+msgctxt "layout.referenceLinks"
+msgid "PDF links"
+msgstr "Liens dans le PDF"
+
+#. option
+#: layout
+msgctxt "kind.figure"
+msgid "Figure"
+msgstr "Figure"
+
+#. option
+#: layout
+msgctxt "kind.panel"
+msgid "Subfigure"
+msgstr "Sous-figure"
+
+#. option
+#: layout
+msgctxt "kind.table"
+msgid "Table"
+msgstr "Tableau"
+
+#. option
+#: layout
+msgctxt "kind.listing"
+msgid "Listing"
+msgstr "Listing"
+
+#. option
+#: layout
+msgctxt "kind.equation"
+msgid "Equation"
+msgstr "Équation"
+
+#. option
+#: layout
+msgctxt "kind.section"
+msgid "Section"
+msgstr "Section"
+
+#. option
+#: layout
+msgctxt "kind.chapter"
+msgid "Chapter"
+msgstr "Chapitre"
+
+#. option
+#: layout
+msgctxt "kind.appendix"
+msgid "Appendix"
+msgstr "Annexe"
+
+#. option
+#: layout
+msgctxt "kind.exercise"
+msgid "Exercise"
+msgstr "Exercice"
+
+#. option
+#: layout
+msgctxt "kind.problem"
+msgid "Problem"
+msgstr "Problème"
+
+#. option
+#: layout
+msgctxt "kind.conjecture"
+msgid "Conjecture"
+msgstr "Conjecture"
+
+#. option
+#: layout
+msgctxt "kind.assumption"
+msgid "Assumption"
+msgstr "Supposition"
+
+#. option
+#: layout
+msgctxt "kind.hypothesis"
+msgid "Hypothesis"
+msgstr "Hypothèse"
+
+#. option
+#: layout
+msgctxt "kind.claim"
+msgid "Claim"
+msgstr "Affirmation"
+
+#. option
+#: layout
+msgctxt "kind.notation"
+msgid "Notation"
+msgstr "Notation"
+
+#. option
+#: layout
+msgctxt "kind.axiom"
+msgid "Axiom"
+msgstr "Axiome"
+
+#. option
+#: layout
+msgctxt "kind.case"
+msgid "Case"
+msgstr "Cas"
+
+#. option
+#: layout
+msgctxt "kind.property"
+msgid "Property"
+msgstr "Propriété"
 
 #. label
 #: layout
 msgctxt "layout.nameStyle"
-msgid "Caption name style"
-msgstr "Style du nom des légendes"
+msgid "Word-number style"
+msgstr "Style du mot et du numéro"
 
 #. option
 #: layout
@@ -3796,15 +4144,21 @@ msgstr "Gras"
 
 #. option
 #: layout
+msgctxt "layout.nameStyleItalic"
+msgid "Italic"
+msgstr "Italique"
+
+#. option
+#: layout
 msgctxt "layout.nameStyleSmallCaps"
 msgid "Small capitals"
 msgstr "Petites capitales"
 
-#. label
+#. option
 #: layout
-msgctxt "layout.panelSize"
-msgid "Subcaption size (× text)"
-msgstr "Taille des sous-légendes (× texte)"
+msgctxt "layout.nameStyleCapitals"
+msgid "Capitals"
+msgstr "Capitales"
 
 #. label
 #: layout
@@ -3823,12 +4177,6 @@ msgstr "Figures en haut"
 msgctxt "layout.figuresBottom"
 msgid "Figures at foot"
 msgstr "Figures en bas"
-
-#. label
-#: layout
-msgctxt "layout.tableAbove"
-msgid "Captions above tables"
-msgstr "Légendes au-dessus des tableaux"
 
 #. label
 #: layout
@@ -11718,7 +12066,7 @@ msgstr "Filtres"
 #: library
 msgctxt "manager.filter"
 msgid "Filter: {name}"
-msgstr "Filtre : {name}"
+msgstr "Filtre : {name}"
 
 #. status
 #: library
@@ -14548,12 +14896,6 @@ msgstr "Choisissez les diapositives à exporter. Toutes les diapositives écrit 
 
 #. option
 #: editions
-msgctxt "edition.paper"
-msgid "Paper"
-msgstr "Sujet"
-
-#. option
-#: editions
 msgctxt "edition.all"
 msgid "All editions"
 msgstr "Toutes les éditions"
@@ -15637,8 +15979,8 @@ msgid "the file is empty"
 msgstr "le fichier est vide"
 
 #: decker-convert/src/docx/references.rs
-msgid "The cross-reference to {1} has no target: nothing has this label."
-msgstr "Le renvoi à {1} n’a pas de cible : rien ne porte cette étiquette."
+msgid "The cross-reference to {label} has no target: nothing has this label."
+msgstr "Le renvoi à {label} n’a pas de cible : rien ne porte cette étiquette."
 
 #: decker-convert/src/docx/references.rs
 msgid "The acronym {1} is not in the notations: the name is written instead."
@@ -16132,6 +16474,10 @@ msgstr "Le contenu non pris en charge est gardé en Typst brut : seul Typst l�
 msgid "A block of raw Typst has no LaTeX form: it was left out."
 msgstr "Un bloc de Typst brut n’a pas d’équivalent en LaTeX : il a été omis."
 
+#: decker-convert/src/latex/captions.rs
+msgid "The journal's class decides how captions look. What you changed in the layout shows in decker's PDF only."
+msgstr "C’est la classe de la revue qui met les légendes en forme. Ce que vous avez changé dans la mise en page ne se voit que dans le PDF de decker."
+
 #: decker-convert/src/latex/entries.rs
 msgid "The key {key} is given twice: only its first entry was exported."
 msgstr "La clé {key} est donnée deux fois : seule sa première entrée a été exportée."
@@ -16340,9 +16686,13 @@ msgstr "Impossible de convertir le symbole de {name} en LaTeX : {why}."
 msgid "Could not convert a formula in the entry {name} to LaTeX: {why}."
 msgstr "Impossible de convertir en LaTeX une formule de l’entrée {name} : {why}."
 
+#: decker-convert/src/pandoc/captions.rs
+msgid "Pandoc decides where a caption goes, its size and its style. What the layout sets for these is not in the file."
+msgstr "C’est pandoc qui choisit la place, la taille et le style des légendes. Ce que la mise en page fixe pour cela n’est pas dans le fichier."
+
 #: decker-convert/src/pandoc/labels.rs
-msgid "Pandoc has no page numbers: the reference to the page of {label} gives its number."
-msgstr "Pandoc n’a pas de numéros de page : le renvoi à la page de {label} donne son numéro."
+msgid "Pandoc has no page numbers: the page of {label} is written \"?\"."
+msgstr "Pandoc n’a pas de numéros de page : la page de {label} est écrite « ? »."
 
 #: decker-convert/src/pandoc/mod.rs
 msgid "Could not write the document text: {error}."
@@ -17977,8 +18327,8 @@ msgid "To cite it, insert the citation again, or write [[@{key}]]{.cite} in the 
 msgstr "Pour la citer, insérez la citation à nouveau, ou écrivez [[@{key}]]{.cite} dans la source."
 
 #: decker-session/src/check.rs
-msgid "No {kind} has the label \"{1}\"."
-msgstr "Aucun élément ({kind}) ne porte l’étiquette « {1} »."
+msgid "No {kind} has the label \"{label}\"."
+msgstr "Aucun élément ({kind}) ne porte l’étiquette « {label} »."
 
 #: decker-session/src/check.rs
 msgid "Give the label to what you mean, in its Properties, or correct the reference."

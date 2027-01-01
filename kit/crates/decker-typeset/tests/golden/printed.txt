@@ -1,4 +1,4 @@
-A4 article, US Letter article, Two-column article, Technical report, AMS article
+A4 article, US Letter article, Two-column article, Technical report
   sec:a: 1
   sec:b: 1.1 <- Section 1.1
   sec:c: 2 <- Section 2
@@ -44,22 +44,22 @@ Thesis, Book
 
 JFM
   sec:a: 1
-  sec:b: 1.1 <- Section 1.1
-  sec:c: 2 <- Section 2
-  sec:d: A <- Appendix A
-  fig:a: Figure 1 <- Figure 1
-  fig:b: Figure 2 <- Figure 2
-  fig:c: Figure 3 <- Figure 3
-  tab:a: Table 1 <- Table 1
-  lst:a: Listing 1 <- Listing 1
-  lst:b: Listing 2 <- Listing 2
-  thm:a: Theorem 1 <- Theorem 1
-  thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1.1) <- Equation (1.1)
-  eq:b: (1.2) <- Equation (1.2)
-  eq:c: (2.1) <- Equation (2.1)
-  eq:d: (2.2) <- Equation (2.2)
-  eq:e: (A.1) <- Equation (A.1)
+  sec:b: 1.1 <- section 1.1
+  sec:c: 2 <- section 2
+  sec:d: A <- appendix A
+  fig:a: Figure 1 <- figure 1
+  fig:b: Figure 2 <- figure 2
+  fig:c: Figure 3 <- figure 3
+  tab:a: Table 1 <- table 1
+  lst:a: Listing 1 <- listing 1
+  lst:b: Listing 2 <- listing 2
+  thm:a: Theorem 1 <- theorem 1
+  thm:b: Theorem 2 <- theorem 2
+  eq:a: (1.1) <- (1.1)
+  eq:b: (1.2) <- (1.2)
+  eq:c: (2.1) <- (2.1)
+  eq:d: (2.2) <- (2.2)
+  eq:e: (A.1) <- (A.1)
   cited: (Knuth 1984) and (Lamport 1994) and (Knuth 1984).
   listed: Knuth D. 1984. The Book. P
   listed: Lamport L. 1994. Another. P
@@ -91,97 +91,97 @@ IEEE journal
   sec:b: A <- Section I.A
   sec:c: II <- Section II
   sec:d: A <- Appendix A
-  fig:a: Figure 1 <- Figure 1
-  fig:b: Figure 2 <- Figure 2
-  fig:c: Figure 3 <- Figure 3
+  fig:a: Fig. 1 <- Fig. 1
+  fig:b: Fig. 2 <- Fig. 2
+  fig:c: Fig. 3 <- Fig. 3
   tab:a: TABLE I <- Table I
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation (1)
-  eq:b: (2) <- Equation (2)
-  eq:c: (3) <- Equation (3)
-  eq:d: (4) <- Equation (4)
-  eq:e: (5) <- Equation (5)
+  eq:a: (1) <- (1)
+  eq:b: (2) <- (2)
+  eq:c: (3) <- (3)
+  eq:d: (4) <- (4)
+  eq:e: (5) <- (5)
   cited: [1] and [2] and [1].
   listed: [1] D. Knuth, The Book. P, 1984.
   listed: [2] L. Lamport, Another. P, 1994.
 
 APS (REVTeX)
   sec:a: I
-  sec:b: A <- Section I.A
-  sec:c: II <- Section II
-  sec:d: A <- Appendix A
-  fig:a: Figure 1 <- Figure 1
-  fig:b: Figure 2 <- Figure 2
-  fig:c: Figure 3 <- Figure 3
+  sec:b: A <- Sec. I.A
+  sec:c: II <- Sec. II
+  sec:d: A <- App. A
+  fig:a: FIG. 1 <- Fig. 1
+  fig:b: FIG. 2 <- Fig. 2
+  fig:c: FIG. 3 <- Fig. 3
   tab:a: TABLE I <- Table I
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation (1)
-  eq:b: (2) <- Equation (2)
-  eq:c: (3) <- Equation (3)
-  eq:d: (4) <- Equation (4)
-  eq:e: (5) <- Equation (5)
+  eq:a: (1) <- Eq. (1)
+  eq:b: (2) <- Eq. (2)
+  eq:c: (3) <- Eq. (3)
+  eq:d: (4) <- Eq. (4)
+  eq:e: (5) <- Eq. (5)
   cited: [1] and [2] and [1].
   listed: [1] D. Knuth, The Book (P, 1984).
   listed: [2] L. Lamport, Another (P, 1994).
 
 Springer LNCS
   sec:a: 1
-  sec:b: 1.1 <- Section 1.1
-  sec:c: 2 <- Section 2
-  sec:d: A <- Appendix A
-  fig:a: Figure 1 <- Figure 1
-  fig:b: Figure 2 <- Figure 2
-  fig:c: Figure 3 <- Figure 3
+  sec:b: 1.1 <- Sec. 1.1
+  sec:c: 2 <- Sec. 2
+  sec:d: A <- App. A
+  fig:a: Fig. 1 <- Fig. 1
+  fig:b: Fig. 2 <- Fig. 2
+  fig:c: Fig. 3 <- Fig. 3
   tab:a: Table 1 <- Table 1
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation (1)
-  eq:b: (2) <- Equation (2)
-  eq:c: (3) <- Equation (3)
-  eq:d: (4) <- Equation (4)
-  eq:e: (5) <- Equation (5)
+  eq:a: (1) <- Eq. (1)
+  eq:b: (2) <- Eq. (2)
+  eq:c: (3) <- Eq. (3)
+  eq:d: (4) <- Eq. (4)
+  eq:e: (5) <- Eq. (5)
   cited: [1] and [2] and [1].
   listed: 1. Knuth, D.: The Book. P (1984).
   listed: 2. Lamport, L.: Another. P (1994).
 
 Springer journal
   sec:a: 1
-  sec:b: 1.1 <- Section 1.1
-  sec:c: 2 <- Section 2
-  sec:d: A <- Appendix A
-  fig:a: Figure 1 <- Figure 1
-  fig:b: Figure 2 <- Figure 2
-  fig:c: Figure 3 <- Figure 3
+  sec:b: 1.1 <- Sec. 1.1
+  sec:c: 2 <- Sec. 2
+  sec:d: A <- App. A
+  fig:a: Fig. 1 <- Fig. 1
+  fig:b: Fig. 2 <- Fig. 2
+  fig:c: Fig. 3 <- Fig. 3
   tab:a: Table 1 <- Table 1
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1
   thm:b: Theorem 2 <- Theorem 2
-  eq:a: (1) <- Equation (1)
-  eq:b: (2) <- Equation (2)
-  eq:c: (3) <- Equation (3)
-  eq:d: (4) <- Equation (4)
-  eq:e: (5) <- Equation (5)
+  eq:a: (1) <- Eq. (1)
+  eq:b: (2) <- Eq. (2)
+  eq:c: (3) <- Eq. (3)
+  eq:d: (4) <- Eq. (4)
+  eq:e: (5) <- Eq. (5)
   cited: [1] and [2] and [1].
   listed: 1. Knuth, D.: The Book. P (1984)
   listed: 2. Lamport, L.: Another. P (1994)
 
-MNRAS, A&A, AAS journal, AAS preprint
+MNRAS
   sec:a: 1
   sec:b: 1.1 <- Section 1.1
   sec:c: 2 <- Section 2
   sec:d: A <- Appendix A
-  fig:a: Figure 1 <- Figure 1
-  fig:b: Figure 2 <- Figure 2
-  fig:c: Figure 3 <- Figure 3
+  fig:a: Figure 1 <- Fig. 1
+  fig:b: Figure 2 <- Fig. 2
+  fig:c: Figure 3 <- Fig. 3
   tab:a: Table 1 <- Table 1
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
@@ -196,7 +196,29 @@ MNRAS, A&A, AAS journal, AAS preprint
   listed: Knuth D. 1984. The Book. P
   listed: Lamport L. 1994. Another. P
 
-ACM, ACM small
+A&A
+  sec:a: 1
+  sec:b: 1.1 <- Sec. 1.1
+  sec:c: 2 <- Sec. 2
+  sec:d: A <- App. A
+  fig:a: Fig. 1 <- Fig. 1
+  fig:b: Fig. 2 <- Fig. 2
+  fig:c: Fig. 3 <- Fig. 3
+  tab:a: Table 1 <- Table 1
+  lst:a: Listing 1 <- Listing 1
+  lst:b: Listing 2 <- Listing 2
+  thm:a: Theorem 1 <- Theorem 1
+  thm:b: Theorem 2 <- Theorem 2
+  eq:a: (1) <- Eq. (1)
+  eq:b: (2) <- Eq. (2)
+  eq:c: (3) <- Eq. (3)
+  eq:d: (4) <- Eq. (4)
+  eq:e: (5) <- Eq. (5)
+  cited: (Knuth 1984) and (Lamport 1994) and (Knuth 1984).
+  listed: Knuth D. 1984. The Book. P
+  listed: Lamport L. 1994. Another. P
+
+ACM
   sec:a: 1
   sec:b: 1.1 <- Section 1.1
   sec:c: 2 <- Section 2
@@ -218,6 +240,72 @@ ACM, ACM small
   listed: [1] Donald Knuth. 1984. The Book. P.
   listed: [2] Leslie Lamport. 1994. Another. P.
 
+ACM small
+  sec:a: 1
+  sec:b: 1.1 <- Section 1.1
+  sec:c: 2 <- Section 2
+  sec:d: A <- Appendix A
+  fig:a: Fig. 1 <- Figure 1
+  fig:b: Fig. 2 <- Figure 2
+  fig:c: Fig. 3 <- Figure 3
+  tab:a: Table 1 <- Table 1
+  lst:a: Listing 1 <- Listing 1
+  lst:b: Listing 2 <- Listing 2
+  thm:a: Theorem 1 <- Theorem 1
+  thm:b: Theorem 2 <- Theorem 2
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
+  cited: [1] and [2] and [1].
+  listed: [1] Donald Knuth. 1984. The Book. P.
+  listed: [2] Leslie Lamport. 1994. Another. P.
+
+AMS article
+  sec:a: 1
+  sec:b: 1.1 <- Section 1.1
+  sec:c: 2 <- Section 2
+  sec:d: A <- Appendix A
+  fig:a: Figure 1 <- Figure 1
+  fig:b: Figure 2 <- Figure 2
+  fig:c: Figure 3 <- Figure 3
+  tab:a: Table 1 <- Table 1
+  lst:a: Listing 1 <- Listing 1
+  lst:b: Listing 2 <- Listing 2
+  thm:a: Theorem 1 <- Theorem 1
+  thm:b: Theorem 2 <- Theorem 2
+  eq:a: (1) <- (1)
+  eq:b: (2) <- (2)
+  eq:c: (3) <- (3)
+  eq:d: (4) <- (4)
+  eq:e: (5) <- (5)
+  cited: [1] and [2] and [1].
+  listed: [1] D. Knuth, The Book. P, 1984.
+  listed: [2] L. Lamport, Another. P, 1994.
+
+AAS journal, AAS preprint
+  sec:a: 1
+  sec:b: 1.1 <- Section 1.1
+  sec:c: 2 <- Section 2
+  sec:d: A <- Appendix A
+  fig:a: Figure 1 <- Figure 1
+  fig:b: Figure 2 <- Figure 2
+  fig:c: Figure 3 <- Figure 3
+  tab:a: Table 1 <- Table 1
+  lst:a: Listing 1 <- Listing 1
+  lst:b: Listing 2 <- Listing 2
+  thm:a: Theorem 1 <- Theorem 1
+  thm:b: Theorem 2 <- Theorem 2
+  eq:a: (1) <- Equation (1)
+  eq:b: (2) <- Equation (2)
+  eq:c: (3) <- Equation (3)
+  eq:d: (4) <- Equation (4)
+  eq:e: (5) <- Equation (5)
+  cited: (Knuth 1984) and (Lamport 1994) and (Knuth 1984).
+  listed: Knuth D. 1984. The Book. P
+  listed: Lamport L. 1994. Another. P
+
 numbers by section, roman tables
   sec:a: 1
   sec:b: 1.1 <- Section 1.1
@@ -226,7 +314,7 @@ numbers by section, roman tables
   fig:a: Figure 1.1 <- Figure 1.1
   fig:b: Figure 1.2 <- Figure 1.2
   fig:c: Figure A.1 <- Figure A.1
-  tab:a: TABLE 1.I <- Table 1.I
+  tab:a: Table 1.I <- Table 1.I
   lst:a: Listing 1 <- Listing 1
   lst:b: Listing 2 <- Listing 2
   thm:a: Theorem 1 <- Theorem 1

@@ -66,6 +66,7 @@ mod outside;
 mod pages;
 mod pdf;
 mod receive;
+mod samples;
 mod save;
 mod script;
 mod source;

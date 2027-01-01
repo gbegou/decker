@@ -20,6 +20,15 @@ indent = "9pt"
 [headings]
 sizes = ["9pt", "9pt", "9pt"]
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+style = "bold"
+size = 0.9
+
+[references.kinds.figure]
+form = "short"
+
 [citations]
 style = "annual-reviews-author-date"
 

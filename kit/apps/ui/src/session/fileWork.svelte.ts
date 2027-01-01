@@ -8,7 +8,7 @@ import { messageOf } from "../diagnosis/lines";
 import { nameOf } from "../settings/settings";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
-import { copyNames, isChoice } from "../document/editions.svelte";
+import { type EditionCopy, isChoice } from "../document/editions.svelte";
 import type { Edition } from "../wire/Edition";
 import type { ExportFormat } from "../wire/ExportFormat";
 import { say, told } from "../words/words";
@@ -133,20 +133,18 @@ export class FileWork {
   /**
    * Asks for a name once, and writes a PDF of each edition beside it, under that name and the edition's: "exam - Answer
    * key.pdf". Says at the end which files were written, those before one that could not be too. `before` is done once
-   * there is a place; `slides` is for the editions of a presentation.
+   * there is a place.
    */
   async exportEach(
     name: string,
-    editions: readonly Edition[],
+    copies: readonly EditionCopy[],
     write: (path: string, edition: string) => Promise<Diagnostic[]>,
     before: () => Promise<void>,
-    slides = false,
   ): Promise<void> {
     const chosen = await this.backend.chooseTarget(name);
     if (!chosen) return;
     const plain = chosen.replace(/\.pdf$/i, "");
-    const names = copyNames(editions, slides);
-    const files = editions.map(({ id }, rank) => ({ id, name: names[rank], path: `${plain}${names[rank] && ` - ${names[rank]}`}.pdf` }));
+    const files = copies.map(({ id, name }) => ({ id, name, path: `${plain}${name && ` - ${name}`}.pdf` }));
     // The system asked about the name that was typed.
     if (!(await this.mayReplace(files.map((file) => file.path).filter((path) => path !== chosen)))) return;
     this.exported = null;

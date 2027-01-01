@@ -80,6 +80,11 @@ pub(super) fn bookmark_name(prefix: &str, label: &str, rank: usize) -> String {
     format!("{prefix}{rank}_{safe}")
 }
 
+/// The name of the bookmark around the number alone of what has the bookmark `_Ref3_fig_tank`: `_RefN3_fig_tank`.
+pub(super) fn number_bookmark(bookmark: &str) -> String {
+    bookmark.replacen("_Ref", "_RefN", 1)
+}
+
 /// A name of a style of the document's own as an identifier of Word: its letters and
 /// digits. `Style` for a name that has none.
 pub(super) fn style_id(name: &str) -> String {

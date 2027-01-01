@@ -307,7 +307,7 @@ fn references_and_formulas() {
     let imported = import(&body, &[]);
     assert_eq!(
         written(&imported.document),
-        "+++\nlanguage = \"fr\"\n+++\n\n# Method {#sec:1}\n\nAs in @sec:1, @eq:1, page [@eq:1]{.page} and nowhere\n\n\
+        "+++\nlanguage = \"fr\"\n+++\n\n# Method {#sec:1}\n\nAs in @sec:1, [@eq:1]{.short}, page [@eq:1]{.page} and nowhere\n\n\
          $$ E = m c^2 $$ {#eq:1}\n"
     );
     assert_eq!(imported.diagnostics[0].code, "docx.reference");

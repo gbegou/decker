@@ -35,7 +35,7 @@ fn each_block_has_its_place() {
         found,
         [
             "\\section{Tides 🌊}\\label{sec:tides}",
-            "See \\autoref{sec:tides}, \\emph{calm}.",
+            "See \\hyperref[sec:tides]{Section~\\ref*{sec:tides}}, \\emph{calm}.",
             "\\item one",
             "\\item two",
             "\\item deeper",

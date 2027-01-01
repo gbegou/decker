@@ -1,140 +1,73 @@
-//! Cross-references with the words and the numbers of the pages.
+//! Cross-references as commands of LaTeX, with the words the pages have.
 //!
-//! `\autoref` writes a word and a number, but the words of `hyperref` are its own: "section 2", "Equation 3". The
-//! preamble gives it those of decker ("Section 2", "Equation (3)"), for what the text refers to. A target whose word
-//! LaTeX cannot tell, a section inside an appendix, has it written beside its number.
+//! The words are written out around the command that prints the number: `\hyperref[fig:tank]{Figure~\ref*{fig:tank}}`.
+//! `\autoref` would print a word of its own, neither that of the layout nor that of the sentence.
 
-use std::collections::{BTreeMap, HashMap};
-use std::fmt::Write as _;
+use decker_doc::{BlockKind, Piece, Says, Target};
+use decker_layout::Counted;
 
-use decker_doc::{BlockKind, Counted, Document, Numbers, Said, Target};
-use decker_layout::ResolvedLayout;
-use decker_text::{Reference, ReferenceForm};
+use super::blocks::bookmark;
+use super::{escape, Writer};
 
-use super::blocks::{environment_name, HEADINGS};
-use super::escape;
+impl Writer<'_> {
+    /// A cross-reference: the words its sentence says it with, and what each of its labels prints.
+    pub(super) fn reference(&self, pieces: &[Piece]) -> String {
+        pieces.iter().map(|piece| self.piece(piece)).collect()
+    }
 
-/// What the references of a document print.
-pub(super) struct Names {
-    /// What each label stands for.
-    labels: HashMap<String, Named>,
-    /// The word given to each counter of LaTeX that a reference named so far.
-    words: BTreeMap<String, String>,
-    /// Whether the class prints "Appendix" in the number of one.
-    says_appendix: bool,
-}
-
-/// What a label stands for, as LaTeX sees it.
-struct Named {
-    /// The name `hyperref` knows its counter by; `None` when that would not give the word.
-    counter: Option<String>,
-    /// The word before its number.
-    word: String,
-    /// It is in an appendix.
-    in_appendix: bool,
-}
-
-impl Names {
-    /// The names of a document.
-    pub(super) fn of(document: &Document, numbers: &Numbers, layout: &ResolvedLayout) -> Names {
-        let named = |target: &Target| {
-            let number = &target.number;
-            let block = &document.block(target.block)?.kind;
-            let in_appendix = number.kind == Counted::Appendix;
-            let counter = match (number.kind, block) {
-                (Counted::Equation, _) => String::from("equation"),
-                (Counted::Figure, _) => String::from("figure"),
-                (Counted::Panel, _) => String::from("subfigure"),
-                (Counted::Table, _) => String::from("table"),
-                (Counted::Code, _) => String::from("lstlisting"),
-                (_, BlockKind::Theorem(theorem)) => {
-                    environment_name(&theorem.kind, &layout.latex_class.journal().latex.defines)
-                }
-                (Counted::Appendix, BlockKind::Heading(heading)) if heading.level <= 1 => String::from("appendix"),
-                (Counted::Appendix, _) => String::new(),
-                (_, BlockKind::Heading(heading)) => {
-                    // Without chapters, the first level is the section.
-                    let rank = usize::from(heading.level.max(1)) - usize::from(layout.headings.chapters);
-                    (*HEADINGS.get(rank)?).to_string()
-                }
-                _ => return None,
-            };
-            // A heading without a number is not referred to by one.
-            let known = !number.text.is_empty();
-            let counter = Some(counter).filter(|counter| !counter.is_empty());
-            known.then(|| Named { counter, word: number.word.clone(), in_appendix })
+    /// A piece of a reference.
+    fn piece(&self, piece: &Piece) -> String {
+        let (label, before, shown, after) = match piece {
+            Piece::Words(words) => return escape(words),
+            Piece::Place { label, before, shown, after } => (label.as_str(), escape(before), *shown, escape(after)),
         };
-        let labels =
-            numbers.labels.iter().filter_map(|(label, target)| Some((label.clone(), named(target)?))).collect();
-        let says_appendix = layout.latex_class.journal().latex.says_appendix;
-        Names { labels, words: BTreeMap::new(), says_appendix }
+        // The star: without the link that `hyperref` makes of a number.
+        let star = if self.layout.references.links { "" } else { "*" };
+        // A class that numbers no heading has only the title of one to say.
+        let is_bare = self.layout.latex_class.journal().latex.bare_headings > 0;
+        match (shown, self.numbers.labels.get(label)) {
+            (Says::Page, _) => format!("{before}\\pageref{star}{{{label}}}{after}"),
+            (Says::Title, Some(target)) => self.title_of(target, label, is_bare),
+            (Says::Number, Some(target)) if is_bare && self.is_heading(target) => self.title_of(target, label, true),
+            (Says::Number, Some(target)) => self.number_of(target, label, &before, &after),
+            (_, None) => format!("{before}\\ref{star}{{{label}}}{after}"),
+        }
     }
 
-    /// The word before the number of a reference; `None` when it leads nowhere.
-    pub(super) fn word(&self, reference: &Reference) -> Option<String> {
-        self.labels.get(&reference.label).map(|named| named.word.clone())
-    }
-
-    /// The command of a reference. `\autoref` writes the word and the number: "Figure 2". `said` is how the sentence
-    /// says it: where the language has a small letter inside a sentence, `\autoref` is given that one, and a
-    /// reference that starts a sentence has its word written.
-    pub(super) fn command(&mut self, reference: &Reference, said: Option<&Said>) -> String {
-        let label = &reference.label;
-        let command = match reference.form {
-            ReferenceForm::Full => "autoref",
-            ReferenceForm::Number => "ref",
-            ReferenceForm::Parens => "eqref",
-            ReferenceForm::Page => "pageref",
+    /// The title of a heading, as a reference to it. `is_unknown` when the class does not give it to `\nameref`.
+    fn title_of(&self, target: &Target, label: &str, is_unknown: bool) -> String {
+        let title = match self.document.block(target.block).map(|block| &block.kind) {
+            // The words are enough: a title may itself hold a cross-reference.
+            Some(BlockKind::Heading(heading)) => escape(&bookmark(&heading.text)),
+            _ => escape(&target.title),
         };
-        if let (ReferenceForm::Full, Some(named)) = (reference.form, self.labels.get(label)) {
-            let article = said.map_or("", |said| said.article);
-            let word = match said {
-                Some(said) if said.is_lower => named.word.to_lowercase(),
-                _ => named.word.clone(),
-            };
-            let usual = || if said.is_some() { named.word.to_lowercase() } else { named.word.clone() };
-            let given =
-                named.counter.as_ref().map(|counter| self.words.entry(counter.clone()).or_insert_with(usual) == &word);
-            if given == Some(true) {
-                return format!("{article}\\autoref{{{label}}}");
-            }
-            let number = format!("\\ref*{{{label}}}");
-            let shown = match named.counter.as_deref() {
-                _ if named.in_appendix && self.says_appendix => number,
-                Some("equation") => format!("{}~({number})", escape(&word)),
-                _ => format!("{}~{number}", escape(&word)),
-            };
-            return format!("{article}\\hyperref[{label}]{{{shown}}}");
+        match (self.layout.references.links, is_unknown) {
+            (true, false) => format!("\\nameref{{{label}}}"),
+            (true, true) => format!("\\hyperref[{label}]{{{title}}}"),
+            (false, _) => title,
         }
-        format!("\\{command}{{{label}}}")
     }
 
-    /// The lines of the preamble that give `\autoref` its words; empty when nothing needs them.
-    pub(super) fn lines(&self) -> String {
-        if self.words.is_empty() {
-            return String::new();
+    /// The number of a thing, between the words around it.
+    fn number_of(&self, target: &Target, label: &str, before: &str, after: &str) -> String {
+        let links = self.layout.references.links;
+        let kind = target.number.kind;
+        if kind == Counted::Equation && links && (before, after) == ("(", ")") && self.equation_margin().is_empty() {
+            // The parentheses stay upright in a slanted text, too.
+            return format!("\\eqref{{{label}}}");
         }
-        let mut out = String::from("% The words of \\autoref.\n");
-        let mut names = String::new();
-        for (counter, word) in &self.words {
-            let word = escape(word);
-            // What these take after their name is what `\autoref` puts after it: a space, and the number.
-            let taken = match counter.as_str() {
-                "equation" => Some(format!("\\def\\bracketedequation~#1\\null{{{word}~(#1)\\null}}\n")),
-                "appendix" if self.says_appendix => Some(String::from("\\def\\bareappendix~{}\n")),
-                _ => None,
-            };
-            let _ = match taken {
-                Some(line) => {
-                    out.push_str(&line);
-                    let own = if counter == "equation" { "bracketedequation" } else { "bareappendix" };
-                    write!(names, "\\let\\{counter}autorefname\\{own}")
-                }
-                None => write!(names, "\\def\\{counter}autorefname{{{word}}}"),
-            };
+        // The number that some classes give to an appendix has its word already.
+        let says_appendix = kind == Counted::Appendix && self.layout.latex_class.journal().latex.says_appendix;
+        let before = if says_appendix { "" } else { before };
+        match (links, before.is_empty() && after.is_empty()) {
+            (true, true) => format!("\\ref{{{label}}}"),
+            (true, false) => format!("\\hyperref[{label}]{{{before}\\ref*{{{label}}}{after}}}"),
+            (false, _) => format!("{before}\\ref*{{{label}}}{after}"),
         }
-        // `babel` and `hyperref` give theirs where the document begins.
-        let _ = writeln!(out, "\\AtBeginDocument{{{names}}}");
-        out
+    }
+
+    /// Whether a thing is a heading.
+    fn is_heading(&self, target: &Target) -> bool {
+        self.document.block(target.block).is_some_and(|block| matches!(block.kind, BlockKind::Heading(_)))
     }
 }

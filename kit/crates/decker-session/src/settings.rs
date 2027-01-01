@@ -15,6 +15,7 @@
 //! notations_library = "/home/ana/papers/notations.toml"
 //! name = "Ana Silva"
 //! language = "fr"
+//! new_language = "en-GB"
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -34,6 +35,9 @@ pub const PICTURES_FILE: &str = "pictures.toml";
 
 /// The key of the settings file that holds the language of the interface.
 const LANGUAGE: &str = "language";
+
+/// The key of the settings file that holds the language new documents start in.
+const NEW_LANGUAGE: &str = "new_language";
 
 /// Which library file a setting is about. All are read, chosen and cleared the same way
 /// (see `library_file.rs`).
@@ -218,6 +222,20 @@ impl Settings {
         self.set(LANGUAGE, language.map(|language| toml::Value::String(language.to_string())))
     }
 
+    /// The language that new documents and presentations start in (`en-GB`); `None` for that of the interface.
+    pub fn new_language(&self) -> Option<String> {
+        self.table().ok()?.get(NEW_LANGUAGE)?.as_str().map(str::to_string)
+    }
+
+    /// Keeps the language that new documents start in; `None` for that of the interface.
+    ///
+    /// # Errors
+    ///
+    /// [`SettingsError`], as [`Settings::set_library`].
+    pub fn set_new_language(&self, language: Option<&str>) -> Result<(), SettingsError> {
+        self.set(NEW_LANGUAGE, language.map(|language| toml::Value::String(language.to_string())))
+    }
+
     /// Writes one setting (`None` removes it), keeping the others.
     pub(crate) fn set(&self, name: &str, value: Option<toml::Value>) -> Result<(), SettingsError> {
         let file = self.file().ok_or(SettingsError::NoFolder)?;
@@ -298,8 +316,13 @@ mod tests {
         assert_eq!(settings.language(), None);
         settings.set_language(Some("fr")).expect("written");
         assert_eq!(settings.language().as_deref(), Some("fr"));
+        // That of new documents is another choice.
+        assert_eq!(settings.new_language(), None);
+        settings.set_new_language(Some("en-GB")).expect("written");
         settings.set_language(None).expect("written");
-        assert_eq!(settings.language(), None);
+        assert_eq!((settings.language(), settings.new_language().as_deref()), (None, Some("en-GB")));
+        settings.set_new_language(None).expect("written");
+        assert_eq!(settings.new_language(), None);
     }
 
     #[test]

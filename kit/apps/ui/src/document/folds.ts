@@ -3,6 +3,7 @@
 
 import type { Storage } from "../settings/settings";
 import type { Words } from "../words/en";
+import { CAPTION_GROUPS, captionsDiffer } from "./captionFields";
 import { type Group, isOffered, valueAt } from "./fields";
 
 /** The groups that are open until the person folds or unfolds one. */
@@ -32,6 +33,8 @@ export function setGroup(storage: Storage, title: string, open: boolean): string
 
 /** Whether a field that shows in a group says something else than in `usual`, an object with the same fields. */
 export function differs(group: Group, object: unknown, usual: unknown): boolean {
+  // The fields of captions are those of one kind: what another has is said too.
+  if (CAPTION_GROUPS.includes(group.title)) return captionsDiffer(group.title, object as object, usual as object);
   const written = (of: unknown, path: string): string => JSON.stringify(valueAt(of, path) ?? null);
   return group.fields.some((field) => isOffered(field, object) && written(object, field.path) !== written(usual, field.path));
 }

@@ -515,7 +515,7 @@ mod tests {
         };
         let attrs = decker_doc::BlockAttrs { label: Some("fig:a".into()), ..decker_doc::BlockAttrs::default() };
         let no_file = document.insert(usize::MAX, attrs, BlockKind::Figure(figure));
-        let reference = decker_text::Reference { label: "fig:a".into(), form: decker_text::ReferenceForm::Full };
+        let reference = decker_text::Reference::to("fig:a", decker_text::ReferenceForm::Auto);
         let text = Text::from_inlines(vec![Inline::new(decker_text::InlineKind::Reference(reference))]);
         document.push(BlockKind::Paragraph(Paragraph { text }));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();

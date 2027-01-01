@@ -28,28 +28,22 @@ export const CITATION_FORMS: Record<CitationForm, keyof Words> = {
   YearOnly: "citation.yearOnly",
 };
 
-/** The name with a number, by what a label is of: its first letters say it (`eq:energy`), as in `label_kinds.rs`. */
-const REFERENCE_FULL: Record<string, keyof Words> = {
-  sec: "reference.section",
-  tab: "reference.table",
-  tbl: "reference.table",
-  eq: "reference.equation",
-  lst: "reference.listing",
-  thm: "reference.theorem",
+/** The ways to print a reference, in words: what shows until its examples are known. */
+export const REFERENCE_FORMS: Record<ReferenceForm, keyof Words> = {
+  Auto: "reference.asLayout",
+  Full: "form.full",
+  Short: "form.short",
+  Number: "form.number",
+  Parens: "form.parens",
+  Title: "form.title",
+  Page: "form.page",
+  WithPage: "form.withPage",
 };
 
-/**
- * The ways to print the cross-reference to a label, each shown by an example of what it is of. The number in
- * parentheses is for equations; it is offered elsewhere only when the reference has it already.
- */
-export function referenceForms(label: string, now: ReferenceForm): Partial<Record<ReferenceForm, keyof Words>> {
-  const kind = label.split(":")[0]!;
-  return {
-    Full: REFERENCE_FULL[kind] ?? "reference.full",
-    Number: "reference.number",
-    ...(kind === "eq" || now === "Parens" ? { Parens: "reference.parens" as const } : {}),
-    Page: "reference.page",
-  };
+/** What a field of labels gives: those typed, with a comma between two, the first apart. `null` when there is none. */
+export function labelsOf(typed: string): { label: string; more: string[] } | null {
+  const [label, ...more] = typed.split(/[,;\s]+/).map((one) => one.replace(/^@/, "")).filter(Boolean);
+  return label === undefined ? null : { label, more };
 }
 
 /** The ways to print an acronym. */

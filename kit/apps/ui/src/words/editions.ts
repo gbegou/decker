@@ -32,7 +32,6 @@ export const editions = {
   "edition.showsSlides": hint("Shows the slides tagged {tags}, and those without tags."),
   "edition.exportSlidesHint": hint("Choose the slides to export."),
   "edition.exportPowerPointHint": hint("Choose the slides to export. Every slide also writes those that aren't in the talk, as hidden slides that anyone can show."),
-  "edition.paper": option("Paper"),
   "edition.all": option("All editions"),
   "edition.allHint": hint("Writes one PDF for each edition you check. You choose the file name once."),
   "edition.allNone": error("Check at least one edition."),

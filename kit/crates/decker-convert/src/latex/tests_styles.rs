@@ -15,7 +15,7 @@ fn written(layout: &str, body: &str) -> Written {
 
 /// The words of the PDF LaTeX makes of it, one space between them, its pages apart; `None` on a computer that
 /// cannot make or read one.
-fn printed(written: &Written) -> Option<String> {
+pub(super) fn printed(written: &Written) -> Option<String> {
     for program in ["pdflatex", "pdftotext"] {
         Command::new(program).arg("-v").output().ok()?;
     }
@@ -95,7 +95,7 @@ fn headers_and_footers_are_written_and_the_first_page_has_no_header() {
 fn chapters_formulas_figures_and_notes_are_numbered_as_the_layout_says() {
     let layout =
         "[layout.headings]\nchapters = true\nnumbering = \"Partie I.1\"\n\n[layout.notes]\nnumbering = \"a\"\n\n\
-                  [layout.captions]\ntable_name = \"Tab.\"\n\n[layout.running]\nheader = { left = \"{section}\" }";
+                  [layout.captions.kinds.table]\nname = \"Tab.\"\n\n[layout.running]\nheader = { left = \"{section}\" }";
     let text =
         "# Preface {.unnumbered}\n\nText.^[A note.]\n\n# First\n\n$$ a = b $$ {#eq:a}\n\n## Inside\n\nSee @eq:a \
                 and @tab:t.\n\n| a |\n|---|\n| b |\n\n: Words. {#tab:t}\n\n\\newpage\n\nMore.\n";

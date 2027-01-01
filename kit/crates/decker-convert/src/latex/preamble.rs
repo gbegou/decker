@@ -10,8 +10,8 @@
 
 use std::fmt::Write as _;
 
-use decker_doc::{Block, BlockKind, FileMetadata, Theorem};
-use decker_layout::{Journal, NameStyle, Numeral};
+use decker_doc::{FileMetadata, Theorem};
+use decker_layout::{Journal, Numeral};
 
 use super::blocks::environment_name;
 use super::floats::number;
@@ -67,6 +67,28 @@ const SOLUTION: &str = r"\newenvironment{solution}[1][]{\par\addvspace{\medskipa
 ";
 
 impl Writer<'_> {
+    /// The lines of the packages that the body asked for, but those the class loads itself or clashes with.
+    fn package_lines(&mut self, journal: &Journal) -> String {
+        let wanted = |package: &str| !journal.latex.not_loaded.iter().any(|name| name == package);
+        let mut out = String::new();
+        // First the packages of the table, in its order, then those the formulas asked
+        // for, which the table does not know.
+        for (package, options) in PACKAGES {
+            if self.packages.remove(package) && wanted(package) {
+                match journal.latex.package_lines.get(package) {
+                    Some(line) => out.push_str(&format!("{line}\n")),
+                    None => out.push_str(&usepackage(package, options)),
+                }
+            }
+        }
+        for package in self.packages.iter().filter(|package| !matches!(**package, "amsmath" | "amssymb")) {
+            if wanted(package) {
+                out.push_str(&usepackage(package, ""));
+            }
+        }
+        out
+    }
+
     /// The preamble: everything before `\begin{document}`. It is written after the
     /// body, which tells what it has to declare.
     /// `text` is what follows it, whose characters say what LuaLaTeX has to be told.
@@ -100,23 +122,9 @@ impl Writer<'_> {
         if self.notations.is_some() {
             self.packages.extend(["nomencl", "acro"]);
         }
-        // First the packages of the table, in its order, then those the formulas asked
-        // for, which the table does not know.
-        for (package, options) in PACKAGES {
-            if self.packages.remove(package) && wanted(package) {
-                match journal.latex.package_lines.get(package) {
-                    Some(line) => out.push_str(&format!("{line}\n")),
-                    None => out.push_str(&usepackage(package, options)),
-                }
-            }
-        }
-        for package in self.packages.iter().filter(|package| !matches!(**package, "amsmath" | "amssymb")) {
-            if wanted(package) {
-                out.push_str(&usepackage(package, ""));
-            }
-        }
+        out.push_str(&self.package_lines(journal));
         if own {
-            out.push_str(&self.looks_of_captions());
+            out.push_str(&self.captions());
             out.push_str(&self.paragraphs());
         }
         if self.cited {
@@ -125,7 +133,10 @@ impl Writer<'_> {
         if wanted("hyperref") {
             out.push_str("\\usepackage{hyperref}\n");
         }
-        out.push_str(&self.names.lines());
+        if !own {
+            out.push_str(&self.captions_of_journal());
+        }
+        out.push_str(&self.equation_margin());
         if !journal.latex.preamble.is_empty() {
             let _ = writeln!(out, "{}", journal.latex.preamble);
         }
@@ -195,25 +206,6 @@ impl Writer<'_> {
         }
         let _ = writeln!(out, "\\usepackage[{}]{{geometry}}", sides.join(", "));
         out
-    }
-
-    /// The captions of the layout, where LaTeX prints others. A journal's class has its own.
-    fn looks_of_captions(&self) -> String {
-        let captions = &self.layout.captions;
-        let mut lines = Vec::new();
-        match captions.name_style {
-            NameStyle::Plain => {}
-            NameStyle::Bold => lines.push("\\captionsetup{labelfont=bf}\n"),
-            NameStyle::SmallCaps => lines.push("\\captionsetup{labelfont=sc}\n"),
-        }
-        // LaTeX knows sizes by name: a caption clearly smaller than the text is `small`.
-        if captions.panel_size < 0.95 && self.document.blocks().iter().any(has_panels) {
-            lines.push("\\captionsetup[subfigure]{font=small}\n");
-        }
-        if lines.is_empty() {
-            return String::new();
-        }
-        format!("\\usepackage{{caption}}\n{}", lines.concat())
     }
 
     /// Whether the first paragraph after a heading is pushed in, where the layout and LaTeX do not agree:
@@ -314,6 +306,7 @@ impl Writer<'_> {
         // The class of Astronomy & Astrophysics has a `\newtheorem` of its own, which takes two fonts as well.
         let fonts =
             if journal.latex.classes.iter().any(|class| class == "aa") { "{\\bfseries}{\\itshape}" } else { "" };
+        let mut chosen = String::new();
         for kind in &self.theorems {
             let environment = environment_name(kind, defined);
             if kind == Theorem::SOLUTION {
@@ -321,14 +314,16 @@ impl Writer<'_> {
             }
             // `proof` is an environment `amsthm` already has.
             if kind != "proof" && !defined.contains(&environment) {
-                let title = escape(&self.layout.words.theorem(kind));
+                let title = self.theorem_word(kind);
+                let style = self.theorem_style(kind);
+                // A style is that of all that is declared after it.
+                if style != chosen {
+                    out.push_str(if style.is_empty() { "\\theoremstyle{plain}\n" } else { &style });
+                    chosen.clone_from(&style);
+                }
                 // With the star, no number: remarks and examples have none on the pages.
                 let star = if (Theorem { kind: kind.clone(), ..Theorem::default() }).is_numbered() { "" } else { "*" };
                 let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}{fonts}", environment);
-                // What `\autoref` writes before the number: hyperref knows the word of a theorem only.
-                if star.is_empty() {
-                    let _ = writeln!(out, "\\providecommand{{\\{environment}autorefname}}{{{title}}}");
-                }
             }
         }
         if self.has_apart || self.theorems.contains(Theorem::SOLUTION) {
@@ -351,10 +346,6 @@ impl Writer<'_> {
 }
 
 /// Whether a block is a figure of several pictures, with a caption each.
-fn has_panels(block: &Block) -> bool {
-    matches!(&block.kind, BlockKind::Figure(figure) if figure.pictures.len() > 1)
-}
-
 /// Whether a citation style cites by number, by its name.
 pub(super) fn is_numbered(style: &str) -> bool {
     let style = style.to_lowercase();

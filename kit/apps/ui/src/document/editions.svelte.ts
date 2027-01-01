@@ -93,15 +93,22 @@ export function toHandOut(editions: readonly Edition[]): Edition[] {
   return editions.filter((edition) => !hasOwn || edition.id !== EVERYTHING);
 }
 
+/** An edition to write a file of, and what tells that file from the others. */
+export interface EditionCopy {
+  id: string;
+  name: string;
+}
+
 /**
  * What tells the files of several editions apart, in the order given: "Answer key" for "exam - Answer key.pdf". Empty
  * for the copy a document gives by itself, which keeps the name the person typed; in an exam it is the paper. Two
- * editions with one name have their ids too, so that no file is written over another.
+ * editions with one name have their ids too, so that no file is written over another. `words` are the names of the
+ * editions nobody named, in the language of the document and not in that of the interface: others get the files.
  */
-export function copyNames(editions: readonly Edition[], slides = false): string[] {
+export function copyNames(editions: readonly Edition[], words: Partial<Record<string, string>>): string[] {
   const isExam = editions.some((edition) => edition.id === "questions" || edition.id === "booklet");
-  const plain = isExam ? say("edition.paper") : "";
-  const names = editions.map((edition) => (edition.id === "" && !edition.name ? plain : fileNameOf(editionName(edition, slides))));
+  const plain = isExam ? (words.paper ?? "") : "";
+  const names = editions.map((edition) => (edition.id === "" && !edition.name ? plain : fileNameOf(edition.name || (words[edition.id] ?? edition.id))));
   // Some systems take "Key" and "key" for one file.
   const alike = (name: string): number => names.filter((one) => one.toLowerCase() === name.toLowerCase()).length;
   return names.map((name, rank) => (alike(name) > 1 ? `${name} (${editions[rank]?.id ?? rank})` : name));

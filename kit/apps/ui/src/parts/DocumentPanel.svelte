@@ -10,6 +10,7 @@
 <script lang="ts">
   import { keptFields, provideUnsent } from "../document/kept.svelte";
   import { tick } from "svelte";
+  import { CAPTION_GROUPS, captionGroups, changedKinds, withKind, withoutKind } from "../document/captionFields";
   import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
   import { openGroups, setGroup } from "../document/folds";
   import { institutionsOf, setInstitutions } from "../document/authors";
@@ -17,6 +18,7 @@
   import type { OpenDocument } from "../document/open.svelte";
   import { plainOf, textOf } from "../document/plain";
   import type { Author } from "../wire/Author";
+  import type { KindSample } from "../wire/KindSample";
   import type { Layout } from "../wire/Layout";
   import type { Metadata } from "../wire/Metadata";
   import type { TagSettings } from "../wire/TagSettings";
@@ -28,6 +30,7 @@
   import Editions from "./inspect/Editions.svelte";
   import Tags from "./inspect/Tags.svelte";
   import Fields from "./inspect/Fields.svelte";
+  import KindExamples from "./inspect/KindExamples.svelte";
   import Icon from "../icons/Icon.svelte";
 
   interface Props {
@@ -49,6 +52,17 @@
   /** The layouts a document can start from. They do not change: asked once. */
   let bases: Layout[] = $state([]);
 
+  /** What the captions and the references of each kind look like. */
+  let samples = $state.raw<KindSample[]>([]);
+  /** The kind whose captions and references have fields; `null` for those of the whole document. */
+  let kind: string | null = $state(null);
+  /** Its example; `null` when an undone change took the last block of a kind of the author's own. */
+  const sample = $derived(samples.find((one) => one.key === kind) ?? null);
+  const groups = $derived.by(() => {
+    const own = captionGroups(sample?.key ?? null, sample?.has);
+    return LAYOUT.map((group) => own.find((one) => one.title === group.title) ?? group);
+  });
+
   /** How many changes were made in this panel. */
   let changes = 0;
 
@@ -67,6 +81,7 @@
       meta = whole?.meta ?? null;
       layout = whole?.layout ?? null;
     });
+    void document.kindSamples().then((found) => (samples = found));
     // An answer booklet is offered for a document with answer spaces.
     void document.editionsAndPoints().then((offered) => {
       hasAnswers = offered.editions.some((edition) => edition.exam.answers !== "space");
@@ -165,6 +180,8 @@
     wanted = null;
     const group = LAYOUT.find((group) => group.fields.some((field) => field.path === name));
     if (group) fold(group.title, true);
+    // The fields found by their names are those of the whole document.
+    if (group && CAPTION_GROUPS.includes(group.title)) kind = null;
     // The fields are drawn after this: `tick` waits for them.
     void tick().then(() => {
       // One that does nothing now is not there ("Left" on one side of the sheet): what it needs is.
@@ -197,6 +214,18 @@
     return known(name) ? say(name) : base;
   };
 </script>
+
+{#snippet aboutKind(title: string)}
+  {#if layout && samples.length > 0 && (title === "layout.captions" || title === "layout.references")}
+    <KindExamples
+      {samples}
+      kind={sample?.key ?? null}
+      changed={changedKinds(layout)}
+      of={title === "layout.captions" ? "captions" : "references"}
+      onchoose={(chosen) => (kind = chosen)}
+    />
+  {/if}
+{/snippet}
 
 <section bind:this={panel} class="pane whole" aria-label={say("whole.title")}>
   <h2>{say("whole.title")}</h2>
@@ -332,11 +361,12 @@
       </select>
     </label>
     <Fields
-      of={$state.snapshot(layout) as Layout}
-      groups={LAYOUT}
+      of={withKind($state.snapshot(layout) as Layout, sample?.key ?? null)}
+      {groups}
+      over={aboutKind}
       folds={{ open, usual: bases.find((base) => base.base === layout?.base) ?? null, onfold: fold }}
       ontake={(family, chosen) => document.takeFont(family, chosen)}
-      onchange={(changed) => layout && setLayout(withChapterSize(layout, changed))}
+      onchange={(changed) => layout && setLayout(withChapterSize(layout, withoutKind(changed, layout, sample?.key ?? null)))}
     />
   {/if}
 </section>

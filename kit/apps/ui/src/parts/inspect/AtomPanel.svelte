@@ -5,11 +5,13 @@
 -->
 <script lang="ts">
   import { keptFields } from "../../document/kept.svelte";
-  import { ACRONYM_FORMS, CITATION_FORMS, referenceForms } from "../../document/atoms";
+  import { ACRONYM_FORMS, CITATION_FORMS, labelsOf, REFERENCE_FORMS } from "../../document/atoms";
   import type { AcronymForm } from "../../wire/AcronymForm";
   import type { CitationForm } from "../../wire/CitationForm";
+  import type { FormSample } from "../../wire/FormSample";
   import type { InlineKind } from "../../wire/InlineKind";
   import type { Offer } from "../../wire/Offer";
+  import type { Reference } from "../../wire/Reference";
   import type { ReferenceForm } from "../../wire/ReferenceForm";
   import type { Words } from "../../words/en";
   import { say } from "../../words/words";
@@ -31,10 +33,12 @@
     names?: (typed: string) => Promise<Offer[]>;
     /** Whether a formula can have a color and be displayed: on a slide. */
     looks?: boolean;
+    /** What a reference prints in each form it can have, in the language of the text. */
+    examples?: (reference: Reference) => Promise<FormSample[]>;
     /** What is known of the entries cited, and how their formulas are drawn. */
     library?: { summaries: (keys: string[]) => Promise<EntrySummary[]>; draw: (symbols: Spelled[]) => Promise<(string | null)[]> };
   }
-  let { atom: given, onchange, ondone, names, latex, looks = false, library }: Props = $props();
+  let { atom: given, onchange, ondone, names, latex, looks = false, library, examples }: Props = $props();
   /**
    * The atom with the changes made here, until the session gives it back: the page of a second entry
    * cited, typed right after that of the first, starts from it, or it would undo it.
@@ -53,6 +57,16 @@
     let late = false;
     if (keys.length === 0) summaries = [];
     else void library?.summaries(keys).then((found) => late || (summaries = found));
+    return () => (late = true);
+  });
+
+  /** What the reference prints in each form. */
+  let printed: FormSample[] = $state.raw([]);
+  $effect(() => {
+    const reference = atom.type === "Reference" ? atom.value : null;
+    let late = false;
+    if (!reference) printed = [];
+    else void examples?.(reference).then((found) => late || (printed = found));
     return () => (late = true);
   });
 
@@ -131,10 +145,39 @@
 {:else if atom.type === "Reference"}
   {@const reference = atom.value}
   <h2>{say("inspector.reference")}</h2>
-  <p class="keys">{reference.label}</p>
-  {@render forms("reference.form", reference.form, referenceForms(reference.label, reference.form), (form) =>
-    change({ type: "Reference", value: { ...reference, form: form as ReferenceForm } }),
-  )}
+  <label>
+    <span>{say("reference.labels")}</span>
+    <input
+      class="keys"
+      spellcheck="false"
+      autocomplete="off"
+      data-tip={say("reference.labelsTitle")}
+      {@attach kept(() => [reference.label, ...(reference.more ?? [])].join(", "), (typed) => {
+        const labels = labelsOf(typed);
+        if (!labels) return false;
+        change({ type: "Reference", value: { ...reference, ...labels } });
+      })}
+    />
+  </label>
+  <label>
+    <span>{say("reference.form")}</span>
+    <select
+      bind:this={form}
+      data-field="reference-form"
+      value={reference.form}
+      onchange={(event) => {
+        change({ type: "Reference", value: { ...reference, form: event.currentTarget.value as ReferenceForm } });
+        ondone();
+      }}
+    >
+      <!-- Each form is shown as it prints there: "figure 3", "(3)". -->
+      {#each printed as one (one.form)}
+        <option value={one.form}>{one.form === "Auto" ? say("reference.auto", { example: one.printed }) : one.printed}</option>
+      {:else}
+        <option value={reference.form}>{say(REFERENCE_FORMS[reference.form])}</option>
+      {/each}
+    </select>
+  </label>
 {:else if atom.type === "Acronym"}
   {@const acronym = atom.value}
   <h2>{say("inspector.acronym")}</h2>

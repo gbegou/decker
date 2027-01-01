@@ -419,11 +419,16 @@ fn pdf_check(open: &OpenPresentation, choices: &PdfChoices) -> Reply {
     // One that is not there, or has no slide, is said by the export itself.
     let all = CopyOf { edition: Some(EVERYTHING), values: None };
     let printed = open.for_file(Audience::Reads, choices.copied()).or_else(|_| open.for_file(Audience::Reads, all));
+    let mut edition_names = decker_layout::words(&presentation.meta.language).editions.clone();
+    if let Some(every_slide) = edition_names.remove("slides") {
+        edition_names.insert(EVERYTHING.to_string(), every_slide);
+    }
     Reply::PdfCheck {
         problems: printed.map(|printed| check_slides_pdf(&printed, choices)).unwrap_or_default(),
         written: Box::new(choices.written(&presentation.meta)),
         editions: presentation.editions(),
         value_files: open.folder().value_files(),
+        edition_names,
     }
 }
 

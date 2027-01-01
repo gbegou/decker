@@ -13,6 +13,8 @@ import { Catalog } from "./catalog";
 
 /** Where the web view keeps the choice. */
 const KEPT = "decker.language";
+/** Where it keeps the language that new documents start in. */
+const KEPT_NEW = "decker.newLanguage";
 /** The language of the table in the code. */
 const ENGLISH = "en";
 
@@ -22,7 +24,7 @@ const fileOf = (language: string): string => `./languages/${language}.po`;
 /** The languages the interface has, by their tags. */
 export const languages: string[] = [ENGLISH, ...Object.keys(files).map((path) => path.replace(/^.*\/|\.po$/g, ""))].sort();
 
-const now = $state<{ catalog: Catalog | null; choice: string | null }>({ catalog: null, choice: null });
+const now = $state<{ catalog: Catalog | null; choice: string | null; forNew: string | null }>({ catalog: null, choice: null, forNew: null });
 /** The program behind this window, which keeps the choice for the others. */
 let keeper: Backend | null = null;
 /** The number of the last change: one that loads slowly does not undo a newer one. */
@@ -32,6 +34,8 @@ let asked = 0;
 export const catalog = (): Catalog | null => now.catalog;
 /** What the person chose; `null` for the language of the system. */
 export const chosenLanguage = (): string | null => now.choice;
+/** The language that new documents start in, by its tag (`en-GB`); `null` for that of the interface. */
+export const newLanguage = (): string | null => now.forNew;
 /** The language shown. */
 export const shownLanguage = (): string => now.catalog?.language ?? ENGLISH;
 
@@ -57,11 +61,14 @@ export const dateLocale = (): string | undefined =>
 /** Where English and French are written in ways of their own, that decker can spell. */
 const OWN_REGIONS: Record<string, string[]> = { en: ["US", "GB", "CA", "AU"], fr: ["CA", "CH", "BE"] };
 
+/** The locale of a new document: the language chosen for them, or that of the interface. */
+export const localeOfNew = (chosen = newLanguage()): string => (chosen?.includes("-") ? chosen : localeFor(chosen ?? shownLanguage()));
+
 /**
- * The locale a new document takes its language and its paper from: the interface's language, as the person's system has it
+ * The locale a new document takes its language and its paper from: this language, as the person's system has it
  * ("fr-CA"). For a language the system does not have, the region of the system is kept when it has a way of its own.
  */
-export function localeOfNew(shown = shownLanguage(), system: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages): string {
+export function localeFor(shown: string, system: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages): string {
   const [own = ENGLISH] = shown.split("-");
   const same = system.find((tag) => tag.split("-")[0] === own);
   if (same || shown !== own) return same ?? shown;
@@ -93,6 +100,8 @@ function tellKeeper(): void {
 export async function startLanguage(): Promise<void> {
   // Another window of this program changed it.
   window.addEventListener("storage", (event) => event.key === KEPT && void show(event.newValue || null));
+  now.forNew = localStorage.getItem(KEPT_NEW) || null;
+  window.addEventListener("storage", (event) => event.key === KEPT_NEW && (now.forNew = event.newValue || null));
   await show(localStorage.getItem(KEPT) || null);
 }
 
@@ -102,7 +111,9 @@ export async function followLanguage(backend: Backend): Promise<void> {
   tellKeeper();
   const turn = asked;
   try {
-    const { language } = await libraryOptions(backend);
+    const before = now.forNew;
+    const { language, new_language } = await libraryOptions(backend);
+    if (before === now.forNew) keepNew(new_language);
     // A choice made while the answer was on its way is the newest one.
     if (turn !== asked || language === now.choice) return;
     keep(language);
@@ -117,6 +128,17 @@ export async function chooseLanguage(choice: string | null): Promise<void> {
   keep(choice);
   await show(choice);
   if (keeper) await libraryOptions(keeper, { type: "SetLanguage", value: { language: choice } }).catch(() => undefined);
+}
+
+/** Chooses the language that new documents start in, for every program of decker; `null` for that of the interface. */
+export async function chooseNewLanguage(choice: string | null): Promise<void> {
+  keepNew(choice);
+  if (keeper) await libraryOptions(keeper, { type: "SetNewLanguage", value: { language: choice } }).catch(() => undefined);
+}
+
+function keepNew(choice: string | null): void {
+  now.forNew = choice;
+  localStorage.setItem(KEPT_NEW, choice ?? "");
 }
 
 const keep = (choice: string | null): void => localStorage.setItem(KEPT, choice ?? "");

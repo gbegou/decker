@@ -122,10 +122,10 @@ fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
     let (labels, entries) = (checked.others.labels_with(checked.document), entries(checked));
     for atom in atoms(checked.document) {
         let InlineKind::Reference(reference) = atom.kind else { continue };
-        if !labels.contains(&reference.label) {
+        for label in reference.labels().filter(|label| !labels.contains(*label)) {
             // The key of an entry that looks like a label, in a file written by hand.
-            if entries.contains(reference.label.as_str()) {
-                let key = &reference.label;
+            if entries.contains(label.as_str()) {
+                let key = label;
                 let message =
                     format!("\"{key}\" is read as a cross-reference, but it's an entry in your bibliography.");
                 let hint =
@@ -133,8 +133,8 @@ fn unknown_references(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
                 found.push(Diagnostic::error("reference.entry", atom.place(), message).with_hint(hint));
                 continue;
             }
-            let kind = kind_of_label(&reference.label).unwrap_or("figure, section, table or equation");
-            let message = format!("No {kind} has the label \"{}\".", reference.label);
+            let kind = kind_of_label(label).unwrap_or("figure, section, table or equation");
+            let message = format!("No {kind} has the label \"{label}\".");
             let hint = "Give the label to what you mean, in its Properties, or correct the reference.";
             found.push(Diagnostic::error("reference.unknown", atom.place(), message).with_hint(hint));
         }
@@ -336,10 +336,10 @@ mod tests {
         assert_eq!(
             said,
             [
-                "\"fig:a\" is the label of a figure, not an entry.",
-                "\"fig:b\" is the label of a figure, not an entry.",
                 "No section has the label \"sec:b\".",
                 "No equation has the label \"eq:c\".",
+                "No figure has the label \"fig:a\".",
+                "No figure has the label \"fig:b\".",
             ]
         );
     }

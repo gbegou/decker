@@ -190,7 +190,7 @@ fn what_a_solution_numbers_leaves_the_other_numbers_as_they_are() {
     assert!(latex.contains("\\newenvironment{solution}"), "{latex}");
     assert!(latex.contains("\\begin{solution}[Bernoulli]\nBernoulli.\n\\end{solution}"), "{latex}");
     let markdown = crate::pandoc::write(&Printed::of(&document)).markdown;
-    assert!(markdown.contains("\\tag{S1}") && markdown.contains("Figure S1: Bernoulli"), "{markdown}");
+    assert!(markdown.contains("\\tag{S1}") && markdown.contains("Figure\u{a0}S1. Bernoulli"), "{markdown}");
     assert!(markdown.contains("{#eq:q}") && markdown.contains("{#fig:q}"), "{markdown}");
     let word = crate::docx::write(&Printed::of(&document), folder.path()).expect("written").bytes;
     let mut parts = Vec::new();

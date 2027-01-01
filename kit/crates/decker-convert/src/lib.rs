@@ -271,6 +271,8 @@ pub fn import_presentation(
 #[cfg(test)]
 mod tests_answers;
 #[cfg(test)]
+mod tests_captions;
+#[cfg(test)]
 mod tests_editions;
 #[cfg(test)]
 mod tests_notation_languages;

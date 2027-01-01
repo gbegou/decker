@@ -3,9 +3,11 @@
 //! A reference to something in another chapter leads nowhere in that file: it's written as the words it
 //! prints, "Figure 2.1".
 
-use decker_doc::{Block, BlockId, BlockKind, Counted, Diagnostic, Document, Number, Numbers, Place};
-use decker_layout::{resolve, ResolvedLayout};
-use decker_text::{InlineKind, Reference, ReferenceForm, Text};
+use decker_doc::{
+    references_in_words, Block, BlockId, BlockKind, Diagnostic, Document, InSentence, Numbers, Piece, Place, Says,
+};
+use decker_layout::{resolve, Counted, ResolvedLayout};
+use decker_text::{InlineKind, Reference, Text};
 
 use crate::ConvertError;
 
@@ -41,25 +43,21 @@ pub(crate) fn cut(document: &Document, file: &str) -> Result<ChapterOnly, Conver
         .iter()
         .map(|block| {
             let language = block.attrs.language.as_deref().unwrap_or(&document.meta.language);
-            let words = layout.in_language(language);
             let mut block = block.clone();
+            let is_away = |label: &str| numbers.labels.get(label).is_some_and(|target| !is_here(target.block));
+            // Several things under one word are all written when one is elsewhere.
+            let away = |reference: &Reference| reference.labels().any(|label| is_away(label));
             for part in block.kind.parts() {
                 let Some(text) = block.kind.text(&part) else { continue };
-                let away = |reference: &Reference| {
-                    let target = numbers.labels.get(&reference.label)?;
-                    (!is_here(target.block)).then_some((reference.form, &target.number, target.block))
+                let Some(written) = references_in_words(text, language, &numbers.labels, &layout, &away) else {
+                    continue;
                 };
-                let said = |(form, number, target): (ReferenceForm, &Number, BlockId)| {
-                    if form == ReferenceForm::Page {
-                        let message = "The page of something in another chapter is not known: \"?\" is written.";
-                        diagnostics.push(Diagnostic::warning("chapter.page", Place::Block(block.id), message));
-                    }
-                    printed(form, number, &words).unwrap_or_else(|| title_of(document, target))
-                };
-                if let Some(text) = replaced(text, &away, said) {
-                    if let Some(place) = block.kind.text_mut(&part) {
-                        *place = text;
-                    }
+                if says_page(text, language, &numbers, &layout, &away) {
+                    let message = "The page of something in another chapter is not known: \"?\" is written.";
+                    diagnostics.push(Diagnostic::warning("chapter.page", Place::Block(block.id), message));
+                }
+                if let Some(place) = block.kind.text_mut(&part) {
+                    *place = written;
                 }
             }
             block
@@ -109,67 +107,26 @@ fn starts(blocks: &[Block], start: usize, numbers: &Numbers) -> [usize; 6] {
     counts.map(|count| count.max(1))
 }
 
-/// What a reference prints; `None` for one that says the title of a heading without a number.
-fn printed(form: ReferenceForm, number: &Number, layout: &ResolvedLayout) -> Option<String> {
-    let text = match form {
-        ReferenceForm::Page => String::from("?"),
-        ReferenceForm::Parens => format!("({})", number.text),
-        ReferenceForm::Number => number.text.clone(),
-        ReferenceForm::Full if number.text.is_empty() => return None,
-        ReferenceForm::Full if number.kind == Counted::Equation => {
-            format!("{}\u{a0}({})", number.word_in(layout), number.text)
-        }
-        ReferenceForm::Full => format!("{}\u{a0}{}", number.word_in(layout), number.text),
-    };
-    Some(text)
-}
-
-/// The words of a heading.
-fn title_of(document: &Document, block: BlockId) -> String {
-    match document.block(block).map(|block| &block.kind) {
-        Some(BlockKind::Heading(heading)) => crate::words::words(&heading.text),
-        _ => String::new(),
-    }
-}
-
-/// A text with the references that `away` finds replaced by what `said` makes of them, in its notes too; `None`
-/// when it has none.
-fn replaced<'a, T>(
+/// Whether one of the references that `away` finds in a text, or in its notes, says a page.
+fn says_page(
     text: &Text,
-    away: &impl Fn(&Reference) -> Option<T>,
-    mut said: impl FnMut(T) -> String + 'a,
-) -> Option<Text> {
-    fn walk<T>(
-        text: &Text,
-        away: &impl Fn(&Reference) -> Option<T>,
-        said: &mut dyn FnMut(T) -> String,
-    ) -> Option<Text> {
-        let mut changed = false;
-        let mut inlines = Vec::new();
-        for inline in text.inlines() {
-            let mut inline = inline.clone();
-            match &mut inline.kind {
-                InlineKind::Reference(reference) => {
-                    if let Some(found) = away(reference) {
-                        changed = true;
-                        if let Some(plain) = Text::plain(&said(found)).inlines().first() {
-                            inline.kind = plain.kind.clone();
-                        }
-                    }
-                }
-                InlineKind::Note(note) => {
-                    if let Some(content) = walk(&note.content, away, said) {
-                        changed = true;
-                        note.content = content;
-                    }
-                }
-                _ => {}
-            }
-            inlines.push(inline);
+    language: &str,
+    numbers: &Numbers,
+    layout: &ResolvedLayout,
+    away: &dyn Fn(&Reference) -> bool,
+) -> bool {
+    let said = InSentence::of(text, language, &|label| numbers.labels.get(label), layout);
+    let is_page = |piece: &Piece| matches!(piece, Piece::Place { shown: Says::Page, .. });
+    let mut at = 0;
+    text.inlines().iter().any(|inline| {
+        let here = at;
+        at += inline.len();
+        match &inline.kind {
+            InlineKind::Reference(reference) => away(reference) && said.pieces(here).iter().any(is_page),
+            InlineKind::Note(note) => says_page(&note.content, language, numbers, layout, away),
+            _ => false,
         }
-        changed.then(|| Text::from_inlines(inlines))
-    }
-    walk(text, away, &mut said)
+    })
 }
 
 #[cfg(test)]

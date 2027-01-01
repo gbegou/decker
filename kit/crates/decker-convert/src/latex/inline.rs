@@ -4,15 +4,13 @@
 //! numbers things itself: a co-author can go on with the file. Words that a tracked change removed
 //! are left out.
 
-use decker_doc::{Block, BlockId, BlockKind, Diagnostic, InSentence, Place, Said};
+use decker_doc::{BlockId, Diagnostic, InSentence, Place};
 use decker_science::notations::flat_name;
 use decker_text::language::is_french;
 use decker_text::{
-    Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, CitationItem, InlineKind, Reference,
-    ReferenceForm, Script, Text,
+    Acronym, AcronymForm, Change, CharStyle, Citation, CitationForm, CitationItem, InlineKind, Script, Text,
 };
 
-use super::blocks::bookmark;
 use decker_layout::fill;
 
 use super::formula::formula;
@@ -27,7 +25,10 @@ impl Writer<'_> {
     pub(super) fn text(&mut self, text: &Text, block: BlockId) -> String {
         let mut out = String::new();
         let languages = text.languages();
-        let said = InSentence::of(text, &self.language, |reference, _| self.names.word(reference));
+        let said = {
+            let target_of = |label: &str| self.numbers.labels.get(label);
+            InSentence::of(text, &self.language, &target_of, &self.layout)
+        };
         let mut next = 0;
         for (inline, language) in text.inlines().iter().zip(languages) {
             let at = next;
@@ -59,7 +60,7 @@ impl Writer<'_> {
                     });
                 }
                 InlineKind::Citation(citation) => out.push_str(&self.citation(citation)),
-                InlineKind::Reference(reference) => out.push_str(&self.reference(reference, said.said(at))),
+                InlineKind::Reference(_) => out.push_str(&self.reference(said.pieces(at))),
                 InlineKind::IndexMark(mark) => {
                     self.packages.insert("makeidx");
                     out.push_str(&format!("\\index{{{}}}", index_entry(&mark.entry)));
@@ -217,33 +218,6 @@ impl Writer<'_> {
             AcronymForm::Plural => "acp",
         };
         format!("\\{command}{{{}}}", flat_name(&acronym.key))
-    }
-}
-
-impl Writer<'_> {
-    /// A cross-reference. A class that numbers no heading has only the title of one to say.
-    fn reference(&mut self, reference: &Reference, said: Option<&Said>) -> String {
-        // `\eqref` is for equations: it writes the parentheses upright in a slanted text, too.
-        let is_equation = |found: &Block| {
-            found.attrs.label.as_ref() == Some(&reference.label) && matches!(found.kind, BlockKind::Equation(_))
-        };
-        if reference.form == ReferenceForm::Parens && !self.document.blocks().iter().any(is_equation) {
-            let number = Reference { form: ReferenceForm::Number, ..reference.clone() };
-            return format!("({})", self.names.command(&number, None));
-        }
-        if reference.form == ReferenceForm::Page || self.layout.latex_class.journal().latex.bare_headings == 0 {
-            return self.names.command(reference, said);
-        }
-        let (label, document) = (&reference.label, self.document);
-        let title = document.blocks().iter().find_map(|found| match &found.kind {
-            BlockKind::Heading(heading) if found.attrs.label.as_ref() == Some(label) => Some(&heading.text),
-            _ => None,
-        });
-        // The words of the title are enough: it may itself hold a cross-reference.
-        match title {
-            Some(title) => format!("\\hyperref[{label}]{{{}}}", escape(&bookmark(title))),
-            None => self.names.command(reference, said),
-        }
     }
 }
 

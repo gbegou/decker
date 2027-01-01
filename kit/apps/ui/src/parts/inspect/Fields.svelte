@@ -4,6 +4,7 @@
   copy of the object with the new value.
 -->
 <script lang="ts" generics="T">
+  import type { Snippet } from "svelte";
   import { keptFields } from "../../document/kept.svelte";
   import { decimalOf, GREY, type Group, isOffered, type Rgb, roundedTo, valueAt, withValue } from "../../document/fields";
   import { differs } from "../../document/folds";
@@ -29,10 +30,12 @@
      * the usual values, if it is known: a folded group that says something else has a mark.
      */
     folds?: { open: readonly string[]; usual: object | null; onfold: (title: string, open: boolean) => void };
+    /** Drawn over the fields of each open group, which is told its title. */
+    over?: Snippet<[string]>;
     /** Copies a font for formulas of the computer into the document, then does `chosen`; not done when it cannot be copied. */
     ontake?: (family: string, chosen: () => void) => void;
   }
-  let { of, groups, onchange, fallback = null, folds, ontake }: Props = $props();
+  let { of, groups, onchange, fallback = null, folds, ontake, over }: Props = $props();
   /** The font of the computer chosen last, once copied: said under its field while it is the one. */
   let copied: string | null = $state(null);
   const kept = keptFields();
@@ -89,6 +92,7 @@
         </button>
       {:else}{say(group.title)}{/if}
     </legend>
+    {#if open}{@render over?.(group.title)}{/if}
     {#each open ? group.fields.filter((field) => isOffered(field, of)) : [] as field (`${field.path} ${field.words}`)}
       {@const value = valueAt(of, field.path)}
       {#if field.kind === "check"}

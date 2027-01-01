@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::captions::{Captions, CrossReferences};
 use crate::length::Length;
 use crate::unread::Unread;
 
@@ -39,8 +40,10 @@ pub struct Layout {
     pub numbering: Numbering,
     /// The signs and numbers of lists.
     pub lists: Lists,
-    /// Captions of figures and tables.
+    /// Captions and numbered titles, kind by kind.
     pub captions: Captions,
+    /// References to them in the text.
+    pub references: CrossReferences,
     /// The rules of tables.
     pub tables: Tables,
     /// Where figures and tables stand.
@@ -73,6 +76,7 @@ impl Default for Layout {
             numbering: Numbering::default(),
             lists: Lists::default(),
             captions: Captions::default(),
+            references: CrossReferences::default(),
             tables: Tables::default(),
             figures: Figures::default(),
             symbols: Symbols::default(),
@@ -283,8 +287,7 @@ pub struct Numbering {
     pub equations_by_section: bool,
     /// Figures and tables are numbered within sections of level 1, Figure 2.1…
     pub figures_by_section: bool,
-    /// Tables are numbered I, II, III…, under captions that say TABLE I, as the journals that
-    /// number them so print them. References in the text say Table I.
+    /// Tables are numbered I, II, III…
     pub roman_tables: bool,
     /// The numbers of equations are at the left instead of the right.
     pub equations_left: bool,
@@ -306,49 +309,6 @@ impl Default for Lists {
     /// 1., 2., 3. at every level.
     fn default() -> Lists {
         Lists { numbering: String::from("1.") }
-    }
-}
-
-/// Captions of figures and tables.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, schemars::JsonSchema)]
-#[serde(default, deny_unknown_fields)]
-pub struct Captions {
-    /// The caption of a table is above it. (That of a figure is always below.)
-    pub table_above: bool,
-    /// What captions and references call a figure (`Fig.`); empty for the word of the
-    /// document's language.
-    pub figure_name: String,
-    /// What they call a table; empty for the word of the language.
-    pub table_name: String,
-    /// How the name and the number at the start of a caption are printed.
-    pub name_style: NameStyle,
-    /// The size of the captions of pictures side by side, `(a)`, as a share of the size of the text.
-    pub panel_size: f64,
-}
-
-/// How `Figure 2.1` is printed at the start of a caption.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum NameStyle {
-    /// As the rest of the caption.
-    #[default]
-    Plain,
-    /// In bold.
-    Bold,
-    /// In small capitals, as LaTeX prints it in French. Only some fonts have them.
-    SmallCaps,
-}
-
-impl Default for Captions {
-    /// Captions above tables, the words of the language.
-    fn default() -> Captions {
-        Captions {
-            table_above: true,
-            figure_name: String::new(),
-            table_name: String::new(),
-            name_style: NameStyle::Plain,
-            panel_size: 1.0,
-        }
     }
 }
 

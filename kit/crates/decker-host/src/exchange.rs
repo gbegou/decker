@@ -104,7 +104,8 @@ pub(crate) fn pdf_check(open: &decker_session::OpenDocument, choices: &PdfChoice
     // `mut`: a copy of the title block, which is given the numbers of the values it names.
     let mut meta = open.document().meta.clone();
     meta.put_values(printed.values());
-    Reply::PdfCheck { problems, written: Box::new(choices.written(&meta)), editions, value_files }
+    let edition_names = decker_layout::words(&meta.language).editions.clone();
+    Reply::PdfCheck { problems, written: Box::new(choices.written(&meta)), editions, value_files, edition_names }
 }
 
 /// What is asked of an export.

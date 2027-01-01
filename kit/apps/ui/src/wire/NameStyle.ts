@@ -3,4 +3,4 @@
 /**
  * How `Figure 2.1` is printed at the start of a caption.
  */
-export type NameStyle = "plain" | "bold" | "small-caps";
+export type NameStyle = "auto" | "plain" | "bold" | "italic" | "small-caps" | "capitals";

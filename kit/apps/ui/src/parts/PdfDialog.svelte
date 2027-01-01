@@ -13,12 +13,12 @@
   import type { PdfChecked, PdfKept, PdfSubject } from "../document/pdf";
   import Icon from "../icons/Icon.svelte";
   import type { Diagnostic } from "../wire/Diagnostic";
-  import type { Edition } from "../wire/Edition";
   import type { FileMetadata } from "../wire/FileMetadata";
   import type { PdfChoices } from "../wire/PdfChoices";
   import type { SlidesPages } from "../wire/SlidesPages";
   import { say, told } from "../words/words";
   import { dialog } from "./dialog";
+  import { copyNames, type EditionCopy } from "../document/editions.svelte";
   import { usualEdition } from "../slides/editions";
   import EditionField from "./EditionField.svelte";
 
@@ -27,7 +27,7 @@
     /** Asks where and writes the file. `keep` puts the choices in the document: called once the file has a place. */
     onexport: (choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>) => void;
     /** The same, with a file for each of these editions under the name asked for. */
-    oneach: (editions: Edition[], choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>) => void;
+    oneach: (copies: EditionCopy[], choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>) => void;
     /** Closes the box. */
     onclose: () => void;
   }
@@ -125,11 +125,14 @@
     return { ...first, problems: problems.filter((one, rank) => problems.findIndex((other) => other.message === one.message) === rank) };
   }
 
+  /** What tells the files of the editions apart. */
+  const copies = $derived(followed ? copyNames(followed.editions, followed.edition_names) : []);
+
   /** Has the file written, or the files. */
   function send(): void {
     if (!kept || !ready) return;
-    const editions = followed?.editions.filter((one) => several?.includes(one.id)) ?? [];
-    if (several) oneach(editions, choices, slides, keep);
+    const all = followed?.editions.map(({ id }, rank) => ({ id, name: copies[rank] ?? id })) ?? [];
+    if (several) oneach(all.filter(({ id }) => several?.includes(id)), choices, slides, keep);
     else onexport(choices, slides, keep);
   }
 
@@ -186,6 +189,7 @@
   {#if followed}
     <EditionField
       editions={followed.editions}
+      {copies}
       slides={subject.hasSlides}
       bind:several
       bind:chosen={() => choices.edition, (id) => ([edition, values] = [id, null])}

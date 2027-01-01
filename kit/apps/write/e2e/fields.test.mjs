@@ -280,8 +280,11 @@ test("a cross-reference to an equation is shown as one in its panel, with its nu
   await page.keyboard.press("F4");
   const form = page.getByRole("region", { name: "Properties" }).getByLabel("Format");
   await form.waitFor();
-  assert.deepEqual(await form.locator("option").allInnerTexts(), ["Equation (3)", "3", "(3)", "Page number"]);
-  await form.selectOption("(3)");
+  // Each form as it prints there.
+  const offered = async () => (await form.locator("option").allInnerTexts()).map((words) => words.replace(/\u00a0/g, " "));
+  await until(async () => (await offered())[0] === "Equation (1) (layout)", "the examples");
+  assert.ok((await offered()).includes("Eq. (1)"));
+  await form.selectOption("Parens");
   await page.keyboard.press("Control+s");
   await until(async () => (await readFile(file, "utf8")).includes("[@eq:e]{.parens} holds."), "the form in the file");
   await page.close();

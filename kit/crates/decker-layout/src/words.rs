@@ -9,6 +9,8 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use crate::captions::Separator;
+
 /// The words of a language.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,11 +31,19 @@ pub struct Words {
     pub appendix: String,
     /// The word before the number of a page, in the sentence: *page 3*.
     pub page: String,
-    /// What is between the number of a caption and its words: *Figure 1**:** The tank*.
-    pub caption_separator: String,
-    /// How a sentence says its references, when it is not by the words above as they are.
-    #[serde(default)]
-    pub said_references: Option<SaidReferences>,
+    /// What the editions nobody named are called in the names of files, by their ids; `paper` for an exam by
+    /// itself, `slides` for every slide of a presentation.
+    pub editions: BTreeMap<String, String>,
+    /// How captions are written.
+    pub captions: CaptionWords,
+    /// How a sentence says its references.
+    pub sentence: Sentence,
+    /// The words before several numbers, by kind: *Figures*.
+    pub plural: BTreeMap<String, String>,
+    /// The words cut short: *Fig.* A kind that is not there has none.
+    pub short: BTreeMap<String, String>,
+    /// The same before several numbers: *Figs.*
+    pub short_plural: BTreeMap<String, String>,
     /// The title of the table of contents.
     pub contents: String,
     /// The title of the list of figures.
@@ -105,19 +115,46 @@ pub struct LetterWords {
     pub at_right: bool,
 }
 
+/// How a language writes its captions.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptionWords {
+    /// What is between the number and the words when the layout does not say.
+    pub separator: Separator,
+    /// How a colon is written there, with its spaces.
+    #[serde(default = "colon")]
+    pub colon: String,
+    /// The words of the caption in the examples of the panels: "The tank".
+    pub sample: String,
+}
+
+/// A colon as most languages write it.
+fn colon() -> String {
+    String::from(": ")
+}
+
 /// How a sentence of a language says its references: with a small letter except where a sentence starts, *la section 2*,
 /// and with the article that the word after it asks for, *l’équation (1)*.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SaidReferences {
+pub struct Sentence {
+    /// Whether the word has a small letter inside a sentence.
+    pub lower: bool,
     /// The words that end with a full stop inside a sentence, without it: *cf*.
     pub abbreviations: Vec<String>,
-    /// The articles that lose their vowel before another: *la*.
+    /// The words that lose their last vowel before another: *la*.
+    #[serde(default)]
     pub elided: Vec<String>,
     /// The words after which a word that starts with a vowel takes the article: *de*.
+    #[serde(default)]
     pub takes_article: Vec<String>,
     /// That article: *l’*.
+    #[serde(default)]
     pub article: String,
+    /// What joins the two ends of a range: *Figures 1**–**3*.
+    pub range: String,
+    /// What is before the number of a page: *Figure 1** on page **12*.
+    pub on_page: String,
 }
 
 impl Words {
@@ -151,6 +188,20 @@ impl Words {
         let number = points.to_string();
         let number = if comma { number.replace('.', ",") } else { number };
         format!("{number}\u{a0}{}", if is_one { &self.point } else { &self.points })
+    }
+
+    /// What a kind is called, by its key: `figure`, `lemma`.
+    pub fn of_kind(&self, key: &str) -> String {
+        match key {
+            "figure" => self.figure.clone(),
+            "table" => self.table.clone(),
+            "listing" => self.listing.clone(),
+            "equation" => self.equation.clone(),
+            "section" => self.section.clone(),
+            "chapter" => self.chapter.clone(),
+            "appendix" => self.appendix.clone(),
+            theorem => self.theorem(theorem),
+        }
     }
 
     /// What a kind of theorem is called. A kind the language has no word for (one the
@@ -240,8 +291,20 @@ fn empty() -> Words {
         chapter: String::new(),
         appendix: String::new(),
         page: String::new(),
-        caption_separator: String::new(),
-        said_references: None,
+        editions: BTreeMap::new(),
+        captions: CaptionWords { separator: Separator::Auto, colon: String::new(), sample: String::new() },
+        sentence: Sentence {
+            lower: false,
+            abbreviations: Vec::new(),
+            elided: Vec::new(),
+            takes_article: Vec::new(),
+            article: String::new(),
+            range: String::new(),
+            on_page: String::new(),
+        },
+        plural: BTreeMap::new(),
+        short: BTreeMap::new(),
+        short_plural: BTreeMap::new(),
         contents: String::new(),
         figures: String::new(),
         tables: String::new(),
@@ -280,6 +343,8 @@ mod tests {
             let words: Words = toml::from_str(file).unwrap_or_else(|error| panic!("words/{code}.toml: {error}"));
             assert_eq!(words.theorems.len(), 19, "{code}");
             assert_eq!(words.months.len(), 12, "{code}");
+            assert_ne!(words.captions.separator, Separator::Auto, "{code}");
+            assert!(!words.sentence.range.is_empty() && !words.sentence.on_page.is_empty(), "{code}");
             assert!(!words.and.is_empty() && words.date.contains("{month}"), "{code}");
             assert!(words.date_by_region.values().all(|pattern| pattern.contains("{day}")), "{code}");
         }

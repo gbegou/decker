@@ -36,9 +36,11 @@ test("all the editions are those made for someone: everything only when nobody m
 
 test("the files of several editions have their names, and no two the same", () => {
   const named = (id: string, name: string) => ({ ...newEdition(id), name });
-  expect(copyNames(["", "questions", "booklet", "all"].map(newEdition))).toEqual(["Paper", "Questions", "Answer booklet", "Everything"]);
+  // In the language of the document: those of a French exam, whatever the interface.
+  const words = { paper: "Sujet", questions: "Énoncé", booklet: "Cahier de réponses", all: "Tout" };
+  expect(copyNames(["", "questions", "booklet", "all"].map(newEdition), words)).toEqual(["Sujet", "Énoncé", "Cahier de réponses", "Tout"]);
   // A document that is no exam keeps the name typed, and a name has no sign that Windows refuses.
-  expect(copyNames([newEdition(""), named("b", "Team: A/B"), newEdition("all")])).toEqual(["", "Team- A-B", "Everything"]);
-  expect(copyNames([named("key", "Key"), named("key-2", "key")])).toEqual(["Key (key)", "key (key-2)"]);
-  expect(copyNames([newEdition("talk"), newEdition("handout")], true)).toEqual(["Talk", "Handout"]);
+  expect(copyNames([newEdition(""), named("b", "Team: A/B"), newEdition("all")], words)).toEqual(["", "Team- A-B", "Tout"]);
+  expect(copyNames([named("key", "Key"), named("key-2", "key")], words)).toEqual(["Key (key)", "key (key-2)"]);
+  expect(copyNames([newEdition("talk"), newEdition("handout")], { talk: "Exposé" })).toEqual(["Exposé", "handout"]);
 });

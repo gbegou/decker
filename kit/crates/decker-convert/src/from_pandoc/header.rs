@@ -76,17 +76,22 @@ pub(super) fn is_definition(line: &str) -> bool {
 }
 
 /// The keys the pandoc export writes for pandoc-crossref.
-const CROSSREF: [&str; 13] = [
+const CROSSREF: [&str; 18] = [
     "codeBlockCaptions",
     "eqnPrefix",
+    "eqnPrefixTemplate",
     "figPrefix",
+    "figureTemplate",
     "figureTitle",
+    "linkReferences",
+    "listingTemplate",
     "listingTitle",
     "lofTitle",
     "lolTitle",
     "lotTitle",
     "lstPrefix",
     "secPrefix",
+    "tableTemplate",
     "tableTitle",
     "tblPrefix",
     "titleDelim",

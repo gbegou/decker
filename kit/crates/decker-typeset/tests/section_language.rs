@@ -35,7 +35,7 @@ fn a_chapter_has_the_words_of_its_language() {
         let text = printed(&thesis(THESIS), by_parts);
         let expected = [
             "Tableau 1 – ",
-            "Table 2: ",
+            "Table 2. ",
             "Tableau 3 – ",
             "Chapitre 1",
             "Chapter 2\nWaves",

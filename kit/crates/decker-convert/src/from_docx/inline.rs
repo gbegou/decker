@@ -92,7 +92,8 @@ impl Importer<'_> {
                 "fldSimple" => self.simple_field(element, line),
                 "bookmarkStart" => {
                     let name = attr(element, "name").unwrap_or_default();
-                    if !name.is_empty() && name != "_GoBack" {
+                    // `_RefN…`: around the number alone, inside that of the whole name.
+                    if !name.is_empty() && name != "_GoBack" && !name.starts_with("_RefN") {
                         line.bookmarks.push(name.to_string());
                     }
                 }

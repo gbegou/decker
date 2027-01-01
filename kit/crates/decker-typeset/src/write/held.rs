@@ -12,8 +12,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use decker_doc::{numbers, Block, BlockId, Document, Numbers, Target};
-use decker_text::ReferenceForm;
+use decker_doc::{numbers, Block, BlockId, Document, Numbers, Says, Target};
 
 use super::{Changes, Writer};
 use crate::source::{Call, Value};
@@ -126,15 +125,14 @@ impl Writer<'_> {
         }
     }
 
-    /// The words of a reference to a label; `None` when Typst is to find them, or for a page,
-    /// which is right as soon as the pages are.
-    pub(super) fn held_reference(&self, label: &str, form: ReferenceForm) -> Option<String> {
-        let held = self.options.held.as_ref().filter(|_| form != ReferenceForm::Page)?;
+    /// The number a reference to a label prints; `None` when Typst is to find it, or for a page or a title, which are
+    /// right as soon as the pages are.
+    pub(super) fn held_reference(&self, label: &str, shown: Says) -> Option<String> {
+        let held = self.options.held.as_ref().filter(|_| shown == Says::Number)?;
         let target = held.now.labels.get(label)?;
         let number = held.number(target.block)?;
         let letter = target.panel.map(decker_doc::panel_letter).unwrap_or_default();
-        let layout = self.layout.in_language(&self.language);
-        Some(target.words(&format!("{}{letter}", number.text), form, &layout))
+        Some(format!("{}{letter}", number.text))
     }
 }
 

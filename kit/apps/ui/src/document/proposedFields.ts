@@ -2,8 +2,10 @@
 // where a person changes them, and their values.
 
 import type { Name } from "../words/en";
+import { nameOfKind } from "../words/kindNames";
 import { say } from "../words/words";
 import type { ProposedField } from "../wire/ProposedField";
+import { kindField } from "./captionFields";
 import { LAYOUT } from "./fields";
 
 /** A value in words, or as the colors it is. */
@@ -48,6 +50,8 @@ export function shown(value: unknown): Shown {
 function optionName(path: string[]): string {
   const key = path.join(".");
   if (Object.hasOwn(OPTIONS, key)) return say(OPTIONS[key]!);
+  const own = kindField(key);
+  if (own) return say("review.fieldOf", { group: say(own.group.title as Name), field: `${nameOfKind(own.kind)}, ${say(own.field.words as Name)}` });
   for (const group of LAYOUT) {
     const field = group.fields.find((one) => one.path === key);
     if (!field) continue;

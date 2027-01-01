@@ -14,22 +14,27 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{numbers, Block, Counted, Diagnostic, Document, Number, Numbers, Place, Theorem};
-use decker_layout::{resolve, Words};
+use decker_doc::{numbers, Block, Diagnostic, Document, Number, Numbers, Piece, Place, Says, Theorem};
+use decker_layout::{resolve, Counted, NameStyle, ResolvedLayout, Words};
 use decker_text::{
     CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference, ReferenceForm, Run, Text,
 };
 
+use super::captions::prefix;
+
+/// The space between a word and its number, that no line is cut at.
+const NO_BREAK: &str = "\u{a0}";
+
 /// What the labels of a document stand for, and their names in the file.
 pub(super) struct Labels {
     /// The numbers decker prints.
-    numbers: Numbers,
+    pub(super) numbers: Numbers,
     /// The words of the document's language: "Figure", "Theorem".
     pub(super) words: Words,
     /// The name in the file of each label.
     names: BTreeMap<String, String>,
-    /// The title of each heading that has a label.
-    titles: BTreeMap<String, String>,
+    /// What is printed of a caption and a reference.
+    pub(super) layout: ResolvedLayout,
 }
 
 impl Labels {
@@ -58,12 +63,7 @@ impl Labels {
                 names.insert((*label).clone(), name);
             }
         }
-        let title = |block: &Block| {
-            let decker_doc::BlockKind::Heading(heading) = &block.kind else { return None };
-            Some((block.attrs.label.clone()?, crate::words::words(&heading.text)))
-        };
-        let titles = document.blocks().iter().filter_map(title).collect();
-        Labels { numbers, words: layout.words.clone(), names, titles }
+        Labels { numbers, words: layout.words.clone(), layout, names }
     }
 
     /// Whether a block is counted apart from the text.
@@ -101,41 +101,58 @@ impl Labels {
         markdown
     }
 
-    /// A cross-reference, with what could not be said of it.
-    pub(super) fn reference(&self, reference: &Reference, place: &Place) -> (InlineKind, Option<Diagnostic>) {
-        let label = self.name(&reference.label);
-        let Some(target) = self.numbers.labels.get(&reference.label) else {
-            // pandoc-crossref says itself that it leads nowhere.
-            return (InlineKind::Reference(Reference { label, form: ReferenceForm::Full }), None);
-        };
-        let warning = (reference.form == ReferenceForm::Page).then(|| {
-            let message = format!("Pandoc has no page numbers: the reference to the page of {label} gives its number.");
-            Diagnostic::warning("pandoc.page", place.clone(), message)
-        });
-        let number = &target.number;
-        let kind = match (number.kind, reference.form) {
-            (kind, _)
-                if number.apart || number.text.is_empty() || matches!(kind, Counted::Theorem | Counted::Appendix) =>
-            {
-                let words = match reference.form {
-                    _ if number.text.is_empty() => self.titles.get(&reference.label).cloned().unwrap_or_default(),
-                    ReferenceForm::Full => format!("{}\u{a0}{}", number.word, number.text),
-                    ReferenceForm::Parens => format!("({})", number.text),
-                    ReferenceForm::Number | ReferenceForm::Page => number.text.clone(),
-                };
-                // A formula counted apart has its number in it, and no label to go to.
-                let has_place = !(number.apart && kind == Counted::Equation);
-                let style = CharStyle { link: has_place.then(|| format!("#{label}")), ..CharStyle::default() };
-                InlineKind::Run(Run { text: words, style })
+    /// A cross-reference, as the pieces its sentence says it with, and what could not be said of it.
+    pub(super) fn reference(&self, pieces: &[Piece], place: &Place) -> (Vec<InlineKind>, Option<Diagnostic>) {
+        let mut out = Vec::new();
+        let mut warning = None;
+        for piece in pieces {
+            match piece {
+                Piece::Words(words) => out.push(run(words, None)),
+                Piece::Place { label, before, shown: Says::Page, after } => {
+                    let message = format!("Pandoc has no page numbers: the page of {label} is written \"?\".");
+                    warning = Some(Diagnostic::warning("pandoc.page", place.clone(), message));
+                    out.push(run(&format!("{before}?{after}"), None));
+                }
+                Piece::Place { label, before, shown, after } => self.place(label, before, *shown, after, &mut out),
             }
-            (_, ReferenceForm::Full) => InlineKind::Reference(Reference { label, form: ReferenceForm::Full }),
-            // `[-@fig:tank]`, the number alone, is written as a citation without its authors is.
-            _ => InlineKind::Citation(Citation {
-                items: vec![CitationItem { key: label, prefix: String::new(), locator: String::new() }],
-                form: CitationForm::YearOnly,
-            }),
+        }
+        (out, warning)
+    }
+
+    /// The number or the title of a thing, between the words around it.
+    fn place(&self, label: &str, before: &str, shown: Says, after: &str, out: &mut Vec<InlineKind>) {
+        let name = self.name(label);
+        let whole = || InlineKind::Reference(Reference::to(&name, ReferenceForm::Auto));
+        let Some(target) = self.numbers.labels.get(label) else {
+            // pandoc-crossref says itself that it leads nowhere.
+            out.push(whole());
+            return;
         };
-        (kind, warning)
+        let number = &target.number;
+        let is_unknown = matches!(number.kind, Counted::Theorem | Counted::Appendix);
+        if shown == Says::Title || number.apart || number.text.is_empty() || is_unknown {
+            let words = if shown == Says::Title { &target.title } else { &number.text };
+            // A formula counted apart has its number in it, and no label to go to.
+            let has_place = self.layout.references.links && !(number.apart && number.kind == Counted::Equation);
+            out.push(run(&format!("{before}{words}{after}"), has_place.then(|| format!("#{name}"))));
+            return;
+        }
+        // What the header says is before the number (`captions.rs`).
+        let key = if number.kind == Counted::Panel { Counted::Figure.key() } else { &number.key };
+        let usual = prefix(&self.layout.reference(key)) + NO_BREAK;
+        let usual = if number.kind == Counted::Equation { (usual + "(", ")") } else { (usual, "") };
+        if usual == (before.to_string(), after) && number.kind != Counted::Chapter {
+            out.push(whole());
+            return;
+        }
+        // `[-@fig:tank]`, the number alone, is written as a citation without its authors is.
+        let alone = Citation {
+            items: vec![CitationItem { key: name.clone(), prefix: String::new(), locator: String::new() }],
+            form: CitationForm::YearOnly,
+        };
+        out.extend((!before.is_empty()).then(|| run(before, None)));
+        out.push(InlineKind::Citation(alone));
+        out.extend((!after.is_empty()).then(|| run(after, None)));
     }
 
     /// The number of a block that is counted apart; `None` for any other.
@@ -146,17 +163,27 @@ impl Labels {
     /// The heading of a theorem, "Theorem 1 (Stokes). ", in bold; that of a proof in italics.
     pub(super) fn theorem_heading(&self, block: &Block, theorem: &Theorem) -> Inline {
         let name = theorem.name.trim();
-        if theorem.kind == "proof" {
-            let word = if name.is_empty() { self.words.theorem("proof") } else { name.to_string() };
-            return Inline::run(&format!("{word}."), CharStyle { italic: true, ..CharStyle::default() });
-        }
-        let number = |number: &Number| format!("{} {}", number.word, number.text);
-        let mut words = self.numbers.blocks.get(&block.id).map_or_else(|| self.words.theorem(&theorem.kind), number);
-        if !name.is_empty() {
-            words.push_str(&format!(" ({name})"));
-        }
-        Inline::run(&format!("{words}."), CharStyle { bold: true, ..CharStyle::default() })
+        let look = self.layout.caption(&theorem.kind);
+        let style = CharStyle {
+            bold: look.style == NameStyle::Bold,
+            italic: look.style == NameStyle::Italic,
+            small_caps: look.style == NameStyle::SmallCaps,
+            ..CharStyle::default()
+        };
+        let number = self.numbers.blocks.get(&block.id).map_or("", |number| number.text.as_str());
+        let words = match (theorem.kind.as_str(), name) {
+            ("proof", "") => look.word.clone(),
+            ("proof", name) => name.to_string(),
+            (_, "") => look.name(number),
+            (_, name) => format!("{} ({name})", look.name(number)),
+        };
+        Inline::run(&format!("{}{}", words.trim(), look.separator.trim_end()), style)
     }
+}
+
+/// Words of the text, which lead to a place of the file when there is one.
+fn run(words: &str, link: Option<String>) -> InlineKind {
+    InlineKind::Run(Run { text: words.to_string(), style: CharStyle { link, ..CharStyle::default() } })
 }
 
 /// How a label is named for pandoc-crossref to know what it is of.

@@ -64,7 +64,10 @@ pub(super) fn text_html(text: &Text, fragment: &mut Fragment<'_>) -> String {
                 let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
                 out.push_str(&escape(&format!("[{}]", keys.join("; "))));
             }
-            InlineKind::Reference(reference) => out.push_str(&escape(&format!("[{}]", reference.label))),
+            InlineKind::Reference(reference) => {
+                let labels: Vec<&str> = reference.labels().map(String::as_str).collect();
+                out.push_str(&escape(&format!("[{}]", labels.join("; "))));
+            }
             InlineKind::Acronym(acronym) => out.push_str(&escape(&fragment.acronym(acronym, language))),
             InlineKind::LineBreak => out.push_str("<br>"),
             InlineKind::IndexMark(_) => {}

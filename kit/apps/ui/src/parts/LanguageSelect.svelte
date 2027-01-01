@@ -14,12 +14,16 @@
     value: string | null;
     /** Whether "Same as document" is offered: not for the language of the whole. */
     inherit?: boolean;
+    /** The words of that choice, when it is not "Same as document". */
+    same?: string;
+    /** The name of the field for tests and the search of commands. */
+    field?: string;
     /** What the field does, shown over it. */
     help?: string;
     /** Called with the tag chosen; `null` for that of the document. */
     onchoose: (tag: string | null) => void;
   }
-  let { label, value, inherit = false, help, onchoose }: Props = $props();
+  let { label, value, inherit = false, same, field = "language", help, onchoose }: Props = $props();
   const kept = keptFields();
 
   /** The values of the choices that are not a language. No tag is written so. */
@@ -36,7 +40,7 @@
 <label>
   <span>{label}</span>
   <select
-    data-field="language"
+    data-field={field}
     data-tip={help}
     value={otherTag ? OTHER : (value ?? SAME)}
     onchange={(event) => {
@@ -45,7 +49,7 @@
       if (!otherTag) onchoose(chosen === SAME ? null : chosen);
     }}
   >
-    {#if inherit}<option value={SAME}>{say("language.same")}</option>{/if}
+    {#if inherit}<option value={SAME}>{same ?? say("language.same")}</option>{/if}
     {#if value !== null && !common}
       <!-- The tag there is already, when it is not one of the usual ones. -->
       <option {value}>{languageName(value)}</option>

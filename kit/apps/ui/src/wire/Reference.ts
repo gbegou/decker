@@ -2,13 +2,17 @@
 import type { ReferenceForm } from "./ReferenceForm";
 
 /**
- * A cross-reference to a labeled block: a figure, a table, an equation, a section.
+ * A cross-reference to labeled blocks: figures, tables, equations, sections.
  */
 export type Reference = { 
 /**
  * The label of the target: `fig:tank`.
  */
 label: string, 
+/**
+ * The labels of the others, when it says several at once: "Figures 1 and 2".
+ */
+more?: Array<string>, 
 /**
  * What is printed of the target.
  */

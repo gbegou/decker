@@ -26,10 +26,7 @@ impl Importer<'_> {
         let aliases = &self.aliases;
         // A closure (`|reference| …`) is a function written in place; this one can read
         // `aliases` from around it.
-        let mut rename = |reference: &Reference| {
-            let label = aliases.get(&reference.label)?;
-            Some(Inline::new(InlineKind::Reference(Reference { label: label.clone(), form: reference.form })))
-        };
+        let mut rename = |reference: &Reference| renamed(reference, |label| aliases.get(label));
         for (_, kind) in &mut self.blocks {
             each_text(kind, &mut |text| *text = replaced(text, &mut rename));
         }
@@ -47,11 +44,19 @@ impl Importer<'_> {
         }
         let mut unknown = BTreeSet::new();
         let mut unplaced = |reference: &Reference| {
-            if labels.contains(&reference.label) {
+            let (known, lost): (Vec<&str>, Vec<&str>) =
+                reference.labels().map(String::as_str).partition(|label| labels.contains(*label));
+            if lost.is_empty() {
                 return None;
             }
-            unknown.insert(reference.label.clone());
-            Some(Inline::run(UNPLACED, CharStyle::default()))
+            unknown.extend(lost.into_iter().map(String::from));
+            // Of several things, those that are there are still named.
+            let Some((first, more)) = known.split_first() else {
+                return Some(Inline::run(UNPLACED, CharStyle::default()));
+            };
+            let more = more.iter().map(|label| (*label).to_string()).collect();
+            let kept = Reference { label: (*first).to_string(), more, form: reference.form };
+            Some(Inline::new(InlineKind::Reference(kept)))
         };
         for (_, kind) in &mut self.blocks {
             each_text(kind, &mut |text| *text = replaced(text, &mut unplaced));
@@ -90,10 +95,7 @@ impl Importer<'_> {
         if changed.is_empty() {
             return;
         }
-        let mut follow = |reference: &Reference| {
-            let label = changed.get(&reference.label)?.clone();
-            Some(Inline::new(InlineKind::Reference(Reference { label, form: reference.form })))
-        };
+        let mut follow = |reference: &Reference| renamed(reference, |label| changed.get(label));
         for (_, kind) in &mut self.blocks {
             each_text(kind, &mut |text| *text = replaced(text, &mut follow));
         }
@@ -148,6 +150,19 @@ fn each_text(kind: &mut BlockKind, change: &mut dyn FnMut(&mut Text)) {
             change(text);
         }
     }
+}
+
+/// A reference whose labels are given their new names; `None` when none has one.
+fn renamed<'n>(reference: &Reference, names: impl Fn(&str) -> Option<&'n String>) -> Option<Inline> {
+    let mut reference = reference.clone();
+    let mut is_changed = false;
+    for label in reference.labels_mut() {
+        if let Some(new) = names(label) {
+            label.clone_from(new);
+            is_changed = true;
+        }
+    }
+    is_changed.then(|| Inline::new(InlineKind::Reference(reference)))
 }
 
 /// A text whose cross-references `replace` gives something else for (`None` keeps a

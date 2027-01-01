@@ -99,6 +99,8 @@ const MENDED: &[(&str, &str)] = &[
     (" Left Run ", " Run "),
     (" Left 0 Run ", " 0 Run "),
     (" Left 1 Run ", " 1 Run "),
+    // A reference that asks for no form of its own follows the layout.
+    (" Reference Full ", " Reference Auto "),
 ];
 
 /// Checks that a file still says what it said: each word of each line, in order. A later decker

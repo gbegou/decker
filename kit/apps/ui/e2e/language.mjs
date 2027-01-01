@@ -26,7 +26,7 @@ export function languageTests(app) {
   test("the language is chosen in the settings, changes at once, and is kept for the other programs", async () => {
     const page = await app.open();
     await page.keyboard.press("Control+Comma");
-    await page.getByLabel("Interface language").selectOption("fr");
+    await page.getByLabel(/^Interface language/).selectOption("fr");
     await page.getByRole("dialog", { name: "Paramètres" }).getByRole("button", { name: "Appliquer" }).click();
     await menu(page, "Fichier").waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.lang), "fr");

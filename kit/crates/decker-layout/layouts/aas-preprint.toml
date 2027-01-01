@@ -17,6 +17,12 @@ indent_first = "always"
 [headings]
 sizes = ["12pt", "12pt", "12pt"]
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+style = "bold"
+size = 0.9
+
 [citations]
 style = "annual-reviews-author-date"
 

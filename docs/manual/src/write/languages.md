@@ -2,8 +2,8 @@
 
 ## Setting the document language
 
-A new document is in the same language as decker's menus, so check this first if you write in another one: otherwise every word
-gets a red line. Choose **View, Document and layout** and set the **Language**. decker uses it for hyphenation, quotation marks,
+A new document is in the same language as decker's menus, or in the one you choose under **New document language** in
+**File, Settings…**. Check this first: in the wrong language, every word gets a red line. Choose **View, Document and layout** and set the **Language**. decker uses it for hyphenation, quotation marks,
 spell checking and the words it adds itself, such as "Figure" and "Contents".
 
 The status bar always shows the language at the cursor.
@@ -17,7 +17,7 @@ In French, just type ordinary spaces around punctuation. decker prints thin ones
 
 References follow French usage too: "la section 2", with a capital only at the start of a sentence. Type `la @eq:flow` or
 `de @eq:flow` without thinking about the word decker prints: you get "l'équation (1)" and "de l'équation (1)". Captions start
-with "Figure 1 –".
+with "Figure 1 –". If you'd rather have something else, [change it in the layout](layout.md#captions-and-cross-references).
 
 ## A passage in another language
 

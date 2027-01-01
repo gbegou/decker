@@ -25,8 +25,8 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use decker_layout::{roman, Numeral, Pattern, ResolvedLayout};
-use decker_text::{Citation, InlineKind, ReferenceForm, Text};
+use decker_layout::{roman, Counted, Numeral, ResolvedLayout};
+use decker_text::{Citation, InlineKind, Text};
 
 use crate::block::{Block, BlockId, BlockKind};
 use crate::document::Document;
@@ -35,29 +35,6 @@ use crate::equation_row::EquationRows;
 use crate::figure::Picture;
 use crate::meta::Metadata;
 use crate::section_language::SectionLanguages;
-
-/// What a number counts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Counted {
-    /// A section, of any level.
-    Section,
-    /// A heading of level 1 when the layout has chapters.
-    Chapter,
-    /// A section of the appendices.
-    Appendix,
-    /// A displayed equation.
-    Equation,
-    /// A figure.
-    Figure,
-    /// A panel of a figure ("Figure 2b").
-    Panel,
-    /// A table.
-    Table,
-    /// A listing of code.
-    Code,
-    /// A theorem, a lemma, a definition… (not a proof, a remark or an example, which have no number).
-    Theorem,
-}
 
 /// The number of a block, or of a panel of a figure.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +54,8 @@ pub struct Number {
     pub count: usize,
     /// The word printed before the number: "Figure", "Section", "Lemma".
     pub word: String,
+    /// The name of its options in the layout: `figure`, `lemma`.
+    pub key: String,
     /// Whether it is counted with those of the solutions, S1, S2…, and not with the others.
     pub apart: bool,
 }
@@ -84,7 +63,8 @@ pub struct Number {
 impl Number {
     /// A number printed in the same way everywhere.
     fn new(kind: Counted, text: String, count: usize, word: String) -> Number {
-        Number { kind, over: text.clone(), listed: text.clone(), text, count, word, apart: false }
+        let key = kind.key().to_string();
+        Number { kind, over: text.clone(), listed: text.clone(), text, count, word, key, apart: false }
     }
 }
 
@@ -97,21 +77,8 @@ pub struct Target {
     pub panel: Option<usize>,
     /// The number a reference to the label prints.
     pub number: Number,
-}
-
-impl Target {
-    /// The words of a reference to it, when its number, with the letter of its panel, is `number`. `layout` has the
-    /// words of the language of the sentence.
-    pub fn words(&self, number: &str, form: ReferenceForm, layout: &ResolvedLayout) -> String {
-        let word = self.number.word_in(layout);
-        match (form, self.number.kind) {
-            // The number alone has no brackets, as in the template.
-            (ReferenceForm::Number, _) => number.to_string(),
-            (ReferenceForm::Parens, _) => format!("({number})"),
-            (_, Counted::Equation) => format!("{word}\u{a0}({number})"),
-            _ => format!("{word}\u{a0}{number}"),
-        }
-    }
+    /// The title of a heading, in plain words; empty for anything else.
+    pub title: String,
 }
 
 /// The numbers of a document.
@@ -198,7 +165,7 @@ impl Counting {
         }
         let number = counters.number(block, layout, rank)?;
         let text = format!("{letter}{}{}", number.count, rank.map(panel_letter).unwrap_or_default());
-        Some(Number { apart: true, ..Number::new(number.kind, text, number.count, number.word) })
+        Some(Number { apart: true, over: text.clone(), listed: text.clone(), text, ..number })
     }
 }
 
@@ -259,7 +226,11 @@ pub fn numbers_of<'a>(
         }
         if let Some(number) = found {
             if let Some(label) = &block.attrs.label {
-                let target = Target { block: block.id, panel: None, number: number.clone() };
+                let title = match &block.kind {
+                    BlockKind::Heading(heading) => heading.text.to_words(),
+                    _ => String::new(),
+                };
+                let target = Target { block: block.id, panel: None, number: number.clone(), title };
                 stands_for(&mut numbers, &mut struck, label, target, block.is_struck());
             }
             numbers.blocks.insert(block.id, number);
@@ -288,7 +259,8 @@ fn panels(block: &Block, pictures: &[Picture], figure: &Number, numbers: &mut Nu
         let text = format!("{}{}", figure.text, panel_letter(rank));
         let number =
             Number { apart: figure.apart, ..Number::new(Counted::Panel, text, figure.count, figure.word.clone()) };
-        stands_for(numbers, struck, label, Target { block: block.id, panel: Some(rank), number }, block.is_struck());
+        let target = Target { block: block.id, panel: Some(rank), number, title: String::new() };
+        stands_for(numbers, struck, label, target, block.is_struck());
     }
 }
 
@@ -319,12 +291,12 @@ fn heading_number(
         counters.sections = [0; 6];
     }
     let depth = usize::from(level.clamp(1, 6));
-    let words = layout.words;
-    let (kind, word) = match (counters.appendix, depth == 1 && layout.headings.chapters) {
-        (true, _) => (Counted::Appendix, words.appendix.clone()),
-        (false, true) => (Counted::Chapter, words.chapter.clone()),
-        (false, false) => (Counted::Section, words.section.clone()),
+    let kind = match (counters.appendix, depth == 1 && layout.headings.chapters) {
+        (true, _) => Counted::Appendix,
+        (false, true) => Counted::Chapter,
+        (false, false) => Counted::Section,
     };
+    let word = layout.name_of(kind.key());
     let Some(pattern) = layout.headings.numbering.as_ref().filter(|_| numbered) else {
         return Number::new(kind, String::new(), 0, word);
     };
@@ -347,36 +319,14 @@ fn heading_number(
     // a reference to it. A word of its own takes the place of "Section".
     let text = pattern.reference(&counters.sections[..depth]);
     let word = pattern.word().map_or(word, String::from);
-    Number { kind, text, over, listed, count: own, word, apart: false }
-}
-
-impl Number {
-    /// The word before the number in a sentence of another language than that of the thing: `layout` is
-    /// the one [`ResolvedLayout::in_language`] gives for it.
-    pub fn word_in<'a>(&'a self, layout: &'a ResolvedLayout) -> &'a str {
-        let words = layout.words;
-        // Numbers may bring a word of their own ("Exercise 2"), which is said in every language.
-        let own = layout.headings.numbering.as_ref().and_then(Pattern::word);
-        match self.kind {
-            Counted::Section | Counted::Chapter if own.is_some() => &self.word,
-            Counted::Section => &words.section,
-            Counted::Chapter => &words.chapter,
-            Counted::Appendix => &words.appendix,
-            Counted::Equation => &words.equation,
-            Counted::Figure | Counted::Panel => &layout.captions.figure,
-            Counted::Table => &layout.captions.table,
-            Counted::Code => &words.listing,
-            // A theorem is called what it is called where it stands.
-            Counted::Theorem => &self.word,
-        }
-    }
+    Number { kind, text, over, listed, count: own, word, key: kind.key().to_string(), apart: false }
 }
 
 impl Counters {
     /// The number of the next listing.
     fn code(&mut self, layout: &ResolvedLayout) -> Number {
         self.codes += 1;
-        Number::new(Counted::Code, self.codes.to_string(), self.codes, layout.words.listing.clone())
+        Number::new(Counted::Code, self.codes.to_string(), self.codes, layout.name_of(Counted::Code.key()))
     }
 
     /// The number of the next theorem of a kind: each kind counts its own.
@@ -384,7 +334,8 @@ impl Counters {
         // `entry` gives the count of the kind, made at 0 the first time.
         let count = self.theorems.entry(kind.to_string()).or_default();
         *count += 1;
-        Number::new(Counted::Theorem, count.to_string(), *count, layout.words.theorem(kind))
+        let number = Number::new(Counted::Theorem, count.to_string(), *count, layout.name_of(kind));
+        Number { key: kind.to_string(), ..number }
     }
 
     /// The number of the next block; `None` for one that has none. `letter` is that of an equation, as
@@ -431,7 +382,7 @@ impl Counters {
         }
         let letter = letter.map(panel_letter).unwrap_or_default();
         let text = self.within(layout.numbering.equations_by_section, &format!("{}{letter}", self.equations));
-        Number::new(Counted::Equation, text, self.totals[0], layout.words.equation.clone())
+        Number::new(Counted::Equation, text, self.totals[0], layout.name_of(Counted::Equation.key()))
     }
 
     /// The number of the next figure.
@@ -439,7 +390,7 @@ impl Counters {
         self.figures += 1;
         self.totals[1] += 1;
         let text = self.within(layout.numbering.figures_by_section, &self.figures.to_string());
-        Number::new(Counted::Figure, text, self.totals[1], layout.captions.figure.clone())
+        Number::new(Counted::Figure, text, self.totals[1], layout.name_of(Counted::Figure.key()))
     }
 
     /// The number of the next table.
@@ -448,7 +399,7 @@ impl Counters {
         self.totals[2] += 1;
         let count = if layout.numbering.roman_tables { roman(self.tables) } else { self.tables.to_string() };
         let text = self.within(layout.numbering.figures_by_section, &count);
-        Number::new(Counted::Table, text, self.totals[2], layout.captions.table.clone())
+        Number::new(Counted::Table, text, self.totals[2], layout.name_of(Counted::Table.key()))
     }
 }
 

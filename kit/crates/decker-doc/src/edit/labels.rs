@@ -176,7 +176,7 @@ impl Editor<'_> {
     /// when there are some and the label is to be removed.
     fn following(&self, old: &str, label: Option<&str>) -> Result<Vec<Operation>, LabelError> {
         let mut found = self.document.references_found();
-        found.retain(|one| matches!(&one.inline.kind, InlineKind::Reference(reference) if reference.label == old));
+        found.retain(|one| matches!(&one.inline.kind, InlineKind::Reference(reference) if reference.labels().any(|label| label == old)));
         let meta = &self.document.meta;
         let Some(label) = label else {
             let elsewhere = [&meta.title, &meta.summary].into_iter().filter_map(|text| renamed(text, old, "")).count();
@@ -187,7 +187,7 @@ impl Editor<'_> {
         for one in found {
             let mut inline = one.inline;
             if let InlineKind::Reference(reference) = &mut inline.kind {
-                reference.label = label.to_string();
+                reference.labels_mut().filter(|one| *one == old).for_each(|one| *one = label.to_string());
             }
             // A reference is one place in its text: it is replaced by the changed one.
             operations.push(Operation::ReplaceText {

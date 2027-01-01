@@ -206,7 +206,8 @@ program](../python.md#make-an-exam-from-a-bank).
 
 Choose **File, Export as PDF…**, and **All editions** in the **Edition** list. Check the copies you want, click **Export…** and give one file name. If you
 type `Midterm.pdf`, you get `Midterm - Questions.pdf`, `Midterm - Answer booklet.pdf`, `Midterm - Answer key.pdf` and so on, with one
-file per variant too, such as `Midterm - Answer key B.pdf`. The line above the pages then lists the files.
+file per variant too, such as `Midterm - Answer key B.pdf`. Editions you didn't name yourself are named in the document's language,
+so a French exam gives `Midterm - Énoncé.pdf` even with English menus. The line above the pages then lists the files.
 
 From the command line, `decker typeset midterm.dkw --all-editions` does the same.
 

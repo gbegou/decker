@@ -21,9 +21,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_doc::{numbers_of, Block, Document, Numbers, Target};
-use decker_layout::{resolve, ResolvedLayout};
-use decker_text::{AcronymForm, InlineKind, ReferenceForm, Text};
+use decker_doc::{numbers_of, Block, Document, Numbers, Says, Target};
+use decker_layout::resolve;
+use decker_text::{AcronymForm, InlineKind, Text};
 
 use super::alone::Counted;
 use super::held::NEW;
@@ -91,7 +91,7 @@ impl ChapterAlone {
         let numbers = numbers_of(whole(), &chapter.meta, &layout);
         let own: BTreeSet<_> = chapter.blocks().iter().map(|block| block.id).collect();
         let outside = numbers.labels.iter().filter(|(_, target)| !own.contains(&target.block));
-        let outside = outside.filter(|(_, target)| !target.number.text.is_empty());
+        let outside = outside.filter(|(_, target)| !target.number.text.is_empty() || !target.title.is_empty());
         let outside = outside.map(|(label, target)| (label.clone(), target.clone())).collect();
         // With parts counted apart that cite, the order is not that of the text: all are cited before.
         let cited_before = || numbers_of(before.iter(), &chapter.meta, &layout).cited.len();
@@ -123,13 +123,13 @@ impl ChapterAlone {
         &self.numbers
     }
 
-    /// The words of a reference to a label of another chapter; `None` for any other label. `layout`
-    /// has the words of the language of the sentence.
-    pub(super) fn reference(&self, label: &str, form: ReferenceForm, layout: &ResolvedLayout) -> Option<String> {
+    /// What a reference prints of a label of another chapter; `None` for any other label.
+    pub(super) fn shown(&self, label: &str, shown: Says) -> Option<String> {
         let target = self.outside.get(label)?;
-        Some(match form {
-            ReferenceForm::Page => self.places.labels.get(label).map_or(NEW.to_string(), ToString::to_string),
-            _ => target.words(&target.number.text, form, layout),
+        Some(match shown {
+            Says::Page => self.places.labels.get(label).map_or(NEW.to_string(), ToString::to_string),
+            Says::Number => target.number.text.clone(),
+            Says::Title => target.title.clone(),
         })
     }
 

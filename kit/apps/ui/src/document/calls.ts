@@ -7,6 +7,9 @@
 import { CallFailed } from "../backend/backend";
 import type { LabelHints } from "../wire/LabelHints";
 import type { LatexFormula } from "../wire/LatexFormula";
+import type { FormSample } from "../wire/FormSample";
+import type { KindSample } from "../wire/KindSample";
+import type { Reference } from "../wire/Reference";
 import type { Layout } from "../wire/Layout";
 import type { Metadata } from "../wire/Metadata";
 import type { Query } from "../wire/Query";
@@ -113,6 +116,18 @@ export abstract class DocumentCalls extends SharedFile {
   async whole(): Promise<{ meta: Metadata; layout: Layout } | null> {
     const reply = await this.backend.call({ type: "Whole", value: { session: this.session } });
     return reply.type === "Whole" ? reply.value : null;
+  }
+
+  /** An example of the captions and the references of every kind, as the layout prints them now. */
+  async kindSamples(): Promise<KindSample[]> {
+    const reply = await this.backend.call({ type: "KindSamples", value: { session: this.session } });
+    return reply.type === "KindSamples" ? reply.value : [];
+  }
+
+  /** What a reference at the caret prints in each form it can have. */
+  async formSamples(reference: Reference): Promise<FormSample[]> {
+    const reply = await this.backend.call({ type: "FormSamples", value: { session: this.session, reference } });
+    return reply.type === "FormSamples" ? reply.value : [];
   }
 
   /** The layouts a document can start from, the usual one first. */

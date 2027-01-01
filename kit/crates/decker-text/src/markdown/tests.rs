@@ -139,7 +139,7 @@ fn an_entry_whose_key_looks_like_a_label_stays_an_entry() {
     check(vec![cite("eq:0", "", "p. 3", Parenthetical)], "[@eq:0, p. 3]");
     check(vec![cite("eq:0", "see", "", Parenthetical)], "[see @eq:0]");
     // A reference to a label that is not there yet, with a letter after it.
-    let awaited = Inline::new(InlineKind::Reference(Reference { label: "eq:0".into(), form: ReferenceForm::Full }));
+    let awaited = Inline::new(InlineKind::Reference(Reference::to("eq:0", ReferenceForm::Auto)));
     check(vec![awaited, plain("s")], "@{eq:0}s");
     // Around anything else the class is one decker does not know, and stays.
     let other = "[some words]{.cite}";
@@ -157,18 +157,29 @@ fn a_name_written_bare_is_kept_apart_from_what_follows_and_precedes() {
 
 #[test]
 fn references_and_acronyms_are_names_of_the_document() {
-    let reference = |form| Inline::new(InlineKind::Reference(Reference { label: "fig:tank".into(), form }));
+    let reference = |form| Inline::new(InlineKind::Reference(Reference::to("fig:tank", form)));
     let acronym = |form| Inline::new(InlineKind::Acronym(Acronym { key: "dns".into(), form }));
-    check(vec![plain("See "), reference(ReferenceForm::Full), plain(".")], "See @fig:tank.");
+    check(vec![plain("See "), reference(ReferenceForm::Auto), plain(".")], "See @fig:tank.");
     check(vec![plain("("), reference(ReferenceForm::Number), plain(")")], "(-@fig:tank)");
     check(vec![reference(ReferenceForm::Page)], "[@fig:tank]{.page}");
     check(vec![reference(ReferenceForm::Parens)], "[@fig:tank]{.parens}");
+    check(vec![reference(ReferenceForm::Full)], "[@fig:tank]{.word}");
+    check(vec![reference(ReferenceForm::Short)], "[@fig:tank]{.short}");
+    check(vec![reference(ReferenceForm::Title)], "[@fig:tank]{.title}");
+    check(vec![reference(ReferenceForm::WithPage)], "[@fig:tank]{.with-page}");
+    let several = |form| {
+        let more = vec!["eq:b".into(), "fig:c".into()];
+        Inline::new(InlineKind::Reference(Reference { label: "fig:tank".into(), more, form }))
+    };
+    check(vec![several(ReferenceForm::Auto)], "[@fig:tank; @eq:b; @fig:c]");
+    check(vec![several(ReferenceForm::Number)], "[-@fig:tank; -@eq:b; -@fig:c]");
+    check(vec![several(ReferenceForm::Short)], "[@fig:tank; @eq:b; @fig:c]{.short}");
     check(vec![acronym(AcronymForm::Auto), plain(" and "), acronym(AcronymForm::Long)], "@dns and [@dns]{.long}");
     // In brackets by hand, a label is still a cross-reference.
-    assert_eq!(read("[@fig:tank]", &names()), Text::from_inlines(vec![reference(ReferenceForm::Full)]));
+    assert_eq!(read("[@fig:tank]", &names()), Text::from_inlines(vec![reference(ReferenceForm::Auto)]));
     // `fig:` says what is meant, before the figure is there. Any other name the document does not know is an entry of
     // the bibliography.
-    let awaited = Reference { label: "fig:other".into(), form: ReferenceForm::Full };
+    let awaited = Reference::to("fig:other", ReferenceForm::Auto);
     assert_eq!(read("@fig:other", &names()), Text::from_inlines(vec![Inline::new(InlineKind::Reference(awaited))]));
     assert_eq!(read("@other", &names()), Text::from_inlines(vec![cite("other", "", "", CitationForm::Narrative)]));
 }

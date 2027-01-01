@@ -18,6 +18,14 @@ indent = "10pt"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+size = 0.9
+
+[captions.kinds.figure]
+label = "short"
+
 [citations]
 style = "association-for-computing-machinery"
 

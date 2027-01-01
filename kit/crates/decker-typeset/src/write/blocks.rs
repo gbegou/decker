@@ -348,7 +348,7 @@ impl Writer<'_> {
         let name = if theorem.name.is_empty() { Value::None } else { Value::string(&theorem.name) };
         Call::new("decker.theorem-block")
             .named("kind", theorem.kind.as_str())
-            .named("title", self.words().theorem(&theorem.kind))
+            .named("title", self.layout.in_language(&self.language).name_of(&theorem.kind))
             .named("name", name)
     }
 

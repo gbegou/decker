@@ -198,12 +198,13 @@ test("margins, running heads and the sizes of titles are set in the panel of the
   await field("Top margin", "3cm");
   await field("Header center", "{section}");
   await field("Heading 1 size", "20pt");
-  await field("Table name", "Chart");
+  await panel.locator("[data-field=captions-kind]").selectOption("table");
+  await field("Word", "Chart");
   await panel.getByLabel("Equation numbers left").check();
   const text = await savedMatching(page, file, /top = "30mm"/);
   assert.match(text, /center = "\{section\}"/);
   assert.match(text, /"20pt"/);
-  assert.match(text, /table_name = "Chart"/);
+  assert.match(text, /\[layout\.captions\.kinds\.table\][^[]*name = "Chart"/);
   assert.match(text, /equations_left = true/);
   await page.close();
 });

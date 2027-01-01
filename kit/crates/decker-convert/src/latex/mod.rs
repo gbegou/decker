@@ -29,6 +29,7 @@
 //! journal or arXiv is sent, and others read it there. A warning says so.
 
 mod blocks;
+mod captions;
 mod entries;
 mod equations;
 mod files;
@@ -99,8 +100,6 @@ struct Writer<'a> {
     beside: &'a Beside,
     /// The program the source is written for.
     engine: Engine,
-    /// What the cross-references print.
-    names: references::Names,
     /// The characters of the listings pdfLaTeX has no font for.
     beyond: BTreeSet<char>,
     /// Whether the body has code, which `listings` prints and numbers.
@@ -159,14 +158,12 @@ impl<'a> Writer<'a> {
         // The class of a journal numbers the pages its own way.
         let front = layout.latex_class.name.is_empty() && document.main_matter().is_some();
         let numbers = decker_doc::numbers(document, &layout);
-        let names = references::Names::of(document, &numbers, &layout);
         Writer {
             document,
             layout,
             notations: notations.map(|notations| &notations.set),
             beside,
             engine,
-            names,
             beyond: BTreeSet::new(),
             packages: notations.map(|notations| notations.packages.clone()).unwrap_or_default(),
             listings: false,
@@ -563,6 +560,8 @@ mod journal_tests;
 mod letters_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_captions;
 #[cfg(test)]
 mod tests_languages;
 #[cfg(test)]

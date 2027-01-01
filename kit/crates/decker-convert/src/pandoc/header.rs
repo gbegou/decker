@@ -32,7 +32,6 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use decker_doc::Metadata;
-use decker_layout::Words;
 use decker_text::markdown;
 use decker_text::Text;
 
@@ -50,8 +49,8 @@ pub(super) struct Header<'a> {
     pub contents: bool,
     /// Whether a listing of code has a caption, which pandoc-crossref reads only when told to.
     pub listings: bool,
-    /// The words of the language, for the captions of pandoc-crossref, which knows only the English ones.
-    pub words: &'a Words,
+    /// What pandoc-crossref is told of the captions and the references, line by line (`captions.rs`).
+    pub crossref: &'a str,
 }
 
 impl Header<'_> {
@@ -78,7 +77,7 @@ impl Header<'_> {
         if self.listings {
             out.push_str("codeBlockCaptions: true\n");
         }
-        out.push_str(&self.captions());
+        out.push_str(self.crossref);
         if !self.packages.is_empty() {
             // A raw LaTeX block, so that pandoc passes the lines on to LaTeX untouched,
             // and leaves them out of the other formats.
@@ -102,33 +101,6 @@ impl Header<'_> {
         }
         out.push_str("---\n");
         out
-    }
-
-    /// "Figure", "Table" and the others for pandoc-crossref, in a document that is not in English.
-    fn captions(&self) -> String {
-        let language = self.meta.language.as_str();
-        if language.is_empty() || language.split(['-', '_']).next() == Some("en") {
-            return String::new();
-        }
-        let words = self.words;
-        // Before a number, the word is that of the middle of a sentence: pandoc-crossref does not know where one starts.
-        let said = |word: &String| if words.said_references.is_some() { word.to_lowercase() } else { word.clone() };
-        let named = [
-            ("figureTitle", words.figure.clone()),
-            ("figPrefix", said(&words.figure)),
-            ("tableTitle", words.table.clone()),
-            ("tblPrefix", said(&words.table)),
-            ("listingTitle", words.listing.clone()),
-            ("lstPrefix", said(&words.listing)),
-            ("eqnPrefix", said(&words.equation)),
-            ("secPrefix", said(&words.section)),
-            ("lofTitle", words.figures.clone()),
-            ("lotTitle", words.tables.clone()),
-            ("lolTitle", words.listings.clone()),
-            // pandoc-crossref puts a space after it.
-            ("titleDelim", words.caption_separator.trim_end().to_string()),
-        ];
-        named.iter().map(|(key, word)| format!("{key}: {}\n", quoted(word))).collect()
     }
 
     /// The lists `author` and `institute`; empty without authors.
@@ -174,7 +146,7 @@ fn plain(words: &str) -> String {
 
 /// A value of YAML between double quotes, where a backslash and a quote take a
 /// backslash: whatever the value, YAML reads it as a string, as it is.
-fn quoted(value: &str) -> String {
+pub(super) fn quoted(value: &str) -> String {
     let mut out = String::from("\"");
     for character in value.chars() {
         match character {

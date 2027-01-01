@@ -39,6 +39,8 @@ export interface PdfChecked {
   editions: Edition[];
   /** The files of values it can print, the document's own first. */
   value_files: string[];
+  /** What the editions nobody named are called in the names of files, in the language of the document. */
+  edition_names: Partial<Record<string, string>>;
 }
 
 /** What the box needs of what it exports. */
