@@ -45,8 +45,9 @@ A box of the system that asks for a file counts as one step: its name and Enter.
 | 13 | Library | In a small window, the box of keys was cut at the bottom | It scrolls |
 | 14 | Library | "No entry selected." said nothing of what goes there | "Select an entry to see it here." |
 | 15 | Library | The **Export** button asks for a file, without the three dots that say so | **Export…** |
+| 16 | Stage | Ctrl+Y after an undo inserted the last thing once more, where Write and Library redo | It redoes what was undone, and repeats when there is nothing to redo |
 
-Nothing was found out of reach of Tab, without a ring, or in a strange order; no command of two apps has different keys.
+Nothing was found out of reach of Tab, without a ring, or in a strange order; no other command of two apps has different keys.
 
 ## Left for a decision
 

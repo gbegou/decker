@@ -303,14 +303,16 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
 /**
  * Makes the commands that act on what is selected (and the inserts) remembered when
  * they run, and adds "Repeat" (Mod+Y), which runs the last of them again: duplicate,
- * then repeat, makes a row of copies.
+ * then repeat, makes a row of copies. After an undo the same keys redo, as in PowerPoint and in the other apps.
  */
 function repeatable(registry: Registry): void {
   let last: Command | null = null;
+  const redo = registry.get("redo");
+  const redoes = (): boolean => redo.enabled?.() === true;
   const ids = registry.all().map((command) => command.id).filter((id) => REPEATABLE.includes(id) || (id.startsWith("insert") && !HELD.includes(id)));
   for (const id of ids) {
     const command = registry.get(id);
     registry.add({ ...command, run: () => ((last = command), command.run()) });
   }
-  registry.add({ id: "repeatLast", shortcut: "Mod+Y", enabled: () => last !== null, opens: () => opensOf(last), run: () => last?.run() });
+  registry.add({ id: "repeatLast", shortcut: "Mod+Y", enabled: () => redoes() || last !== null, opens: () => !redoes() && opensOf(last), run: () => (redoes() ? redo.run() : last?.run()) });
 }

@@ -6131,8 +6131,8 @@ msgstr "Répéter"
 #. explain
 #: stage
 msgctxt "repeatLast.help"
-msgid "Insert or arrange again, as you just did."
-msgstr "Insérer ou disposer à nouveau, comme vous venez de le faire."
+msgid "Insert or arrange again, as you just did. After an undo, redo it."
+msgstr "Insérer ou disposer à nouveau, comme vous venez de le faire. Après une annulation, rétablir."
 
 #. command
 #: stage

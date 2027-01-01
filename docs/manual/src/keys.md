@@ -225,7 +225,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 |---|---|---|
 | Undo | `Ctrl+Z` | Undo the last change. |
 | Redo | `Ctrl+Shift+Z` | Redo the last change you undid. |
-| Repeat | `Ctrl+Y` | Insert or arrange again, as you just did. |
+| Repeat | `Ctrl+Y` | Insert or arrange again, as you just did. After an undo, redo it. |
 | Cut | `Ctrl+X` | Move the selection to the clipboard. |
 | Copy | `Ctrl+C` | Copy the selection to the clipboard. |
 | Paste | `Ctrl+V` | Insert the clipboard with its formatting: text, headings, lists, tables or pictures. |
