@@ -18500,6 +18500,17 @@
             "string",
             "null"
           ]
+        },
+        "printed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "type": "object"

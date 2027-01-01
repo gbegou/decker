@@ -157,7 +157,7 @@
   <!-- A drawing is a folder of the document, not a file a library can hold. -->
   {#if !isDrawing(file)}
     <!-- What was said of one picture is not said of the next. -->
-    {#key file}<PictureLibrary {file} {info} texts={{ alt, caption: printed }} {calls} ontake={(change) => onchange(changeOf(file, change))} />{/key}
+    {#key file}<PictureLibrary {file} {info} texts={{ alt, caption: printed }} {calls} ontake={(change) => onchange(changeOf(file, change.caption ? { ...change, printed } : change))} />{/key}
   {/if}
 </div>
 

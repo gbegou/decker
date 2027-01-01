@@ -293,6 +293,8 @@ Select All
 View
 Enter Full Screen
 Close Window
+Close window
+Wait
 Window
 Minimize
 Zoom

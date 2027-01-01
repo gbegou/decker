@@ -43,8 +43,9 @@ impl Editor<'_> {
         selection: &Selection,
         change: impl Into<PictureChange>,
     ) -> Result<Change, EditError> {
-        let info = change.into().of(&self.presentation.meta);
-        let old = self.presentation.meta.picture(&info.file).map(|old| old.caption.clone()).unwrap_or_default();
+        let change = change.into();
+        let old = change.replaced(&self.presentation.meta);
+        let info = change.of(&self.presentation.meta);
         let mut meta = self.presentation.meta.clone();
         meta.set_picture(info.clone());
         let mut operations = vec![Operation::SetMetadata { meta: Box::new(meta) }];

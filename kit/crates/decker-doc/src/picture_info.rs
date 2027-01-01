@@ -169,9 +169,18 @@ pub struct PictureChange {
     pub license: Option<String>,
     /// The address of the picture or of its license.
     pub link: Option<String>,
+    /// The caption printed under it where the change is made, for a caption that takes its place. A caption typed under a
+    /// picture is often known there alone: with none of its own, the picture would change and the page would not.
+    pub printed: Option<Text>,
 }
 
 impl PictureChange {
+    /// The caption that the new one takes the place of, wherever it is printed; empty for none.
+    pub fn replaced(&self, meta: &Metadata) -> Text {
+        let known = meta.picture(&self.file).map(|old| old.caption.clone()).filter(|caption| !caption.is_empty());
+        known.or_else(|| self.printed.clone()).unwrap_or_default()
+    }
+
     /// What is known of the picture once changed, from what the title block has now.
     pub fn of(self, meta: &Metadata) -> PictureInfo {
         let mut info = meta.picture(&self.file).cloned().unwrap_or_default();
@@ -196,6 +205,7 @@ impl From<PictureInfo> for PictureChange {
             author: Some(author),
             license: Some(license),
             link: Some(link),
+            printed: None,
         }
     }
 }

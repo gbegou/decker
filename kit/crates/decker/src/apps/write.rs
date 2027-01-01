@@ -22,6 +22,7 @@ use crate::dropped;
 use crate::handed;
 use crate::quitting;
 use crate::shell;
+use crate::unanswered;
 use decker_mode::{App, Start};
 
 /// The name of the event that carries a [`Push`] to the windows.
@@ -99,6 +100,7 @@ pub fn run(asked: Start) {
             quitting::quit,
             quitting::holds_unsaved,
             quitting::stay,
+            unanswered::hears_close,
             documents::open_window,
             documents::show_window,
             panels::open_panel,

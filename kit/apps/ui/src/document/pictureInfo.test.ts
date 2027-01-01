@@ -7,7 +7,7 @@ test("a picture nothing is known of has empty fields, and one field is sent alon
   const tank = { file: "tank.png", caption: textOf("A tank."), credit: { author: "Ana", license: "", link: "" } };
   expect(infoOf([tank], "tank.png")).toBe(tank);
   expect(infoOf(null, "wave.png")).toEqual({ file: "wave.png", caption: [], credit: { author: "", license: "", link: "" } });
-  expect(changeOf("tank.png", { license: "CC0" })).toEqual({ file: "tank.png", caption: null, author: null, license: "CC0", link: null });
+  expect(changeOf("tank.png", { license: "CC0" })).toEqual({ file: "tank.png", caption: null, author: null, license: "CC0", link: null, printed: null });
 });
 
 /** A figure of files, each with a caption, and one under them all. */
@@ -30,6 +30,10 @@ test("the words of a figure follow the caption of the picture while they are the
   expect(panels).toEqual(figureOf("A tank.", ["wave.png", "A tank."], ["tank.png", "The big tank."]));
   followCaption(same, [tank], changeOf("tank.png", { license: "CC0" }));
   expect(same.caption).toEqual(textOf("The big tank."));
+  // Typed under the picture, and known there alone: one that is taken from the library takes its place.
+  const taken = { caption: textOf("The long tank."), printed: textOf("The tank of 1932.") };
+  followCaption(own, [], changeOf("tank.png", taken));
+  expect(own.caption).toEqual(textOf("The long tank."));
 });
 
 test("a caption shown is that of the picture, and words of the figure's own stay", () => {

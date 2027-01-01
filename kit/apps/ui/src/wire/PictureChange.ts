@@ -26,4 +26,9 @@ license: string | null,
 /**
  * The address of the picture or of its license.
  */
-link: string | null, };
+link: string | null, 
+/**
+ * The caption printed under it where the change is made, for a caption that takes its place. A caption typed under a
+ * picture is often known there alone: with none of its own, the picture would change and the page would not.
+ */
+printed: Text | null, };

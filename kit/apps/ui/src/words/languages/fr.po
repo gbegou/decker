@@ -17288,7 +17288,7 @@ msgstr "Impossible de décompresser le Python de decker dans {1} : {error}."
 
 #: decker-host/src/macros/component.rs
 msgid "There is no Python of decker's own for this system. Choose another in the list."
-msgstr "decker n'a pas de Python à lui pour ce système. Choisissez-en un autre dans la liste."
+msgstr "decker n’a pas de Python à lui pour ce système. Choisissez-en un autre dans la liste."
 
 #: decker-host/src/macros/component.rs
 msgid "decker has no settings folder on this computer."
@@ -19701,6 +19701,18 @@ msgstr "Fichier"
 #: decker/src/quitting.rs
 msgid "Help"
 msgstr "Aide"
+
+#: decker/src/unanswered.rs
+msgid "This window is not responding. Close it? decker keeps your unsaved changes and offers to recover them the next time you open the file."
+msgstr "Cette fenêtre ne répond plus. La fermer ? decker garde vos modifications non enregistrées et propose de les récupérer à la prochaine ouverture du fichier."
+
+#: decker/src/unanswered.rs
+msgid "Close window"
+msgstr "Fermer la fenêtre"
+
+#: decker/src/unanswered.rs
+msgid "Wait"
+msgstr "Attendre"
 
 #: words/rust_fragments.txt
 msgid "Paragraph: {words}"

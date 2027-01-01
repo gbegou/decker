@@ -203,6 +203,7 @@ On Linux, `npm run smoke` goes on with `e2e/person.smoke.mjs`, which does what o
 - files are dragged from a small GTK window (`drag_files.py`) onto Write, Stage, Talk and Library, there on a screen of twice the dots too;
 - text, styles and pictures go through the clipboard with `xclip`;
 - the program is killed with unsaved work, and the next start offers it; closing asks, and each answer is given;
+- the web view alone is killed: the close button brings a box of the system, and the unsaved work is offered at the next start;
 - two decker Writes share a document, and decker Library works for Write and Stage at once;
 - Talk presents on two screens (`xrandr --setmonitor` cuts the virtual one in two).
 

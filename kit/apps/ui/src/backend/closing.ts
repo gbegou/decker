@@ -1,7 +1,8 @@
 // How the window of an app is asked before it closes, or before the whole app quits.
 //
-// The page listens to the request only while it has something to ask: once it listens, the window
-// closes only when the page answers, and a page that does not answer must not keep its window open.
+// The page listens to the request only while it has something to ask: once it listens, the window closes only when the
+// page answers. So the page says first that it hears: one that does not is dead or stuck, and the Rust side offers to
+// close its window (kit/crates/decker/src/unanswered.rs).
 // The Rust side quits by asking the windows that said they hold unsaved work (kit/crates/decker/src/quitting.rs).
 
 /** What the window can do, of Tauri. */
@@ -9,7 +10,7 @@ export interface ClosingWindow {
   /** Hears each request to close the window; gives what stops it. */
   onCloseRequested(heard: (event: { preventDefault(): void }) => Promise<void>): Promise<() => void>;
   /** Calls a command of the app. */
-  invoke(command: "holds_unsaved" | "stay" | "quit", values?: Record<string, unknown>): Promise<unknown>;
+  invoke(command: "holds_unsaved" | "hears_close" | "stay" | "quit", values?: Record<string, unknown>): Promise<unknown>;
 }
 
 /** How long a window waits to be asked when the app quits, in milliseconds. */
@@ -26,6 +27,8 @@ export class Closing {
   /** Has the window ask before it closes; `ask` says whether it may. Gives what stops it. */
   listen(ask: () => Promise<boolean>): () => void {
     const heard = async (event: { preventDefault(): void }) => {
+      // Without this the app takes the page for dead, and offers to close the window itself (unanswered.rs).
+      void this.window.invoke("hears_close");
       this.asked?.(true);
       if (await ask()) return;
       event.preventDefault();

@@ -277,7 +277,7 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File kit/installer/verify-terminal.ps1 "$env:DECKER_INSTALLED\decker.exe"
 
       # A macro run by the installed program, with the Python of the conda environment (as
-      # the owner's), must import the `decker` package installed beside the programs.
+      # the owner's), must import the `decker_kit` package installed beside the programs.
       - name: A macro with conda's Python
         run: python kit/installer/macro_from_installed.py "$env:DECKER_INSTALLED\decker.exe" "$env:DECKER_INSTALLED\python\decker_kit"
 
@@ -473,8 +473,8 @@ jobs:
       # The tests of the four apps in Chromium, against the `decker` program just built.
       - name: Browser tests (npm run e2e)
         working-directory: kit/apps
-        # Write and Stage take about ten minutes each: a test that hangs is stopped here, not at
-        # the end of the hour.
+        # Two test files at a time on the four processors of the runner (kit/apps/ui/e2e/run.mjs). A test that
+        # hangs is stopped here, not at the end of the job.
         timeout-minutes: 40
         run: |
           npx playwright install --with-deps chromium

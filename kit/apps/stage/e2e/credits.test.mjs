@@ -138,7 +138,7 @@ test("a slide of all the credits is added, and says what to do while there is no
 });
 
 test("a picture is sent to the library with its words, and what the library says otherwise is asked about", async () => {
-  const { page, panel } = await withPicture();
+  const { page, file, panel } = await withPicture();
   const folder = await mkdtemp(join(tmpdir(), "decker-e2e-pictures-"));
   const library = join(folder, "pictures.toml");
   await writeFile(library, "");
@@ -161,6 +161,13 @@ test("a picture is sent to the library with its words, and what the library says
   assert.equal(await panel.locator("[data-picture-field=author]").inputValue(), "Ana Le Gall");
   await panel.getByRole("button", { name: "Use library version" }).click();
   await until(async () => (await panel.locator("[data-picture-field=author]").inputValue()) === "Ana Le Gall, Ifremer", "the credit of the library");
+  await panel.getByText("In library", { exact: true }).waitFor();
+
+  // A caption taken from the library is that of the picture on the slide too.
+  await writeFile(library, (await readFile(library, "utf8")).replace("The wave tank", "The long wave tank"));
+  await panel.getByText("Your library says: The long wave tank").waitFor();
+  await panel.getByRole("button", { name: "Use library version" }).click();
+  await says(page, file, /source = "tank\.png"\ncaption = "The long wave tank"/);
   await panel.getByText("In library", { exact: true }).waitFor();
 
   await panel.locator("[data-picture-field=author]").fill("Ben Gallois");

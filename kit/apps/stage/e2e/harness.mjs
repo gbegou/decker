@@ -25,8 +25,11 @@ export const decker = process.env.DECKER ?? join(app, "../../target/debug/decker
 /** The sample presentation: three slides, a theme, a picture, notations, a bibliography. */
 export const sample = join(app, "../../crates/decker-typeset/tests/samples/talk");
 
-/** Starts everything. Returns what the tests need, and `stop` to end it all. */
-export async function start() {
+/**
+ * Starts everything. Returns what the tests need, and `stop` to end it all. `env` is added to the variables of the
+ * program.
+ */
+export async function start({ env = {} } = {}) {
   const servePort = await freePort();
   // The person's settings and macros are kept in a folder made for the run.
   const settingsFolder = await mkdtemp(join(tmpdir(), "decker-e2e-config-"));
@@ -35,7 +38,7 @@ export async function start() {
   const startServe = async () => {
     serve = spawn(decker, ["serve", "--assistants", "--port", String(servePort)], {
       stdio: ["ignore", "pipe", "inherit"],
-      env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder },
+      env: { ...process.env, DECKER_SETTINGS_FOLDER: settingsFolder, ...env },
     });
     // `decker serve` prints one line once it listens.
     await new Promise((resolve, reject) => {
