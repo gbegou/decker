@@ -66,4 +66,4 @@ pub use resolve::{
     ResolvedLayout, ResolvedNotes, ResolvedPage, ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
 };
 pub use store::LayoutError;
-pub use words::{date, has_words, words, Words};
+pub use words::{date, has_words, words, LetterWords, SaidReferences, Words};

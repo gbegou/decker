@@ -111,18 +111,22 @@ impl Header<'_> {
             return String::new();
         }
         let words = self.words;
+        // Before a number, the word is that of the middle of a sentence: pandoc-crossref does not know where one starts.
+        let said = |word: &String| if words.said_references.is_some() { word.to_lowercase() } else { word.clone() };
         let named = [
-            ("figureTitle", &words.figure),
-            ("figPrefix", &words.figure),
-            ("tableTitle", &words.table),
-            ("tblPrefix", &words.table),
-            ("listingTitle", &words.listing),
-            ("lstPrefix", &words.listing),
-            ("eqnPrefix", &words.equation),
-            ("secPrefix", &words.section),
-            ("lofTitle", &words.figures),
-            ("lotTitle", &words.tables),
-            ("lolTitle", &words.listings),
+            ("figureTitle", words.figure.clone()),
+            ("figPrefix", said(&words.figure)),
+            ("tableTitle", words.table.clone()),
+            ("tblPrefix", said(&words.table)),
+            ("listingTitle", words.listing.clone()),
+            ("lstPrefix", said(&words.listing)),
+            ("eqnPrefix", said(&words.equation)),
+            ("secPrefix", said(&words.section)),
+            ("lofTitle", words.figures.clone()),
+            ("lotTitle", words.tables.clone()),
+            ("lolTitle", words.listings.clone()),
+            // pandoc-crossref puts a space after it.
+            ("titleDelim", words.caption_separator.trim_end().to_string()),
         ];
         named.iter().map(|(key, word)| format!("{key}: {}\n", quoted(word))).collect()
     }

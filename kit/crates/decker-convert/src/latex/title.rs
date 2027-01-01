@@ -8,7 +8,7 @@
 
 use std::fmt::Write as _;
 
-use decker_doc::{Diagnostic, Place};
+use decker_doc::{BlockId, Diagnostic, Place, ENCLOSURES, PLACE_DATE, RECIPIENT, SIGNATURE};
 use decker_layout::{fill, AuthorsForm, TitleBlock};
 
 use super::{escape, Writer};
@@ -31,6 +31,10 @@ impl Writer<'_> {
     /// The title, the authors and the abstract: the lines after `\begin{document}`.
     /// Empty for a document that has none of them.
     pub(super) fn title(&mut self) -> String {
+        if self.layout.page.letter {
+            // That of a letter is its subject, under the sender and the recipient.
+            return String::new();
+        }
         let shape = &self.layout.latex_class.journal().title_block;
         let front = self.front();
         let mut chunks: Vec<String> = Vec::new();
@@ -63,6 +67,29 @@ impl Writer<'_> {
             chunks.extend(summary);
         }
         chunks.iter().map(|chunk| format!("{chunk}\n\n")).collect()
+    }
+
+    /// The subject line of a letter, which is the title of the document; empty without one.
+    pub(super) fn subject(&mut self) -> String {
+        let title = &self.document.meta.title;
+        if title.is_empty() {
+            return String::new();
+        }
+        let content = self.text(title, BlockId(0));
+        format!("\\bigskip\\noindent\\textbf{{{}{content}}}\\bigskip\n\n", escape(&self.layout.words.letter.subject))
+    }
+
+    /// A part of a letter in its place: on the right half of the page for some, in French.
+    pub(super) fn letter_part(&self, part: &str, text: &str) -> String {
+        let words = &self.layout.words.letter;
+        let before = if part == SIGNATURE { "\\vspace{3\\baselineskip}" } else { "\\bigskip" };
+        if words.at_right && [RECIPIENT, PLACE_DATE, SIGNATURE].contains(&part) {
+            return format!(
+                "{before}\\noindent\\hspace*{{0.5\\linewidth}}%\n\\begin{{minipage}}[t]{{0.5\\linewidth}}\\raggedright\n{text}\n\\end{{minipage}}\\bigskip"
+            );
+        }
+        let word = if part == ENCLOSURES { escape(&words.enclosures) } else { String::new() };
+        format!("{before}\\noindent {word}{text}\\bigskip")
     }
 
     /// The texts of the title block, made LaTeX.

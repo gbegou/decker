@@ -224,3 +224,26 @@ test("the list after an at sign says how to have papers to cite when the bibliog
   await page.getByText("No papers to cite yet").waitFor();
   await page.close();
 });
+
+test("the parts of a letter are in the style list of a letter, and Enter starts a line of the address", async () => {
+  const letter = `+++\ntitle = "The tank"\n\n[layout]\nbase = "Letter"\nbase_version = 1\n+++\n\nMarc\n\nHello.\n`;
+  const { page, file } = await rig.open(letter);
+  const sheet = page.locator("[data-page]").first();
+  const box = await sheet.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press("Control+Home");
+  await caretAtRest(page);
+  const list = page.locator(".bar select");
+  // The list takes the keyboard once the window knows where the caret is.
+  await until(async () => list.isEnabled(), "the list of a paragraph");
+  await list.focus();
+  await until(async () => (await list.locator("option", { hasText: "Recipient" }).count()) === 1, "the parts of a letter");
+  await list.selectOption({ label: "Recipient" });
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("3 Harbour Road");
+  await save(page);
+  const text = await readFile(file, "utf8");
+  assert.match(text, /::: \{custom-style="recipient"\}\nMarc\n\n3 Harbour Road\n:::\n\nHello\./);
+  await page.close();
+});

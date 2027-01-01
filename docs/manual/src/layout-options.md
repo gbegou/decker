@@ -35,6 +35,7 @@ These go under `[layout.page]`.
 | `gutter` | the space between two columns |
 | `two_sided` | for printing on both sides: `left` becomes the inside margin |
 | `title_page` | puts the title on a page of its own, without a number |
+| `letter` | lays the document out as a [letter](write/layout.md#writing-a-letter), with the title as the subject line |
 | `watermark` | a word printed in gray across each page, such as `"DRAFT"` |
 
 ## Text

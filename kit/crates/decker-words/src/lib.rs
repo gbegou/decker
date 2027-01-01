@@ -5,13 +5,15 @@
 //! (`apps/ui/src/words/languages/fr.po`), and a sentence is found from its English, as in
 //! `apps/ui/src/words/catalog.ts`. How to translate is in `docs/dev/translating.md`.
 //!
-//! [`speak`] is called once, at the start; [`told`] then gives a sentence to show. Before
-//! that, and for what has no translation, it gives the English.
+//! [`speak`] is called at the start, and [`follow`] when a window shows another language; [`told`] then gives
+//! a sentence to show. Before that, and for what has no translation, it gives the English.
+//!
+//! This is never the language of a document: what a document prints is in `decker-layout/words`.
 
 mod catalog;
 mod po;
 
-use std::sync::OnceLock;
+use std::sync::{Arc, PoisonError, RwLock};
 
 pub use catalog::Catalog;
 
@@ -19,22 +21,46 @@ pub use catalog::Catalog;
 const LANGUAGES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/languages.rs"));
 
 /// The translations of the language that is spoken; `None` for English.
-static SPOKEN: OnceLock<Option<Catalog>> = OnceLock::new();
+static SPOKEN: RwLock<Option<Spoken>> = RwLock::new(None);
 
-/// Chooses the language, once: the person's choice, or `None` for the language of the system. The variable
+/// A language that is spoken: its tag and its translations.
+type Spoken = (&'static str, Arc<Catalog>);
+
+/// Chooses the language: the person's choice, or `None` for the language of the system. The variable
 /// `DECKER_LANGUAGE` goes before both, for a script that reads what a command prints.
 pub fn speak(choice: Option<&str>) {
     let asked = std::env::var("DECKER_LANGUAGE").ok().filter(|asked| !asked.is_empty());
     let choice = asked.as_deref().or(choice);
     let system: Vec<String> = if choice.is_some() { Vec::new() } else { sys_locale::get_locales().collect() };
     let wanted: Vec<&str> = choice.into_iter().chain(system.iter().map(String::as_str)).collect();
-    // A second call changes nothing: a program speaks one language.
-    let _ = SPOKEN.set(language_for(&wanted).map(|(language, file)| Catalog::new(language, file)));
+    say_in(language_for(&wanted));
+}
+
+/// Speaks the language a window shows from now on. Gives whether it is another one: what was told before, such as a
+/// box in the pages, is then to be told again.
+pub fn follow(language: &str) -> bool {
+    let wanted = language_for(&[language]);
+    let is_new = spoken().map(|(language, _)| language) != wanted.map(|(language, _)| language);
+    if is_new {
+        say_in(wanted);
+    }
+    is_new
+}
+
+/// Keeps the translations of a language, with its file; `None` for English.
+fn say_in(language: Option<(&'static str, &str)>) {
+    let catalog = language.map(|(language, file)| (language, Arc::new(Catalog::new(language, file))));
+    *SPOKEN.write().unwrap_or_else(PoisonError::into_inner) = catalog;
+}
+
+/// What is spoken now.
+fn spoken() -> Option<Spoken> {
+    SPOKEN.read().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 /// A sentence as the person reads it.
 pub fn told(sentence: &str) -> String {
-    let translated = SPOKEN.get().and_then(Option::as_ref).and_then(|catalog| catalog.sentence(sentence));
+    let translated = spoken().and_then(|(_, catalog)| catalog.sentence(sentence));
     translated.unwrap_or_else(|| sentence.to_string())
 }
 
@@ -70,6 +96,16 @@ mod tests {
         assert_eq!(language(&["en-GB", "fr"]), None);
         assert_eq!(language(&["C"]), None);
         assert_eq!(language(&[]), None);
+    }
+
+    #[test]
+    fn the_language_follows_the_window() {
+        let sentence = "Could not save “tank.dkw”: the disk is full. Free some space, then try again.";
+        assert!(follow("fr") && !follow("fr"));
+        assert!(told(sentence).contains("le disque est plein"));
+        // A language that there is not is English.
+        assert!(follow("xx"));
+        assert_eq!(told(sentence), sentence);
     }
 
     #[test]

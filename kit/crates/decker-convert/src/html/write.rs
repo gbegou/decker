@@ -178,7 +178,7 @@ impl Writer<'_> {
         self.out.push_str("<figure>");
         for picture in &figure.pictures {
             let name = if picture.alt.is_empty() { picture.source.as_str() } else { picture.alt.as_str() };
-            self.out.push_str(&format!("<p>[Picture: {}]</p>", escape(name)));
+            self.out.push_str(&format!("<p>[{}]</p>", escape(name)));
         }
         let caption = text_html(&figure.caption, &mut self.fragment);
         self.out.push_str(&format!("<figcaption>{caption}</figcaption></figure>"));
@@ -186,10 +186,7 @@ impl Writer<'_> {
 
     /// A theorem: its kind and name in bold, then its text.
     fn theorem(&mut self, theorem: &Theorem) {
-        let mut kind = theorem.kind.clone();
-        if let Some(first) = kind.get_mut(0..1) {
-            first.make_ascii_uppercase();
-        }
+        let kind = decker_layout::words(&self.fragment.language).theorem(&theorem.kind);
         let name = if theorem.name.is_empty() { String::new() } else { format!(" ({})", theorem.name) };
         let inner = text_html(&theorem.text, &mut self.fragment);
         self.out.push_str(&format!("<p><strong>{}.</strong> {inner}</p>", escape(&format!("{kind}{name}"))));

@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
-use decker_doc::{BlockKind, Counted, Document, Numbers, Target};
+use decker_doc::{BlockKind, Counted, Document, Numbers, Said, Target};
 use decker_layout::ResolvedLayout;
 use decker_text::{Reference, ReferenceForm};
 
@@ -70,8 +70,15 @@ impl Names {
         Names { labels, words: BTreeMap::new(), says_appendix }
     }
 
-    /// The command of a reference. `\autoref` writes the word and the number: "Figure 2".
-    pub(super) fn command(&mut self, reference: &Reference) -> String {
+    /// The word before the number of a reference; `None` when it leads nowhere.
+    pub(super) fn word(&self, reference: &Reference) -> Option<String> {
+        self.labels.get(&reference.label).map(|named| named.word.clone())
+    }
+
+    /// The command of a reference. `\autoref` writes the word and the number: "Figure 2". `said` is how the sentence
+    /// says it: where the language has a small letter inside a sentence, `\autoref` is given that one, and a
+    /// reference that starts a sentence has its word written.
+    pub(super) fn command(&mut self, reference: &Reference, said: Option<&Said>) -> String {
         let label = &reference.label;
         let command = match reference.form {
             ReferenceForm::Full => "autoref",
@@ -80,18 +87,24 @@ impl Names {
             ReferenceForm::Page => "pageref",
         };
         if let (ReferenceForm::Full, Some(named)) = (reference.form, self.labels.get(label)) {
-            let given = named
-                .counter
-                .as_ref()
-                .map(|counter| self.words.entry(counter.clone()).or_insert_with(|| named.word.clone()) == &named.word);
-            if given != Some(true) {
-                let word = if named.in_appendix && self.says_appendix {
-                    String::new()
-                } else {
-                    format!("{}~", escape(&named.word))
-                };
-                return format!("\\hyperref[{label}]{{{word}\\ref*{{{label}}}}}");
+            let article = said.map_or("", |said| said.article);
+            let word = match said {
+                Some(said) if said.is_lower => named.word.to_lowercase(),
+                _ => named.word.clone(),
+            };
+            let usual = || if said.is_some() { named.word.to_lowercase() } else { named.word.clone() };
+            let given =
+                named.counter.as_ref().map(|counter| self.words.entry(counter.clone()).or_insert_with(usual) == &word);
+            if given == Some(true) {
+                return format!("{article}\\autoref{{{label}}}");
             }
+            let number = format!("\\ref*{{{label}}}");
+            let shown = match named.counter.as_deref() {
+                _ if named.in_appendix && self.says_appendix => number,
+                Some("equation") => format!("{}~({number})", escape(&word)),
+                _ => format!("{}~{number}", escape(&word)),
+            };
+            return format!("{article}\\hyperref[{label}]{{{shown}}}");
         }
         format!("\\{command}{{{label}}}")
     }

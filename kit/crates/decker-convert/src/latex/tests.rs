@@ -448,3 +448,37 @@ fn panels_have_the_widths_they_ask_for() {
     assert_eq!(tex.matches("\\end{subfigure}\\par\\medskip").count(), 1, "{tex}");
     assert_eq!(tex.matches("\\end{subfigure}\\hspace{0.02\\linewidth}").count(), 1, "{tex}");
 }
+
+#[test]
+fn a_french_sentence_says_its_references_with_small_letters() {
+    let text = "+++\nlanguage = \"fr\"\n+++\n\n# Cuve {#sec:a}\n\nDans la @sec:a, la @eq:b et de @eq:b. @eq:b suit, cf. @tab:c.\n\n\
+                $$ a = b $$ {#eq:b}\n\n| A |\n|---|\n| 1 |\n\n: Un. {#tab:c}\n";
+    let tex = written(text).tex;
+    let said = "Dans la \\autoref{sec:a}, l’\\autoref{eq:b} et de l’\\autoref{eq:b}. \
+                \\hyperref[eq:b]{Équation~(\\ref*{eq:b})} suit, cf. \\autoref{tab:c}.";
+    assert!(tex.contains(said), "{tex}");
+    assert!(tex.contains("{équation~(#1)") && tex.contains("\\def\\tableautorefname{tableau}"), "{tex}");
+    // English keeps its words.
+    let tex = written(&text.replace("\"fr\"", "\"en\"")).tex;
+    assert!(tex.contains("la \\autoref{eq:b} et de \\autoref{eq:b}. \\autoref{eq:b} suit"), "{tex}");
+}
+
+#[test]
+fn a_letter_has_its_subject_under_the_recipient() {
+    let text = "+++\ntitle = \"The tank\"\nlanguage = \"fr\"\n\n[layout]\nbase = \"Letter\"\nbase_version = 1\n+++\n\n\
+    ::: {custom-style=\"sender\"}\nAna\n:::\n\n::: {custom-style=\"recipient\"}\nMarc\n:::\n\n\
+    Bonjour.\n\n::: {custom-style=\"signature\"}\nAna\n:::\n\n::: {custom-style=\"enclosures\"}\nun plan\n:::\n";
+    let tex = written(text).tex;
+    assert!(!tex.contains("\\maketitle") && !tex.contains("% style"), "{tex}");
+    let places = [
+        "\\noindent Ana",
+        "0.5\\linewidth",
+        "Marc",
+        "\\textbf{Objet~: The tank}",
+        "Bonjour.",
+        "Pièces jointes~: un plan",
+    ];
+    let found: Vec<usize> =
+        places.iter().map(|part| tex.find(part).unwrap_or_else(|| panic!("{part}: {tex}"))).collect();
+    assert!(found.is_sorted(), "{tex}");
+}

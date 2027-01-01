@@ -8,6 +8,7 @@ section = "Sección"
 chapter = "Capítulo"
 appendix = "Apéndice"
 page = "página"
+caption_separator = ": "
 contents = "Índice"
 figures = "Índice de figuras"
 tables = "Índice de tablas"
@@ -22,11 +23,17 @@ abstract = "Resumen"
 keywords = "Palabras clave"
 point = "punto"
 points = "puntos"
+new_section = "Nueva sección"
+new_term = "término"
 
 and = "y"
 indents_first = true
 months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 date = "{day} de {month} de {year}"
+
+[letter]
+subject = "Asunto: "
+enclosures = "Anexos: "
 
 [theorems]
 theorem = "Teorema"

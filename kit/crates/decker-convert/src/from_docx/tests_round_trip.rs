@@ -238,3 +238,12 @@ fn panels_of_their_own_widths_come_back_in_their_rows() {
     let panels = panel("30%") + &panel("70%") + &panel("50%");
     same(&format!("::: {{#fig:a .subfigures}}\n{panels}\nAll of them.\n:::\n"));
 }
+
+#[test]
+fn a_letter_comes_back_with_its_subject_as_the_title() {
+    same(
+        "+++\ntitle = \"The tank\"\nlanguage = \"fr\"\n\n[layout]\nbase = \"Letter\"\nbase_version = 1\n+++\n\n\
+         ::: {custom-style=\"sender\"}\nAna\n:::\n\n::: {custom-style=\"recipient\"}\nMarc\n:::\n\n\
+         Bonjour.\n\n::: {custom-style=\"signature\"}\nAna\n:::\n\n::: {custom-style=\"enclosures\"}\nun plan\n:::\n",
+    );
+}

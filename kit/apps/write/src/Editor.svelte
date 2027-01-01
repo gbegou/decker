@@ -325,8 +325,9 @@
    * opens the panel of the mark to change its entry.
    */
   async function insertIndexEntry(): Promise<void> {
+    // Without words, the program puts "term" in the language of the document: the index prints it.
     const words = await selectedWords(document);
-    const mark: InlineKind = { type: "IndexMark", value: { entry: [words || say("index.new")] } };
+    const mark: InlineKind = { type: "IndexMark", value: { entry: [words] } };
     // What is typed meanwhile waits: these are part of the command.
     await document.order.part(() => {
       // The mark goes after the words, which stay: the selection becomes a caret at its end.

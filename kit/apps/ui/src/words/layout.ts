@@ -38,6 +38,7 @@ export const layout = {
   "layout.twoColumns": option("2"),
   "layout.twoSided": label("Two-sided"),
   "layout.titlePage": label("Separate title page"),
+  "layout.asLetter": label("Letter layout"),
   "layout.pageNumbers": label("Page numbers"),
   "layout.watermark": label("Watermark"),
   "layout.watermarkHint": example("DRAFT"),
@@ -129,6 +130,7 @@ export const layout = {
   "template.Technical report": name("Technical report"),
   "template.Thesis": name("Thesis"),
   "template.Book": name("Book"),
+  "template.Letter": name("Letter"),
 
   // The layouts of a new presentation, by their names in the file (starter.rs).
   "slideLayout.Title slide": name("Title slide"),

@@ -152,9 +152,10 @@
 
 // A page of paper for the speaker: the slide (its size is `width` by `height`) made smaller to
 // the width of the text, the section and the number of the slide above it, the notes under
-// it. Long notes go on to the next page.
+// it, in the font of the slide. Long notes go on to the next page.
 #let notes-page(width: 960pt, height: 540pt, section: "", number: "", notes: none, background: none, font: none, leading: usual-leading, marks: (), body) = {
   let margin = 56pt
+  set text(font: font) if font != none
   page(
     paper: "a4",
     margin: margin,
@@ -163,7 +164,9 @@
       for mark in marks { heading(level: mark.level, mark.title) }
       align(center, smaller((width: 595.28pt - 2 * margin, height: 380pt), width, height, background, font, leading, body))
       v(18pt)
-      text(size: 12pt, par(leading: 0.7em, notes))
+      set text(size: 12pt)
+      set par(leading: 0.7em, spacing: 1.3em)
+      notes
     },
   )
 }

@@ -1,0 +1,18 @@
+# A letter on A4. Its title block is that of a letter: the title of the document is the subject line, and the paragraphs
+# in the styles `sender`, `recipient`, `place-date`, `signature` and `enclosures` have their places. Where these are (the
+# recipient is on the right in French) and the words "Subject:" and "Enclosures:" come from the language of the document
+# (`words/*.toml`, `[letter]`).
+base = "Letter"
+
+[page]
+letter = true
+
+[text]
+justify = false
+hyphenate = false
+
+[headings]
+numbered = false
+
+[running]
+page_numbers = false

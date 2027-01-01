@@ -38,4 +38,9 @@ watermark: string,
 /**
  * The title, the authors and the date on a page of their own, which has no number.
  */
-title_page: boolean, };
+title_page: boolean, 
+/**
+ * The document is a letter: its title is the subject line, under the sender, the recipient and the date, which are
+ * paragraphs in styles of these names. Its other details (authors, abstract…) are not printed.
+ */
+letter: boolean, };

@@ -1197,6 +1197,7 @@ dependencies = [
  "decker-spell",
  "decker-text",
  "decker-typeset",
+ "decker-words",
  "flate2",
  "hayro-syntax 0.4.0",
  "log",

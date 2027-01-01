@@ -46,8 +46,9 @@ pub fn says_missing_value(said: &str) -> bool {
 }
 
 /// What is wrong, as the box that takes the place of a block or of an element says it: a sentence, in the person's
-/// language. The pages are made here and not by a window, which translates the other messages when it shows them. So
-/// this is the language decker started with: another one chosen in the settings reaches the boxes at the next start.
+/// language. The pages are made here and not by a window, which translates the other messages when it shows them. The
+/// window says which language it shows (`Call::Speak`), and the open documents are then typeset again. It is the
+/// language of the person and not of the document: the box is for who writes, and no reader sees it.
 pub(crate) fn in_a_box(message: &str) -> String {
     let told = decker_words::told(message);
     let mut letters = told.chars();

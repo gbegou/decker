@@ -180,6 +180,7 @@ fn page_value(page: &decker_layout::ResolvedPage) -> Value {
         ("two-sided", page.two_sided.into()),
         ("watermark", Value::string(&page.watermark)),
         ("title-page", page.title_page.into()),
+        ("letter", page.letter.into()),
     ])
 }
 
@@ -293,6 +294,7 @@ fn words(words: &Words) -> Value {
         ("section", Value::string(&words.section)),
         ("chapter", Value::string(&words.chapter)),
         ("appendix", Value::string(&words.appendix)),
+        ("caption-separator", Value::string(&words.caption_separator)),
         ("contents", Value::string(&words.contents)),
         ("figures", Value::string(&words.figures)),
         ("tables", Value::string(&words.tables)),
@@ -303,6 +305,9 @@ fn words(words: &Words) -> Value {
         ("abstract", Value::string(&words.summary)),
         ("keywords", Value::string(&words.keywords)),
         ("and", Value::string(&words.and)),
+        ("subject", Value::string(&words.letter.subject)),
+        ("enclosures", Value::string(&words.letter.enclosures)),
+        ("at-right", words.letter.at_right.into()),
     ])
 }
 

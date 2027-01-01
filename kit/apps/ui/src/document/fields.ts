@@ -174,6 +174,7 @@ export const LAYOUT: Group[] = [
       { kind: "text", path: "page.gutter", words: "layout.gutter", hint: "layout.lengthHint", short: true },
       { kind: "check", path: "page.two_sided", words: "layout.twoSided" },
       { kind: "check", path: "page.title_page", words: "layout.titlePage" },
+      { kind: "check", path: "page.letter", words: "layout.asLetter" },
       { kind: "check", path: "running.page_numbers", words: "layout.pageNumbers" },
       { kind: "text", path: "page.watermark", words: "layout.watermark", hint: "layout.watermarkHint" },
     ],

@@ -8,6 +8,7 @@ section = "Abschnitt"
 chapter = "Kapitel"
 appendix = "Anhang"
 page = "Seite"
+caption_separator = ": "
 contents = "Inhaltsverzeichnis"
 figures = "Abbildungsverzeichnis"
 tables = "Tabellenverzeichnis"
@@ -22,10 +23,16 @@ abstract = "Zusammenfassung"
 keywords = "Schlüsselwörter"
 point = "Punkt"
 points = "Punkte"
+new_section = "Neuer Abschnitt"
+new_term = "Begriff"
 
 and = "und"
 months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 date = "{day}. {month} {year}"
+
+[letter]
+subject = "Betreff: "
+enclosures = "Anlagen: "
 
 [theorems]
 theorem = "Satz"

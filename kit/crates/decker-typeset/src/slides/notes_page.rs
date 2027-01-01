@@ -31,9 +31,15 @@ impl Writer<'_> {
         if self.options.plain_notes {
             return Value::string(&slide.notes.to_plain());
         }
-        // The writer of texts knows blocks: the id of the slide stands for one. No element
-        // is given to the text, so nothing looks for its letters on the page.
-        let (content, _): (Content, usize) = self.texts.text(&slide.notes, BlockId(slide.id.0), Part::Body);
-        Value::Content(content)
+        let mut notes = Content::new();
+        for (rank, paragraph) in slide.notes.paragraphs().iter().enumerate() {
+            if rank > 0 {
+                notes.value(Call::new("parbreak"));
+            }
+            // The writer of texts knows blocks: the id of the slide stands for one. No element
+            // is given to the text, so nothing looks for its letters on the page.
+            notes.append(self.texts.text(paragraph, BlockId(slide.id.0), Part::Body).0);
+        }
+        Value::Content(notes)
     }
 }

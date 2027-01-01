@@ -9,7 +9,7 @@
 //! are looked for here, before Typst sees them, and written as what a person can recognize: the
 //! source of the formula, the missing label.
 
-use decker_doc::Part;
+use decker_doc::{InSentence, Part, Said};
 use decker_text::language::{french_spaces, has_decimal_comma, is_french};
 use decker_text::{
     Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Note, Reference, ReferenceForm, Revision, Script, Text,
@@ -68,6 +68,10 @@ struct Around<'t> {
     before: Option<char>,
     /// The character after it, when it is one.
     after: Option<char>,
+    /// Its place in the stretch of text being written.
+    place: usize,
+    /// How that stretch says its references.
+    said: &'t InSentence,
 }
 
 impl Writer<'_> {
@@ -80,28 +84,34 @@ impl Writer<'_> {
 
     /// Writes a stretch of a text that starts at a place of it.
     pub(super) fn stretch(&mut self, text: &Text, number: usize, start: usize) -> Content {
+        let word = |reference: &Reference, language: &str| {
+            let target = self.numbers.labels.get(&reference.label)?;
+            Some(target.number.word_in(&self.layout.in_language(language)).to_string())
+        };
+        let said = InSentence::of(text, &self.language, word);
         let units = super::units::units(text);
         if units.is_empty() {
-            return self.elements(text, number, start);
+            return self.elements(text, number, (start, 0), &said);
         }
         let (mut out, mut done) = (Content::new(), 0);
         for unit in units {
             for (range, is_unit) in [(done..unit.start, false), (unit.clone(), true)] {
                 // The ranges are in the text: a slice is always given.
                 let part = text.slice(range.clone()).unwrap_or_default();
-                let written = self.elements(&part, number, start + range.start);
+                let written = self.elements(&part, number, (start, range.start), &said);
                 out.append(if is_unit { written.inside("box") } else { written });
             }
             done = unit.end;
         }
-        out.append(self.elements(&text.slice(done..text.len()).unwrap_or_default(), number, start + done));
+        out.append(self.elements(&text.slice(done..text.len()).unwrap_or_default(), number, (start, done), &said));
         out
     }
 
-    /// Writes the elements of a stretch, one after the other.
-    fn elements(&mut self, text: &Text, number: usize, start: usize) -> Content {
+    /// Writes the elements of a part of a stretch, one after the other. The stretch starts at the first of these places
+    /// of the text, the part at the second one of the stretch. `said` is how the stretch says its references.
+    fn elements(&mut self, text: &Text, number: usize, (start, from): (usize, usize), said: &InSentence) -> Content {
         let mut out = Content::new();
-        let mut offset = start;
+        let mut offset = start + from;
         // A copy, so that the writer can be changed while it is read.
         let whole = self.language.clone();
         let characters = |rank: usize| Some(text.inlines().get(rank)?.as_run()?.text.as_str());
@@ -111,6 +121,8 @@ impl Writer<'_> {
                 language: language.unwrap_or(&whole),
                 before: rank.checked_sub(1).and_then(characters).and_then(|text| text.chars().next_back()),
                 after: characters(rank + 1).and_then(|text| text.chars().next()),
+                place: offset - start,
+                said,
             };
             let mut printed = self.inline(inline, origin, &around);
             // A formula or an acronym inside a passage in another language is in that
@@ -194,10 +206,13 @@ impl Writer<'_> {
         match &inline.kind {
             InlineKind::Run(run) => {
                 let mut characters = Content::new();
+                // Each place keeps a letter, so that the caret finds it: the space after an apostrophe is one that
+                // prints nothing.
+                let text = around.said.letters(&run.text, around.place, "\u{2060}");
                 if is_french(around.language) && !run.style.code {
-                    characters.text_from(&french_spaces(&run.text, around.before, around.after), origin);
+                    characters.text_from(&french_spaces(&text, around.before, around.after), origin);
                 } else {
-                    characters.text_from(&run.text, origin);
+                    characters.text_from(&text, origin);
                 }
                 return styled(characters, &run.style, self.options.definitions.is_some());
             }
@@ -209,7 +224,7 @@ impl Writer<'_> {
                 atom.append(self.boxed(cited, origin));
             }
             InlineKind::Reference(reference) => {
-                self.reference(reference, &mut atom);
+                self.reference(reference, around.said.said(around.place), &mut atom);
                 atom = self.boxed(atom, origin);
             }
             InlineKind::IndexMark(mark) => {
@@ -266,13 +281,14 @@ impl Writer<'_> {
     }
 
     /// Writes a cross-reference. A label nothing numbered has is printed as missing:
-    /// Typst would refuse the whole document for it.
-    fn reference(&self, reference: &Reference, out: &mut Content) {
+    /// Typst would refuse the whole document for it. `said` is how the sentence says it.
+    fn reference(&self, reference: &Reference, said: Option<&Said>, out: &mut Content) {
+        let in_sentence = |words: String| said.map_or(words.clone(), |said| said.reference(&words));
         let outside = self.options.alone.as_ref().and_then(|alone| {
             alone.reference(&reference.label, reference.form, &self.layout.in_language(&self.language))
         });
         if let Some(words) = outside {
-            out.text(&words);
+            out.text(&in_sentence(words));
             return;
         }
         if !self.labels.contains(&reference.label) {
@@ -285,15 +301,22 @@ impl Writer<'_> {
                 ReferenceForm::Page => "–".to_string(),
                 form => target.words(&target.number.text, form, &self.layout.in_language(&self.language)),
             };
-            out.value(Call::new("decker.deleted").arg(words));
+            out.value(Call::new("decker.deleted").arg(in_sentence(words)));
             return;
         }
         if let Some(words) = self.held_reference(&reference.label, reference.form) {
-            out.text(&words);
+            out.text(&in_sentence(words));
             return;
         }
         let label = Value::Label(reference.label.clone());
         out.value(match reference.form {
+            ReferenceForm::Full if said.is_some_and(|said| said.is_lower) => {
+                let call = Call::new("decker.in-sentence").arg(label);
+                match said.map_or("", |said| said.article) {
+                    "" => call,
+                    article => call.named("article", article),
+                }
+            }
             ReferenceForm::Full => Call::new("ref").arg(label),
             ReferenceForm::Number => Call::new("ref").arg(label).named("supplement", Value::None),
             ReferenceForm::Parens => Call::new("decker.in-parens").arg(label),

@@ -320,7 +320,7 @@ impl<'a> Reader<'a> {
         // The slide takes its id before its elements: ids are given in the order of the
         // file, as [`Presentation::renumbered`] gives them.
         let mut slide = self.presentation.new_slide(attrs);
-        slide.notes = self.text(&record.notes);
+        slide.notes = markdown::read_paragraphs(record.notes.trim(), self.names);
         let layout = self.presentation.layout_of(&slide);
         self.slide = Some((slide.id, layout));
         self.say(&Place::Slide { slide: slide.id.0, element: None });

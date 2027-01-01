@@ -17,6 +17,10 @@ impl Writer<'_> {
             // A chapter alone starts with its own title.
             return String::new();
         }
+        if self.layout.page.letter {
+            // That of a letter is its subject, under the sender and the recipient.
+            return String::new();
+        }
         let meta = &self.document.meta;
         let mut out = String::new();
         if !meta.title.is_empty() {
@@ -40,6 +44,16 @@ impl Writer<'_> {
             out.push_str(&self.paragraph(&style("Abstract"), &format!("{word}{content}")));
         }
         out
+    }
+
+    /// The subject line of a letter, which is the title of the document; empty without one.
+    pub(super) fn subject(&mut self) -> String {
+        let title = &self.document.meta.title;
+        if title.is_empty() {
+            return String::new();
+        }
+        let content = self.text(title);
+        self.paragraph(&style("Subject"), &format!("{}{content}", plain_run("", &self.layout.words.letter.subject)))
     }
 
     /// The authors on one line, then their institutions and the address to write to, one

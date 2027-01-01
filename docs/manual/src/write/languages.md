@@ -8,11 +8,16 @@ spell checking and the words it adds itself, such as "Figure" and "Contents".
 
 The status bar always shows the language at the cursor.
 
-decker's menus have [a language of their own](../files.md#interface-language). In decker Stage, choose **Format,
-Presentation language…**.
+decker's menus have [a language of their own](../files.md#interface-language), and neither changes the other: with menus in
+French, an English document still says "Figure" and "Contents". Only the red boxes that mark a mistake on the page speak the
+same language as the menus, because they are for you. In decker Stage, choose **Format, Presentation language…**.
 
 In French, just type ordinary spaces around punctuation. decker prints thin ones before `;`, `!` and `?` and inside
 « », and a full one before `:`. A line never breaks at any of them.
+
+References follow French usage too: "la section 2", with a capital only at the start of a sentence. Type `la @eq:flow` or
+`de @eq:flow` without thinking about the word decker prints: you get "l'équation (1)" and "de l'équation (1)". Captions start
+with "Figure 1 –".
 
 ## A passage in another language
 

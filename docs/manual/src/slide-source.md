@@ -99,7 +99,7 @@ you change `width` and `height` here, elements stay where they are: a layout mad
 | `background` | A [color](#colors). |
 | `only` | What the panel calls **Show in**: the [editions](editions.md#slides) the slide is in, by their tags: `["talk"]`, `["handout"]`, `["draft"]`, or your own, such as `["short"]`. Without it, the slide is in all of them. |
 | `transition`, `transition_duration` | `"Fade"` or `"Push"`, and how many seconds it takes. |
-| `notes` | Your speaker notes, in Markdown. |
+| `notes` | Your speaker notes, in Markdown. Leave an empty line between two paragraphs, as in a document: put the text between `"""` to write several lines. |
 
 ## Elements
 

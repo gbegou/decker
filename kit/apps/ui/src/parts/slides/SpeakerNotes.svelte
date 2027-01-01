@@ -24,7 +24,7 @@
     <p class="none">{say("talk.noNotes")}</p>
   {:else}
     {#each paragraphs as paragraph}
-      <p>
+      <p class:blank={paragraph.length === 0}>
         {#each paragraph as piece}<span
             class:bold={piece.bold}
             class:italic={piece.italic}
@@ -45,8 +45,12 @@
     line-height: 1.45;
     color: var(--ink);
   }
+  /* A new line is close to the one before, a new paragraph (after an empty line) is apart from it. */
   p {
-    margin: 0 0 0.6em;
+    margin: 0 0 0.2em;
+  }
+  .blank {
+    height: 0.5em;
   }
   .none {
     color: var(--ink-soft);

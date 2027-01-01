@@ -17,7 +17,8 @@ When the export is done, a line under the toolbar says where the file is. Click 
 
 Under **Edition**, choose which slides you want. *Talk* and *Handout* are always there, *Every slide* has your drafts too, and
 you can add [editions](../editions.md#slides) of your own. *All editions* writes [a PDF of each](../editions.md#export-an-edition), so you get the talk and the handout in one go. What an edition leaves out isn't in the file at all, speaker notes included. Once the
-PDF is written, the line under the toolbar says how many slides were left out, and whether they were drafts.
+PDF is written, the line under the toolbar says how many slides were left out, and whether they were drafts. So it does for
+PowerPoint, pictures and a Typst project.
 
 Under **Pages**, choose what goes on each page:
 

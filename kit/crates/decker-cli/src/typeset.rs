@@ -194,8 +194,9 @@ fn write_presentation(
     copy: &Copy,
 ) -> Result<bool, String> {
     let Copy { choices, output } = copy;
-    let problems = check_slides_pdf(&open.for_file(pages.audience(), choices.copied())?, choices);
-    let errors = report::print_presentation(open.presentation(), &problems);
+    let printed = open.for_file(pages.audience(), choices.copied())?;
+    let mut errors = report::print_presentation(open.presentation(), &check_slides_pdf(&printed, choices));
+    errors |= report::print_presentation(open.presentation(), printed.left_out());
     let made = open.pdf(engine, pages, choices)?;
     save(output, &made.pdf, made.pages)?;
     if notes && !made.notes.is_empty() {
