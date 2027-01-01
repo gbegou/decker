@@ -45,7 +45,6 @@ use std::ops::Range;
 use decker_doc::{group_end, Block, BlockId, BlockKind, Document, Numbers, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
-use decker_science::values::VALUES_FILE;
 use decker_text::{InlineKind, Text};
 
 use crate::source::{Call, Content, Piece, Placed};
@@ -61,7 +60,7 @@ pub use math::{decimal_commas, formula_as_typed, formula_problem};
 pub(crate) use math::{is_sound, printed};
 pub use options::{AcronymForms, ByParts, Changes, Earlier, Options, UserTemplate};
 pub use raw::{only_sets, raw_as_typed};
-pub(crate) use setup::{language, language_call, region};
+pub(crate) use setup::{language, language_call, region, split_tag};
 pub(crate) use text_writer::{NumberedNotes, TextWriter};
 
 /// The name of the file of Typst definitions of a document, beside its text.
@@ -138,7 +137,7 @@ pub struct WrongFormula {
 /// ```
 pub fn hint_for_name(said: &str) -> Option<String> {
     if crate::says_missing_value(said) {
-        return Some(format!("Check the name, or add the value to {VALUES_FILE}."));
+        return Some(String::from("Check the name, or add the value: choose View, Notations, then New value."));
     }
     let (_, after) = said.split_once("unknown variable: ")?;
     let name = after.split(|letter: char| letter.is_whitespace() || letter == ';').next().unwrap_or_default();

@@ -11,7 +11,7 @@
 
 use decker_text::{Text, ATOM};
 
-use crate::block::{BlockId, Part};
+use crate::block::{BlockId, BlockKind, Part};
 use crate::document::{Document, Position};
 
 /// A place the walk can stop at.
@@ -207,7 +207,11 @@ impl Document {
     fn steps(&self) -> Vec<Step> {
         let mut steps = Vec::new();
         for block in self.blocks() {
-            let parts = block.kind.parts();
+            // A listing without a caption has nowhere to write on the pages: its code is changed in a panel.
+            let mut parts = block.kind.parts();
+            if matches!(&block.kind, BlockKind::Code(code) if code.caption.is_empty()) {
+                parts.clear();
+            }
             if parts.is_empty() {
                 steps.push(Step::Block(block.id));
             }
@@ -239,6 +243,8 @@ impl Document {
         let here = steps.iter().position(|step| match (step, from) {
             (Step::Text(block, part), Stop::At(position)) => *block == position.block && *part == position.part,
             (Step::Block(block), Stop::On(on)) => block == on,
+            // From a caption whose last letter was just erased.
+            (Step::Block(block), Stop::At(position)) => *block == position.block,
             _ => false,
         })?;
         let next = if forward { here.checked_add(1)? } else { here.checked_sub(1)? };

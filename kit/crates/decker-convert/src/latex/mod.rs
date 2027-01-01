@@ -548,6 +548,8 @@ pub(crate) fn escape(text: &str) -> String {
             '^' => out.push_str(r"\textasciicircum{}"),
             // A space that does not break: LaTeX writes it `~`.
             '\u{a0}' => out.push('~'),
+            // Alone, it is a command in German, Dutch and others: `"u` prints "ü" (the shorthands of `babel`).
+            '"' => out.push_str(r"\textquotedbl{}"),
             other => out.push(other),
         }
     }

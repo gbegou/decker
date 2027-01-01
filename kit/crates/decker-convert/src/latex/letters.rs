@@ -180,7 +180,7 @@ pub(super) fn literate(code: &str, engine: Engine) -> (String, BTreeSet<char>) {
     let mut pairs = String::new();
     for character in code.chars().filter(|character| !character.is_ascii()).collect::<BTreeSet<char>>() {
         let written = match engine {
-            Engine::Lua => Some(format!("\\char\"{:X}", u32::from(character))),
+            Engine::Lua => Some(format!("\\char{}", u32::from(character))),
             Engine::Pdf => in_code(character),
         };
         match written {
@@ -334,7 +334,7 @@ mod tests {
         assert_eq!(option, r"literate={×}{{\texttimes}}1 {é}{{\'{e}}}1 {≤}{{\ensuremath{\leq}}}1");
         assert!(beyond.is_empty());
         assert_eq!(literate("日", Engine::Pdf), (String::new(), BTreeSet::from(['日'])));
-        assert_eq!(literate("日", Engine::Lua).0, "literate={日}{{\\char\"65E5}}1");
+        assert_eq!(literate("日", Engine::Lua).0, "literate={日}{{\\char26085}}1");
         assert_eq!(literate("plain", Engine::Pdf).0, "");
     }
 }

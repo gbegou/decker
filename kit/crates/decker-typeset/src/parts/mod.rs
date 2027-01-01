@@ -204,7 +204,7 @@ impl Rounds<'_> {
             let needed = apart::needed(self.cuts.len(), rank, named, |other| self.cuts[other].again);
             (apart, needed)
         });
-        table::of(&self.laid, rank, &Told { titles: cut.titles, without }, self.odd)
+        table::of(&self.laid, rank, &Told { titles: cut.titles, titles_of: &cut.titles_of, without }, self.odd)
     }
 
     /// Lays some parts out, at the same time.

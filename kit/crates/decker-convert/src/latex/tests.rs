@@ -490,3 +490,57 @@ fn a_letter_has_its_subject_under_the_recipient() {
         places.iter().map(|part| tex.find(part).unwrap_or_else(|| panic!("{part}: {tex}"))).collect();
     assert!(found.is_sorted(), "{tex}");
 }
+
+/// The marks are those of the PDF, in the language of each passage. A straight one would be a command of `babel` in
+/// German and Dutch: `"u` prints "ü".
+#[test]
+fn quotation_marks_are_those_of_the_language_and_no_straight_one_is_left() {
+    let text = |language: &str| {
+        format!(
+            "+++\nlanguage = \"{language}\"\n+++\n\n\"Auto\" und (\"unter\")^[Die \"Notiz\".] sowie `a = \"b\"`, \
+             [\"deep\"]{{lang=\"en\"}}.\n\n| a |\n|---|\n| \"Auto\" |\n\n: Eine \"Tabelle\". {{#tbl:a}}\n"
+        )
+    };
+    for (language, open, close) in [("de", "„", "“"), ("nl", "“", "”"), ("de-CH", "«", "»")] {
+        let tex = written(&text(language)).tex;
+        for (before, word, after) in [
+            ("", "Auto", " und ("),
+            ("(", "unter", ")"),
+            ("Die ", "Notiz", "."),
+            ("    ", "Auto", " \\\\"),
+            ("Eine ", "Tabelle", "."),
+        ] {
+            let printed = format!("{before}{open}{word}{close}{after}");
+            assert!(tex.contains(&printed), "{language}: {printed}\n{tex}");
+        }
+        assert!(tex.contains("“deep”"), "{tex}");
+        assert!(tex.contains(r"\texttt{a = \textquotedbl{}b\textquotedbl{}}"), "{tex}");
+        let body = tex.split_once("\\begin{document}").expect("a body").1;
+        assert!(!body.contains('"'), "{language}: {body}");
+    }
+}
+
+#[test]
+fn a_german_listing_is_written_without_a_straight_mark_around_it() {
+    let tex = written("+++\nlanguage = \"de\"\n+++\n\n```python\nprint(\"日\")\n```\n").tex;
+    let (options, _) = tex.split_once("\\begin{lstlisting}").expect("a listing").1.split_once('\n').expect("its code");
+    assert!(!options.contains('"'), "{options}");
+}
+
+#[test]
+fn listings_and_theorems_are_numbered_as_the_figures() {
+    let blocks = "# One\n\n::: {.lemma}\nB.\n:::\n\n::: {.remark}\nA.\n:::\n\n```python\n1\n```\n\n: Code. {#lst:a}\n";
+    let tex = |chapters: bool, by_section: bool| {
+        let layout =
+            format!("headings = {{ chapters = {chapters} }}\nnumbering = {{ figures_by_section = {by_section} }}");
+        written(&format!("+++\n[layout]\n{layout}\n+++\n\n{blocks}")).tex
+    };
+    let by_chapter = tex(true, true);
+    assert!(by_chapter.contains("\\newtheorem{lemma}{Lemma}[chapter]\n"), "{by_chapter}");
+    assert!(by_chapter.contains("\\newtheorem*{remark}{Remark}\n"), "{by_chapter}");
+    assert!(!by_chapter.contains("numberbychapter"), "{by_chapter}");
+    let by_section = tex(false, true);
+    assert!(by_section.contains("\\newtheorem{lemma}{Lemma}[section]\n"), "{by_section}");
+    assert!(by_section.contains("\\counterwithin{lstlisting}{section}"), "{by_section}");
+    assert!(tex(true, false).contains("\\lstset{numberbychapter=false}"));
+}

@@ -25,8 +25,20 @@ label = "short"
 [references]
 form = "short"
 
-[references.kinds.table]
-form = "full"
+# "Fig. 1" beside "Theorem 2".
+[references.kinds]
+table = { form = "full" }
+theorem = { form = "full" }
+lemma = { form = "full" }
+proposition = { form = "full" }
+corollary = { form = "full" }
+definition = { form = "full" }
+solution = { form = "full" }
+exercise = { form = "full" }
+problem = { form = "full" }
+conjecture = { form = "full" }
+hypothesis = { form = "full" }
+axiom = { form = "full" }
 
 [citations]
 style = "springer-lecture-notes-in-computer-science"

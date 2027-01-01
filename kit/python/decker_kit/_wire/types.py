@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "da38e53ce9eb95e3"
+SCHEMA_FINGERPRINT = "b2213f6d92d1073e"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -2222,9 +2222,11 @@ class _CaptionOptions_Optional(t.TypedDict, total=False):
     align: "CaptionAlign"
     label: "CaptionLabel"
     name: str
+    plural_name: str
     position: "CaptionPosition"
     separator: "Separator"
     short_name: str
+    short_plural_name: str
     size: float
     style: "NameStyle"
 

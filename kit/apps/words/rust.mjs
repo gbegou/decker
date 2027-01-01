@@ -40,6 +40,10 @@ function shown(literal) {
     .replace(/\{\{|\}\}|\{(\w*)(?::[^{}]*)?\}/g, (found, name) => (found === "{{" ? "{" : found === "}}" ? "}" : `{${name || ++rank}}`));
 }
 
+/** Why a formula cannot be written in another format: said after "Could not convert a formula to LaTeX:", with a small letter. */
+const REASON = /(?:MathError::Formula|OmmlError::Unconvertible|refusal)\(\s*(?:format!\(\s*)?$|#\[error\(\s*$/;
+const FORMULAS = /convert[\\/]src[\\/]math[\\/]/;
+
 /** Whether a literal reads as a sentence, or as the name of a step of two words. */
 const isSentence = (text) => /^[\p{Lu}{“]/u.test(text) && /\p{Ll}{2,} [\p{L}{“]/u.test(text) && !CODE.test(text) && !NAME.test(text) && !ASIDES.has(text);
 
@@ -51,11 +55,17 @@ function literals(crates) {
     .filter((path) => !CRATES.test(relative(crates, path)) && !ASIDE.test(path) && !/[\\/]target[\\/]/.test(path))
     .sort()
     .flatMap((path) => {
-      const code = readFileSync(path, "utf8").split(/#\[cfg\(test\)\]\s*(?:#\[[^\n]*\]\s*)*mod /)[0];
+      // Without the tests at the end of a file. Those of another file, `mod tests;`, may be named at its start.
+      const code = readFileSync(path, "utf8").split(/#\[cfg\(test\)\]\s*(?:#\[[^\n]*\]\s*)*mod \w+ \{/)[0];
       const found = [...code.matchAll(/\/\/[^\n]*|r#"[\s\S]*?"#|'(?:[^'\\]|\\.)'|"((?:[^"\\]|\\[\s\S])*)"/g)];
       // A line of the log, and what a test expects, are not said to a person.
       const said = found.filter(({ 1: text, index }) => text && !/(?:expect|panic!|unreachable!|assert\w*!|(?:log::)?(?:info|debug|warn|error|trace)!)\(\s*$/.test(code.slice(Math.max(0, index - 80), index)));
-      return said.map(({ 1: text }) => ({ text: shown(text), where: relative(crates, path).replaceAll("\\", "/") }));
+      const isReason = (at) => FORMULAS.test(path) && REASON.test(code.slice(Math.max(0, at - 80), at));
+      return said.map(({ 1: text, index }) => ({
+        text: shown(text),
+        where: relative(crates, path).replaceAll("\\", "/"),
+        isReason: isReason(index) && /\p{L}{2}/u.test(text.replace(/\{[^}]*\}/g, "")),
+      }));
     });
 }
 
@@ -63,7 +73,7 @@ function literals(crates) {
 export function sentences(crates) {
   const found = new Map();
   const wanted = new Set(FRAGMENTS);
-  for (const { text, where } of literals(crates)) if (!found.has(text) && (isSentence(text) || wanted.has(text))) found.set(text, where);
+  for (const { text, where, isReason } of literals(crates)) if (!found.has(text) && (isReason || isSentence(text) || wanted.has(text))) found.set(text, where);
   for (const text of MADE) if (!found.has(text)) found.set(text, "words/rust_fragments.txt");
   return { found, gone: FRAGMENTS.filter((text) => !found.has(text)) };
 }

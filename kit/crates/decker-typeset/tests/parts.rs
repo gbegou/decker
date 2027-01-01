@@ -180,6 +180,29 @@ fn after_each_edit_the_parts_are_those_of_the_whole() {
     }
 }
 
+/// A part is told of the titles of the others without their words, which would lay all out again at each letter of a
+/// title: but for those that it prints.
+#[test]
+fn every_form_of_a_reference_to_another_chapter_is_that_of_the_whole() {
+    let bench = Bench::new(vec![("refs.bib", ENTRIES.to_string())]);
+    let forms = ["title", "page", "number", "short", "full", "with-page"];
+    let all: Vec<String> = ["sec:one", "sec:inside", "sec:more", "eq:a", "tbl:one"]
+        .iter()
+        .flat_map(|label| forms.map(|form| format!("[@{label}]{{.{form}}}")))
+        .collect();
+    let more = format!("To {}.", all.join(", "));
+    let before = bench.same(&thesis(CHAPTERS, &more), None, "at first");
+    assert!(before.compiled.page_text(4).is_some());
+    let printed: String =
+        (0..before.compiled.page_count()).filter_map(|page| before.compiled.page_text(page)).collect();
+    assert!(printed.contains("To One,") && printed.contains("Inside,"), "{printed}");
+    // A title that changes in its chapter changes where it is printed.
+    let other = thesis_text(CHAPTERS, &more).replace("## Inside", "## Deep inside");
+    let after = bench.same(&read(&other), Some(&before), "another title");
+    let printed: String = (0..after.compiled.page_count()).filter_map(|page| after.compiled.page_text(page)).collect();
+    assert!(printed.contains("Deep inside,"), "{printed}");
+}
+
 /// Numbers that start again in each chapter are not told to the others (`parts/apart.rs`): what each
 /// prints must stay right, whoever names what, and after a chapter without a number.
 #[test]
@@ -201,6 +224,11 @@ fn numbers_by_chapter_stay_right_after_each_edit() {
         ("a list of them", format!("::: {{.tables}}\n:::\n\n{}", table("more"))),
         ("a chapter before", "# New\n\n$$ x = y $$\n\nWith @eq:e and @tbl:one.".to_string()),
         ("raw", "```{=typst}\nBy @eq:a.\n```".to_string()),
+        ("a lemma", "::: {.lemma #lem:x}\nTrue.\n:::\n\nBy @lem:x and @lst:one.".to_string()),
+        (
+            "one of the author's own in a new chapter",
+            "# New\n\n::: {.theorem kind=\"postulate\" #thm:x}\nTrue.\n:::\n\nBy @thm:x and @lst:one.".to_string(),
+        ),
     ];
     let mut last: Option<Typeset> = None;
     for (what, more) in edits {

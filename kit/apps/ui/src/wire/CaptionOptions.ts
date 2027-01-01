@@ -18,6 +18,15 @@ name: string,
  */
 short_name: string, 
 /**
+ * What several are called in references (`Figures`); empty for that of the language, which knows none for a word
+ * of the person's own.
+ */
+plural_name: string, 
+/**
+ * The same cut short (`Figs.`).
+ */
+short_plural_name: string, 
+/**
  * What is printed before the words.
  */
 label: CaptionLabel, 

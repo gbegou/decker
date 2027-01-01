@@ -24,7 +24,7 @@ fn the_pages_of_latex_have_the_captions_and_the_references_of_decker() {
         ("[layout.captions]\nlabel = \"number\"\nseparator = \"colon\"", "1: Depths.|1: Code.|1: True."),
         ("[layout.captions.kinds.equation]\nlabel = \"short\"", "See Table 1, Equation (1)|Eq. (1)"),
         ("[layout.captions.kinds.lemma]\nstyle = \"italic\"\nseparator = \"em-dash\"", "Lemma 1 —"),
-        ("[layout.references]\nform = \"short\"", "See Table 1, Eq. (1), Listing 1, Lemma 1 and Sec. 1."),
+        ("[layout.references]\nform = \"short\"", "See Table 1, Eq. (1), Listing 1, Lem. 1 and Sec. 1."),
         ("[layout.references]\nlinks = false\npage = \"yes\"", "See Table 1 on page 1, Equation (1) on page 1"),
         ("[layout.references.kinds.section]\nform = \"title\"", "Lemma 1 and Tides."),
         ("[layout.captions]\nlabel = \"none\"", "Depths."),

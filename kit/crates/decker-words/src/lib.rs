@@ -109,6 +109,14 @@ mod tests {
     }
 
     #[test]
+    fn the_reason_inside_a_sentence_is_translated_too() {
+        let (language, file) = LANGUAGES.iter().find(|(language, _)| *language == "fr").expect("French");
+        let said = "Could not convert a formula to LaTeX: unknown names, neither Typst's nor notations: foo, baz";
+        let told = Catalog::new(language, file).sentence(said).expect("translated");
+        assert!(told.ends_with("noms inconnus, ni de Typst ni des notations\u{a0}: foo, baz"), "{told}");
+    }
+
+    #[test]
     fn every_file_can_be_read() {
         for (language, file) in LANGUAGES {
             assert!(!Catalog::new(language, file).is_empty(), "{language} has no sentence");

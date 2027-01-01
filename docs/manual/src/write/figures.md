@@ -96,7 +96,12 @@ Click **Done** to go back to the text. To change the drawing later, double-click
 Choose **Insert, Code listing** and type or paste your code in the panel. If you also give the language (`python`,
 `c`), decker colors the code.
 
+Fill in **Caption** in the panel to get "Listing 1. How the tide is computed" under the code, and **Label** to
+[refer to it](references.md#labels). Once it has a caption, you can also edit that on the page.
+
 ## Typing before or after a figure
 
-If your document starts with a figure, a table or an equation, press **↑** in it to add a paragraph above. If it
+The arrow keys stop on a code listing, which you can then delete, or change in the panel.
+
+If your document starts with a figure, a table, a listing or an equation, press **↑** in it to add a paragraph above. If it
 ends with one, press **↓** to add a paragraph below.

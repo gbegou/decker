@@ -338,7 +338,7 @@ pub enum Reply {
     MacroNeedsPython,
     /// The macro came with the document and the person has not agreed yet to run those: the
     /// window shows its text and asks, then makes the call again with `consent`.
-    MacroNeedsConsent(MacroConsent),
+    MacroNeedsConsent(Box<MacroConsent>),
     /// The extensions of this computer.
     Extensions(Vec<Extension>),
     /// What the person answered to a macro, for each field in order; `None` when they gave up.

@@ -175,8 +175,7 @@ impl Counted {
                     self.equations = 0;
                 }
                 if level == 1 && heading.numbered && layout.numbering.figures_by_section {
-                    self.figures.remove("image");
-                    self.figures.remove("table");
+                    self.figures.clear();
                 }
             }
             BlockKind::Equation(equation) if equation.numbered && math::is_sound(&equation.source) => {

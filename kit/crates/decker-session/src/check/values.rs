@@ -40,14 +40,18 @@ pub(super) fn missing(checked: &Checked<'_>, found: &mut Vec<Diagnostic>) {
             continue;
         }
         let hint = match values.list.as_slice() {
-            [] => format!("Add it to {VALUES_FILE}, in the document folder."),
+            // The file is not named: a document in one file shows no folder.
+            [] => String::from("To add it, choose View, Notations, then New value."),
             list => {
                 let names: Vec<&str> = list.iter().map(|value| value.name.as_str()).take(MOST).collect();
                 let more = if list.len() > MOST { "…" } else { "" };
-                format!("Check the name, or add it to the file, which has {}{more}.", names.join(", "))
+                format!(
+                    "Check the name: there are {}{more}. To add it, choose View, Notations, then New value.",
+                    names.join(", ")
+                )
             }
         };
-        let message = format!("No value is named {name} in {VALUES_FILE}.");
+        let message = format!("No value is named {name}.");
         found.push(Diagnostic::error("values.missing", place, message).with_hint(hint));
     }
 }

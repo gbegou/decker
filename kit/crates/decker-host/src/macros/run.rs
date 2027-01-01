@@ -97,7 +97,8 @@ impl Host {
             let (path, extension) = (path.to_string(), extension.map(|one| one.name));
             let macros = || file.parent().map(|folder| files_covered(folder, &file)).unwrap_or_default();
             let others = covered.unwrap_or_else(macros);
-            return Reply::MacroNeedsConsent(super::MacroConsent { path, name, extension, folder, text, others });
+            let consent = super::MacroConsent { path, name, extension, folder, text, others };
+            return Reply::MacroNeedsConsent(Box::new(consent));
         }
         if !is_agreed {
             // Not being able to remember the answer only means being asked again.

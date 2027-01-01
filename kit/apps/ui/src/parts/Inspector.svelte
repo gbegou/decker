@@ -22,6 +22,7 @@
   import type { PictureInfo } from "../wire/PictureInfo";
   import { say } from "../words/words";
   import { hasPanel } from "../document/atoms";
+  import { plainOf, textOf } from "../document/plain";
   import type { BibEntryRow } from "../wire/BibEntryRow";
   import AnswerPanel from "./inspect/AnswerPanel.svelte";
   import AtomPanel from "./inspect/AtomPanel.svelte";
@@ -394,6 +395,21 @@
           }),
         )}
       ></textarea>
+    </label>
+    <label>
+      <span>{say("code.caption")}</span>
+      {#if plainOf(code.caption) === null}
+        <span class="empty">{say("code.captionOnPages")}</span>
+      {:else}
+        <input
+          data-field="caption"
+          {@attach kept(() => plainOf(code.caption) ?? "", (typed) =>
+            changeBlock((copy) => {
+              if (copy.kind.type === "Code") copy.kind.value.caption = textOf(typed.trim());
+            }),
+          )}
+        />
+      {/if}
     </label>
     {@render labelField(block)}
   {:else if block?.kind.type === "Theorem"}

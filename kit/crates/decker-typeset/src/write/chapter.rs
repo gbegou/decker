@@ -123,6 +123,11 @@ impl ChapterAlone {
         &self.numbers
     }
 
+    /// The page of a label, when the last build had it.
+    pub fn page_of(&self, label: &str) -> Option<usize> {
+        self.places.labels.get(label).copied()
+    }
+
     /// What a reference prints of a label of another chapter; `None` for any other label.
     pub(super) fn shown(&self, label: &str, shown: Says) -> Option<String> {
         let target = self.outside.get(label)?;

@@ -190,12 +190,14 @@ test("a note, a lemma and a block of code are added and written in the file", as
   await menu(page, "Insert", "insertCode");
   await panel.getByLabel("Code", { exact: true }).fill("print(1)\n  # twice");
   await panel.getByLabel("Language", { exact: true }).fill("python");
-  await panel.getByLabel("Language", { exact: true }).press("Tab");
+  await panel.getByLabel("Caption", { exact: true }).fill("The sea, twice");
+  await panel.getByLabel("Label", { exact: true }).fill("lst:sea");
+  await panel.getByLabel("Label", { exact: true }).press("Tab");
   await save(page);
   const text = await readFile(file, "utf8");
   assert.match(text, /lemma/);
   assert.match(text, /Ana/);
-  assert.match(text, /```python\nprint\(1\)\n  # twice\n```/);
+  assert.match(text, /```python\nprint\(1\)\n  # twice\n```\n\n: The sea, twice\s*\{#lst:sea\}/);
   await page.close();
 });
 

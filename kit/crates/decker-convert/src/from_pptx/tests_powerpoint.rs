@@ -553,7 +553,7 @@ fn what_an_import_leaves_out_or_changes_is_said() {
     let imported = read(&crate::docx::package::zip(&parts).expect("zipped")).expect("read");
     let said = |code: &str| imported.diagnostics.iter().find(|one| one.code == code).map(|one| one.message.clone());
     assert!(said("pptx.macros").is_some());
-    assert!(said("pptx.hidden").is_some_and(|message| message.contains("1 hidden slide is")));
+    assert!(said("pptx.hidden").is_some_and(|message| message.contains("One hidden slide is")));
 }
 
 #[test]

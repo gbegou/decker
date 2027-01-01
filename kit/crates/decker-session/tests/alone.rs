@@ -9,7 +9,7 @@ use std::sync::Arc;
 use decker_doc::edit::Command;
 use decker_doc::{BlockId, BlockKind, Equation, Part, Position};
 use decker_session::{FolderError, Offered, OpenDocument, Outside, PdfChoices, Session};
-use decker_text::Text;
+use decker_text::{Reference, ReferenceForm, Text};
 use decker_typeset::Engine;
 
 /// A document of two chapters in files, whose chapters start a new page.
@@ -321,6 +321,53 @@ fn the_pages_of_a_chapter_alone_are_those_of_the_last_build() {
     assert_eq!(first_page(&mut tank(place.path())), Some(1));
     whole(place.path());
     assert_eq!(text_of(place.path(), "chapters/.places"), places);
+}
+
+/// The title that a reference prints is not where the chapter starts, for the letters of both are the same.
+#[test]
+fn a_chapter_starts_where_it_is_and_not_where_another_names_it() {
+    let place = thesis();
+    let engine = Engine::new();
+    std::fs::write(place.path().join("chapters/theory.md"), THEORY.replace("@sec:tank", "[@sec:tank]{.title}"))
+        .expect("written");
+    let choices = PdfChoices { chapter: Some(String::from("chapters/tank.md")), ..PdfChoices::default() };
+    let mut whole = OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    whole.refresh(&engine);
+    let made = whole.pdf_and_pages(&engine, &choices).expect("pages").expect("a PDF");
+    assert_eq!(made.pages, 1, "not those of the chapter before");
+    whole.keep_build(&made, &choices);
+    let places = text_of(place.path(), "chapters/.places");
+    assert!(places.contains("\"chapters/tank.md\" = 3"), "{places}");
+    // The second time it is laid out alone, with the same pages.
+    let mut alone =
+        OpenDocument::open(place.path(), "Ana").expect("opens").0.chapter_as_built("chapters/tank.md", &choices);
+    let alone = alone.as_mut().expect("nothing changed");
+    alone.refresh(&engine);
+    let first = alone.view().compiled().and_then(|compiled| compiled.page_number(0));
+    assert_eq!(first, Some(3));
+}
+
+/// The forms of a reference show the page it leads to, also in a chapter open alone.
+#[test]
+fn the_forms_of_a_reference_say_the_real_page() {
+    let place = thesis();
+    let engine = Engine::new();
+    let printed = |open: &OpenDocument, label: &str| {
+        let reference = Reference { label: label.to_string(), more: Vec::new(), form: ReferenceForm::Auto };
+        let forms = open.form_samples(&reference);
+        let found = forms.into_iter().find(|one| one.form == ReferenceForm::WithPage).expect("a form");
+        found.printed.replace('\u{a0}', " ")
+    };
+    let mut whole = OpenDocument::open(place.path(), "Ana").expect("opens").0;
+    assert_eq!(printed(&whole, "sec:tank"), "Chapter 2 on page …", "no page is there yet");
+    whole.refresh(&engine);
+    assert_eq!(printed(&whole, "sec:tank"), "Chapter 2 on page 3");
+    let other = printed(&whole, "sec:theory");
+    built(&whole, &engine, &PdfChoices::default());
+    let mut alone = tank(place.path());
+    alone.refresh(&engine);
+    assert_eq!(printed(&alone, "sec:tank"), "Chapter 2 on page 3");
+    assert_eq!(printed(&alone, "sec:theory"), other);
 }
 
 #[test]
