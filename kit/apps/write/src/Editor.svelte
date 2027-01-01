@@ -612,7 +612,7 @@
   {:else}
   <div class="middle">
     {#if view.outline && !document.sourceOnly}
-      <aside data-pane="outline"><Outline {document} onwent={() => pages?.focus()} onalone={openChapter} /></aside>
+      <aside data-pane="outline"><Outline {document} onwent={(block) => pages?.goToTop(block)} onalone={openChapter} /></aside>
     {/if}
     {#if view.source || document.sourceOnly}
       <section class="source" data-pane="source"><SourcePanel {document} forms={!document.sourceOnly} followed={thingOfDocument(document.shown?.selection)} sought={view.sought} ongo={(thing) => void gotoBlock(document, thing.block)} /></section>

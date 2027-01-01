@@ -280,6 +280,11 @@ pub struct CaptionOptions {
     pub name: String,
     /// The same cut short (`Fig.`); empty for that of the language.
     pub short_name: String,
+    /// What several are called in references (`Figures`); empty for that of the language, which knows none for a word
+    /// of the person's own.
+    pub plural_name: String,
+    /// The same cut short (`Figs.`).
+    pub short_plural_name: String,
     /// What is printed before the words.
     pub label: CaptionLabel,
     /// What is between the number and the words.
@@ -531,14 +536,16 @@ impl ResolvedLayout {
         let all = &self.references;
         let own = all.kinds.get(key).cloned().unwrap_or_default();
         let named = self.captions.kinds.get(named_as(key)).cloned().unwrap_or_default();
-        let is_theorem = Kind::of(key).counted == Counted::Theorem;
-        // The plural of a word of the person's own is not known.
-        let many =
-            |own: &str, words: &BTreeMap<String, String>| words.get(named_as(key)).filter(|_| own.is_empty()).cloned();
-        let plural = many(&named.name, &self.words.plural);
+        // The plural of a word of the person's own is known when they say it.
+        let many = |word: &str, plural: &str, words: &BTreeMap<String, String>| match (word.trim(), plural.trim()) {
+            ("", "") => words.get(named_as(key)).cloned(),
+            (_, "") => None,
+            (_, plural) => Some(plural.to_string()),
+        };
+        let plural = many(&named.name, &named.plural_name, &self.words.plural);
         let has_short = self.words.short.contains_key(named_as(key));
-        let short_plural = if has_short || !named.short_name.is_empty() {
-            many(&named.short_name, &self.words.short_plural)
+        let short_plural = if has_short || !named.short_name.trim().is_empty() {
+            many(&named.short_name, &named.short_plural_name, &self.words.short_plural)
         } else {
             plural.clone()
         };
@@ -547,11 +554,7 @@ impl ResolvedLayout {
             plural,
             short: self.short_of(key),
             short_plural,
-            form: match first(&[own.form, all.form], ReferenceStyle::Full) {
-                // "Fig. 1" beside "Theorem 2": a theorem is cut short when it is asked for itself only.
-                ReferenceStyle::Short if is_theorem && own.form == ReferenceStyle::Auto => ReferenceStyle::Full,
-                form => form,
-            },
+            form: first(&[own.form, all.form], ReferenceStyle::Full),
             page: first(&[own.page, all.page], Choice::No) == Choice::Yes,
             lowers: match first(&[own.capitals, all.capitals], Capitals::Auto) {
                 Capitals::Auto => self.words.sentence.lower,
@@ -637,6 +640,28 @@ mod tests {
         let figure = layout.reference("panel");
         assert_eq!((figure.short.as_str(), figure.short_plural.as_deref()), ("Fig.", Some("Figs.")));
         assert_eq!((figure.form, layout.reference("equation").form), (ReferenceStyle::Short, ReferenceStyle::Parens));
+        // A theorem too, as its title does when the captions are short.
+        assert_eq!(layout.reference("lemma").form, ReferenceStyle::Short);
+    }
+
+    #[test]
+    fn a_journal_cuts_short_what_it_wants() {
+        for base in ["A&A", "APS (REVTeX)", "Springer journal", "Springer LNCS"] {
+            let base = newest_base(base).expect("a base");
+            let form = |key: &str| resolve(base, "en").reference(key).form;
+            let found = ["figure", "section", "table", "theorem", "definition"].map(form);
+            let (short, full) = (ReferenceStyle::Short, ReferenceStyle::Full);
+            assert_eq!(found, [short, short, full, full, full]);
+        }
+    }
+
+    #[test]
+    fn a_word_of_ones_own_has_the_plural_one_gives() {
+        let named = |more: &str| layout(&format!("[captions.kinds.figure]\nname = \"Board\"\n{more}"), "en");
+        assert_eq!(named("").reference("figure").plural, None);
+        let boards = named("plural_name = \"Boards\"\nshort_name = \"Bd.\"\nshort_plural_name = \"Bds.\"\n");
+        let found = boards.reference("figure");
+        assert_eq!((found.plural.as_deref(), found.short_plural.as_deref()), (Some("Boards"), Some("Bds.")));
     }
 
     #[test]

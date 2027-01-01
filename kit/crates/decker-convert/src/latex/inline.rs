@@ -13,6 +13,8 @@ use decker_text::{
 
 use decker_layout::fill;
 
+use decker_typeset::with_printed_quotes;
+
 use super::formula::formula;
 use super::{escape, Writer};
 
@@ -23,6 +25,7 @@ impl Writer<'_> {
     /// language too (`\foreignlanguage`), so that the notations' switches
     /// (`\iflanguage`) print that language's symbol.
     pub(super) fn text(&mut self, text: &Text, block: BlockId) -> String {
+        let text = &*with_printed_quotes(text, &self.language);
         let mut out = String::new();
         let languages = text.languages();
         let said = {

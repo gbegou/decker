@@ -197,6 +197,8 @@ export const write = {
   "code.language": label("Language"),
   "code.languageHint": example("python, rust, c…"),
   "code.source": label("Code"),
+  "code.caption": label("Caption"),
+  "code.captionOnPages": hint("This caption has a formula or formatting. Edit it on the page."),
   "theorem.kind": label("Type"),
   "theorem.name": label("Name"),
   "theorem.nameHint": example("Pythagoras"),

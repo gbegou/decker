@@ -12,7 +12,7 @@ use crate::numbers::{Number, Target};
 use crate::reference::in_words;
 use crate::{BlockId, BlockKind, Document, InSentence};
 
-/// The page that an example names.
+/// The page that an example names, when it is about no thing of the document.
 const PAGE: &str = "12";
 
 /// A kind with a caption, a numbered title or references, and how the layout prints them.
@@ -74,13 +74,19 @@ fn example(kind: &Kind, count: usize, layout: &ResolvedLayout) -> Target {
     Target { block: BlockId(0), panel: None, number, title: layout.words.captions.sample.clone() }
 }
 
-/// What a reference prints inside a sentence, page 12 standing for every page.
-fn said(reference: Reference, labels: &HashMap<String, Target>, language: &str, layout: &ResolvedLayout) -> String {
+/// What a reference prints inside a sentence. `page` gives the page of a label.
+fn said(
+    reference: Reference,
+    labels: &HashMap<String, Target>,
+    language: &str,
+    layout: &ResolvedLayout,
+    page: &dyn Fn(&str) -> String,
+) -> String {
     let before = Inline::run("x ", CharStyle::default());
     let at = before.len();
     let text = Text::from_inlines(vec![before, Inline::new(InlineKind::Reference(reference))]);
     let found = InSentence::of(&text, language, &|label| labels.get(label), layout);
-    in_words(found.pieces(at), labels, |_| String::from(PAGE))
+    in_words(found.pieces(at), labels, page)
 }
 
 /// An example of a kind.
@@ -90,7 +96,13 @@ fn sample(kind: &Kind, layout: &ResolvedLayout, language: &str) -> KindSample {
         (1..=3).map(|count| (count.to_string(), example(kind, count, layout))).collect();
     let refer = |count: usize| {
         let more = (2..=count).map(|count| count.to_string()).collect();
-        said(Reference { label: String::from("1"), more, form: ReferenceForm::Auto }, &labels, language, layout)
+        said(
+            Reference { label: String::from("1"), more, form: ReferenceForm::Auto },
+            &labels,
+            language,
+            layout,
+            &|_| String::from(PAGE),
+        )
     };
     let look = layout.caption(&kind.key);
     let number = match kind.counted {
@@ -136,12 +148,13 @@ impl Document {
 }
 
 /// What a reference prints in each form that suits what it leads to, in a text of this language. The form it has now
-/// is always there.
+/// is always there. `page` gives the page of a label, as it is printed.
 pub fn form_samples(
     reference: &Reference,
     labels: &HashMap<String, Target>,
     language: &str,
     layout: &ResolvedLayout,
+    page: &dyn Fn(&str) -> String,
 ) -> Vec<FormSample> {
     let kind = labels.get(&reference.label).map(|target| target.number.kind);
     let is_heading = matches!(kind, Some(Counted::Section | Counted::Chapter | Counted::Appendix));
@@ -153,7 +166,7 @@ pub fn form_samples(
             ReferenceForm::Title => is_heading,
             _ => true,
         };
-        let printed = said(Reference { form, ..reference.clone() }, labels, language, layout);
+        let printed = said(Reference { form, ..reference.clone() }, labels, language, layout, page);
         // A word may have no short form, a heading without a number has its title only: one line says it.
         let is_new = form == ReferenceForm::Auto || seen.insert(printed.clone(), form).is_none();
         if form == reference.form || suits && is_new {
@@ -223,16 +236,19 @@ mod tests {
         let labels = crate::numbers(&document, &layout).labels;
         let forms = |label: &str, more: &[&str], form: ReferenceForm| {
             let more = more.iter().map(ToString::to_string).collect();
-            let found = form_samples(&Reference { label: label.to_string(), more, form }, &labels, "fr", &layout);
+            let found =
+                form_samples(&Reference { label: label.to_string(), more, form }, &labels, "fr", &layout, &|_| {
+                    String::from("3")
+                });
             found.into_iter().map(|one| one.printed.replace('\u{a0}', " ")).collect::<Vec<_>>().join("|")
         };
         assert_eq!(
             forms("sec:a", &[], ReferenceForm::Auto),
-            "section 1|section 1|sect. 1|1|Tides|12|section 1 à la page 12"
+            "section 1|section 1|sect. 1|1|Tides|3|section 1 à la page 3"
         );
         assert_eq!(forms("eq:a", &["eq:b"], ReferenceForm::Auto).split('|').next(), Some("équations (1) et (2)"));
         assert!(forms("eq:a", &[], ReferenceForm::Auto).contains("|(1)|"));
         // With brackets that were asked for.
-        assert_eq!(forms("lem:a", &[], ReferenceForm::Parens), "lemme 1|lemme 1|lem. 1|1|(1)|12|lemme 1 à la page 12");
+        assert_eq!(forms("lem:a", &[], ReferenceForm::Parens), "lemme 1|lemme 1|lem. 1|1|(1)|3|lemme 1 à la page 3");
     }
 }

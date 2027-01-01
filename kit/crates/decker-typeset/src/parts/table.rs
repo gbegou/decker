@@ -33,15 +33,12 @@ use std::sync::{Arc, OnceLock};
 
 use comemo::Track;
 use typst::engine::Sink;
-use typst::foundations::{Content, Label, NativeElement, Packed, Smart, StyleChain};
+use typst::foundations::{Content, Label, NativeElement, Packed, StyleChain};
 use typst::introspection::{Count, Introspector, IntrospectorBuilder, Location};
 use typst::layout::{Frame, Page, Position, Transform};
 use typst::math::EquationElem;
-use typst::model::{
-    CiteElem, CiteGroup, DocumentInfo, FigureElem, FigureKind, FootnoteBody, FootnoteElem, HeadingElem, TableElem,
-};
+use typst::model::{CiteElem, CiteGroup, DocumentInfo, FigureElem, FootnoteBody, FootnoteElem, HeadingElem};
 use typst::syntax::Source;
-use typst::visualize::ImageElem;
 use typst::World;
 
 use super::apart::Apart;
@@ -258,28 +255,27 @@ fn afresh<T: NativeElement + Clone>(element: &Packed<T>, change: impl FnOnce(&mu
 }
 
 /// What a part is told of the others.
-pub(super) struct Told {
+pub(super) struct Told<'a> {
     /// The words of their titles it prints.
     pub(super) titles: Titles,
+    /// The labels of the sections whose title it prints in a reference.
+    pub(super) titles_of: &'a HashSet<String>,
     /// The formulas or figures it is not told of, but for those of the parts it needs (`apart.rs`).
     pub(super) without: Option<(Apart, Vec<bool>)>,
 }
 
-impl Told {
+impl Told<'_> {
     /// Whether it is told of an element of the part of a rank.
     fn has(&self, rank: usize, element: &Content) -> bool {
         let Some((apart, _)) = self.without.as_ref().filter(|(_, needed)| !needed[rank]) else { return true };
-        let figure = |figure: &Packed<FigureElem>| {
-            // Those that `decker.typ` counts by chapter; a listing or a theorem is counted through all.
-            let kind = figure.kind.get_ref(StyleChain::default());
-            !matches!(kind, Smart::Custom(FigureKind::Elem(kind)) if *kind == ImageElem::ELEM || *kind == TableElem::ELEM)
-        };
-        (!apart.equations || !element.is::<EquationElem>())
-            && (!apart.figures || element.to_packed::<FigureElem>().is_none_or(figure))
+        (!apart.equations || !element.is::<EquationElem>()) && (!apart.figures || !element.is::<FigureElem>())
     }
 
     /// Whether it is told of the words of an element.
     fn has_words(&self, element: &Content) -> bool {
+        if element.label().is_some_and(|label| self.titles_of.contains(label.resolve().as_str())) {
+            return true;
+        }
         match self.titles {
             Titles::None => false,
             Titles::Chapters => element
@@ -292,7 +288,7 @@ impl Told {
 
 /// The table for the part of rank `own`: its own elements under the names its layout gives them,
 /// those of the others that it is `told` of under their other names.
-pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, told: &Told, odd: bool) -> Introspector {
+pub(super) fn of(parts: &[Option<Arc<Laid>>], own: usize, told: &Told<'_>, odd: bool) -> Introspector {
     let mut builder = IntrospectorBuilder::new();
     let mut all: Vec<Placed> = Vec::new();
     let mut last: Option<&Page> = None;

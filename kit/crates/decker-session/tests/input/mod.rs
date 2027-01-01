@@ -775,6 +775,28 @@ fn an_answer_space_is_selected_by_a_click_and_by_the_arrows() {
 }
 
 #[test]
+fn the_arrows_stop_on_a_listing_even_when_it_ends_the_document() {
+    let listing = "```python\nprint(1)\n```\n";
+    let (_place, mut open) = open(&format!("One.\n\n{listing}\nTwo.\n\n{listing}"));
+    let on = |open: &OpenDocument, rank: usize| Selection::Block(block(open, rank));
+    for (down, up) in [(Key::Down, Key::Up), (Key::Right, Key::Left)] {
+        caret_at(&mut open, 0, 4);
+        press(&mut open, down);
+        assert_eq!(*open.selection(), on(&open, 1), "{down:?}");
+        press(&mut open, down);
+        assert_eq!(open.selection().focus().map(|at| at.block), Some(block(&open, 2)), "{down:?}");
+        press(&mut open, up);
+        assert_eq!(*open.selection(), on(&open, 1), "{up:?}");
+        caret_at(&mut open, 2, 4);
+        press(&mut open, down);
+        assert_eq!(*open.selection(), on(&open, 3), "{down:?} at the end");
+    }
+    // Under it, a paragraph to write in.
+    press(&mut open, Key::Down);
+    assert_eq!(open.document().blocks().len(), 5);
+}
+
+#[test]
 fn a_click_under_all_the_text_puts_the_caret_at_its_end() {
     let (_place, mut open) = open("One line.\n\nThe surface is still.\n");
     let last =

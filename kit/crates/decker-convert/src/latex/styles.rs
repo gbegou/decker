@@ -164,8 +164,13 @@ impl Writer<'_> {
                 let _ = writeln!(out, "\\{command}{{{counter}}}{{{first}}}");
             }
         }
-        if chapters && self.listings {
-            out.push_str("\\lstset{numberbychapter=false}\n");
+        // The package `listings` counts by chapter where there are some, and makes its counter when the document begins.
+        match (chapters, figures) {
+            (true, false) if self.listings => out.push_str("\\lstset{numberbychapter=false}\n"),
+            (false, true) if self.listings => {
+                out.push_str("\\AtBeginDocument{\\counterwithin{lstlisting}{section}}\n");
+            }
+            _ => {}
         }
         if numbers.roman_tables {
             let section = if figures { format!("\\the{first}.") } else { String::new() };

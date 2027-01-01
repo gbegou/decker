@@ -475,8 +475,8 @@ impl Writer<'_> {
         } else {
             let counted = self.numbers.blocks.get(&block.id).cloned().map(|number| {
                 let shown = plain_run(properties, &number.text);
-                // Word cannot count those apart.
-                if number.apart {
+                // Word counts neither those apart nor those of each chapter.
+                if number.apart || self.layout.numbering.figures_by_section {
                     return shown;
                 }
                 self.counted(&sequence_name(&theorem.kind), number.count, "ARABIC", &shown)

@@ -263,13 +263,13 @@ impl Writer<'_> {
         let key = number.key.as_str();
         let (_, look) = self.look_of(block.id, key);
         let shown = plain_run(name_properties(look.style), &number.text);
-        let (sequence, by_section) = match number.kind {
-            Counted::Table => ("Table", self.layout.numbering.figures_by_section),
-            Counted::Code => ("Listing", false),
-            _ => ("Figure", self.layout.numbering.figures_by_section),
+        let sequence = match number.kind {
+            Counted::Table => "Table",
+            Counted::Code => "Listing",
+            _ => "Figure",
         };
         // Word has no counter for those counted apart either.
-        let counted = if number.apart || by_section {
+        let counted = if number.apart || self.layout.numbering.figures_by_section {
             shown
         } else {
             let roman = number.kind == Counted::Table && self.layout.numbering.roman_tables;

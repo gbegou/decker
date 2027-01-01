@@ -130,7 +130,8 @@ short, and is a source of its own for Typst.
    `tests/parts.rs` compares them, drawing by drawing, the place of every letter, and the PDF byte for byte.
 
 **The table says no more than is asked.** A query gives whole elements, so a letter typed in a title would have every
-chapter that counts the titles laid out again. The table has the elements of the other parts without their words, and
+chapter that counts the titles laid out again. The table has the elements of the other parts without their words (but for the titles that the part prints in a
+reference, `titles_of` in `parts/cut.rs`), and
 without the formulas in a sentence, which are not counted (`bare` in `table.rs`). The words of titles and captions are
 there only for the parts that print them: all of them for a table of contents, those of the chapters for a running head. Citations
 are left whole: each depends on all the others, so a new one has every chapter that cites laid out again.

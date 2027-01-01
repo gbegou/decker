@@ -603,11 +603,11 @@ fn a_value_the_file_does_not_have_is_named() {
     let (presentation, _, wrong) =
         one(ElementKind::Formula(Formula { source: "P = val.P".into(), ..Formula::default() }));
     let done = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).expect("typeset");
-    assert_eq!(done.failed[&wrong], "no value is named P in values.toml");
-    assert!(done.written.source.contains("slides.broken(\"No value is named P in values.toml.\")"));
+    assert_eq!(done.failed[&wrong], "no value is named P");
+    assert!(done.written.source.contains("slides.broken(\"No value is named P.\")"));
     let said = &done.diagnostics(&presentation)[0];
-    assert_eq!(said.message, "Could not typeset this element: no value is named P in values.toml.");
-    assert_eq!(said.hint.as_deref(), Some("Check the name, or add the value to values.toml."));
+    assert_eq!(said.message, "Could not typeset this element: no value is named P.");
+    assert_eq!(said.hint.as_deref(), Some("Check the name, or add the value: choose View, Notations, then New value."));
 }
 
 /// A formula that Typst cannot read is not only shown as its source: the list of problems says it, with why.

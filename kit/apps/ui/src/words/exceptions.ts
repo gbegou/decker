@@ -16,7 +16,7 @@ export interface Exception {
 export const exceptions: Partial<Record<Name, Exception>> = {
   "layout.figuresBySection": {
     rules: ["length"],
-    reason: "Figures and tables are numbered by section together: naming one of them only would be wrong.",
+    reason: "They are numbered by section together: naming one of them only would be wrong.",
   },
   "pdf.Slides": { rules: ["pronoun"], reason: "One is a number here: how many pages a slide has." },
   "pdf.Clicks": { rules: ["pronoun"], reason: "One is a number here: how many pages a click has." },

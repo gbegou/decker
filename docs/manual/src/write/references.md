@@ -64,7 +64,7 @@ You'll find the same labels in the source (**View, Source**) and in LaTeX, Typst
 Double-click a cross-reference or a citation to select it. In the panel you can then:
 
 - for a **citation**, cite other entries with it, or point to a place in the paper ("p. 12");
-- for a **cross-reference**, change its **Format**. Each choice shows what it prints there: for an equation, choose "(2.3)" to
+- for a **cross-reference**, change its **Format**. Each choice shows what it prints there, with the real number and page: for an equation, choose "(2.3)" to
   write "from (2.3) we get" instead of "from Equation (2.3) we get". The first one follows the
   [layout](layout.md#captions-and-cross-references), which sets the format of all the others;
 - point a cross-reference to several things. Type their labels in **Refers to**, with commas between them: `fig:tank, fig:pump`
@@ -86,7 +86,7 @@ can take a second or two when you add an equation near the start. If you'd rathe
 - Existing numbers stay as they are. Anything new shows **•** instead of a number, and so do cross-references to it.
 - The status bar says **Numbers out of date** while some are waiting.
 - Press **F9**, or click that message, to update them all.
-- Exported files always have the right numbers: decker updates the pages first.
+- Exported files always have the right numbers, whatever the pages show: decker updates them first.
 
 How much time you save depends on the document:
 

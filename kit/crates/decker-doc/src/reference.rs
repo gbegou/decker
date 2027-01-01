@@ -349,7 +349,7 @@ mod tests {
         assert_eq!(printed("[@eq:a; @eq:b]{.short}", "", "en"), "Eqs._(1) and (2)");
         assert_eq!(printed("[-@fig:a; -@fig:b]", "", "en"), "1 and 2");
         assert_eq!(printed("[@fig:a; @fig:b]{.with-page}", "", "en"), "Figure_1 on page_7 and Figure_2 on page_7");
-        // The plural of a word of one's own is not known.
+        // A word of one's own is repeated, unless the layout gives its plural.
         let own = "[layout.captions.kinds.figure]\nname = \"Plate\"";
         assert_eq!(printed("[@fig:a; @fig:b]", own, "en"), "Plate_1 and Plate_2");
     }

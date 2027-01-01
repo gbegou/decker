@@ -27,6 +27,7 @@ align = "left"                    # auto, one-line, centered, left, justified
 
 [layout.captions.kinds.table]     # where tables differ
 name = "Board"
+plural_name = "Boards"             # without it, "Board 1 and Board 2"
 position = "above"
 
 [layout.references]
@@ -52,8 +53,10 @@ italics), the language of the text. Journals set theirs in their base layout, wi
 Some defaults do not go from the document to a kind:
 
 - a panel keeps its letter and an equation its number, unless they say otherwise themselves;
-- an equation and a theorem keep the size of the text;
-- a theorem is abbreviated in a reference only when its own kind says so.
+- an equation and a theorem keep the size of the text.
+
+Four journals write "Fig. 1" and "Theorem 2": their base layouts give the full form to each kind of theorem, as to tables, and
+`short` to the rest.
 
 ## Words
 
@@ -89,7 +92,8 @@ The sentence chooses the capital, the article and the elision (`in_sentence.rs`)
 
 The panel Document and layout draws its fields from `apps/ui/src/document/captionFields.ts`, for the document or for the kind
 chosen. The kinds and the examples come from `Document::kind_samples` (`decker-doc/src/samples.rs`, `Call::KindSamples`), and the
-forms of one reference from `form_samples` (`Call::FormSamples`): what shows is what the page prints, in its language.
+forms of one reference from `form_samples` (`Call::FormSamples`): what shows is what the page prints, in its language. The
+page it says is that of the pages on the screen; page 12 stands in the examples that are about no thing of the document.
 
 ## Outputs
 

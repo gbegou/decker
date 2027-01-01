@@ -20,6 +20,9 @@ PowerPoint also get the same list of references. In LaTeX, the journal's own sty
 look a little different; decker tells you after the export. If your citation style uses footnotes, Word shows the authors and
 the year in brackets instead.
 
+Word and LaTeX get the same quotation marks as your PDF: you type `"tank"`, and they have “tank” in English, „tank“ in German and
+« tank » in French, also for a passage in another language. Code keeps what you typed.
+
 In a Word file, a table's columns are as wide as what's in them, as in your PDF. If you
 [set a width](figures.md#a-table) yourself, Word keeps it.
 

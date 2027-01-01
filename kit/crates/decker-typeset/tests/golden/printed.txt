@@ -29,10 +29,10 @@ Thesis, Book
   fig:b: Figure 1.2 <- Figure 1.2
   fig:c: Figure A.1 <- Figure A.1
   tab:a: Table 1.1 <- Table 1.1
-  lst:a: Listing 1 <- Listing 1
-  lst:b: Listing 2 <- Listing 2
-  thm:a: Theorem 1 <- Theorem 1
-  thm:b: Theorem 2 <- Theorem 2
+  lst:a: Listing 2.1 <- Listing 2.1
+  lst:b: Listing A.1 <- Listing A.1
+  thm:a: Theorem 1.1 <- Theorem 1.1
+  thm:b: Theorem 1.2 <- Theorem 1.2
   eq:a: (1.1) <- Equation (1.1)
   eq:b: (1.2) <- Equation (1.2)
   eq:c: (2.1) <- Equation (2.1)
@@ -315,10 +315,10 @@ numbers by section, roman tables
   fig:b: Figure 1.2 <- Figure 1.2
   fig:c: Figure A.1 <- Figure A.1
   tab:a: Table 1.I <- Table 1.I
-  lst:a: Listing 1 <- Listing 1
-  lst:b: Listing 2 <- Listing 2
-  thm:a: Theorem 1 <- Theorem 1
-  thm:b: Theorem 2 <- Theorem 2
+  lst:a: Listing 2.1 <- Listing 2.1
+  lst:b: Listing A.1 <- Listing A.1
+  thm:a: Theorem 1.1 <- Theorem 1.1
+  thm:b: Theorem 1.2 <- Theorem 1.2
   eq:a: (1.1) <- Equation (1.1)
   eq:b: (1.2) <- Equation (1.2)
   eq:c: (2.1) <- Equation (2.1)

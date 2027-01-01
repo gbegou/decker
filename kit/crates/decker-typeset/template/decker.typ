@@ -52,7 +52,11 @@
 
 // Characters in the style of code. Not `raw`: the text stays ordinary text, which is what
 // lets a click find its characters.
-#let code(body) = text(font: mono, size: 0.9em, body)
+#let code(body) = {
+  // Code has the straight quotation marks that were typed: `a = "b"`.
+  set smartquote(enabled: false)
+  text(font: mono, size: 0.9em, body)
+}
 
 // The function a document's own definitions give to a style: one of that name (spaces
 // written as `-`, as `key-point` for "Key point"), or `none`. `defs` is the module of the
@@ -170,7 +174,8 @@
 #let title-of(target) = context {
   let found = query(target)
   if found.len() == 0 { return missing(str(target)) }
-  let title = { show footnote: none; found.first().body }
+  // A copy, marked as one (see `listing`): its letters come from the heading, which is not on this page.
+  let title = [#box({ show footnote: none; found.first().body })<decker-copy>]
   if setup.get().layout.references.links { link(found.first().location(), title) } else { title }
 }
 
@@ -783,10 +788,12 @@
     })
   }
   let numbered = kind not in ("remark", "example")
+  // Counted by Typst, its number is as the rule on figures in `document` says.
+  let how = if type(number) == str { (numbering: held(number)) } else if number == none and numbered { (:) } else { (numbering: none) }
   figure(
     kind: "decker-" + kind,
     supplement: title,
-    numbering: if type(number) == str { held(number) } else if number == none and numbered { "1" } else { none },
+    ..how,
     outlined: false,
     // The name travels as the caption; the rule in `document` lays all of it out.
     caption: name,
@@ -1286,6 +1293,8 @@
     if numbers.figures-by-section {
       counter(figure.where(kind: image)).update(0)
       counter(figure.where(kind: table)).update(0)
+      counter(figure.where(kind: raw)).update(0)
+      for kind in numbers.theorems { counter(figure.where(kind: "decker-" + kind)).update(0) }
     }
     it
   }
@@ -1331,8 +1340,7 @@
   show figure.where(kind: image): set figure.caption(position: if layout.captions.figure.above { top } else { bottom })
   show figure.where(kind: table): set figure.caption(position: if layout.captions.table.above { top } else { bottom })
   show figure.where(kind: raw): set figure.caption(position: if layout.captions.listing.above { top } else { bottom })
-  // Listings are counted through the whole paper, as in the Word file.
-  show figure.where(kind: raw): set figure(supplement: word("listing"), numbering: "1")
+  show figure.where(kind: raw): set figure(supplement: word("listing"))
   show figure.where(kind: "decker-panel"): it => it.body
   // A figure or a table set in the text is apart from it, as LaTeX's `\intextsep`
   // (12 pt at 10 pt) sets it.

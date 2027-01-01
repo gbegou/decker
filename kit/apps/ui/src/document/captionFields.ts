@@ -31,7 +31,9 @@ export function captionGroups(kind: string | null, has: CaptionHas = EVERYTHING)
   const auto = AUTO(kind);
   const names: Field[] = [
     { kind: "text", path: `${captions}.name`, words: "layout.kindName", hint: "layout.automatic", short: true },
+    { kind: "text", path: `${captions}.plural_name`, words: "layout.kindPlural", hint: "layout.automatic", short: true },
     { kind: "text", path: `${captions}.short_name`, words: "layout.kindShortName", hint: "layout.automatic", short: true },
+    { kind: "text", path: `${captions}.short_plural_name`, words: "layout.kindShortPlural", hint: "layout.automatic", short: true },
   ];
   const label: Field[] = [
     {
@@ -144,7 +146,7 @@ export function captionGroups(kind: string | null, has: CaptionHas = EVERYTHING)
 }
 
 /** What a kind that says nothing has. */
-const NO_CAPTION: CaptionOptions = { name: "", short_name: "", label: "auto", separator: "auto", style: "auto", size: 0, position: "auto", align: "auto" };
+const NO_CAPTION: CaptionOptions = { name: "", short_name: "", plural_name: "", short_plural_name: "", label: "auto", separator: "auto", style: "auto", size: 0, position: "auto", align: "auto" };
 const NO_REFERENCE: ReferenceOptions = { form: "auto", page: "auto", capitals: "auto" };
 
 /** A layout where a kind has all its options, for its fields to show. */

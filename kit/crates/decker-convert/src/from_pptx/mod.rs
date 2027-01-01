@@ -483,10 +483,13 @@ impl<'p> Reader<'p> {
         let hidden = |slide: &&decker_slides::Slide| !slide.attrs.only.is_empty();
         let hidden = self.presentation.slides().iter().filter(hidden).count();
         if hidden > 0 {
-            let slides =
-                if hidden == 1 { String::from("1 hidden slide is") } else { format!("{hidden} hidden slides are") };
-            let message =
-                format!("{slides} now shown in the handout only. You can change it in the panel of the slide.");
+            let message = if hidden == 1 {
+                String::from(
+                    "One hidden slide is now shown in the handout only. You can change it in the slide's panel.",
+                )
+            } else {
+                format!("{hidden} hidden slides are now shown in the handout only. You can change it in their panels.")
+            };
             self.warn(PLACE, "pptx.hidden", &message);
         }
     }
