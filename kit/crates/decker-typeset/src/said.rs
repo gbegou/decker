@@ -40,7 +40,7 @@ pub(crate) fn missing_value(error: &Diagnostic, formula: &str, values: &Values) 
     })
 }
 
-/// Whether a sentence says that a value is missing, in the words of [`missing_value`].
+/// Whether a sentence says that a value is missing, in the words `missing_value` finds for it.
 pub fn says_missing_value(said: &str) -> bool {
     [NO_POINTS, NO_EXERCISE, NO_VALUE].iter().any(|words| said.contains(words))
 }
