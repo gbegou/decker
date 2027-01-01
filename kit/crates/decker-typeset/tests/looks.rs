@@ -115,7 +115,7 @@ fn the_letter_of_a_variant_in_a_title_is_in_the_font_of_the_title() {
     let options = Options { values: Arc::new(values), ..Options::default() };
     // The same page as with the letter typed in the title, and in a heading.
     let page = |letter: &str| {
-        let text = format!("+++\ntitle = \"Exam {letter}\"\n+++\n\n# Paper {letter}\n\nTides.\n");
+        let text = format!("+++\ntitle = 'Exam {letter}'\n+++\n\n# Paper {letter}\n\nTides.\n");
         let document = read(&text, &[].into()).expect("a document");
         let done = typeset(&Engine::new(), &document, &Files::none(), &options).expect("typeset");
         assert!(done.failed.is_empty(), "{:?}", done.failed);
