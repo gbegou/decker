@@ -1,6 +1,6 @@
 r"""Runs one macro through the installed `decker host`, to see which Python package it imports.
 
-Usage: python3 macro_from_installed.py <decker program> <installed package folder> [--own]
+Usage: python3 macro_from_installed.py <decker program> <installed package folder> [--own | --carried]
 
 The program is the installed `decker` (`<prefix>/usr/bin/decker` on Linux,
 `%LOCALAPPDATA%\Programs\decker\decker.exe` on Windows), the package folder the installed
@@ -8,8 +8,10 @@ The program is the installed `decker` (`<prefix>/usr/bin/decker` on Linux,
 The macro prints where `decker_kit` was imported from; it must be the installed package, not the
 source checkout. This is the lookup the apps use too (decker-host/src/macros/python.rs).
 The macro runs with the Python that runs this script: in CI on Windows, that of the active conda
-environment, as on the owner's computer. With --own nothing is chosen and no Python is on the PATH: the
-macro must run on decker's own, unpacked from the file the installer carries. The settings are those of
+environment, as on the owner's computer. With --own the computer seems to have no Python: decker's own is
+really downloaded, as at a click of the person, and the macro must run on it. With --carried it is
+unpacked from the file beside the program, as from an installer that carries it (`node python.mjs --beside <folder>`
+puts one there). The settings are those of
 nobody, in a new folder. Plain Python, so it runs on Linux and Windows alike.
 """
 
@@ -26,11 +28,14 @@ folder = Path(tempfile.mkdtemp(prefix="decker-macro-"))
 macro = folder / "where.py"
 macro.write_text("import decker_kit as decker\nimport sys, ssl\nprint('IMPORTED-FROM', decker.__file__)\nprint('RAN-ON', sys.executable)\n", encoding="utf-8")
 
-own = "--own" in sys.argv
+carried = "--carried" in sys.argv
+own = carried or "--own" in sys.argv
 settings = Path(tempfile.mkdtemp(prefix="decker-settings-"))
 environment = {**os.environ, "DECKER_SETTINGS_FOLDER": str(settings)}
 if own:
-    environment["PATH"] = str(folder)
+    environment["DECKER_NO_OTHER_PYTHON"] = "1"
+    if carried:
+        environment["DECKER_PYTHON_COMPONENT"] = (Path(program).parent / "python-runtime.json").read_text("utf-8")
     for name in ("CONDA_PREFIX", "CONDA_PYTHON_EXE", "DECKER_PYTHON", "PYTHONHOME", "PYTHONPATH"):
         environment.pop(name, None)
 # UTF-8 whatever the system says: on Windows Python would read the messages as cp1252.
@@ -48,6 +53,22 @@ if not own:
     send(3, {"type": "SetMacroInterpreter", "value": {"path": sys.executable}})
 send(2, {"type": "RunMacro", "value": {"session": 1, "path": str(macro), "consent": True}})
 heard = []
+if own and not carried:
+    # The first macro asks which Python. The answer: decker's own, got here and now.
+    for line in host.stdout:
+        answer = json.loads(line)
+        reply = answer.get("reply") or {}
+        if answer.get("id") == 2:
+            if reply.get("type") != "MacroNeedsPython":
+                sys.exit(f"the macro did not ask for a Python: {line}")
+            send(4, {"type": "GetPython", "value": {"session": 1}})
+        elif answer.get("id") == 4:
+            if reply.get("type") != "Path":
+                sys.exit(f"decker's Python could not be had: {line}")
+            print("downloaded:", reply["value"])
+            send(5, {"type": "SetMacroInterpreter", "value": {"path": reply["value"]}})
+            send(2, {"type": "RunMacro", "value": {"session": 1, "path": str(macro), "consent": True}})
+            break
 for line in host.stdout:  # answers and pushes, one to a line, until the macro has finished
     heard.append(line)
     if '"Finished"' in line or '"id":2,' in line.replace(" ", "") and '"Done"' not in line:

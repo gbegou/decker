@@ -1,7 +1,7 @@
 <!--
   What a window shows about macros outside the panel: the bar "macro running" with its
   Stop button, the question asked once before a macro that came with the document runs,
-  the box that makes a new macro, and the list of Pythons.
+  the box that makes a new macro, the list of Pythons, and what is said when there is none.
 
   A window puts this once, whether or not the panel is open.
 -->
@@ -11,7 +11,9 @@
   import type { MacroScope } from "../../wire/MacroScope";
   import { say, told } from "../../words/words";
   import { dialog } from "../dialog";
+  import PythonNotice from "./PythonNotice.svelte";
   import PythonPicker from "./PythonPicker.svelte";
+  import PythonQuestion from "./PythonQuestion.svelte";
 
   interface Props {
     macros: Macros;
@@ -26,10 +28,11 @@
   // The window hears the pushes about macros for as long as it is open.
   $effect(() => macros.listen());
   $effect(() => {
-    // The status bar says which Python runs macros, to who has some. Finding it may start one: once the document shows.
+    // The status bar says which Python runs macros, to who has some, and a notice when there is none. Finding it may
+    // start one: once the document shows.
     let timer: ReturnType<typeof setTimeout> | undefined;
     void macros.refresh().then(() => {
-      if ((macros.list?.macros.length ?? 0) > 0) timer = setTimeout(() => void macros.pythons.find(), 2000);
+      if (macros.hasOwn) timer = setTimeout(() => void macros.pythons.need(), 2000);
     });
     return () => clearTimeout(timer);
   });
@@ -68,7 +71,10 @@
   </div>
 {/if}
 
-{#if macros.pythons.open}<PythonPicker pythons={macros.pythons} />{/if}
+{#if macros.pythons.notice}<PythonNotice pythons={macros.pythons} />{/if}
+{#if macros.pythons.open}
+  {#if macros.pythons.asks}<PythonQuestion pythons={macros.pythons} />{:else}<PythonPicker pythons={macros.pythons} />{/if}
+{/if}
 
 {#if macros.making}
   <div class="veil" role="presentation">

@@ -24,7 +24,7 @@
 
   // The panel asks the host for the list, and for the Python that runs them, when it opens.
   $effect(() => {
-    void macros.refresh().then(() => macros.pythons.find());
+    void macros.refresh().then(() => macros.pythons.need());
   });
 
   /** The sentence that says how the last run ended. */

@@ -1,17 +1,18 @@
 //! decker's own Python: a component decker can get, update and remove, so that macros run on a computer where nobody
 //! installed Python.
 //!
-//! It is one zip file for each system, made with decker (`kit/installer/python.mjs`). Each decker knows the one made
-//! with it: its version, where it is, its size and its SHA-256 are written in the program when that is built. So what
-//! is fetched is what was tested with this decker, whoever holds the server, and knowing that there is a newer one
-//! takes no question over the network: an updated decker offers it.
+//! It is one file for each system, that of python-build-standalone, fetched from where that project publishes it. Its
+//! version, address, size and SHA-256 are written in decker (`python-runtime.json`). So what is fetched is what was
+//! tested with this decker, whoever holds the server, and knowing that there is a newer one takes no question over the
+//! network: an updated decker offers it.
 //!
-//! It goes in the folder of settings, where no administrator is needed. An installer may carry the file beside the
-//! program: it is then unpacked from there, without a network.
+//! It goes in the folder of settings, where no administrator is needed. An installer may instead carry a smaller file,
+//! made by `kit/installer/python.mjs`, beside the program: it is then unpacked from there, without a network.
 //!
 //! Unpacking is done beside the final place and ends with a rename: a computer that is switched off halfway keeps
 //! what it had.
 
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,7 +39,7 @@ const CARRIED: &str = "python-runtime.zip";
 /// The file inside that says its version: `3.14.1+20260101`, the version of Python and the day it was built.
 const VERSION: &str = "VERSION";
 
-/// How long fetching may take: a slow connection needs half an hour for 25 MB, and gets it.
+/// How long fetching may take: a slow connection needs half an hour for 30 MB, and gets it.
 const PATIENCE: Duration = Duration::from_secs(1800);
 
 /// Only one is fetched at a time, whichever window asks.
@@ -46,6 +47,33 @@ static GETTING: Mutex<()> = Mutex::new(());
 
 /// Whether the person gave up the one that is on its way.
 static STOPPED: AtomicBool = AtomicBool::new(false);
+
+/// The files that python-build-standalone publishes, one for each system. `python.mjs` reads the same list.
+const PUBLISHED: &str = include_str!("python-runtime.json");
+
+/// What [`PUBLISHED`] holds.
+#[derive(Deserialize)]
+struct Published {
+    /// The version of Python, `3.14.11`.
+    version: String,
+    /// The day it was built, `20261215`, which names the release too.
+    build: String,
+    /// The address of the folder that has a folder for each release.
+    releases: String,
+    /// The file of each system, by the names Rust has for the system and its processor: `linux-x86_64`.
+    files: HashMap<String, PublishedFile>,
+}
+
+/// A file of [`Published`].
+#[derive(Deserialize)]
+struct PublishedFile {
+    /// The system, as the name of the file says it.
+    system: String,
+    /// What its bytes must hash to, from the list `SHA256SUMS` of the release.
+    sha256: String,
+    /// How many bytes it has.
+    size: u64,
+}
 
 /// The file of decker's own Python for this system.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -62,7 +90,7 @@ pub(crate) struct Component {
 }
 
 impl Component {
-    /// The one this decker was built with; `None` for a decker built without, as those of developers are. A test names
+    /// The one this decker was built with, else the one published for this system; `None` where there is none. A test names
     /// one on a server of this computer in the environment: any other address there is ignored, so that nothing can
     /// make decker fetch from elsewhere.
     fn of_this_decker() -> Option<Component> {
@@ -71,6 +99,16 @@ impl Component {
         named
             .filter(|one| decker_papers::is_on_this_computer(&one.url))
             .or_else(|| option_env!("DECKER_BUILT_PYTHON_COMPONENT").and_then(read))
+            .or_else(|| Component::published(&format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)))
+    }
+
+    /// The one that python-build-standalone publishes for a system.
+    fn published(system: &str) -> Option<Component> {
+        let Published { version, build, releases, mut files } = serde_json::from_str(PUBLISHED).ok()?;
+        let PublishedFile { system, sha256, size } = files.remove(system)?;
+        // `%2B` is the `+` of the name.
+        let url = format!("{releases}/{build}/cpython-{version}%2B{build}-{system}-install_only_stripped.tar.gz");
+        Some(Component { version: format!("{version}+{build}"), url, sha256, size })
     }
 
     /// Whether it can be had: carried by the installer, or somewhere on the network.
@@ -153,6 +191,8 @@ fn get(
             None => fetch(component, &file, tell),
         }?;
         unpack(&file, &new)?;
+        let said = new.join(VERSION);
+        std::fs::write(&said, &component.version).map_err(cannot(&said))?;
         // Tried where it is, before the one that works is touched.
         let computer = Computer { own: Some(new.clone()), windows: cfg!(windows), ..Computer::default() };
         let path = computer.own_program().ok_or("decker's Python is not complete. Try again.")?;
@@ -231,26 +271,69 @@ fn copy(
     Ok(())
 }
 
-/// Unpacks the zip file in a new folder.
+/// What unpacking may end with.
+type Unpacked = Result<(), Box<dyn std::error::Error>>;
+
+/// Unpacks the file in a new folder: a `.tar.gz` that was published, or a zip file of `python.mjs`.
 fn unpack(file: &Path, folder: &Path) -> Result<(), String> {
-    let work = || -> Result<(), Box<dyn std::error::Error>> {
-        let mut archive = zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(file)?))?;
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index)?;
-            // A name that leads out of the folder is no name of ours.
-            let Some(name) = entry.enclosed_name().filter(|_| !entry.is_dir()) else { continue };
-            let path = folder.join(name);
-            std::fs::create_dir_all(path.parent().unwrap_or(folder))?;
-            std::io::copy(&mut entry, &mut std::fs::File::create(&path)?)?;
-            #[cfg(unix)]
-            if let Some(mode) = entry.unix_mode() {
-                use std::os::unix::fs::PermissionsExt as _;
-                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode & 0o755))?;
-            }
+    let work = || -> Unpacked {
+        let mut start = [0; 2];
+        std::fs::File::open(file)?.read_exact(&mut start)?;
+        // The two bytes every gzip file starts with.
+        if start == [0x1f, 0x8b] {
+            unpack_published(file, folder)
+        } else {
+            unpack_zip(file, folder)
         }
-        Ok(())
     };
     work().map_err(|error| format!("Could not unpack decker's Python in {}: {error}.", folder.display()))
+}
+
+/// Unpacks what python-build-standalone published: all is in a folder `python`, which is left out of the names.
+fn unpack_published(file: &Path, folder: &Path) -> Unpacked {
+    let bytes = flate2::read::GzDecoder::new(std::io::BufReader::new(std::fs::File::open(file)?));
+    let mut archive = tar::Archive::new(bytes);
+    for entry in archive.entries()? {
+        let mut entry = entry?;
+        let name: PathBuf = entry.path()?.components().skip(1).collect();
+        // A name that leads out of the folder is no name of ours.
+        let is_inside = name.components().all(|part| matches!(part, std::path::Component::Normal(_)));
+        if !is_inside || entry.header().entry_type().is_dir() || is_left_out(&name) {
+            continue;
+        }
+        let path = folder.join(name);
+        std::fs::create_dir_all(path.parent().unwrap_or(folder))?;
+        entry.unpack(&path)?;
+    }
+    Ok(())
+}
+
+/// Whether a file of the archive is one that no macro uses, a third of them all: Tk and what is made with it, what
+/// compiles extensions, what installs pip (which is there), and the library for programs that hold a Python.
+fn is_left_out(name: &Path) -> bool {
+    const FOLDERS: [&str; 6] = ["include", "share", "libs", "idlelib", "turtledemo", "ensurepip"];
+    const STARTS: [&str; 6] = ["tcl", "tk", "libtcl", "libtk", "_tkinter", "libpython"];
+    let mut parts = name.iter().map(|part| part.to_string_lossy()).take_while(|part| part != "site-packages");
+    parts.any(|part| FOLDERS.contains(&&*part) || STARTS.iter().any(|start| part.starts_with(start)))
+}
+
+/// Unpacks a zip file.
+fn unpack_zip(file: &Path, folder: &Path) -> Unpacked {
+    let mut archive = zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(file)?))?;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index)?;
+        // A name that leads out of the folder is no name of ours.
+        let Some(name) = entry.enclosed_name().filter(|_| !entry.is_dir()) else { continue };
+        let path = folder.join(name);
+        std::fs::create_dir_all(path.parent().unwrap_or(folder))?;
+        std::io::copy(&mut entry, &mut std::fs::File::create(&path)?)?;
+        #[cfg(unix)]
+        if let Some(mode) = entry.unix_mode() {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode & 0o755))?;
+        }
+    }
+    Ok(())
 }
 
 impl Host {
@@ -258,7 +341,7 @@ impl Host {
     pub(super) fn get_python(&self, session: SessionId) -> Result<String, String> {
         let component = Component::of_this_decker()
             .filter(Component::is_there)
-            .ok_or("This decker was built without a Python of its own. Choose another in the list.")?;
+            .ok_or("There is no Python of decker's own for this system. Choose another in the list.")?;
         let settings = self.macros.settings();
         let settings = settings.folder().ok_or("decker has no settings folder on this computer.")?;
         let _alone = GETTING.try_lock().map_err(|_| "decker's Python is already on its way.")?;

@@ -56,7 +56,12 @@
   }
   let { document, counts, zoom, language, numbers = null, properties = null, review = null, onproblems = null, macros = null }: Props = $props();
 
-  const python = $derived(pythonInUse(macros?.pythons.used ?? null));
+  /** The Python in use, or how much of decker's own came while it is on its way. */
+  const python = $derived.by(() => {
+    const progress = macros?.pythons.progress ?? null;
+    if (progress !== null) return say("python.getting", { percent: Math.floor(progress * 100) });
+    return pythonInUse(macros?.pythons.used ?? null);
+  });
 
   /** The debug mode of this window, whose mark is in this bar while it shows. */
   const wrong = diagnosis();

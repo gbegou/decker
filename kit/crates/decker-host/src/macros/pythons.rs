@@ -51,6 +51,11 @@ impl Computer {
     /// This computer, for a document in the folder `beside` and a person whose settings are in `settings`.
     pub(crate) fn here(beside: &Path, settings: Option<&Path>) -> Computer {
         let folder = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
+        // For tests: a computer where nobody installed Python.
+        if folder("DECKER_NO_OTHER_PYTHON").is_some() {
+            let own = component::folder(settings).filter(|folder| folder.is_dir());
+            return Computer { windows: cfg!(windows), own, beside: beside.to_path_buf(), ..Computer::default() };
+        }
         let home = folder(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
         let mut programs: Vec<PathBuf> =
             std::env::var_os("PATH").map(|path| std::env::split_paths(&path).collect()).unwrap_or_default();

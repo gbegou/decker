@@ -41,6 +41,18 @@ export function pythonInUse(interpreter: Interpreter | null): string | null {
   return interpreter.problem ? say("python.missing") : pythonName(interpreter);
 }
 
+/** The name under which it is kept that the person does not want the notice. */
+const LATER = "decker.python.later";
+
+/** Whether the person answered **Not now** once. A storage that refuses to be read has no answer. */
+function wasPutOff(): boolean {
+  try {
+    return localStorage.getItem(LATER) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Megabytes, as a person counts them: at least one. */
 const megabytes = (bytes: number): number => Math.max(1, Math.round(bytes / 1e6));
 
@@ -68,6 +80,12 @@ export class Pythons {
   problem = $state<string | null>(null);
   /** The macro that waits for a Python to be chosen, as what runs it. */
   waiting = $state.raw<(() => unknown) | null>(null);
+  /** Whether the person wants the list in place of the question asked when there is no Python. */
+  choosing = $state(false);
+  /** Whether something here needs a Python, so that the notice may say that there is none. */
+  private needed = $state(false);
+  /** Whether the person said **Not now** to the notice, here or another day. */
+  private putOff = $state(wasPutOff());
 
   constructor(
     private backend: Backend,
@@ -77,6 +95,7 @@ export class Pythons {
   /** Opens the list; `then` is what waits for the choice. */
   show(then: (() => unknown) | null = null): void {
     this.waiting = then;
+    this.choosing = false;
     this.typing = false;
     this.problem = null;
     this.forDocument = this.used?.for_document ?? false;
@@ -88,6 +107,47 @@ export class Pythons {
   close(): void {
     this.open = false;
     this.waiting = null;
+  }
+
+  /** Whether the box is the question of a computer with no Python for macros, and not the list. */
+  get asks(): boolean {
+    if (!this.waiting || this.choosing) return false;
+    return this.list ? this.list.pythons.every((python) => python.problem !== null) : (this.used?.problem ?? null) !== null;
+  }
+
+  /** The words of the button that gets decker's own; `null` when there is none to get. */
+  get getting(): string | null {
+    const offer = this.list?.offer;
+    return offer && !offer.update ? say("python.get", { size: megabytes(offer.size) }) : null;
+  }
+
+  /** Whether the notice shows: macros are needed, no Python can run them, and the person did not put it off. */
+  get notice(): boolean {
+    return this.needed && !this.putOff && !this.open && this.progress === null && this.list !== null && (this.used?.problem ?? null) !== null;
+  }
+
+  /** Looks which Python runs macros, for something that needs one. When none does, the notice may say so. */
+  async need(): Promise<void> {
+    await this.find();
+    if (!this.used?.problem || this.putOff) return;
+    await this.look();
+    this.needed = true;
+  }
+
+  /** Hides the notice for good. The status bar still says that there is no Python, and opens the list. */
+  notNow(): void {
+    this.putOff = true;
+    try {
+      localStorage.setItem(LATER, "1");
+    } catch {
+      // Nothing can be kept: the answer holds for this window only.
+    }
+  }
+
+  /** Gets decker's own from the notice, for all documents. The status bar says how much came. */
+  async getFromNotice(): Promise<void> {
+    this.forDocument = false;
+    await this.get(false);
   }
 
   /** Makes a call; what is refused is said in `problem`, and gives `null`. */

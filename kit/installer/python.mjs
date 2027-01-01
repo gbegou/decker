@@ -1,39 +1,37 @@
-// decker's own Python: the zip file that decker gets for a person who has none (kit/crates/decker-host/src/macros/component.rs).
+// decker's own Python as a smaller file of ours, for an installer that carries it or for a server of ours.
 //
-// It is made from python-build-standalone, the builds that uv and others install: one source for the three systems, the
-// same layout on each, and pip inside. python.org has a smaller package to embed, but only for Windows, without pip,
-// and it ignores PYTHONPATH, which is how a macro finds `decker_kit`.
+// Nothing of this is needed for decker to have a Python: by default it gets the file that python-build-standalone
+// publishes, from the address in kit/crates/decker-host/src/macros/python-runtime.json, at a click of the person
+// (component.rs). Here the same file is fetched and packed without what a macro never uses, half as large.
 //
 // What is asked for is said in the environment:
 //
-//   DECKER_PACKAGE_PYTHON=carry   the installer carries the file, so that macros run without a network
-//   DECKER_PACKAGE_PYTHON=offer   decker fetches it from DECKER_PYTHON_URL, the folder of a release, at a click
-//   (nothing)                     decker offers none, as before
+//   (nothing)                     decker gets the published file: no installer of ours has a Python inside
+//   DECKER_PACKAGE_PYTHON=carry   the installer carries the smaller file, so that macros run without a network
+//   DECKER_PACKAGE_PYTHON=offer   decker gets the smaller file from DECKER_PYTHON_URL, the folder of a release
 //
-// `carry` with DECKER_PYTHON_URL does both. On its own, `node python.mjs` makes the file and prints what decker is told.
+// `carry` with DECKER_PYTHON_URL does both. On its own, `node python.mjs` makes the file and prints what decker is told;
+// with `--beside <folder>` it puts both in the folder of a program, to try `carry` without making an installer.
 // DECKER_PYTHON_FROM=<folder> takes a Python already there in place of the download: for a computer that cannot reach GitHub.
+//
+// Why python-build-standalone: one source for the three systems, the same layout on each, and pip inside. python.org has
+// a smaller package to embed, but only for Windows, without pip, and it ignores PYTHONPATH, which is how a macro finds
+// `decker_kit`.
 
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fail, freshFolder, kit, out, root, run, windows } from "./common.mjs";
 
-/** The version of Python, the day of its build, and a number to raise when what is packed changes (pack_python.py). */
-const PYTHON = "3.14.11";
-const BUILD = "20261215";
+/** The version of Python, the day of its build, its files with their SHA-256: the list that decker itself has. */
+const published = JSON.parse(readFileSync(join(kit, "crates", "decker-host", "src", "macros", "python-runtime.json"), "utf8"));
+const { version: PYTHON, build: BUILD, releases: RELEASES } = published;
+
+/** A number to raise when what is packed changes (pack_python.py). */
 const PACKING = 1;
 
-/** The files and their SHA-256, from the list of that build. To take a newer Python, change the lines above and these. */
-const FILES = {
-  "win32-x64": ["x86_64-pc-windows-msvc", "2f672c11688b2da2978d8cdad544ae6b8260e015a913f0890b57855da0d7a69d"],
-  "win32-arm64": ["aarch64-pc-windows-msvc", "4293429d2be4d04c44dfa43310d4e58a96a4c15e57209285837b92fdf5bc04a6"],
-  "linux-x64": ["x86_64-unknown-linux-gnu", "af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19"],
-  "linux-arm64": ["aarch64-unknown-linux-gnu", "0d5e1d3b73331d78d11d2d8653f20fb6efb1ac2fac62845cd7fdd87dc2da2758"],
-  "darwin-arm64": ["aarch64-apple-darwin", "31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c"],
-  "darwin-x64": ["x86_64-apple-darwin", "9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191"],
-};
-
-const RELEASES = "https://github.com/astral-sh/python-build-standalone/releases/download";
+/** The names in that list of the systems and processors of Node. */
+const NAMES = { win32: "windows", darwin: "macos", linux: "linux", x64: "x86_64", arm64: "aarch64" };
 
 /** What an installer that carries it calls the file. */
 const CARRIED = "python-runtime.zip";
@@ -45,8 +43,8 @@ const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest(
 
 /** Fetches the build for this computer, checks it, unpacks it; gives its folder. */
 async function fetched() {
-  const [triple, expected] = FILES[`${process.platform}-${process.arch}`] ?? fail(`no Python for ${process.platform} ${process.arch}`);
-  const name = `cpython-${PYTHON}+${BUILD}-${triple}-install_only_stripped.tar.gz`;
+  const { system, sha256: expected } = published.files[`${NAMES[process.platform]}-${NAMES[process.arch]}`] ?? fail(`no Python for ${process.platform} ${process.arch}`);
+  const name = `cpython-${PYTHON}+${BUILD}-${system}-install_only_stripped.tar.gz`;
   const kept = join(out, "downloads", name);
   if (!existsSync(kept) || sha256(kept) !== expected) {
     const address = `${RELEASES}/${BUILD}/${encodeURIComponent(name)}`;
@@ -117,4 +115,13 @@ export function carryPython(folder) {
   copyFileSync(waiting, join(folder, CARRIED));
 }
 
-if (process.argv[1] && basename(process.argv[1]) === "python.mjs") console.log(JSON.stringify(await makePython(), null, 2));
+if (process.argv[1] && basename(process.argv[1]) === "python.mjs") {
+  const made = await makePython();
+  console.log(JSON.stringify(made, null, 2));
+  const [option, folder] = process.argv.slice(2);
+  if (option === "--beside") {
+    copyFileSync(made.file, join(folder, CARRIED));
+    // An address of this computer: decker takes no other from its environment. Nothing is there, and nothing asks.
+    writeFileSync(join(folder, "python-runtime.json"), JSON.stringify({ ...made.component, url: "http://127.0.0.1:1/" }));
+  }
+}

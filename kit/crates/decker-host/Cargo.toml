@@ -49,6 +49,9 @@ semver = "1"
 # is free: the same on the three systems. MIT.
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Unpack the Python that decker gets, a `.tar.gz` (`macros/component.rs`). `flate2` is already in the build through `zip`.
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # The checksum of decker's own Python (`macros/component.rs`). Already in the build through Tauri.
 sha2 = "0.11"
 
