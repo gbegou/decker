@@ -7,11 +7,54 @@
 use std::ops::Range;
 
 use decker_doc::{BlockId, BlockKind, Document};
+use decker_science::values::{uses, Values, EXERCISE_POINTS, POINTS, VALUES_FILE};
 
 use crate::engine::Diagnostic;
 
 /// The longest words that are quoted, in characters: more is not a place.
 const QUOTED: usize = 40;
+
+/// What a formula with `val.points` is told when no question has points.
+const NO_POINTS: &str = "there are no points to add up";
+
+/// The same for `val.exercisePoints`.
+const NO_EXERCISE: &str = "this isn't in an exercise with points";
+
+/// How the words about any other value start.
+const NO_VALUE: &str = "no value is named ";
+
+/// What is wrong when a formula uses a value the file does not have; `None` for any other mistake.
+///
+/// decker writes the numbers in the place of the names it knows, so a name that is left reaches Typst as it was typed.
+/// Typst reads `val.D9` as the field `D9` of a variable `val`, and says "unknown variable: val": that is nothing the
+/// person wrote, and it does not say which value.
+pub(crate) fn missing_value(error: &Diagnostic, formula: &str, values: &Values) -> Option<String> {
+    if !matches!(error.message.as_str(), "unknown variable: val" | "unknown variable: num") {
+        return None;
+    }
+    let name = uses(formula).into_iter().map(|used| used.name).find(|name| values.get(name).is_none())?;
+    Some(match name.as_str() {
+        POINTS => NO_POINTS.to_string(),
+        EXERCISE_POINTS => NO_EXERCISE.to_string(),
+        _ => format!("no value is named {name} in {VALUES_FILE}"),
+    })
+}
+
+/// Whether a sentence says that a value is missing, in the words of [`missing_value`].
+pub fn says_missing_value(said: &str) -> bool {
+    [NO_POINTS, NO_EXERCISE, NO_VALUE].iter().any(|words| said.contains(words))
+}
+
+/// What is wrong, as the box that takes the place of a block or of an element says it: a sentence, in the person's
+/// language. The pages are made here and not by a window, which translates the other messages when it shows them. So
+/// this is the language decker started with: another one chosen in the settings reaches the boxes at the next start.
+pub(crate) fn in_a_box(message: &str) -> String {
+    let told = decker_words::told(message);
+    let mut letters = told.chars();
+    let first: String = letters.next().into_iter().flat_map(char::to_uppercase).collect();
+    let stop = if told.ends_with(['.', '!', '?', '…']) { "" } else { "." };
+    format!("{first}{}{stop}", letters.as_str())
+}
 
 /// What is wrong, the words at fault, and the line, for a mistake in `typed` (the formula or the code of
 /// the person), which is somewhere in `source`.
@@ -97,6 +140,19 @@ mod tests {
             ..error("", "a", "a")
         };
         assert_eq!(said_in(&missing, &source, code), "expected comma after \u{201c}4pt\u{201d}, line 3");
+    }
+
+    #[test]
+    fn a_value_that_is_missing_is_named_and_another_unknown_name_stays_as_it_is() {
+        let values = Values::parse("[values.D1]\nvalue = 2\n").expect("values").0;
+        let said = |message: &str, formula: &str| missing_value(&error(message, formula, "v"), formula, &values);
+        let found = said("unknown variable: val", "v = val.D1 + val.D9").expect("a value is missing");
+        assert_eq!(found, "no value is named D9 in values.toml");
+        assert!(says_missing_value(&found));
+        assert_eq!(in_a_box(&found), "No value is named D9 in values.toml.");
+        assert!(said("unknown variable: num", "v = num.D9").is_some());
+        assert_eq!(said("unknown variable: val", "v = val.points").as_deref(), Some(NO_POINTS));
+        assert_eq!(said("unknown variable: speed", "v = speed + val.D9"), None, "the first mistake is another one");
     }
 
     #[test]

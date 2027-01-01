@@ -1382,6 +1382,7 @@ dependencies = [
  "decker-science",
  "decker-slides",
  "decker-text",
+ "decker-words",
  "fontdb",
  "hayagriva",
  "hayro",

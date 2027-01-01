@@ -176,7 +176,7 @@ export const editing = {
   "toggleVersions": command("Versions"),
   "toggleVersions.help": help("Show or hide the document's versions. You can save, compare and restore them."),
   "toggleDocument": command("Document and layout"),
-  "toggleDocument.help": help("Show or hide the document's title, authors and layout."),
+  "toggleDocument.help": help("Set the document's title, authors and layout."),
   "toggleInspector": command("Properties"),
   "toggleInspector.help": help("Show or hide the properties for what you select."),
   "nextPane": command("Next panel"),

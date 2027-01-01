@@ -16,7 +16,7 @@ use decker_slides::{ElementId, ElementKind, Presentation};
 use super::{write, Options, Pages, Written};
 use crate::engine::{CompileError, Compiled, Engine};
 use crate::files::Files;
-use crate::said::said_in;
+use crate::said::{missing_value, said_in};
 use crate::typeset::formula_at;
 use crate::write::{hint_for_name, WrongFormula};
 
@@ -236,11 +236,14 @@ fn set_aside(errors: &CompileError, presentation: &Presentation, written: &Writt
     for error in &errors.0 {
         let Some(at) = error.source.as_ref().map(|range| range.start) else { continue };
         if let Some(formula) = formula_at(&written.source, &written.placed, at) {
-            let message = said_in(error, &written.source, &formula);
+            let message = missing_value(error, &formula, &options.texts.values)
+                .unwrap_or_else(|| said_in(error, &written.source, &formula));
             options.texts.refused.entry(formula).or_insert(message);
         } else if let Some(element) = element_at(written, at) {
             // `entry(…).or_insert_with(…)` keeps the first thing said of an element.
-            let said = || said_in(error, &written.source, typed_in(presentation, element));
+            let typed = typed_in(presentation, element);
+            let message = missing_value(error, typed, &options.texts.values);
+            let said = || message.unwrap_or_else(|| said_in(error, &written.source, typed));
             options.failed.entry(element).or_insert_with(said);
         }
     }

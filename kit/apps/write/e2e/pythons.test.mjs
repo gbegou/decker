@@ -103,6 +103,65 @@ test("the first macro asks for a Python, gets decker's own and runs on it", asyn
   await list.waitFor({ state: "detached" });
 });
 
+/** Holds what the program answers about the Pythons until `send` is called: a computer where looking for them takes a while. */
+function searchHeld() {
+  const held = [];
+  let isHeld = true;
+  const prepare = (page) =>
+    page.routeWebSocket(/.*/, (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        if (isHeld && /"type":"MacroPythons"/.test(String(message))) held.push(() => socket.send(message));
+        else socket.send(message);
+      });
+    });
+  const send = () => {
+    isHeld = false;
+    for (const one of held.splice(0)) one();
+  };
+  return { prepare, send, asked: () => held.length > 0 };
+}
+
+test("the lines of the list stay where they are when the Pythons come in", async () => {
+  const search = searchHeld();
+  const { page } = await rig.open(TEXT, {}, { prepare: search.prepare });
+  await menu(page, "Macros", "macroInterpreter");
+  const list = page.getByRole("dialog", { name: "Python interpreter" });
+  const lines = list.locator("[data-python]");
+  /** Each line by what it does, with how high it is on the screen. */
+  const places = () => lines.evaluateAll((all) => all.map((one) => [one.dataset.python, Math.round(one.getBoundingClientRect().top)]));
+  await until(search.asked, "the search");
+  await lines.first().waitFor();
+  const before = await places();
+  // Nothing was chosen yet: Enter does nothing, now or a moment later.
+  assert.equal(await list.locator("[aria-selected=true]").count(), 0);
+  search.send();
+  await list.locator("[data-python=get]").waitFor();
+  const after = new Map(await places());
+  for (const [line, top] of before) assert.equal(after.get(line), top, `${line} moved`);
+  assert.deepEqual(before.map(([line]) => line), ["path"]);
+  await page.keyboard.press("Escape");
+  await page.close();
+});
+
+test("without a Python, the buttons of the question wait for the one that gets it", async () => {
+  const none = await withoutPython();
+  const search = searchHeld();
+  try {
+    const { page } = await none.open(TEXT, {}, { prepare: search.prepare });
+    await page.getByRole("menuitem", { name: "Macros", exact: true }).click();
+    await page.locator('[data-menu-entry="Say hello"]').click();
+    const question = page.getByRole("dialog", { name: "Macros need Python" });
+    await question.getByText("Looking").waitFor();
+    assert.equal(await question.getByRole("button").count(), 0);
+    search.send();
+    await question.locator("[data-answer=get]").waitFor();
+    assert.equal(await question.getByRole("button").count(), 3);
+  } finally {
+    await none.stop();
+  }
+});
+
 /** The programs of a computer without Python, with a macro of the person. */
 async function withoutPython() {
   const none = await start({ env: { DECKER_PYTHON_COMPONENT: JSON.stringify(component), DECKER_PYTHON: "", DECKER_OWN_PYTHON: "", DECKER_NO_OTHER_PYTHON: "1" } });

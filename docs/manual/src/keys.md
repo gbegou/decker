@@ -156,7 +156,7 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Source | `Ctrl+Alt+S` | Show or hide the document source next to the pages. |
 | Properties |  | Show or hide the properties for what you select. |
 | Go to properties | `F4` | Show the selection's properties and move the keyboard there, or go back to the text. |
-| Document and layout |  | Show or hide the document's title, authors and layout. |
+| Document and layout |  | Set the document's title, authors and layout. |
 | Changes and comments |  | Show or hide the tracked changes and comments. |
 | Bibliography |  | Open the bibliography manager, to add, edit, import and cite entries. It opens in its own window, or next to the pages when docked. |
 | Notations |  | Open the notation manager, to add, edit, import and insert notations and acronyms. It opens in its own window, or next to the pages when docked. |

@@ -1037,8 +1037,8 @@ msgstr "Document et mise en page"
 #. help
 #: editing
 msgctxt "toggleDocument.help"
-msgid "Show or hide the document's title, authors and layout."
-msgstr "Afficher ou masquer le titre, les auteurs et la mise en page du document."
+msgid "Set the document's title, authors and layout."
+msgstr "Régler le titre, les auteurs et la mise en page du document."
 
 #. command
 #: editing
@@ -19383,6 +19383,38 @@ msgid "The presentation has no edition \"{id}\". It has: {1}."
 msgstr "La présentation n’a pas d’édition « {id} ». Elle a : {1}."
 
 #: decker-slides/src/printed.rs
+msgid "One draft slide was left out."
+msgstr "Une diapositive au brouillon a été omise."
+
+#: decker-slides/src/printed.rs
+msgid "{count} draft slides were left out."
+msgstr "{count} diapositives au brouillon ont été omises."
+
+#: decker-slides/src/printed.rs
+msgid "One slide was left out: it isn't in the talk."
+msgstr "Une diapositive a été omise : elle n’est pas dans l’exposé."
+
+#: decker-slides/src/printed.rs
+msgid "{count} slides were left out: they aren't in the talk."
+msgstr "{count} diapositives ont été omises : elles ne sont pas dans l’exposé."
+
+#: decker-slides/src/printed.rs
+msgid "One slide was left out: it isn't in the handout."
+msgstr "Une diapositive a été omise : elle n’est pas dans le polycopié."
+
+#: decker-slides/src/printed.rs
+msgid "{count} slides were left out: they aren't in the handout."
+msgstr "{count} diapositives ont été omises : elles ne sont pas dans le polycopié."
+
+#: decker-slides/src/printed.rs
+msgid "One slide was left out: it isn't in the edition \"{1}\"."
+msgstr "Une diapositive a été omise : elle n’est pas dans l’édition « {1} »."
+
+#: decker-slides/src/printed.rs
+msgid "{count} slides were left out: they aren't in the edition \"{1}\"."
+msgstr "{count} diapositives ont été omises : elles ne sont pas dans l’édition « {1} »."
+
+#: decker-slides/src/printed.rs
 msgid "No slide is in the {id}. Under Show in, choose {id} for a slide, or nothing."
 msgstr "Aucune diapositive n’est dans l’édition {id}. Dans Afficher dans, choisissez {id} pour une diapositive, ou rien."
 
@@ -19566,6 +19598,18 @@ msgstr "son code Typst arrête Typst"
 msgid "its Typst code was stopped, as it takes too long"
 msgstr "son code Typst a été arrêté, car il prend trop de temps"
 
+#: decker-typeset/src/said.rs
+msgid "there are no points to add up"
+msgstr "il n’y a pas de points à additionner"
+
+#: decker-typeset/src/said.rs
+msgid "this isn't in an exercise with points"
+msgstr "ceci n’est pas dans un exercice avec des points"
+
+#: decker-typeset/src/said.rs
+msgid "no value is named {name} in {VALUES_FILE}"
+msgstr "aucune valeur ne s’appelle {name} dans {VALUES_FILE}"
+
 #: decker-typeset/src/slides/typeset.rs
 msgid "Could not typeset this element: {message}."
 msgstr "Impossible de composer cet élément : {message}."
@@ -19613,6 +19657,10 @@ msgstr "Le tableau est trop large : des mots sont imprimés sur la colonne suiv
 #: decker-typeset/src/too_wide.rs
 msgid "Shorten its longest words, change the column widths, or check Landscape page in Properties."
 msgstr "Raccourcissez ses mots les plus longs, changez la largeur des colonnes, ou cochez Page en paysage dans les propriétés."
+
+#: decker-typeset/src/write/mod.rs
+msgid "Check the name, or add the value to {VALUES_FILE}."
+msgstr "Vérifiez le nom, ou ajoutez la valeur à {VALUES_FILE}."
 
 #: decker-typeset/src/write/mod.rs
 msgid "No notation is named {name}. Open Notations to add it or to take it from your library. If it was renamed, use its new name."
@@ -19704,7 +19752,7 @@ msgstr "Aide"
 
 #: decker/src/unanswered.rs
 msgid "This window is not responding. Close it? decker keeps your unsaved changes and offers to recover them the next time you open the file."
-msgstr "Cette fenêtre ne répond plus. La fermer ? decker garde vos modifications non enregistrées et propose de les récupérer à la prochaine ouverture du fichier."
+msgstr "Cette fenêtre ne répond plus. La fermer ? decker garde vos modifications non enregistrées et propose de les récupérer à la prochaine ouverture du fichier."
 
 #: decker/src/unanswered.rs
 msgid "Close window"

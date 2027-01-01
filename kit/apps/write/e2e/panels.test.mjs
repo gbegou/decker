@@ -333,10 +333,22 @@ test("the groups of the layout fold, stay as they were left, and show a mark whe
   // The mark of the folded group is said in words too.
   await panel.getByRole("button", { name: "Headings Changed from the base layout" }).waitFor();
   assert.equal(await panel.locator("[data-changed]").count(), 1);
-  await menu(page, "View", "toggleDocument");
+  await page.locator("[data-pane=whole] [data-close-panel]").click();
   await menu(page, "View", "toggleDocument");
   await panel.locator("[data-group]").first().waitFor();
   assert.deepEqual((await open()).map((title) => title.trim()), ["Text"]);
+  await page.close();
+});
+
+test("Document and layout gives the keyboard to its panel, open already or not, and never closes it", async () => {
+  const { page } = await rig.open(TEXT);
+  const inside = () => page.evaluate(() => document.activeElement?.closest("[data-pane]")?.getAttribute("data-pane") === "whole");
+  for (const time of ["closed", "open"]) {
+    await atEndOfMethod(page);
+    await menu(page, "View", "toggleDocument");
+    await until(inside, `the keyboard in the panel that was ${time}`);
+    assert.equal(await page.locator("[data-pane=whole]").count(), 1);
+  }
   await page.close();
 });
 
@@ -389,7 +401,7 @@ test("the title of a panel stays over its whole width while the panel scrolls", 
   const panel = page.getByRole("region", { name: "Document" });
   await panel.locator("[data-group]").first().waitFor();
   assert.deepEqual(await covered(panel), whole, "the panel of the document");
-  await menu(page, "View", "toggleDocument");
+  await page.locator("[data-pane=whole] [data-close-panel]").click();
   // The properties, in a window too low for them.
   await page.setViewportSize({ width: 1300, height: 300 });
   await page.keyboard.press("F4");

@@ -54,6 +54,7 @@ mod pictures_clean;
 mod printed;
 mod rehearsal;
 mod said;
+pub use said::says_missing_value;
 pub mod slides;
 pub mod source;
 mod spoken;

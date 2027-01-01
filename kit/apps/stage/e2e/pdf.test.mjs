@@ -56,6 +56,28 @@ test("the box remembers the standard and the slides in the presentation", async 
   await page.close();
 });
 
+test("the line about the PDF says how many slides were left out, and why", async () => {
+  const { page } = await rig.open(1, undefined, (text) => {
+    // The second slide is for the talk alone, and the third is a draft.
+    let rank = 0;
+    return text.replace(/^\[\[slides\]\]\n/gm, (found) => found + (["", 'only = ["talk"]\n', 'only = ["draft"]\n'][rank++] ?? ""));
+  });
+  const exported = async (edition) => {
+    const box = await boxOf(page);
+    await box.locator('[data-field="edition"]').selectOption(edition);
+    const target = join(await mkdtemp(join(tmpdir(), "decker-pdf-")), "out.pdf");
+    page.once("dialog", (dialog) => dialog.accept(target));
+    await box.getByRole("button", { name: "Export…" }).click();
+    await page.getByText("Exported to").waitFor();
+    const said = await page.getByRole("list", { name: "Parts not exported" }).locator("li").allInnerTexts();
+    await page.keyboard.press("Escape");
+    return said;
+  };
+  assert.deepEqual(await exported("handout"), ["One slide was left out: it isn't in the handout.", "One draft slide was left out."]);
+  assert.deepEqual(await exported("talk"), ["One draft slide was left out."]);
+  await page.close();
+});
+
 test("a handout on paper has several slides on a page, and lines", async () => {
   const { page, file } = await rig.open();
   let box = await boxOf(page);

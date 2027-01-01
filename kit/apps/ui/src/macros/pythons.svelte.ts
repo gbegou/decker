@@ -68,6 +68,8 @@ export class Pythons {
   typing = $state(false);
   /** What was found; `null` while it is looked for. */
   list = $state.raw<PythonList | null>(null);
+  /** How many times the computer is being looked through now: the lines that go last wait for the end of it. */
+  private searches = $state(0);
   /** The Python in use, and why not when there is none; `null` until something shows it. */
   used = $state<Interpreter | null>(null);
   /** Whether what is chosen is for this document alone. */
@@ -100,8 +102,13 @@ export class Pythons {
     this.problem = null;
     this.forDocument = this.used?.for_document ?? false;
     this.open = true;
-    void this.look();
-    void this.find();
+    this.searches += 1;
+    void Promise.all([this.look(), this.find()]).finally(() => (this.searches -= 1));
+  }
+
+  /** Whether decker still looks for Pythons, for the list that is open. */
+  get looking(): boolean {
+    return this.searches > 0;
   }
 
   close(): void {
@@ -230,7 +237,11 @@ export class Pythons {
     return this.backend.choosePython !== undefined;
   }
 
-  /** The lines of the list. */
+  /**
+   * The lines of the list. The first one stays first, and a line that comes while decker looks goes under those
+   * there: none may move from under the mouse, or a click on **Enter path…** would start the download that took its
+   * place. The commands that go after the Pythons come with the last of them.
+   */
   lines(): Line[] {
     const { list, used } = this;
     const command = (key: string, name: string, go: () => unknown, aside = ""): Line => ({ key, name, aside, detail: "", used: false, enabled: true, go });
@@ -249,7 +260,8 @@ export class Pythons {
       if (offer.update) lines.splice(1, 0, command("update", say("python.update", holes), () => this.get(true)));
       else lines.unshift(command("get", say("python.get", holes), () => this.get(false), say("python.recommended")));
     }
-    lines.push(command("path", say("python.enter"), () => ((this.typing = true), (this.problem = null))));
+    lines.unshift(command("path", say("python.enter"), () => ((this.typing = true), (this.problem = null))));
+    if (this.looking) return lines;
     if (used?.chosen) lines.push(command("automatic", say("macros.pythonAutomatic"), () => this.choose(null)));
     if (list?.removable) lines.push(command("remove", say("python.remove"), () => this.remove()));
     return lines;

@@ -14,6 +14,7 @@ use decker_text::language::has_decimal_comma;
 use super::page::Scene;
 use super::Writer;
 use crate::geometry::ELEMENT_LABEL;
+use crate::said::in_a_box;
 use crate::source::{Call, Content, Value};
 use crate::write::{language_call, printed};
 
@@ -111,7 +112,7 @@ impl Writer<'_> {
         let body = match self.options.failed.get(&element.id) {
             Some(message) => {
                 let mut broken = Content::new();
-                broken.value(Call::new("slides.broken").arg(message.as_str()));
+                broken.value(Call::new("slides.broken").arg(in_a_box(message)));
                 broken
             }
             None => {

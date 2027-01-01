@@ -232,8 +232,8 @@ impl OpenDocument {
     }
 }
 
-/// Takes out what Typst says of a value the file does not have ("unknown variable: val"): the check of the values
-/// says it better, by its name.
+/// Takes out what the typesetter says of a value the file does not have: the check of the values says it too, with the
+/// names there are.
 fn drop_said_twice(diagnostics: &mut Vec<Diagnostic>) {
     let block_of = |one: &Diagnostic| match one.place {
         Place::Block(block) | Place::Text { block, .. } => Some(block),
@@ -241,7 +241,7 @@ fn drop_said_twice(diagnostics: &mut Vec<Diagnostic>) {
     };
     let missing: Vec<_> = diagnostics.iter().filter(|one| one.code == "values.missing").filter_map(block_of).collect();
     diagnostics.retain(|one| {
-        let is_typst = one.code.starts_with("typeset.") && one.message.contains("unknown variable: val");
+        let is_typst = one.code.starts_with("typeset.") && decker_typeset::says_missing_value(&one.message);
         !(is_typst && block_of(one).is_some_and(|block| missing.contains(&block)))
     });
 }

@@ -325,8 +325,7 @@
     closePdf();
     void work.exportWith(`${presentation.name}${endOfName(choices.edition, pages)}.pdf`, async (path) => {
       await keep();
-      await presentation.exportPdf(path, pages, choices);
-      return [];
+      return (await presentation.exportPdf(path, pages, choices)).map((one) => one.message);
     });
   }
 

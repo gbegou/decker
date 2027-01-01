@@ -11,7 +11,7 @@ import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as desktop from "../../ui/smoke/desktop.mjs";
-import { onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
+import { onAScreen, processesOf, startApp, until } from "../../ui/smoke/driver.mjs";
 import * as person from "../../ui/smoke/person.mjs";
 import { answers, menu } from "../../ui/smoke/steps.mjs";
 
@@ -137,5 +137,43 @@ async function recovery() {
   }
 }
 
+/** The page of the window has died with unsaved work: the button that closes it asks, and the work is offered at the next start. */
+async function deadPage() {
+  const file = await copied("dead-page");
+  const text = await readFile(file, "utf8");
+  const app = await opened(file);
+  try {
+    await write(app, "Kept");
+    await app.until(saved("Not saved"), "the change");
+    await person.killPage(app);
+    for (const answer of ["Wait", "Close window"]) {
+      const before = person.screenWindows();
+      desktop.closeWindow("Marées");
+      const box = await person.newWindow(before);
+      // The box starts on one of its two buttons.
+      person.pressIn(box, answer === "Wait" ? "Escape" : "Return");
+      if (answer === "Wait") {
+        await until(async () => !person.screenWindows().some(({ id }) => id === box.id), "the box to go");
+        assert.ok(desktop.windowTitled("Marées"), "the window stays");
+      }
+    }
+    await until(async () => processesOf(app).length === 0, "the program to end");
+    assert.equal(await readFile(file, "utf8"), text, "the presentation is as it was");
+    await app.leave();
+    const again = await startApp("stage", [join(file, "..")], app);
+    try {
+      await again.until("return document.querySelector('[data-answer=take]') !== null", "the question");
+      await again.realClick("[data-answer=take]");
+      await again.until(saved("Not saved"), "the work that was kept");
+      await answers(again, "Marées", "save");
+      assert.match(await readFile(file, "utf8"), /text = "Kept"/);
+    } finally {
+      await again.stop();
+    }
+  } finally {
+    await person.kill(app);
+  }
+}
+
 if (process.platform !== "linux") console.log("skipped: these steps are done on Linux only");
-else if (!onAScreen()) await person.runParts({ files, pictures, recovery });
+else if (!onAScreen()) await person.runParts({ files, pictures, recovery, deadPage });

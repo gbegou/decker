@@ -1,7 +1,7 @@
 <!--
   The list of Pythons that macros can run on, like the interpreter list of VS Code: type to
-  filter, arrows and Enter to choose. The last lines enter a path, go back to the automatic
-  choice, and remove decker's own Python.
+  filter, arrows and Enter to choose. The first line enters a path; the last ones go back to the
+  automatic choice, and remove decker's own Python.
 
   What each line is and does is in pythons.svelte.ts.
 -->
@@ -16,7 +16,7 @@
   let { pythons }: Props = $props();
 
   let typed = $state("");
-  /** The key of the highlighted line, which stays the same when the list comes in; the first by default. */
+  /** The key of the highlighted line, which stays the same when the list comes in; the first Python by default. */
   let at = $state<string | null>(null);
 
   const found = $derived.by(() => {
@@ -26,7 +26,9 @@
   });
   /** The lines that can be chosen: the arrows go over the others. */
   const able = $derived(found.filter((line) => line.enabled));
-  const chosen = $derived(able.find((line) => line.key === at) ?? able[0]);
+  /** Until the Pythons are there, nothing is highlighted by itself: Enter must not do another thing than a moment before. */
+  const byItself = $derived(able.find((line) => line.key !== "path") ?? (pythons.list === null ? undefined : able[0]));
+  const chosen = $derived(able.find((line) => line.key === at) ?? byItself);
   const busy = $derived(pythons.trying || pythons.progress !== null);
 
   function go(line: Line | undefined): void {
@@ -37,8 +39,8 @@
 
   /** Goes down the list, or up. */
   function move(step: number): void {
-    if (!chosen) return;
-    at = able[Math.min(Math.max(able.indexOf(chosen) + step, 0), able.length - 1)]?.key ?? null;
+    if (!chosen) at = able[0]?.key ?? null;
+    else at = able[Math.min(Math.max(able.indexOf(chosen) + step, 0), able.length - 1)]?.key ?? null;
   }
 
   function enter(): void {
@@ -92,7 +94,7 @@
             {#if line.detail}<span class="detail soft">{line.detail}</span>{/if}
           </li>
         {/each}
-        {#if pythons.list === null}<li class="soft" role="presentation">{say("python.looking")}</li>{/if}
+        {#if pythons.looking}<li class="soft" role="presentation">{say("python.looking")}</li>{/if}
       </ul>
     {/if}
     <label class="only"><input type="checkbox" bind:checked={pythons.forDocument} /> {say("python.only")}</label>

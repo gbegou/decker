@@ -10,11 +10,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use decker_doc::{
-    usual_of_slides, Asked, Audience, BlockId, Edition, Kept, Metadata, Printed, Prints, EVERYTHING, HANDOUT, TALK,
+    usual_of_slides, Asked, Audience, BlockId, Diagnostic, Edition, Kept, Metadata, Place, Printed, Prints, EVERYTHING,
+    HANDOUT, TALK,
 };
 use decker_science::Values;
 
-use crate::editions::{number_in, Output};
+use crate::editions::{number_in, Output, DRAFT};
 use crate::element::{Element, ElementKind};
 use crate::operation::Operation;
 use crate::presentation::Presentation;
@@ -70,7 +71,8 @@ impl Presentation {
         let content = if id == EVERYTHING { Cow::Borrowed(self) } else { self.keeping(edition) };
         let is_less = content.slides().len() < self.slides().len();
         let only_there = is_less.then(|| self.named().but_for(&content.named()));
-        Ok(Printed::from_kept(Kept { content, only_there, said: Vec::new() }, values, &asked))
+        let said = if is_less { self.slides_left_out(edition) } else { Vec::new() };
+        Ok(Printed::from_kept(Kept { content, only_there, said }, values, &asked))
     }
 
     /// Every slide, drafts too, without values nor notations: to look at a presentation as it is.
@@ -116,6 +118,33 @@ impl Presentation {
             made.put_right.clear();
         }
         Cow::Owned(made)
+    }
+
+    /// What to say of the slides that an edition leaves out: how many there are, and why. The drafts are counted apart:
+    /// the others are in some other edition, a draft is in none until its tag is taken off.
+    fn slides_left_out(&self, edition: &Edition) -> Vec<Diagnostic> {
+        let gone = self.slides().iter().filter(|slide| !slide.attrs.readers().are_of(&edition.shows));
+        // `partition` shares them between two lists, by the answer to the question.
+        let (drafts, others): (Vec<&Slide>, Vec<&Slide>) =
+            gone.partition(|slide| slide.attrs.only.iter().all(|tag| tag == DRAFT));
+        let of_drafts = match drafts.len() {
+            0 => None,
+            1 => Some(String::from("One draft slide was left out.")),
+            count => Some(format!("{count} draft slides were left out.")),
+        };
+        let of_others = match (others.len(), edition.id.as_str()) {
+            (0, _) => None,
+            (1, TALK) => Some(String::from("One slide was left out: it isn't in the talk.")),
+            (count, TALK) => Some(format!("{count} slides were left out: they aren't in the talk.")),
+            (1, HANDOUT) => Some(String::from("One slide was left out: it isn't in the handout.")),
+            (count, HANDOUT) => Some(format!("{count} slides were left out: they aren't in the handout.")),
+            (1, _) => Some(format!("One slide was left out: it isn't in the edition \"{}\".", edition.title())),
+            (count, _) => {
+                Some(format!("{count} slides were left out: they aren't in the edition \"{}\".", edition.title()))
+            }
+        };
+        let note = |message| Diagnostic::note("edition.left-out", Place::Document, message);
+        of_others.into_iter().chain(of_drafts).map(note).collect()
     }
 
     /// Before slides are left out, has the first one that stays in a section say its name.
@@ -203,6 +232,23 @@ mod tests {
         assert_eq!(told(&all, Audience::Reads, None), "1A 2.1B 3D");
         assert_eq!(told(&all, Audience::Reads, Some("short")), "1A 2D 3D");
         assert_eq!(told(&all, Audience::Reads, Some("all")), "1A 2B 2.1B -C -D 3D");
+    }
+
+    #[test]
+    fn a_file_says_how_many_slides_it_leaves_out_and_why() {
+        let all = slides(&[("", ""), ("talk", ""), ("handout", ""), ("short", ""), ("draft", ""), ("draft", "")]);
+        let said = |edition| {
+            let printed = all.printed(Audience::Reads, Asked { edition, ..Asked::default() }).expect("slides");
+            printed.left_out().iter().map(|one| one.message.clone()).collect::<Vec<_>>()
+        };
+        let drafts = "2 draft slides were left out.";
+        assert_eq!(said(None), ["2 slides were left out: they aren't in the handout.", drafts]);
+        assert_eq!(said(Some("short")), ["2 slides were left out: they aren't in the edition \"short\".", drafts]);
+        assert!(said(Some("all")).is_empty());
+        let one = slides(&[("", ""), ("handout", ""), ("draft", "")]);
+        let printed = one.printed(Audience::Watches, Asked::default()).expect("slides");
+        let found: Vec<&str> = printed.left_out().iter().map(|one| one.message.as_str()).collect();
+        assert_eq!(found, ["One slide was left out: it isn't in the talk.", "One draft slide was left out."]);
     }
 
     #[test]

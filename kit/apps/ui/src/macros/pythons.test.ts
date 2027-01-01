@@ -40,16 +40,27 @@ describe("the list of Pythons", () => {
     const { list } = pythons({ pythons: [conda, old], offer: { version: "3.14.1", size: 24_600_000, update: false }, removable: false });
     await shown(list);
     const lines = list.lines();
-    expect(lines.map((line) => line.key)).toEqual(["get", conda.path, old.path, "path"]);
-    expect(lines[0]?.name).toBe("Get decker's Python (about 25 MB)");
-    expect(lines[2]).toMatchObject({ enabled: false, detail: old.problem });
+    expect(lines.map((line) => line.key)).toEqual(["path", "get", conda.path, old.path]);
+    expect(lines[1]?.name).toBe("Get decker's Python (about 25 MB)");
+    expect(lines[3]).toMatchObject({ enabled: false, detail: old.problem });
+  });
+
+  it("moves no line while it looks, and has the last commands at the end of it", async () => {
+    const { list } = pythons({ pythons: [conda], offer: { version: "3.14.1", size: 24_600_000, update: false }, removable: true });
+    list.show();
+    expect([list.looking, list.lines().map((line) => line.key)]).toEqual([true, ["path"]]);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect([list.looking, list.lines().map((line) => line.key)]).toEqual([false, ["path", "get", conda.path, "remove"]]);
+    // Opened again, it has the lines of before, but for those that a new Python would push down.
+    list.show();
+    expect(list.lines().map((line) => line.key)).toEqual(["path", "get", conda.path]);
   });
 
   it("uses decker's own once it is got, then runs the macro that waited", async () => {
     const { list, asked } = pythons({ pythons: [], offer: { version: "3.14.1", size: 24_600_000, update: false }, removable: false });
     let ran = 0;
     await shown(list, () => (ran += 1));
-    await list.lines()[0]?.go();
+    await list.lines()[1]?.go();
     expect(asked).toContainEqual({ type: "SetMacroInterpreter", value: { path: own.path, session: 1, for_document: false } });
     expect([ran, list.open]).toEqual([1, false]);
   });
@@ -79,7 +90,7 @@ describe("the list of Pythons", () => {
   it("is as it was when the person gives up", async () => {
     const { list, asked } = pythons({ pythons: [], offer: { version: "3.14.1", size: 24_600_000, update: false }, removable: false });
     await shown(list);
-    const got = list.lines()[0]?.go();
+    const got = list.lines()[1]?.go();
     await list.giveUp();
     await got;
     expect(asked.map((call) => call.type)).toEqual(["MacroPythons", "MacroInterpreter", "GetPython", "StopPython"]);
@@ -89,8 +100,8 @@ describe("the list of Pythons", () => {
   it("updates decker's own without changing what is chosen", async () => {
     const { list, asked } = pythons({ pythons: [own, conda], offer: { version: "3.14.1", size: 24_600_000, update: true }, removable: true });
     await shown(list);
-    expect(list.lines().map((line) => line.key)).toEqual([own.path, "update", conda.path, "path", "remove"]);
-    await list.lines()[1]?.go();
+    expect(list.lines().map((line) => line.key)).toEqual(["path", own.path, "update", conda.path, "remove"]);
+    await list.lines()[2]?.go();
     expect(asked.some((call) => call.type === "SetMacroInterpreter")).toBe(false);
     expect(list.open).toBe(true);
     // The last word of the host about it, heard after its answer.

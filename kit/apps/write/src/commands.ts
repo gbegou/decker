@@ -349,7 +349,8 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
     },
     {
       id: "toggleDocument",
-      run: () => ((window.whole = !window.whole), window.entered("whole")),
+      // Open already, it gets the keyboard: closing it would look as if the command had done nothing.
+      run: () => ((window.whole = true), window.entered("whole")),
       runFor: window.openDocument,
       active: () => window.whole,
     },

@@ -165,7 +165,7 @@ impl Options {
     }
 
     /// The values as the formulas of a block have them.
-    pub(super) fn values_in(&self, block: BlockId) -> Cow<'_, Values> {
+    pub(crate) fn values_in(&self, block: BlockId) -> Cow<'_, Values> {
         match self.by_exercise.get(&block) {
             Some(points) => Cow::Owned(self.values.with_number(EXERCISE_POINTS, *points)),
             None => Cow::Borrowed(&*self.values),
