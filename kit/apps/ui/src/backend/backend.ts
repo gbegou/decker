@@ -34,10 +34,16 @@ export interface Backend {
   startDocument(): Promise<string | null>;
 
   /**
+   * The window shows the file at this path, or nothing (`null`): the file boxes open on its folder. A browser has none.
+   */
+  shows?(path: string | null): void;
+
+  /**
    * Asks the person which document to open: a `.dkw` or `.dks` file, or the file of
    * the text inside a folder. Gives its path, or `null` when they change their mind.
+   * `title` is that of the box, when the document is not for the window to open.
    */
-  chooseDocument(): Promise<string | null>;
+  chooseDocument(title?: string): Promise<string | null>;
 
   /**
    * Asks the person which folder to open as a document or a presentation ("Open
@@ -93,9 +99,9 @@ export interface Backend {
   /**
    * Asks the person where to make a new document or presentation: a file, proposed as
    * `Untitled.dkw` (`.dks`), whose ending is added when the person typed none; or `name`, without an ending. `null` when
-   * they change their mind.
+   * they change their mind. `title` is that of the box, when it is not for a new one ("Save as").
    */
-  chooseNewDocument(name?: string): Promise<string | null>;
+  chooseNewDocument(name?: string, title?: string): Promise<string | null>;
 
   /**
    * Asks the person where to make a copy as a folder ("Save as a folder…"): the name
@@ -133,9 +139,10 @@ export interface Backend {
    * Asks the person where to write an export, proposing a name. A name that ends as a file
    * of a known format does (`Thèse.pdf`, `.docx`, `.pptx`) gets that format's filter, and its
    * ending is added when the person typed none; any other name is that of a folder, which
-   * decker makes. `null` when they change their mind.
+   * decker makes. `null` when they change their mind. `title` is that of the box, when what
+   * is written is no export.
    */
-  chooseTarget(proposed: string): Promise<string | null>;
+  chooseTarget(proposed: string, title?: string): Promise<string | null>;
 
   /**
    * Opens a web or mail address (the address of a link) in the browser or the mail

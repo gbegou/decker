@@ -91,7 +91,7 @@ export class FileWork {
 
   /** Asks where, keeps a copy there (a file, or a folder), and goes on with the copy. */
   async saveAs(asFolder = false): Promise<void> {
-    const path = await (asFolder ? this.backend.chooseNewFolder() : this.backend.chooseNewDocument(nameOf(this.file.path)));
+    const path = await (asFolder ? this.backend.chooseNewFolder() : this.backend.chooseNewDocument(nameOf(this.file.path), say("file.saveAs")));
     if (!path) return;
     // The name proposed is that of the file: taken as it is, there is no other file to make.
     if (path === this.file.path) {

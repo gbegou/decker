@@ -7,9 +7,10 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { FileBoxes } from "$ui/backend/boxes";
 import type { Listener } from "$ui/backend/backend";
 import { inPlace } from "$ui/backend/aside";
-import { exportFilter, fileFilter, libraryFilter, withExtension } from "$ui/backend/files";
+import { exportFilter, exportTitle, fileFilter, libraryFilter, withExtension } from "$ui/backend/files";
 import { Pushes } from "$ui/backend/pushes";
 import { PICTURE_ENDINGS } from "$ui/slides/pictures";
 import { showLibrary } from "$ui/library/open.svelte";
@@ -23,6 +24,9 @@ import { say } from "$ui/words/words";
 import { KINDS, newPath } from "$ui/library/kinds";
 
 export class TauriBackend implements LibraryBackend {
+  /** The boxes that ask for a file (`backend/boxes.ts`). */
+  private readonly boxes = new FileBoxes({ open, save });
+
   /** What the host pushes, heard once for the whole window (`backend/pushes.ts`). */
   private readonly pushes = new Pushes((hear) => listen<Push>("push", (event) => hear(event.payload)));
 
@@ -45,6 +49,7 @@ export class TauriBackend implements LibraryBackend {
   }
 
   showing(kind: LibraryKind, path: string): void {
+    this.boxes.shows(path);
     void invoke("showing", { kind, path });
   }
 
@@ -72,36 +77,36 @@ export class TauriBackend implements LibraryBackend {
   }
 
   async choosePapers(): Promise<string[]> {
-    return (await open({ multiple: true, filters: [fileFilter("file.papers", "pdf", "bib", "ris", "txt", "json")] })) ?? [];
+    return this.boxes.openSeveral({ title: say("file.addPapers"), filters: [fileFilter("file.papers", "pdf", "bib", "ris", "txt", "json")] });
   }
 
   async chooseFiles(): Promise<string[]> {
-    return (await open({ multiple: true })) ?? [];
+    return this.boxes.openSeveral({ title: say("file.attach") });
   }
 
   async choosePictures(): Promise<string[]> {
-    return (await open({ multiple: true, filters: [fileFilter("file.pictures", ...PICTURE_ENDINGS)] })) ?? [];
+    return this.boxes.openSeveral({ title: say("file.addPictures"), filters: [fileFilter("file.pictures", ...PICTURE_ENDINGS)] });
   }
 
   async chooseFile(): Promise<string | null> {
-    return open({ multiple: false });
+    return this.boxes.open({ title: say("file.attach") });
   }
 
   async chooseLibrary(kind: LibraryKind): Promise<string | null> {
-    return open({ multiple: false, filters: [libraryFilter(kind)] });
+    return this.boxes.open({ title: say("file.chooseLibrary"), filters: [libraryFilter(kind)] });
   }
 
   async chooseAnyLibrary(): Promise<string | null> {
-    return open({ multiple: false, filters: [fileFilter("file.libraries", "bib", "toml")] });
+    return this.boxes.open({ title: say("file.chooseLibrary"), filters: [fileFilter("file.libraries", "bib", "toml")] });
   }
 
   async chooseNewLibrary(kind: LibraryKind): Promise<string | null> {
-    const path = await save({ title: say("file.newLibrary"), defaultPath: KINDS[kind].newFile, ...(kind === "Pictures" ? {} : { filters: [libraryFilter(kind)] }) });
+    const path = await this.boxes.save(say("file.newLibrary"), KINDS[kind].newFile, kind === "Pictures" ? undefined : [libraryFilter(kind)]);
     return path ? newPath(kind, path) : null;
   }
 
   async chooseCiting(): Promise<string | null> {
-    return open({ multiple: false, filters: [fileFilter("file.deckerFiles", "dkw", "dks", "md")] });
+    return this.boxes.open({ title: say("file.chooseCiting"), filters: [fileFilter("file.deckerFiles", "dkw", "dks", "md")] });
   }
 
   async chooseDocument(): Promise<string | null> {
@@ -109,7 +114,7 @@ export class TauriBackend implements LibraryBackend {
   }
 
   async chooseFolder(): Promise<string | null> {
-    return open({ multiple: false, directory: true });
+    return this.boxes.open({ title: say("file.chooseFolder"), directory: true });
   }
 
   chooseImport(): Promise<string | null> {
@@ -132,10 +137,10 @@ export class TauriBackend implements LibraryBackend {
     return null;
   }
 
-  async chooseTarget(proposed: string): Promise<string | null> {
+  async chooseTarget(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
     // A file of a known format has its filter and its ending.
     const { filters, extension } = exportFilter(proposed);
-    const path = await save({ defaultPath: proposed, filters });
+    const path = await this.boxes.save(title, proposed, filters);
     return path && extension ? withExtension(path, extension) : path;
   }
 

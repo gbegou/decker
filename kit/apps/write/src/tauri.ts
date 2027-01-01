@@ -14,16 +14,20 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readImage, readText, writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { FileBoxes } from "$ui/backend/boxes";
 import { inPlace } from "$ui/backend/aside";
 import { passDrops, refuseStrayDrops } from "$ui/backend/dropped";
 import { Closing } from "$ui/backend/closing";
 import type { HandedFiles } from "$ui/backend/handed";
 import { isAlone } from "$ui/panels/documents";
 import { Pushes } from "$ui/backend/pushes";
-import { DOCUMENT_FILE, exportFilter, fileFilter, libraryFilter, folderFilter, withExtension } from "$ui/backend/files";
+import { DOCUMENT_FILE, exportFilter, exportTitle, fileFilter, libraryFilter, folderFilter, withExtension } from "$ui/backend/files";
 import { say } from "$ui/words/words";
 
 export class TauriBackend implements Backend {
+  /** The boxes that ask for a file (`backend/boxes.ts`). */
+  private readonly boxes = new FileBoxes({ open, save });
+
   /** What the host pushes, heard once for the whole window (`backend/pushes.ts`). */
   private readonly pushes = new Pushes((hear) => listen<Push>("push", (event) => hear(event.payload)));
 
@@ -76,7 +80,11 @@ export class TauriBackend implements Backend {
     openAnother: (path) => invoke("open_another", { path }),
   };
 
-  async chooseDocument(): Promise<string | null> {
+  shows(path: string | null): void {
+    this.boxes.shows(path);
+  }
+
+  async chooseDocument(title = say("file.openDocument")): Promise<string | null> {
     // A document is one `.dkw` file. The file of the text of a folder (`document.md`) opens
     // the folder, and the main file of a Typst project (`.typ`) opens as source only.
     const filters = [
@@ -84,21 +92,21 @@ export class TauriBackend implements Backend {
       folderFilter("file.documentFolder", "document.md"),
       fileFilter("file.typst", "typ"),
     ];
-    return open({ multiple: false, filters });
+    return this.boxes.open({ title, filters });
   }
 
   async chooseFolder(): Promise<string | null> {
     // A native box shows files or folders, not both: a folder has a box of its own.
-    return open({ multiple: false, directory: true, title: say("file.openFolder") });
+    return this.boxes.open({ title: say("file.openFolder"), directory: true });
   }
 
   async chooseImport(): Promise<string | null> {
     // The formats decker reads: the ending of the file tells which.
-    return open({ multiple: false, filters: [fileFilter("file.importable", "tex", "md", "typ", "docx")] });
+    return this.boxes.open({ title: say("file.import"), filters: [fileFilter("file.importable", "tex", "md", "typ", "docx")] });
   }
 
   async chooseWordFile(): Promise<string | null> {
-    return open({ multiple: false, filters: [fileFilter("file.word", "docx")] });
+    return this.boxes.open({ title: say("file.chooseWord"), filters: [fileFilter("file.word", "docx")] });
   }
 
   copy(text: string): Promise<void> {
@@ -126,40 +134,40 @@ export class TauriBackend implements Backend {
     return { text, html, picture };
   }
 
-  async chooseNewDocument(name?: string): Promise<string | null> {
+  async chooseNewDocument(name?: string, title?: string): Promise<string | null> {
     // A document is one file: the ending is added when the person typed none, whatever the
     // system's box does.
     const filters = [fileFilter(DOCUMENT_FILE.words, DOCUMENT_FILE.extension)];
     const proposed = name ? `${name}.${DOCUMENT_FILE.extension}` : DOCUMENT_FILE.proposed;
-    const path = await save({ title: say("file.newDocument"), defaultPath: proposed, filters });
+    const path = await this.boxes.save(title ?? say("file.newDocument"), proposed, filters);
     return path ? withExtension(path, DOCUMENT_FILE.extension) : null;
   }
 
   async chooseNewFolder(): Promise<string | null> {
     // The name the person gives is that of the folder, which decker makes.
-    return save({ title: say("file.saveAsFolder"), defaultPath: say("file.untitled") });
+    return this.boxes.save(say("file.saveAsFolder"), say("file.untitled"));
   }
 
   async choosePicture(): Promise<string | null> {
     // The kinds of pictures the typesetter reads.
     const pictures = fileFilter("file.pictures", "png", "jpg", "jpeg", "gif", "webp", "svg", "pdf");
-    return open({ multiple: false, filters: [pictures] });
+    return this.boxes.open({ title: say("file.choosePicture"), filters: [pictures] });
   }
 
   async choosePython(): Promise<string | null> {
     // No filter: the program has no ending but on Windows.
-    return open({ multiple: false, title: say("python.title") });
+    return this.boxes.open({ title: say("python.title") });
   }
 
   async chooseLibrary(kind: LibraryKind): Promise<string | null> {
-    return open({ multiple: false, filters: [libraryFilter(kind)] });
+    return this.boxes.open({ title: say("file.chooseLibrary"), filters: [libraryFilter(kind)] });
   }
 
-  async chooseTarget(proposed: string): Promise<string | null> {
+  async chooseTarget(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
     // A file of a known format (PDF, Word) has its filter and its ending; a name without
     // one is that of a folder.
     const { filters, extension } = exportFilter(proposed);
-    const path = await save({ defaultPath: proposed, filters });
+    const path = await this.boxes.save(title, proposed, filters);
     return path && extension ? withExtension(path, extension) : path;
   }
 

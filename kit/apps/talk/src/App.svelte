@@ -81,6 +81,9 @@
     if (path) await open(path);
   }
 
+  // The file boxes open on the folder of what is shown.
+  $effect(() => backend.shows?.(shown?.path ?? null));
+
   /** Asks for a folder and opens it as a presentation. */
   async function chooseFolder(): Promise<void> {
     const path = await backend.chooseFolder();

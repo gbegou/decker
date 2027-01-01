@@ -51,7 +51,7 @@ export class BankPicking {
 
   /** Asks for a bank and shows its questions. */
   async choose(): Promise<void> {
-    const path = await this.backend.chooseDocument();
+    const path = await this.backend.chooseDocument(say("file.chooseBank"));
     if (path) await this.read(path);
   }
 

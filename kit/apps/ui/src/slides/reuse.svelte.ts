@@ -82,7 +82,7 @@ export class Reuse {
 
   /** Asks where, and writes the layouts of this presentation as a file of layouts. Gives where. */
   async saveLayouts(): Promise<string | null> {
-    const path = await this.backend.chooseTarget(`${this.presentation.name}.dkl`);
+    const path = await this.backend.chooseTarget(`${this.presentation.name}.dkl`, say("file.saveLayouts"));
     if (!path) return null;
     this.presentation.flush();
     const reply = await this.ask({ type: "LayoutsSave", value: { session: this.presentation.session, path } });

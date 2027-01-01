@@ -103,6 +103,9 @@
     if (!document && isAlone(location.search)) await documents.closeThis();
   }
 
+  // The file boxes open on the folder of what is shown.
+  $effect(() => backend.shows?.(document?.path ?? null));
+
   // The window has the name of its document while it shows one (Editor.svelte).
   $effect(() => {
     if (!document) window.document.title = say("start.title");
@@ -184,7 +187,7 @@
   async function importFile(): Promise<void> {
     const source = await backend.chooseImport();
     if (!source) return;
-    const path = await backend.chooseNewDocument(importedName(source));
+    const path = await backend.chooseNewDocument(importedName(source), say("file.saveAs"));
     if (path) await leaving.leave(document, () => importAt(source, path));
   }
 
@@ -223,7 +226,7 @@
       const name = await OpenDocument.sharedName(backend, place, key);
       needsKey = name === null;
       if (name === null) return;
-      path = await backend.chooseNewDocument(name);
+      path = await backend.chooseNewDocument(name, say("file.saveAs"));
       if (!path) return;
       needsKey = (await OpenDocument.join(backend, place, path, key)) === "NeedsKey";
     } catch (error) {

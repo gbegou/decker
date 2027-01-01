@@ -99,10 +99,17 @@ test("a file dropped on an entry goes to it, and a program is only shown in its 
   const files = entry(page, "poe2002").getByRole("region", { name: "Files" });
   await files.getByRole("button", { name: "Show in folder" }).waitFor();
   assert.equal(await files.getByRole("button", { name: "Open", exact: true }).count(), 0);
-  // A PDF finds its entry by itself, except on the files of one.
-  await drop(page, [["slides.pdf", pdf("doi:10.5555/tides.1")]], files);
+  // So does a PDF, on the line and on the entry shown, whatever it is about.
+  await drop(page, [["slides.pdf", pdf("doi:10.5555/tides.1")]], row);
   await page.getByText("slides.pdf attached to poe2002").waitFor();
   await until(async () => /plot\.py:PY;:papers\/slides\.pdf:PDF/.test(await read(file)), "both files");
+  // Beside the lines, it finds or makes its entry; so do papers dropped together, whatever is under them.
+  const count = await rows(page).count();
+  await drop(page, [["alone.pdf", pdf("A paper about sand")]], page.locator(".middle .status"));
+  await page.getByText(/New entry from PDF/).waitFor();
+  await until(async () => (await rows(page).count()) === count + 1, "its entry");
+  await drop(page, [["one.pdf", pdf("A paper about ice")], ["two.pdf", pdf("A paper about snow")]], row);
+  await until(async () => (await rows(page).count()) === count + 3, "an entry for each");
   await page.close();
 });
 

@@ -146,10 +146,38 @@ impl PdfPages {
     #[must_use]
     pub fn svg(&self, rank: usize, part: PagePart) -> Option<String> {
         let page = self.pdf.pages().get(rank)?;
-        let svg = hayro_svg::convert(page, &InterpreterSettings::default());
+        let svg = smoothed(&hayro_svg::convert(page, &InterpreterSettings::default()));
         let (width, height) = page.render_dimensions();
         Some(cropped(&svg, f64::from(width), f64::from(height), part))
     }
+}
+
+/// How `hayro-svg` ends the element of a picture that the PDF does not ask to interpolate.
+const PIXELATED: &str = r#"image-rendering: pixelated""#;
+/// The size, in pixels, under which a picture keeps its squares: a small table of colors, a QR code.
+const SMALL: u32 = 64;
+
+/// The page with its pictures drawn smoothly at any size, as programs that show PDF files do.
+///
+/// A PDF says of each picture whether to interpolate it, and hardly any program that writes one does (nor does Typst). A
+/// window takes that by the letter: it then drops lines of pixels from a plot shown smaller than it is, and its axes with
+/// them. A very small picture is left: its pixels are meant to be seen.
+fn smoothed(svg: &str) -> String {
+    let mut parts = svg.split(PIXELATED);
+    // `mut`: the pieces are put together again, each with its own way to draw.
+    let mut smooth = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let is_small = [" width=\"", " height=\""].iter().any(|name| last_number(&smooth, name) < SMALL);
+        smooth.push_str(if is_small { PIXELATED } else { "image-rendering: auto" });
+        smooth.push_str(part);
+    }
+    smooth
+}
+
+/// The number of the last attribute `name` in some SVG; 0 when it has none.
+fn last_number(svg: &str, name: &str) -> u32 {
+    let value = svg.rsplit_once(name).and_then(|(_, after)| after.split('"').next());
+    value.and_then(|number| number.parse().ok()).unwrap_or(0)
 }
 
 /// An SVG picture of a page cut to one part: the picture is put inside another, whose

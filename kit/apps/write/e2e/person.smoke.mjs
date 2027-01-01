@@ -67,6 +67,7 @@ async function files() {
 
     const copy = await person.fileBox(() => menu(app, "File", "saveAs"), join(folder, "Copie"), { proposes: true });
     assert.equal(copy.proposed, "Été.dkw");
+    assert.equal(copy.title, "Save as");
     await person.windowCalled("Copie — decker Write");
     assert.ok(existsSync(join(folder, "Copie.dkw")));
 
@@ -82,6 +83,11 @@ async function files() {
     const pdf = await person.fileBox(() => app.realClick("[data-pdf-dialog] button[type=submit]"), join(folder, "Imprimé"), { proposes: true });
     assert.equal(pdf.proposed, "Été.pdf");
     await until(async () => (await readFile(join(folder, "Imprimé.pdf"))).subarray(0, 5).toString() === "%PDF-", "the PDF");
+
+    // A box that is taken as it opens writes beside the document, wherever decker was started.
+    const word = await person.fileBox(() => menu(app, "File", "exportWord"), null, { proposes: true, whole: true });
+    assert.deepEqual([word.title, word.proposed], ["Export as Word", "Été.docx"]);
+    await until(async () => existsSync(join(folder, "Été.docx")), "the Word file beside the document");
 
     // Closed, both are listed, the last one first, and a click opens it.
     await person.press(app, "ctrl+w");
@@ -274,6 +280,9 @@ async function language() {
     await app.until("return document.querySelector('[role=menubar]').innerText.includes('Fichier')", "the menus in French");
     const box = await person.fileBox(() => menu(app, "Fichier", "openFolder"), null);
     assert.equal(box.title, "Ouvrir un dossier");
+    for (const [entry, title] of [["saveAs", "Enregistrer sous"], ["exportWord", "Exporter en Word"], ["open", "Ouvrir un document"]]) {
+      assert.equal((await person.fileBox(() => menu(app, "Fichier", entry), null)).title, title);
+    }
     await menu(app, "Affichage", "toggleNotations");
     await person.windowCalled("Notations —");
     // A program started next speaks it from its first window.
