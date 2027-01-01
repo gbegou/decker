@@ -144,7 +144,9 @@ async function deadPage() {
   const app = await opened(file);
   try {
     await write(app, "Kept");
-    await app.until(saved("Not saved"), "the change");
+    // "Not saved" shows as soon as the text box is there, before the typed words reach the
+    // program. Only once the recovery copy holds them can the page die without losing them.
+    await until(async () => (await person.copiesIn(app.settingsFolder)).some((copy) => copy.includes("Kept")), "the recovery copy");
     await person.killPage(app);
     for (const answer of ["Wait", "Close window"]) {
       const before = person.screenWindows();
