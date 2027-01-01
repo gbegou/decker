@@ -471,11 +471,12 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     }
   }
 
-  /** Writes a PDF: of the edition among the choices, with such pages. Resolves when it is written. */
-  async exportPdf(path: string, pages: SlidesPages, choices = AS_THE_DOCUMENT_SAYS): Promise<void> {
+  /** Writes a PDF: of the edition among the choices, with such pages. Gives what to say of the slides left out. */
+  async exportPdf(path: string, pages: SlidesPages, choices = AS_THE_DOCUMENT_SAYS): Promise<Diagnostic[]> {
     this.flush();
     const reply = await this.backend.call({ type: "SlidesExportPdf", value: { session: this.session, path, pages, choices } });
     if (reply.type === "Failed") throw new CallFailed(reply.value);
+    return reply.type === "Exported" ? reply.value : [];
   }
 
   /** Presents an edition in every window; `null` for the talk. */

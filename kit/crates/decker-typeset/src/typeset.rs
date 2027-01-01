@@ -8,6 +8,7 @@
 //! The order of the work: `write` makes the Typst source, `engine` compiles it, `geometry`
 //! reads back where each letter is.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use decker_doc::{BlockId, Document};
@@ -15,7 +16,7 @@ use decker_doc::{BlockId, Document};
 use crate::engine::{CompileError, Compiled, Engine, FileProblem, Origin};
 use crate::files::Files;
 use crate::parts::{can_be_cut, Apart, Cutting, Early};
-use crate::said::{said_in, typed_in};
+use crate::said::{missing_value, said_in, typed_in};
 use crate::source::Placed;
 use crate::write::{write, ByParts, Held, Options, Written, DEFINITIONS_FILE};
 
@@ -389,11 +390,16 @@ pub(crate) fn set_aside(errors: &CompileError, document: &Document, written: &Wr
     for error in errors.0.iter().filter(|error| causes == 0 || !is_missing_label(&error.message)) {
         let Some(at) = error.source.as_ref().map(|range| range.start) else { continue };
         if let Some(formula) = formula_at(&written.source, &written.placed, at) {
-            let message = said_in(error, &written.source, &formula);
+            let values =
+                block_at(written, at).map_or(Cow::Borrowed(&*options.values), |block| options.values_in(block));
+            let message =
+                missing_value(error, &formula, &values).unwrap_or_else(|| said_in(error, &written.source, &formula));
             options.refused.entry(formula).or_insert(message);
         } else if let Some(block) = block_at(written, at) {
             // `entry(…).or_insert_with(…)` keeps the first thing said of a block.
-            let said = || said_in(error, &written.source, typed_in(document, block));
+            let typed = typed_in(document, block);
+            let message = missing_value(error, typed, &options.values_in(block));
+            let said = || message.unwrap_or_else(|| said_in(error, &written.source, typed));
             options.failed.entry(block).or_insert_with(said);
         }
     }
@@ -497,7 +503,7 @@ mod tests {
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [no_file, raw]);
         assert!(typeset.failed[&no_file].contains("file not found"), "{}", typeset.failed[&no_file]);
-        assert!(typeset.written.source.contains("decker.broken-block(\"unknown variable: no-such-function\")"));
+        assert!(typeset.written.source.contains("decker.broken-block(\"Unknown variable: no-such-function.\")"));
     }
 
     #[test]
@@ -514,6 +520,16 @@ mod tests {
         document.push(BlockKind::Paragraph(Paragraph { text }));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         assert_eq!(typeset.failed.keys().copied().collect::<Vec<_>>(), [no_file]);
+    }
+
+    #[test]
+    fn a_box_names_the_value_that_is_missing() {
+        let mut document = Document::new();
+        let equation = decker_doc::Equation { source: "P = val.P".into(), ..decker_doc::Equation::default() };
+        document.push(BlockKind::Equation(equation));
+        let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
+        let source = &typeset.written.source;
+        assert!(source.contains("decker.broken-block(\"No value is named P in values.toml.\")"), "{source}");
     }
 
     #[test]

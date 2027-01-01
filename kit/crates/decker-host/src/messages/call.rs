@@ -839,7 +839,8 @@ pub enum Call {
         #[serde(default)]
         locale: String,
     },
-    /// Write a PDF of a presentation at a path. The edition is among the choices.
+    /// Write a PDF of a presentation at a path. The edition is among the choices. Answered by
+    /// [`Reply::Exported`], which says which slides the edition leaves out.
     SlidesExportPdf {
         /// The session of the presentation.
         session: SessionId,

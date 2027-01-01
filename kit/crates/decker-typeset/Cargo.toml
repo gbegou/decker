@@ -53,6 +53,8 @@ hayagriva = "0.9"
 decker-text.workspace = true
 decker-science.workspace = true
 decker-doc.workspace = true
+# What stands on a page in the place of a block Typst refuses is said in the person's language.
+decker-words.workspace = true
 decker-slides.workspace = true
 decker-layout.workspace = true
 # The lines of the log (docs/dev/diagnosing.md).

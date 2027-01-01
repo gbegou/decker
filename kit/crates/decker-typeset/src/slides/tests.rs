@@ -506,7 +506,7 @@ fn a_broken_element_is_set_aside_named_and_the_rest_typeset() {
         |done: &Typeset| done.diagnostics(&presentation).iter().map(|one| one.severity).collect::<Vec<_>>();
     assert_eq!(severities(&typeset), [Severity::Error, Severity::Error]);
     assert_eq!(severities(&slow), [Severity::Warning, Severity::Error]);
-    assert!(typeset.written.source.contains("slides.broken(\"unknown variable: no-such-function\")"));
+    assert!(typeset.written.source.contains("slides.broken(\"Unknown variable: no-such-function.\")"));
     let diagnostics = typeset.diagnostics(&presentation);
     assert_eq!(diagnostics.len(), 2);
     assert_eq!(diagnostics[0].message, "Could not typeset this element: unknown variable: no-such-function.");
@@ -595,6 +595,19 @@ fn a_list_has_the_signs_and_the_numbers_of_its_levels() {
         source.contains("background: slides.blend((rgb(\"#ffffff\"), 0%), (rgb(\"#dde8f4\"), 100%), angle: 90)"),
         "{source}"
     );
+}
+
+/// The box on the slide and the list of problems name the value, and not the `val` that only Typst sees.
+#[test]
+fn a_value_the_file_does_not_have_is_named() {
+    let (presentation, _, wrong) =
+        one(ElementKind::Formula(Formula { source: "P = val.P".into(), ..Formula::default() }));
+    let done = typeset(&Engine::new(), &presentation, &Files::none(), &Options::default()).expect("typeset");
+    assert_eq!(done.failed[&wrong], "no value is named P in values.toml");
+    assert!(done.written.source.contains("slides.broken(\"No value is named P in values.toml.\")"));
+    let said = &done.diagnostics(&presentation)[0];
+    assert_eq!(said.message, "Could not typeset this element: no value is named P in values.toml.");
+    assert_eq!(said.hint.as_deref(), Some("Check the name, or add the value to values.toml."));
 }
 
 /// A formula that Typst cannot read is not only shown as its source: the list of problems says it, with why.

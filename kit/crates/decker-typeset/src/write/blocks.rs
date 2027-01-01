@@ -17,6 +17,7 @@ use decker_text::Change;
 
 use super::inline::{with_change, wrap};
 use super::{credit_line, keep, language_call, math, Changes, Writer, DEFINITIONS_NAME};
+use crate::said::in_a_box;
 use crate::source::{Call, Content, Piece, Value};
 
 /// How many brackets inside one another raw Typst may have.
@@ -117,7 +118,7 @@ impl Writer<'_> {
         let tag = self.tag(block.id);
         if let Some(message) = self.options.failed.get(&block.id) {
             let mut broken = Content::new();
-            broken.value(Call::new("decker.broken-block").arg(message.as_str()));
+            broken.value(Call::new("decker.broken-block").arg(in_a_box(message)));
             out.region(broken, tag);
             return;
         }
@@ -252,7 +253,7 @@ impl Writer<'_> {
             // Nested without end, it would fill the stack of Typst's parser, which ends the
             // whole program: it is shown as a block that cannot be typeset.
             BlockKind::Raw(raw) if brackets(&raw.typst) > DEEPEST_RAW => {
-                out.value(Call::new("decker.broken-block").arg("its brackets are nested too deeply"));
+                out.value(Call::new("decker.broken-block").arg(in_a_box("its brackets are nested too deeply")));
             }
             BlockKind::Raw(raw) => out.pieces.push(Piece::Own(super::raw::in_its_block(raw))),
         }

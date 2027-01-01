@@ -51,7 +51,7 @@ fn a_pdf(host: &Host, received: &Receiver<Value>) -> (tempfile::TempDir, std::pa
     let pdf = place.path().join("tides.pdf");
     let export =
         json!({"type": "SlidesExportPdf", "value": {"session": session, "path": pdf, "choices": {"edition": "all"}}});
-    assert_eq!(call(host, export), json!({"type": "Done"}));
+    assert_eq!(call(host, export), json!({"type": "Exported", "value": []}));
     call(host, json!({"type": "Close", "value": {"session": session}}));
     (place, pdf)
 }

@@ -179,7 +179,7 @@ fn an_edition_of_a_presentation_prints_its_own_values() {
         let asked = json!({"session": 1, "path": path, "choices": choices});
         call(&host, json!({"type": "SlidesExportPdf", "value": asked}))
     };
-    assert_eq!(pdf(json!({"values": "values-B.toml"}))["type"], "Done");
+    assert_eq!(pdf(json!({"values": "values-B.toml"}))["type"], "Exported");
     let said = pdf(json!({"edition": "gone"}));
     assert_eq!(said["value"], "values-C.toml is not in the document folder.");
     let check = call(&host, json!({"type": "PdfCheck", "value": {"session": 1, "choices": {}}}));

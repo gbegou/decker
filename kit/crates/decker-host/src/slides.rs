@@ -110,13 +110,9 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 }),
             ),
-            Call::SlidesExportPdf { session, path, pages, choices } => (
-                session,
-                Box::new(move |open| match open.pdf(&engine, pages, &choices) {
-                    Ok(made) => written(&path, &made.pdf),
-                    Err(why) => Reply::Failed(why),
-                }),
-            ),
+            Call::SlidesExportPdf { session, path, pages, choices } => {
+                (session, Box::new(move |open| export_pdf(open, &engine, pages, &choices, &path)))
+            }
             Call::SlidesPresentEdition { session, edition } => return Ok(self.present_edition(session, edition)),
             other => return self.shared_call(other),
         };
@@ -421,10 +417,23 @@ fn pdf_check(open: &OpenPresentation, choices: &PdfChoices) -> Reply {
     }
 }
 
-/// Writes a PDF at a path.
-fn written(path: &str, pdf: &[u8]) -> Reply {
-    match std::fs::write(path, pdf) {
-        Ok(()) => Reply::Done,
+/// Writes a PDF at a path, and says which slides its edition leaves out.
+fn export_pdf(
+    open: &mut OpenPresentation,
+    engine: &Engine,
+    pages: SlidesPages,
+    choices: &PdfChoices,
+    path: &str,
+) -> Reply {
+    let made = match open.pdf(engine, pages, choices) {
+        Ok(made) => made,
+        Err(why) => return Reply::Failed(why),
+    };
+    match std::fs::write(path, made.pdf) {
+        Ok(()) => {
+            let printed = open.for_file(pages.audience(), choices.copied());
+            Reply::Exported(printed.map(|printed| printed.left_out().to_vec()).unwrap_or_default())
+        }
         Err(error) => Reply::Failed(decker_disk::not_saved(path, &error)),
     }
 }

@@ -50,7 +50,7 @@ test("nothing is cut in the panels and the bars of the smallest window, even wit
   await page.getByLabel("Author email").waitFor();
   await unfold(page);
   assert.deepEqual(await cut(page), [], "the panel of the document");
-  await menu(page, "View", "toggleDocument");
+  await page.locator("[data-pane=whole] [data-close-panel]").click();
 
   await page.keyboard.press("Control+f");
   await page.getByRole("search").getByRole("textbox").first().fill("ridge");

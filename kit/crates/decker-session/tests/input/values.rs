@@ -231,11 +231,10 @@ fn the_points_are_added_up_for_the_edition_that_is_printed() {
 fn a_value_that_is_missing_is_said_once_and_costs_only_its_formula() {
     for text in ["A formula $val.P$ here.\n", "::: {.solution}\nSo:\n\n$$ a = 1 $$\n\n$$ P = val.P $$\n:::\n"] {
         let (_place, mut open) = with_files(text, &[("values.toml", VALUES)]);
-        let found = said(&mut open);
-        let errors: Vec<_> =
-            found.iter().filter(|(_, message)| message.contains("typeset") || message.contains("named")).collect();
+        let found = open.refresh(&Engine::new()).diagnostics;
+        let errors: Vec<_> = found.iter().filter(|one| one.severity == decker_doc::Severity::Error).collect();
         assert_eq!(errors.len(), 1, "{found:?}");
-        assert!(errors[0].1.contains("No value is named P"), "{found:?}");
+        assert!(errors[0].message.contains("No value is named P"), "{found:?}");
         assert_eq!(open.view().page_count(), 1);
     }
 }

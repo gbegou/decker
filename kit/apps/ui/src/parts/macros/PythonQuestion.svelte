@@ -12,6 +12,8 @@
   }
   let { pythons }: Props = $props();
 
+  /** Whether the buttons show: once it is known that there is a Python to get, since its button moves the others. */
+  const known = $derived(pythons.list !== null || pythons.problem !== null);
   const busy = $derived(pythons.trying || pythons.progress !== null);
 </script>
 
@@ -24,7 +26,8 @@
       <p role="status">{say("python.getting", { percent: Math.floor(pythons.progress * 100) })}</p>
       <progress value={pythons.progress} aria-label={say("python.needed")}></progress>
     {/if}
-    <div class="actions">
+    {#if !known}<p class="soft" role="status">{say("python.looking")}</p>{/if}
+    <div class="actions" hidden={!known}>
       <button type="button" onclick={() => (pythons.progress === null ? pythons.close() : void pythons.giveUp())}>{say("macros.cancel")}</button>
       <button type="button" data-answer="choose" disabled={busy} onclick={() => (pythons.choosing = true)}>{say("python.choose")}</button>
       {#if pythons.getting}<button type="button" class="main" data-answer="get" disabled={busy} onclick={() => void pythons.get(false)}>{pythons.getting}</button>{/if}
@@ -42,6 +45,12 @@
   }
   p {
     margin: 0;
+  }
+  .actions[hidden] {
+    display: none;
+  }
+  .soft {
+    color: var(--ink-soft);
   }
   progress {
     width: 100%;

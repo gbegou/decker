@@ -171,7 +171,7 @@ The **Macros panel** shows the one in use. So does the status bar, once you have
 Type a few letters to shorten the list, then press **Enter**. A Python that can't run macros is grey, and the line says why:
 it may be too old, for instance.
 
-If yours isn't there, choose **Enter path…** and type or browse to the Python program (`python.exe` on Windows). An
+If yours isn't there, choose **Enter path…** at the top of the list and type or browse to the Python program (`python.exe` on Windows). An
 environment's folder works too.
 
 Your choice applies to all your documents. To change it for the open document only, tick **Document only** before you choose. decker

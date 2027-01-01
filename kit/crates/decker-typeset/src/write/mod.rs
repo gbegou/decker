@@ -45,6 +45,7 @@ use std::ops::Range;
 use decker_doc::{group_end, Block, BlockId, BlockKind, Document, Numbers, Part, Target};
 use decker_layout::{resolve, ResolvedLayout};
 use decker_science::notations::NOTATIONS_MODULE;
+use decker_science::values::VALUES_FILE;
 use decker_text::{InlineKind, Text};
 
 use crate::source::{Call, Content, Piece, Placed};
@@ -124,7 +125,7 @@ pub struct WrongFormula {
     pub message: String,
 }
 
-/// What a person can do when Typst says that it does not know a name: `None` when it says something else.
+/// What a person can do when a name is not known, to Typst or in the file of values: `None` when something else is said.
 ///
 /// A notation written before it is added, or renamed or deleted by a co-author, leaves one.
 ///
@@ -134,6 +135,9 @@ pub struct WrongFormula {
 /// assert_eq!(decker_typeset::hint_for_name("unexpected argument"), None);
 /// ```
 pub fn hint_for_name(said: &str) -> Option<String> {
+    if crate::says_missing_value(said) {
+        return Some(format!("Check the name, or add the value to {VALUES_FILE}."));
+    }
     let (_, after) = said.split_once("unknown variable: ")?;
     let name = after.split(|letter: char| letter.is_whitespace() || letter == ';').next().unwrap_or_default();
     Some(format!(

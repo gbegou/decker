@@ -409,7 +409,7 @@ export const writeScenes = {
     await step("text-settings", () => panel.locator('[data-field="text.math_font"]').evaluate((field) => field.scrollIntoView({ block: "start" })));
     await step("headers", () => first.evaluate((field) => field.scrollIntoView({ block: "center" })));
     await step("lists", () => panel.locator('[data-field="symbols.title"]').scrollIntoViewIfNeeded());
-    await choose(page, "View", "toggleDocument");
+    await page.locator("[data-pane=whole] [data-close-panel]").click();
     await step("equation-reference", async () => {
       await goTo(page, "Theory");
       await page.keyboard.press("ArrowDown");
