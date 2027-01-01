@@ -35,6 +35,8 @@ export const VIEWS = {
   long: { width: 1280, height: 800, scale: 2, scheme: "light", long: true },
   /** A screen of 1920 × 1080 whose person enlarged everything to 200 %. */
   zoomed: { width: 960, height: 540, scale: 2, scheme: "light" },
+  /** A laptop of 1280 × 720 enlarged to 200 %: less than the smallest window, so what shows must scroll. */
+  half: { width: 640, height: 360, scale: 2, scheme: "light" },
 };
 
 function freePort() {

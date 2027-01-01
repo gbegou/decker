@@ -41,8 +41,8 @@ test("the smallest window holds the list, an entry, the keywords and the options
   await button(page, "Show entries").first().waitFor();
   assert.deepEqual(await wrong(page), [], "the keywords");
 
-  await button(page, "Options").click();
-  const save = await page.getByRole("dialog", { name: "Options" }).getByRole("button", { name: "Save" }).boundingBox();
+  await button(page, "Settings").click();
+  const save = await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Apply" }).boundingBox();
   assert.ok(save.y + save.height < 640, "Save is in sight before anything is scrolled");
   assert.deepEqual(await wrong(page), [], "the options");
   await button(page, "Cancel").click();

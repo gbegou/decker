@@ -159,6 +159,13 @@
     font-size: var(--text-small);
     white-space: nowrap;
   }
+  /* In a small window, or with large text, on two lines rather than past the edge. */
+  @media (max-width: 860px) {
+    .status {
+      flex-wrap: wrap;
+      gap: 0 16px;
+    }
+  }
   .modified {
     color: var(--warning);
   }

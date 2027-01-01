@@ -286,7 +286,7 @@ test("the notations of a file are listed, changed, exported and inserted", async
   page.on("dialog", (dialog) => dialog.accept(target));
   const box = page.getByRole("dialog", { name: "Export" });
   await box.getByLabel("Group").selectOption("Flow");
-  await box.getByRole("button", { name: "Export", exact: true }).click();
+  await box.getByRole("button", { name: "Export…", exact: true }).click();
   await until(async () => (await readFile(target, "utf8").catch(() => "")).includes("\\mathrm{Fr}"), "the preamble");
   assert.ok(!(await readFile(target, "utf8")).includes("nthalpy"));
   await paper.close();

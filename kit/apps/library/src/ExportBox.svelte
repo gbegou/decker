@@ -107,7 +107,7 @@
     <div class="actions">
       <button type="button" onclick={onclose}>{say("manager.cancel")}</button>
       <button type="button" disabled={names.length === 0} onclick={() => void copy()}>{say("manager.export.copy")}</button>
-      <button type="submit" class="main" disabled={names.length === 0}>{say("manager.export.save")}</button>
+      <button type="submit" class="main" disabled={names.length === 0}>{say("manager.export")}</button>
     </div>
   </form>
   </div>

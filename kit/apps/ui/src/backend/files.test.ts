@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_FILE, endingOf, exportFilter, PRESENTATION_FILE, withExtension } from "./files";
+import { DOCUMENT_FILE, endingOf, exportFilter, fileNameOf, importedName, PRESENTATION_FILE, withExtension } from "./files";
 
 describe("the ending of a file the person named", () => {
   it("is added when none was typed, and left alone when it is there", () => {
@@ -12,6 +12,12 @@ describe("the ending of a file the person named", () => {
   it("is added after something that looks like an ending but is not the right one", () => {
     expect(withExtension("version 1.2", "dkw")).toBe("version 1.2.dkw");
     expect(withExtension("talk.dkw", "dks")).toBe("talk.dkw.dks");
+  });
+
+  it("is not in the name proposed for what is made from a file", () => {
+    expect(importedName("/home/ana/tides 1.2.docx")).toBe("tides 1.2");
+    expect(importedName("C:\\Talks\\bores.pptx")).toBe("bores");
+    expect(fileNameOf("Report: short/long")).toBe("Report- short-long");
   });
 
   it("is proposed with the kind's own name", () => {

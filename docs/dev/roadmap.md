@@ -149,7 +149,9 @@ looked at, what was found, what was fixed, what was left and why).
    [third](audits/2026-12-tests-3.md) for what was checked by hand, unsteady tests and the time it all takes): what no test covers (by crate and by window), tests that pass
    for the wrong reason, slow or unsteady tests, the Windows and macOS jobs.
 3. **Ergonomics** (first done in [December 2026](audits/2026-12-ergonomics.md), with a
-   [second time](audits/2026-12-use-2.md) for whole pieces of work, whose corrections are under way): each task of a scientist writing a paper and giving a talk,
+   [second time](audits/2026-12-use-2.md) for whole pieces of work, whose corrections are under way, and a
+   [third](audits/2027-01-ergonomics.md) for the four apps together, on a small screen with large text, which leaves five proposals to
+   decide): each task of a scientist writing a paper and giving a talk,
    done by keyboard and by mouse in the running apps: steps too many, words
    unclear, things hard to find, errors that do not say what to do.
 4. **Looks** (first done in [December 2026](audits/2026-12-looks.md), a [second time](audits/2026-12-looks-2.md) with

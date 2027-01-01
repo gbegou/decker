@@ -31,8 +31,9 @@ test("no button that removes something sits between the fields of an entry, of i
   wrong.push(...between(fields).map((found) => `entry: ${found}`));
   await form.getByRole("button", { name: "Cancel" }).click();
 
-  await page.getByRole("button", { name: "Options", exact: true }).click();
-  const box = page.getByRole("dialog", { name: "Options" });
+  // The keys that open the settings of the other apps.
+  await page.keyboard.press("Control+,");
+  const box = page.getByRole("dialog", { name: "Settings" });
   await box.waitFor();
   wrong.push(...between(await tabbed(page, box)).map((found) => `options: ${found}`));
   assert.deepEqual(wrong, []);

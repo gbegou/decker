@@ -371,16 +371,6 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Lock |  | Lock the selected elements, so that you cannot move, resize or rotate them on the slide. |
 | Hide |  | Hide the selected elements. You can show them again from the list of elements. |
 
-### Macros
-
-| Command | Keys | What it does |
-|---|---|---|
-| New macro… |  | Create a macro from a commented starter or an example. |
-| Open macros folder |  | Open your macros folder, to edit the macros in your own editor. |
-| Stop macro |  | Stop the running macro and undo its changes. |
-| Macros panel |  | Show or hide your macros, their output and the Python they run with. |
-| Python interpreter… |  | Choose which Python runs your macros. |
-
 ### View
 
 | Command | Keys | What it does |
@@ -404,6 +394,16 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Zoom in | `Ctrl++` | Show the page or the slide larger. |
 | Zoom out | `Ctrl+-` | Show the page or the slide smaller. |
 | Actual size | `Ctrl+0` | Show the page or the slide at its printed size. |
+
+### Macros
+
+| Command | Keys | What it does |
+|---|---|---|
+| New macro… |  | Create a macro from a commented starter or an example. |
+| Open macros folder |  | Open your macros folder, to edit the macros in your own editor. |
+| Stop macro |  | Stop the running macro and undo its changes. |
+| Macros panel |  | Show or hide your macros, their output and the Python they run with. |
+| Python interpreter… |  | Choose which Python runs your macros. |
 
 ### Help
 
@@ -459,6 +459,7 @@ These keys are for the bibliography. The notations window has only **Undo, redo*
 | `Ctrl+A` | Select all |
 | `Delete` | Delete |
 | `Ctrl+Z` | Undo, redo |
+| `Ctrl+,` | Settings |
 | `Ctrl+Enter` | Save form |
 | `F1` | Help |
 | `Ctrl+W` | Close window |

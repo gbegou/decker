@@ -199,7 +199,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
     { id: "importPowerPoint", run: window.importFile, everywhere: true },
     { id: "settings", shortcut: "Mod+,", run: window.settings, everywhere: true, opens: true },
     { id: "quit", shortcut: "Mod+Q", run: () => window.quit?.(), enabled: () => window.quit !== null, everywhere: true },
-    { id: "exportPdf", shortcut: "Mod+Shift+E", run: window.exportPdf, everywhere: true, opens: true },
+    { id: "exportPdf", shortcut: "Mod+Shift+E", also: ["Mod+P"], run: window.exportPdf, everywhere: true, opens: true },
     { id: "exportPowerPoint", run: window.exportPowerPoint },
     { id: "exportPng", run: window.exportPng },
     { id: "exportSvg", run: window.exportSvg },

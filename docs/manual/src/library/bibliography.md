@@ -93,7 +93,7 @@ This needs the internet, so the first time, decker asks whether you want to allo
   registry (Crossref or DataCite);
 - it never sends your name, your library or your documents.
 
-You can turn this off again in **Options**.
+You can turn this off again in **Settings**.
 
 ## Summaries
 
@@ -142,7 +142,7 @@ decker stores the file paths in the `file` field, as JabRef and Zotero do. They'
 
 ### Keeping files in one folder
 
-decker can keep all your papers in one folder and name them for you. In **Options**, under **Attached files**, check
+decker can keep all your papers in one folder and name them for you. In **Settings**, under **Attached files**, check
 **Keep in folder**. From then on, every file you drop, attach or accept from an assistant is copied to a `papers` folder next
 to your library, or to a folder you choose. Its name comes from the entry:
 
@@ -177,7 +177,7 @@ This works for any `.bib` file, including one in a document folder. It doesn't w
 ## Citation keys
 
 decker makes citation keys from the first author, the year and a word from the title. Roe's 1981 paper "Approximate Riemann
-solvers…" becomes `roe1981approximate`. You can choose another pattern in **Options**, or write your own:
+solvers…" becomes `roe1981approximate`. You can choose another pattern in **Settings**, or write your own:
 
 | Pattern | Gives |
 |---|---|
@@ -192,7 +192,7 @@ decker tells you which key was taken. **Rename both** adds a title word to the o
 document cites it.
 
 decker doesn't add `a` or `b`, because those mean nothing in a document that cites only one of the two. If you like
-them better, choose **Add letter** in **Options**.
+them better, choose **Add letter** in **Settings**.
 
 ### Changing citation keys
 
@@ -250,7 +250,7 @@ you don't lose what you've typed: decker applies it to the new file.
 If you've [connected an AI assistant](../assistant.md) to decker, it can read your papers and fill in your library. Nothing
 is saved until you accept it. For example:
 
-1. In **Options**, describe your work in a few sentences under **Research profile**: "I model tidal bores in shallow
+1. In **Settings**, describe your work in a few sentences under **Research profile**: "I model tidal bores in shallow
    channels. In a paper I look for the friction law, the range of Froude numbers, and whether the data can be
    downloaded." Under **Focus**, add what matters for a particular keyword: for `numerics`, "the scheme's order and the test
    cases".

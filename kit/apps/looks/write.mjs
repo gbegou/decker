@@ -400,7 +400,7 @@ export const writeScenes = {
     await page.waitForSelector(".sheet img");
     await choose(page, "View", "toggleDocument");
     const panel = page.getByRole("region", { name: "Document" });
-    await panel.getByRole("combobox", { name: /Template/ }).selectOption("Thesis");
+    await panel.getByLabel(/^Base layout/).selectOption("Thesis");
     await panel.getByLabel("Text size", { exact: true }).fill("12.5pt");
     await panel.getByRole("button", { name: "Text", exact: true }).click();
     await step("changed", () => panel.getByRole("button", { name: /^Text/ }).evaluate((fold) => fold.scrollIntoView({ block: "center" })));

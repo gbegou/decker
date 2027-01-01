@@ -33,15 +33,16 @@ const bare = (text: string) =>
  * How well a name answers what was typed: lower is better, `null` is no match.
  *
  * The typed letters must appear in the name in order, not necessarily side by side
- * ("expdf" finds "Export as PDF"). The name typed whole comes first, whatever longer name
- * starts like it ("table" is "Table…" before "Table of contents"), then a name that starts
+ * ("expdf" finds "Export as PDF"). The name typed whole comes first, in the plural
+ * too, whatever longer name starts like it ("table" is "Table…" before "Table of contents", "notation" is
+ * "Notations" before "Notation library"), then a name that starts
  * with what was typed, then one that has it from the start of a word, then anywhere; the
  * scattered letters come last (`SCATTERED`).
  */
 export function score(name: string, typed: string): number | null {
   const [hay, needle] = [bare(name), bare(typed)];
   if (needle === "") return 0;
-  if (hay === needle) return 0;
+  if (hay === needle || hay === `${needle}s`) return 0;
   if (hay.startsWith(needle)) return 1;
   const words = name.toLowerCase().split(/\s+/);
   if (words.some((_, first) => bare(words.slice(first).join("")).startsWith(needle))) return 2;

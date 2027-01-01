@@ -34,7 +34,7 @@ print them all. For pandoc Markdown, open the whole document.
 
 ## PDF options
 
-**Export as PDF…** opens a box with these options. If you leave it as it is, you get an ordinary PDF with every
+**Export as PDF…** (Ctrl+Shift+E, or Ctrl+P) opens a box with these options. If you leave it as it is, you get an ordinary PDF with every
 page.
 
 ![PDF options](../images/write-pdf.png)

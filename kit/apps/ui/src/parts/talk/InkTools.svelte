@@ -83,11 +83,13 @@
     position: absolute;
     left: 50%;
     bottom: 6px;
-    /* On one line, as wide as it needs: half of the slide's width is not enough with the pen. */
+    /* As wide as it needs (half of the slide's width is not enough with the pen), and on two lines in a small window. */
     width: max-content;
     max-width: 100%;
+    box-sizing: border-box;
     transform: translateX(-50%);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 4px 8px;

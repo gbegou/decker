@@ -67,12 +67,6 @@ export function menusOf(macros: Macros): Menu[] {
       ],
     },
     {
-      title: "menu.macros",
-      items: ["newMacro", "openMacroFolder", "stopMacro", "toggleMacros", "macroInterpreter"],
-      more: () => macros.entries(),
-      onopen: () => void macros.refresh(),
-    },
-    {
       title: "menu.view",
       items: [
         "toggleSorter", "toggleNotes", "toggleInspector", "properties", "toggleSlideSource", "toggleReview", "toggleNotations", "toggleVersions", "toggleProblems", "|",
@@ -81,6 +75,12 @@ export function menusOf(macros: Macros): Menu[] {
         "nextPane", "previousPane", "|",
         "zoomIn", "zoomOut", "zoomReset",
       ],
+    },
+    {
+      title: "menu.macros",
+      items: ["newMacro", "openMacroFolder", "stopMacro", "toggleMacros", "macroInterpreter"],
+      more: () => macros.entries(),
+      onopen: () => void macros.refresh(),
     },
     { title: "menu.help", items: ["help", "|", ...DIAGNOSIS_ITEMS] },
   ];
