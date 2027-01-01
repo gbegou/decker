@@ -6,8 +6,8 @@ doing, and does everything fit on a small screen with large text.
 
 The apps were driven as a person does, with the trial tool (`kit/apps/trial`), and every scene of the looks walk
 (`kit/apps/looks/walk.mjs --views half --measure --way`) was pictured at 640 × 360: a screen of 1280 × 720 enlarged to 200 %. That
-view is new in the walk. The scenes of Write were pictured at 1280 × 720 and at 960 × 540 too. Not done: Windows and macOS, and screen
-readers.
+view is new in the walk. The scenes of Write were pictured at 1280 × 720 and at 960 × 540 too. The smoke
+tests of the four apps ran in the real windows (Tauri, under Xvfb) after the changes. Not done: Windows and macOS, and screen readers.
 
 ## Ten tasks
 
