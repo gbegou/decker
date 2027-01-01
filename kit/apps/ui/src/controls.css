@@ -190,6 +190,14 @@
   opacity: 0.55;
   cursor: default;
 }
+/* The browser already draws a box that cannot be checked in gray: paler still, it could not be seen. Its words are
+   quiet instead. */
+:where(input:is([type="checkbox"], [type="radio"]):disabled) {
+  opacity: 1;
+}
+:where(label:has(> input:is([type="checkbox"], [type="radio"]):disabled)) {
+  color: var(--ink-soft);
+}
 :where(input[aria-invalid="true"]) {
   border-color: var(--error);
 }

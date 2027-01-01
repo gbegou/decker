@@ -127,8 +127,8 @@ export const libraryScenes = {
     await step("cited", async () => {
       await page.locator(".entries").focus();
       await page.keyboard.press("Control+a");
-      await press(page, "Regenerate keys");
-      await page.getByRole("dialog", { name: "Regenerate keys" }).getByText(/cited/).first().waitFor();
+      await press(page, "Regenerate citation keys");
+      await page.getByRole("dialog", { name: "Regenerate citation keys" }).getByText(/cited/).first().waitFor();
     });
   },
   /** What an assistant proposes for an entry. */

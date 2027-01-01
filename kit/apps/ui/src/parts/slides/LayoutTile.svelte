@@ -36,11 +36,16 @@
     width: 100%;
     height: 100%;
   }
+  /* Two lines at most: "Diapositive de titre" does not hold on one. */
   .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
     max-width: 100%;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    text-align: start;
     font-size: var(--text-small);
   }
 </style>
