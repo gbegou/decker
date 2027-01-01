@@ -41,7 +41,6 @@
       wanted = kind;
       if (!open) return;
       library = open;
-      window.document.title = `${nameOf(kind, open.state.path)} – ${say(`manager.name.${kind}`)}`;
       remember(localStorage, open.state.path);
       backend.showing(kind, open.state.path);
     } catch (error) {
@@ -51,6 +50,12 @@
     }
     lately = recent(localStorage);
   }
+
+  // The window has the name of its library. An effect, because the language chosen in another program may come after the
+  // file (`followLanguage`): written once, the title would stay in English above a page in French.
+  $effect(() => {
+    if (library) window.document.title = `${nameOf(library.state.kind, library.state.path)} – ${say(`manager.name.${library.state.kind}`)}`;
+  });
 
   /** Takes a file as the person's own library, and shows it. */
   async function own(kind: LibraryKind, path: string | null | undefined, isNew: boolean): Promise<void> {

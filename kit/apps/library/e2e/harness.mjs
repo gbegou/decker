@@ -52,12 +52,13 @@ export async function start({ records = {} } = {}) {
   /** The page of decker Write, built when a test asks for it. */
   let write = null;
 
-  /** A page, in which an error fails the test that caused it. */
-  const page = async (address, options = {}) => {
+  /** A page, in which an error fails the test that caused it. `prepare` makes it ready before it loads. */
+  const page = async (address, { prepare, ...options } = {}) => {
     const made = await browser.newPage({ viewport: { width: 1180, height: 760 }, permissions: ["clipboard-read", "clipboard-write"], ...options });
     made.on("pageerror", (error) => {
       throw error;
     });
+    await prepare?.(made);
     await made.goto(address);
     return made;
   };
