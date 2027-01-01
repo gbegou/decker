@@ -168,7 +168,9 @@ pub fn form_samples(
         };
         let printed = said(Reference { form, ..reference.clone() }, labels, language, layout, page);
         // A word may have no short form, a heading without a number has its title only: one line says it.
-        let is_new = form == ReferenceForm::Auto || seen.insert(printed.clone(), form).is_none();
+        // The page is another thing than the number, also when section 1 is on page 1.
+        let is_page = form == ReferenceForm::Page;
+        let is_new = form == ReferenceForm::Auto || is_page || seen.insert(printed.clone(), form).is_none();
         if form == reference.form || suits && is_new {
             out.push(FormSample { form, printed });
         }
@@ -231,7 +233,7 @@ mod tests {
 
     #[test]
     fn a_reference_shows_the_forms_that_suit_it() {
-        let text = "# Tides {#sec:a}\n\n$$ x $$ {#eq:a}\n\n$$ y $$ {#eq:b}\n\n::: {.lemma #lem:a}\nA.\n:::\n";
+        let text = "# Tides {#sec:a}\n\n$$ x $$ {#eq:a}\n\n$$ y $$ {#eq:b}\n\n$$ z $$ {#eq:c}\n\n::: {.lemma #lem:a}\nA.\n:::\n";
         let (document, layout) = document("language = \"fr\"", text);
         let labels = crate::numbers(&document, &layout).labels;
         let forms = |label: &str, more: &[&str], form: ReferenceForm| {
@@ -246,6 +248,9 @@ mod tests {
             forms("sec:a", &[], ReferenceForm::Auto),
             "section 1|section 1|sect. 1|1|Tides|3|section 1 à la page 3"
         );
+        // The third equation is on page 3: its number and its page are two lines.
+        let third = forms("eq:c", &[], ReferenceForm::Auto);
+        assert_eq!(third.split('|').filter(|one| *one == "3").count(), 2, "{third}");
         assert_eq!(forms("eq:a", &["eq:b"], ReferenceForm::Auto).split('|').next(), Some("équations (1) et (2)"));
         assert!(forms("eq:a", &[], ReferenceForm::Auto).contains("|(1)|"));
         // With brackets that were asked for.

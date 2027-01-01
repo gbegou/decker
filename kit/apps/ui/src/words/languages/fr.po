@@ -3004,6 +3004,12 @@ msgstr "{example} (mise en page)"
 
 #. option
 #: write
+msgctxt "reference.pageAlone"
+msgid "{example} (page)"
+msgstr "{example} (page)"
+
+#. option
+#: write
 msgctxt "reference.asLayout"
 msgid "As in layout"
 msgstr "Comme la mise en page"

@@ -273,6 +273,7 @@ export const write = {
   "reference.labels": label("Refers to"),
   "reference.labelsTitle": hint("A label, or several with commas between them: fig:tank, fig:pump."),
   "reference.auto": option("{example} (layout)"),
+  "reference.pageAlone": option("{example} (page)"),
   "reference.asLayout": option("As in layout"),
   "form.full": option("Word and number"),
   "form.short": option("Short word and number"),

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
-import { atEndOfMethod, atEndOfSecondParagraph, save, TEXT } from "./steps.mjs";
+import { atEndOfMethod, atEndOfSecondParagraph, caretAtRest, save, TEXT } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -197,6 +197,8 @@ test("a message that something was exported goes with the next key", async () =>
 test("the page does not move when the find bar comes over it, nor when it goes", async () => {
   const { page } = await rig.open(TEXT);
   await atEndOfMethod(page);
+  // The outline has put the heading near the top of the view.
+  await caretAtRest(page);
   // As the next frame draws it. The window puts the page back in the frame in which the bar comes or
   // goes: between the two, `getBoundingClientRect` gives a place that is never seen.
   const drawnTop = (sheet) =>
