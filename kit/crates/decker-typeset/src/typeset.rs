@@ -529,7 +529,7 @@ mod tests {
         document.push(BlockKind::Equation(equation));
         let typeset = typeset(&Engine::new(), &document, &Files::none(), &Options::default()).unwrap();
         let source = &typeset.written.source;
-        assert!(source.contains("decker.broken-block(\"No value is named P in values.toml.\")"), "{source}");
+        assert!(source.contains("decker.broken-block(\"No value is named P.\")"), "{source}");
     }
 
     #[test]

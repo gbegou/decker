@@ -70,6 +70,12 @@
     return () => (late = true);
   });
 
+  /** A form in the list: what it prints, with a word for the two that a number alone does not tell from the others. */
+  function shownAs({ form, printed }: FormSample): string {
+    if (form === "Auto") return say("reference.auto", { example: printed });
+    return form === "Page" ? say("reference.pageAlone", { example: printed }) : printed;
+  }
+
   let formula: Formula | undefined = $state();
   let index: IndexPanel | undefined = $state();
   let form: HTMLSelectElement | undefined = $state();
@@ -172,7 +178,7 @@
     >
       <!-- Each form is shown as it prints there: "figure 3", "(3)". -->
       {#each printed as one (one.form)}
-        <option value={one.form}>{one.form === "Auto" ? say("reference.auto", { example: one.printed }) : one.printed}</option>
+        <option value={one.form}>{shownAs(one)}</option>
       {:else}
         <option value={reference.form}>{say(REFERENCE_FORMS[reference.form])}</option>
       {/each}

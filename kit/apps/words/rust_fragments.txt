@@ -69,7 +69,6 @@ decker cannot read it
 # What a value, a name or a formula is.
 it is computed from itself
 no value is named {name}
-no value is named {name} in {VALUES_FILE}
 there are no points to add up
 this isn't in an exercise with points
 its computation has no result, such as a division by zero
@@ -185,6 +184,8 @@ Insert Markdown
 - {1} bytes, changed by someone else
 - {file}; {lock}; unsaved work: {1}
 - {1} et al. 
+- {one} et al.
+- Doctoral dissertation
 - {1} and {last}. 
 - {1} and {last}
 - {1} and {2}

@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use decker_doc::{BlockId, BlockKind, Document};
-use decker_science::values::{uses, Values, EXERCISE_POINTS, POINTS, VALUES_FILE};
+use decker_science::values::{uses, Values, EXERCISE_POINTS, POINTS};
 
 use crate::engine::Diagnostic;
 
@@ -23,7 +23,7 @@ const NO_EXERCISE: &str = "this isn't in an exercise with points";
 /// How the words about any other value start.
 const NO_VALUE: &str = "no value is named ";
 
-/// What is wrong when a formula uses a value the file does not have; `None` for any other mistake.
+/// What is wrong when a formula uses a value the document does not have; `None` for any other mistake.
 ///
 /// decker writes the numbers in the place of the names it knows, so a name that is left reaches Typst as it was typed.
 /// Typst reads `val.D9` as the field `D9` of a variable `val`, and says "unknown variable: val": that is nothing the
@@ -36,7 +36,7 @@ pub(crate) fn missing_value(error: &Diagnostic, formula: &str, values: &Values) 
     Some(match name.as_str() {
         POINTS => NO_POINTS.to_string(),
         EXERCISE_POINTS => NO_EXERCISE.to_string(),
-        _ => format!("no value is named {name} in {VALUES_FILE}"),
+        _ => format!("no value is named {name}"),
     })
 }
 
@@ -148,9 +148,9 @@ mod tests {
         let values = Values::parse("[values.D1]\nvalue = 2\n").expect("values").0;
         let said = |message: &str, formula: &str| missing_value(&error(message, formula, "v"), formula, &values);
         let found = said("unknown variable: val", "v = val.D1 + val.D9").expect("a value is missing");
-        assert_eq!(found, "no value is named D9 in values.toml");
+        assert_eq!(found, "no value is named D9");
         assert!(says_missing_value(&found));
-        assert_eq!(in_a_box(&found), "No value is named D9 in values.toml.");
+        assert_eq!(in_a_box(&found), "No value is named D9.");
         assert!(said("unknown variable: num", "v = num.D9").is_some());
         assert_eq!(said("unknown variable: val", "v = val.points").as_deref(), Some(NO_POINTS));
         assert_eq!(said("unknown variable: speed", "v = speed + val.D9"), None, "the first mistake is another one");

@@ -64,7 +64,8 @@ fn the_languages_come_back() {
     let (original, back) = round_trip(text);
     assert_eq!(back.meta.language, "en-GB");
     let body = body_of(&back);
-    assert!(body.contains("[la pensée n'est qu'un éclair]{lang=\"fr-CA\"}"), "{body}");
+    // The apostrophes are those that decker prints, which the file has.
+    assert!(body.contains("[la pensée n’est qu’un éclair]{lang=\"fr-CA\"}"), "{body}");
     assert!(body.contains("[Ein Satz in **deutscher** Sprache.]{lang=\"de\"}"), "{body}");
     assert!(body.contains("[mark]{lang=\"zxx\"}"), "{body}");
     assert_eq!(original.meta.language, back.meta.language);

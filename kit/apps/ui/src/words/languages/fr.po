@@ -2548,6 +2548,18 @@ msgstr "Code"
 
 #. label
 #: write
+msgctxt "code.caption"
+msgid "Caption"
+msgstr "Légende"
+
+#. hint
+#: write
+msgctxt "code.captionOnPages"
+msgid "This caption has a formula or formatting. Edit it on the page."
+msgstr "Cette légende a une formule ou une mise en forme. Modifiez-la sur la page."
+
+#. label
+#: write
 msgctxt "theorem.kind"
 msgid "Type"
 msgstr "Type"
@@ -2989,6 +3001,12 @@ msgstr "Une étiquette, ou plusieurs séparées par des virgules : fig:tank, fi
 msgctxt "reference.auto"
 msgid "{example} (layout)"
 msgstr "{example} (mise en page)"
+
+#. option
+#: write
+msgctxt "reference.pageAlone"
+msgid "{example} (page)"
+msgstr "{example} (page)"
 
 #. option
 #: write
@@ -3533,8 +3551,8 @@ msgstr "Équations par section"
 #. label
 #: layout
 msgctxt "layout.figuresBySection"
-msgid "Figures and tables by section"
-msgstr "Figures et tableaux par section"
+msgid "Figures, tables and theorems by section"
+msgstr "Figures, tableaux et théorèmes par section"
 
 #. heading
 #: layout
@@ -3850,9 +3868,21 @@ msgstr "Mot"
 
 #. label
 #: layout
+msgctxt "layout.kindPlural"
+msgid "Plural"
+msgstr "Pluriel"
+
+#. label
+#: layout
 msgctxt "layout.kindShortName"
 msgid "Short word"
 msgstr "Mot abrégé"
+
+#. label
+#: layout
+msgctxt "layout.kindShortPlural"
+msgid "Short plural"
+msgstr "Pluriel abrégé"
 
 #. label
 #: layout
@@ -4001,13 +4031,13 @@ msgstr "Toujours une majuscule"
 #. option
 #: layout
 msgctxt "layout.referenceCapitalsStart"
-msgid "Capital after full stop"
+msgid "Capital after period"
 msgstr "Majuscule en début de phrase"
 
 #. label
 #: layout
 msgctxt "layout.referenceNoBreak"
-msgid "Unbroken word-number"
+msgid "Word and number together"
 msgstr "Mot et numéro sur la même ligne"
 
 #. label
@@ -4127,7 +4157,7 @@ msgstr "Propriété"
 #. label
 #: layout
 msgctxt "layout.nameStyle"
-msgid "Word-number style"
+msgid "Word and number style"
 msgstr "Style du mot et du numéro"
 
 #. option
@@ -16350,6 +16380,50 @@ msgstr "La disposition « {name} »"
 msgid "The theme {part}"
 msgstr "Le thème {part}"
 
+#: decker-convert/src/from_pptx/mod.rs
+msgid "The same footer is typed on {footers} slides"
+msgstr "Le même pied de page est saisi sur {footers} diapositives"
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "The slide number is typed on {numbers} slides"
+msgstr "Le numéro de diapositive est saisi sur {numbers} diapositives"
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "The slide number is typed on {numbers} slides, and a footer too"
+msgstr "Le numéro de diapositive est saisi sur {numbers} diapositives, et un pied de page aussi"
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "{what}: it does not follow when you move or add slides."
+msgstr "{what} : il ne suit pas quand vous déplacez ou ajoutez des diapositives."
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "In Stage, choose \"Automatic numbers and footers\" in the Insert menu. With the command line, import with --automatic-numbers."
+msgstr "Dans Stage, choisissez « Numéros et pieds de page automatiques » dans le menu Insertion. En ligne de commande, importez avec --automatic-numbers."
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "The part {part} is missing or not well formed: it is left out."
+msgstr "La partie {part} manque ou est mal formée : elle est ignorée."
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "The presentation"
+msgstr "La présentation"
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "Its macros (VBA) were left out: decker does not run them."
+msgstr "Ses macros (VBA) ont été ignorées : decker ne les exécute pas."
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "One hidden slide is now shown in the handout only. You can change it in the slide's panel."
+msgstr "Une diapositive masquée n’est plus que dans le polycopié. Vous pouvez le changer dans son panneau."
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "{hidden} hidden slides are now shown in the handout only. You can change it in their panels."
+msgstr "{hidden} diapositives masquées ne sont plus que dans le polycopié. Vous pouvez le changer dans leurs panneaux."
+
+#: decker-convert/src/from_pptx/mod.rs
+msgid "A picture of Windows (EMF or WMF) holds things decker does not draw: compare it with the original."
+msgstr "Une image de Windows (EMF ou WMF) contient des éléments que decker ne dessine pas : comparez-la avec l’original."
+
 #: decker-convert/src/from_pptx/pictures.rs
 msgid "A linked picture was left out: its file is not in the PowerPoint file."
 msgstr "Une image liée a été omise : son fichier n’est pas dans le fichier PowerPoint."
@@ -16642,21 +16716,53 @@ msgstr "{function} : l’argument `{name}` ne peut pas être converti"
 msgid "{function} takes {count} argument(s)"
 msgstr "{function} prend {count} {count|argument|arguments}"
 
+#: decker-convert/src/math/latex/arguments.rs
+msgid "{function} takes 1 argument(s)"
+msgstr "{function} prend 1 argument"
+
+#: decker-convert/src/math/latex/arguments.rs
+msgid "{function} takes 2 argument(s)"
+msgstr "{function} prend 2 arguments"
+
 #: decker-convert/src/math/latex/converter.rs
 msgid "{what} was expected"
 msgstr "il fallait {what}"
+
+#: decker-convert/src/math/latex/converter.rs
+msgid "embedded code (#…) cannot be converted to LaTeX"
+msgstr "du code intégré (#…) ne peut pas être converti en LaTeX"
 
 #: decker-convert/src/math/latex/converter.rs
 msgid "{1} cannot be converted to LaTeX"
 msgstr "{1} ne peut pas être converti en LaTeX"
 
 #: decker-convert/src/math/latex/converter.rs
+msgid "the character {c} has no LaTeX equivalent in math"
+msgstr "le caractère {c} n’a pas d’équivalent en LaTeX dans une formule"
+
+#: decker-convert/src/math/latex/converter.rs
 msgid "the character {c} has no LaTeX equivalent"
 msgstr "le caractère {c} n’a pas d’équivalent en LaTeX"
 
 #: decker-convert/src/math/latex/converter.rs
+msgid "the notation {name} takes {count} argument(s)"
+msgstr "la notation {name} prend {count} argument(s)"
+
+#: decker-convert/src/math/latex/converter.rs
+msgid "the symbol {name} ({value}) has no LaTeX equivalent"
+msgstr "le symbole {name} ({value}) n’a pas d’équivalent en LaTeX"
+
+#: decker-convert/src/math/latex/converter.rs
 msgid "{name} is a function: it needs its arguments"
 msgstr "{name} est une fonction : il lui faut ses arguments"
+
+#: decker-convert/src/math/latex/converter.rs
+msgid "delimiters without content"
+msgstr "des délimiteurs sans contenu"
+
+#: decker-convert/src/math/latex/fences.rs
+msgid "lr takes 1 argument"
+msgstr "lr prend 1 argument"
 
 #: decker-convert/src/math/latex/fences.rs
 msgid "{name}: the delimiter {other} cannot be converted"
@@ -16667,16 +16773,108 @@ msgid "{name} takes no rows (;)"
 msgstr "{name} n’accepte pas de lignes (;)"
 
 #: decker-convert/src/math/latex/functions.rs
+msgid "a call without arguments"
+msgstr "un appel sans arguments"
+
+#: decker-convert/src/math/latex/functions.rs
 msgid "{name} has no LaTeX equivalent in amsmath"
 msgstr "{name} n’a pas d’équivalent en LaTeX dans amsmath"
+
+#: decker-convert/src/math/latex/functions.rs
+msgid "{name} takes 2 arguments"
+msgstr "{name} prend 2 arguments"
+
+#: decker-convert/src/math/latex/functions.rs
+msgid "the color of the formula cannot be converted"
+msgstr "la couleur de la formule ne peut pas être convertie"
+
+#: decker-convert/src/math/latex/functions.rs
+msgid "{name} takes 1 or 2 arguments"
+msgstr "{name} prend 1 ou 2 arguments"
+
+#: decker-convert/src/math/latex/functions.rs
+msgid "the accent {accent} has no LaTeX equivalent"
+msgstr "l’accent {accent} n’a pas d’équivalent en LaTeX"
+
+#: decker-convert/src/math/latex/functions.rs
+msgid "class: the class \"{class}\" is unknown"
+msgstr "class : la classe « {class} » est inconnue"
+
+#: decker-convert/src/math/latex/functions.rs
+msgid "attach: `{1}` and `{2}` cannot both be converted"
+msgstr "attach : `{1}` et `{2}` ne peuvent pas être convertis tous les deux"
+
+#: decker-convert/src/math/latex/mod.rs
+msgid "the formula is not valid Typst: {1}"
+msgstr "la formule n’est pas valide en Typst : {1}"
+
+#: decker-convert/src/math/latex/mod.rs
+msgid "unknown names, neither Typst's nor notations: {names}"
+msgstr "noms inconnus, ni de Typst ni des notations : {names}"
 
 #: decker-convert/src/math/mod.rs
 msgid "the formula is nested too deeply"
 msgstr "la formule a trop de niveaux imbriqués"
 
+#: decker-convert/src/math/omml/calls.rs
+msgid "a notation was expected"
+msgstr "une notation était attendue"
+
+#: decker-convert/src/math/omml/calls.rs
+msgid "class takes 2 arguments"
+msgstr "class prend 2 arguments"
+
+#: decker-convert/src/math/omml/calls.rs
+msgid "accent: an accent Word does not have"
+msgstr "accent : un accent que Word n’a pas"
+
+#: decker-convert/src/math/omml/mod.rs
+msgid "the formula is not valid Typst: {0}"
+msgstr "la formule n’est pas valide en Typst : {0}"
+
+#: decker-convert/src/math/omml/mod.rs
+msgid "the notation {name}: the formula is not valid Typst: {message}"
+msgstr "la notation {name} : la formule n’est pas valide en Typst : {message}"
+
+#: decker-convert/src/math/omml/mod.rs
+msgid "the notation {0} is defined by itself"
+msgstr "la notation {0} se définit par elle-même"
+
+#: decker-convert/src/math/omml/mod.rs
+msgid "unknown names, neither Typst's nor notations: {1}"
+msgstr "noms inconnus, ni de Typst ni des notations : {1}"
+
+#: decker-convert/src/math/omml/write.rs
+msgid "a symbol was expected"
+msgstr "un symbole était attendu"
+
+#: decker-convert/src/math/omml/write.rs
+msgid "a fraction was expected"
+msgstr "une fraction était attendue"
+
+#: decker-convert/src/math/omml/write.rs
+msgid "a root was expected"
+msgstr "une racine était attendue"
+
+#: decker-convert/src/math/omml/write.rs
+msgid "embedded code (#…) cannot be converted for Word"
+msgstr "du code intégré (#…) ne peut pas être converti pour Word"
+
 #: decker-convert/src/math/omml/write.rs
 msgid "{1} cannot be converted for Word"
 msgstr "{1} ne peut pas être converti pour Word"
+
+#: decker-convert/src/math/omml/write.rs
+msgid "an argument of a notation is missing"
+msgstr "il manque un argument à une notation"
+
+#: decker-convert/src/math/omml/write.rs
+msgid "an attachment was expected"
+msgstr "un indice ou un exposant était attendu"
+
+#: decker-convert/src/math/omml/write.rs
+msgid "the notation {name} takes {arguments} argument(s)"
+msgstr "la notation {name} prend {arguments} argument(s)"
 
 #: decker-convert/src/notation_latex.rs
 msgid "Could not convert the symbol of {name} to LaTeX: {why}."
@@ -18182,6 +18380,22 @@ msgstr "la connexion n’est pas sécurisée ({why})."
 msgid "This file is not a readable PDF."
 msgstr "Ce fichier n’est pas un PDF lisible."
 
+#: decker-science/src/bib/mod.rs
+msgid "{0} is not a usable key: no space, comma, brace or quote"
+msgstr "{0} n’est pas une clé utilisable : ni espace, ni virgule, ni accolade, ni guillemet"
+
+#: decker-science/src/notations/mod.rs
+msgid "{name} is used by {1}"
+msgstr "{name} est utilisée par {1}"
+
+#: decker-science/src/notations/mod.rs
+msgid "{0} is not a usable short name for a group: letters, digits, - and _, with dots between levels"
+msgstr "{0} n’est pas un nom court utilisable pour un groupe : des lettres, des chiffres, - et _, avec des points entre les niveaux"
+
+#: decker-science/src/notations/mod.rs
+msgid "{0} groups have notations: nomencl tells at most 25 apart (use glossaries)"
+msgstr "{0} groupes ont des notations : nomencl en distingue 25 au plus (utilisez glossaries)"
+
 #: decker-science/src/notations/problems.rs
 msgid "the name is used twice"
 msgstr "le nom est utilisé deux fois"
@@ -18447,16 +18661,16 @@ msgid "Write it in the exercise, or in its heading, and give points in the panel
 msgstr "Placez-le dans l’exercice, ou dans son titre, et donnez des points dans les panneaux des zones de réponse."
 
 #: decker-session/src/check/values.rs
-msgid "Add it to {VALUES_FILE}, in the document folder."
-msgstr "Ajoutez-la à {VALUES_FILE}, dans le dossier du document."
+msgid "To add it, choose View, Notations, then New value."
+msgstr "Pour l’ajouter, choisissez Affichage, Notations, puis Nouvelle valeur."
 
 #: decker-session/src/check/values.rs
-msgid "Check the name, or add it to the file, which has {1}{more}."
-msgstr "Vérifiez le nom, ou ajoutez-le au fichier, qui contient {1}{more}."
+msgid "Check the name: there are {1}{more}. To add it, choose View, Notations, then New value."
+msgstr "Vérifiez le nom : il y a {1}{more}. Pour l’ajouter, choisissez Affichage, Notations, puis Nouvelle valeur."
 
 #: decker-session/src/check/values.rs
-msgid "No value is named {name} in {VALUES_FILE}."
-msgstr "Aucune valeur ne s’appelle {name} dans {VALUES_FILE}."
+msgid "No value is named {name}."
+msgstr "Aucune valeur ne s’appelle {name}."
 
 #: decker-session/src/check/values.rs
 msgid "“{typed}” is printed as it is typed."
@@ -20094,10 +20308,6 @@ msgstr "il n’y a pas de points à additionner"
 msgid "this isn't in an exercise with points"
 msgstr "ceci n’est pas dans un exercice avec des points"
 
-#: decker-typeset/src/said.rs
-msgid "no value is named {name} in {VALUES_FILE}"
-msgstr "aucune valeur ne s’appelle {name} dans {VALUES_FILE}"
-
 #: decker-typeset/src/slides/typeset.rs
 msgid "Could not typeset this element: {message}."
 msgstr "Impossible de composer cet élément : {message}."
@@ -20147,8 +20357,8 @@ msgid "Shorten its longest words, change the column widths, or check Landscape p
 msgstr "Raccourcissez ses mots les plus longs, changez la largeur des colonnes, ou cochez Page en paysage dans les propriétés."
 
 #: decker-typeset/src/write/mod.rs
-msgid "Check the name, or add the value to {VALUES_FILE}."
-msgstr "Vérifiez le nom, ou ajoutez la valeur à {VALUES_FILE}."
+msgid "Check the name, or add the value: choose View, Notations, then New value."
+msgstr "Vérifiez le nom, ou ajoutez la valeur : choisissez Affichage, Notations, puis Nouvelle valeur."
 
 #: decker-typeset/src/write/mod.rs
 msgid "No notation is named {name}. Open Notations to add it or to take it from your library. If it was renamed, use its new name."

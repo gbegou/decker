@@ -73,7 +73,7 @@ test("one reference has a form of its own, shown as it prints there, and can nam
   if ((await form.count()) === 0) await page.keyboard.press("F4");
   await until(async () => (await form.locator("option").count()) > 3, "the examples");
   const options = (await form.locator("option").allInnerTexts()).map((words) => words.replace(/\u00a0/g, " ").trim());
-  assert.deepEqual(options, ["équation (1) (layout)", "équation (1)", "éq. (1)", "1", "(1)", "12", "équation (1) à la page 12"]);
+  assert.deepEqual(options, ["équation (1) (layout)", "équation (1)", "éq. (1)", "1", "(1)", "1 (page)", "équation (1) à la page 1"]);
   if (process.env.DECKER_SHOTS) await page.screenshot({ path: join(process.env.DECKER_SHOTS, "reference.png") });
   const labels = page.getByLabel("Refers to");
   await labels.fill("eq:a, eq:c");

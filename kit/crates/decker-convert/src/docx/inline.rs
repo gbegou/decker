@@ -13,6 +13,7 @@
 
 use decker_doc::InSentence;
 use decker_text::{Change, CharStyle, Inline, InlineKind, Revision, Script, Text};
+use decker_typeset::with_printed_quotes;
 
 use super::markup::{color, text, xml};
 use super::Writer;
@@ -31,6 +32,8 @@ impl Writer<'_> {
     pub(super) fn text(&mut self, text: &Text) -> String {
         let mut out = String::new();
         let whole = self.block_language.clone().unwrap_or_else(|| self.document.meta.language.clone());
+        // Word changes the marks as they are typed, not those of a file it opens.
+        let text = &*with_printed_quotes(text, &whole);
         let said = {
             let target_of = |label: &str| self.numbers.labels.get(label);
             InSentence::of(text, &whole, &target_of, &self.layout)

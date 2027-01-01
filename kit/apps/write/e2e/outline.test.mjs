@@ -46,6 +46,28 @@ test("the section of the caret is marked, and the arrow keys go from row to row"
   await page.close();
 });
 
+test("the heading one goes to is near the top of the view, with its section below it", async () => {
+  const section = (name) => `# ${name}\n\n${"The water is deep and the tide is slow. ".repeat(60)}\n\n`;
+  const { page } = await rig.open(["One", "Two", "Three", "Four", "Five", "Six"].map(section).join(""));
+  const row = (name) => page.locator("[data-pane=outline]").getByRole("button", { name });
+  /** How far the caret is under the top of the pages, in pixels. */
+  const depth = () =>
+    page.evaluate(() => {
+      const caret = document.querySelector(".sheet .caret")?.getBoundingClientRect();
+      return caret ? caret.top - document.querySelector(".area").getBoundingClientRect().top : null;
+    });
+  for (const name of ["Four", "Two"]) {
+    await row(name).click();
+    await until(async () => (await here(page)).join() === name, "the caret in the section");
+    await until(async () => Math.abs((await depth()) - 40) < 12, `${name} near the top`);
+  }
+  // Again, once the pages were scrolled away from it.
+  await page.locator(".area").evaluate((area) => (area.scrollTop += 2000));
+  await row("Two").click();
+  await until(async () => Math.abs((await depth()) - 40) < 12, "the heading to come back");
+  await page.close();
+});
+
 test("the chapter of the caret opens alone from the Edit menu once it is in a file", async () => {
   const { page } = await rig.open(TEXT);
   await page.locator("[data-pane=outline]").getByRole("button", { name: "Waves" }).click();

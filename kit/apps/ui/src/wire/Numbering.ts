@@ -12,7 +12,7 @@ export type Numbering = {
  */
 equations_by_section: boolean, 
 /**
- * Figures and tables are numbered within sections of level 1, Figure 2.1…
+ * Figures, tables, listings and theorems are numbered within sections of level 1, Figure 2.1…
  */
 figures_by_section: boolean, 
 /**

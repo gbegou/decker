@@ -50,7 +50,8 @@ pub struct Number {
     /// The number as a table of contents prints it: `2.1.`; as `text` for all but headings.
     pub listed: String,
     /// The plain count in its sequence through the document (the 4th table is 4, even
-    /// when it is printed IV or 2.1): what a counting field of Word starts from.
+    /// when it is printed IV or 2.1): what a counting field of Word starts from. A listing or a theorem
+    /// numbered by chapter has its count in the chapter, since no field counts it.
     pub count: usize,
     /// The word printed before the number: "Figure", "Section", "Lemma".
     pub word: String,
@@ -132,9 +133,9 @@ struct Counters {
     tables: usize,
     /// Equations, figures and tables through the whole document, for Word's fields.
     totals: [usize; 3],
-    /// Listings of code so far.
+    /// Listings of code so far, as the figures.
     codes: usize,
-    /// Theorems so far, each kind apart.
+    /// Theorems so far, as the figures, each kind apart.
     theorems: HashMap<String, usize>,
 }
 
@@ -307,7 +308,8 @@ fn heading_number(
             counters.equations = 0;
         }
         if layout.numbering.figures_by_section {
-            (counters.figures, counters.tables) = (0, 0);
+            (counters.figures, counters.tables, counters.codes) = (0, 0, 0);
+            counters.theorems.clear();
         }
     }
     let pattern = if counters.appendix { &layout.headings.appendices } else { pattern };
@@ -326,7 +328,8 @@ impl Counters {
     /// The number of the next listing.
     fn code(&mut self, layout: &ResolvedLayout) -> Number {
         self.codes += 1;
-        Number::new(Counted::Code, self.codes.to_string(), self.codes, layout.name_of(Counted::Code.key()))
+        let text = self.within(layout.numbering.figures_by_section, &self.codes.to_string());
+        Number::new(Counted::Code, text, self.codes, layout.name_of(Counted::Code.key()))
     }
 
     /// The number of the next theorem of a kind: each kind counts its own.
@@ -334,7 +337,9 @@ impl Counters {
         // `entry` gives the count of the kind, made at 0 the first time.
         let count = self.theorems.entry(kind.to_string()).or_default();
         *count += 1;
-        let number = Number::new(Counted::Theorem, count.to_string(), *count, layout.name_of(kind));
+        let count = *count;
+        let text = self.within(layout.numbering.figures_by_section, &count.to_string());
+        let number = Number::new(Counted::Theorem, text, count, layout.name_of(kind));
         Number { key: kind.to_string(), ..number }
     }
 

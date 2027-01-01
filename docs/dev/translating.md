@@ -113,7 +113,8 @@ four programs, and changes at once. It has nothing to do with [the language of a
 
 **Rust sentences are found by reading the code** ([`rust.mjs`](../../kit/apps/words/rust.mjs)). A new one that starts with a capital and
 has a few words needs nothing. A piece of a sentence ("the disk is full") must be listed in
-[`rust_fragments.txt`](../../kit/apps/words/rust_fragments.txt), and the window must show it through `told()`.
+[`rust_fragments.txt`](../../kit/apps/words/rust_fragments.txt), and the window must show it through `told()`. The reasons why
+a formula could not be converted are found by the code too (`REASON`).
 
 The macros of an extension keep their translations in the extension: `translated` and `[words.fr]` in its `extension.toml`
 ([Words of a macro](architecture/extensions.md#words-of-a-macro)). Those of Exams use the same [glossary](glossary-fr.md).

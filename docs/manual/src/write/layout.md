@@ -1,7 +1,8 @@
 # Page layout and journals
 
 To change how your pages look, choose **View, Document and layout**, or click the title or the authors on the page. The
-panel starts with the title, authors, abstract, keywords and language. The page layout is below.
+panel starts with your document itself: title, authors, abstract, keywords, date, language and editions. Scroll past them to
+**Base layout**: everything about the pages is from there down.
 
 ![A paper in a journal's layout](../images/write-layout.png)
 
@@ -17,7 +18,8 @@ What you see is close to the journal, not identical: the journal typesets your p
 ## Writing a thesis or a book
 
 Choose **Thesis** (A4) or **Book** (17 by 24 cm) in **Base layout**. Both have chapters, a title page and left and right
-pages. Pages are numbered i, ii, iii until the first numbered chapter, and equations and figures are numbered by chapter. Then:
+pages. Pages are numbered i, ii, iii until the first numbered chapter, and equations, figures, tables,
+code listings and theorems are numbered by chapter. Then:
 
 1. Make each chapter title a **Heading 1**. For a preface, uncheck **Numbered** in its **Properties**.
 2. After the preface, insert the [contents and the lists](writing.md#footnotes-contents-index) of figures and tables.
@@ -89,16 +91,20 @@ an example in the document's language, which changes as you choose.
 Start with **Options for: All kinds**. Then pick a kind, such as **Table** or **Lemma**, to change only that one. Anything
 you leave on **As for all kinds** follows the rest.
 
-- **Starts with**: "Figure 1", "Fig. 1", the number alone, or nothing. An equation has the number alone until you change it
-  here.
+- **Starts with**: **Word and number** is "Figure 1", **Short word and number** is "Fig. 1". You can also have the number only,
+  or nothing. An equation has the number only until you change it here.
 - **Separator**: what goes between the number and the caption. By itself it follows your language: "Figure 1. The tank" in
   English, "Figure 1 – La cuve" in French.
-- **Word-number style**, **Size**, **Position** and **Alignment** set the look. Tables have their caption above and figures
+- **Word and number style** (the "Figure 1" part, in bold for example), **Size**, **Position** and **Alignment** set the look. Tables have their caption above and figures
   below, unless you choose.
-- **Word** and **Short word**, for one kind: what you'd rather call it, such as "Plate" and "Pl."
-- **Cross-references, Form**: "Figure 1", "Fig. 1", "1" or "(1)". For sections you can print the title. You can also add the page.
+- **Word** and **Short word**, for one kind: what you'd rather call it, such as "Plate" and "Pl." Fill in their **Plural** too, or
+  "Plates 1 and 2" becomes "Plate 1 and Plate 2".
+- **Cross-references, Form**: the same choices for your text, plus **Number in parentheses**, "(1)", and **Section title**.
+  **Page number** adds the page: "Figure 1 on page 12". If your captions say "Thm. 1", choose the short word here too.
 - **First letter**: French, Spanish, Italian and Portuguese write "la figure 1" with a small letter, and a capital where a
   sentence starts. English and German always have a capital.
+- **Word and number together** keeps "Figure" and "1" on the same line.
+- **PDF links**: click "Figure 1" in the PDF, and you go to the figure. Uncheck it if you only print.
 
 [One cross-reference](references.md#changing-one) can differ from all this.
 

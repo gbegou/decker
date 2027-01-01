@@ -6585,6 +6585,10 @@
           "default": "",
           "type": "string"
         },
+        "plural_name": {
+          "default": "",
+          "type": "string"
+        },
         "position": {
           "$ref": "#/$defs/CaptionPosition",
           "default": "auto"
@@ -6594,6 +6598,10 @@
           "default": "auto"
         },
         "short_name": {
+          "default": "",
+          "type": "string"
+        },
+        "short_plural_name": {
           "default": "",
           "type": "string"
         },

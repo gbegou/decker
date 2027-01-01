@@ -84,10 +84,19 @@ fn numbering(writer: &Writer) -> Value {
     Value::dict([
         ("equations-by-section", numbers.equations_by_section.into()),
         ("figures-by-section", numbers.figures_by_section.into()),
+        // Typst starts again the counters of these at each chapter: a kind that an author made up is among them.
+        ("theorems", strings(&theorem_kinds(writer))),
         ("roman-tables", numbers.roman_tables.into()),
         ("equations-left", numbers.equations_left.into()),
         ("roman-front-matter", writer.front.into()),
     ])
+}
+
+/// The kinds of theorems that are numbered by chapter; none when nothing is, so that a first lemma changes no setup.
+fn theorem_kinds(writer: &Writer) -> Vec<String> {
+    let numbers = writer.numbers.blocks.values().filter(|number| number.kind == Counted::Theorem);
+    let by_chapter = numbers.filter(|_| writer.layout.numbering.figures_by_section);
+    by_chapter.map(|number| number.key.clone()).collect::<BTreeSet<String>>().into_iter().collect()
 }
 
 /// The resolved layout, group by group, under the names the template reads.

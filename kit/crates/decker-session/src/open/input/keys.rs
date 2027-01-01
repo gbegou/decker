@@ -91,13 +91,16 @@ impl OpenDocument {
         }))
     }
 
-    /// The first answer space between the text of the caret and the one the lines lead to, `found`: an arrow stops on
-    /// it, though it has no line.
-    fn answer_between(&self, from: &Position, found: Option<&Position>, down: bool) -> Option<Stop> {
+    /// The first answer space, or listing without a caption, between the text of the caret and the one the lines lead to,
+    /// `found`: an arrow stops on it, though no line of it can be written in.
+    fn without_lines_between(&self, from: &Position, found: Option<&Position>, down: bool) -> Option<Stop> {
         let rank = |at: &Position| self.document.index_of(at.block);
         let blocks = self.document.blocks();
         let (here, there) = (rank(from)?, found.and_then(rank));
-        let is_space = |rank: &usize| blocks[*rank].kind.answer().is_some();
+        let is_space = |rank: &usize| match &blocks[*rank].kind {
+            BlockKind::Code(code) => code.caption.is_empty(),
+            kind => kind.answer().is_some(),
+        };
         let space = if down {
             (here + 1..there.unwrap_or(blocks.len())).find(is_space)
         } else {
@@ -144,7 +147,7 @@ impl OpenDocument {
                 let caption = if extend { None } else { self.by_empty_caption(focus, down, found.as_ref()) };
                 // The caption of a table is written after its cells and drawn above them: what
                 // the lines lead to can be the table again, from its last row.
-                let space = if extend { None } else { self.answer_between(focus, found.as_ref(), down) };
+                let space = if extend { None } else { self.without_lines_between(focus, found.as_ref(), down) };
                 caption.or(space).or_else(|| found.map(Stop::At))
             }
         };

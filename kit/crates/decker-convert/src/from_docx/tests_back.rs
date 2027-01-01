@@ -139,3 +139,15 @@ fn a_change_tracked_in_word_is_signed_by_who_made_it() {
     assert_eq!((back.from.as_str(), back.signed.len()), ("Ben", 1));
     assert_eq!((back.signed[0].author.as_str(), back.signed[0].words.trim()), ("Eve", "of all"));
 }
+
+#[test]
+fn the_marks_typed_straight_come_back_straight() {
+    let place = tempfile::tempdir().expect("a folder");
+    let ours = document("It's a \"deep\" tank.\n\nAnother \"one\".\n");
+    let file = crate::docx::write(&Printed::of(&ours), place.path()).expect("written").bytes;
+    let file = edited(&file, " tank.", " tank of water.", "Ben");
+    let back = back(&file, None, place.path()).expect("read");
+    let merged = accepted(&document(&back.base.expect("a base")), &ours, &document(&back.theirs));
+    let wanted = "It's a \"deep\" tank of water.\n\nAnother \"one\".\n";
+    assert_eq!(decker_doc::format::write(&merged.document).expect("written"), wanted);
+}

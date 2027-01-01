@@ -19,7 +19,7 @@ use decker_doc::Document;
 pub(crate) struct Apart {
     /// Those of the formulas.
     pub(crate) equations: bool,
-    /// Those of the figures and of the tables.
+    /// Those of all that has a caption, and of the theorems.
     pub(crate) figures: bool,
 }
 

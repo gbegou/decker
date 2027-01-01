@@ -322,8 +322,20 @@ impl Writer<'_> {
                     chosen.clone_from(&style);
                 }
                 // With the star, no number: remarks and examples have none on the pages.
-                let star = if (Theorem { kind: kind.clone(), ..Theorem::default() }).is_numbered() { "" } else { "*" };
-                let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}{fonts}", environment);
+                let is_numbered = (Theorem { kind: kind.clone(), ..Theorem::default() }).is_numbered();
+                let star = if is_numbered { "" } else { "*" };
+                // As the figures: Theorem 2.1.
+                let within = match (self.layout.numbering.figures_by_section, self.layout.headings.chapters) {
+                    (true, chapters) if is_numbered => {
+                        if chapters {
+                            "[chapter]"
+                        } else {
+                            "[section]"
+                        }
+                    }
+                    _ => "",
+                };
+                let _ = writeln!(out, "\\newtheorem{star}{{{}}}{{{title}}}{within}{fonts}", environment);
             }
         }
         if self.has_apart || self.theorems.contains(Theorem::SOLUTION) {

@@ -18,8 +18,8 @@
 
   interface Props {
     document: OpenDocument;
-    /** Called after a click, so that the app gives the keyboard back to the pages. */
-    onwent?: () => void;
+    /** Called after a click, so that the app gives the keyboard back to the pages, with the heading gone to. */
+    onwent?: (block: number) => void;
     /** Opens a chapter alone, from its file. */
     onalone?: (file: string) => void;
   }
@@ -66,7 +66,7 @@
   function go(entry: OutlineEntry): void {
     const at = { block: entry.block, part: { type: "Body" as const }, offset: 0 };
     document.input({ type: "Select", value: { type: "Text", value: { anchor: at, focus: at } } });
-    onwent?.();
+    onwent?.(entry.block);
   }
 
   /** Opens the menu of a chapter; the other sections have none. */

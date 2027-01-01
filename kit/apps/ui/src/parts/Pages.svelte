@@ -221,6 +221,26 @@
     oncontext(box.left + caret.x * scale, box.top + caret.bottom * scale + 2);
   }
 
+  /** The block that was gone to from the outline, until the caret is there: it is to be at the top of the view. */
+  let sought: number | null = null;
+  /** What was selected when the outline was clicked: the session has not answered while it still is. */
+  let leaving = "";
+
+  /** Gives the keyboard to the document, for a heading that the outline goes to: its section is then read below it. */
+  export function goToTop(block: number): void {
+    sought = block;
+    leaving = JSON.stringify(document.shown?.selection);
+    focus();
+    // The caret may be there already, and the pages have been scrolled since.
+    if (isAtSought()) keepCaretInView(true);
+  }
+
+  /** Whether the caret is in the heading that the outline goes to. */
+  function isAtSought(): boolean {
+    const selection = document.shown?.selection;
+    return selection?.type === "Text" && selection.value.focus.block === sought;
+  }
+
   /** Gives the keyboard to the document. */
   export function focus(): void {
     // Something in the window sent the person here: what is selected next is where they went.
@@ -375,12 +395,19 @@
     // The title was clicked: the caret is elsewhere, and opening the panel must not go back to it.
     if (document.shown?.title_part && !force) return;
     if (dragging && !force) return;
+    // A key pressed right after the click led elsewhere: coming to that heading later is no visit from the outline.
+    if (sought !== null && !isAtSought() && JSON.stringify(document.shown?.selection) !== leaving) sought = null;
+    const margin = 40;
     const view = area.getBoundingClientRect();
     const box = sheet.getBoundingClientRect();
     const top = box.top + place.top * scale;
+    if (isAtSought()) {
+      sought = null;
+      area.scrollTop += top - (view.top + margin);
+      return;
+    }
     // Of a block taller than the window, the top.
     const bottom = Math.min(box.top + place.bottom * scale, top + view.height / 2);
-    const margin = 40;
     if (top < view.top + margin) area.scrollTop -= view.top + margin - top;
     else if (bottom > view.bottom - margin) area.scrollTop += bottom - (view.bottom - margin);
   }

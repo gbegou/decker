@@ -100,12 +100,12 @@ number, unless it contains `{page}`.
 
 ## Numbers and lists
 
-`[layout.numbering]` has choices for equations, figures and tables:
+`[layout.numbering]` has choices for what's counted:
 
 | Option | What it does |
 |---|---|
 | `equations_by_section` | numbers equations (2.1), (2.2)… in section 2 |
-| `figures_by_section` | does the same for figures and tables |
+| `figures_by_section` | does the same for figures, tables, listings and theorems |
 | `roman_tables` | numbers tables I, II, III… |
 | `equations_left` | puts equation numbers on the left |
 | `roman_front_matter` | numbers the pages i, ii, iii… before the first numbered section |
@@ -139,6 +139,7 @@ align = "left"
 [layout.captions.kinds.table]
 name = "Board"
 short_name = "Bd."
+plural_name = "Boards"
 position = "above"
 
 [layout.references]
@@ -169,6 +170,7 @@ For the document, decker follows your language.
 | `align` | `"one-line"` (centered, or justified if it takes several lines), `"centered"`, `"left"` or `"justified"` |
 | `kinds` | what differs for some kinds |
 | `name`, `short_name` | for a kind: your own word, and its short form |
+| `plural_name`, `short_plural_name` | the same for several, as in "Boards 1 and 2"; without them, decker repeats your word |
 
 | In `[layout.references]` | What it does |
 |---|---|

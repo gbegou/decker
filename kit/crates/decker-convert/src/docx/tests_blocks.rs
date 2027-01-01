@@ -502,3 +502,22 @@ fn a_french_sentence_says_its_references_with_small_letters() {
     // The word is text and only the number is a field: no program puts the capital of the caption back.
     assert!(document.contains(" REF _RefN") && !document.contains("Lower"), "{document}");
 }
+
+#[test]
+fn quotation_marks_are_those_that_decker_prints() {
+    let document = body(
+        "+++\nlanguage = \"de\"\n+++\n\n\"Auto\" und `a = \"b\"`, [\"deep\"]{lang=\"en\"} und [\"l'eau\"]{lang=\"fr\"}.\n",
+    );
+    for words in ["„Auto“ und ", "a = &quot;b&quot;", "“deep”", "«\u{202f}l’eau\u{202f}»"] {
+        assert!(document.contains(words), "{words}: {document}");
+    }
+}
+
+#[test]
+fn listings_and_theorems_are_numbered_as_the_figures() {
+    let text = "+++\n[layout.numbering]\nfigures_by_section = true\n+++\n\n# One\n\n# Two\n\n\
+                ::: {.lemma}\nB.\n:::\n\n```python\n1\n```\n\n: Code. {#lst:a}\n";
+    let document = body(text);
+    assert_eq!(document.matches(">2.1<").count(), 2, "{document}");
+    assert!(!document.contains("SEQ Listing") && !document.contains("SEQ Lemma"), "{document}");
+}

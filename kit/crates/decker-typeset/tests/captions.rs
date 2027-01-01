@@ -107,7 +107,7 @@ fn a_theorem_and_an_equation_follow_their_options() {
 #[test]
 fn references_have_the_form_of_the_layout() {
     for (options, expected) in [
-        ("form = \"short\"", "See Fig. 1, Table 1, Eq. (1), Lemma 1 and Sec. 1."),
+        ("form = \"short\"", "See Fig. 1, Table 1, Eq. (1), Lem. 1 and Sec. 1."),
         ("form = \"number\"", "See 1, 1, 1, 1 and 1."),
         ("form = \"parens\"", "See (1), (1), (1), (1) and (1)."),
         ("links = false", "See Figure 1, Table 1, Equation (1), Lemma 1 and Section 1."),

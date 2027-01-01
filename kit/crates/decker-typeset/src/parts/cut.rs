@@ -42,6 +42,9 @@ const LISTS: &str = "decker.listing(";
 /// What it says of one that prints the title of the chapter in a running head.
 const RUNNING_TITLE: &str = "(field: \"heading\"";
 
+/// What it says of a reference that prints the title of a section. The label follows.
+const TITLE_OF: &str = "decker.title-of(";
+
 /// The titles and captions of other parts that a part prints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Titles {
@@ -64,6 +67,8 @@ pub(super) struct Cut {
     pub(super) restarts: bool,
     /// The titles and captions of other parts that it prints.
     pub(super) titles: Titles,
+    /// The labels of the sections whose title its references print.
+    pub(super) titles_of: HashSet<String>,
     /// All that may be a label in its own stretch: those it names are among them.
     pub(super) names: HashSet<String>,
     /// The numbers of a chapter start again with it.
@@ -160,7 +165,8 @@ pub(super) fn cut(written: &Written, cutting: Cutting, known: impl Fn(u64) -> bo
             if cutting.apart.any() { names(own).into_iter().map(String::from).collect() } else { HashSet::new() };
         cuts.push(if rank == 0 {
             let (titles, from) = (prints_titles(own), vec![(0..own.len(), 0)]);
-            Cut { key, text: own.to_string(), restarts: false, titles, names, again: false, from }
+            let titles_of = titles_of(own);
+            Cut { key, text: own.to_string(), restarts: false, titles, titles_of, names, again: false, from }
         } else {
             // What is written before the first block acts on the first page.
             let first = written.blocks.partition_point(|(range, _)| range.start < start);
@@ -190,6 +196,20 @@ fn prints_titles(text: &str) -> Titles {
     }
 }
 
+/// The labels whose title the references in a stretch of the source print: "Read *The tank* next."
+fn titles_of(source: &str) -> HashSet<String> {
+    let after = source.match_indices(TITLE_OF).map(|(at, found)| &source[at + found.len()..]);
+    // A label is written `<sec:one>`, or `label("…")` when it has letters that the first cannot have (`source/value.rs`).
+    let label = |rest: &str| match rest.strip_prefix('<') {
+        Some(rest) => rest.split_once('>').map(|(label, _)| label.to_string()),
+        None => {
+            let quoted = rest.strip_prefix("label(\"")?.split_once("\")")?.0;
+            Some(quoted.replace("\\\"", "\"").replace("\\\\", "\\"))
+        }
+    };
+    after.filter_map(label).collect()
+}
+
 /// Whether a rule is written in a stretch of the source: at the start of a line, where no text of
 /// the document can put one.
 fn has_rule(source: &str, rule: &str) -> bool {
@@ -215,7 +235,8 @@ fn part(key: u64, start: &str, force: &str, own: (&str, usize)) -> Cut {
     add(&mut text, force, None);
     add(&mut text, own.0, Some(own.1));
     let titles = prints_titles(&text);
-    Cut { key, text, restarts: false, titles, names: HashSet::new(), again: false, from }
+    let titles_of = titles_of(own.0);
+    Cut { key, text, restarts: false, titles, titles_of, names: HashSet::new(), again: false, from }
 }
 
 #[cfg(test)]
