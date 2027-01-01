@@ -11,7 +11,7 @@ Under `kit/apps/`, one npm workspace:
 - `write/`: **decker Write**, for documents.
 - `stage/`: **decker Stage**, for slides.
 - `talk/`: **decker Talk**, for presenting.
-- `library/`: **decker Library**, for the bibliography and the notations of a person.
+- `library/`: **decker Library**, for the bibliography, the notations and the pictures of a person.
 
 The four are one program, `kit/crates/decker`, with the command line:
 
@@ -24,6 +24,8 @@ The four are one program, `kit/crates/decker`, with the command line:
 | `handed.rs` | The files a Mac hands to an app that runs: the page opens one in its free window, or starts the app once more |
 | `quitting.rs` | Quitting: each window with unsaved work asks first. The menu of a Mac has a Quit of our own, since the usual one ends the app unheard |
 | `unanswered.rs` | A window with unsaved work whose page is dead or stuck: three seconds after its close button, a box of the system offers to close it. The unsaved work is kept and offered at the next opening |
+| `dropped.rs` | On Linux, the files dropped on a window of Write or Stage: the web view hides them from the page, so Tauri takes the drop and the page asks for each file (`ui/src/backend/dropped.ts`) |
+| `apps/documents.rs` | What Write and Stage have alike: opening another app, and the commands both register |
 | `apps/panels.rs`, `present.rs` | The windows of the managers; starting decker Talk |
 
 Each app started is a process of its own. The Rust side passes messages between the windows and the sessions; it holds no
@@ -152,7 +154,7 @@ events). Nothing needs a shell at build time.
 Write tests start with the managers docked, `harness.mjs`). decker Stage has the
 manager of the notations: a presentation answers the same calls as a document, and what the panel needs of
 either is in `SharedFile` (`ui/src/session/shared.svelte.ts`). It has none for the bibliography:
-**Insert, Bibliography** opens the library in [decker Library](managers.md).
+**Insert, Bibliography library** opens the library in [decker Library](managers.md).
 
 ## The bibliography manager
 
@@ -183,7 +185,7 @@ and an entry keeps its own separator (one with fewer than two keywords takes the
 
 **The library.** The same mechanism serves the bibliography and the notations
 (`decker-session/src/library_file.rs`: `LibraryFile<T>`, `LibraryKind`, `Presence`). The person names each library
-file in `settings.toml` of the settings folder (`bibliography_library`, `notations_library`),
+file in `settings.toml` of the settings folder (`bibliography_library`, `notations_library`, `pictures_library`),
 the file is read once and again on Reload, a write is atomic and rewrites only what changed,
 and an entry of the document is compared with its twin of the file (`Presence`: in the
 document, differs). In the panels `parts/library/` holds the shared parts: the source switch
@@ -285,8 +287,8 @@ A release-only test holds 2,000 notations to a budget (`tests/library_budget.rs`
 The host has three calls, `Notations`, `ChangeNotations` and `ReadPreamble`. The panel is
 `apps/ui/src/parts/notations/` (View > Notations, Insert > New notation; a window of its own
 by default, see "Windows on one session"); its logic is in
-`notations.ts` with tests. A presentation has no manager
-(its notations come from the files of its folder).
+`notations.ts` with tests. A presentation has the same manager
+(`slides/notations.rs` answers it).
 
 ## What a window may load
 

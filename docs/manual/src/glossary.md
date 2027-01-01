@@ -3,20 +3,20 @@
 Some everyday words mean something precise in decker. If you wonder what an edition is, or how a version differs from a
 variant, look here. Each word has a short explanation and a link to the page that says more.
 
-[Acronym](#acronym) · [Anonymous copy](#anonymous-copy) · [Answer booklet](#answer-booklet) · [Answer key](#answer-key) ·
+[Acronym](#acronym) · [Alt text](#alt-text) · [Anonymous copy](#anonymous-copy) · [Answer booklet](#answer-booklet) · [Answer key](#answer-key) ·
 [Answer space](#answer-space) ·
 [Assistant](#assistant) · [Bank](#question-bank) · [Block](#block) · [Build](#build) · [Caption](#caption-and-credit) ·
 [Chapter file](#chapter-file) · [Citation](#citation) · [Citation key](#citation-key) · [Click](#click) ·
 [Companion files](#document-folder) · [Computed value](#computed-value) · [Conflict](#conflict) · [Credit](#caption-and-credit) ·
 [Cross-reference](#cross-reference) · [Definitions file](#definitions-file) · [.dks](#dkw-and-dks) · [.dkw](#dkw-and-dks) ·
 [Document folder](#document-folder) · [Draft](#draft) · [Edition](#edition) · [Element](#element) · [Entry](#entry) ·
-[Handout](#talk-and-handout) · [Keyword](#keyword) · [Label](#label) · [Layout](#layout) ·
+[Extension](#extension) · [Handout](#talk-and-handout) · [Keyword](#keyword) · [Label](#label) · [Layout](#layout) ·
 [Library](#your-library) · [Macro](#macro) · [Manager](#manager) · [Named value](#named-value) · [Notation](#notation) ·
-[Notes](#notes) · [Placeholder](#placeholder) · [Presenter view](#presenter-view) · [Problems](#problems) ·
+[Notes](#notes) · [Outline](#outline) · [Panel](#panel) · [Placeholder](#placeholder) · [Presenter view](#presenter-view) · [Problems](#problems) ·
 [Proposal](#proposal) · [Receive](#send-and-receive) · [Section](#section) · [Send](#send-and-receive) ·
 [Shared place](#shared-place) · [Show in](#show-in) · [Solution](#solution) · [Source](#source) · [Speaker notes](#notes) · [Strip](#strip) ·
 [Summary](#summary) · [Symbol](#symbol) · [Tag](#tag) · [Talk](#talk-and-handout) · [Template](#template) · [Theme](#theme) ·
-[Tracked change](#tracked-change) · [Variant](#variant) · [Version](#version)
+[Tracked change](#tracked-change) · [Values file](#values-file) · [Variant](#variant) · [Version](#version)
 
 ## Editions and exams
 
@@ -117,10 +117,25 @@ The caption says what a figure shows. The credit says who made the picture. deck
 they come along when you use it again. See [Picture captions and
 credits](write/figures.md#picture-captions-and-credits).
 
+### Alt text
+
+What a picture shows, in words, for people who can't see it. A screen reader reads it aloud. It isn't the caption, which
+everyone reads. See [A figure](write/figures.md#a-figure).
+
+### Outline
+
+Your headings, listed on the left in decker Write. On a slide, an outline lists your sections. See
+[Writing](write/writing.md) and [Adding and moving slides](stage/slides.md#adding-and-moving-slides).
+
 ### Source
 
 Your document as plain text, the way decker saves it. You can read and edit it beside the pages with **View, Source**.
 See [Writing in the source](source.md).
+
+### Panel
+
+The column on the right where you change what you've selected. In a figure with several pictures, each picture is a panel too:
+(a), (b)… See [Writing](write/writing.md) and [A figure](write/figures.md#a-figure).
 
 ### Problems
 
@@ -176,6 +191,11 @@ A number you name once and use everywhere. `val.D1` prints 0.250 m in your text,
 
 A named value that decker works out from others. Type `= pi * D1^2 / 4`, and the area follows the diameter. See [Let
 decker compute a value](write/values.md#let-decker-compute-a-value).
+
+### Values file
+
+The file with your named values, `values.toml`. A variant has one of its own, such as `values-B.toml`, with only the numbers that
+change. See [Make a variant](write/values.md#make-a-variant).
 
 ### Your library
 
@@ -303,3 +323,7 @@ instead of a file](files.md#a-folder-instead-of-a-file).
 ### Macro
 
 A small Python program that works on the document you have open. See [Macros](macros.md).
+
+### Extension
+
+A folder that adds macros and templates to decker for one kind of work, such as exams. See [Extensions](macros.md#extensions).

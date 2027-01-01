@@ -20,7 +20,7 @@ A card in the same panel, with the same two buttons:
 The **title block of a talk** has the same card, **Change title block**: its fields and those of the settings (title, authors, date,
 size of the slides…), with the first of the first six slides that would look different, if one does.
 
-In **Write**, a change of the layout of the document has it too, **Change layout**: Template, margins, fonts, columns. The picture is a
+In **Write**, a change of the layout of the document has it too, **Change layout**: Base layout, margins, fonts, columns. The picture is a
 page: of the first three or so, typeset by themselves, the first that would look different. The panel opens by itself, since nothing on the
 pages says that something waits. A proposal that no longer applies says so, and can only be rejected.
 
@@ -76,8 +76,8 @@ path = ["page", "columns"]
 to = 2
 ```
 
-- **What is compared is what the file has**: the template, and the options that differ from it. So a proposed template is one
-  field, `base`, not the forty that come with it, and an option the person changed since stays over the new template.
+- **What is compared is what the file has**: the base layout, and the options that differ from it. So a proposed base layout is one
+  field, `base`, not the forty that come with it, and an option the person changed since stays over the new base layout.
 - **The card shows the values the pages have**, not those of the file: **Columns: 1 → 2**, where the file only says that the
   first is not written.
 - An option proposed again is taken out of the earlier proposal. Different options are separate proposals, each decided by itself.

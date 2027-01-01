@@ -168,7 +168,7 @@ file dialogs of the system works the same (a path is asked with a prompt instead
 |---|---|
 | `npm run check` | Checks the types of the front end (TypeScript, Svelte) |
 | `npm test` | Runs its unit tests |
-| `npm run e2e` (in `write/`, `stage/`, `talk/` or `library/`) | Drives the app of that folder in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these |
+| `npm run e2e` (in `write/`, `stage/`, `talk/` or `library/`) | Drives the app of that folder in a browser, from key presses to the file on disk. After `--`, a file (`e2e/spelling.test.mjs`) or `--test-name-pattern "comma"` runs only these. The files run side by side, one for every two processors; the tests of a file, one after the other. `--test-concurrency=1` runs one file at a time, to find a test that another disturbs |
 | `npm run trial:test` (in `kit/apps/`) | The verbs of a [trial](trials.md), by the tester who will use them: two people, a document, a picture, a box for files |
 | `npm run e2e:coverage` (in `kit/apps/`) | The browser tests of the four apps, then how much of each source file they ran |
 | `npm run installer` (in `kit/apps/`) | Builds **the** installer: one package with the four apps and the command line, for the platform it runs on (see [The installer](installer.md)) |
@@ -356,7 +356,7 @@ name that says what it is: `cargo test -p decker-convert --test hostile` reads a
   gigabytes: remove it afterwards). The page is `target/llvm-cov/html/index.html`.
 - **The windows**: `npm run e2e:coverage` in `kit/apps/`; `npm run e2e:coverage -- write` for one app. Unit tests
   only: `npx vitest run --coverage` in `kit/apps/ui`.
-- **Python**: `python3 -m pytest --cov=decker` in `kit/python/` (`pip install pytest-cov`).
+- **Python**: `python3 -m pytest --cov=decker_kit` in `kit/python/` (`pip install pytest-cov`).
 - **Would a test notice?** `cargo mutants -p decker-text` (`cargo install cargo-mutants`) changes the code in one
   place at a time and runs the tests of the crate; each line `MISSED` is a change no test saw. Read the line it
   names: some changes make no difference, the others ask for a test. `--shard 0/8` does an eighth, `-f
@@ -434,7 +434,7 @@ Two more choices, which do not depend on each other:
 |---|---|---|
 | check (Linux) | Ubuntu | `node kit/check.mjs`: everything `check.sh` checks; `cargo deny check` (licenses and known faults of the libraries) |
 | check (Windows, conda + Rust GNU) | Windows | The same, built as on the owner's computer: conda environment of `conda/environment-windows.yml`, Rust's GNU toolchain (`.github/actions/windows-gnu`) |
-| app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the installed decker Write, Stage and Talk and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
+| app (Windows installer, smoke tests) | Windows | `npm run installer` the same way; installs it silently (`/S`); starts the four installed apps and drives them (`npm run smoke`'s scripts), with the system's own mouse and keyboard for the steps a person does; uninstalls |
 | app (Linux package, smoke and browser tests) | Ubuntu | `npm run installer`; `installer/verify-linux.sh --install` (with the smoke tests of the four apps, and a `.dkw` and a `.dks` opened by their file types); `npm run e2e`; the time budgets of a release build |
 | outside programs | Ubuntu | [`kit/tests/outside/run.sh`](#what-other-programs-say), every check; the tests of `decker-convert` again, with LaTeX there to compile the journals' classes |
 | macOS (check, disk image) | macOS | The same check; `npm run installer`; looks into the disk image and starts each app for a few seconds |

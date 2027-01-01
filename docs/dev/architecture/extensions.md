@@ -1,6 +1,7 @@
 # Extensions
 
-An extension is a folder that adds something to decker. One comes with decker, Exams. The owner decided on 31 December 2026 that what
+An extension is a folder that adds something to decker. Two come with decker: Exams, and Everyday documents, which has templates
+and no macros. The owner decided on 31 December 2026 that what
 is about exams stays out of decker itself: decker keeps the general mechanisms, and an extension makes exams with them. A teacher can
 change a macro and cannot change decker; and an extension that uses only the public Python package shows what that package lacks.
 

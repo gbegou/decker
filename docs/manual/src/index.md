@@ -5,7 +5,7 @@ decker is four programs for scientists who write papers and give talks.
 - **decker Write** is for papers, reports and theses. You type straight onto the page as it will be printed.
 - **decker Stage** is for slides, with formulas, citations and builds.
 - **decker Talk** is for presenting: slides on the projector, your notes and the time in front of you.
-- **decker Library** keeps the bibliography and the notations you use everywhere. Look for
+- **decker Library** keeps the bibliography, the notations and the pictures you use everywhere. Look for
   **decker Bibliography** and **decker Notations** in your system menu.
 
 They share your bibliography and your notations, so a symbol you define once is the same in your paper and

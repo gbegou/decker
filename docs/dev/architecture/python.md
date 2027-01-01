@@ -34,6 +34,9 @@ another computer, and a document from somebody else must not say which program i
 
 ## The list
 
+**Enter path…** is its first line, and nothing moves it while decker looks: a click on it could otherwise land on what has just
+taken its place. In the question before a macro, the buttons wait until decker knows what it can offer.
+
 Files are read rather than programs started: a conda environment says its version in `conda-meta`, a virtual environment in
 `pyvenv.cfg`, pyenv in the names of its folders. Only the Pythons of the system are started, all at once, and each once in the
 life of the program (`Tried`). The two calls go aside of the others (`backend/aside.ts`), so the window never waits.

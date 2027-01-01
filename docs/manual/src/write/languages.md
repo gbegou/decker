@@ -16,8 +16,9 @@ In French, just type ordinary spaces around punctuation. decker prints thin ones
 
 ## A passage in another language
 
-Select the passage and click the language in the status bar, or choose **Format, Selection language…**. For a whole
-paragraph, choose **Paragraph language…**.
+Select the passage and click the language in the status bar, or choose **Review, Selection language…**. For a whole
+paragraph, choose **Review, Paragraph language…**. In decker Stage, both are in the **Format** menu, and the second is called
+**Text box language…**.
 
 ![Choosing a language for a passage](../images/write-language.png)
 

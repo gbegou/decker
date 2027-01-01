@@ -54,7 +54,9 @@ writes others there.**
 - **Show caption** puts the caption of the picture under the figure. A figure added of a picture that has a
   caption already has it from the start.
 - While the words are the same, a change of **Picture caption** changes them everywhere, in one step of undo.
-- Words written on the page stay: they are of this figure, and the caption of the picture does not change with them.
+- Words written on the page stay: they are of this figure, and the caption of the picture does not change with them. One button
+  replaces them, since it shows them beside what it would write: **Use library version** ([below](#the-library)). The window then
+  sends the words printed under the picture (`PictureChange::printed`), and the figures that have these take the new ones.
 - Without the check, no words are printed. If the picture had no caption, it takes the words, so that nothing
   is lost.
 

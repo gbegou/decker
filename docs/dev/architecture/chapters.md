@@ -202,7 +202,7 @@ A version stays the whole folder. What reads *the* text of a document reads the 
 |---|---|---|
 | Compare with a version | the text of `document.md` | the files of that version, joined. A version from before the split compares too: the blocks are the same |
 | Restore | the folder | the same. From the window of a chapter, that chapter's file only |
-| Receive | merges `document.md` by blocks, copies other files | merges the joined texts the same way (`text_in` of `decker-host/src/versions.rs`), so a paragraph they moved to another chapter follows. `take_files` leaves alone every file that is a chapter on either side |
+| Receive | merges `document.md` by blocks, copies other files | merges the joined texts the same way (`text_in` of `decker-host/src/versions.rs`), so a paragraph they moved to another chapter follows. `Versions::their_files` leaves alone every file that is a chapter on either side |
 | Receive a version that lacks one of its chapter files | | refused, with the name of the file: merged, the chapter would seem emptied by them |
 | Conflicts | counted | counted, with the files of the chapters they are in |
 | Which side keeps a chapter in a file | | theirs if they changed it, apart from the rest of the heading. It is not a tracked change: nothing printed differs |

@@ -67,7 +67,7 @@ it is saved.
 
 The windows belong to one app, decker Library, which runs once. Two programs for the two managers were
 considered and left: each would carry the same 70 MB (Typst, its fonts), and a person with both open would have two
-processes for one task. The two entries in the menu of the system start the same program with a word, `bibliography` or
+processes for one task. There are three managers by now, and the same holds. The two entries in the menu of the system start the same program with a word, `bibliography` or
 `notations`, and each has its icon. A window has the icon of what it shows. On Windows and in some Linux desktops the
 windows of both are grouped under one button of the task bar; on a Mac there is one application, whose first window
 offers the two.
@@ -169,6 +169,7 @@ the PDF files in it are taken, not those of the folders inside: a drop of the wr
 | Action | To | What is sent | Allowed by |
 |---|---|---|---|
 | Look up DOI, Complete from DOI | `https://doi.org/`, which redirects to the publisher's registry (Crossref, DataCite…) | the DOI, or the arXiv number as a DOI; the name `decker` | a question the first time, naming this; then Options |
+| Get or update decker's Python | the release of python-build-standalone on GitHub ([Python](python.md#deckers-own)) | nothing but the address of the file | clicking the button |
 | Share, Send, Receive changes | the git address the person wrote ([sharing](sharing.md)) | the versions of the document | writing the address |
 
 A new one needs: its line here and in the manual, an action that names it, a question that says what is sent and to whom,

@@ -47,4 +47,5 @@ and nothing in the document changes if you edit the library later.
 ## When the library changes
 
 Say you correct a credit in the library. The next time you select that picture in a document, the panel shows what your
-library says. Click **Use library version** to take it, or just carry on: decker changes nothing until you click.
+library says. Click **Use library version** to take it, or just carry on: decker changes nothing until you click. If your
+library has another caption, it also replaces the one you typed under the picture. **Undo** brings yours back.

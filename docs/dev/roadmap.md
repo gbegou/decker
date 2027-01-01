@@ -31,8 +31,6 @@ is written, for the owner to send or not.
 
 - Try `decker mcp` with the assistants' programs themselves (Claude Code,
   opencode, Cursor, VS Code…), and on a real Windows (its named pipe).
-- Proposing a change of the title block of a document, which is still made at once
-  ([why](architecture/design-proposals.md#limits)).
 
 ### Formats
 
@@ -94,7 +92,7 @@ public Python package alone. A teacher can change it, and it shows what the pack
 - Later kinds of things an extension can bring, all plain data: layouts and themes, layouts of journals, citation styles, Typst definitions,
   translations of the interface, question banks, pictures. And [installing one](architecture/extensions.md#installing-and-a-catalog) from a
   folder, a zip or a git address, then a catalog.
-- Next extensions, when somebody needs them: lab reports, minutes of a meeting.
+- Next extensions, when somebody needs them: lab reports. A report, the minutes of a meeting and a letter are there, as templates of Everyday documents.
 
 ### Exam papers
 

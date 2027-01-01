@@ -37,7 +37,8 @@ which writes them into the folder's `figures/` (`Folder::take_in_bytes`: only th
 part of the name is used, and only the endings of pictures are taken), and the picture
 is placed at its proportions where it was dropped (`slides/pictures.ts`). This is the
 same in the app and in a browser: Stage's window turns off Tauri's own handling of
-dropped files (`dragDropEnabled: false`) so that the page receives them, and its
+dropped files (`dragDropEnabled: false`) so that the page receives them (on Linux the web view
+hides them, and `decker/src/dropped.rs` gives them to the page), and its
 backend reads a pasted picture through the clipboard plugin. A `SlideSource` without
 `addPictureData` takes no dropped pictures.
 
@@ -301,7 +302,7 @@ what is left is right. `Screen.svelte` shows a slide this way for decker Talk's 
 Stage's present mode and the preview of the timeline, so a build plays the same everywhere;
 `SlideVideos.svelte` moves a video with its picture.
 
-**The canvas at a click.** Under the canvas of a slide with builds, a bar goes from "Everything"
+**The canvas at a click.** Under the canvas of a slide with builds, a bar goes from **All**
 to each click (`SlideCanvas.svelte`). At a click the canvas draws the layers and takes the
 elements where they are then (`slides/clickView.ts`, a `SlideSource` over the
 presentation's own); a drag is sent as `PlaceAt { click, rects }` and a rotation as `RotateAt`,

@@ -46,6 +46,7 @@ refuses a circle.
 | Crate | What it is for | Uses |
 |---|---|---|
 | `decker-disk` | What a person is told when the system refuses a file | nothing |
+| `decker-words` | The sentences in the person's language where no window translates them | nothing |
 | `decker-text` | Text with styles, formulas, notes, citations and tracked changes in it | nothing |
 | `decker-science` | Notations, acronyms, the bibliography | disk |
 | `decker-layout` | How a document looks; the journals | nothing |
@@ -54,17 +55,16 @@ refuses a circle.
 | `decker-papers` | The text of a PDF, DOIs, the record of a DOI | nothing |
 | `decker-doc` | A document: its blocks, the edits, comparing two, the file `document.md` | text, science, layout |
 | `decker-slides` | A presentation: slides, elements, builds, themes, the file `presentation.toml` | doc, science, text |
-| `decker-typeset` | Pages from a document or slides, with Typst | text, science, layout, doc, slides |
+| `decker-typeset` | Pages from a document or slides, with Typst | words, text, science, layout, doc, slides |
 | `decker-tex` | Reads LaTeX: tokens, macros, a tree | nothing |
 | `decker-convert` | LaTeX, Word, PowerPoint, pandoc and Typst, in and out | tex, typeset and all it uses |
 | `decker-history` | Versions, sharing, merging, with git | disk |
 | `decker-session` | An open file: selection, undo, checks, spelling, saving | all above but tex, convert, history |
-| `decker-host` | The messages between a window and the sessions; the log; macros | session, container, convert |
-| `decker-mcp` | The tools of `decker mcp`, for assistants | host |
-| `decker-words` | The sentences in the person's language where no window translates them | nothing |
+| `decker-host` | The messages between a window and the sessions; the log; macros | session, history, convert and what they use |
+| `decker-mcp` | The tools of `decker mcp`, for assistants | host and what it uses |
 | `decker-cli` | The commands (`decker export`...) | the libraries it needs |
 | `decker-mode` | Which app or command is asked for, from how the program was started | nothing |
-| `decker` | The program: the four apps, their windows (Tauri) and the commands | cli, host, mcp, mode, words |
+| `decker` | The program: the four apps, their windows (Tauri) and the commands | cli, session, host, mcp, mode, words |
 | `decker-mac` | On a Mac, the program as the library its four apps share | decker |
 | `decker-terminal` | On Windows, the small `decker.exe` of a terminal | mode |
 | `decker-corpus` | Reads test cases kept as files; for tests only | nothing |

@@ -8,7 +8,7 @@ One npm workspace:
   Their Rust side is one program, `kit/crates/decker`.
 - `tauri.mjs`: `npm run tauri dev`, in the folder of an app, runs it while you work on it.
 - `manual/`: takes the pictures of the manual and writes its page of keys ([README](manual/README.md)).
-- `looks/`: a walk through the three apps that takes a picture of every step, to judge how they look
+- `looks/`: a walk through Write, Stage and Talk that takes a picture of every step, to judge how they look
   ([the design system](../../docs/dev/design-system.md)).
 - `trial/`: the windows for a tester who has only a shell ([trials](../../docs/dev/trials.md)).
 

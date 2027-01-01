@@ -1,4 +1,4 @@
-// The words of decker Library: the windows of a person's bibliography and notations. What its lists and forms share with the managers of a document is `bibliography.…`, `notations.…` and `keywords.…`.
+// The words of decker Library: the windows of a person's bibliography, notations and pictures. What its lists and forms share with the managers of a document is `bibliography.…`, `notations.…` and `keywords.…`.
 // Part of the English table (en.ts); each text says what it is (kinds.ts).
 
 import { command, empty, error, example, explain, heading, hint, label, name, option, question, status, type Table } from "./kinds";
