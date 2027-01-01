@@ -140,13 +140,7 @@ impl Importer<'_> {
                 let style = positional.first().copied().and_then(string).unwrap_or_default();
                 return self.with_rest(last, |text| BlockKind::Styled(Styled { style, text }));
             }
-            // The subject of a letter is the title of the document.
-            "decker.subject" => {
-                if let Some(letter) = decker_layout::newest_base("Letter") {
-                    self.document.layout = letter.clone();
-                }
-                return true;
-            }
+            "decker.subject" => return self.letter(),
             // A chapter starts a page by the layout.
             "decker.chapter-page" => return true,
             // What stays on one page comes from what it is.
@@ -169,6 +163,14 @@ impl Importer<'_> {
             if let Some(ast::Expr::Label(label)) = named(&args, "name") {
                 attrs.label = Some(label.get().to_string());
             }
+        }
+        true
+    }
+
+    /// The subject of a letter, which is the title of the document: what has one is a letter.
+    fn letter(&mut self) -> bool {
+        if let Some(letter) = decker_layout::newest_base("Letter") {
+            self.document.layout = letter.clone();
         }
         true
     }

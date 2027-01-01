@@ -37,7 +37,7 @@ The other parts are paragraphs with a style of their own. In a letter, the style
 you like: the subject goes right under them. In an address, **Enter** starts a new line, and a second **Enter** leaves it. A signature has room above it to
 sign, and decker writes "Enclosures:" for you.
 
-In French, the recipient, the date and the signature go on the right half of the page. Change the document's language and they move.
+In French, the recipient, the date and the signature go on the right. Change the document's language and they move.
 
 ## Changing the layout
 
