@@ -1,6 +1,6 @@
 # Python: which one runs a macro, decker's own, and packages
 
-Macros are Python, and a computer may have no Python, or five. This page says how decker finds one, how it brings its own,
+Macros are Python, and a computer may have no Python, or five. This page says how decker finds one, how it gets its own,
 and how macros could use packages from outside. The last part is a design: nothing of it is built.
 
 | Where | What it does |
@@ -9,7 +9,9 @@ and how macros could use packages from outside. The last part is a design: nothi
 | `kit/crates/decker-host/src/macros/python.rs` | which one runs a macro; tries it; the `decker_kit` package |
 | `kit/crates/decker-host/src/macros/component.rs` | decker's own: gets it, updates it, removes it |
 | `kit/apps/ui/src/macros/pythons.svelte.ts` and `parts/macros/PythonPicker.svelte` | the list in the window |
-| `kit/installer/python.mjs`, `pack_python.py` | make the file of decker's own Python |
+| `kit/crates/decker-host/src/macros/python-runtime.json` | which Python that is: version, files, sizes, SHA-256 |
+| `kit/apps/ui/src/parts/macros/PythonNotice.svelte` and `PythonQuestion.svelte` | what is said and asked when there is no Python |
+| `kit/installer/python.mjs`, `pack_python.py` | make a smaller file, for an installer that would carry it |
 
 ## Which one runs a macro
 
@@ -17,6 +19,12 @@ and how macros could use packages from outside. The last part is a design: nothi
    and takes no other: a macro that needs the packages of one environment would fail in a stranger way on another.
 2. decker's own, when it is there.
 3. Otherwise a window asks, once: `RunMacro` answers `MacroNeedsPython`, the list opens, and the macro runs on what is chosen.
+
+**When there is no Python**, decker says so before a macro fails, as VS Code offers what a file needs. A line over the pages has
+**Get decker's Python**, **Choose Python…** and **Not now**. It shows when the Macros panel opens, or two seconds after a document
+opens if there are macros besides those of decker: the person's, the document's, or an extension's they added. The Exams extension comes with
+decker, so it doesn't count, or everybody without Python would see the line in every letter. **Not now** is kept in the storage of the
+web view. The status bar then still says **No Python**, and opens the list. A box asks only when a macro is run.
 
 The panel, `decker doctor` and an assistant, which cannot ask, take the first of: a `.venv` beside a document whose macros the
 person trusts, the conda environment decker was started from, `python3` on the `PATH`, any other of the list.
@@ -35,25 +43,35 @@ life of the program (`Tried`). The two calls go aside of the others (`backend/as
 
 ## decker's own
 
-It is one zip file for each system, 15 to 25 MB, unpacked in `python-runtime` in the folder of settings. No administrator is needed, and
-removing it is removing a folder. Its version, address, size and SHA-256 are compiled into decker
-(`DECKER_BUILT_PYTHON_COMPONENT`), so a server that is broken into cannot give another file, and a decker that was updated
-knows by itself that the Python there is older than its own. The list then offers the update.
+It is the archive that python-build-standalone publishes for each system, 24 MB on Windows and macOS and 33 on Linux. decker fetches it
+from the GitHub release of that project, at a click, and unpacks it in `python-runtime` in the folder of settings. No administrator is
+needed, and removing it is removing a folder. Its version, address, size and SHA-256 are in decker (`python-runtime.json`), so a server that is
+broken into cannot give another file, and a decker that was updated knows by itself that the Python there is older than its own.
+The list then offers the update.
 
-An installer can carry the file (`DECKER_PACKAGE_PYTHON=carry`): it is unpacked when the first macro needs it, without a
-question and without a network. With `offer`, the list has **Get decker's Python** and fetches it from `DECKER_PYTHON_URL`.
+No installer carries it: the owner decided so (31 December), and the person gets it if they want it.
 
-**Source.** python-build-standalone for the three systems: one layout, pip inside, and it reads `PYTHONPATH`, which is how a
+**Why their file, and not one of ours.** Nothing is to be published, kept or paid for by decker, and it works today. Their releases stay: each has its
+date in its address, and `uv` depends on them. The licences allow it, and decker doesn't even pass the file on; the person's computer
+fetches it from them. Unpacking takes one small crate, `tar`. A file of ours would be about half as large (17.5 MB on Linux, 13 on macOS), which
+saves some seconds, once. Their archive unpacked is 101 MB on Linux; `is_left_out` in `component.rs` skips Tk, IDLE, the C headers and a second copy of
+Python for other programs, and about 60 stay.
+
+**Why python-build-standalone.** One layout for the three systems, pip inside, and it reads `PYTHONPATH`, which is how a
 macro finds `decker_kit`. The package that python.org makes to embed is smaller, but it exists for Windows only, has no pip, and its
 `._pth` file makes it ignore `PYTHONPATH`.
 
-**A newer Python.** When a release closes a security fault: change the version and the hashes at the top of `python.mjs`, taken
-from the `SHA256SUMS` file of that build. The next decker offers the update.
+**A newer Python.** When a release closes a security fault: change `python-runtime.json`, with the hashes from the `SHA256SUMS` file of
+that build and the sizes of its files. The next decker offers the update.
 
-**What publishing needs.** A place for the file that doesn't move, such as a GitHub Release of a public repository, with the address of
-its folder in `DECKER_PYTHON_URL` when the installers are built. The file must be published before the installers that name it, and
-kept as long as a decker that names it is in use. Changing what is packed changes the hash: raise `PACKING` in `python.mjs`,
-which changes the name of the file, and never replace a file that is out.
+**Another address**, chosen when decker is built. `DECKER_PACKAGE_PYTHON=offer` makes the smaller file and has decker fetch it from
+`DECKER_PYTHON_URL`, the folder of a release. The file must be published before the installers that name it, and kept as long as such a decker is in
+use. Raise `PACKING` in `python.mjs` when what is packed changes, and never replace a file that is out.
+`DECKER_PACKAGE_PYTHON=carry` puts the smaller file in the installer: it is unpacked when the first macro needs it, without a question and without a
+network. CI tries this one on Linux, so that it goes on working.
+
+**For tests**, `DECKER_NO_OTHER_PYTHON=1` makes a computer look as if nobody had installed Python, and `DECKER_PYTHON_COMPONENT` names a
+file on a server of the same computer; any other address there is ignored.
 
 **Not an extension.** An [extension](extensions.md) is plain data and macros, the same files for every system, that a person can read, copy and
 change, and it may come from anybody. This is a set of programs, one for each system, that nobody edits, and the macros of an extension need it to

@@ -69,6 +69,12 @@ export class Macros {
     return this.running !== null;
   }
 
+  /** Whether there are macros besides those that come with decker: the person's, the document's, or an extension's they added. */
+  get hasOwn(): boolean {
+    const added = used(this.list?.extensions ?? []).some((one) => one.scope !== "Decker" && one.macros.length > 0);
+    return added || (this.list?.macros.length ?? 0) > 0;
+  }
+
   /** An entry of a menu that runs a macro. */
   private entry(macro: MacroEntry): MenuEntry {
     const { name, description } = inLanguage(macro);

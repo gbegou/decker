@@ -204,10 +204,10 @@ what a release would be with what exists today, then what is missing for one tha
    of later ones (`old_files.rs`, in [the kinds of test](building.md#what-the-tests-cover)) if a format changed.
 7. **The files**, given to people as you like: a page of GitHub's Releases takes them by hand.
 
-**decker's own Python.** With `DECKER_PACKAGE_PYTHON=carry`, as in CI, `npm run installer` also makes the file that holds it
-(`kit/installer/python.mjs`; it fetches 25 to 45 MB from GitHub), puts it in the installer and prints the size without and with it. With
-`offer` and `DECKER_PYTHON_URL`, decker fetches it instead, and the file in `kit/target/installer/python` is to be published first.
-Without either, decker offers none. See [Python](architecture/python.md).
+**decker's own Python.** No installer has it inside, and there is nothing to publish for it: decker downloads it from the releases of
+python-build-standalone when the person asks. To carry a smaller one, build with `DECKER_PACKAGE_PYTHON=carry npm run installer`
+(`kit/installer/python.mjs`): the size without and with it is printed. With `offer` and `DECKER_PYTHON_URL`, decker fetches that smaller file from a
+release of yours: attach the file from `kit/target/installer/python` to the release first. See [Python](architecture/python.md#deckers-own).
 
 On macOS, once decker is signed: Apple's notarisation looks inside zip files, so an installer that carries this Python needs each program and
 library in it (`bin/python3`, the `.so` files) signed with the same certificate, a hardened runtime and a timestamp, before it is zipped. A program with the

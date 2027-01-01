@@ -167,7 +167,7 @@ function fonts() {
 /** What decker's own Python holds, which decker gets for a person who asks (python.mjs). */
 function ownPython() {
   const text = readFileSync(join(kit, "installer", "python-licences.txt"), "utf8").trim();
-  return [{ name: "decker's own Python", version: "", licence: "PSF-2.0 and others; the whole texts are in its LICENCES.txt", files: [{ name: "python-licences.txt", text }] }];
+  return [{ name: "decker's own Python", version: "", licence: "PSF-2.0 and others; decker downloads it from python-build-standalone when the person asks", files: [{ name: "python-licences.txt", text }] }];
 }
 
 /** What is copied into the source from elsewhere, under a license that asks to be said. */
