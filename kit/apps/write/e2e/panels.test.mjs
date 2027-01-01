@@ -394,7 +394,9 @@ test("the title of a panel stays over its whole width while the panel scrolls", 
   await page.setViewportSize({ width: 1300, height: 300 });
   await page.keyboard.press("F4");
   const inspector = page.locator("[data-pane=inspector]");
-  await inspector.locator("h2").first().waitFor();
+  // The title is there before the fields under it.
+  const fills = () => inspector.evaluate((side) => [side, ...side.querySelectorAll("*")].some((one) => one.querySelector("h2") && one.scrollHeight > one.clientHeight + 40 && getComputedStyle(one).overflowY !== "visible"));
+  await until(fills, "the properties to be taller than the window");
   assert.deepEqual(await covered(inspector), whole, "the properties");
   await page.close();
 });

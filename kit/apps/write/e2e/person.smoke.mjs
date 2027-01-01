@@ -296,6 +296,8 @@ async function python() {
     await writeFile(join(app.settingsFolder, "macros", "hello.py"), '"""Say hello"""\nprint("hello")\n');
     await app.run("[...document.querySelectorAll('[role=menubar] [role=menuitem]')].find((one) => one.innerText.trim() === 'Macros').click()");
     await app.click('[data-menu-entry="Say hello"]');
+    // The lines move down as the Pythons of the computer are found: a click before that falls on the one above.
+    await app.until("return document.querySelector('.pythons li') !== null && document.querySelector('.pythons li[role=presentation]') === null", "the Pythons of this computer");
     await app.click("[data-python=path]");
     const box = await person.fileBox(() => press(app, "Browse…"), real);
     assert.equal(box.title, "Python interpreter");
