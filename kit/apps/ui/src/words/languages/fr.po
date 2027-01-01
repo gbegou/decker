@@ -18067,8 +18067,24 @@ msgid "{1} is not writable ({why}): decker cannot open files"
 msgstr "decker ne peut pas écrire dans {1} ({why}) : il ne peut ouvrir aucun fichier"
 
 #: decker-host/src/diagnosis/doctor.rs
-msgid "{said}; none for {1}"
-msgstr "{said} ; aucun pour {1}"
+msgid "built in for {1}"
+msgstr "intégrés pour {1}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "installed for {1}"
+msgstr "installés pour {1}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "built in for {own}, and installed for {files}"
+msgstr "intégrés pour {own}, et installés pour {files}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "none for {absent}"
+msgstr "aucun pour {absent}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "{said}; none for {absent}"
+msgstr "{said} ; aucun pour {absent}"
 
 #: decker-host/src/diagnosis/doctor.rs
 msgid "none: nothing can be typeset"

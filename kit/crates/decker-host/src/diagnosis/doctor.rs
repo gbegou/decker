@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use decker_container::{Area, Waiting};
 use decker_session::Settings;
+use decker_spell::Source;
 use decker_typeset::Engine;
 
 use super::facts::{asked, registry};
@@ -199,16 +200,31 @@ fn dictionaries() -> Check {
         .into_iter()
         .map(|language| (language, folders.choose(language)))
         .partition(|(_, found)| found.is_some());
-    let found: Vec<String> = found
-        .into_iter()
-        .filter_map(|(language, source)| source.map(|source| format!("{language} ({})", source.describe())))
-        .collect();
-    let mut said = found.join(", ");
+    // Those decker comes with, and those that are files of the computer, each with its file.
+    let (own, files): (Vec<_>, Vec<_>) =
+        found.into_iter().partition(|(_, source)| matches!(source, Some(Source::BuiltIn(_))));
+    let named = |list: Vec<(&str, Option<Source>)>| {
+        let name = |(language, source): (&str, Option<Source>)| match source {
+            Some(Source::File(path)) => format!("{language} ({})", path.display()),
+            _ => language.to_string(),
+        };
+        list.into_iter().map(name).collect::<Vec<_>>().join(", ")
+    };
+    let is_none = own.is_empty() && files.is_empty();
+    // Whole sentences, one inside the other: each is translated by itself (see `Check::told`).
+    let mut said = match (own.is_empty(), files.is_empty()) {
+        (_, true) => format!("built in for {}", named(own)),
+        (true, false) => format!("installed for {}", named(files)),
+        (false, false) => {
+            let (own, files) = (named(own), named(files));
+            format!("built in for {own}, and installed for {files}")
+        }
+    };
     if !absent.is_empty() {
-        let absent: Vec<&str> = absent.into_iter().map(|(language, _)| language).collect();
-        said = format!("{said}; none for {}", absent.join(", "));
+        let absent = named(absent);
+        said = if is_none { format!("none for {absent}") } else { format!("{said}; none for {absent}") };
     }
-    if found.is_empty() {
+    if is_none {
         Check::missing(WHAT, said)
     } else {
         Check::good(WHAT, said)

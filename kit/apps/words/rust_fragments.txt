@@ -338,6 +338,11 @@ decker's Python is not there.
 + fonts: {1}
 + file types: {1}
 + macros: {1}
+built in for {1}
+installed for {1}
+built in for {own}, and installed for {files}
+{said}; none for {absent}
+none for {absent}
 none kept
 kept for 1 document, in {1}: open the document to have it back
 kept for {count} documents, in {1}: open a document to have it back
