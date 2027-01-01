@@ -33,6 +33,9 @@ export const fileNameOf = (name: string): string => name.replace(/[\\/:*?"<>|]+/
 /** The name of a file without its folder: "tides.docx" for "/home/ana/tides.docx". */
 export const fileAt = (path: string): string => path.split(/[\\/]/).pop() ?? "";
 
+/** The folder of a file, on any system: "/home/ana" for "/home/ana/tides.docx". */
+export const folderOf = (path: string): string => path.replace(/[\\/][^\\/]*[\\/]?$/, "") || path.slice(0, 1);
+
 /** The same without its ending, proposed for what is made from it: "tides" for "/home/ana/tides.docx". */
 export const importedName = (path: string): string => fileAt(path).replace(/\.[^.]+$/, "");
 
@@ -110,4 +113,12 @@ export function exportFilter(proposed: string): { filters: FileFilter[]; extensi
   const extension = endingOf(proposed, EXPORT_ENDINGS);
   if (!extension) return { filters: [] };
   return { filters: [fileFilter(EXPORTS[extension as keyof typeof EXPORTS], extension)], extension };
+}
+
+/** The title of a box for exports, from the proposed name: "Export as Word", "Export to folder". */
+export function exportTitle(proposed: string): string {
+  const extension = endingOf(proposed, EXPORT_ENDINGS) as keyof typeof EXPORTS | undefined;
+  if (!extension) return say("file.exportFolder");
+  const format = extension === "png" || extension === "svg" ? extension.toUpperCase() : say(EXPORTS[extension]);
+  return say("file.exportAs", { format });
 }

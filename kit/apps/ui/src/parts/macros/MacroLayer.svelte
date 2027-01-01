@@ -63,6 +63,14 @@
       <p class="soft">{macros.consent.folder}</p>
       <p class="soft">{say("macros.consentFile")}</p>
       <pre>{macros.consent.text}</pre>
+      {#if macros.consent.others.length > 0}
+        <p class="soft">{say("macros.consentOthers", { count: macros.consent.others.length })}</p>
+        <div class="others">
+          {#each macros.consent.others as { name, text } (name)}
+            <details data-consent-file={name}><summary>{name}</summary><pre>{text}</pre></details>
+          {/each}
+        </div>
+      {/if}
       <div class="actions">
         <button type="button" onclick={() => (macros.consent = null)}>{say("macros.cancel")}</button>
         <button type="button" class="main" data-answer="allow" onclick={() => void macros.allow()}>{say("macros.consentAllow")}</button>
@@ -129,7 +137,7 @@
   }
   .soft {
     color: var(--ink-soft);
-    word-break: break-all;
+    overflow-wrap: anywhere;
   }
   pre {
     margin: 0;
@@ -141,6 +149,14 @@
     background: var(--field);
     font-family: var(--mono);
     font-size: var(--text-small);
+  }
+  .others {
+    flex-shrink: 0;
+    max-height: 30vh;
+    overflow: auto;
+  }
+  summary {
+    cursor: pointer;
   }
   label {
     display: flex;

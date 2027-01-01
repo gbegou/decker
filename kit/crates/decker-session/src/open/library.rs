@@ -41,12 +41,14 @@ impl OpenDocument {
     /// among them: it is read here the first time.
     pub fn names(&mut self) -> Names<'_> {
         self.library.load(false);
+        self.notation_library.load(false);
         Names {
             document: Some(&self.document),
             others: self.alone.as_ref().map_or_else(Others::default, Alone::others),
             language: &self.document.meta.language,
             companions: &self.companions,
             library: self.library.source(),
+            notation_library: self.notation_library.set(),
         }
     }
 

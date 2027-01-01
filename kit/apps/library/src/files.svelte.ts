@@ -1,6 +1,6 @@
 // The files a person gives the window of a bibliography: dropped on it, chosen in a box, and later put
-// in their folder. Which file goes where is said here, once: references are read, a PDF finds or makes
-// its entry, and any other file is attached to the entry it is dropped on.
+// in their folder. Which file goes where is said here, once: references are read, a file is attached to the entry it is
+// dropped on, and a PDF dropped elsewhere, or with others, finds or makes its entry.
 
 import { say } from "$ui/words/words";
 import type { OpenLibrary } from "$ui/library/open.svelte";
@@ -15,7 +15,7 @@ import type { Tools } from "./tools";
 export interface Target {
   /** The entry under them; `null` for none. */
   key: string | null;
-  /** Whether they are over the list of its files, where a PDF is attached to it too. */
+  /** Whether they are over the list of its files, where several PDF files are attached to it too. */
   files: boolean;
 }
 
@@ -68,13 +68,17 @@ export class Files {
 
   /** Whether files dropped at `target` are only attached there: nothing that is typed is left for it. */
   onlyAttached(files: Dropped[], target: Target): boolean {
-    return files.every((file) => this.goesTo(file, target) !== null);
+    return files.every((file) => this.goesTo(file, target, files) !== null);
   }
 
-  /** The entry a dropped file is attached to; `null` for one that finds its own way. */
-  private goesTo(file: Dropped, target: Target): string | null {
+  /**
+   * The entry a dropped file is attached to; `null` for one that finds its own way: references, and papers dropped
+   * together, which hardly are all of the entry that happens to be under them.
+   */
+  private goesTo(file: Dropped, target: Target, all: Dropped[]): string | null {
     const ending = endingOf(file);
-    return REFERENCES.includes(ending) || ending === "" || (ending === "pdf" && !target.files) ? null : target.key;
+    const papers = ending === "pdf" && all.filter((one) => endingOf(one) === "pdf").length > 1;
+    return REFERENCES.includes(ending) || ending === "" || (papers && !target.files) ? null : target.key;
   }
 
   /** Takes the files dropped or chosen. */
@@ -83,7 +87,7 @@ export class Files {
     const given: Given[] = [];
     const refused: string[] = [];
     for (const file of files) {
-      const [ending, key] = [endingOf(file), this.goesTo(file, target)];
+      const [ending, key] = [endingOf(file), this.goesTo(file, target, files)];
       if (ending === "pdf" || key !== null) given.push({ file, key });
       // First, and each by itself: a paper then finds the entry that comes with it.
       else if ([...REFERENCES, ...PERHAPS].includes(ending)) await this.read(file);

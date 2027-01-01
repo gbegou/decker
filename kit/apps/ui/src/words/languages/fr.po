@@ -350,6 +350,12 @@ msgctxt "paste.help"
 msgid "Insert the clipboard with its formatting: text, headings, lists, tables or pictures."
 msgstr "Insérer le contenu du presse-papiers avec sa mise en forme : texte, titres, listes, tableaux ou images."
 
+#. status
+#: editing
+msgctxt "paste.picturesLeft"
+msgid "{count} {count|picture was|pictures were} not pasted. To add one, copy the picture itself in the other program, then paste it here."
+msgstr "{count} {count|image n’a pas été collée|images n’ont pas été collées}. Pour en ajouter une, copiez l’image elle-même dans l’autre programme, puis collez-la ici."
+
 #. command
 #: editing
 msgctxt "pastePlain"
@@ -1481,8 +1487,8 @@ msgstr "Exporté vers {path}"
 #. status
 #: write
 msgctxt "export.doneSeveral"
-msgid "Exported {count} {count|file|files} to {folder}: {files}"
-msgstr "{count} {count|fichier exporté|fichiers exportés} dans {folder} : {files}"
+msgid "Exported {count} {count|file|files} to the folder {folder} ({files})"
+msgstr "{count} {count|fichier exporté|fichiers exportés} dans le dossier {folder} ({files})"
 
 #. status
 #: write
@@ -3065,14 +3071,14 @@ msgstr "Citations et renvois"
 #. empty
 #: write
 msgctxt "completion.nothing"
-msgid "Nothing to refer to yet. Your figures, equations, sections and acronyms show here."
-msgstr "Rien à quoi renvoyer pour l’instant. Vos figures, vos équations, vos sections et vos acronymes apparaîtront ici."
+msgid "Nothing to refer to yet. Your figures, equations, sections, acronyms and notations show here."
+msgstr "Rien à quoi renvoyer pour l’instant. Vos figures, équations, sections, acronymes et notations apparaissent ici."
 
 #. empty
 #: write
 msgctxt "completion.unknown"
-msgid "No match for “{name}”. To cite an entry that is not in the bibliography, add it first with Insert ▸ Entries from .bib file. Type a space to keep the text as it is."
-msgstr "Rien ne correspond à « {name} ». Pour citer une entrée absente de la bibliographie, ajoutez-la d’abord avec Insertion ▸ Entrées d’un fichier .bib. Tapez une espace pour garder le texte tel quel."
+msgid "No match for “{name}” in the document or in your libraries. To add a paper, use Insert ▸ Entries from .bib file. To add an acronym or a notation, use Insert ▸ New notation. Type a space to keep the text as it is."
+msgstr "Rien pour « {name} » dans le document ni dans vos bibliothèques. Pour ajouter un article, utilisez Insertion ▸ Entrées d’un fichier .bib. Pour ajouter un acronyme ou une notation, utilisez Insertion ▸ Nouvelle notation. Tapez une espace pour garder le texte tel quel."
 
 #. empty
 #: write
@@ -3103,6 +3109,18 @@ msgstr "Tapez un nom ou un mot du titre pour trouver un article dans votre bibli
 msgctxt "completion.LibraryEntry"
 msgid "Your library"
 msgstr "Votre bibliothèque"
+
+#. heading
+#: write
+msgctxt "completion.LibraryAcronym"
+msgid "Notation library"
+msgstr "Bibliothèque de notations"
+
+#. heading
+#: write
+msgctxt "completion.LibraryNotation"
+msgid "Notation library"
+msgstr "Bibliothèque de notations"
 
 #. heading
 #: write
@@ -9772,6 +9790,12 @@ msgstr "Répété : {time}"
 
 #. status
 #: talk
+msgctxt "talk.onTime"
+msgid "On time"
+msgstr "À l’heure"
+
+#. status
+#: talk
 msgctxt "talk.ahead"
 msgid "{time} ahead"
 msgstr "{time} d’avance"
@@ -9973,6 +9997,12 @@ msgstr "Arrêter"
 msgctxt "macros.done"
 msgid "Macro finished. Undo reverts all its changes at once."
 msgstr "Macro terminée. Annuler défait toutes ses modifications d’un coup."
+
+#. status
+#: macros
+msgctxt "macros.doneOnly"
+msgid "Macro finished, with no changes"
+msgstr "Macro terminée, sans modification"
 
 #. error
 #: macros
@@ -10297,6 +10327,12 @@ msgstr "Exécuter la macro"
 msgctxt "macros.consentFile"
 msgid "Macro code"
 msgstr "Code de la macro"
+
+#. hint
+#: macros
+msgctxt "macros.consentOthers"
+msgid "Your answer also covers {count} other {count|file|files} in the same folder. Click a name to read it."
+msgstr "Votre réponse vaut aussi pour {count} {count|autre fichier|autres fichiers} du même dossier. Cliquez sur un nom pour le lire."
 
 #. status
 #: macros
@@ -12215,8 +12251,8 @@ msgstr "Aucune entrée ne correspond. Modifiez ou effacez la recherche."
 #. hint
 #: library
 msgctxt "manager.drop"
-msgid "Drop PDF, .bib or .ris files to add them. Drop any other file on an entry to attach it."
-msgstr "Déposez des fichiers PDF, .bib ou .ris pour les ajouter. Déposez un autre fichier sur une entrée pour l’y joindre."
+msgid "Drop PDF, .bib or .ris files to add them. Drop one file on an entry to attach it."
+msgstr "Déposez des fichiers PDF, .bib ou .ris pour les ajouter. Déposez un fichier sur une entrée pour le joindre à celle-ci."
 
 #. command
 #: library
@@ -14086,9 +14122,123 @@ msgstr "Dossier"
 
 #. command
 #: files
+msgctxt "file.openDocument"
+msgid "Open document"
+msgstr "Ouvrir un document"
+
+#. command
+#: files
+msgctxt "file.openPresentation"
+msgid "Open presentation"
+msgstr "Ouvrir une présentation"
+
+#. command
+#: files
 msgctxt "file.openFolder"
 msgid "Open folder"
 msgstr "Ouvrir un dossier"
+
+#. command
+#: files
+msgctxt "file.import"
+msgid "Import file"
+msgstr "Importer un fichier"
+
+#. command
+#: files
+msgctxt "file.chooseWord"
+msgid "Choose Word document"
+msgstr "Choisir un document Word"
+
+#. command
+#: files
+msgctxt "file.choosePicture"
+msgid "Choose picture"
+msgstr "Choisir une image"
+
+#. command
+#: files
+msgctxt "file.chooseVideo"
+msgid "Choose video"
+msgstr "Choisir une vidéo"
+
+#. command
+#: files
+msgctxt "file.choosePresentation"
+msgid "Choose presentation"
+msgstr "Choisir une présentation"
+
+#. command
+#: files
+msgctxt "file.chooseLibrary"
+msgid "Choose library"
+msgstr "Choisir une bibliothèque"
+
+#. command
+#: files
+msgctxt "file.chooseBank"
+msgid "Choose question bank"
+msgstr "Choisir une banque de questions"
+
+#. command
+#: files
+msgctxt "file.chooseCiting"
+msgid "Choose document"
+msgstr "Choisir un document"
+
+#. command
+#: files
+msgctxt "file.chooseFolder"
+msgid "Choose folder"
+msgstr "Choisir un dossier"
+
+#. command
+#: files
+msgctxt "file.addPapers"
+msgid "Add files"
+msgstr "Ajouter des fichiers"
+
+#. command
+#: files
+msgctxt "file.addPictures"
+msgid "Add pictures"
+msgstr "Ajouter des images"
+
+#. command
+#: files
+msgctxt "file.attach"
+msgid "Attach file"
+msgstr "Joindre un fichier"
+
+#. command
+#: files
+msgctxt "file.saveAs"
+msgid "Save as"
+msgstr "Enregistrer sous"
+
+#. command
+#: files
+msgctxt "file.saveLayouts"
+msgid "Save layouts"
+msgstr "Enregistrer des mises en page"
+
+#. command
+#: files
+msgctxt "file.saveDiagnostics"
+msgid "Save diagnostics"
+msgstr "Enregistrer le diagnostic"
+
+#. command
+#: files
+msgctxt "file.exportAs"
+msgid "Export as {format}"
+msgstr "Exporter en {format}"
+
+#. command
+#: files
+msgctxt "file.exportFolder"
+msgid "Export to folder"
+msgstr "Exporter dans un dossier"
 
 #. command
 #: files
@@ -15239,8 +15389,8 @@ msgstr "Marqueurs différents"
 #. explain
 #: editions
 msgctxt "only.hint"
-msgid "Choose nothing to have it everywhere. A tag such as teacher is for the editions that show it: only the editions that show one of them have this block."
-msgstr "Ne choisissez rien pour l’avoir partout. Un marqueur comme enseignant est destiné aux éditions qui l’affichent : seules les éditions qui affichent l’un d’eux contiennent ce bloc."
+msgid "With no tag, this block is in every edition. With tags, it is only in the editions that show one of them."
+msgstr "Sans marqueur, ce bloc est dans toutes les éditions. Avec des marqueurs, il n’est que dans les éditions qui affichent l’un d’eux."
 
 #. hint
 #: editions
@@ -15251,8 +15401,8 @@ msgstr "Dans une partie marquée {tags} : une édition doit l’afficher aussi.
 #. explain
 #: editions
 msgctxt "only.slideHint"
-msgid "Choose nothing to have the slide everywhere. Talk and Handout are the two editions every presentation has. A tag such as short is for the editions that show it. Draft keeps the slide out of all of them."
-msgstr "Ne choisissez rien pour avoir la diapositive partout. Exposé et Polycopié sont les deux éditions que toute présentation possède. Un marqueur comme court est destiné aux éditions qui l’affichent. Brouillon tient la diapositive hors de toutes."
+msgid "With nothing checked, the slide is in every edition. Check Talk or Handout to keep it to that one. With tags, it is only in the editions that show one of them. Draft leaves it out of all editions."
+msgstr "Si rien n’est coché, la diapositive est dans toutes les éditions. Cochez Exposé ou Polycopié pour la garder dans cette édition seulement. Avec des marqueurs, elle n’est que dans les éditions qui affichent l’un d’eux. Brouillon la retire de toutes les éditions."
 
 #. option
 #: editions
@@ -15511,6 +15661,10 @@ msgstr "note : mise en forme d’origine gardée pour {1}, car la présentation
 #: decker-cli/src/diagnose.rs
 msgid "Could not find {1}"
 msgstr "{1} est introuvable"
+
+#: decker-cli/src/doctor.rs
+msgid "{missing} of these need fixing"
+msgstr "À réparer : {missing}"
 
 #: decker-cli/src/export.rs
 msgid "A document can be exported as latex, word, pandoc or typst."
@@ -17848,6 +18002,106 @@ msgstr "Impossible de comparer les versions : {1}."
 msgid "This version has no document."
 msgstr "Cette version n’a pas de document."
 
+#: decker-host/src/diagnosis/doctor.rs
+msgid "[missing]"
+msgstr "[manque]"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "[BROKEN]"
+msgstr "[CASSÉ]"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "none kept"
+msgstr "aucun"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "kept for 1 document, in {1}: open the document to have it back"
+msgstr "gardé pour 1 document, dans {1} : ouvrez le document pour le retrouver"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "kept for {count} documents, in {1}: open a document to have it back"
+msgstr "gardé pour {count} documents, dans {1} : ouvrez un document pour le retrouver"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "the system does not say where this program is"
+msgstr "le système ne dit pas où est ce programme"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "decker.exe is not there: `decker` does not work in a terminal; install it again"
+msgstr "decker.exe n’est pas là : `decker` ne fonctionne pas dans un terminal ; réinstallez-le"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "one for everything, {1}"
+msgstr "un seul pour tout, {1}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "WebView2 is missing: the apps cannot open. Install it from Microsoft."
+msgstr "WebView2 manque : les applications ne peuvent pas s’ouvrir. Installez-le depuis le site de Microsoft."
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "WebKit, which comes with the system"
+msgstr "WebKit, fourni avec le système"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "WebKitGTK 4.1 is missing: the apps cannot open. Install it with the package manager."
+msgstr "WebKitGTK 4.1 manque : les applications ne peuvent pas s’ouvrir. Installez-le avec le gestionnaire de paquets."
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "no home folder: decker keeps no settings and no logs"
+msgstr "pas de dossier personnel : decker ne garde ni réglages ni journaux"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "{1} is writable"
+msgstr "decker peut écrire dans {1}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "{1} is not writable ({why})"
+msgstr "decker ne peut pas écrire dans {1} ({why})"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "{1} is writable; {left} in use or left over"
+msgstr "decker peut écrire dans {1} ; utilisés ou laissés : {left}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "{1} is not writable ({why}): decker cannot open files"
+msgstr "decker ne peut pas écrire dans {1} ({why}) : il ne peut ouvrir aucun fichier"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "{said}; none for {1}"
+msgstr "{said} ; aucun pour {1}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "none: nothing can be typeset"
+msgstr "aucune : rien ne peut être composé"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "{1} font families included"
+msgstr "{1} familles de polices incluses"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "said by the apps themselves on macOS"
+msgstr "sur macOS, les applications les déclarent elles-mêmes"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid ".dkw opens with {document}, .dks with {presentation}"
+msgstr ".dkw s’ouvre avec {document}, .dks avec {presentation}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "double-clicking a .dkw or .dks file does not open decker: reinstall it"
+msgstr "un double-clic sur un fichier .dkw ou .dks n’ouvre pas decker : réinstallez-le"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "Python {1} at {path}"
+msgstr "Python {1}, {path}"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "Python is installed, but the decker package of the apps is missing"
+msgstr "Python est installé, mais le paquet decker des applications manque"
+
+#: decker-host/src/diagnosis/doctor.rs
+msgid "Python was not found"
+msgstr "Python est introuvable"
+
 #: decker-host/src/drawing.rs
 msgid "{source} is not a drawing of the document."
 msgstr "{source} n’est pas un dessin du document."
@@ -17879,6 +18133,14 @@ msgstr "Vous avez déjà une copie : {1}. Renommez-la pour en créer une autre.
 #: decker-host/src/extensions/find.rs
 msgid "Not used: another extension has the id {1}."
 msgstr "Non utilisée : une autre extension a l’identifiant {1}."
+
+#: decker-host/src/extensions/find.rs
+msgid "It adds nothing: {missing}, named in {MANIFEST}, is not in the folder."
+msgstr "Elle n’ajoute rien : {missing}, nommé dans {MANIFEST}, n’est pas dans le dossier."
+
+#: decker-host/src/extensions/find.rs
+msgid "It adds nothing that decker knows. In {MANIFEST}, write [[macros]] on a line for each macro, and its file under it, such as file = \"mark.py\"."
+msgstr "Elle n’ajoute rien que decker connaisse. Dans {MANIFEST}, écrivez [[macros]] sur une ligne pour chaque macro, et son fichier dessous, par exemple file = \"mark.py\"."
 
 #: decker-host/src/extensions/find.rs
 msgid "There is no template {id}. Check that its extension is on."
@@ -18013,8 +18275,12 @@ msgid "Only a macro that runs can ask the person."
 msgstr "Seule une macro en cours d’exécution peut poser une question."
 
 #: decker-host/src/macros/mod.rs
-msgid "The macro \"{1}\" is already running. Wait until it ends, or stop it in the Macros menu."
-msgstr "La macro « {1} » est déjà en cours. Attendez la fin, ou arrêtez-la dans le menu Macros."
+msgid "Saving waits until the macro \"{1}\" has your answer. Answer it in the Macros panel, or cancel it there."
+msgstr "L’enregistrement attend votre réponse à la macro « {1} ». Répondez dans le panneau Macros, ou annulez-la là-bas."
+
+#: decker-host/src/macros/mod.rs
+msgid "The macro \"{1}\" is running. Wait until it ends, or stop it in the Macros menu."
+msgstr "La macro « {1} » est en cours. Attendez sa fin, ou arrêtez-la dans le menu Macros."
 
 #: decker-host/src/macros/python.rs
 msgid "Macros need Python {1}.{2} or newer."
@@ -18025,20 +18291,20 @@ msgid "There is no Python at {1}. Choose the Python program."
 msgstr "Aucun Python à l’emplacement {1}. Choisissez le programme Python."
 
 #: decker-host/src/macros/python.rs
-msgid "Python was not found. Macros need Python 3.10 or newer. Install it from python.org (or with the package manager of your system), then choose Macros ▸ Python interpreter."
-msgstr "Python est introuvable. Les macros ont besoin de Python 3.10 ou plus récent. Installez-le depuis python.org (ou avec le gestionnaire de paquets de votre système), puis choisissez Macros ▸ Interpréteur Python."
+msgid "Macros need Python 3.10 or newer, and decker found none on this computer."
+msgstr "Les macros demandent Python 3.10 ou plus récent, et decker n’en a pas trouvé sur cet ordinateur."
 
 #: decker-host/src/macros/python.rs
-msgid "Could not start {name}: {why}. Choose another in Macros ▸ Python interpreter."
-msgstr "Impossible de lancer {name} : {why}. Choisissez-en un autre dans Macros ▸ Interpréteur Python."
+msgid "Could not start {name}: {why}."
+msgstr "Impossible de démarrer {name} : {why}."
 
 #: decker-host/src/macros/python.rs
-msgid "{name} is not a working Python. Choose another in Macros ▸ Python interpreter."
-msgstr "{name} n’est pas un Python qui fonctionne. Choisissez-en un autre dans Macros ▸ Interpréteur Python."
+msgid "{name} is not a working Python."
+msgstr "{name} n’est pas un Python qui fonctionne."
 
 #: decker-host/src/macros/python.rs
-msgid "{name} is Python {version}. {why} Choose another in Macros ▸ Python interpreter."
-msgstr "{name} est Python {version}. {why} Choisissez-en un autre dans Macros ▸ Interpréteur Python."
+msgid "{name} is Python {version}. {why}"
+msgstr "{name} est Python {version}. {why}"
 
 #: decker-host/src/macros/python.rs
 msgid "{name} (Python {version}) could not import the decker_kit package ({last}). The copy included in decker was {1}."
@@ -18065,8 +18331,8 @@ msgid "{path} has changed since you allowed it. Run the macro again."
 msgstr "{path} a changé depuis que vous l’avez autorisée. Exécutez la macro à nouveau."
 
 #: decker-host/src/macros/run.rs
-msgid "Python was not found."
-msgstr "Python est introuvable."
+msgid "{why} Choose a Python in Macros ▸ Python interpreter."
+msgstr "{why} Choisissez un Python dans Macros ▸ Interpréteur Python."
 
 #: decker-host/src/macros/run.rs
 msgid "A macro is already running on this document. Stop it first."
@@ -18347,6 +18613,10 @@ msgstr "Aucune notice trouvée pour {0}. Vérifiez le DOI."
 #: decker-papers/src/lookup.rs
 msgid "Could not reach doi.org. Check the network connection, then try again."
 msgstr "doi.org est injoignable. Vérifiez la connexion au réseau, puis réessayez."
+
+#: decker-papers/src/lookup.rs
+msgid "The proxy of your network refused the connection to doi.org. Ask the person who runs the network to allow doi.org, or try another network."
+msgstr "Le proxy de votre réseau a refusé la connexion à doi.org. Demandez à la personne qui gère le réseau d’autoriser doi.org, ou essayez un autre réseau."
 
 #: decker-papers/src/lookup.rs
 msgid "doi.org took too long to answer. Try again later."
@@ -19189,6 +19459,10 @@ msgid "Paste"
 msgstr "Coller"
 
 #: decker-session/src/open/input/insert.rs
+msgid "Insert from library"
+msgstr "Insérer depuis la bibliothèque"
+
+#: decker-session/src/open/input/insert.rs
 msgid "Insert cross-reference"
 msgstr "Insérer un renvoi"
 
@@ -19203,10 +19477,6 @@ msgstr "un acronyme"
 #: decker-session/src/open/library.rs
 msgid "Choose the picture library in decker Library."
 msgstr "Choisissez la bibliothèque d’images dans decker Library."
-
-#: decker-session/src/open/library_pictures.rs
-msgid "Insert from library"
-msgstr "Insérer depuis la bibliothèque"
 
 #: decker-session/src/open/notations.rs
 msgid "Change notation"
@@ -19451,6 +19721,10 @@ msgstr "Ce mot n’est plus là."
 #: decker-session/src/slides/spell.rs
 msgid "Could not change the speaker notes."
 msgstr "Impossible de modifier les notes de l’orateur."
+
+#: decker-session/src/slides/typing/atoms.rs
+msgid "Insert notation"
+msgstr "Insérer une notation"
 
 #: decker-session/src/slides/typing/atoms.rs
 msgid "Insert citation"
@@ -20495,3 +20769,39 @@ msgstr "Citation : {words}"
 #: words/rust_fragments.txt
 msgid "it ended at once"
 msgstr "le programme s’est arrêté aussitôt"
+
+#: words/rust_fragments.txt
+msgid "programs: {1}"
+msgstr "programmes : {1}"
+
+#: words/rust_fragments.txt
+msgid "web view: {1}"
+msgstr "vue web : {1}"
+
+#: words/rust_fragments.txt
+msgid "settings folder: {1}"
+msgstr "dossier des réglages : {1}"
+
+#: words/rust_fragments.txt
+msgid "working folders: {1}"
+msgstr "dossiers de travail : {1}"
+
+#: words/rust_fragments.txt
+msgid "unsaved work: {1}"
+msgstr "travail non enregistré : {1}"
+
+#: words/rust_fragments.txt
+msgid "dictionaries: {1}"
+msgstr "dictionnaires : {1}"
+
+#: words/rust_fragments.txt
+msgid "fonts: {1}"
+msgstr "polices : {1}"
+
+#: words/rust_fragments.txt
+msgid "file types: {1}"
+msgstr "types de fichiers : {1}"
+
+#: words/rust_fragments.txt
+msgid "macros: {1}"
+msgstr "macros : {1}"

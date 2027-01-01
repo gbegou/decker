@@ -24,7 +24,7 @@ use std::path::Path;
 
 use decker_session::create_from;
 
-pub(crate) use agreed::Agreement;
+pub(crate) use agreed::{files_in, Agreement};
 pub(crate) use copy::{copy, is_outdated};
 pub(crate) use find::{all, Beside};
 pub use types::{Extension, ExtensionScope, InLanguage, TemplateEntry};

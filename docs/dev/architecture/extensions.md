@@ -148,7 +148,7 @@ Four pieces are in decker itself, and work without Python. The extension has the
 | New exam | **New exam…** | template `exams/exam` | Nothing: it is the same document, and needs no Python either |
 | Questions from bank | Insert menu | `pick_questions` | The last bank is not remembered, there is no list of the banks beside it, and it does not add up the points while you check. Renamed values and what is missing are not told |
 | New variant | Notations | `new_variant` | Nothing: it asks for the numbers in one form, which the built-in does not |
-| Points and check | `$val.points$`, `$val.exercisePoints$`, Problems | `points_totals`, `check_answer_key` | They do not follow a change: run them again. `$val.total$` is the same in every edition, where `$val.points$` is that of the edition. The check does find questions without any solution, which Problems leaves out |
+| Points and check | `$val.points$`, `$val.exercisePoints$`, Problems | `points_totals`, `check_answer_key` | They do not follow a change: run them again. The check does find questions without any solution, which Problems leaves out |
 
 The extension alone has: questions drawn at random, first page, several drawn variants, marking grid, every copy exported.
 

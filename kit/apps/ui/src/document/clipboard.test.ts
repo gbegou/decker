@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ClipboardContents } from "../backend/backend";
-import { hasContent, planPaste } from "./clipboard";
+import { hasContent, picturesIn, planPaste } from "./clipboard";
 
 /** A clipboard with some of its parts. */
 function clip(parts: Partial<ClipboardContents>): ClipboardContents {
@@ -40,6 +40,11 @@ describe("planPaste", () => {
   it("makes a figure of a picture, also when the HTML is only its tag", () => {
     expect(planPaste(clip({ picture }), null, "auto")).toEqual({ type: "picture", picture });
     expect(planPaste(clip({ picture, html: '<img src="a.png">' }), null, "auto")).toEqual({ type: "picture", picture });
+  });
+
+  it("counts the pictures a paste leaves out, without the dots that count readers", () => {
+    expect(picturesIn('<p>A <img src="https://a.test/b.png" alt=""> b</p><img width="1" height="1" src="c.gif"><!-- <img src="d.png"> -->')).toBe(1);
+    expect(picturesIn('<p>A</p><img width=100 src="e.png">')).toBe(1);
   });
 
   it("pastes nothing from an empty clipboard", () => {

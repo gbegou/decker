@@ -11,6 +11,7 @@ import type { Carried } from "../wire/Carried";
 import type { Reply } from "../wire/Reply";
 import type { SlidesOverview } from "../wire/SlidesOverview";
 import type { OpenPresentation } from "./open.svelte";
+import { say } from "../words/words";
 
 /** Whether something did not come along, that the person should know of. */
 export function incomplete(carried: Carried): boolean {
@@ -82,7 +83,7 @@ export class Reuse {
 
   /** Asks where, and writes the layouts of this presentation as a file of layouts. Gives where. */
   async saveLayouts(): Promise<string | null> {
-    const path = await this.backend.chooseTarget(`${this.presentation.name}.dkl`);
+    const path = await this.backend.chooseTarget(`${this.presentation.name}.dkl`, say("file.saveLayouts"));
     if (!path) return null;
     this.presentation.flush();
     const reply = await this.ask({ type: "LayoutsSave", value: { session: this.presentation.session, path } });

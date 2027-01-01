@@ -3,7 +3,7 @@
   decker Talk it chooses the edition presented.
 -->
 <script lang="ts">
-  import { EVERYTHING, editionName } from "../document/editions.svelte";
+  import { EVERYTHING, editionName, HANDOUT, TALK } from "../document/editions.svelte";
   import type { Edition } from "../wire/Edition";
   import { say } from "../words/words";
   import ContextMenu, { type Line } from "./ContextMenu.svelte";
@@ -40,11 +40,14 @@
     });
   });
 
+  /** What is said beside an edition: the tags it shows, but for the two whose name is their tag. */
+  const noteOf = (edition: Edition): string => (slides && [TALK, HANDOUT].includes(edition.id) ? "" : edition.shows.join(", "));
+
   const lines = $derived(
     (editions ?? []).map(
       (edition): Line => ({
         label: editionName(edition, slides),
-        note: isEmpty(edition) ? say("edition.empty") : edition.shows.join(", "),
+        note: isEmpty(edition) ? say("edition.empty") : noteOf(edition),
         enabled: !isEmpty(edition),
         name: edition.id || "untagged",
         rule: edition.id === EVERYTHING,

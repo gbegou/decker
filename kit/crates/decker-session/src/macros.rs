@@ -61,6 +61,8 @@ pub struct MacroEnd {
     /// Whether the document was put back as it was before the run (always when the run did not
     /// end in [`MacroOutcome::Done`]).
     pub restored: bool,
+    /// Whether it changed the document, so that there is something for Undo to take back.
+    pub changed: bool,
 }
 
 /// What happens in a run, in order.

@@ -179,6 +179,10 @@ test("Escape closes the times of a rehearsal, and the talk goes on where it was"
   await page.keyboard.press("Escape");
   await times.waitFor({ state: "detached" });
   assert.equal(await placeOf(page), place);
+  // The next talk begins on time.
+  await page.keyboard.press("Home");
+  await page.locator("[data-command=timerReset]").click();
+  await page.locator("[data-pace]").getByText("On time").waitFor();
   // With nothing open, Escape still ends it.
   await page.keyboard.press("Escape");
   await page.locator("[data-place]").waitFor({ state: "detached" });
@@ -208,9 +212,15 @@ test("another edition is presented, in the audience's window too", async () => {
   const audience = await openAudience(page);
   await placeIs(page, "Slide 1 of 3");
   const choose = async (name) => {
-    await page.locator("[data-command=talkEdition]").click();
+    await page.getByRole("button", { name: "Edition…" }).getByText("Edition…").click();
     await page.getByRole("menu", { name: "Edition" }).getByText(name, { exact: true }).click();
   };
+  await page.getByRole("button", { name: "Edition…" }).click();
+  const list = page.getByRole("menu", { name: "Edition" });
+  const names = async () => (await list.getByRole("menuitemcheckbox").allInnerTexts()).map((name) => name.replace(/\s+/g, " ").trim());
+  await until(async () => (await names()).length === 4, "the four editions");
+  assert.deepEqual((await names()).sort(), ["Every slide", "Handout", "Short version handout", "Talk"]);
+  await page.keyboard.press("Escape");
   await choose("Short version");
   await placeIs(page, "Slide 1 of 4");
   await page.keyboard.press("End");

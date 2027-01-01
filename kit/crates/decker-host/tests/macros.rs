@@ -130,7 +130,7 @@ fn a_macro_changes_the_open_document_as_one_step_of_undo() {
     );
     let before = words(&window);
     let end = run(&window, &path);
-    assert_eq!(end.outcome, MacroOutcome::Done, "{end:?}");
+    assert_eq!((end.outcome, end.changed), (MacroOutcome::Done, true), "{end:?}");
     let after = words(&window);
     assert_eq!(after.len(), before.len() + 2, "{after:?}");
     // One Undo takes both back: the step is the macro's.
@@ -192,7 +192,7 @@ fn the_window_cannot_edit_while_a_macro_runs_and_stop_puts_the_document_back() {
     }
     let typed = on(&window.host, "Input", json!({"input": {"type": "Undo"}}));
     assert_eq!(typed["type"], "Failed", "{typed}");
-    assert!(typed["value"].as_str().is_some_and(|why| why.contains("is already running")), "{typed}");
+    assert!(typed["value"].as_str().is_some_and(|why| why.contains("is running")), "{typed}");
     // Reading is allowed.
     assert_eq!(on(&window.host, "Source", json!({}))["type"], "Source");
     let again = on(&window.host, "RunMacro", json!({"path": path, "consent": true}));
@@ -212,6 +212,7 @@ fn the_macros_of_a_document_are_listed_by_name_and_asked_about_once() {
     let window = document();
     let path =
         write_macro(&window, "tidy_up.py", "\"\"\"Tidy the headings\n\nMakes them tidy.\n\"\"\"\nprint('ran')\n");
+    write_macro(&window, "_tools.py", "HOW = 1\n");
     let listed = on(&window.host, "MacroList", json!({}));
     let first = &listed["value"]["macros"][0];
     assert_eq!(first["name"], "Tidy the headings", "{listed}");
@@ -222,8 +223,9 @@ fn the_macros_of_a_document_are_listed_by_name_and_asked_about_once() {
     let asked = on(&window.host, "RunMacro", json!({"path": path, "consent": false}));
     assert_eq!(asked["type"], "MacroNeedsConsent", "{asked}");
     assert!(asked["value"]["text"].as_str().is_some_and(|text| text.contains("print('ran')")));
+    assert_eq!(asked["value"]["others"], json!([{"name": "_tools.py", "text": "HOW = 1\n"}]), "what it imports too");
     let end = run(&window, &path);
-    assert_eq!(end.outcome, MacroOutcome::Done, "{end:?}");
+    assert_eq!((end.outcome, end.changed), (MacroOutcome::Done, false), "it only prints: {end:?}");
 
     // Agreed for this document: no question the next time, and the list says so.
     let again = on(&window.host, "RunMacro", json!({"path": path, "consent": false}));
@@ -335,6 +337,9 @@ fn a_macro_asks_the_person_and_waits_for_the_answer() {
     let started = on(&window.host, "RunMacro", json!({"path": path, "consent": true}));
     assert_eq!(started["type"], "Done", "{started}");
     assert_eq!(asked(&window), ["Height", "Place"]);
+    // Nothing is saved meanwhile, and the person is told what to do about it.
+    let save = on(&window.host, "Save", json!({}));
+    assert!(save["value"].as_str().is_some_and(|why| why.contains("Saving waits") && why.contains("answer")), "{save}");
     // A window that opens now shows the question too.
     let list = on(&window.host, "MacroList", json!({}));
     assert_eq!(list["value"]["asking"]["title"], "Tide", "{list}");
@@ -397,6 +402,23 @@ fn an_extension_of_decker_runs_without_a_question_and_its_macros_are_copied() {
     assert_eq!(extension(&window, "exams")["is_on"], false);
     let slides = presentation();
     assert_eq!(extension(&slides, "exams")["macros"], json!([]), "it is for documents");
+}
+
+#[test]
+fn an_extension_that_adds_nothing_says_why() {
+    let window = document();
+    let put = |id: &str, more: &str| {
+        let folder = window.settings.path().join("extensions").join(id);
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let manifest = format!("id = '{id}'\nname = '{id}'\nversion = '1.0.0'\n{more}");
+        std::fs::write(folder.join("extension.toml"), manifest).expect("written");
+        std::fs::write(folder.join("mark.py"), "print('marked')\n").expect("written");
+        extension(&window, id)["problem"].as_str().map(String::from)
+    };
+    assert!(put("empty", "").expect("why").contains("[[macros]]"));
+    assert!(put("misspelled", "[[macro]]\nfile = 'mark.py'\n").expect("why").contains("file = \"mark.py\""));
+    assert!(put("elsewhere", "[[macros]]\nfile = 'marks.py'\n").expect("why").contains("marks.py"));
+    assert_eq!(put("labs", "[[macros]]\nfile = 'mark.py'\n[[macros]]\nfile = 'later.py'\n"), None);
 }
 
 #[test]

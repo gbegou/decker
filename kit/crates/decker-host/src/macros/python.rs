@@ -305,23 +305,23 @@ pub(crate) fn usable(
 }
 
 /// The sentence for a computer with no Python at all.
-const NOT_FOUND: &str = "Python was not found. Macros need Python 3.10 or newer. Install it from python.org (or \
- with the package manager of your system), then choose Macros ▸ Python interpreter.";
+const NOT_FOUND: &str = "Macros need Python 3.10 or newer, and decker found none on this computer.";
 
 /// Starts a Python to see its version and whether it imports the package. Gives the version,
-/// or the sentence that says why it cannot run macros.
+/// or the sentence that says why it cannot run macros. What to do about it is for who shows it: in the list
+/// of Pythons, the person is choosing another already.
 fn probe(program: &Program, package: Option<&Path>) -> Result<String, String> {
     let name = program.path.display();
     let output = program.command(package).args(ASK_VERSION).output().map_err(|error| {
         let why = decker_disk::why(&program.path, &error);
-        format!("Could not start {name}: {why}. Choose another in Macros ▸ Python interpreter.")
+        format!("Could not start {name}: {why}.")
     })?;
     if !output.status.success() {
-        return Err(format!("{name} is not a working Python. Choose another in Macros ▸ Python interpreter."));
+        return Err(format!("{name} is not a working Python."));
     }
     let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if let Some(why) = too_old(&version) {
-        return Err(format!("{name} is Python {version}. {why} Choose another in Macros ▸ Python interpreter."));
+        return Err(format!("{name} is Python {version}. {why}"));
     }
     let import = program.command(package).args(["-c", "import decker_kit"]).output();
     match import {

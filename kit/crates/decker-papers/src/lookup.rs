@@ -38,6 +38,12 @@ pub enum LookupError {
     /// Nothing answered: no network, a name not found, a refused connection.
     #[error("Could not reach doi.org. Check the network connection, then try again.")]
     Offline,
+    /// The network goes through a proxy, which does not let decker through.
+    #[error(
+        "The proxy of your network refused the connection to doi.org. Ask the person who runs the network to allow \
+         doi.org, or try another network."
+    )]
+    Proxy,
     /// It took too long.
     #[error("doi.org took too long to answer. Try again later.")]
     Slow,
@@ -47,6 +53,9 @@ pub enum LookupError {
     /// It answered something else.
     #[error("doi.org could not give the record ({0}). Try again later.")]
     Refused(String),
+    /// What came is no answer of a registry. The details are in the log: they say nothing to the person.
+    #[error("decker could not read the answer from doi.org. Try again later, or fill in the entry by hand.")]
+    Unreadable,
 }
 
 /// Where to ask.
@@ -107,7 +116,14 @@ fn told(doi: &str, error: ureq::Error) -> LookupError {
         ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Io(_) => LookupError::Offline,
         ureq::Error::Tls(why) => LookupError::Insecure(why.to_string()),
         ureq::Error::Rustls(why) => LookupError::Insecure(why.to_string()),
-        other => LookupError::Refused(other.to_string()),
+        ureq::Error::ConnectProxyFailed(why) => {
+            log::warn!("the proxy refused doi.org: {why}");
+            LookupError::Proxy
+        }
+        other => {
+            log::warn!("doi.org: {other}");
+            LookupError::Unreadable
+        }
     }
 }
 
@@ -120,6 +136,16 @@ fn in_an_address(doi: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_proxy_that_refuses_is_said_in_plain_words() {
+        let why = told("10.5555/x", ureq::Error::ConnectProxyFailed("proxy server responded 403/403".to_string()));
+        assert_eq!(why, LookupError::Proxy);
+        assert!(!why.to_string().contains("403"), "{why}");
+        // Nor does anything else the library says reach the person.
+        let other = told("10.5555/x", ureq::Error::BadUri("no host".to_string())).to_string();
+        assert!(other.contains("Try again later") && !other.contains("no host"), "{other}");
+    }
 
     #[test]
     fn only_a_server_of_this_computer_can_take_the_place_of_the_registry() {

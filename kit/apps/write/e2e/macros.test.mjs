@@ -42,7 +42,8 @@ test("a macro changes the document and one undo takes it back", async () => {
   const { page, file } = await rig.open(TEXT);
   await run(page, "Add a line");
   await page.locator("[data-outcome=Done]").waitFor();
-  assert.match(await page.locator(".macros").innerText(), /done printing/);
+  assert.match(await page.locator(".macros").innerText(), /done printing[\s\S]*/);
+  assert.match(await page.locator("[data-outcome=Done]").innerText(), /Undo reverts all its changes/);
   await save(page);
   assert.match(await readFile(file, "utf8"), /Added by the macro\./);
 
@@ -77,7 +78,8 @@ test("a failing macro leaves the document as it was and shows the error", async 
   await run(page, "Break halfway");
   await page.locator("[data-outcome=Failed]").waitFor();
   const panel = await page.locator(".macros").innerText();
-  assert.match(panel, /ValueError: the figure is missing/);
+  // Said once, above what Python printed; the macro's own code, which Python quotes, is another thing.
+  assert.equal(panel.match(/^ValueError: the figure is missing/gm)?.length, 1, panel);
   assert.match(panel, /its changes were undone/);
   assert.match(panel, /line 6/);
   await page.keyboard.press("Control+s");
@@ -88,11 +90,18 @@ test("a failing macro leaves the document as it was and shows the error", async 
 test("a macro that came with the document asks once before it runs", async () => {
   const { page, folder } = await rig.open(TEXT);
   await put(join(folder, "macros"), "theirs.py", '"""Theirs"""\nprint("hello from theirs")\n');
+  await put(join(folder, "macros"), "others.py", '"""Another"""\nprint("the other one")\n');
   await run(page, "Theirs");
   await page.getByRole("dialog", { name: /came with this document/ }).waitFor();
+  // The answer covers every macro of the folder: each can be read.
+  const other = page.locator('[data-consent-file="others.py"]');
+  await other.locator("summary").click();
+  await other.getByText("the other one").waitFor();
   await page.locator("[data-answer=allow]").click();
   await page.locator("[data-outcome=Done]").waitFor();
   assert.match(await page.locator(".macros").innerText(), /hello from theirs/);
+  // It changed nothing: there is nothing for Undo.
+  assert.match(await page.locator("[data-outcome=Done]").innerText(), /with no changes/);
 
   // The second run does not ask again.
   await run(page, "Theirs");
@@ -218,4 +227,25 @@ test("the macros of an extension ask once, and again when one of its files chang
   await launch();
   await allowed();
   await said("high 12");
+});
+
+test("what a macro printed keeps its height in a small window, and saving waits for an answer", async () => {
+  await put(
+    join(rig.settingsFolder, "macros"),
+    "counts.py",
+    '"""Count and ask"""\nimport decker_kit as decker\nfrom decker_kit import fields\n\nfor number in range(30):\n    print("line", number)\ndecker.ask("How far", fields.Number("Meters", 3))\n',
+  );
+  const { page } = await rig.open(TEXT);
+  await page.setViewportSize({ width: 1100, height: 520 });
+  await page.locator(".sheet img").first().click();
+  await page.keyboard.type("More. ");
+  await run(page, "Count and ask");
+  await page.getByRole("button", { name: "Continue" }).waitFor();
+  await page.keyboard.press("Control+s");
+  await page.getByText(/Saving waits until the macro/).first().waitFor();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.locator("[data-outcome=Done]").waitFor();
+  const { height } = await page.locator(".macros .printed").boundingBox();
+  assert.ok(height > 200, `${height} pixels`);
+  await page.close();
 });

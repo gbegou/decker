@@ -287,7 +287,7 @@
       "notesSmaller", "notesLarger", "|", ...(pdf ? (["talkHalves"] as const) : []), ...(slides ? (["talkEdition"] as const) : []), "talkRehearse", "openAudience", "swapScreens",
       "talkHelp", "talkEnd",
     ]}
-    named={["talkBlack", "talkWhite", "talkFreeze", "talkEnd"]}
+    named={["talkBlack", "talkWhite", "talkFreeze", "talkEdition", "talkEnd"]}
   >
     {#snippet status()}
       {#if talk.refused}<span class="refused" role="alert">{told(talk.refused)}</span>{/if}
@@ -295,7 +295,8 @@
         <span class="badge" data-rehearsing>{say("talk.rehearsing")}</span>
       {:else if pace}
         <span class="pace" data-pace data-tip={say("talk.planned", { time: lengthText(pace.planned) })}>
-          {say(pace.late > 0 ? "talk.behind" : "talk.ahead", { time: lengthText(Math.abs(pace.late)) })}
+          {#if Math.abs(pace.late) < 1000}{say("talk.onTime")}
+          {:else}{say(pace.late > 0 ? "talk.behind" : "talk.ahead", { time: lengthText(Math.abs(pace.late)) })}{/if}
         </span>
       {/if}
     {/snippet}
@@ -321,6 +322,7 @@
 
 {#if choosing && slides}
   <EditionMenu
+    slides
     find={() => Promise.resolve(slides.editions)}
     chosen={slides.source.presented ?? "talk"}
     onchoose={(id) => void presentEdition(id)}

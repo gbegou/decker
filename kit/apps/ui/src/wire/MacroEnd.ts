@@ -22,4 +22,8 @@ line: number | null,
  * Whether the document was put back as it was before the run (always when the run did not
  * end in [`MacroOutcome::Done`]).
  */
-restored: boolean, };
+restored: boolean, 
+/**
+ * Whether it changed the document, so that there is something for Undo to take back.
+ */
+changed: boolean, };

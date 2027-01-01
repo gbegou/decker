@@ -106,9 +106,10 @@ async function fieldText() {
 /**
  * Fills in the file box of the system that `ask` brings, as a person does: the path is pasted in its name field, and
  * Enter pressed. Gives the title of the box, the name it proposed (`save` boxes: they start in that field), and what
- * `ask` answered. `path` is `null` to leave with Escape.
+ * `ask` answered. `path` is `null` to leave with Escape; with `whole`, what the box
+ * proposes is taken as it is: the folder it opened on, and the name.
  */
-export async function fileBox(ask, path, { proposes = false } = {}) {
+export async function fileBox(ask, path, { proposes = false, whole = false } = {}) {
   const before = new Set(screenWindows().map(({ id }) => id));
   // What asks may answer only once the box is closed.
   const asked = Promise.resolve(ask());
@@ -119,6 +120,12 @@ export async function fileBox(ask, path, { proposes = false } = {}) {
   const { title } = box;
   // A name without its ending is what the box selects by itself.
   const proposed = proposes ? await until(fieldText, "the name proposed") : null;
+  if (whole) {
+    // A name alone is taken in the folder the box shows.
+    keys("Return");
+    await until(async () => !screenWindows().some(({ id }) => id === box.id), "the file box to close");
+    return { title, proposed, answer: await asked };
+  }
   if (path === null) {
     keys("Escape");
   } else {

@@ -51,13 +51,24 @@ const WORD = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><sty
 <table border=1><tr><th>Name</th><th>Value</th></tr><tr><td>depth</td><td>2</td></tr></table>
 <script>alert(1)</script><!--EndFragment--></body></html>`;
 
+test("a picture of a web page that the paste leaves out is said", async () => {
+  const { page } = await rig.open(TEXT);
+  await atEndOfSecondParagraph(page);
+  await put(page, { text: "A tank.", html: '<p>A tank. <img src="https://example.org/tank.png" alt="The tank"></p>' });
+  await page.keyboard.press("Control+v");
+  await page.locator("[data-told]", { hasText: "1 picture was not pasted." }).waitFor();
+  await page.close();
+});
+
 test("a selection is copied with its HTML beside its source", async () => {
   const { page } = await rig.open(TEXT);
   await page.getByRole("button", { name: "Method", exact: true }).click();
   await page.keyboard.press("Control+a");
   await page.locator(".selected").first().waitFor();
   await page.keyboard.press("Control+c");
-  await until(async () => (await held(page)).html !== null, "the copy");
+  // A read while the copy is being written is refused: it is read again.
+  const isCopied = () => held(page).then(({ html }) => html !== null, () => false);
+  await until(isCopied, "the copy");
   const { text, html } = await held(page);
   assert.equal(text, "# Introduction\n\nThe first paragraph.\n\n## Method\n\nThe second paragraph.\n");
   assert.equal(

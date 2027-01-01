@@ -169,4 +169,15 @@ pub struct MacroConsent {
     pub folder: String,
     /// The whole text of the macro, so that it can be read before it runs.
     pub text: String,
+    /// The other Python files that agreeing covers: the macros beside it, and what they import.
+    pub others: Vec<MacroCode>,
+}
+
+/// A Python file the person can read before they agree to run it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS, JsonSchema)]
+pub struct MacroCode {
+    /// Its name, with the folder it is in when that is another: `tools/draw.py`.
+    pub name: String,
+    /// The whole text.
+    pub text: String,
 }

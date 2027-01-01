@@ -107,7 +107,7 @@ export class Diagnosis {
   /** "Save a diagnostics file…": asks where, and writes the zip, with the pictures when agreed. */
   async save(pictures = false): Promise<void> {
     const day = new Date().toISOString().slice(0, 10);
-    const path = await this.backend.chooseTarget(`decker-diagnostics-${day}.zip`).catch((error: unknown) => {
+    const path = await this.backend.chooseTarget(`decker-diagnostics-${day}.zip`, say("file.saveDiagnostics")).catch((error: unknown) => {
       this.tell(messageOf(error), true);
       return null;
     });

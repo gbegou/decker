@@ -1,7 +1,7 @@
 # Cross-references and citations
 
 Type **@** where you want to refer to something. A list opens with everything you can point to: equations,
-figures, tables, sections, acronyms, and the entries in your bibliography.
+figures, tables, sections, acronyms, notations, and the entries in your bibliography.
 
 ![The list that opens after @](../images/write-complete.png)
 
@@ -14,6 +14,9 @@ Keep typing to shorten the list:
 | `@fig:tank` | the same, but only among the figures |
 | `@2` | anything with that number |
 | `@orbach foam` | a paper, from its author, its year or words in its title |
+
+Once you've typed something, the list also looks in your [bibliography library](../library/bibliography.md) and your
+[notation library](../library/notations.md). Choose something from there, and decker adds it to the document.
 
 Choose with **↑** and **↓**, and press **Enter**. decker writes "Equation (2)", "Figure 1" or "[3]", and corrects the
 numbers when things move.

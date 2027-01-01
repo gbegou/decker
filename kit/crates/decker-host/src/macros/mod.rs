@@ -41,8 +41,8 @@ use decker_session::{MacroEnd, Settings};
 pub(crate) use find::{entry_of, read_text};
 pub use run::random_word;
 pub use types::{
-    Interpreter, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope, PythonEntry, PythonKind, PythonList,
-    PythonOffer,
+    Interpreter, MacroCode, MacroConsent, MacroEntry, MacroExample, MacroList, MacroScope, PythonEntry, PythonKind,
+    PythonList, PythonOffer,
 };
 
 use crate::extensions::{self, Beside, Extension};
@@ -329,16 +329,23 @@ impl Host {
             self.wait_for_macro(*session);
             return None;
         }
-        self.kept_by_macro(edited_session(call)?).map(Reply::Failed)
+        let session = edited_session(call)?;
+        let is_save = matches!(call, Call::Save { .. } | Call::SaveAs { .. });
+        // Saving waits with the macro: what it did so far may be taken back.
+        let asking = self.macros.runs().get(&session).filter(|run| is_save && run.asking.form().is_some()).cloned();
+        if let Some(run) = asking {
+            return Some(Reply::Failed(format!(
+                "Saving waits until the macro \"{}\" has your answer. Answer it in the Macros panel, or cancel it there.",
+                run.name
+            )));
+        }
+        self.kept_by_macro(session).map(Reply::Failed)
     }
 
     /// Why a session cannot be edited now: a macro runs on it. `None` when none does.
     pub fn kept_by_macro(&self, session: SessionId) -> Option<String> {
         let run = self.macros.runs().get(&session).cloned()?;
-        Some(format!(
-            "The macro \"{}\" is already running. Wait until it ends, or stop it in the Macros menu.",
-            run.name
-        ))
+        Some(format!("The macro \"{}\" is running. Wait until it ends, or stop it in the Macros menu.", run.name))
     }
 }
 

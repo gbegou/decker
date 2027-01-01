@@ -10,8 +10,8 @@ use decker_host::diagnosis::{doctor, Check, Health};
 pub fn run() -> Result<(), String> {
     let checks = doctor();
     for check in &checks {
-        println!("{}", Check::line(check));
-        // Only here: a report of a problem, which has the same lines, is sent to others.
+        println!("{}", Check::told(check));
+        // Only here: a report of a problem, which has the same lines in English, is sent to others.
         if check.what == "unsaved work" {
             for one in Waiting::all(&Area::standard()) {
                 let named = one.document.unwrap_or(one.place);

@@ -68,7 +68,7 @@ decker won't add an entry you already have a second time.
 
 ### From PDFs
 
-When you drop a PDF, decker makes an entry from the title and authors stored in the file, if there are any, and from the
+When you drop a PDF beside the entries, on an empty part of the list or above it, decker makes an entry from the title and authors stored in the file, if there are any, and from the
 DOI it finds in the first pages. It marks the entry **Incomplete**. If it found a DOI, click **Complete from DOI** to fill in
 the rest. If you already have an entry with that DOI, decker attaches the PDF to it instead.
 
@@ -126,8 +126,10 @@ for you.
 ## Files
 
 You can attach any number of files to an entry: the paper, its supplement, your notes, some data. Click **Attach
-file…**, or drop a file on the entry. A PDF you drop elsewhere finds its own entry; to choose the entry yourself, drop it on
-that entry's **Files**.
+file…**, or drop a file on the entry, in the list or on the right.
+
+Drop a PDF anywhere else in the window and it finds or makes its own entry. So do several PDFs dropped together, even on
+an entry. To attach them all to one entry, drop them on its **Files**.
 
 For each file:
 
@@ -255,7 +257,7 @@ is saved until you accept it. For example:
    channels. In a paper I look for the friction law, the range of Froude numbers, and whether the data can be
    downloaded." Under **Focus**, add what matters for a particular keyword: for `numerics`, "the scheme's order and the test
    cases".
-2. Drop a paper's PDF on the window. You get an entry marked **Incomplete**.
+2. Drop a paper's PDF above the list. You get an entry marked **Incomplete**.
 3. In your assistant's program, choose decker's **Summarize paper** request and give it the key. Or ask in your own words:
    "Complete and summarize roe2001 in my library".
 4. The entry now says **Changes proposed by**, followed by your assistant's name. Click **Review**.

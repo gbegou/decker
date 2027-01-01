@@ -68,7 +68,7 @@ export const library = {
   "manager.searchHelp": hint("An entry matches if it has all your words. To search one field, type author:roe, year:2001, keyword:tides, type:book or key:roe2001."),
   "manager.empty": empty("No entries yet. Add one, paste BibTeX, or drop a PDF here."),
   "manager.nothing": empty("No matching entries. Change or clear the search."),
-  "manager.drop": hint("Drop PDF, .bib or .ris files to add them. Drop any other file on an entry to attach it."),
+  "manager.drop": hint("Drop PDF, .bib or .ris files to add them. Drop one file on an entry to attach it."),
   // What can be done.
   "manager.new": command("New entry"),
   "manager.importFiles": command("Choose files…"),

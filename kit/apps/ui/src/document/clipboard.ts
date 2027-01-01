@@ -50,6 +50,15 @@ export function hasContent(html: string): boolean {
 }
 
 /**
+ * How many pictures an HTML shows that its paste leaves out: the clipboard has their address and not the
+ * pictures. The dots that count the readers of a page or a message, one pixel wide, are not pictures.
+ */
+export function picturesIn(html: string): number {
+  const all = html.replace(/<!--[\s\S]*?-->/g, "").match(/<img\b[^>]*>/gi) ?? [];
+  return all.filter((tag) => !/\b(?:width|height)=["']?[01]["'\s/>]/i.test(tag)).length;
+}
+
+/**
  * What pasting does with the clipboard. `copied` is the text decker last put there, which
  * tells its own copies from text of other programs; `inCell` says that the caret is in a table,
  * where no other table goes.

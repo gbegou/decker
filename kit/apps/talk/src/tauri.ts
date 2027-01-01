@@ -16,8 +16,9 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { ScreenInfo } from "$ui/talk/screens";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { FileBoxes } from "$ui/backend/boxes";
 import { audienceAddress, type Windows } from "./windows";
-import { exportFilter, fileFilter, folderFilter, withExtension } from "$ui/backend/files";
+import { exportFilter, exportTitle, fileFilter, folderFilter, withExtension } from "$ui/backend/files";
 import { inPlace } from "$ui/backend/aside";
 import type { HandedFiles } from "$ui/backend/handed";
 import { Pushes } from "$ui/backend/pushes";
@@ -25,6 +26,9 @@ import { say } from "$ui/words/words";
 
 /** The backend of the app's windows: Tauri's commands, events and the dialog to open. */
 export class TauriBackend implements Backend {
+  /** The boxes that ask for a file (`backend/boxes.ts`). */
+  private readonly boxes = new FileBoxes({ open, save });
+
   /** What the host pushes, heard once for the whole window (`backend/pushes.ts`). */
   private readonly pushes = new Pushes((hear) => listen<Push>("push", (event) => hear(event.payload)));
 
@@ -58,7 +62,11 @@ export class TauriBackend implements Backend {
     openAnother: (path) => invoke("open_another", { path }),
   };
 
-  async chooseDocument(): Promise<string | null> {
+  shows(path: string | null): void {
+    this.boxes.shows(path);
+  }
+
+  async chooseDocument(title = say("file.openPresentation")): Promise<string | null> {
     // A presentation is one `.dks` file, or a PDF made elsewhere. The `presentation.toml` of
     // a folder opens the folder.
     const filters = [
@@ -67,11 +75,11 @@ export class TauriBackend implements Backend {
       fileFilter("file.presentation", "dks"),
       folderFilter("file.presentationFolder", "presentation.toml"),
     ];
-    return open({ multiple: false, filters });
+    return this.boxes.open({ title, filters });
   }
 
   async chooseFolder(): Promise<string | null> {
-    return open({ multiple: false, directory: true, title: say("file.openFolder") });
+    return this.boxes.open({ title: say("file.openFolder"), directory: true });
   }
 
   async chooseNewFolder(): Promise<string | null> {
@@ -103,10 +111,10 @@ export class TauriBackend implements Backend {
     return null;
   }
 
-  async chooseTarget(proposed: string): Promise<string | null> {
+  async chooseTarget(proposed: string, title = exportTitle(proposed)): Promise<string | null> {
     // The file of the diagnostics is all Talk writes where the person says.
     const { filters, extension } = exportFilter(proposed);
-    const path = await save({ defaultPath: proposed, filters });
+    const path = await this.boxes.save(title, proposed, filters);
     return path && extension ? withExtension(path, extension) : path;
   }
 

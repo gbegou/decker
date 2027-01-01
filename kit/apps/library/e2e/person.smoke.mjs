@@ -36,12 +36,14 @@ async function own(app, kind, path) {
 async function papers() {
   const folder = await person.folderFor("library-papers");
   const file = join(folder, "library.bib");
-  const [sheet, script, known, stranger] = ["Mesures été.ods", "plot.py", "bore.pdf", "Unknown paper.pdf"].map((name) => join(folder, name));
+  const [sheet, script, known, stranger, notes, alone] = ["Mesures été.ods", "plot.py", "bore.pdf", "Unknown paper.pdf", "Field notes.pdf", "Lonely paper.pdf"].map((name) => join(folder, name));
   await writeFile(file, LIBRARY);
   await writeFile(sheet, "numbers");
   await writeFile(script, "print()");
   await writeFile(known, pdf("doi:10.5555/tides.1"));
   await writeFile(stranger, pdf("Nothing to find here"));
+  await writeFile(notes, pdf("Notes of a field trip"));
+  await writeFile(alone, pdf("A paper about sand alone"));
   const app = await startApp("library", [file]);
   const text = () => readFile(file, "utf8");
   try {
@@ -52,6 +54,15 @@ async function papers() {
     await app.run("[...document.querySelectorAll('.entries [role=option]')].find((one) => one.innerText.includes('Channels of Made-Up')).dataset.smoke = 'here'");
     await person.drop(app, [script], "[data-smoke=here]");
     await says(app, "plot.py attached to poe2002");
+    // One paper on a line is attached there, whatever it is about.
+    await person.drop(app, [notes], "[data-smoke=here]");
+    await says(app, "Field notes.pdf attached to poe2002");
+    // Under the list, it gets an entry of its own.
+    const entries = () => text().then((now) => now.match(/^@(article|book|misc|inproceedings)/gim).length);
+    const one = await entries();
+    await person.drop(app, [alone], ".middle .status");
+    await until(async () => (await entries()) === one + 1, "an entry for the paper dropped beside the lines");
+    await says(app, "New entry from PDF");
     // Two papers at once: one finds the entry that has its DOI, the other gets an entry of its own.
     const before = (await text()).match(/^@(article|book|misc|inproceedings)/gim).length;
     await person.drop(app, [known, stranger], ".entries");

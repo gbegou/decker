@@ -51,6 +51,11 @@ impl OpenPresentation {
         Ok(changed)
     }
 
+    /// Whether the open step holds a change: what an undo will take back once it has ended.
+    pub fn step_changed(&self) -> bool {
+        self.step.as_ref().is_some_and(|(mark, _)| self.history.depth() > *mark)
+    }
+
     /// Whether a step is open.
     pub fn in_step(&self) -> bool {
         self.step.is_some()

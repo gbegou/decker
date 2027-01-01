@@ -26,10 +26,24 @@
   });
   /** The lines that can be chosen: the arrows go over the others. */
   const able = $derived(found.filter((line) => line.enabled));
-  /** Until the Pythons are there, nothing is highlighted by itself: Enter must not do another thing than a moment before. */
-  const byItself = $derived(able.find((line) => line.key !== "path") ?? (pythons.list === null ? undefined : able[0]));
+  /**
+   * The list starts on the Python in use: Enter then changes nothing. Until the Pythons are there, nothing is
+   * highlighted by itself: Enter must not do another thing than a moment before.
+   */
+  const byItself = $derived(able.find((line) => line.used) ?? able.find((line) => line.key !== "path") ?? (pythons.list === null ? undefined : able[0]));
   const chosen = $derived(able.find((line) => line.key === at) ?? byItself);
   const busy = $derived(pythons.trying || pythons.progress !== null);
+
+  let field: HTMLInputElement | undefined = $state();
+  let lines: HTMLElement | undefined = $state();
+  // A path is typed in the same field as the filter. The line that was clicked is gone, and the keyboard with it.
+  $effect(() => {
+    if (pythons.typing) field?.focus();
+  });
+  // The highlighted line may be far down a long list.
+  $effect(() => {
+    if (chosen) lines?.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
+  });
 
   function go(line: Line | undefined): void {
     if (!line?.enabled || busy) return;
@@ -64,7 +78,7 @@
 <div class="veil" onclick={() => pythons.close()}>
   <div class="dialog pythons" role="dialog" tabindex="-1" aria-label={say("python.title")} aria-busy={busy} onclick={(event) => event.stopPropagation()} use:dialog={() => pythons.close()}>
     {#if pythons.waiting}<p class="ask">{say("python.ask")}</p>{/if}
-    <input bind:value={typed} placeholder={hint} aria-label={hint} oninput={() => (at = null)} onkeydowncapture={keyDown} />
+    <input bind:this={field} bind:value={typed} placeholder={hint} aria-label={hint} oninput={() => (at = null)} onkeydowncapture={keyDown} />
     {#if pythons.problem}<p class="problem" role="alert">{told(pythons.problem)}</p>{/if}
     {#if pythons.progress !== null}
       <p class="soft" role="status">{say("python.getting", { percent: Math.floor(pythons.progress * 100) })} <button type="button" onclick={() => void pythons.giveUp()}>{say("macros.cancel")}</button></p>
@@ -76,7 +90,7 @@
         <button type="button" class="main" disabled={typed.trim() === "" || busy} onclick={enter}>{say("macros.pythonSet")}</button>
       </div>
     {:else}
-      <ul role="listbox" aria-label={say("python.title")}>
+      <ul role="listbox" bind:this={lines} aria-label={say("python.title")}>
         {#each found as line (line.key)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li

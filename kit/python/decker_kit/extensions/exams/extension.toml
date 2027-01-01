@@ -15,13 +15,13 @@ translated.fr = { name = "Examens", description = "Composez un examen, ses varia
 path = "templates/exam"
 name = "Exam"
 description = "A first question to replace, and four copies to print: questions, answer booklet, paper with answer spaces, answer key."
-translated.fr = { name = "Examen", description = "Une première question à remplacer, et quatre copies à imprimer : sujet, cahier de réponses, sujet avec zones de réponse, corrigé." }
+translated.fr = { name = "Examen", description = "Une première question à remplacer, et quatre copies à imprimer : sujet, cahier de réponses, sujet avec zones de réponse, corrigé." }
 
 [[templates]]
 path = "first_page"
 name = "First page of an exam"
 description = "Lines for the student's name and number. Change it, then use it with your own copy of the macro Add a first page."
-translated.fr = { name = "Première page d'examen", description = "Des lignes pour le nom et le numéro de l'étudiant. Modifiez-la, puis utilisez-la avec votre copie de la macro d'ajout." }
+translated.fr = { name = "Première page d’examen", description = "Des lignes pour le nom et le numéro de l’étudiant. Modifiez-la, puis utilisez-la avec votre copie de la macro d’ajout." }
 
 # The macros, in the order of the menu. Each says its own name and description in English at its top. What they ask and
 # print is in [words.fr], at the end.
@@ -31,15 +31,15 @@ translated.fr = { name = "Choisir des questions dans une banque", description = 
 
 [[macros]]
 file = "draw_questions.py"
-translated.fr = { name = "Tirer des questions au sort", description = "Tire des questions au hasard jusqu'au total de points demandé. La même graine tire les mêmes questions dans la même banque." }
+translated.fr = { name = "Tirer des questions au sort", description = "Tire des questions au hasard jusqu’au total de points demandé. La même graine tire les mêmes questions dans la même banque." }
 
 [[macros]]
 file = "first_page.py"
-translated.fr = { name = "Ajouter une première page", description = "Place une page avec le nom et le numéro de l'étudiant au début des copies que vous choisissez. Une nouvelle page remplace l'ancienne." }
+translated.fr = { name = "Ajouter une première page", description = "Place une page avec le nom et le numéro de l’étudiant au début des copies que vous choisissez. Une nouvelle page remplace l’ancienne." }
 
 [[macros]]
 file = "new_variant.py"
-translated.fr = { name = "Nouvelle variante", description = "Crée une variante et demande ses nombres. Les valeurs que decker calcule suivent d'elles-mêmes." }
+translated.fr = { name = "Nouvelle variante", description = "Crée une variante et demande ses nombres. Les valeurs que decker calcule suivent d’elles-mêmes." }
 
 [[macros]]
 file = "draw_variants.py"
@@ -47,15 +47,15 @@ translated.fr = { name = "Tirer des variantes au sort", description = "Crée plu
 
 [[macros]]
 file = "points_totals.py"
-translated.fr = { name = "Totaux des points", description = "Affiche les points de chaque copie et de chaque exercice, et garde le total dans une valeur nommée. Écrivez $val.total$ là où vous le voulez sur le sujet." }
+translated.fr = { name = "Totaux des points", description = "Affiche les points de chaque copie et de chaque exercice. Pour imprimer le total sur le sujet, écrivez $val.points$ là où vous le voulez." }
 
 [[macros]]
 file = "marking_grid.py"
-translated.fr = { name = "Grille de notation", description = "Ajoute un tableau avec une ligne pour chaque question : ses points, et la place de la note. Une nouvelle grille remplace l'ancienne." }
+translated.fr = { name = "Grille de notation", description = "Ajoute un tableau avec une ligne pour chaque question : ses points, et la place de la note. Une nouvelle grille remplace l’ancienne." }
 
 [[macros]]
 file = "check_answer_key.py"
-translated.fr = { name = "Vérifier le corrigé", description = "Compare les copies de chaque variante : mêmes questions, mêmes points, et une solution pour chacune dans le corrigé. Ne change rien." }
+translated.fr = { name = "Vérifier le corrigé", description = "Compare les copies de chaque variante : mêmes questions, mêmes points, et une solution pour chacune dans le corrigé. Ne change rien." }
 
 [[macros]]
 file = "export_copies.py"
@@ -68,8 +68,8 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "Questions" = "Questions"
 "{points:g} pt" = "{points:g} pt"
 "no solution" = "sans solution"
-"The bank has no numbered question and no exercise." = "La banque n'a ni question numérotée, ni exercice."
-"You checked no question." = "Vous n'avez coché aucune question."
+"The bank has no numbered question and no exercise." = "La banque n’a ni question numérotée, ni exercice."
+"You checked no question." = "Vous n’avez coché aucune question."
 "{count} {count|question|questions} inserted, {points:g} {points|point|points}" = "{count} {count|question|questions} {count|insérée|insérées}, {points:g} {points|point|points}"
 
 "Draw questions" = "Tirer des questions au sort"
@@ -83,12 +83,12 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "No draw gives {asked:g} points: {found:g} is the closest below." = "Aucun tirage ne donne {asked:g} points : {found:g} est le plus proche en dessous."
 
 "First page" = "Première page"
-"Copies that have it" = "Copies qui l'ont"
-"This document has no editions. Add some in View, Document and layout, or start from a template of the File menu." = "Ce document n'a pas d'édition. Ajoutez-en dans Affichage, Document et mise en page, ou partez d'un modèle du menu Fichier."
-"You checked no copy." = "Vous n'avez coché aucune copie."
+"Copies that have it" = "Copies qui l’ont"
+"This document has no editions. Add some in View, Document and layout, or start from a template of the File menu." = "Ce document n’a pas d’édition. Ajoutez-en dans Affichage, Document et mise en page, ou partez d’un modèle du menu Fichier."
+"You checked no copy." = "Vous n’avez coché aucune copie."
 "First page added to: {copies}" = "Première page ajoutée à : {copies}"
 
-"The document has no named value to change. Add some in View, Notations." = "Le document n'a pas de valeur nommée à changer. Ajoutez-en dans Affichage, Notations."
+"The document has no named value to change. Add some in View, Notations." = "Le document n’a pas de valeur nommée à changer. Ajoutez-en dans Affichage, Notations."
 "Numbers in the new variant" = "Nombres de la nouvelle variante"
 "Made {file}" = "{file} créé"
 
@@ -96,15 +96,15 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "How many" = "Combien"
 "Values to draw" = "Valeurs à tirer"
 "The same number draws the same values." = "Le même nombre tire les mêmes valeurs."
-"You checked no value." = "Vous n'avez coché aucune valeur."
+"You checked no value." = "Vous n’avez coché aucune valeur."
 "Limits of each value" = "Limites de chaque valeur"
 "from, to, and the step between two values" = "de, à, et le pas entre deux valeurs"
 "{low:g} to {high:g} by {step:g}" = "{low:g} à {high:g} par pas de {step:g}"
 "Write the limits as \"0.2 to 0.4 by 0.05\", not \"{text}\"." = "Écrivez les limites comme « 0,2 à 0,4 par pas de 0,05 », et non « {text} »."
-"There is no other value for {name} within these limits." = "Il n'y a pas d'autre valeur pour {name} dans ces limites."
+"There is no other value for {name} within these limits." = "Il n’y a pas d’autre valeur pour {name} dans ces limites."
 "Seed {seed}" = "Graine {seed}"
 
-"No question has points. Give them in the panel of each answer space." = "Aucune question n'a de points. Donnez-les dans le panneau de chaque zone de réponse."
+"No question has points. Give them in the panel of each answer space." = "Aucune question n’a de points. Donnez-les dans le panneau de chaque zone de réponse."
 "Copies" = "Copies"
 "Exercises" = "Exercices"
 "Without tagged blocks" = "Sans les blocs marqués"
@@ -115,14 +115,14 @@ translated.fr = { name = "Exporter toutes les copies", description = "Écrit un 
 "No solution yet: {questions}" = "Sans solution : {questions}"
 "{count} {count|question|questions}, {points:g} {points|point|points}" = "{count} {count|question|questions}, {points:g} {points|point|points}"
 
-"There is only one copy: there is nothing to compare." = "Il n'y a qu'une copie : rien à comparer."
+"There is only one copy: there is nothing to compare." = "Il n’y a qu’une copie : rien à comparer."
 "Question {number} ({text}): {problem}" = "Question {number} ({text}) : {problem}"
 "not in {copies}" = "absente de {copies}"
 "points differ: {points}" = "points différents : {points}"
 "{points:g} in {copy}" = "{points:g} dans {copy}"
-"its solution has a tag that the copy doesn't show" = "sa solution a un marqueur que la copie n'affiche pas"
-"it has no solution" = "la question n'en a pas"
-"{copy} prints no solution: {why}" = "{copy} n'imprime pas de solution : {why}"
+"its solution has a tag that the copy doesn't show" = "sa solution a un marqueur que la copie n’affiche pas"
+"it has no solution" = "la question n’en a pas"
+"{copy} prints no solution: {why}" = "{copy} n’imprime pas de solution : {why}"
 "{count} {count|problem|problems}" = "{count} {count|problème|problèmes}"
 "The {copies} copies agree on {questions} {questions|question|questions}." = "Les {copies} copies concordent sur {questions} {questions|question|questions}."
 

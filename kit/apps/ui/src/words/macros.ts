@@ -28,6 +28,7 @@ export const macros = {
   "macros.running": status("Running macro {name}. Editing is paused until it ends."),
   "macros.stop": command("Stop"),
   "macros.done": status("Macro finished. Undo reverts all its changes at once."),
+  "macros.doneOnly": status("Macro finished, with no changes"),
   "macros.failed": error("The macro failed, and its changes were undone. Read its output below, correct it, then run it again."),
   "macros.stopped": status("Macro stopped, its changes undone"),
   "macros.aborted": status("Macro ended early, its changes undone"),
@@ -82,5 +83,6 @@ export const macros = {
   "extensions.newFrom": command("New from template"),
   "macros.consentAllow": command("Run macro"),
   "macros.consentFile": heading("Macro code"),
+  "macros.consentOthers": hint("Your answer also covers {count} other {count|file|files} in the same folder. Click a name to read it."),
   "macros.atLine": status("{what} (line {line})"),
 } satisfies Table;

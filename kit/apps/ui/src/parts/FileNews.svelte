@@ -7,7 +7,7 @@
   import type { FileWork } from "../session/fileWork.svelte";
   import type { OpenFile } from "../session/openFile.svelte";
   import { say } from "../words/words";
-  import { fileAt } from "../backend/files";
+  import { fileAt, folderOf } from "../backend/files";
   import Busy from "./Busy.svelte";
   import Told from "./Told.svelte";
 
@@ -24,7 +24,7 @@
   /** What was written: one file by its path, several by their folder and their names. */
   function done({ path, files = [] }: { path: string; files?: string[] }): string {
     if (files.length < 2) return say("export.done", { path });
-    return say("export.doneSeveral", { count: files.length, folder: path.slice(0, path.length - fileAt(path).length), files: files.join(", ") });
+    return say("export.doneSeveral", { count: files.length, folder: folderOf(path), files: files.join(", ") });
   }
 
   /** How the name of a file of layouts ends: only decker reads one, to take layouts from. */

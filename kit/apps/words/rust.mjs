@@ -11,7 +11,7 @@ import { join, relative } from "node:path";
 /** The crates whose sentences no person reads. */
 const CRATES = /^decker-(?:mcp|mode|corpus|mac)[\\/]/;
 /** Code whose texts are not for the interface: reports for the developers, files that are written, formulas read aloud. */
-const ASIDE = /[\\/](?:tests?|examples)[\\/]|[\\/]tests?[_.]|_tests\.rs|golden|write[\\/]debug|host[\\/]src[\\/]diagnosis|latex[\\/]guide|cli[\\/]src[\\/](?:doctor|serve|mcp|host)\.rs|typeset[\\/]src[\\/]spoken|science[\\/]src[\\/](?:words|csl)|drawing_code|metafile[\\/]canvas|shell\.rs/;
+const ASIDE = /[\\/](?:tests?|examples)[\\/]|[\\/]tests?[_.]|_tests\.rs|golden|write[\\/]debug|host[\\/]src[\\/]diagnosis[\\/](?!doctor)|latex[\\/]guide|cli[\\/]src[\\/](?:serve|mcp|host)\.rs|typeset[\\/]src[\\/]spoken|science[\\/]src[\\/](?:words|csl)|drawing_code|metafile[\\/]canvas|shell\.rs/;
 /** What tells code, or a file that is written, from a sentence. */
 const CODE = /<\/?\w+[:>]|xmlns|\{(?:HEAD|BOXES)\}|STYLEREF|^#|\\csname|emph\{|^\{\w*\}[^\p{L}]*\{\w*\}[^\p{L}]*$|^\W*$|\n.*\n|[\\$].*[_^{]\\?\w|^\{\w+\}[^\p{L}]*\w{0,3}$|^@|Application Support|DECKER_|\\\w+ \{/u;
 /** A name of a font, or of a style of Word: every word of it has a capital. */

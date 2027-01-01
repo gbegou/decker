@@ -55,12 +55,25 @@ impl Check {
 
     /// The check as a line: `[ok] fonts: 12 families`. The home folder is shortened.
     pub fn line(&self) -> String {
-        let mark = match self.health {
-            Health::Good => "ok",
-            Health::Missing => "missing",
-            Health::Broken => "BROKEN",
-        };
-        super::private::clean(&format!("[{mark}] {}: {}", self.what, self.found))
+        super::private::clean(&format!("{} {}: {}", self.mark(), self.what, self.found))
+    }
+
+    /// The same line in the language of the person, for the terminal. A report of a problem has the English one:
+    /// it is sent to the people who make decker.
+    pub fn told(&self) -> String {
+        // First what was found, then with what was looked at before it: "fonts" alone may be the name of a folder, and is
+        // not in the translations.
+        let found = decker_words::told(&format!("{}: {}", self.what, decker_words::told(&self.found)));
+        super::private::clean(&format!("{} {found}", decker_words::told(self.mark())))
+    }
+
+    /// How the thing stands, at the start of the line.
+    fn mark(&self) -> &'static str {
+        match self.health {
+            Health::Good => "[ok]",
+            Health::Missing => "[missing]",
+            Health::Broken => "[BROKEN]",
+        }
     }
 }
 
@@ -90,8 +103,8 @@ fn unsaved_work(area: &Area) -> Check {
     let folders: Vec<String> = folders.into_iter().map(|folder| folder.display().to_string()).collect();
     let found = match waiting.len() {
         0 => "none kept".to_string(),
-        1 => format!("kept for 1 document, in {}: open the document to have it back", folders.join(" and ")),
-        count => format!("kept for {count} documents, in {}: open a document to have it back", folders.join(" and ")),
+        1 => format!("kept for 1 document, in {}: open the document to have it back", folders.join(", ")),
+        count => format!("kept for {count} documents, in {}: open a document to have it back", folders.join(", ")),
     };
     Check::good(WHAT, found)
 }

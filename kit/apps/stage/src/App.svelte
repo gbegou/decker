@@ -94,6 +94,9 @@
     });
   }
 
+  // The file boxes open on the folder of what is shown.
+  $effect(() => backend.shows?.(presentation?.path ?? null));
+
   // The window has the name of its presentation while it shows one (Editor.svelte).
   $effect(() => {
     if (!presentation) window.document.title = say("stage.title");
@@ -167,7 +170,7 @@
   async function importFile(): Promise<void> {
     const source = await backend.chooseImport();
     if (!source) return;
-    const path = await backend.chooseNewDocument(importedName(source));
+    const path = await backend.chooseNewDocument(importedName(source), say("file.saveAs"));
     if (path) await leaving.leave(presentation, () => importAt(source, path));
   }
 

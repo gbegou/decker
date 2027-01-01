@@ -27,11 +27,21 @@
     void macros.refresh().then(() => macros.pythons.need());
   });
 
+  /** What the last failure says besides its title. */
+  const more = $derived(macros.end ? told(macros.end.message).split("\n").slice(1).join("\n").trim() : "");
+  /** What was printed, without the error that is said above already: Python ends its own account with it. */
+  const printed = $derived.by(() => {
+    const { end, output } = macros;
+    const last = output.findLastIndex((line) => line.error && line.text.trim() !== "");
+    const isSaid = end !== null && end.outcome !== "Done" && output[last]?.text === end.message;
+    return isSaid ? output.toSpliced(last, 1) : output;
+  });
+
   /** The sentence that says how the last run ended. */
   const ending = $derived.by(() => {
     const end = macros.end;
     if (!end) return null;
-    if (end.outcome === "Done") return say("macros.done");
+    if (end.outcome === "Done") return say(end.changed ? "macros.done" : "macros.doneOnly");
     if (end.outcome === "Stopped") return say("macros.stopped");
     return end.outcome === "Aborted" ? say("macros.aborted") : say("macros.failed");
   });
@@ -66,13 +76,13 @@
       <strong>{ending}</strong>
       {#if macros.end.outcome !== "Done" && macros.end.message}
         <div class="title">{failureTitle(macros.end)}</div>
-        <pre class="trace">{told(macros.end.message)}</pre>
+        {#if more}<pre class="trace">{more}</pre>{/if}
       {/if}
     </div>
   {/if}
-  {#if macros.output.length > 0}
+  {#if printed.length > 0}
     <h3>{say("macros.output")}</h3>
-    <pre class="printed" aria-label={say("macros.output")}>{#each macros.output as line}<span class:error={line.error}>{line.text}</span>{/each}</pre>
+    <pre class="printed" aria-label={say("macros.output")}>{#each printed as line}<span class:error={line.error}>{line.text}</span>{/each}</pre>
   {/if}
   {#if macros.list && macros.list.macros.length === 0 && !macros.running}
     <p class="soft">{say("macros.none")}</p>
@@ -116,6 +126,11 @@
     <p data-python-used>{pythonInUse(used)} <span class="soft">({used.chosen ? say("macros.pythonChosen") : say("macros.pythonAuto")})</span></p>
     {#if used.path}<p class="soft">{used.path}</p>{/if}
     {#if used.problem}<p class="problem" role="alert">{told(used.problem)}</p>{/if}
+    {#if used.problem && macros.pythons.progress === null && macros.pythons.getting}
+      <p class="soft">{say("python.about")}</p>
+      {#if macros.pythons.problem}<p class="problem" role="alert">{told(macros.pythons.problem)}</p>{/if}
+      <div class="row"><button type="button" class="main" data-python-get onclick={() => void macros.pythons.getFromNotice()}>{macros.pythons.getting}</button></div>
+    {/if}
   {/if}
   <div class="row">
     <button type="button" onclick={() => macros.pythons.show()}>{say("macroInterpreter")}</button>
@@ -128,6 +143,10 @@
   .macros {
     padding-bottom: 12px;
     overflow: auto;
+  }
+  .macros > :global(*) {
+    /* The panel scrolls as a whole: what a macro printed is not squeezed to a line by the list under it. */
+    flex-shrink: 0;
   }
   .macros > :global(:not(h2)) {
     margin-inline: 12px;
@@ -206,7 +225,7 @@
   .printed {
     margin-block: 4px;
     padding: 8px;
-    max-height: 220px;
+    max-height: 320px;
     overflow: auto;
     border: 1px solid var(--line);
     border-radius: var(--radius);

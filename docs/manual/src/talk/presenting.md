@@ -43,8 +43,8 @@ Press **T** to start or stop the timer, and click **Reset timer** to set it back
 ## Rehearsing
 
 Go to the first slide, click **Rehearse**, and give your talk. Click **Rehearse** again when you finish, and decker
-shows how long you spent on each slide. The next time you present, it tells you whether you're ahead of your rehearsal or
-behind.
+shows how long you spent on each slide. The next time you present, it says **On time** while you keep to those times, and how
+far ahead or behind you are when you don't.
 
 ## Changing a slide during the talk
 
@@ -53,7 +53,7 @@ If you started the talk from decker Stage, anything you change there shows up in
 ## Presenting another edition
 
 If your presentation has [editions of its own](../editions.md#slides), such as a short version, click **Edition…** in the
-presenter view and choose one. You can do it in the middle of your talk: you stay on the current slide if that edition has it, and your
+presenter view and choose one. **Every slide** leaves nothing out, not even drafts. You can do it in the middle of your talk: you stay on the current slide if that edition has it, and your
 audience only sees the slides.
 
 To start with an edition from decker Stage, choose it under **View, Edition…** before you press **F5**.

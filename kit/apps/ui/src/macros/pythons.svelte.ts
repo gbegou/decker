@@ -136,7 +136,8 @@ export class Pythons {
   /** Looks which Python runs macros, for something that needs one. When none does, the notice may say so. */
   async need(): Promise<void> {
     await this.find();
-    if (!this.used?.problem || this.putOff) return;
+    if (!this.used?.problem) return;
+    // Put off or not: the panel offers decker's own too, and the list says whether there is one to get.
     await this.look();
     this.needed = true;
   }
