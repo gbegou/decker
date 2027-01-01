@@ -16,7 +16,7 @@ When the export is done, a line under the toolbar says where the file is. Click 
 ![The PDF options for slides](../images/stage-pdf.png)
 
 Under **Edition**, choose which slides you want. *Talk* and *Handout* are always there, *Every slide* has your drafts too, and
-you can add [editions](../editions.md#slides) of your own. What an edition leaves out isn't in the file at all, speaker notes included. Once the
+you can add [editions](../editions.md#slides) of your own. *All editions* writes [a PDF of each](../editions.md#export-an-edition), so you get the talk and the handout in one go. What an edition leaves out isn't in the file at all, speaker notes included. Once the
 PDF is written, the line under the toolbar says how many slides were left out, and whether they were drafts.
 
 Under **Pages**, choose what goes on each page:

@@ -116,6 +116,14 @@ decker asks which **Edition** you want when there's a choice, whatever the forma
 
 ![The edition in the PDF box](images/write-pdf-edition.png)
 
+To export several editions as PDF, choose **All editions** at the end of the list, and check the ones you want. You choose the file name
+once: `survey.pdf` becomes `survey - In-house.pdf` and so on. If some of these files are already in the folder, decker asks before it replaces them.
+Afterwards, the line above the pages lists what it wrote.
+
+![All editions in the PDF box](images/write-pdf-all.png)
+
+*Everything* (or *Every slide*) starts unchecked if you've made editions of your own, and in a presentation: it's rarely meant for anyone else.
+
 What an edition leaves out isn't in the file at all: not the text, not its pictures, comments or speaker notes, and not the references that
 nothing else cites. In decker Write, a line above the pages tells you how many parts it left out.
 
@@ -129,7 +137,10 @@ From the command line, use the name between the brackets in the file, such as `i
 decker typeset survey.dkw -o survey.pdf
 decker typeset survey.dkw -o survey-in-house.pdf --edition in-house
 decker typeset pier-talk.dks --per-click --edition short
+decker typeset survey.dkw --all-editions
 ```
+
+`--all-editions` writes one file for each edition, such as `survey-in-house.pdf`.
 
 ## In the file
 

@@ -22,8 +22,8 @@
   /** The value of the choice of all of them: no id has a space. */
   const ALL = "all editions";
   const offersAll = $derived(several !== undefined);
-  /** The end of a name, to show what the files are called. */
-  const example = $derived(copyNames(editions, slides).filter(Boolean).at(0) ?? "");
+  /** How the name of each file ends, after the one that will be asked. */
+  const ends = $derived(copyNames(editions, slides).map((name) => `…${name && ` - ${name}`}.pdf`));
 
   /** Ticks an edition or not. They stay in the order of the list. */
   function tick(id: string, isOn: boolean): void {
@@ -48,12 +48,13 @@
     </select>
   </label>
   {#if several}
-    <p class="hint" id="edition-hint">{say("edition.allHint", { example: ` - ${example}.pdf` })}</p>
+    <p class="hint" id="edition-hint">{say("edition.allHint")}</p>
     <div class="copies" role="group" aria-label={say("edition.copies")}>
-      {#each editions as edition}
+      {#each editions as edition, rank}
         <label>
           <input type="checkbox" checked={several.includes(edition.id)} onchange={(event) => tick(edition.id, event.currentTarget.checked)} />
           <span>{editionName(edition, slides)}</span>
+          <span class="end">{ends[rank]}</span>
         </label>
       {/each}
     </div>
@@ -86,6 +87,12 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+  }
+  .end {
+    margin-left: auto;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
   }
   .hint {
     margin: 0;

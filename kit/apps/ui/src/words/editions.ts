@@ -34,7 +34,7 @@ export const editions = {
   "edition.exportPowerPointHint": hint("Choose the slides to export. Every slide also writes those that aren't in the talk, as hidden slides that anyone can show."),
   "edition.paper": option("Paper"),
   "edition.all": option("All editions"),
-  "edition.allHint": hint("Writes one PDF for each edition you check. Its name is added to the file name you choose, such as “{example}”."),
+  "edition.allHint": hint("Writes one PDF for each edition you check. You choose the file name once."),
   "edition.allNone": error("Check at least one edition."),
   "edition.copies": label("Editions to export"),
   "edition.exportHint": hint("This document has several editions. Choose the one to export."),

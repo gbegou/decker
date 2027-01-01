@@ -191,7 +191,7 @@ list of symbols, and that line gives the page where the symbol is first used.
 
 | | |
 |---|---|
-| Command line | `decker typeset paper.dkw --standard a-2b --pages 1-3,7 --anonymous --hide-authors --edition key --values values-B.toml --no-tags`, and `--title`, `--author` (again for each), `--subject`, `--keyword`, `--date 2026-12-24` |
+| Command line | `decker typeset paper.dkw --standard a-2b --pages 1-3,7 --anonymous --hide-authors --edition key --values values-B.toml --no-tags`, `--all-editions` for a file of each, and `--title`, `--author` (again for each), `--subject`, `--keyword`, `--date 2026-12-24` |
 | Python | `doc.export_pdf(path, standard=None, pages=None, tagged=True, anonymous=None, hide_authors=None, edition=None, values=None, metadata=None)`, the same for a presentation; `check_pdf(…)` for what is missing; `doc.set_metadata(file={…})` to change what is kept |
 | Assistants (MCP) | the same names under `pdf` in the `export` tool, which answers with what is missing; `file` and `hide_authors` in the title block tools, to change what is kept |
 

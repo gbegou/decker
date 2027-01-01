@@ -14525,8 +14525,8 @@ msgstr "Toutes les éditions"
 #. hint
 #: editions
 msgctxt "edition.allHint"
-msgid "Writes one PDF for each edition you check. Its name is added to the file name you choose, such as “{example}”."
-msgstr "Écrit un PDF par édition cochée. Le nom de l’édition s’ajoute au nom de fichier que vous choisissez, par exemple « {example} »."
+msgid "Writes one PDF for each edition you check. You choose the file name once."
+msgstr "Écrit un PDF par édition cochée. Vous choisissez le nom de fichier une seule fois."
 
 #. error
 #: editions

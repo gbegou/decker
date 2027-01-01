@@ -740,6 +740,12 @@ const pictures = {
     return page;
   },
   "write-pdf-edition": async (rig) => pdfBox(await rig.open("write", await rig.copy("pier"))),
+  "write-pdf-all": async (rig) => {
+    const page = await rig.open("write", await rig.copy("pier"));
+    await page.keyboard.press("Control+Shift+E");
+    await page.locator("[data-pdf-dialog] [data-field=edition]").selectOption({ label: "All editions" });
+    return pdfBox(page, false);
+  },
 };
 
 // ---- Taking them ----

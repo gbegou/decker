@@ -77,6 +77,15 @@ in an [exam](write/exams.md) too:
 decker typeset exam.dkw --edition all -o key.pdf
 ```
 
+To write them all at once, use `--all-editions`. Each file is named after its edition: here, `exam-questions.pdf`, `exam-booklet.pdf`
+and so on. With `-o out/midterm.pdf`, they start with `midterm` and go in `out`.
+
+```text
+decker typeset exam.dkw --all-editions
+```
+
+If you've made editions of your own, the one with everything in it is left out. It's left out of a presentation too. Ask for it with `--edition all`.
+
 ## Copy slides
 
 ```text
