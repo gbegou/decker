@@ -3,4 +3,4 @@
 /**
  * What a cross-reference prints.
  */
-export type ReferenceForm = "Full" | "Number" | "Parens" | "Page";
+export type ReferenceForm = "Auto" | "Full" | "Short" | "Number" | "Parens" | "Title" | "Page" | "WithPage";

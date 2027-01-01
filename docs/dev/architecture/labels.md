@@ -13,7 +13,7 @@ what it will export, find their own names in it, and leave with it.
 | **Labels** | Equations, figures, sub-figures, tables, sections, theorems and listings can have one. It is in the file: `$$ E = m c^2 $$ {#eq:energy}`, and `@eq:energy` where it is referred to. |
 | **The field** | **Label**, in Properties. Any text is taken, without a check. |
 | **What has no label** | is offered after **@** with one made from its words (`fig:the-wave-tank`), and gets it when chosen. An equation gets `eq:1`, `eq:2`. |
-| **Exports** | LaTeX writes `\label{eq:energy}` and `\autoref{eq:energy}`; Pandoc Markdown `{#eq:energy}` and `@eq:energy`; Typst `<eq:energy>`. |
+| **Exports** | LaTeX writes `\label{eq:energy}` and `\ref{eq:energy}`; Pandoc Markdown `{#eq:energy}` and `@eq:energy`; Typst `<eq:energy>`. |
 | **Imports** | A label of LaTeX or Typst keeps its name (`eq:My_Label`). |
 | **Source** | **View, Source** shows the Markdown of a document, or the TOML of a presentation, beside the pages. It can be edited. |
 

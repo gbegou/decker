@@ -19,6 +19,12 @@ indent = "9pt"
 [headings]
 sizes = ["9pt", "9pt", "9pt"]
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "colon"
+style = "bold"
+size = 0.9
+
 [citations]
 style = "association-for-computing-machinery"
 

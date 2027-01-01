@@ -27,6 +27,7 @@ import type { PersonSaid } from "./PersonSaid";
 import type { Position } from "./Position";
 import type { Presenting } from "./Presenting";
 import type { Query } from "./Query";
+import type { Reference } from "./Reference";
 import type { SampleWords } from "./SampleWords";
 import type { SessionId } from "./SessionId";
 import type { Signer } from "./Signer";
@@ -554,7 +555,19 @@ edition?: string,
  * The file of the folder whose named values are written, `values-B.toml`; that of the edition when
  * it is left out.
  */
-values?: string, } } | { "type": "Editions", "value": { 
+values?: string, } } | { "type": "KindSamples", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, } } | { "type": "FormSamples", "value": { 
+/**
+ * The session.
+ */
+session: SessionId, 
+/**
+ * The reference.
+ */
+reference: Reference, } } | { "type": "Editions", "value": { 
 /**
  * The session.
  */

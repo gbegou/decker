@@ -82,6 +82,7 @@
 mod answers;
 mod bibliography;
 mod blocks;
+mod captions;
 mod column_widths;
 mod comments;
 mod floats;

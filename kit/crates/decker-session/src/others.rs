@@ -57,7 +57,7 @@ impl<'a> Others<'a> {
     pub(crate) fn refer_to(self, label: &str) -> bool {
         fn refers(text: &Text, label: &str) -> bool {
             text.inlines().iter().any(|inline| match &inline.kind {
-                InlineKind::Reference(reference) => reference.label == label,
+                InlineKind::Reference(reference) => reference.labels().any(|one| one == label),
                 InlineKind::Note(note) => refers(&note.content, label),
                 _ => false,
             })

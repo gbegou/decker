@@ -12,7 +12,7 @@
 //! ```
 
 use decker_doc::InSentence;
-use decker_text::{Change, CharStyle, Inline, InlineKind, Reference, Revision, Script, Text};
+use decker_text::{Change, CharStyle, Inline, InlineKind, Revision, Script, Text};
 
 use super::markup::{color, text, xml};
 use super::Writer;
@@ -31,11 +31,10 @@ impl Writer<'_> {
     pub(super) fn text(&mut self, text: &Text) -> String {
         let mut out = String::new();
         let whole = self.block_language.clone().unwrap_or_else(|| self.document.meta.language.clone());
-        let word = |reference: &Reference, language: &str| {
-            let target = self.numbers.labels.get(&reference.label)?;
-            Some(target.number.word_in(&self.layout.in_language(language)).to_string())
+        let said = {
+            let target_of = |label: &str| self.numbers.labels.get(label);
+            InSentence::of(text, &whole, &target_of, &self.layout)
         };
-        let said = InSentence::of(text, &whole, word);
         let mut at = 0;
         for (inline, language) in text.inlines().iter().zip(text.languages()) {
             self.atom_language = language.map(String::from);
@@ -62,7 +61,7 @@ impl Writer<'_> {
             InlineKind::Math(math) => self.inline_formula(&math.source),
             InlineKind::Note(note) => self.note(&note.content),
             InlineKind::Citation(citation) => self.citation(citation),
-            InlineKind::Reference(reference) => self.reference(reference, said.said(at)),
+            InlineKind::Reference(_) => self.reference(said.pieces(at)),
             InlineKind::IndexMark(mark) => self.index_mark(&mark.entry),
             InlineKind::Acronym(acronym) => self.acronym(acronym),
             InlineKind::LineBreak => self.run("", "<w:br/>"),

@@ -21,7 +21,8 @@ use crate::versions::VersionList;
 use crate::word::MergedWord;
 use decker_doc::edit::Span;
 use decker_doc::{
-    Block, BlockId, Diagnostic, Edition, Metadata, PaperQuestion, PictureInfo, Question, Review, WrittenMetadata,
+    Block, BlockId, Diagnostic, Edition, FormSample, KindSample, Metadata, PaperQuestion, PictureInfo, Question,
+    Review, WrittenMetadata,
 };
 use decker_layout::Layout;
 use decker_session::{
@@ -193,7 +194,15 @@ pub enum Reply {
         editions: Vec<Edition>,
         /// The files of values in the folder of the document, its own first: one is chosen when there are several.
         value_files: Vec<String>,
+        /// What the editions nobody named are called in the names of their files, by their ids, in the language of
+        /// the document: whoever gets "exam - Answer booklet.pdf" reads the document, not decker. `paper` is the one
+        /// without an id, in an exam.
+        edition_names: BTreeMap<String, String>,
     },
+    /// An example of each kind of caption and reference, in the order a person chooses from.
+    KindSamples(Vec<KindSample>),
+    /// What a reference prints in each form it can have.
+    FormSamples(Vec<FormSample>),
     /// The editions of a document, the one used by itself first; empty when there is nothing to choose. Those of a
     /// presentation start with its talk and its handout.
     Editions {

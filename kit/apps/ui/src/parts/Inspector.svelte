@@ -308,6 +308,7 @@
       ondone={atomDone}
       {names}
       {latex}
+      examples={(reference) => document.formSamples(reference)}
       library={{ summaries: (keys) => document.summaries(keys), draw: (symbols) => document.drawSymbols(symbols) }}
     />
   {:else if block?.kind.type === "Raw"}

@@ -270,7 +270,7 @@ fn the_arrows_reach_a_caption_with_nothing_in_it_and_leave_the_table() {
 
 #[test]
 fn the_arrows_reach_the_caption_under_a_table_when_the_layout_puts_it_there() {
-    let layout = "+++\n[layout.captions]\ntable_above = false\n+++\n\n";
+    let layout = "+++\n[layout.captions.kinds.table]\nposition = \"below\"\n+++\n\n";
     let (_place, mut open) = open(&format!("{layout}Before.\n\n| a | b |\n|---|---|\n| c | d |\n\nText.\n"));
     let table = block(&open, 1);
     let caret_in = |part| Selection::caret(Position { block: table, part, offset: 0 });

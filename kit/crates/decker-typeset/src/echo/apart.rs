@@ -103,7 +103,8 @@ pub(super) fn typeset_apart(
     options.refused.extend(asked.ground.refused.clone());
     for _ in 0..ROUNDS {
         let ground = asked.ground;
-        let alone = write_alone(&excerpt, &options, &ground.printed, &ground.labels, asked.counted, beside.clone());
+        let labels = (&ground.labels, &ground.typeset.written.targets);
+        let alone = write_alone(&excerpt, &options, &ground.printed, labels, asked.counted, beside.clone());
         let from = before.map(|before| &before.compiled);
         let compiled =
             aside(|| asked.engine.compile_aside(&alone.written.source, asked.files, &modules(&options), from));

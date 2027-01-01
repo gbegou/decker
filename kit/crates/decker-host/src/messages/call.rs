@@ -20,6 +20,7 @@ use decker_session::{
 };
 use decker_slides::edit::{Command as SlideCommand, Selection as SlideSelection};
 use decker_slides::{BroughtFormatting, SampleWords, SlideId};
+use decker_text::Reference;
 use decker_typeset::pdf_pages::PagePart;
 use serde::Deserialize;
 use ts_rs::TS;
@@ -557,6 +558,19 @@ pub enum Call {
         #[serde(default)]
         #[ts(optional)]
         values: Option<String>,
+    },
+    /// Ask for an example of the captions and the references of every kind, as the layout prints them. Answered by
+    /// [`Reply::KindSamples`].
+    KindSamples {
+        /// The session.
+        session: SessionId,
+    },
+    /// Ask what a reference at the caret prints in each form it can have. Answered by [`Reply::FormSamples`].
+    FormSamples {
+        /// The session.
+        session: SessionId,
+        /// The reference.
+        reference: Reference,
     },
     /// Ask for the editions a document or a presentation can be exported in. Answered by [`Reply::Editions`].
     Editions {

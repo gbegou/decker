@@ -17,6 +17,8 @@ const ROOM: f64 = 36.0;
 const MOST_COLUMNS: u8 = 6;
 /// The size of letters, in points.
 const LETTERS: (f64, f64) = (1.0, 400.0);
+/// The size of captions, as a share of that of the text.
+const CAPTIONS: (f64, f64) = (0.5, 1.5);
 /// A space above or below something, in points.
 const SPACE: (f64, f64) = (0.0, 1_000.0);
 
@@ -140,13 +142,15 @@ impl Layout {
         }
         checks.length(&mut headings.above, SPACE, own.above, "space above headings");
         checks.length(&mut headings.below, SPACE, own.below, "space below headings");
-        checks.number(
-            &mut self.captions.panel_size,
-            (0.5, 1.5),
-            usual.captions.panel_size,
-            "size of panel captions",
-            "",
-        );
+        let (captions, own) = (&mut self.captions, &usual.captions);
+        checks.number(&mut captions.size, CAPTIONS, own.size, "size of captions", "");
+        for (kind, options) in &mut captions.kinds {
+            // 0 is the size the document says.
+            if options.size != 0.0 {
+                let usual = own.kinds.get(kind).map_or(0.0, |own| own.size);
+                checks.number(&mut options.size, CAPTIONS, usual, &format!("size of {kind} captions"), "");
+            }
+        }
         checks.refused
     }
 }

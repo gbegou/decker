@@ -23,6 +23,24 @@ own_number_only = true
 [numbering]
 roman_tables = true
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+size = 0.9
+
+[captions.kinds.figure]
+label = "short"
+style = "capitals"
+
+[captions.kinds.table]
+style = "capitals"
+
+[references]
+form = "short"
+
+[references.kinds.table]
+form = "full"
+
 [citations]
 style = "american-physics-society"
 

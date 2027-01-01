@@ -16,6 +16,10 @@ signer: string | null,
  */
 language: string | null, 
 /**
+ * The language that new documents start in (`en-GB`); `None` for that of the interface.
+ */
+new_language: string | null, 
+/**
  * Whether DOIs may be looked up.
  */
 may_look_up: boolean, 

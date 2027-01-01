@@ -57,10 +57,19 @@ impl Field {
     }
 }
 
+/// The bookmark around a name and its number, from that around the number alone, which decker's export adds:
+/// `_Ref3_fig_tank` for `_RefN3_fig_tank`. Any other is as it is.
+fn whole_bookmark(bookmark: &str) -> std::borrow::Cow<'_, str> {
+    match bookmark.strip_prefix("_RefN") {
+        Some(rest) => format!("_Ref{rest}").into(),
+        None => bookmark.into(),
+    }
+}
+
 /// The label a reference has until the block it points at is known: the bookmark and
 /// the words shown, set apart by [`PENDING`].
 pub(super) fn pending_label(bookmark: &str, shown: &str) -> String {
-    format!("{PENDING}{bookmark}{PENDING}{shown}")
+    format!("{PENDING}{}{PENDING}{shown}", whole_bookmark(bookmark))
 }
 
 impl Importer<'_> {
@@ -246,7 +255,7 @@ impl Importer<'_> {
                 let first = shown.trim().chars().next().unwrap_or_default();
                 let form = match shown_form(shown.trim()) {
                     // `2b`, a panel, is no number for a heading but is one here.
-                    ReferenceForm::Full if !first.is_alphabetic() => ReferenceForm::Number,
+                    ReferenceForm::Auto if !first.is_alphabetic() => ReferenceForm::Number,
                     form => form,
                 };
                 self.reference(line, &field, &pending_label(&anchor, shown.trim()), form);
@@ -270,7 +279,7 @@ impl Importer<'_> {
     /// A reference to a bookmark, with the tracked change and comments of the result.
     fn reference(&mut self, line: &mut Line, field: &Field, label: &str, form: ReferenceForm) {
         let at = self.revision_of(field);
-        let reference = Reference { label: label.to_string(), form };
+        let reference = Reference::to(label, form);
         self.with_revision(at, |importer| importer.emit(line, InlineKind::Reference(reference)));
     }
 
@@ -337,7 +346,17 @@ fn shown_form(shown: &str) -> ReferenceForm {
     match inside {
         Some(number) if is_number(number) => ReferenceForm::Parens,
         _ if is_number(shown) => ReferenceForm::Number,
-        _ => ReferenceForm::Full,
+        _ => form_of_word(shown),
+    }
+}
+
+/// How a reference that starts with these words is printed: with a word cut short ("Fig. 3") when it has a period.
+fn form_of_word(shown: &str) -> ReferenceForm {
+    let word = shown.split(|c: char| c.is_whitespace()).next().unwrap_or_default();
+    if word.ends_with('.') {
+        ReferenceForm::Short
+    } else {
+        ReferenceForm::Auto
     }
 }
 
@@ -419,7 +438,7 @@ fn designate(inlines: &mut [Inline], at: usize, words: &decker_layout::Words) {
     let Some(before) = run_text(&inlines[at - 1]) else { return };
     let after = inlines.get(at + 1).and_then(run_text).unwrap_or_default();
     let bracketed = before.trim_end().ends_with('(') && after.starts_with(')');
-    let head = if bracketed { before.trim_end().trim_end_matches('(') } else { before.as_str() };
+    let head = if bracketed { before.trim_end().strip_suffix('(').unwrap_or_default() } else { before.as_str() };
     let trimmed = head.trim_end_matches(|c: char| c.is_whitespace());
     let lower = trimmed.to_lowercase();
     let own = [&words.figure, &words.table, &words.equation, &words.section, &words.chapter, &words.appendix];
@@ -430,7 +449,15 @@ fn designate(inlines: &mut [Inline], at: usize, words: &decker_layout::Words) {
             cut == 0 || !lower[..cut].chars().last().is_some_and(char::is_alphanumeric)
         }
     });
-    let Some(word) = found else { return };
+    let Some(word) = found else {
+        // "(3)": the brackets are of the reference.
+        if let (true, InlineKind::Reference(reference)) = (bracketed, &mut inlines[at].kind) {
+            reference.form = ReferenceForm::Parens;
+            set_run_text(&mut inlines[at - 1], head.to_string());
+            set_run_text(&mut inlines[at + 1], after.strip_prefix(')').unwrap_or_default().to_string());
+        }
+        return;
+    };
     // `lower` and `trimmed` have the same length when lowering changes no length, which
     // is so for the words above; else the text is left as it is.
     if lower.len() != trimmed.len() {
@@ -443,7 +470,7 @@ fn designate(inlines: &mut [Inline], at: usize, words: &decker_layout::Words) {
         set_run_text(&mut inlines[at + 1], rest);
     }
     if let InlineKind::Reference(reference) = &mut inlines[at].kind {
-        reference.form = ReferenceForm::Full;
+        reference.form = form_of_word(&word);
     }
 }
 

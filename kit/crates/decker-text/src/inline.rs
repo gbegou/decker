@@ -111,27 +111,76 @@ pub enum CitationForm {
     YearOnly,
 }
 
-/// A cross-reference to a labeled block: a figure, a table, an equation, a section.
+/// A cross-reference to labeled blocks: figures, tables, equations, sections.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub struct Reference {
     /// The label of the target: `fig:tank`.
     pub label: String,
+    /// The labels of the others, when it says several at once: "Figures 1 and 2".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub more: Vec<String>,
     /// What is printed of the target.
     pub form: ReferenceForm,
+}
+
+impl Reference {
+    /// A reference to one thing.
+    pub fn to(label: impl Into<String>, form: ReferenceForm) -> Reference {
+        Reference { label: label.into(), more: Vec::new(), form }
+    }
+
+    /// The labels of all it leads to, in order.
+    pub fn labels(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.label).chain(&self.more)
+    }
+
+    /// The same, to change them.
+    pub fn labels_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        std::iter::once(&mut self.label).chain(&mut self.more)
+    }
 }
 
 /// What a cross-reference prints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum ReferenceForm {
-    /// The word of the target's kind and its number: "Figure 3".
+    /// What the layout says for the target's kind.
     #[default]
+    Auto,
+    /// The word of the target's kind and its number: "Figure 3".
     Full,
+    /// The word cut short: "Fig. 3".
+    Short,
     /// The number alone: "3".
     Number,
     /// The number between parentheses, "(3)": how a sentence names an equation.
     Parens,
+    /// The title of a section. Anything else has the word and the number.
+    Title,
     /// The page the target is on: "12".
     Page,
+    /// What the layout says, and the page: "Figure 3 on page 12".
+    WithPage,
+}
+
+impl ReferenceForm {
+    /// All of them, in the order a person chooses from, with the class of the span that writes each: nothing for
+    /// those that `@label` and `-@label` write.
+    pub const ALL: [(ReferenceForm, &'static str); 8] = [
+        (ReferenceForm::Auto, ""),
+        (ReferenceForm::Full, "word"),
+        (ReferenceForm::Short, "short"),
+        (ReferenceForm::Number, ""),
+        (ReferenceForm::Parens, "parens"),
+        (ReferenceForm::Title, "title"),
+        (ReferenceForm::Page, "page"),
+        (ReferenceForm::WithPage, "with-page"),
+    ];
+
+    /// The class of the span that writes it; empty for none.
+    pub(crate) fn class(self) -> &'static str {
+        ReferenceForm::ALL.iter().find(|(form, _)| *form == self).map_or("", |(_, class)| class)
+    }
 }
 
 /// An index mark: the page of this place is listed in the index under the entry.

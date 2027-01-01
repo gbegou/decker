@@ -9,10 +9,11 @@
 //! are looked for here, before Typst sees them, and written as what a person can recognize: the
 //! source of the formula, the missing label.
 
-use decker_doc::{InSentence, Part, Said};
+use decker_doc::{InSentence, Part, Says, Target};
+use decker_layout::{Counted, NameStyle};
 use decker_text::language::{french_spaces, has_decimal_comma, is_french};
 use decker_text::{
-    Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Note, Reference, ReferenceForm, Revision, Script, Text,
+    Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Note, Reference, Revision, Script, Text,
 };
 
 use super::{language_call, math, Changes, Writer, WrongFormula, DEFINITIONS_NAME};
@@ -84,11 +85,10 @@ impl Writer<'_> {
 
     /// Writes a stretch of a text that starts at a place of it.
     pub(super) fn stretch(&mut self, text: &Text, number: usize, start: usize) -> Content {
-        let word = |reference: &Reference, language: &str| {
-            let target = self.numbers.labels.get(&reference.label)?;
-            Some(target.number.word_in(&self.layout.in_language(language)).to_string())
+        let said = {
+            let target_of = |label: &str| self.target(label);
+            InSentence::of(text, &self.language, &target_of, &self.layout)
         };
-        let said = InSentence::of(text, &self.language, word);
         let units = super::units::units(text);
         if units.is_empty() {
             return self.elements(text, number, (start, 0), &said);
@@ -224,7 +224,7 @@ impl Writer<'_> {
                 atom.append(self.boxed(cited, origin));
             }
             InlineKind::Reference(reference) => {
-                self.reference(reference, around.said.said(around.place), &mut atom);
+                self.reference(reference, around.said.pieces(around.place), &mut atom);
                 atom = self.boxed(atom, origin);
             }
             InlineKind::IndexMark(mark) => {
@@ -280,49 +280,107 @@ impl Writer<'_> {
         out
     }
 
-    /// Writes a cross-reference. A label nothing numbered has is printed as missing:
-    /// Typst would refuse the whole document for it. `said` is how the sentence says it.
-    fn reference(&self, reference: &Reference, said: Option<&Said>, out: &mut Content) {
-        let in_sentence = |words: String| said.map_or(words.clone(), |said| said.reference(&words));
-        let outside = self.options.alone.as_ref().and_then(|alone| {
-            alone.reference(&reference.label, reference.form, &self.layout.in_language(&self.language))
-        });
-        if let Some(words) = outside {
-            out.text(&in_sentence(words));
-            return;
-        }
-        if !self.labels.contains(&reference.label) {
-            out.value(Call::new("decker.missing").arg(reference.label.as_str()));
-            return;
-        }
-        if let Some(target) = self.uncounted.get(&reference.label) {
-            // Struck, as the thing is. Its page is not known once Typst counts without it.
-            let words = match reference.form {
-                ReferenceForm::Page => "–".to_string(),
-                form => target.words(&target.number.text, form, &self.layout.in_language(&self.language)),
-            };
-            out.value(Call::new("decker.deleted").arg(in_sentence(words)));
-            return;
-        }
-        if let Some(words) = self.held_reference(&reference.label, reference.form) {
-            out.text(&in_sentence(words));
-            return;
-        }
-        let label = Value::Label(reference.label.clone());
-        out.value(match reference.form {
-            ReferenceForm::Full if said.is_some_and(|said| said.is_lower) => {
-                let call = Call::new("decker.in-sentence").arg(label);
-                match said.map_or("", |said| said.article) {
-                    "" => call,
-                    article => call.named("article", article),
+    /// Writes a cross-reference: the words its sentence says it with, and what each label of it prints.
+    fn reference(&self, reference: &Reference, pieces: &[decker_doc::Piece], out: &mut Content) {
+        for piece in pieces {
+            match piece {
+                decker_doc::Piece::Words(words) => out.text(words),
+                decker_doc::Piece::Place { label, before, shown, after } => {
+                    let place = Place { label, before, shown: *shown, after };
+                    match self.written(&place) {
+                        Some(number) => out.text(&format!("{before}{number}{after}")),
+                        None => out.value(self.place(&place)),
+                    }
                 }
             }
-            ReferenceForm::Full => Call::new("ref").arg(label),
-            ReferenceForm::Number => Call::new("ref").arg(label).named("supplement", Value::None),
-            ReferenceForm::Parens => Call::new("decker.in-parens").arg(label),
-            ReferenceForm::Page => Call::new("decker.page-of").arg(label),
-        });
+        }
+        debug_assert!(!pieces.is_empty(), "the reference to {} is in the text looked at", reference.label);
     }
+
+    /// What a label stands for. For blocks written alone, in the document as last typeset: its numbers are those on
+    /// the pages.
+    fn target(&self, label: &str) -> Option<&Target> {
+        self.targets.and_then(|targets| targets.get(label)).or_else(|| self.numbers.labels.get(label))
+    }
+
+    /// What is printed of a thing that Typst is not to find: one of another chapter, or one whose number waits; `None`
+    /// for the others.
+    fn written(&self, place: &Place) -> Option<String> {
+        let other = self.options.alone.as_ref().and_then(|alone| alone.shown(place.label, place.shown));
+        other.or_else(|| self.held_reference(place.label, place.shown)).or_else(|| {
+            // Typst makes a link of every reference: without links, the number is written.
+            let is_number = place.shown == Says::Number && self.labels.contains(place.label);
+            let is_wanted = is_number && !self.layout.references.links && !self.uncounted.contains_key(place.label);
+            is_wanted.then(|| self.target(place.label)).flatten().map(|target| target.number.text.clone())
+        })
+    }
+
+    /// The call that prints what a label stands for. A label nothing numbered has is printed as missing: Typst would
+    /// refuse the whole document for it.
+    fn place(&self, place: &Place) -> Call {
+        let (before, after) = (place.before, place.after);
+        if let Some(target) = self.uncounted.get(place.label) {
+            // Struck, as the thing is. Its page is not known once Typst counts without it.
+            let shown = match place.shown {
+                Says::Page => "–",
+                Says::Number => &target.number.text,
+                Says::Title => &target.title,
+            };
+            return Call::new("decker.deleted").arg(format!("{before}{shown}{after}"));
+        }
+        let missing = || Call::new("decker.missing").arg(place.label);
+        let label = Value::Label(place.label.to_string());
+        match place.shown {
+            Says::Title => match self.target(place.label) {
+                Some(target) if !target.title.is_empty() => Call::new("decker.title-of").arg(label),
+                _ => missing(),
+            },
+            _ if !self.labels.contains(place.label) => missing(),
+            Says::Page => Call::new("decker.page-of").arg(label),
+            Says::Number => self.number_of(place, label).unwrap_or_else(missing),
+        }
+    }
+
+    /// The call that prints the number of a thing with the words around it: one of Typst's own where it can say them,
+    /// else a link with the number that decker counted.
+    fn number_of(&self, place: &Place, label: Value) -> Option<Call> {
+        let number = &self.target(place.label)?.number;
+        let is_equation = number.kind == Counted::Equation;
+        let as_link = || {
+            let words = format!("{}{}{}", place.before, number.text, place.after);
+            Call::new("link").arg(label.clone()).arg(words)
+        };
+        // In the margin, the word and the looks are part of what Typst takes for the number.
+        let margin = self.layout.caption(Counted::Equation.key());
+        if is_equation && (!margin.word.is_empty() || margin.style != NameStyle::Plain || margin.size != 1.0) {
+            return Some(as_link());
+        }
+        // Typst puts brackets around the number of an equation by itself.
+        let (word, brackets) = match (place.before.strip_suffix('('), place.after) {
+            (Some(word), ")") => (word, true),
+            _ => (place.before, false),
+        };
+        Some(match word.strip_suffix('\u{a0}') {
+            None if word.is_empty() && brackets && is_equation => Call::new("decker.equation-alone").arg(label),
+            None if word.is_empty() && brackets => Call::new("decker.in-parens").arg(label),
+            None if word.is_empty() => Call::new("ref").arg(label).named("supplement", Value::None),
+            Some(word) if brackets == is_equation && word == number.word => Call::new("ref").arg(label),
+            Some(word) if brackets == is_equation => Call::new("ref").arg(label).named("supplement", word),
+            _ => as_link(),
+        })
+    }
+}
+
+/// What a reference prints of one thing: see [`decker_doc::Piece::Place`].
+struct Place<'p> {
+    /// The label of the thing.
+    label: &'p str,
+    /// The words before.
+    before: &'p str,
+    /// What is printed.
+    shown: Says,
+    /// The words after.
+    after: &'p str,
 }
 
 /// The start of the labels that say which place of which text a box on the page stands

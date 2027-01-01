@@ -1,11 +1,13 @@
 <!--
   The box where the person sets their name, which signs their tracked changes and their
-  comments, and the language of the interface, which changes at once.
+  comments, the language of the interface and that of new documents, which change at once.
 -->
 <script lang="ts">
+  import { chooseNewLanguage, newLanguage } from "../words/language.svelte";
   import { say } from "../words/words";
   import { dialog } from "./dialog";
   import LanguageField from "./LanguageField.svelte";
+  import LanguageSelect from "./LanguageSelect.svelte";
 
   interface Props {
     /** The name as it is now. */
@@ -42,6 +44,15 @@
     </label>
     <p>{say("settings.lead")}</p>
     <LanguageField />
+    <LanguageSelect
+      label={say("settings.newLanguage")}
+      help={say("settings.newLanguageHelp")}
+      field="new-language"
+      inherit
+      same={say("settings.newLanguageSame")}
+      value={newLanguage()}
+      onchoose={(tag) => void chooseNewLanguage(tag)}
+    />
     <div class="end">
       <button type="button" onclick={() => ondone(name)}>{say("settings.cancel")}</button>
       <button type="submit" class="main">{say("settings.done")}</button>

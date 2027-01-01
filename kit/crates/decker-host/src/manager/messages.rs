@@ -329,6 +329,12 @@ pub enum ManagerCall {
         /// Its tag (`fr`); `None` for the language of the system.
         language: Option<String>,
     },
+    /// Keep the language that new documents and presentations start in, for every program of decker. Answered by
+    /// [`ManagerReply::Options`].
+    SetNewLanguage {
+        /// Its tag (`en-GB`); `None` for the language of the interface.
+        language: Option<String>,
+    },
     /// The keys entries would get if they were made again. Answered by [`ManagerReply::NewKeys`].
     NewKeys {
         /// The library.
@@ -414,6 +420,8 @@ pub struct ManagerOptions {
     pub signer: Option<String>,
     /// The language of the interface, by its tag (`fr`); `None` for that of the system.
     pub language: Option<String>,
+    /// The language that new documents start in (`en-GB`); `None` for that of the interface.
+    pub new_language: Option<String>,
     /// Whether DOIs may be looked up.
     pub may_look_up: bool,
     /// What they look for in a paper.

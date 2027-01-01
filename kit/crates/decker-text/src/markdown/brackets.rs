@@ -19,7 +19,7 @@ use super::read::{Reader, Scope};
 const MARK: Color = Color { red: 0xff, green: 0xff, blue: 0x00 };
 
 /// The classes that say what a name in a span prints.
-const ATOM_CLASSES: [&str; 6] = ["page", "parens", "short", "long", "plural", "cite"];
+const ATOM_CLASSES: [&str; 9] = ["page", "with-page", "parens", "word", "title", "short", "long", "plural", "cite"];
 /// The classes and the names a span may have.
 const KNOWN: [&str; 17] = [
     "underline",
@@ -128,13 +128,17 @@ impl Reader<'_> {
         if self.chars.get(start) != Some(&'@') {
             return None;
         }
+        let form = ReferenceForm::ALL.into_iter().find(|(_, class)| !class.is_empty() && attrs.has(class));
+        let form = form.map(|(form, _)| form);
         let (name, after) = keys::read_name(&self.chars, start + 1, close)?;
         if after != close {
-            return None;
+            return self.labels(&self.entries(start, close)?, form?);
         }
-        let forms = [("page", ReferenceForm::Page), ("parens", ReferenceForm::Parens)];
-        if let Some((_, form)) = forms.into_iter().find(|(class, _)| attrs.has(class)) {
-            return Some(InlineKind::Reference(Reference { label: name, form }));
+        // "short" is a form of an acronym too: the name says which it is.
+        let is_label =
+            form != Some(ReferenceForm::Short) || matches!(self.named(&name, false), Some(InlineKind::Reference(_)));
+        if let Some(form) = form.filter(|_| is_label) {
+            return Some(InlineKind::Reference(Reference::to(name, form)));
         }
         let forms = [("short", AcronymForm::Short), ("long", AcronymForm::Long), ("plural", AcronymForm::Plural)];
         let (_, form) = forms.into_iter().find(|(class, _)| attrs.has(class))?;
@@ -176,7 +180,23 @@ impl Reader<'_> {
                 }
             }
         }
+        let minus = citation.form == CitationForm::YearOnly;
+        if let Some(InlineKind::Reference(first)) = citation.items.first().and_then(|item| self.named(&item.key, minus))
+        {
+            if let Some(kind) = self.labels(&citation, first.form) {
+                return Some(kind);
+            }
+        }
         Some(InlineKind::Citation(citation))
+    }
+
+    /// The reference to several things that is written as a citation of several entries; `None` when words come with
+    /// one of them, which only a citation has.
+    fn labels(&self, citation: &Citation, form: ReferenceForm) -> Option<InlineKind> {
+        let is_plain = citation.items.iter().all(|item| item.prefix.is_empty() && item.locator.is_empty());
+        let mut labels = citation.items.iter().filter(|_| is_plain).map(|item| item.key.clone());
+        let label = labels.next()?;
+        Some(InlineKind::Reference(Reference { label, more: labels.collect(), form }))
     }
 
     /// The entries cited between `start` and `close`, as [`Reader::citation`] takes them, whatever their keys look

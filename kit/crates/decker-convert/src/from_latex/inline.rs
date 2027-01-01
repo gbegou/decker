@@ -117,16 +117,13 @@ impl Importer<'_> {
                 }
             }
         } else if let Some(form) = reference_form(name) {
-            // `\cref{a,b}` (cleveref) names several labels: one reference each. LaTeX's own
-            // commands name one, which may have a comma.
+            // `\cref{a,b}` (cleveref) names several labels. LaTeX's own commands name one, which may have a comma.
             let whole = trimmed(argument);
             let one = matches!(name, "ref" | "eqref" | "pageref" | "autoref" | "nameref");
             let labels: Vec<&str> = if one { vec![whole.as_str()] } else { whole.split(',').collect() };
-            for label in labels.into_iter().map(str::trim).filter(|label| !label.is_empty()) {
-                self.reference(label.to_string(), form, node, out);
-            }
-        } else if let Some(label) = referred(command) {
-            self.reference(label, ReferenceForm::Full, node, out);
+            self.reference(labels, form, node, out);
+        } else if let Some((label, form)) = referred(command) {
+            self.reference(vec![&label], form, node, out);
         } else {
             self.other_command(command, node, style, out);
         }
@@ -166,7 +163,7 @@ impl Importer<'_> {
                 let last = command.arguments.iter().rev().find_map(|argument| argument.value.as_deref());
                 self.inlines(last.unwrap_or_default(), style, out);
             }
-            "subref" => self.reference(trimmed(argument), ReferenceForm::Number, node, out),
+            "subref" => self.reference(vec![&trimmed(argument)], ReferenceForm::Number, node, out),
             "ding" => out.push(Inline::run(&dingbat(&trimmed(argument)), style.clone())),
             "tnoteref" => out.extend(self.notes_marked(&trimmed(argument))),
             "doi" => {
@@ -216,11 +213,16 @@ impl Importer<'_> {
         true
     }
 
-    /// A cross-reference to a label, noted with its place (`node`) so that a label
-    /// nothing has can be said where it is used (see `checks.rs`).
-    fn reference(&mut self, label: String, form: ReferenceForm, node: &Node, out: &mut Vec<Inline>) {
-        self.references.entry(label.clone()).or_insert(node.span);
-        out.push(Inline::new(InlineKind::Reference(Reference { label, form })));
+    /// A cross-reference to labels, each noted with its place (`node`) so that one nothing has can be said where it is
+    /// used (see `checks.rs`).
+    fn reference(&mut self, labels: Vec<&str>, form: ReferenceForm, node: &Node, out: &mut Vec<Inline>) {
+        let mut labels = labels.into_iter().map(str::trim).filter(|label| !label.is_empty()).map(String::from);
+        let Some(label) = labels.next() else { return };
+        let reference = Reference { label, more: labels.collect(), form };
+        for label in reference.labels() {
+            self.references.entry(label.to_string()).or_insert(node.span);
+        }
+        out.push(Inline::new(InlineKind::Reference(reference)));
     }
 
     /// A citation: `\citep[see][p.~3]{a,b}`. natbib reads a lone note as what comes
@@ -425,21 +427,35 @@ fn citation_form(name: &str) -> Option<CitationForm> {
     }
 }
 
-/// The label a `\hyperref` leads to, when its words are a word and the number of that label.
-fn referred(command: &Command) -> Option<String> {
+/// The label a `\hyperref` leads to, when its words are a word and the number of that label, with what it prints:
+/// `\hyperref[fig:a]{Fig.~\ref*{fig:a}}`.
+fn referred(command: &Command) -> Option<(String, ReferenceForm)> {
     let label = trimmed(command.optional(0).filter(|_| command.name == "hyperref")?);
     let words = command.mandatory(0)?;
     let is_number = |node: &Node| match &node.kind {
         NodeKind::Command(inside) => inside.name == "ref" && trimmed(inside.mandatory(0).unwrap_or_default()) == label,
         _ => false,
     };
-    (words.last().is_some_and(is_number) && words.len() <= 3).then_some(label)
+    let at = words.iter().position(is_number)?;
+    let (before, after) = (trimmed(&words[..at]), trimmed(&words[at + 1..]));
+    if at > 2 || !matches!(after.as_str(), "" | ")") {
+        return None;
+    }
+    let word = before.trim_end_matches('(').trim_end_matches(|c: char| c == '~' || c.is_whitespace());
+    let form = match word {
+        "" if after == ")" => ReferenceForm::Parens,
+        "" => ReferenceForm::Number,
+        word if word.ends_with('.') => ReferenceForm::Short,
+        _ => ReferenceForm::Auto,
+    };
+    Some((label, form))
 }
 
 /// What a reference command prints; `None` for a command that is not a reference.
 fn reference_form(name: &str) -> Option<ReferenceForm> {
     match name {
-        "autoref" | "cref" | "Cref" | "nameref" => Some(ReferenceForm::Full),
+        "autoref" | "cref" | "Cref" => Some(ReferenceForm::Auto),
+        "nameref" => Some(ReferenceForm::Title),
         "ref" => Some(ReferenceForm::Number),
         "eqref" => Some(ReferenceForm::Parens),
         "pageref" => Some(ReferenceForm::Page),

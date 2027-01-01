@@ -25,7 +25,8 @@ pub fn references_left_out(document: &Document, blocks: &[&Block], edition: &Edi
     let atoms = atoms(document).into_iter().filter(|atom| !absent.contains(&atom.block));
     let wrong = atoms.filter_map(|atom| match atom.kind {
         InlineKind::Reference(reference) => {
-            let what = match labels.get(reference.label.as_str())? {
+            let (label, why) = reference.labels().find_map(|label| Some((label, labels.get(label.as_str())?)))?;
+            let what = match why {
                 Why::Solution => "is in a solution, which",
                 Why::Tags => "is in a part that",
             };
@@ -33,7 +34,7 @@ pub fn references_left_out(document: &Document, blocks: &[&Block], edition: &Edi
                 "" => String::from("exported files leave out"),
                 title => format!("the edition {title} leaves out"),
             };
-            let message = format!("\"{}\" {what} {who}.", reference.label);
+            let message = format!("\"{label}\" {what} {who}.");
             let hint = "Give both the same tags, or remove the cross-reference.";
             Some(Diagnostic::error("reference.edition", atom.place(), message).with_hint(hint))
         }

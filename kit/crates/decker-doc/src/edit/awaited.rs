@@ -81,8 +81,8 @@ fn as_reference(citation: &Citation, labels: &BTreeSet<String>) -> Option<Refere
     if !labels.contains(&item.key) || !item.prefix.is_empty() || !item.locator.is_empty() {
         return None;
     }
-    let form = if citation.form == CitationForm::YearOnly { ReferenceForm::Number } else { ReferenceForm::Full };
-    Some(Reference { label: item.key.clone(), form })
+    let form = if citation.form == CitationForm::YearOnly { ReferenceForm::Number } else { ReferenceForm::Auto };
+    Some(Reference::to(&item.key, form))
 }
 
 #[cfg(test)]

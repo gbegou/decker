@@ -192,7 +192,10 @@ impl Text {
                     let keys: Vec<&str> = citation.items.iter().map(|item| item.key.as_str()).collect();
                     words.push_str(&format!("[{}]", keys.join("; ")));
                 }
-                InlineKind::Reference(reference) => words.push_str(&reference.label),
+                InlineKind::Reference(reference) => {
+                    let labels: Vec<&str> = reference.labels().map(String::as_str).collect();
+                    words.push_str(&labels.join(" "));
+                }
                 InlineKind::Acronym(acronym) => words.push_str(&acronym.key),
                 InlineKind::LineBreak => words.push(' '),
                 InlineKind::Note(_) | InlineKind::IndexMark(_) => {}

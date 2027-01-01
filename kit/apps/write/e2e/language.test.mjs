@@ -70,7 +70,7 @@ test("a box in the pages changes with the language of the window", async () => {
   let english = null;
   await until(async () => (english = await words()) !== null, "the box in English");
   await page.keyboard.press("Control+Comma");
-  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByLabel(/^Interface language/).selectOption("fr");
   await until(async () => ![null, english].includes(await words()), "the box in French");
   await page.close();
 });

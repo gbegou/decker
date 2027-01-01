@@ -131,7 +131,8 @@ impl Writer<'_> {
             InlineKind::Reference(reference) => {
                 let place = part.place.clone();
                 self.warn(&place, "pptx.reference", "A cross-reference has no target: the label is written.");
-                self.styled(part, &reference.label, &plain, defaults)
+                let labels: Vec<&str> = reference.labels().map(String::as_str).collect();
+                self.styled(part, &labels.join(", "), &plain, defaults)
             }
             InlineKind::Acronym(acronym) => {
                 let shown = self.acronym(&part.place.clone(), &acronym.key, acronym.form);

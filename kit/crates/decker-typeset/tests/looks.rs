@@ -54,7 +54,7 @@ fn appendices_have_a_dot_after_their_number_when_the_sections_have_one() {
 fn the_name_of_a_caption_can_be_bold_or_in_small_capitals() {
     let table = "| a |\n|---|\n| b |\n\n: Depths. {#tbl:one}\n\nSee [@tbl:one].\n";
     let fonts = |style: &str| {
-        let (_, done) = done(&format!("[layout.captions]\nname_style = \"{style}\"\n"), table);
+        let (_, done) = done(&format!("[layout.captions]\nstyle = \"{style}\"\n"), table);
         assert!(done.compiled.page_text(0).unwrap_or_default().contains("Depths."));
         done.compiled.svg(0).unwrap_or_default()
     };

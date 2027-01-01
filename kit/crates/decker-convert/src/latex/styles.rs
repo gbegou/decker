@@ -178,18 +178,10 @@ impl Writer<'_> {
         out
     }
 
-    /// The words captions and chapters say, where they are not those of the language. `babel` says its own when the
-    /// document begins: these come after. Those of references are in `references.rs`.
+    /// The word of chapters, where it is not that of the language. `babel` says its own when the document begins: this
+    /// comes after. Those of captions are in `captions.rs`.
     fn names(&self) -> String {
-        let (captions, words) = (&self.layout.captions, self.layout.words);
         let mut lines = String::new();
-        for (name, own, usual) in
-            [("figure", &captions.figure, &words.figure), ("table", &captions.table, &words.table)]
-        {
-            if own != usual {
-                let _ = write!(lines, "\\def\\{name}name{{{}}}", escape(own));
-            }
-        }
         let headings = &self.layout.headings;
         if let Some(word) = headings.numbering.as_ref().and_then(Pattern::word).filter(|_| headings.chapters) {
             let _ = write!(lines, "\\def\\chaptername{{{}}}\\let\\@chapapp\\chaptername", escape(word));

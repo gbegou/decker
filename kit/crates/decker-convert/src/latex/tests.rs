@@ -130,7 +130,12 @@ fn citations_and_references_are_left_to_latex() {
     let tex = written(PAPER).tex;
     assert!(tex.contains(r"\citep[p. 3]{stokes1847}"), "{tex}");
     assert!(tex.contains(r"as \citet{airy1845} said.\footnote{A note with a\_b.}"), "{tex}");
-    assert!(tex.contains(r"See \autoref{fig:tank} and \autoref{tab:runs}."), "{tex}");
+    assert!(
+        tex.contains(
+            r"See \hyperref[fig:tank]{Figure~\ref*{fig:tank}} and \hyperref[tab:runs]{Table~\ref*{tab:runs}}."
+        ),
+        "{tex}"
+    );
     assert!(tex.contains("\\usepackage[numbers,sort&compress]{natbib}\n\\bibliographystyle{unsrtnat}\n"), "{tex}");
     // The document cites and does not say where the entries are listed: at the end.
     assert!(tex.contains("\\bibliography{references}\n\n\\end{document}"), "{tex}");
@@ -317,7 +322,9 @@ fn long(header: &str, rows: usize) -> String {
 
 #[test]
 fn a_table_longer_than_a_page_goes_on_the_next_one() {
-    for header in ["", "[layout.captions]\ntable_above = false\n", "[layout]\nbase = \"Thesis\"\nbase_version = 1\n"] {
+    for header in
+        ["", "[layout.captions.kinds.table]\nposition = \"below\"\n", "[layout]\nbase = \"Thesis\"\nbase_version = 1\n"]
+    {
         let place = tempfile::tempdir().expect("a folder");
         let document = read(&long(header, 90));
         let (written, _) = export(&Printed::of(&document), place.path(), &place.path().join("out")).expect("exported");
@@ -391,12 +398,17 @@ fn captions_and_first_paragraphs_follow_the_layout() {
     let header = |language: &str, first: &str| {
         format!(
             "+++\nlanguage = \"{language}\"\n[layout.text]\nindent = \"12pt\"\nindent_first = \"{first}\"\n\
-             [layout.captions]\nname_style = \"bold\"\npanel_size = 0.9\n+++\n\n"
+             [layout.captions]\nstyle = \"bold\"\n[layout.captions.kinds.panel]\nsize = 0.9\n+++\n\n"
         )
     };
     let panels = "::: {.subfigures}\n![Left.](a.png)\n![Right.](b.png)\n:::\n";
     let english = written(&(header("en", "always") + panels)).tex;
-    assert!(english.contains("\\captionsetup{labelfont=bf}\n\\captionsetup[subfigure]{font=small}\n"), "{english}");
+    assert!(
+        english.contains(
+            "\\captionsetup[figure]{labelsep=period,labelfont=bf}\n\\captionsetup[subfigure]{labelsep=space,font=small"
+        ),
+        "{english}"
+    );
     assert!(english.contains("\\usepackage{indentfirst}\n"), "{english}");
     assert!(written(&header("fr", "never")).tex.contains("\\frenchsetup{IndentFirst=false}\n"));
     assert!(!written(&header("fr", "auto")).tex.contains("indentfirst"));
@@ -410,15 +422,11 @@ fn a_reference_has_the_words_and_the_brackets_of_the_pages() {
     )
     .tex;
     for line in [
-        "\\def\\bracketedequation~#1\\null{Equation~(#1)\\null}",
-        "\\def\\sectionautorefname{Section}",
-        "\\def\\subsectionautorefname{Section}",
-        "\\let\\equationautorefname\\bracketedequation",
-        "\\def\\appendixautorefname{Appendix}",
-        // hyperref would call it a section.
+        "\\hyperref[sec:b]{Section~\\ref*{sec:b}}",
+        "\\hyperref[eq:x]{Equation~(\\ref*{eq:x})}",
         "\\hyperref[sec:d]{Appendix~\\ref*{sec:d}}",
         // The text goes on after a formula: no blank line, which would push it in.
-        "\\end{equation}\nThen \\autoref{sec:a}",
+        "\\end{equation}\nThen \\hyperref[sec:a]{Section~",
     ] {
         assert!(tex.contains(line), "{line}: {tex}");
     }
@@ -454,13 +462,13 @@ fn a_french_sentence_says_its_references_with_small_letters() {
     let text = "+++\nlanguage = \"fr\"\n+++\n\n# Cuve {#sec:a}\n\nDans la @sec:a, la @eq:b et de @eq:b. @eq:b suit, cf. @tab:c.\n\n\
                 $$ a = b $$ {#eq:b}\n\n| A |\n|---|\n| 1 |\n\n: Un. {#tab:c}\n";
     let tex = written(text).tex;
-    let said = "Dans la \\autoref{sec:a}, l’\\autoref{eq:b} et de l’\\autoref{eq:b}. \
-                \\hyperref[eq:b]{Équation~(\\ref*{eq:b})} suit, cf. \\autoref{tab:c}.";
+    let said = "Dans la \\hyperref[sec:a]{section~\\ref*{sec:a}}, l’\\hyperref[eq:b]{équation~(\\ref*{eq:b})} et de \
+                l’\\hyperref[eq:b]{équation~(\\ref*{eq:b})}. \\hyperref[eq:b]{Équation~(\\ref*{eq:b})} suit, \
+                cf. \\hyperref[tab:c]{tableau~\\ref*{tab:c}}.";
     assert!(tex.contains(said), "{tex}");
-    assert!(tex.contains("{équation~(#1)") && tex.contains("\\def\\tableautorefname{tableau}"), "{tex}");
     // English keeps its words.
     let tex = written(&text.replace("\"fr\"", "\"en\"")).tex;
-    assert!(tex.contains("la \\autoref{eq:b} et de \\autoref{eq:b}. \\autoref{eq:b} suit"), "{tex}");
+    assert!(tex.contains("la \\hyperref[eq:b]{Equation~(\\ref*{eq:b})} et de"), "{tex}");
 }
 
 #[test]

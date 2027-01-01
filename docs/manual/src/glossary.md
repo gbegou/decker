@@ -113,7 +113,7 @@ work is a [citation](#citation). See [Cross-references and citations](write/refe
 
 ### Caption and credit
 
-The caption says what a figure shows. The credit says who made the picture. decker can store both with the picture, so
+The caption says what a figure shows. What it starts with, such as "Figure 1", is [your choice](write/layout.md#captions-and-cross-references). The credit says who made the picture. decker can store both with the picture, so
 they come along when you use it again. See [Picture captions and
 credits](write/figures.md#picture-captions-and-credits).
 

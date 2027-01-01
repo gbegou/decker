@@ -25,7 +25,10 @@ numbering = "(a)(i)"
 numbering = "*"
 
 [layout.captions]
-figure_name = "Fig."
+label = "short"
+
+[layout.references]
+form = "short"
 
 [layout.numbering]
 equations_by_section = true

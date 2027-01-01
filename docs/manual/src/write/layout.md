@@ -62,8 +62,6 @@ you keep open. A dot on a folded group means you've changed something in it. If 
   Modern Math. The field also lists the math fonts on your computer. If you choose one, decker copies it into the
   document's `fonts` folder, so your pages are the same everywhere. If you then share the document, you're giving the font away with it:
   check that its license allows that.
-- **Caption name style**: prints "Figure 2.1" in bold or in small capitals. **Subcaption size** is for the captions of
-  pictures side by side: 0.9 makes them a little smaller than the text.
 - **Watermark**: a word across each page, such as "DRAFT".
 - **Chapter headings**: each Heading 1 starts a new page, under "Chapter 1".
 - **Separate title page**: puts the title alone on the first page, which has no number.
@@ -82,6 +80,31 @@ you keep open. A dot on a folded group means you've changed something in it. If 
   **Alphabetical** goes by symbol, with Latin letters before Greek ones, and **First use** follows your text. The list of
   acronyms uses the same choice.
 - **Symbol list title**: leave it empty for "List of Symbols", or type your own, such as "Nomenclature".
+
+### Captions and cross-references
+
+Two groups decide how "Figure 1. The tank" looks under a picture, and what your text says when it refers to it. Both show
+an example in the document's language, which changes as you choose.
+
+Start with **Options for: All kinds**. Then pick a kind, such as **Table** or **Lemma**, to change only that one. Anything
+you leave on **As for all kinds** follows the rest.
+
+- **Starts with**: "Figure 1", "Fig. 1", the number alone, or nothing. An equation has the number alone until you change it
+  here.
+- **Separator**: what goes between the number and the caption. By itself it follows your language: "Figure 1. The tank" in
+  English, "Figure 1 – La cuve" in French.
+- **Word-number style**, **Size**, **Position** and **Alignment** set the look. Tables have their caption above and figures
+  below, unless you choose.
+- **Word** and **Short word**, for one kind: what you'd rather call it, such as "Plate" and "Pl."
+- **Cross-references, Form**: "Figure 1", "Fig. 1", "1" or "(1)". For sections you can print the title. You can also add the page.
+- **First letter**: French, Spanish, Italian and Portuguese write "la figure 1" with a small letter, and a capital where a
+  sentence starts. English and German always have a capital.
+
+[One cross-reference](references.md#changing-one) can differ from all this.
+
+Journal layouts come with their journal's own captions: "Fig. 1" in IEEE, "TABLE I" over a table. If you export to LaTeX for a
+journal, its class still decides how captions look there, and decker tells you when that differs from what you chose. Word
+keeps all of it. Pandoc keeps the words and separators, but chooses the size, style and position itself.
 
 ### Calibri and Arial
 

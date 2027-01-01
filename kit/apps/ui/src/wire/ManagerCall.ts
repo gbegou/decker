@@ -360,6 +360,10 @@ name: string, } } | { "type": "SetLanguage", "value": {
 /**
  * Its tag (`fr`); `None` for the language of the system.
  */
+language: string | null, } } | { "type": "SetNewLanguage", "value": { 
+/**
+ * Its tag (`en-GB`); `None` for the language of the interface.
+ */
 language: string | null, } } | { "type": "NewKeys", "value": { 
 /**
  * The library.

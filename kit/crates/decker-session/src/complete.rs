@@ -73,7 +73,7 @@ impl Offer {
         let name = self.candidate.insert.clone();
         match self.kind {
             Offered::Label | Offered::Unlabelled => {
-                Inline::new(InlineKind::Reference(Reference { label: name, form: ReferenceForm::default() }))
+                Inline::new(InlineKind::Reference(Reference::to(name, ReferenceForm::default())))
             }
             Offered::Entry | Offered::LibraryEntry => {
                 let items = vec![CitationItem { key: name, ..CitationItem::default() }];

@@ -62,6 +62,8 @@ Un mot anglais a ici un seul mot français, dans toute l'interface.
 | bibliography entry | entrée |
 | bulleted, numbered list | liste à puces, numérotée |
 | caption | légende |
+| caption kind | type |
+| caption separator | séparateur |
 | citation key | clé de citation |
 | comment | commentaire |
 | crop | rogner |

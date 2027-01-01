@@ -401,8 +401,8 @@ impl<'a> Reader<'a> {
     /// the notations.
     pub(super) fn named(&self, name: &str, minus: bool) -> Option<InlineKind> {
         if self.names.labels.contains(name) || kind_of_label(name).is_some() {
-            let form = if minus { ReferenceForm::Number } else { ReferenceForm::Full };
-            return Some(InlineKind::Reference(Reference { label: name.to_string(), form }));
+            let form = if minus { ReferenceForm::Number } else { ReferenceForm::Auto };
+            return Some(InlineKind::Reference(Reference::to(name, form)));
         }
         let acronym = !minus && self.names.acronyms.contains(name);
         acronym.then(|| InlineKind::Acronym(Acronym { key: name.to_string(), form: AcronymForm::Auto }))

@@ -1,11 +1,21 @@
 # The words decker prints by itself in a document written in English.
 # To add a language, copy this file under the code of the language (`sv.toml`), translate
 # the values, and add the file to the list in `src/words.rs` (one line). Every key must be
-# there, except `first`, `[said_references]` and `[date_by_region]`: a test refuses an incomplete file.
+# there, except `first`, `colon`, `elided`, `takes_article`, `article` and `[date_by_region]`: a test refuses an
+# incomplete file.
 #
-# `caption_separator` what is between the number of a caption and its words ("Figure 1: The tank").
-# `[said_references]` how a sentence says its references, for a language that writes them with a small
-#            letter or changes the article before them (see `fr.toml`). Without it they have the words below.
+# `[editions]` the editions nobody named, in the names of the files made of them: `exam - Answer booklet.pdf`. `paper` is
+#            the exam by itself, `slides` every slide of a presentation.
+# `[captions]` what stands between the number of a caption and its words, unless the layout says: `period`, `colon`,
+#            `en-dash`, `em-dash`, `space` or `line-break`. `colon` is how a colon is written, when it has a space before it.
+#            `sample` is the caption of the examples that the panels show.
+# `[sentence]` how a sentence says its references: `lower = true` for a small letter inside it ("la figure 1");
+#            `abbreviations`, the words whose full stop ends no sentence; `elided`, the words that lose their last vowel
+#            before another ("la équation" is "l’équation"); `takes_article`, those after which `article` is put before
+#            a vowel ("de l’équation"); `range`, what joins the ends of a range ("Figures 1–3"); `on_page`, what is
+#            before the number of a page ("Figure 1 on page 12").
+# `[plural]`, `[short]`, `[short_plural]` the other forms of the words before a number, each kind by its name. A kind
+#            left out of the short forms has none: its whole word is printed.
 # `[letter]` what is before the subject of a letter and before what comes with it; `at_right = true` where the
 #            recipient, the date and the signature are on the right half of the page (French).
 # `new_section`, `new_term` what a new section of slides and a new entry of the index say until it is typed over.
@@ -25,7 +35,6 @@ section = "Section"
 chapter = "Chapter"
 appendix = "Appendix"
 page = "page"
-caption_separator = ": "
 contents = "Contents"
 figures = "List of Figures"
 tables = "List of Tables"
@@ -75,3 +84,90 @@ notation = "Notation"
 axiom = "Axiom"
 case = "Case"
 property = "Property"
+
+[editions]
+paper = "Paper"
+questions = "Questions"
+booklet = "Answer booklet"
+all = "Everything"
+slides = "Every slide"
+talk = "Talk"
+handout = "Handout"
+
+[captions]
+separator = "period"
+sample = "The tank"
+
+[sentence]
+lower = false
+abbreviations = ["cf", "eq", "eqs", "fig", "figs", "tab", "sect", "sec", "ch", "chap", "app", "ref", "refs", "no", "nos", "p", "pp", "vol", "vs", "resp", "approx", "ca", "al", "e", "g", "i"]
+range = "–"
+on_page = " on page "
+
+[plural]
+figure = "Figures"
+table = "Tables"
+listing = "Listings"
+equation = "Equations"
+section = "Sections"
+chapter = "Chapters"
+appendix = "Appendices"
+theorem = "Theorems"
+lemma = "Lemmas"
+proposition = "Propositions"
+corollary = "Corollaries"
+definition = "Definitions"
+remark = "Remarks"
+example = "Examples"
+proof = "Proofs"
+solution = "Solutions"
+exercise = "Exercises"
+problem = "Problems"
+conjecture = "Conjectures"
+assumption = "Assumptions"
+hypothesis = "Hypotheses"
+claim = "Claims"
+notation = "Notations"
+axiom = "Axioms"
+case = "Cases"
+property = "Properties"
+
+[short]
+figure = "Fig."
+equation = "Eq."
+section = "Sec."
+chapter = "Chap."
+appendix = "App."
+theorem = "Thm."
+lemma = "Lem."
+proposition = "Prop."
+corollary = "Cor."
+definition = "Def."
+remark = "Rem."
+example = "Ex."
+solution = "Sol."
+exercise = "Ex."
+problem = "Prob."
+conjecture = "Conj."
+hypothesis = "Hyp."
+axiom = "Ax."
+
+[short_plural]
+figure = "Figs."
+equation = "Eqs."
+section = "Secs."
+chapter = "Chaps."
+appendix = "Apps."
+theorem = "Thms."
+lemma = "Lems."
+proposition = "Props."
+corollary = "Cors."
+definition = "Defs."
+remark = "Rems."
+example = "Exs."
+solution = "Sols."
+exercise = "Exs."
+problem = "Probs."
+conjecture = "Conjs."
+hypothesis = "Hyps."
+axiom = "Axs."

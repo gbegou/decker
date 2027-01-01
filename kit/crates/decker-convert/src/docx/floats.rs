@@ -1,7 +1,7 @@
 //! Displayed equations, figures, listings of code, and the captions of what has a
 //! number.
 //!
-//! A caption is "Figure 2: text": the word and the number are in a bookmark, so that a
+//! A caption is "Figure 2. text", as the layout has it (`captions.rs`): the word and the number are in a bookmark, so that a
 //! reference shows them, and the number is a `SEQ Figure` field, Word's counter of
 //! figures, so that Word renumbers them when a co-author adds one. Numbers within
 //! sections (2.1) are written as text: Word's counters cannot print them simply.
@@ -10,10 +10,11 @@
 //! formula, centered, and its number, at the right. This is how Word's own templates set
 //! them, and it keeps the formula displayed (`m:oMathPara`) while the number is beside it.
 
-use decker_doc::{Block, Code, Counted, Equation, Figure, Picture};
-use decker_layout::NameStyle;
+use decker_doc::{Block, Code, Equation, Figure, Picture};
+use decker_layout::Counted;
 use decker_text::Text;
 
+use super::captions::{justified, name_properties};
 use super::markup::{plain_run, style, twips};
 use super::Writer;
 
@@ -107,7 +108,10 @@ impl Writer<'_> {
             }
         };
         counted = self.labelled(block.attrs.label.as_ref(), counted);
-        let number = format!("{}{counted}{}", plain_run("", "("), plain_run("", ")"));
+        let (word, look) = self.look_of(block.id, Counted::Equation.key());
+        let properties = name_properties(look.style);
+        let word = if word.is_empty() { word } else { format!("{word}\u{a0}") };
+        let number = format!("{}{counted}{}", plain_run(properties, &format!("{word}(")), plain_run(properties, ")"));
         let width = self.width_of(block);
         let side = twips(width * 0.12);
         let middle = twips(width) - 2 * side;
@@ -140,7 +144,9 @@ impl Writer<'_> {
     /// own caption, then the caption of the whole.
     pub(super) fn figure(&mut self, block: &Block, figure: &Figure) -> String {
         let width = self.width_of(block);
-        let mut out = String::new();
+        let caption = self.caption(block, &figure.caption);
+        let above = self.layout.caption(Counted::Figure.key()).above;
+        let mut out = if above { caption.clone() } else { String::new() };
         if let [picture] = figure.pictures.as_slice() {
             let drawing = self.drawing(picture, figure.width.map(|share| share * width), width);
             let mut content = drawing;
@@ -153,7 +159,9 @@ impl Writer<'_> {
         } else if !figure.pictures.is_empty() {
             out.push_str(&self.panels(figure, width));
         }
-        out.push_str(&self.caption(block, &figure.caption));
+        if !above {
+            out.push_str(&caption);
+        }
         out
     }
 
@@ -216,13 +224,19 @@ impl Writer<'_> {
         let drawing = self.drawing(picture, Some(width), cell.0);
         let letter = plain_run("", &format!("({})", decker_layout::Numeral::LowerLetter.write(rank + 1)));
         let letter = self.labelled(picture.label.as_ref(), letter);
+        let look = self.layout.caption(Counted::Panel.key());
+        let (word, letter) = match (look.word.as_str(), look.number) {
+            (_, false) => (String::new(), String::new()),
+            ("", true) => (String::new(), letter),
+            (word, true) => (plain_run(name_properties(look.style), &format!("{word} ")), letter),
+        };
         let text = self.text(&picture.caption);
-        let space = if text.is_empty() { String::new() } else { plain_run("", " ") };
+        let after = if text.is_empty() { String::new() } else { Writer::after_name(&look) };
         let figure = self.paragraph(&style("Figure"), &drawing);
         let credit = self.credit(picture);
         let caption = self.paragraph(
-            &format!("{}<w:jc w:val=\"center\"/>", style("PanelCaption")),
-            &format!("{letter}{space}{text}"),
+            &format!("{}{}", style("PanelCaption"), justified(look.align)),
+            &format!("{word}{letter}{after}{text}"),
         );
         let span = if cell.1 > 1 { format!("<w:gridSpan w:val=\"{}\"/>", cell.1) } else { String::new() };
         format!(
@@ -246,7 +260,9 @@ impl Writer<'_> {
         let Some(number) = self.numbers.blocks.get(&block.id).cloned() else {
             return String::new();
         };
-        let shown = plain_run("", &number.text);
+        let key = number.key.as_str();
+        let (_, look) = self.look_of(block.id, key);
+        let shown = plain_run(name_properties(look.style), &number.text);
         let (sequence, by_section) = match number.kind {
             Counted::Table => ("Table", self.layout.numbering.figures_by_section),
             Counted::Code => ("Listing", false),
@@ -260,33 +276,27 @@ impl Writer<'_> {
             let format = if roman { "ROMAN" } else { "ARABIC" };
             self.counted(sequence, number.count, format, &shown)
         };
-        // The journals that number their tables I, II, III write TABLE I over them. The capitals
-        // are a style of the word, so that a reference to the caption still says Table I.
-        let capitals = number.kind == Counted::Table && self.layout.numbering.roman_tables;
-        let style_of_name = match self.layout.captions.name_style {
-            NameStyle::Plain => "",
-            NameStyle::Bold => "<w:b/>",
-            NameStyle::SmallCaps => "<w:smallCaps/>",
-        };
-        let properties = if capitals { "<w:caps/>" } else { style_of_name };
-        let name = format!("{}{counted}", plain_run(properties, &format!("{} ", number.word)));
-        let name = self.labelled(block.attrs.label.as_ref(), name);
+        let name = self.name_of_caption(block, key, Some(counted));
         let text = self.text(caption);
-        let separator =
-            if text.is_empty() { String::new() } else { plain_run("", &self.layout.words.caption_separator) };
+        let separator = if text.is_empty() { String::new() } else { Writer::after_name(&look) };
         let whole = self.placed_in_lists(block.id, format!("{name}{separator}{text}"));
-        self.paragraph(&style("Caption"), &whole)
+        let properties = self.caption_properties(key, &look, look.above);
+        self.paragraph(&properties, &whole)
     }
 
     /// A listing of code: one paragraph of the code style per line, then its caption.
     pub(super) fn code(&mut self, block: &Block, code: &Code) -> String {
-        let mut out = String::new();
+        let caption = self.caption(block, &code.caption);
+        let above = self.layout.caption(Counted::Code.key()).above;
+        let mut out = if above { caption.clone() } else { String::new() };
         for line in code.source.trim_end_matches('\n').split('\n') {
             let line = line.replace('\t', "    ");
             let content = self.words(&line);
             out.push_str(&self.paragraph(&style("SourceCode"), &content));
         }
-        out.push_str(&self.caption(block, &code.caption));
+        if !above {
+            out.push_str(&caption);
+        }
         out
     }
 }

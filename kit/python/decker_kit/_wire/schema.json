@@ -3426,6 +3426,58 @@
         {
           "properties": {
             "type": {
+              "const": "KindSamples",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FormSamples",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "reference": {
+                  "$ref": "#/$defs/Reference"
+                },
+                "session": {
+                  "$ref": "#/$defs/SessionId"
+                }
+              },
+              "required": [
+                "session",
+                "reference"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Editions",
               "type": "string"
             },
@@ -6427,6 +6479,136 @@
       ],
       "type": "object"
     },
+    "Capitals": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "always",
+          "type": "string"
+        },
+        {
+          "const": "sentence-start",
+          "type": "string"
+        }
+      ]
+    },
+    "CaptionAlign": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "one-line",
+          "type": "string"
+        },
+        {
+          "const": "centered",
+          "type": "string"
+        },
+        {
+          "const": "left",
+          "type": "string"
+        },
+        {
+          "const": "justified",
+          "type": "string"
+        }
+      ]
+    },
+    "CaptionHas": {
+      "properties": {
+        "label": {
+          "type": "boolean"
+        },
+        "lines": {
+          "type": "boolean"
+        },
+        "position": {
+          "type": "boolean"
+        },
+        "reference": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label",
+        "text",
+        "position",
+        "lines",
+        "reference"
+      ],
+      "type": "object"
+    },
+    "CaptionLabel": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "word",
+          "type": "string"
+        },
+        {
+          "const": "short",
+          "type": "string"
+        },
+        {
+          "const": "number",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "type": "string"
+        }
+      ]
+    },
+    "CaptionOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "align": {
+          "$ref": "#/$defs/CaptionAlign",
+          "default": "auto"
+        },
+        "label": {
+          "$ref": "#/$defs/CaptionLabel",
+          "default": "auto"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/CaptionPosition",
+          "default": "auto"
+        },
+        "separator": {
+          "$ref": "#/$defs/Separator",
+          "default": "auto"
+        },
+        "short_name": {
+          "default": "",
+          "type": "string"
+        },
+        "size": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "style": {
+          "$ref": "#/$defs/NameStyle",
+          "default": "auto"
+        }
+      },
+      "type": "object"
+    },
     "CaptionPlace": {
       "properties": {
         "block": {
@@ -6442,29 +6624,56 @@
       ],
       "type": "object"
     },
+    "CaptionPosition": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "above",
+          "type": "string"
+        },
+        {
+          "const": "below",
+          "type": "string"
+        }
+      ]
+    },
     "Captions": {
       "additionalProperties": false,
       "properties": {
-        "figure_name": {
-          "default": "",
-          "type": "string"
+        "align": {
+          "$ref": "#/$defs/CaptionAlign",
+          "default": "auto"
         },
-        "name_style": {
-          "$ref": "#/$defs/NameStyle",
-          "default": "plain"
+        "kinds": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CaptionOptions"
+          },
+          "default": {},
+          "type": "object"
         },
-        "panel_size": {
+        "label": {
+          "$ref": "#/$defs/CaptionLabel",
+          "default": "auto"
+        },
+        "position": {
+          "$ref": "#/$defs/CaptionPosition",
+          "default": "auto"
+        },
+        "separator": {
+          "$ref": "#/$defs/Separator",
+          "default": "auto"
+        },
+        "size": {
           "default": 1.0,
           "format": "double",
           "type": "number"
         },
-        "table_above": {
-          "default": true,
-          "type": "boolean"
-        },
-        "table_name": {
-          "default": "",
-          "type": "string"
+        "style": {
+          "$ref": "#/$defs/NameStyle",
+          "default": "auto"
         }
       },
       "type": "object"
@@ -6738,6 +6947,22 @@
         "script"
       ],
       "type": "object"
+    },
+    "Choice": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "yes",
+          "type": "string"
+        },
+        {
+          "const": "no",
+          "type": "string"
+        }
+      ]
     },
     "Citable": {
       "oneOf": [
@@ -8630,6 +8855,39 @@
         "right",
         "top"
       ],
+      "type": "object"
+    },
+    "CrossReferences": {
+      "additionalProperties": false,
+      "properties": {
+        "capitals": {
+          "$ref": "#/$defs/Capitals",
+          "default": "auto"
+        },
+        "form": {
+          "$ref": "#/$defs/ReferenceStyle",
+          "default": "auto"
+        },
+        "kinds": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ReferenceOptions"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "links": {
+          "default": true,
+          "type": "boolean"
+        },
+        "no_break": {
+          "default": true,
+          "type": "boolean"
+        },
+        "page": {
+          "$ref": "#/$defs/Choice",
+          "default": "auto"
+        }
+      },
       "type": "object"
     },
     "Dash": {
@@ -10874,6 +11132,21 @@
       ],
       "type": "object"
     },
+    "FormSample": {
+      "properties": {
+        "form": {
+          "$ref": "#/$defs/ReferenceForm"
+        },
+        "printed": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "form",
+        "printed"
+      ],
+      "type": "object"
+    },
     "Formula": {
       "properties": {
         "alt": {
@@ -12140,6 +12413,49 @@
       ],
       "type": "object"
     },
+    "KindSample": {
+      "properties": {
+        "has": {
+          "$ref": "#/$defs/CaptionHas"
+        },
+        "head": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "references": {
+          "type": "string"
+        },
+        "separator": {
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/$defs/NameStyle"
+        },
+        "words": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "has",
+        "head",
+        "separator",
+        "words",
+        "style",
+        "reference",
+        "references"
+      ],
+      "type": "object"
+    },
     "LabelHints": {
       "properties": {
         "block": {
@@ -12313,11 +12629,13 @@
         "captions": {
           "$ref": "#/$defs/Captions",
           "default": {
-            "figure_name": "",
-            "name_style": "plain",
-            "panel_size": 1.0,
-            "table_above": true,
-            "table_name": ""
+            "align": "auto",
+            "kinds": {},
+            "label": "auto",
+            "position": "auto",
+            "separator": "auto",
+            "size": 1.0,
+            "style": "auto"
           }
         },
         "citations": {
@@ -12404,6 +12722,17 @@
             "two_sided": false,
             "watermark": "",
             "width": "210mm"
+          }
+        },
+        "references": {
+          "$ref": "#/$defs/CrossReferences",
+          "default": {
+            "capitals": "auto",
+            "form": "auto",
+            "kinds": {},
+            "links": true,
+            "no_break": true,
+            "page": "auto"
           }
         },
         "running": {
@@ -14919,6 +15248,30 @@
         {
           "properties": {
             "type": {
+              "const": "SetNewLanguage",
+              "type": "string"
+            },
+            "value": {
+              "properties": {
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "NewKeys",
               "type": "string"
             },
@@ -15276,6 +15629,12 @@
         },
         "may_look_up": {
           "type": "boolean"
+        },
+        "new_language": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "notations": {
           "type": [
@@ -16305,6 +16664,10 @@
     "NameStyle": {
       "oneOf": [
         {
+          "const": "auto",
+          "type": "string"
+        },
+        {
           "const": "plain",
           "type": "string"
         },
@@ -16313,7 +16676,15 @@
           "type": "string"
         },
         {
+          "const": "italic",
+          "type": "string"
+        },
+        {
           "const": "small-caps",
+          "type": "string"
+        },
+        {
+          "const": "capitals",
           "type": "string"
         }
       ]
@@ -20096,6 +20467,12 @@
         },
         "label": {
           "type": "string"
+        },
+        "more": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -20107,7 +20484,15 @@
     "ReferenceForm": {
       "oneOf": [
         {
+          "const": "Auto",
+          "type": "string"
+        },
+        {
           "const": "Full",
+          "type": "string"
+        },
+        {
+          "const": "Short",
           "type": "string"
         },
         {
@@ -20119,7 +20504,61 @@
           "type": "string"
         },
         {
+          "const": "Title",
+          "type": "string"
+        },
+        {
           "const": "Page",
+          "type": "string"
+        },
+        {
+          "const": "WithPage",
+          "type": "string"
+        }
+      ]
+    },
+    "ReferenceOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "capitals": {
+          "$ref": "#/$defs/Capitals",
+          "default": "auto"
+        },
+        "form": {
+          "$ref": "#/$defs/ReferenceStyle",
+          "default": "auto"
+        },
+        "page": {
+          "$ref": "#/$defs/Choice",
+          "default": "auto"
+        }
+      },
+      "type": "object"
+    },
+    "ReferenceStyle": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "full",
+          "type": "string"
+        },
+        {
+          "const": "short",
+          "type": "string"
+        },
+        {
+          "const": "number",
+          "type": "string"
+        },
+        {
+          "const": "parens",
+          "type": "string"
+        },
+        {
+          "const": "title",
           "type": "string"
         }
       ]
@@ -20877,6 +21316,12 @@
             },
             "value": {
               "properties": {
+                "edition_names": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
                 "editions": {
                   "items": {
                     "$ref": "#/$defs/Edition"
@@ -20903,9 +21348,48 @@
                 "problems",
                 "written",
                 "editions",
-                "value_files"
+                "value_files",
+                "edition_names"
               ],
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "KindSamples",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/KindSample"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "FormSamples",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/FormSample"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -22577,6 +23061,38 @@
             "value"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "Separator": {
+      "oneOf": [
+        {
+          "const": "auto",
+          "type": "string"
+        },
+        {
+          "const": "period",
+          "type": "string"
+        },
+        {
+          "const": "colon",
+          "type": "string"
+        },
+        {
+          "const": "en-dash",
+          "type": "string"
+        },
+        {
+          "const": "em-dash",
+          "type": "string"
+        },
+        {
+          "const": "space",
+          "type": "string"
+        },
+        {
+          "const": "line-break",
+          "type": "string"
         }
       ]
     },

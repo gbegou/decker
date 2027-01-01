@@ -23,8 +23,8 @@ equations_by_section = true
 figures_by_section = true
 roman_front_matter = true
 
-[captions]
-panel_size = 0.9
+[captions.kinds.panel]
+size = 0.9
 
 # They float, as in most theses: where they are written, they would leave holes at the foot of the pages.
 [figures]

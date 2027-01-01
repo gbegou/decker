@@ -5,13 +5,15 @@
 //! of a section), and the reference is a `REF` field to that bookmark, whose result is the
 //! text [`decker_doc::numbers`] worked out. Word shows that text, and computes it again when the
 //! reader updates the fields, so a figure added in Word renumbers the references to the
-//! others. A reference to a panel ("Figure 2b"), which Word cannot compute, and a reference
-//! to the number alone are links to the bookmark, with the text as it is.
+//! others. A reference that says another word ("Fig. 2") has it as text, before a field for the number, which has a
+//! bookmark of its own inside the first. A reference to a panel ("Figure 2b"), which Word cannot compute, is a link to
+//! the bookmark, with the text as it is.
 
-use decker_doc::{Counted, Said};
-use decker_text::{Acronym, AcronymForm, CharStyle, Reference, ReferenceForm};
+use decker_doc::{Piece, Says, Target};
+use decker_layout::Counted;
+use decker_text::{Acronym, AcronymForm, CharStyle};
 
-use super::markup::xml;
+use super::markup::{number_bookmark, xml};
 use super::Writer;
 
 /// A space that does not break, between a word and its number.
@@ -23,75 +25,97 @@ fn lower(number: &str) -> &'static str {
     if number.chars().any(char::is_uppercase) {
         ""
     } else {
-        "\\* Lower "
+        " \\* Lower"
     }
 }
 
 impl Writer<'_> {
-    /// A cross-reference; `how` is how its sentence says it, when that is not by the word of the thing as it is.
-    pub(super) fn reference(&mut self, reference: &Reference, how: Option<&Said>) -> String {
-        let in_sentence = |word: &str| how.map_or_else(|| word.to_string(), |how| how.word(word));
-        let found = self.numbers.labels.get(&reference.label).cloned();
-        let bookmark = self.bookmarks.get(&reference.label).cloned();
+    /// A cross-reference, as the pieces its sentence says it with.
+    pub(super) fn reference(&mut self, pieces: &[Piece]) -> String {
+        let mut out = String::new();
+        for piece in pieces {
+            out.push_str(&match piece {
+                Piece::Words(words) => self.words(words),
+                Piece::Place { label, before, shown, after } => self.place(label, before, *shown, after),
+            });
+        }
+        out
+    }
+
+    /// What a reference prints of one thing, between the words around it.
+    fn place(&mut self, label: &str, before: &str, shown: Says, after: &str) -> String {
+        let found = self.numbers.labels.get(label).cloned();
+        let bookmark = self.bookmarks.get(label).cloned();
         let (Some(target), Some(bookmark)) = (found, bookmark) else {
-            let message = format!("The cross-reference to {} has no target: nothing has this label.", reference.label);
+            let message = format!("The cross-reference to {label} has no target: nothing has this label.");
             self.warn("docx.reference", message);
-            return self.words(&format!("??{}", reference.label));
+            return self.words(&format!("??{label}"));
         };
-        let number = target.number;
-        // Said in the language of the sentence. A figure or a table is said as at its caption, where Word finds the word again.
-        let language = self.atom_language.clone().or_else(|| self.block_language.clone());
-        let layout = self.layout.in_language(language.as_deref().unwrap_or(&self.document.meta.language));
-        let said = in_sentence(number.word_in(&layout));
-        match reference.form {
-            ReferenceForm::Page => {
+        let (instruction, before, result) = match shown {
+            Says::Page => {
                 self.update_fields = true;
-                let result = self.words("?");
-                self.field(&format!("PAGEREF {bookmark} \\h"), &result)
+                (format!("PAGEREF {bookmark} \\h"), before, String::from("?"))
             }
-            ReferenceForm::Number => self.link(&bookmark, &number.text),
-            ReferenceForm::Parens => self.link(&bookmark, &format!("({})", number.text)),
-            ReferenceForm::Full => match number.kind {
-                Counted::Panel => {
-                    self.link(&bookmark, &format!("{}{NO_BREAK}{}", in_sentence(&number.word), number.text))
+            // The bookmark of a heading holds its title.
+            Says::Title => (format!("REF {bookmark} \\h"), before, self.heading_title(target.block)),
+            Says::Number => match self.number_field(&target, &bookmark, before, after) {
+                Some((instruction, inside)) => {
+                    let (before, word) = before.split_at(before.len() - inside);
+                    // The field finds the space of the caption, which is that of Word.
+                    let space = if self.is_chapter(target.block) { "\u{a0}" } else { " " };
+                    (instruction, before, format!("{}{}", word.replace(NO_BREAK, space), target.number.text))
                 }
-                Counted::Figure | Counted::Table | Counted::Code | Counted::Theorem => {
-                    // The bookmark holds the word and the number, as Word's own captions do.
-                    let article = self.words(how.map_or("", |how| how.article));
-                    let is_lower = how.is_some_and(|how| how.is_lower);
-                    let word = if is_lower { number.word.to_lowercase() } else { number.word.clone() };
-                    let case = if is_lower { lower(&number.text) } else { "" };
-                    let result = self.words(&format!("{word} {}", number.text));
-                    // `CHARFORMAT` gives the result the style of the reference, not that of the caption,
-                    // which may be in capitals.
-                    let field = self.field(&format!("REF {bookmark} \\h {case}\\* CHARFORMAT"), &result);
-                    format!("{article}{field}")
-                }
-                Counted::Equation => {
-                    let word = self.words(&format!("{said}{NO_BREAK}("));
-                    let result = self.words(&number.text);
-                    let field = self.field(&format!("REF {bookmark} \\h"), &result);
-                    format!("{word}{field}{}", self.words(")"))
-                }
-                Counted::Section | Counted::Chapter | Counted::Appendix if number.text.is_empty() => {
-                    // A heading without a number is named by its title, which its bookmark
-                    // holds.
-                    let title = self.heading_title(target.block);
-                    let result = self.words(&title);
-                    self.field(&format!("REF {bookmark} \\h"), &result)
-                }
-                Counted::Section | Counted::Chapter | Counted::Appendix => {
-                    let case = if how.is_some_and(|how| how.is_lower) { lower(&number.text) } else { "" };
-                    let word = format!("{said}{NO_BREAK}");
-                    // The number of a chapter has the word in it (`numbering.rs`), and so does the field.
-                    let (before, inside) =
-                        if self.is_chapter(target.block) { ("", word.as_str()) } else { (word.as_str(), "") };
-                    let before = self.words(before);
-                    let result = self.words(&format!("{inside}{}", number.text));
-                    // `\r` asks for the number of the paragraph the bookmark is in.
-                    format!("{before}{}", self.field(&format!("REF {bookmark} \\r \\h {case}"), &result))
-                }
+                None => return self.linked(&bookmark, &format!("{before}{}{after}", target.number.text)),
             },
+        };
+        // `\h` makes a link of a field.
+        let instruction = if self.layout.references.links { instruction } else { instruction.replacen(" \\h", "", 1) };
+        let (before, result, after) = (self.words(before), self.words(&result), self.words(after));
+        format!("{before}{}{after}", self.field(&instruction, &result))
+    }
+
+    /// The field that computes the number of a thing again, and how many bytes of the words before it the field prints
+    /// too; `None` when Word has no such field.
+    fn number_field(&self, target: &Target, bookmark: &str, before: &str, after: &str) -> Option<(String, usize)> {
+        let number = &target.number;
+        // The word printed with the number where it stands, when the reference says it too: one field for both, as Word
+        // makes them.
+        let said = |word: &str| -> Option<(usize, bool)> {
+            let length = word.len() + NO_BREAK.len_utf8();
+            let own = before.get(before.len().checked_sub(length)?..)?.strip_suffix(NO_BREAK)?;
+            let is_lower = own != word && own == word.to_lowercase();
+            let is_whole = after.is_empty() && !word.is_empty() && (own == word || is_lower);
+            is_whole.then_some((length, is_lower))
+        };
+        match number.kind {
+            Counted::Panel => None,
+            Counted::Figure | Counted::Table | Counted::Code | Counted::Theorem => {
+                let (word, look) = self.look_of(target.block, &number.key);
+                // `CHARFORMAT` gives the result the style of the reference, not that of the caption.
+                match said(&word) {
+                    _ if !look.number => None,
+                    Some((length, false)) => Some((format!("REF {bookmark} \\h \\* CHARFORMAT"), length)),
+                    // A word with a small letter is text before the number: LibreOffice does not know `\* Lower`.
+                    _ => Some((format!("REF {} \\h \\* CHARFORMAT", number_bookmark(bookmark)), 0)),
+                }
+            }
+            Counted::Equation => Some((format!("REF {bookmark} \\h"), 0)),
+            // `\r` asks for the number of the paragraph the bookmark is in. That of a chapter has the word in it
+            // (`numbering.rs`).
+            _ if self.is_chapter(target.block) => said(&number.word).map(|(length, is_lower)| {
+                let case = if is_lower { lower(&number.text) } else { "" };
+                (format!("REF {bookmark} \\r \\h{case}"), length)
+            }),
+            _ => Some((format!("REF {bookmark} \\r \\h"), 0)),
+        }
+    }
+
+    /// Words that lead to a bookmark, or nowhere when the layout wants no links.
+    fn linked(&mut self, bookmark: &str, words: &str) -> String {
+        if self.layout.references.links {
+            self.link(bookmark, words)
+        } else {
+            self.words(words)
         }
     }
 

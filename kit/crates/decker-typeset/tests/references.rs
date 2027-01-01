@@ -29,7 +29,7 @@ fn a_french_sentence_says_its_references_with_small_letters_and_apostrophes() {
     assert!(text.contains("Tableau 1 – Un."), "{text}");
     let english = page(&FRENCH.replace("\"fr\"", "\"en\""));
     assert!(english.contains("Dans la Section 1, la Equation (1) et de Equation (1). Table 1 suit"), "{english}");
-    assert!(english.contains("Table 1: Un."), "{english}");
+    assert!(english.contains("Table 1. Un."), "{english}");
 }
 
 #[test]

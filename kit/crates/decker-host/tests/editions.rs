@@ -184,6 +184,8 @@ fn an_edition_of_a_presentation_prints_its_own_values() {
     assert_eq!(said["value"], "values-C.toml is not in the document folder.");
     let check = call(&host, json!({"type": "PdfCheck", "value": {"session": 1, "choices": {}}}));
     assert_eq!(check["value"]["value_files"], json!(["values.toml", "values-B.toml"]));
+    // The names of the files are in the language of the presentation.
+    assert_eq!(check["value"]["edition_names"]["all"], "Every slide");
 
     // On the screen, in every window.
     let model = call(&host, json!({"type": "SlidesModel", "value": {"session": 1}}));

@@ -63,12 +63,13 @@ impl Layout {
     pub fn to_table(&self) -> Result<Table, LayoutError> {
         let mut own = Table::try_from(self)?;
         own.remove("unread");
-        let of_base = Table::try_from(self.known_base()?)?;
+        let of_base = Table::try_from(self.with_these_kinds(self.known_base()?))?;
         let mut saved = Table::new();
         // The base is always said, even though it never differs from itself.
         saved.insert("base".into(), Value::String(self.base.clone()));
         saved.insert("base_version".into(), Value::Integer(i64::from(self.base_version)));
         saved.extend(difference(&of_base, &own));
+        drop_empty(&mut saved);
         overlay(&mut saved, &unread::table(&self.unread));
         Ok(saved)
     }
@@ -104,6 +105,19 @@ impl Layout {
         Ok((layout, refused))
     }
 
+    /// The base with an entry for each kind that has one here, with nothing in it: a kind is then saved as the options
+    /// it changes, as every other group is.
+    fn with_these_kinds(&self, base: &Layout) -> Layout {
+        let mut base = base.clone();
+        for kind in self.captions.kinds.keys() {
+            base.captions.kinds.entry(kind.clone()).or_default();
+        }
+        for kind in self.references.kinds.keys() {
+            base.references.kinds.entry(kind.clone()).or_default();
+        }
+        base
+    }
+
     /// The base this layout names.
     fn known_base(&self) -> Result<&'static Layout, LayoutError> {
         base(&self.base, self.base_version)
@@ -127,6 +141,16 @@ fn difference(old: &Table, new: &Table) -> Table {
         }
     }
     changed
+}
+
+/// Takes out the tables with nothing in them: kinds whose options are all those of the document.
+fn drop_empty(table: &mut Table) {
+    for (_, value) in table.iter_mut() {
+        if let Value::Table(inner) = value {
+            drop_empty(inner);
+        }
+    }
+    table.retain(|_, value| !matches!(value, Value::Table(inner) if inner.is_empty()));
 }
 
 /// Puts the entries of `over` in `under`, going inside the tables both have.

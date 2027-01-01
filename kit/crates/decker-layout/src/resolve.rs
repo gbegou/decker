@@ -6,8 +6,9 @@
 //! found in the language. [`resolve`] does all of that, so that the Typst, LaTeX and Word
 //! outputs only print what they are given and always agree.
 
+use crate::captions::{Captions, CrossReferences};
 use crate::math_fonts::math_fonts_beside;
-use crate::model::{FloatPlace, Heads, IndentFirst, LatexClass, Layout, NameStyle, Numbering};
+use crate::model::{FloatPlace, Heads, IndentFirst, LatexClass, Layout, Numbering};
 use crate::numbering::{Numeral, Pattern};
 use crate::words::{words, Words};
 
@@ -30,8 +31,10 @@ pub struct ResolvedLayout {
     pub numbering: Numbering,
     /// How the items of numbered lists are labeled.
     pub list_numbering: Pattern,
-    /// Captions and the names in them.
-    pub captions: ResolvedCaptions,
+    /// The options of captions: [`ResolvedLayout::caption`] says what they come to for a kind.
+    pub captions: Captions,
+    /// The options of references: see [`ResolvedLayout::reference`].
+    pub references: CrossReferences,
     /// Whether tables are ruled around every cell.
     pub table_grid: bool,
     /// Where figures and tables with a caption stand, when they do not say.
@@ -148,21 +151,6 @@ pub struct ResolvedHeadings {
     pub keep_figure: bool,
     /// Headings of level 1 are chapters.
     pub chapters: bool,
-}
-
-/// Captions and the names in them.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ResolvedCaptions {
-    /// The caption of a table is above it.
-    pub table_above: bool,
-    /// What a figure is called: the layout's word, or the language's.
-    pub figure: String,
-    /// What a table is called.
-    pub table: String,
-    /// How the name and the number are printed.
-    pub name_style: NameStyle,
-    /// The size of the captions of pictures side by side, as a share of that of the text.
-    pub panel_size: f64,
 }
 
 /// A piece of a running head.
@@ -337,7 +325,7 @@ fn name(own: &str, of_language: &str) -> String {
 /// let resolved = resolve(&Layout::default(), "fr");
 /// assert!((resolved.page.text_width - 453.5).abs() < 0.1, "A4 less two margins of 25 mm, in points");
 /// assert_eq!(resolved.text.paragraph_spacing, 1.2);
-/// assert_eq!(resolved.captions.table, "Tableau");
+/// assert_eq!(resolved.name_of("table"), "Tableau");
 /// ```
 pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
     let words = words(language);
@@ -359,13 +347,8 @@ pub fn resolve(layout: &Layout, language: &str) -> ResolvedLayout {
         headings: headings(layout),
         numbering: layout.numbering.clone(),
         list_numbering: Pattern::parse(&layout.lists.numbering),
-        captions: ResolvedCaptions {
-            table_above: layout.captions.table_above,
-            figure: name(&layout.captions.figure_name, &words.figure),
-            table: name(&layout.captions.table_name, &words.table),
-            name_style: layout.captions.name_style,
-            panel_size: layout.captions.panel_size,
-        },
+        captions: layout.captions.clone(),
+        references: layout.references.clone(),
         table_grid: layout.tables.grid,
         floats: match (layout.figures.top, layout.figures.bottom) {
             (true, true) => FloatPlace::Nearest,
@@ -406,8 +389,14 @@ impl ResolvedLayout {
         let mut layout = self.clone();
         if self.has_other_words(language) {
             layout.words = words(language);
-            layout.captions.figure.clone_from(&layout.words.figure);
-            layout.captions.table.clone_from(&layout.words.table);
+            for own in layout.captions.kinds.values_mut() {
+                // A sign, "§", is the same in every language.
+                for name in [&mut own.name, &mut own.short_name] {
+                    if name.chars().any(char::is_alphabetic) {
+                        name.clear();
+                    }
+                }
+            }
         }
         layout
     }
@@ -549,10 +538,10 @@ mod tests {
     #[test]
     fn names_fonts_and_numberings_are_worked_out() {
         let mut layout = newest_base("JFM").unwrap().clone();
-        layout.captions.figure_name = "Fig.".into();
+        layout.captions.kinds.entry("figure".into()).or_default().name = "Fig.".into();
         layout.notes.numbering = "*".into();
         let resolved = resolve(&layout, "de");
-        assert_eq!((resolved.captions.figure.as_str(), resolved.captions.table.as_str()), ("Fig.", "Tabelle"));
+        assert_eq!((resolved.name_of("figure"), resolved.name_of("table")), ("Fig.".into(), "Tabelle".into()));
         assert_eq!(resolved.text.fonts, ["Times New Roman", "TeX Gyre Termes", "Libertinus Serif"]);
         assert!(resolved.headings.fonts.is_empty());
         assert_eq!(

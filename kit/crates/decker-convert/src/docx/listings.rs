@@ -101,11 +101,16 @@ impl Writer<'_> {
         out
     }
 
-    /// An entry of a list of captions: "Figure 2: the caption".
+    /// An entry of a list of captions, with the name of the caption: "Figure 2. The tank".
     fn entry(&mut self, block: decker_doc::BlockId, caption: &Text) -> (String, String) {
-        let number = self.numbers.blocks.get(&block);
-        let name = number.map(|number| format!("{} {}", number.word, number.text)).unwrap_or_default();
-        let runs = self.entry_runs(format!("{name}: "), caption);
+        let name = self.numbers.blocks.get(&block).map(|number| {
+            let (word, look) = self.look_of(block, &number.key);
+            let look = decker_layout::CaptionLook { word, ..look };
+            let after = if look.line_break { " " } else { look.separator.as_str() };
+            (look.name(&number.text).replace('\u{a0}', " "), after.to_string())
+        });
+        let (name, after) = name.filter(|(name, _)| !name.is_empty()).unwrap_or_default();
+        let runs = self.entry_runs(name + &after, caption);
         (String::from("TableofFigures"), self.entry_with_page(block, &runs))
     }
 

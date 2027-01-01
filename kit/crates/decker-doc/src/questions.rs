@@ -266,7 +266,7 @@ impl Document {
         }
         each_inline(self, &mut |inline| {
             if let InlineKind::Reference(reference) = &mut inline.kind {
-                new(&mut reference.label);
+                reference.labels_mut().for_each(new);
             }
         });
     }

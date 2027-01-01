@@ -91,7 +91,9 @@ fn the_header_is_yaml_with_the_authors() {
     let header = "---\ntitle: \"Waves in a *shallow* tank\"\nauthor:\n  - \"Ana Le Gall^1,2^\"\n  - \
                   \"Ben O'Neil^2^\"\ninstitute:\n  - \"^1^University of Brest\"\n  - \"^2^Ifremer\"\ndate: \
                   \"2026\"\nlang: \"en\"\nkeywords:\n  - \"waves\"\n  - \"tanks\"\nbibliography:\n  - \
-                  \"references.bib\"\nheader-includes: |\n  ```{=latex}\n  \\usepackage{bm}\n  ```\nabstract: |\n  We study $\\alpha$ waves.\n---\n\n# Introduction";
+                  \"references.bib\"\nfigureTitle: \"Figure\"\ntableTitle: \"Table\"\ntitleDelim: \".\"\n\
+                  figPrefix: \"Figure\"\ntblPrefix: \"Table\"\neqnPrefix: \"Equation\"\n\
+                  eqnPrefixTemplate: \"$$p$$\u{a0}($$i$$)\"\nsecPrefix: \"Section\"\nlinkReferences: true\nheader-includes: |\n  ```{=latex}\n  \\usepackage{bm}\n  ```\nabstract: |\n  We study $\\alpha$ waves.\n---\n\n# Introduction";
     assert!(markdown.starts_with(header), "{markdown}");
     assert!(!markdown.contains("+++"), "{markdown}");
     assert!(!markdown.contains("ana@example.org"), "{markdown}");
@@ -215,10 +217,10 @@ fn references_are_those_of_pandoc_crossref() {
     let written = written(text);
     for expected in [
         "codeBlockCaptions: true\n",
-        "See @tbl:runs, @lst:speed, [Theorem\u{a0}1](#thm:a), [-@sec:method], [-@sec:method] and [Thanks](#sec:thanks).",
+        "See @tbl:runs, @lst:speed, [Theorem\u{a0}1](#thm:a), [-@sec:method], ? and [Thanks](#sec:thanks).",
         ": Runs. {#tbl:runs}\n",
         ": Speed. {#lst:speed}\n",
-        "\n**Theorem 1 (Lagrange).**\nTrue.\n",
+        "\n**Theorem\u{a0}1 (Lagrange).**\nTrue.\n",
         "\n*Proof.*\nClear.\n",
         "\n$$ x $$\n",
         "```{=latex}\n\\listoftables\n```",
@@ -231,6 +233,9 @@ fn references_are_those_of_pandoc_crossref() {
 
 #[test]
 fn captions_are_in_the_language_of_the_document() {
-    let markdown = written("+++\nlanguage = \"fr\"\n+++\n\nBonjour.\n").markdown;
-    assert!(markdown.contains("tableTitle: \"Tableau\"\n"), "{markdown}");
+    let markdown = written("+++\nlanguage = \"fr\"\n+++\n\n| A |\n|---|\n| 1 |\n\n: Un.\n").markdown;
+    assert!(
+        markdown.contains("tableTitle: \"Tableau\"\ntitleDelim: \"\u{a0}–\"\ntblPrefix: \"tableau\"\n"),
+        "{markdown}"
+    );
 }

@@ -194,8 +194,8 @@ pub(crate) fn renamed(text: &Text, from: &str, to: &str) -> Option<Text> {
     let mut changed = false;
     let inlines = text.inlines().iter().cloned().map(|mut inline| {
         match &mut inline.kind {
-            InlineKind::Reference(reference) if reference.label == from => {
-                reference.label = to.to_string();
+            InlineKind::Reference(reference) if reference.labels().any(|label| label == from) => {
+                reference.labels_mut().filter(|label| *label == from).for_each(|label| *label = to.to_string());
                 changed = true;
             }
             InlineKind::Note(note) => {

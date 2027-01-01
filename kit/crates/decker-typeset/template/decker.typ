@@ -111,13 +111,67 @@
   math.class("normal", whole + math.class("normal", ",") + part)
 }
 
+// What a kind is called in the options of captions, from the kind of its figure.
+#let key-of(kind) = {
+  if kind == image { "figure" } else if kind == table { "table" } else if kind == raw { "listing" } else {
+    let name = if type(kind) == str { kind } else { "figure" }
+    if name.starts-with("decker-") { name.slice(7) } else { "figure" }
+  }
+}
+
+// How the captions of a kind are printed, in the language of the place (`CaptionLook` in the layout of decker). Called
+// where the place is known, in a `context`. Typst asks for a number before it has read the setup, and again after: the
+// first time, nothing is added to it.
+#let look-of(key) = {
+  let layout = setup.get().at("layout", default: none)
+  if layout == none { return (word: "", number: true, separator: "", line-break: false, style: none, size: 1, align: none) }
+  let looks = layout.at("other-words", default: (:)).at(text.lang, default: layout).captions
+  looks.at(key, default: looks.other)
+}
+
+// The name and the number at the start of a caption, as they are to look.
+#let in-style(style, body) = {
+  if style == "bold" { strong(body) } else if style == "italic" { emph(body) } else if style == "small-caps" { smallcaps(body) } else if style == "capitals" { upper(body) } else { body }
+}
+
+// What is before the words of a caption: "Figure 1. ". `own` is what the thing is called, when its look does not say
+// another word; `name` is what stands between brackets after the number of a theorem.
+#let caption-head(look, own, number, name: none) = {
+  let word = if look.word == auto { own } else if look.word == "" { none } else { look.word }
+  let parts = (word, if look.number { number }).filter(part => part != none)
+  // A theorem without a word and a number has its name, and then no brackets.
+  let head = parts.join(sym.space.nobreak)
+  if name != none { head = if head == none { name } else [#head (#name)] }
+  if head == none { return none }
+  in-style(look.style, head + look.separator.trim(" ", at: end))
+  if look.line-break { linebreak() } else { [ ] }
+}
+
+// The lines of a caption. One of one line is centered by the figure it is in; a longer one is a paragraph, not a pile of
+// centered lines, unless the layout says so.
+#let caption-lines(look, shown) = {
+  let paragraph(to, justify) = block(width: 100%, align(to, {
+    set par(justify: justify, first-line-indent: 0pt)
+    shown
+  }))
+  if look.align == "centered" { return paragraph(center, false) }
+  if look.align == "left" { return paragraph(start, false) }
+  if look.align == "justified" { return paragraph(start, true) }
+  std.layout(room => if measure(shown).width <= room.width { shown } else { paragraph(start, true) })
+}
+
 // The number of what has a label between parentheses, "(2.3)", as a sentence names an equation.
 #let in-parens(target) = [(#ref(target, supplement: none))]
 
-// A reference in a sentence of a language that writes its word with a small letter: "l’équation (1)".
-#let in-sentence(target, article: none) = {
-  article
-  ref(target, supplement: it => lower(it.supplement))
+// The same of an equation, whose number has the parentheses already.
+#let equation-alone(target) = ref(target, supplement: [])
+
+// The title of the heading that has a label. Its notes stay with it.
+#let title-of(target) = context {
+  let found = query(target)
+  if found.len() == 0 { return missing(str(target)) }
+  let title = { show footnote: none; found.first().body }
+  if setup.get().layout.references.links { link(found.first().location(), title) } else { title }
 }
 
 // What pushes in the first paragraph after a heading: Typst does it for those that follow another.
@@ -139,7 +193,8 @@
   let found = query(target)
   if found.len() == 0 { missing(str(target)) } else {
     let place = printed-at(found.first())
-    link(place, numbering("1", ..counter(page).at(place)))
+    let number = numbering("1", ..counter(page).at(place))
+    if setup.get().layout.references.links { link(place, number) } else { number }
   }
 }
 
@@ -303,13 +358,22 @@
 // tracked change removes: it has no number.
 #let held-number(number) = if number == none { (:) } else if number == false { (numbering: none) } else { (numbering: held(number)) }
 
+// The number in the margin of an equation, as the layout has it: "(1)", "Eq. (1)".
+#let equation-number(number) = {
+  let look = look-of("equation")
+  if look.word == "" and look.style == none and look.size == 1 { return number }
+  let word = if look.word == auto { setup.get().layout.words.equation } else { look.word }
+  let shown = (word, number).filter(part => part != "").join(sym.space.nobreak)
+  text(size: look.size * 1em, in-style(look.style, shown))
+}
+
 // A displayed formula. `alt` says it in words, for a screen reader; `number` is its number
 // when it is not counted.
 #let equation(numbered: true, alt: none, number: none, name: none, body) = {
   // Made again with its number, and not under a rule: a label after it is then on the formula, and can be referred to.
   if type(number) == str {
     let said = if alt != none { (alt: alt) }
-    let made = math.equation(block: true, numbering: held("(" + number + ")"), ..said, body.body)
+    let made = math.equation(block: true, numbering: (..count) => equation-number("(" + number + ")"), ..said, body.body)
     return if name == none { made } else [#made#name]
   }
   set math.equation(alt: alt) if alt != none
@@ -472,16 +536,22 @@
   let mark = numbering("(a)", index + 1)
   let label-of = panel.at("label", default: none)
   let captioned = context {
-    let size = setup.get().layout.captions.at("panel-size", default: 1)
-    set text(size: size * 1em)
-    [#mark #panel.at("caption", default: [])]
+    let look = look-of("panel")
+    let shown = {
+      set text(size: look.size * 1em)
+      let own = { let layout = setup.get().layout; word-here(layout, "figure", layout.words.figure) }
+      caption-head(look, own, mark)
+      panel.at("caption", default: [])
+    }
+    // Centered, it is so by the row of pictures it is in.
+    if look.align == "centered" { shown } else { caption-lines(look, shown) }
   }
   if label-of == none { return captioned }
   // Its words again as `alt`: PDF/UA wants a description of every figure, and it is one.
   let words = mark + " " + panel.at("words", default: "")
   [#figure(
     kind: "decker-panel",
-    supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.captions.figure) },
+    supplement: context { let layout = setup.get().layout; word-here(layout, "figure", layout.words.figure) },
     numbering: _ => panel-number(index),
     outlined: false,
     alt: words,
@@ -695,8 +765,7 @@
 #let theorem-block(kind: "theorem", title: "Theorem", name: none, number: none, body) = {
   if kind == "proof" {
     return block(width: 100%, {
-      emph(title + ".")
-      [ ]
+      context caption-head(look-of(kind), title, none)
       body
       h(1fr)
       // Few fonts of text have this sign: the one of formulas is named, or the sign would be of
@@ -709,8 +778,7 @@
     // The bar on its left says where it ends.
     let bar = (left: 1.5pt + luma(190))
     return block(width: 100%, breakable: true, stroke: bar, inset: (left: 0.8em, y: 0.2em), {
-      strong(title + if name != none { " (" + name + ")" } + ".")
-      [ ]
+      context caption-head(look-of(kind), title, none, name: name)
       body
     })
   }
@@ -735,13 +803,8 @@
   block(width: 100%, breakable: true, {
     set par(spacing: usual * 1em)
     set align(start)
-    strong({
-      it.supplement
-      if it.numbering != none [ #it.counter.display(it.numbering)]
-      if it.caption != none [ (#it.caption.body)]
-      [.]
-    })
-    [ ]
+    let number = if it.numbering != none { it.counter.display(it.numbering) }
+    caption-head(look-of(key-of(it.kind)), it.supplement, number, name: if it.caption != none { it.caption.body })
     emph(it.body)
   })
 }
@@ -1228,8 +1291,11 @@
   }
   // A function in both cases: of a pattern, a reference drops the brackets, and the text would
   // say Equation 3 of what the page numbers (3).
+  let plain-number = if numbers.equations-by-section { by-section("1)", before: "(") } else { number => "(" + str(number) + ")" }
+  let margin = layout.captions.equation
+  let as-it-is = margin.word == "" and margin.style == none and margin.size == 1
   set math.equation(
-    numbering: if numbers.equations-by-section { by-section("1)", before: "(") } else { number => "(" + str(number) + ")" },
+    numbering: if as-it-is { plain-number } else { (..count) => equation-number(plain-number(..count)) },
     number-align: if numbers.equations-left { left } else { right },
     supplement: word("equation"),
   )
@@ -1257,12 +1323,14 @@
   // Figures, tables and listings.
   let table-pattern = if numbers.roman-tables { "I" } else { "1" }
   set figure(numbering: if numbers.figures-by-section { by-section("1") } else { "1" })
-  show figure.where(kind: image): set figure(supplement: word-here(layout, "figure", layout.captions.figure))
+  show figure.where(kind: image): set figure(supplement: word("figure"))
   show figure.where(kind: table): set figure(
-    supplement: word-here(layout, "table", layout.captions.table),
+    supplement: word("table"),
     numbering: if numbers.figures-by-section { by-section(table-pattern) } else { table-pattern },
   )
-  show figure.where(kind: table): set figure.caption(position: top) if layout.captions.table-above
+  show figure.where(kind: image): set figure.caption(position: if layout.captions.figure.above { top } else { bottom })
+  show figure.where(kind: table): set figure.caption(position: if layout.captions.table.above { top } else { bottom })
+  show figure.where(kind: raw): set figure.caption(position: if layout.captions.listing.above { top } else { bottom })
   // Listings are counted through the whole paper, as in the Word file.
   show figure.where(kind: raw): set figure(supplement: word("listing"), numbering: "1")
   show figure.where(kind: "decker-panel"): it => it.body
@@ -1291,22 +1359,16 @@
     context theorem-shown(it)
   } else { it }
 
-  let name-style = layout.captions.at("name-style", default: none)
-  // A caption of one line is centered; a longer one is a paragraph, not a pile of centered lines.
   set figure(gap: 0.8em)
-  set figure.caption(separator: word("caption-separator"))
-  show figure.caption: it => block(sticky: it.position == top, std.layout(room => {
-    // The journals that number their tables I, II, III write TABLE I over them.
-    let shown = if numbers.roman-tables and it.kind == table and it.numbering != none {
-      [#upper(it.supplement)~#context it.counter.display(it.numbering)#it.separator#it.body]
-    } else if name-style != none {
-      let name = [#it.supplement~#context it.counter.display(it.numbering)]
-      [#if name-style == "bold" { strong(name) } else { smallcaps(name) }#it.separator#it.body]
-    } else { it }
-    if measure(shown).width <= room.width { shown } else {
-      block(width: 100%, align(start, { set par(justify: true, first-line-indent: 0pt); shown }))
-    }
-  }))
+  show figure.caption: it => block(sticky: it.position == top, context {
+    let look = look-of(key-of(it.kind))
+    let number = if it.numbering != none { it.counter.display(it.numbering) }
+    caption-lines(look, {
+      set text(size: look.size * 1em)
+      caption-head(look, it.supplement, number)
+      it.body
+    })
+  })
   // A quotation is seen to be one.
   show quote.where(block: true): set pad(x: 2em)
   show quote.where(block: true): set block(above: 1.2em, below: 1.2em)

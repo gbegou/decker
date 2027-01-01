@@ -51,7 +51,7 @@ fn the_lists_of_figures_tables_and_listings_count_what_the_captions_count() {
     // What shows until Word updates its fields.
     let words = words(&document);
     for entry in
-        ["Figure 1: The tank.", "Figure 2: Two views.", "Table 1: The runs.", "Listing 1: How the tide is printed."]
+        ["Figure 1. The tank.", "Figure 2. Two views.", "Table 1. The runs.", "Listing 1. How the tide is printed."]
     {
         // Under the figure, and in the list.
         assert_eq!(words.matches(entry).count(), 2, "{entry} in {words}");

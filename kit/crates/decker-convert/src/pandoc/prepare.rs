@@ -9,11 +9,11 @@
 use std::collections::BTreeSet;
 
 use decker_doc::{
-    AnswerSpace, Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading, Listing,
-    Metadata, Paragraph, Place, Raw,
+    AnswerSpace, Block, BlockAttrs, BlockKind, CreditPlace, Diagnostic, Document, Equation, Figure, Heading,
+    InSentence, Listing, Metadata, Paragraph, Place, Raw,
 };
 use decker_science::notations::NotationSet;
-use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, ReferenceForm, Run, Text};
+use decker_text::{Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Math, Note, Run, Text};
 
 use super::labels::Labels;
 
@@ -179,8 +179,9 @@ impl<'a> Preparer<'a> {
                 _ => None,
             };
             if let Some(caption) = caption {
-                let mut named = Text::plain(&format!("{} {}", number.word, number.text));
-                named.append(Text::plain(if caption.is_empty() { "" } else { ": " }));
+                let look = self.labels.layout.caption(&number.key);
+                let name = look.name(&number.text);
+                let mut named = Text::plain(&if caption.is_empty() { name } else { look.head(&number.text) });
                 named.append(std::mem::take(caption));
                 *caption = named;
             }
@@ -266,7 +267,14 @@ impl<'a> Preparer<'a> {
         let mut inlines = Vec::new();
         // The language of each element: a formula or an acronym takes its passage's.
         let languages: Vec<Option<String>> = text.languages().into_iter().map(|one| one.map(String::from)).collect();
+        let said = {
+            let whole = self.block_language.as_deref().unwrap_or(self.language);
+            InSentence::of(&text, whole, &|label| self.labels.numbers.labels.get(label), &self.labels.layout)
+        };
+        let mut at = 0;
         for (inline, language) in text.into_inlines().into_iter().zip(languages) {
+            let here_at = at;
+            at += inline.len();
             if inline.revision.as_ref().is_some_and(|revision| revision.change == Change::Deleted) {
                 continue;
             }
@@ -275,17 +283,15 @@ impl<'a> Preparer<'a> {
                 InlineKind::Math(math) => self.inline_math(&math.source, here.as_deref(), place),
                 InlineKind::Note(note) => InlineKind::Note(Note { content: self.text(note.content, place) }),
                 InlineKind::IndexMark(_) => continue,
-                InlineKind::Reference(reference) => {
-                    let (kind, warning) = self.labels.reference(&reference, place);
+                InlineKind::Reference(_) => {
+                    let (kinds, warning) = self.labels.reference(said.pieces(here_at), place);
                     self.diagnostics.extend(warning);
-                    if reference.form == ReferenceForm::Parens && !matches!(kind, InlineKind::Run(_)) {
-                        // The parentheses are words around the number.
-                        inlines.push(Inline::run("(", CharStyle::default()));
-                        inlines.push(Inline::new(kind));
-                        inlines.push(Inline::run(")", CharStyle::default()));
-                        continue;
-                    }
-                    kind
+                    inlines.extend(kinds.into_iter().map(Inline::new));
+                    continue;
+                }
+                InlineKind::Run(mut run) => {
+                    run.text = said.letters(&run.text, here_at, "").into_owned();
+                    InlineKind::Run(run)
                 }
                 InlineKind::Acronym(acronym) => self.acronym(&acronym, here.as_deref(), place),
                 // Anything else is written by pandoc as decker writes it.

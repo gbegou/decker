@@ -17,5 +17,21 @@ indent_first = "always"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+
+[captions.kinds.figure]
+style = "small-caps"
+
+[captions.kinds.table]
+style = "small-caps"
+
+[captions.kinds.listing]
+style = "small-caps"
+
+[references.kinds.equation]
+form = "parens"
+
 [output]
 latex_class = { name = "amsart" }

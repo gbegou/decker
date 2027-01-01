@@ -15,10 +15,12 @@ import type { Edition } from "./Edition";
 import type { EntrySummary } from "./EntrySummary";
 import type { Extension } from "./Extension";
 import type { Followed } from "./Followed";
+import type { FormSample } from "./FormSample";
 import type { FoundAgain } from "./FoundAgain";
 import type { FoundChange } from "./FoundChange";
 import type { FoundMisspelt } from "./FoundMisspelt";
 import type { Interpreter } from "./Interpreter";
+import type { KindSample } from "./KindSample";
 import type { LabelHints } from "./LabelHints";
 import type { LabelMark } from "./LabelMark";
 import type { LanguageUse } from "./LanguageUse";
@@ -148,7 +150,13 @@ editions: Array<Edition>,
 /**
  * The files of values in the folder of the document, its own first: one is chosen when there are several.
  */
-value_files: Array<string>, } } | { "type": "Editions", "value": { 
+value_files: Array<string>, 
+/**
+ * What the editions nobody named are called in the names of their files, by their ids, in the language of
+ * the document: whoever gets "exam - Answer booklet.pdf" reads the document, not decker. `paper` is the one
+ * without an id, in an exam.
+ */
+edition_names: { [key in string]: string }, } } | { "type": "KindSamples", "value": Array<KindSample> } | { "type": "FormSamples", "value": Array<FormSample> } | { "type": "Editions", "value": { 
 /**
  * The editions.
  */

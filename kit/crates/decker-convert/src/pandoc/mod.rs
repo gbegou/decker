@@ -40,6 +40,7 @@
 //! The modules are read in this order: `prepare` (the copy), `labels` (cross-references), `header` (the YAML), and
 //! this file, which puts them together.
 
+mod captions;
 mod header;
 mod labels;
 mod prepare;
@@ -90,6 +91,7 @@ fn write_shown(document: &Document, notations: Option<&NotationSet>) -> Written 
     let title = preparer.text(document.meta.title.clone(), &Place::Document);
     let summary = preparer.text(document.meta.summary.clone(), &Place::Document);
     preparer.diagnostics.extend(preparer.labels.counted_together(document));
+    preparer.diagnostics.extend(captions::left_out(document));
     let mut markdown = definitions(document, notations, &mut preparer.diagnostics);
     let header = header::Header {
         meta: &document.meta,
@@ -98,7 +100,7 @@ fn write_shown(document: &Document, notations: Option<&NotationSet>) -> Written 
         packages: &preparer.packages,
         contents: preparer.contents,
         listings: preparer.listings,
-        words: &preparer.labels.words,
+        crossref: &captions::lines(document),
     };
     markdown.push_str(&header.write());
     // The copy has no title block and no layout, so the writer gives its blocks alone. What

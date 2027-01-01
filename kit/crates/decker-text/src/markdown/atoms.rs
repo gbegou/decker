@@ -136,7 +136,16 @@ fn citation_words(words: &str) -> String {
 /// written then goes in a span that says it is a citation, `[[@eq:0]]{.cite}`, `[@eq:0]{.cite}` in the sentence.
 pub(super) fn citation(citation: &Citation) -> Written {
     let written = plain_citation(citation);
-    let [item] = citation.items.as_slice() else { return written };
+    let [item] = citation.items.as_slice() else {
+        // Several labels in brackets are a reference, too.
+        let mut items = citation.items.iter();
+        let is_plain = items.clone().all(|item| item.prefix.is_empty() && item.locator.is_empty());
+        let as_labels = is_plain && items.next().is_some_and(|item| kind_of_label(&item.key).is_some());
+        return match written {
+            Written::Markup(markup) if as_labels => Written::Markup(format!("[{markup}]{{.cite}}")),
+            other => other,
+        };
+    };
     if !item.prefix.is_empty() || kind_of_label(&item.key).is_none() {
         return written;
     }
@@ -176,16 +185,18 @@ fn plain_citation(citation: &Citation) -> Written {
     Written::Markup(format!("[{}]", items.join("; ")))
 }
 
-/// Writes a cross-reference: `@label` for "Figure 3", `-@label` for the number alone,
-/// `[@label]{.parens}` for the number between parentheses, `[@label]{.page}` for the page.
+/// Writes a cross-reference: `@label` for what the layout says, `-@label` for the number alone, a span with a class
+/// for the other forms: `[@label]{.parens}`, `[@label]{.page}`. Several labels are in brackets: `[@fig:a; @fig:b]`.
 pub(super) fn reference(reference: &Reference) -> Written {
-    let name = reference.label.clone();
-    match reference.form {
-        ReferenceForm::Full => Written::Bare { minus: false, name },
-        ReferenceForm::Number => Written::Bare { minus: true, name },
-        ReferenceForm::Parens => Written::Markup(format!("[{}]{{.parens}}", keys::write_name(&name))),
-        ReferenceForm::Page => Written::Markup(format!("[{}]{{.page}}", keys::write_name(&name))),
+    let minus = reference.form == ReferenceForm::Number;
+    let class = reference.form.class();
+    if reference.more.is_empty() && class.is_empty() {
+        return Written::Bare { minus, name: reference.label.clone() };
     }
+    let sign = if minus { "-" } else { "" };
+    let names: Vec<String> = reference.labels().map(|label| format!("{sign}{}", keys::write_name(label))).collect();
+    let class = if class.is_empty() { String::new() } else { format!("{{.{class}}}") };
+    Written::Markup(format!("[{}]{class}", names.join("; ")))
 }
 
 /// Writes an acronym in a form that needs markup, `[@key]{.short}`; `None` for the

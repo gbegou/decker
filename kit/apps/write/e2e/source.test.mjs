@@ -90,10 +90,10 @@ test("the LaTeX of the export is read, copied, and leads back to the page", asyn
   await page.getByText("Source copied").waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.match(copied, /^\\documentclass/);
-  assert.match(copied, /\\label\{eq:energy\}[^]*\\section\{End\}\n\nSee \\autoref\{eq:energy\}\.\n\n\\end\{document\}\n$/);
+  assert.match(copied, /\\label\{eq:energy\}[^]*\\section\{End\}\n\nSee \\hyperref\[eq:energy\]\{Equation~\(\\ref\*\{eq:energy\}\)\}\.\n\n\\end\{document\}\n$/);
 
-  await pane(page).locator(".cm-line", { hasText: "See \\autoref{eq:energy}." }).click();
-  await isMarked(page, "See \\autoref{eq:energy}.");
+  await pane(page).locator(".cm-line", { hasText: "See \\hyperref[eq:energy]{Equation~(\\ref*{eq:energy})}." }).click();
+  await isMarked(page, "See \\hyperref[eq:energy]{Equation~(\\ref*{eq:energy})}.");
   await pane(page).locator(".cm-line", { hasText: "E = m c^2" }).click();
   await page.getByRole("region", { name: "Equation properties" }).or(page.locator(".selected")).first().waitFor();
   await page.keyboard.type("zzz");

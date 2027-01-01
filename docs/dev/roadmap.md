@@ -54,6 +54,7 @@ is written, for the owner to send or not.
     at its ascender, decker at its capitals. To do: that room of a font above the first line and under the last, worked
     out as the distance between lines is (`leadings.rs`), and taken from the insets of an import.
 - Papers with a drawing in TikZ: the pages of decker show it after the first export to LaTeX, which asks and makes its PDF. MNRAS prints no footnote of a title (said at the export).
+- Balanced columns at the end of a text in two columns wait for Typst, which cannot do it.
 - Figures at the top of a column, in a document where another spans the columns: they stay where
   they are written, since Typst 0.14 prints a float higher than such a shortened column past the foot.
 - `eplbib`, the BibTeX style of EPL, was not at hand: the class `epl2` was tried, the list of references of a paper

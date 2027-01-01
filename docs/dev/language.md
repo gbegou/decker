@@ -16,7 +16,7 @@ What exists today (December 2026):
   lost.
 - The printed words ("Figure", "Contents", theorem names) are in
   `kit/crates/decker-layout/words/{en,fr,de,es,it,pt}.toml`. `resolve(layout, language)`
-  picks them; a layout can override "Figure" and "Table" (`model.rs`, captions).
+  picks them; a layout can override them for each kind (`captions.rs`).
 - The Document panel offers six bare codes (`en`, `fr`…), no region.
 - The interface has one table of words, `kit/apps/ui/src/words/en.ts` (760 lines).
 - LaTeX export writes `\usepackage[french]{babel}`; LaTeX import reads babel's last
@@ -435,7 +435,7 @@ The owner accepted the five recommended answers:
   pattern (`decker_layout::date`, with `date_by_region` for the regions that order it
   otherwise, such as the United States). To add a language: copy `en.toml`, translate the
   values, add the file to `FILES` in `words.rs`; the header of `en.toml` says so. A name the
-  person sets in the layout (`captions.figure_name`) still wins over the words.
+  person sets in the layout (`captions.kinds.figure.name`) still wins over the words.
 - New documents only: `decker_layout::starting_for(locale)` gives the language and the base
   layout (US Letter in the United States, Canada, Mexico and the other places where Letter is
   used, A4 elsewhere; a language with no words is English). The window sends

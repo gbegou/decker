@@ -73,7 +73,8 @@ fn headings_are_numbered_by_word_and_appendices_lettered() {
 
 #[test]
 fn first_lines_and_captions_follow_the_layout() {
-    let layout = "+++\nlanguage = \"en\"\n[layout.text]\nindent = \"20pt\"\n[layout.captions]\nname_style = \"small-caps\"\n+++\n\n";
+    let layout =
+        "+++\nlanguage = \"en\"\n[layout.text]\nindent = \"20pt\"\n[layout.captions]\nstyle = \"small-caps\"\n+++\n\n";
     let document =
         body(&format!("{layout}# Tides\n\nFirst.\n\nSecond.\n\n| a |\n|---|\n| b |\n\n: Depths. {{#tbl:one}}\n"));
     let flat = "<w:p><w:pPr><w:ind w:firstLine=\"0\"/></w:pPr>";
@@ -273,7 +274,7 @@ fn code_quotes_theorems_and_page_breaks_have_their_word_form() {
     assert!(
         document.contains("<w:pStyle w:val=\"Theorem\"/></w:pPr><w:r><w:t xml:space=\"preserve\">They break.</w:t>")
     );
-    assert!(document.contains(">Proof. </w:t>") && document.contains("\u{220e}"), "{document}");
+    assert!(document.contains(">Proof</w:t>") && document.contains("\u{220e}"), "{document}");
     assert!(body("One.\n\n\\newpage\n\nTwo.\n").contains("<w:br w:type=\"page\"/>"));
 }
 
@@ -498,5 +499,6 @@ fn a_french_sentence_says_its_references_with_small_letters() {
         "{words}"
     );
     assert!(words.contains("Tableau 1 – Un."), "{words}");
-    assert!(document.contains("\\* Lower \\* CHARFORMAT"), "Word keeps the small letter: {document}");
+    // The word is text and only the number is a field: no program puts the capital of the caption back.
+    assert!(document.contains(" REF _RefN") && !document.contains("Lower"), "{document}");
 }

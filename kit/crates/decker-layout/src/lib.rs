@@ -25,7 +25,7 @@
 //! // What is printed is worked out from it.
 //! let resolved = resolve(&layout, "en");
 //! assert_eq!(resolved.page.columns, 2);
-//! assert_eq!(resolved.captions.figure, "Figure");
+//! assert_eq!(resolved.caption("figure").word, "Figure");
 //! # Ok::<(), decker_layout::LayoutError>(())
 //! ```
 //!
@@ -35,6 +35,7 @@
 //! read it.
 
 mod bases;
+mod captions;
 mod journal;
 mod length;
 mod limits;
@@ -48,6 +49,10 @@ pub mod unread;
 mod words;
 
 pub use bases::{base, bases, newest_base, offered};
+pub use captions::{
+    Capitals, CaptionAlign, CaptionHas, CaptionLabel, CaptionLook, CaptionOptions, CaptionPosition, Captions, Choice,
+    Counted, CrossReferences, Kind, NameStyle, ReferenceLook, ReferenceOptions, ReferenceStyle, Separator,
+};
 pub use journal::{
     default_journal, fill, journal, journal_of_package, journals, AuthorsForm, Bibliography, Journal, JournalClass,
     Reading, TitleBlock,
@@ -57,13 +62,13 @@ pub use limits::Refused;
 pub use locale::{starting_for, Starting};
 pub use math_fonts::math_fonts_beside;
 pub use model::{
-    Captions, Citations, FloatPlace, Headings, Heads, IndentFirst, LatexClass, Layout, ListOrder, Lists, Margins,
-    NameStyle, Notes, Numbering, Output, Page, Running, Tables, TextOptions, DEFAULT_BASE,
+    Citations, FloatPlace, Headings, Heads, IndentFirst, LatexClass, Layout, ListOrder, Lists, Margins, Notes,
+    Numbering, Output, Page, Running, Tables, TextOptions, DEFAULT_BASE,
 };
 pub use numbering::{roman, Numeral, Pattern};
 pub use resolve::{
-    head_fields, resolve, unknown_head_fields, HeadPiece, ResolvedCaptions, ResolvedHeadings, ResolvedHeads,
-    ResolvedLayout, ResolvedNotes, ResolvedPage, ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
+    head_fields, resolve, unknown_head_fields, HeadPiece, ResolvedHeadings, ResolvedHeads, ResolvedLayout,
+    ResolvedNotes, ResolvedPage, ResolvedText, HEADING_LEVELS, USUAL_CITATION_STYLE,
 };
 pub use store::LayoutError;
-pub use words::{date, has_words, words, LetterWords, SaidReferences, Words};
+pub use words::{date, has_words, words, LetterWords, Sentence, Words};

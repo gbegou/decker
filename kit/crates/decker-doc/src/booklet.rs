@@ -8,15 +8,16 @@
 //! - whole, what has a tag that the edition shows. The key laid out as the booklet has its solutions so; and so has the
 //!   booklet its first page, once a school has one: blocks with a tag, at the start, that end with a page break.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use decker_text::{CharStyle, Inline, InlineKind, Text};
+use decker_text::{Reference, Text};
 
 use crate::block::{Block, BlockId, BlockKind, Heading, Part};
 use crate::document::Document;
 use crate::edition::Edition;
 use crate::format::ItemNumbers as Numbering;
 use crate::numbers::{numbers, Numbers};
+use crate::reference::references_in_words;
 
 /// What stays in a booklet.
 #[derive(Default)]
@@ -148,36 +149,6 @@ fn kept(blocks: &[Block]) -> Kept {
     kept
 }
 
-/// The same text with the references to what is gone as words, with the number it has in the paper.
-fn told(
-    text: &mut Text,
-    gone: &BTreeMap<String, crate::Target>,
-    language: &str,
-    layout: &decker_layout::ResolvedLayout,
-) {
-    let is_gone = |inline: &Inline| match &inline.kind {
-        InlineKind::Reference(reference) => gone.contains_key(&reference.label),
-        InlineKind::Note(_) => true,
-        _ => false,
-    };
-    if !text.inlines().iter().any(is_gone) {
-        return;
-    }
-    let mut inlines = std::mem::take(text).into_inlines();
-    for inline in &mut inlines {
-        match &mut inline.kind {
-            InlineKind::Note(note) => told(&mut note.content, gone, language, layout),
-            InlineKind::Reference(reference) => {
-                let Some(target) = gone.get(&reference.label) else { continue };
-                let words = target.words(&target.number.text, reference.form, &layout.in_language(language));
-                inline.kind = Inline::run(&words, CharStyle::default()).kind;
-            }
-            _ => {}
-        }
-    }
-    *text = Text::from_inlines(inlines);
-}
-
 impl Document {
     /// Makes a copy of a document, without what its edition leaves out, its answer booklet.
     pub(crate) fn as_booklet(&mut self, edition: &Edition) {
@@ -221,18 +192,19 @@ impl Document {
     /// Writes as words the references to what the booklet has not.
     fn say_what_is_gone(&mut self, numbers: &Numbers, layout: &decker_layout::ResolvedLayout) {
         let still = self.labels();
-        let gone = numbers.labels.iter().filter(|(label, _)| !still.contains(*label));
-        let gone: BTreeMap<String, crate::Target> =
-            gone.map(|(label, target)| (label.clone(), target.clone())).collect();
-        if gone.is_empty() {
+        let gone = |label: &String| !still.contains(label) && numbers.labels.contains_key(label);
+        if !numbers.labels.keys().any(gone) {
             return;
         }
+        let away = |reference: &Reference| reference.labels().any(gone);
         let whole = self.meta.language.clone();
         for block in self.blocks_mut() {
             let language = block.attrs.language.clone().unwrap_or_else(|| whole.clone());
             for part in block.kind.parts() {
                 if let Some(text) = block.kind.text_mut(&part) {
-                    told(text, &gone, &language, layout);
+                    if let Some(said) = references_in_words(text, &language, &numbers.labels, layout, &away) {
+                        *text = said;
+                    }
                 }
             }
         }

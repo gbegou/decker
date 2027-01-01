@@ -93,9 +93,13 @@ fn atom(depth: u32) -> BoxedStrategy<InlineKind> {
     let reference = (
         // The last two are labels the document does not have yet.
         prop_oneof![Just("fig:tank"), Just("eq1"), Just("eq:0"), Just("sec:x")],
-        prop_oneof![Just(ReferenceForm::Full), Just(ReferenceForm::Number), Just(ReferenceForm::Page)],
+        proptest::collection::vec(prop_oneof![Just("fig:b"), Just("eq:0"), Just("a key")], 0..3),
+        proptest::sample::select(ReferenceForm::ALL.map(|(form, _)| form).to_vec()),
     )
-        .prop_map(|(label, form)| InlineKind::Reference(Reference { label: label.to_string(), form }));
+        .prop_map(|(label, more, form)| {
+            let more = more.into_iter().map(String::from).collect();
+            InlineKind::Reference(Reference { label: label.to_string(), more, form })
+        });
     let forms = [AcronymForm::Auto, AcronymForm::Short, AcronymForm::Long, AcronymForm::Plural];
     let acronym = proptest::sample::select(forms.to_vec())
         .prop_map(|form| InlineKind::Acronym(Acronym { key: "dns".to_string(), form }));

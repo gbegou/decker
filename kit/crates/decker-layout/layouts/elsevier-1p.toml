@@ -15,6 +15,11 @@ indent_first = "always"
 [headings]
 sizes = ["10pt", "10pt", "10pt"]
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "colon"
+size = 0.8
+
 [citations]
 style = "elsevier-with-titles"
 

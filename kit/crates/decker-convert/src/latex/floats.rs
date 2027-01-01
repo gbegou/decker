@@ -5,7 +5,7 @@
 //! preamble loads those only. The class of a journal may clash with one: its record says so.
 
 use decker_doc::{Align, Block, Code, Diagnostic, Figure, Picture, Place, Table};
-use decker_layout::FloatPlace;
+use decker_layout::{Counted, FloatPlace};
 
 use super::blocks::label;
 use super::letters::literate;
@@ -18,6 +18,11 @@ impl Writer<'_> {
         // With a star the figure spans both columns of a page that has two.
         let environment = if block.attrs.wide { "figure*" } else { "figure" };
         let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places(block));
+        let caption = self.caption(block, &figure.caption);
+        let above = self.layout.caption(Counted::Figure.key()).above;
+        if above {
+            out.push_str(&caption);
+        }
         let width = figure.width.unwrap_or(1.0);
         if let [picture] = figure.pictures.as_slice() {
             // A picture alone with no width keeps its own size, up to that of the text.
@@ -35,7 +40,13 @@ impl Writer<'_> {
             let shares = shares(figure, width);
             let clashes = self.layout.latex_class.journal().latex.not_loaded.iter().any(|name| name == "subcaption");
             if clashes {
-                return self.lettered_panels(block, figure, &shares, environment, out);
+                return self.lettered_panels(
+                    block,
+                    figure,
+                    &shares,
+                    (environment, if above { "" } else { &caption }),
+                    out,
+                );
             }
             self.packages.insert("subcaption");
             for (picture, (share, after)) in figure.pictures.iter().zip(&shares) {
@@ -53,20 +64,22 @@ impl Writer<'_> {
                 out.push_str(&format!("  \\end{{subfigure}}{after}\n"));
             }
         }
-        out.push_str(&self.caption(block, &figure.caption));
+        if !above {
+            out.push_str(&caption);
+        }
         out.push_str(&format!("\\end{{{environment}}}"));
         self.turned(block, out)
     }
 
     /// Pictures side by side for a class that `subcaption` clashes with: each in a box, its
-    /// letter and its caption written under it. The labels of the panels come after the
+    /// letter and its caption written under it. `caption` is that of the figure when it is under them. The labels of the panels come after the
     /// caption, which gives the figure its number, and say it with the letter (`2b`).
     fn lettered_panels(
         &mut self,
         block: &Block,
         figure: &Figure,
         shares: &[(String, &str)],
-        environment: &str,
+        (environment, caption): (&str, &str),
         mut out: String,
     ) -> String {
         let mut labels = String::new();
@@ -82,7 +95,7 @@ impl Writer<'_> {
                 labels.push_str(&format!("  {{{number}\\label{{{label}}}}}\n"));
             }
         }
-        out.push_str(&self.caption(block, &figure.caption));
+        out.push_str(caption);
         out.push_str(&labels);
         out.push_str(&format!("\\end{{{environment}}}"));
         self.turned(block, out)
@@ -159,7 +172,7 @@ impl Writer<'_> {
         }
         let environment = if block.attrs.wide { "table*" } else { "table" };
         let caption = self.caption(block, &table.caption);
-        let above = self.layout.captions.table_above;
+        let above = self.layout.caption(Counted::Table.key()).above;
         let mut out = format!("\\begin{{{environment}}}[{}]\n  \\centering\n", self.places(block));
         if above {
             out.push_str(&caption);
@@ -187,7 +200,7 @@ impl Writer<'_> {
         let caption = self.caption(block, &table.caption);
         // In this environment, a caption is a row.
         let caption = if caption.is_empty() { caption } else { format!("  {} \\\\\n", caption.trim()) };
-        let above = self.layout.captions.table_above;
+        let above = self.layout.caption(Counted::Table.key()).above;
         let columns: Vec<String> = table.columns.iter().map(|column| self.column(column)).collect();
         let rows: Vec<String> =
             (0..table.rows.len()).map(|row| format!("  {} \\\\\n", self.row(block, table, row))).collect();

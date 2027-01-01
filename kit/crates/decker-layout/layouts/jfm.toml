@@ -24,6 +24,17 @@ below = "7pt"
 [numbering]
 equations_by_section = true
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+size = 0.9
+
+[references]
+capitals = "sentence-start"
+
+[references.kinds.equation]
+form = "parens"
+
 [citations]
 style = "annual-reviews-author-date"
 

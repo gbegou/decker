@@ -126,8 +126,9 @@ otherwise. To change it, use **Interface language** at the bottom of the start s
 the options in decker Library, or the help (**?**) in decker Talk. The window changes at once, and the other decker programs
 follow the next time you start them.
 
-A new document or presentation starts in the interface language. After that it has [its own language](write/languages.md):
-you can set it to English and keep French menus, and changing the menus never changes a document you already have.
+A new document or presentation starts in the interface language. To always start in another one, choose it under **New document
+language** in **File, Settings…**. English (US) also starts on US Letter paper. Each document then has
+[its own language](write/languages.md), and changing these settings never changes one you already have.
 
 The [commands in a terminal](command-line.md) answer in this language too.
 

@@ -1,5 +1,5 @@
 //! How a sentence says its cross-references, in the languages that have a rule for it
-//! ([`decker_layout::SaidReferences`]).
+//! ([`decker_layout::Sentence`]).
 //!
 //! French writes "la figure 3", with a capital only where a sentence starts, and "l’équation (1)" where the person
 //! typed "la" before the reference: they cannot know the word that decker prints there. The text of the document is
@@ -8,66 +8,50 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use decker_layout::{words, SaidReferences};
-use decker_text::{InlineKind, Reference, ReferenceForm, Text};
+use decker_layout::{ResolvedLayout, Sentence};
+use decker_text::{InlineKind, Text};
+
+use crate::reference::{pieces, Piece, TargetOf};
 
 /// What stands for a formula or a citation among the letters before a reference.
 const ATOM: char = '\u{fffc}';
 
-/// How one reference is said.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Said {
-    /// Whether its word is in small letters.
-    pub is_lower: bool,
-    /// What is printed before its word: `l’`, or nothing.
-    pub article: &'static str,
-}
-
-impl Said {
-    /// The word of a reference as it is said: `l’équation` for `Équation`.
-    pub fn word(&self, word: &str) -> String {
-        format!("{}{}", self.article, if self.is_lower { word.to_lowercase() } else { word.to_string() })
-    }
-
-    /// The same for a whole reference, `Équation (1)`: the letters of its number stay as they are.
-    pub fn reference(&self, printed: &str) -> String {
-        // A space that is never cut is between the word and the number. Without one, there is no word.
-        match printed.split_once('\u{a0}') {
-            Some((word, number)) => format!("{}\u{a0}{number}", self.word(word)),
-            None => printed.to_string(),
-        }
-    }
-}
-
 /// What the references of a text change in how it is printed. Places are those of the text.
 #[derive(Debug, Clone, Default)]
 pub struct InSentence {
-    /// How each reference is said, by its place; those that are not here keep the word of their thing.
-    references: BTreeMap<usize, Said>,
+    /// What each reference prints, by its place.
+    references: BTreeMap<usize, Vec<Piece>>,
     /// The places of the vowels that give way to an apostrophe, with the space after them: "la équation".
     elided: BTreeSet<usize>,
 }
 
 impl InSentence {
-    /// Looks at a text in `language`. `word_of` gives the word that the reference prints in a language, `Équation`.
-    pub fn of(text: &Text, language: &str, word_of: impl Fn(&Reference, &str) -> Option<String>) -> InSentence {
+    /// Looks at a text in `language`, in a document that has this layout. `target_of` finds what a label stands for.
+    pub fn of<'t>(text: &'t Text, language: &str, target_of: &TargetOf<'t>, layout: &ResolvedLayout) -> InSentence {
         let mut found = InSentence::default();
-        let is_full = |kind: &InlineKind| matches!(kind, InlineKind::Reference(one) if one.form == ReferenceForm::Full);
-        if !text.inlines().iter().any(|inline| is_full(&inline.kind)) {
+        if !text.inlines().iter().any(|inline| matches!(inline.kind, InlineKind::Reference(_))) {
             return found;
         }
+        // The layout with the words of each language that the references are in.
+        let mut layouts: BTreeMap<&str, ResolvedLayout> = BTreeMap::new();
         // The letters so far, with their places.
         let mut before: Vec<(usize, char)> = Vec::new();
         let mut at = 0;
         for (inline, own) in text.inlines().iter().zip(text.languages()) {
             match &inline.kind {
                 InlineKind::Run(run) => before.extend(run.text.chars().enumerate().map(|(rank, c)| (at + rank, c))),
-                InlineKind::Reference(reference) if reference.form == ReferenceForm::Full => {
+                InlineKind::Reference(reference) => {
                     let language = own.unwrap_or(language);
-                    if let Some(rule) = &words(language).said_references {
-                        let word = || word_of(reference, language);
-                        found.reference(rule, &before, at, word);
-                    }
+                    let layout = layouts.entry(language).or_insert_with(|| layout.in_language(language));
+                    let letters: String = before.iter().map(|(_, letter)| letter).collect();
+                    let sentence = &layout.words.sentence;
+                    let starts = starts_sentence(&letters, &sentence.abbreviations);
+                    let printed = pieces(reference, target_of, layout, starts);
+                    // "les équations (1) et (2)" has no article to change.
+                    let is_one = reference.more.is_empty();
+                    let printed =
+                        if is_one { found.with_article(sentence, &before, &letters, printed) } else { printed };
+                    found.references.insert(at, printed);
                     before.push((at, ATOM));
                 }
                 // A note prints its mark after the full stop, a mark of the index prints nothing.
@@ -80,34 +64,34 @@ impl InSentence {
         found
     }
 
-    /// Notes how the reference at the place `at` is said after these letters.
-    fn reference(
+    /// Puts before what a reference prints the article that its first letter asks for, or notes the vowel that gives
+    /// way to it. `letters` are those of `before`.
+    fn with_article(
         &mut self,
-        rule: &'static SaidReferences,
+        rule: &Sentence,
         before: &[(usize, char)],
-        at: usize,
-        word: impl Fn() -> Option<String>,
-    ) {
-        let letters: String = before.iter().map(|(_, letter)| letter).collect();
-        let mut said = Said { is_lower: !starts_sentence(&letters, &rule.abbreviations), article: "" };
+        letters: &str,
+        mut printed: Vec<Piece>,
+    ) -> Vec<Piece> {
+        let is_vowel = matches!(printed.first(), Some(Piece::Place { before, .. }) if starts_with_vowel(before));
+        if !is_vowel {
+            return printed;
+        }
         // Only after one of these little words does the first letter of the next one matter.
         let little = letters.strip_suffix(' ').and_then(|kept| kept.rsplit([' ', '\u{a0}', '(', '\n']).next());
         let little = little.map(str::to_lowercase).unwrap_or_default();
-        let (elided, takes) = (rule.elided.contains(&little), rule.takes_article.contains(&little));
-        if (elided || takes) && word().is_some_and(|word| starts_with_vowel(&word)) {
-            if elided {
-                // The vowel is the letter before the space.
-                self.elided.extend(before.len().checked_sub(2).map(|rank| before[rank].0));
-            } else {
-                said.article = &rule.article;
-            }
+        if rule.elided.contains(&little) {
+            // The vowel is the letter before the space.
+            self.elided.extend(before.len().checked_sub(2).map(|rank| before[rank].0));
+        } else if rule.takes_article.contains(&little) {
+            printed.insert(0, Piece::Words(rule.article.clone()));
         }
-        self.references.insert(at, said);
+        printed
     }
 
-    /// How the reference at this place is said; `None` when it says the word of its thing as it is.
-    pub fn said(&self, at: usize) -> Option<&Said> {
-        self.references.get(&at)
+    /// What the reference at this place prints; nothing where there is none.
+    pub fn pieces(&self, at: usize) -> &[Piece] {
+        self.references.get(&at).map_or(&[], Vec::as_slice)
     }
 
     /// The letters of a run that starts at the place `start`, with the apostrophes. `filler` is put in the place of
@@ -144,32 +128,34 @@ fn starts_sentence(before: &str, abbreviations: &[String]) -> bool {
     !is_initial && !abbreviations.contains(&word.to_lowercase())
 }
 
-/// Whether a word starts with a vowel, with an accent or without.
+/// Whether a word starts with a vowel, with an accent or without, or with the "h" that French and Italian do not say:
+/// "l’hypothèse".
 fn starts_with_vowel(word: &str) -> bool {
-    word.to_lowercase().starts_with(|letter: char| "aàâäeéèêëiîïoôöuùûüœæ".contains(letter))
+    word.to_lowercase().starts_with(|letter: char| "aàâäeéèêëhiîïoôöuùûüœæ".contains(letter))
 }
 
 #[cfg(test)]
 mod tests {
-    use decker_text::markdown::{self, Names};
+    use std::collections::BTreeSet;
 
     use super::*;
 
-    /// A text as it is printed, with `Équation 1` for `@eq:a` and `Section 2` for `@sec:b`.
-    fn printed(source: &str, language: &str) -> String {
-        let text = markdown::read(source, &Names::default());
-        let word = |reference: &Reference| if reference.label == "eq:a" { "Équation" } else { "Section" };
-        let found = InSentence::of(&text, language, |reference, _| Some(word(reference).to_string()));
+    /// A text as it is printed, with an equation, a section and a hypothesis to refer to.
+    fn printed(sentence: &str, language: &str) -> String {
+        let blocks = "$$ x $$ {#eq:a}\n\n# S {#sec:b}\n\n::: {.hypothesis #th:h}\nX.\n:::";
+        let source = format!("+++\nlanguage = \"{language}\"\n+++\n\n{blocks}\n\n{sentence}\n");
+        let document = crate::format::read(&source, &BTreeSet::new()).expect("a document");
+        let layout = decker_layout::resolve(&document.layout, language);
+        let numbers = crate::numbers(&document, &layout);
+        let last = document.blocks().last().expect("the sentence");
+        let text = last.kind.text(&crate::Part::Body).expect("a text");
+        let found = InSentence::of(text, language, &|label| numbers.labels.get(label), &layout);
         let (mut out, mut at) = (String::new(), 0);
         for inline in text.inlines() {
-            match &inline.kind {
-                InlineKind::Run(run) => out.push_str(&found.letters(&run.text, at, "")),
-                InlineKind::Reference(one) => {
-                    let whole = format!("{}\u{a0}A", word(one));
-                    out.push_str(&found.said(at).map_or(whole.clone(), |said| said.reference(&whole)));
-                }
-                _ => {}
+            if let InlineKind::Run(run) = &inline.kind {
+                out.push_str(&found.letters(&run.text, at, ""));
             }
+            out.push_str(&crate::in_words(found.pieces(at), &numbers.labels, |_| String::from("7")));
             at += inline.len();
         }
         out.replace('\u{a0}', " ")
@@ -177,28 +163,32 @@ mod tests {
 
     #[test]
     fn french_has_a_capital_where_a_sentence_starts_only() {
-        assert_eq!(printed("La @sec:b suit. @sec:b aussi.", "fr"), "La section A suit. Section A aussi.");
-        assert_eq!(printed("(@sec:b) et (voir @sec:b)", "fr-CA"), "(Section A) et (voir section A)");
-        assert_eq!(printed("Vrai ? « @sec:b »", "fr"), "Vrai ? « Section A »");
-        assert_eq!(printed("Fin.^[Une note.] @sec:b", "fr"), "Fin. Section A");
+        assert_eq!(printed("La @sec:b suit. @sec:b aussi.", "fr"), "La section 1 suit. Section 1 aussi.");
+        assert_eq!(printed("(@sec:b) et (voir @sec:b)", "fr-CA"), "(Section 1) et (voir section 1)");
+        assert_eq!(printed("Vrai ? « @sec:b »", "fr"), "Vrai ? « Section 1 »");
+        assert_eq!(printed("Fin.^[Une note.] @sec:b", "fr"), "Fin. Section 1");
         assert_eq!(
             printed("Voir cf. @sec:b et J. @sec:b, $x$ @sec:b", "fr"),
-            "Voir cf. section A et J. section A,  section A"
+            "Voir cf. section 1 et J. section 1,  section 1"
         );
     }
 
     #[test]
     fn french_elides_the_article_before_a_vowel() {
-        assert_eq!(printed("la @eq:a, La **la** @eq:a", "fr"), "l’équation A, La l’équation A");
-        assert_eq!(printed("de la @eq:a et de @eq:a", "fr"), "de l’équation A et de l’équation A");
-        assert_eq!(printed("La @eq:a dit", "fr"), "L’équation A dit");
-        // Not before a consonant, nor after a word that only ends so.
-        assert_eq!(printed("de @sec:b, voila @eq:a, l'@eq:a", "fr"), "de section A, voila équation A, l'équation A");
+        assert_eq!(printed("la @eq:a, La **la** @eq:a", "fr"), "l’équation (1), La l’équation (1)");
+        assert_eq!(printed("de la @eq:a et de @eq:a", "fr"), "de l’équation (1) et de l’équation (1)");
+        assert_eq!(printed("La @eq:a dit", "fr"), "L’équation (1) dit");
+        assert_eq!(printed("la @th:h, la [@eq:a]{.short}", "fr"), "l’hypothèse 1, l’éq. (1)");
+        // Not before a consonant or a number, nor after a word that only ends so.
+        assert_eq!(printed("de @sec:b, voila @eq:a, la -@eq:a", "fr"), "de section 1, voila équation (1), la 1");
     }
 
     #[test]
-    fn other_languages_keep_their_words() {
-        assert_eq!(printed("see @sec:b of @eq:a", "en"), "see Section A of Équation A");
-        assert_eq!(printed("la @eq:a", "es"), "la Équation A");
+    fn each_language_has_its_own_rule() {
+        assert_eq!(printed("see @sec:b of @eq:a", "en"), "see Section 1 of Equation (1)");
+        assert_eq!(printed("siehe @sec:b", "de"), "siehe Abschnitt 1");
+        assert_eq!(printed("la @eq:a. @sec:b", "es"), "la ecuación (1). Sección 1");
+        assert_eq!(printed("della @eq:a e la @sec:b", "it"), "dell’equazione (1) e la sezione 1");
+        assert_eq!(printed("na @sec:b", "pt"), "na secção 1");
     }
 }

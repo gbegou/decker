@@ -16,8 +16,7 @@ equations_by_section: boolean,
  */
 figures_by_section: boolean, 
 /**
- * Tables are numbered I, II, III…, under captions that say TABLE I, as the journals that
- * number them so print them. References in the text say Table I.
+ * Tables are numbered I, II, III…
  */
 roman_tables: boolean, 
 /**

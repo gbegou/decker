@@ -9,6 +9,7 @@ mod after;
 mod alone;
 mod anonymous;
 mod answers;
+mod captions;
 mod chapters;
 mod citations;
 mod common;

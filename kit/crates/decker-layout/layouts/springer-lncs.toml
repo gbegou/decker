@@ -13,6 +13,21 @@ indent = "14.9pt"
 [headings]
 sizes = ["12pt", "10pt", "10pt"]
 
+# As the journal prints its captions and its references.
+[captions]
+separator = "period"
+style = "bold"
+size = 0.9
+
+[captions.kinds.figure]
+label = "short"
+
+[references]
+form = "short"
+
+[references.kinds.table]
+form = "full"
+
 [citations]
 style = "springer-lecture-notes-in-computer-science"
 

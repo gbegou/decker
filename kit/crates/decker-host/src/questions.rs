@@ -67,11 +67,27 @@ impl Host {
             Call::AddComputerFont { session, family } => {
                 (session, Box::new(move |open| font_taken_in(open.folder(), &family)))
             }
+            examples @ (Call::KindSamples { .. } | Call::FormSamples { .. } | Call::SayFormula { .. }) => {
+                return self.ask_for_words(examples)
+            }
+            other => return self.ask_for_files(other),
+        };
+        self.question(id, question)
+    }
+
+    /// Answers the questions about how things are said: captions and references, and a formula read aloud.
+    fn ask_for_words(&self, call: Call) -> Reply {
+        let (id, question): (SessionId, Question) = match call {
+            Call::KindSamples { session } => (session, Box::new(|open| Reply::KindSamples(open.kind_samples()))),
+            Call::FormSamples { session, reference } => {
+                (session, Box::new(move |open| Reply::FormSamples(open.form_samples(&reference))))
+            }
             Call::SayFormula { session, formula } => {
                 let engine = Arc::clone(&self.engine);
                 (session, Box::new(move |open| Reply::FormulaSaid(open.say_formula(&engine, &formula))))
             }
-            other => return self.ask_for_files(other),
+            // The other calls are in the other parts of [`Host::ask`].
+            _ => return Reply::Failed("This call is not a question.".to_string()),
         };
         self.question(id, question)
     }

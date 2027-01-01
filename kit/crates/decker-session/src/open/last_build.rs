@@ -11,6 +11,7 @@ use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 use decker_doc::{BlockKind, Document};
+use decker_layout::Choice;
 use decker_text::{InlineKind, ReferenceForm, Text};
 
 use super::{BuiltPdf, OpenDocument};
@@ -74,10 +75,14 @@ fn stands_alone(chapter: &Document) -> bool {
 
 /// Whether a chapter names pages: "see page 97", or the count of all in its running heads.
 fn names_pages(chapter: &Document) -> bool {
-    fn in_text(text: &Text) -> bool {
+    fn in_text(text: &Text, by_itself: bool) -> bool {
         text.inlines().iter().any(|inline| match &inline.kind {
-            InlineKind::Reference(reference) => reference.form == ReferenceForm::Page,
-            InlineKind::Note(note) => in_text(&note.content),
+            InlineKind::Reference(reference) => match reference.form {
+                ReferenceForm::Page | ReferenceForm::WithPage => true,
+                ReferenceForm::Auto => by_itself,
+                _ => false,
+            },
+            InlineKind::Note(note) => in_text(&note.content, by_itself),
             _ => false,
         })
     }
@@ -85,7 +90,11 @@ fn names_pages(chapter: &Document) -> bool {
         let parts = block.kind.parts();
         parts.into_iter().filter_map(|part| block.kind.text(&part))
     });
-    texts.into_iter().any(in_text) || format!("{:?}", chapter.layout).contains("{pages}")
+    // A layout can ask for the page after every reference, or after those to one kind.
+    let references = &chapter.layout.references;
+    let pages = references.kinds.values().map(|kind| kind.page).chain([references.page]);
+    let by_itself = pages.into_iter().any(|page| page == Choice::Yes);
+    texts.into_iter().any(|text| in_text(text, by_itself)) || format!("{:?}", chapter.layout).contains("{pages}")
 }
 
 impl OpenDocument {

@@ -17,6 +17,7 @@ use decker_doc::{letter_part, Block, BlockKind, Heading, ListItem, Listing, Theo
 use decker_text::{InlineKind, Revision, Text};
 
 use super::answers::with_next;
+use super::captions::name_properties;
 use super::markup::{paragraph, plain_run, section_break, style, style_id, xml};
 use super::numbering::{APPENDICES, BULLETS, LEVELS};
 use super::sections::{PageNumbers, Shape, Start};
@@ -407,7 +408,7 @@ impl Writer<'_> {
             .numbers
             .blocks
             .get(&block.id)
-            .is_some_and(|number| number.kind == decker_doc::Counted::Appendix && !number.text.is_empty());
+            .is_some_and(|number| number.kind == decker_layout::Counted::Appendix && !number.text.is_empty());
         if numbered && !heading.numbered {
             // Out of the numbering the style gives.
             properties.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"0\"/></w:numPr>");
@@ -467,29 +468,24 @@ impl Writer<'_> {
     /// square.
     fn theorem(&mut self, block: &Block, theorem: &Theorem, flow: &Flow) -> String {
         let name = theorem.name.trim();
-        let mut head = String::new();
-        if theorem.kind == "proof" {
-            let word = if name.is_empty() { self.layout.words.theorem("proof") } else { name.to_string() };
-            head.push_str(&plain_run("<w:i/>", &format!("{word}. ")));
+        let (word, look) = self.look_of(block.id, &theorem.kind);
+        let properties = name_properties(look.style);
+        let head = if theorem.kind == "proof" {
+            plain_run(properties, if name.is_empty() { &word } else { name })
         } else {
-            let numbered = match self.numbers.blocks.get(&block.id).cloned() {
-                Some(number) => {
-                    let shown = plain_run("<w:b/>", &number.text);
-                    // Word cannot count those apart.
-                    let field = if number.apart {
-                        shown
-                    } else {
-                        self.counted(&sequence_name(&theorem.kind), number.count, "ARABIC", &shown)
-                    };
-                    plain_run("<w:b/>", &format!("{} ", number.word)) + &field
+            let counted = self.numbers.blocks.get(&block.id).cloned().map(|number| {
+                let shown = plain_run(properties, &number.text);
+                // Word cannot count those apart.
+                if number.apart {
+                    return shown;
                 }
-                // A remark or an example: its word alone.
-                None => plain_run("<w:b/>", &self.layout.words.theorem(&theorem.kind)),
-            };
-            head.push_str(&self.labelled(block.attrs.label.as_ref(), numbered));
-            let named = if name.is_empty() { String::from(". ") } else { format!(" ({name}). ") };
-            head.push_str(&plain_run("<w:b/>", &named));
-        }
+                self.counted(&sequence_name(&theorem.kind), number.count, "ARABIC", &shown)
+            });
+            // A remark or an example has its word alone.
+            let head = self.name_of_caption(block, &theorem.kind, counted);
+            head + &if name.is_empty() { String::new() } else { plain_run(properties, &format!(" ({name})")) }
+        };
+        let head = head + &Writer::after_name(&look);
         let mut content = head + &self.text(&theorem.text);
         if theorem.kind == "proof" {
             content.push_str(&plain_run("", "\u{a0}\u{220e}"));

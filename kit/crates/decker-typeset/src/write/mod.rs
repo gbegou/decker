@@ -89,6 +89,8 @@ pub struct Written {
     pub placed: Vec<Placed>,
     /// Whether the layout puts the caption of a table above it.
     pub(crate) table_captions_above: bool,
+    /// What each label stands for.
+    pub(crate) targets: HashMap<String, Target>,
     /// Where the start of the source ends: what brings the template and sets the layout.
     pub(crate) start: usize,
     /// Where the source can be cut into parts that each start a page (`parts/`): before the
@@ -184,6 +186,8 @@ struct Writer<'a> {
     uncounted: BTreeMap<String, Target>,
     /// The numbers of the document; for a chapter typeset alone, those of the whole.
     numbers: Cow<'a, Numbers>,
+    /// For blocks written alone, what the labels of the whole document stand for.
+    targets: Option<&'a HashMap<String, Target>>,
     /// How many notes counted apart are written, by the letter before their numbers.
     notes_apart: BTreeMap<String, usize>,
     /// The entries to cite unseen before the first part counted apart that cites (`Numbers::cited_first`).
@@ -276,7 +280,8 @@ pub fn write(document: &Document, options: &Options) -> Written {
     Written {
         start: marks.next().unwrap_or(0),
         chapters: marks.collect(),
-        table_captions_above: writer.layout.captions.table_above,
+        table_captions_above: writer.layout.caption("table").above,
+        targets: writer.numbers.labels.clone(),
         source: rendered.text,
         blocks: rendered.regions.into_iter().map(|(range, tag)| (range, writer.blocks[tag])).collect(),
         texts: writer.texts,
@@ -413,6 +418,7 @@ impl<'a> Writer<'a> {
             // A chapter alone is told the order of the whole.
             cited_first: if options.alone.is_some() { Vec::new() } else { numbers.cited_first.clone() },
             numbers,
+            targets: None,
             resolved: document.comments.iter().filter(|one| one.resolved).map(|one| one.id.0).collect(),
             labelled,
             texts,

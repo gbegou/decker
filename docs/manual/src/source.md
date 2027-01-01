@@ -57,7 +57,11 @@ Give things a label in `{#…}`, then refer to them with `@`:
 | `@fig:tank` | Figure 3 |
 | `-@fig:tank` | 3 |
 | `[@eq:energy]{.parens}` | (2.3) |
+| `[@fig:tank]{.word}`, `{.short}` | Figure 3, Fig. 3 |
+| `[@sec:method]{.title}` | the section's title |
 | `[@fig:tank]{.page}` | its page number |
+| `[@fig:tank]{.with-page}` | Figure 3 on page 12 |
+| `[@fig:tank; @fig:pump]` | Figures 3 and 4 |
 
 ### Acronyms and index entries
 

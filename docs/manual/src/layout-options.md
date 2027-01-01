@@ -124,16 +124,64 @@ endnotes = true
 
 `endnotes` prints the notes together at the end.
 
-## Figures, tables and citations
+## Captions and cross-references
+
+Set these once for the whole document, then again under `kinds` for anything that should differ:
 
 ```toml
 [layout.captions]
-figure_name = "Fig."
-table_name = "Tab."
-name_style = "bold"
-panel_size = 0.9
-table_above = true
+label = "short"
+separator = "en-dash"
+style = "bold"
+size = 0.9
+align = "left"
 
+[layout.captions.kinds.table]
+name = "Board"
+short_name = "Bd."
+position = "above"
+
+[layout.references]
+form = "short"
+page = "no"
+capitals = "sentence-start"
+no_break = true
+links = true
+
+[layout.references.kinds.equation]
+form = "parens"
+```
+
+The kinds are `figure`, `panel` (a picture among several side by side), `table`, `listing`, `equation`, `section`, `chapter`,
+`appendix`, `theorem`, `lemma`, `definition`, `proof` and so on, and any you make up yourself. Each takes the options that
+make sense for it: an equation has a `label`, but no `separator`.
+
+Every option except `size`, `no_break` and `links` can be `"auto"`. For a kind, that means the same as the rest of the document.
+For the document, decker follows your language.
+
+| In `[layout.captions]` | What it does |
+|---|---|
+| `label` | what a caption starts with: `"word"` (Figure 1), `"short"` (Fig. 1), `"number"` (1) or `"none"` |
+| `separator` | what comes next: `"period"`, `"colon"`, `"en-dash"`, `"em-dash"`, `"space"` or `"line-break"` |
+| `style` | how "Figure 1" looks: `"plain"`, `"bold"`, `"italic"`, `"small-caps"` or `"capitals"` |
+| `size` | how large captions are, compared with the text; for a kind, 0 means the same as the others |
+| `position` | `"above"` or `"below"`; by itself, a table has its caption above and a figure below |
+| `align` | `"one-line"` (centered, or justified if it takes several lines), `"centered"`, `"left"` or `"justified"` |
+| `kinds` | what differs for some kinds |
+| `name`, `short_name` | for a kind: your own word, and its short form |
+
+| In `[layout.references]` | What it does |
+|---|---|
+| `form` | what a cross-reference prints: `"full"` (Figure 1), `"short"` (Fig. 1), `"number"` (1), `"parens"` ((1)) or `"title"` (a section's title) |
+| `page` | adds the page, as in "Figure 1 on page 12": `"yes"` or `"no"` |
+| `capitals` | `"always"` for "see Figure 1", `"sentence-start"` for "see figure 1" |
+| `no_break` | keeps the word and its number on one line |
+| `links` | makes cross-references clickable in the PDF |
+| `kinds` | what differs for some kinds |
+
+## Figures, tables and citations
+
+```toml
 [layout.tables]
 grid = true
 
@@ -151,10 +199,6 @@ style = "apa"
 
 | Option | What it does |
 |---|---|
-| `figure_name`, `table_name` | the words in captions and references; empty for your language's usual ones |
-| `table_above` | puts a table's caption above it |
-| `name_style` | how "Figure 2.1" looks in a caption: `"plain"`, `"bold"` or `"small-caps"` |
-| `panel_size` | how large the captions of pictures side by side are, compared with the text |
 | `grid` | draws lines around every cell |
 | `top` | moves figures and tables with a caption to the top of a page |
 | `links` | makes the symbols in formulas clickable, if you print a list of symbols |

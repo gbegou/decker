@@ -52,7 +52,7 @@ impl Writer<'_> {
             out.push_str(&self.row(table, row, &widths));
         }
         out.push_str("</w:tbl>");
-        if self.layout.captions.table_above {
+        if self.layout.caption(decker_layout::Counted::Table.key()).above {
             format!("{caption}{out}")
         } else {
             format!("{out}{caption}")
