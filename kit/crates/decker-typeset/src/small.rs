@@ -189,7 +189,7 @@ fn brought_down(picture: DynamicImage, width: u32, height: u32) -> DynamicImage 
     let mut pixels = picture.to_rgba8();
     each_color(&mut pixels, |color, seen| color * seen / 255);
     let mut small = resize(&pixels, width, height, FilterType::Triangle);
-    each_color(&mut small, |color, seen| if seen == 0 { 0 } else { (color * 255 / seen).min(255) });
+    each_color(&mut small, |color, seen| (color * 255).checked_div(seen).unwrap_or(0).min(255));
     DynamicImage::ImageRgba8(small)
 }
 
