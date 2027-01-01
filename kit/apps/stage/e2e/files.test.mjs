@@ -7,6 +7,7 @@ import { cp, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { lateCalls } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -206,4 +207,22 @@ test("the name given once is known in a window that never had it", async () => {
   await until(async () => (await second.getByLabel("Your name").inputValue()) === "Ana Lopes", "the name to be known");
   await first.close();
   await second.close();
+});
+
+test("an import that takes time says so, then that the presentation opens, under the name of its file", async () => {
+  const { page } = await rig.open(1, (made) => lateCalls(made, '"type":"(Import|Open)"', 1200));
+  const out = await place();
+  const source = join(out, "tides.pptx");
+  await choose(page, "File", "exportPowerPoint", source);
+  await page.locator(".question", { hasText: "tides.pptx" }).waitFor();
+  const names = [];
+  const note = (dialog) => void names.push(dialog.defaultValue());
+  page.on("dialog", note);
+  await choose(page, "File", "importPowerPoint", source, join(out, "tides"));
+  await page.getByRole("status").getByText("Importing tides.pptx…").waitFor();
+  await page.getByRole("status").getByText("Opening tides…").waitFor();
+  await shows(page, "tides");
+  assert.equal(names[1], "tides.dks", "the name proposed is that of the file");
+  await page.locator("[data-busy]").waitFor({ state: "detached" });
+  await page.close();
 });

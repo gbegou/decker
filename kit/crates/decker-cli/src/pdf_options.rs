@@ -34,6 +34,10 @@ pub struct PdfOptions {
     /// of a presentation]
     #[arg(long, value_name = "EDITION")]
     pub edition: Option<String>,
+    /// Write one file for each edition, named after it: `exam-key.pdf` for `key`. The one with everything in it is left
+    /// out when there are others made to be given, and `--edition all` writes it
+    #[arg(long, conflicts_with_all = ["edition", "values"])]
+    pub all_editions: bool,
     /// Print the named values of another file in the document folder, such as `values-B.toml` [default:
     /// those of the edition, or `values.toml`]
     #[arg(long, value_name = "FILE")]

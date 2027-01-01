@@ -628,6 +628,12 @@ pub enum Call {
         /// Whether to show it in its folder rather than open it.
         show: bool,
     },
+    /// Which of these files are there: the window asks before it writes several under names nobody typed, which no box
+    /// of the system asked about. Answered by [`Reply::FilesThere`].
+    FilesThere {
+        /// The paths.
+        paths: Vec<String>,
+    },
     // Finding the cause of a problem (see `diagnosis/`).
     /// The log, the debug mode, the diagnostics: answered by [`Reply::Diagnosis`], or as the
     /// call it carries says. Never waits for another call.

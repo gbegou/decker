@@ -1,9 +1,13 @@
 // The start screen of decker Write, its boxes used with the keyboard alone, and its window on a small screen.
 
 import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { lateCalls } from "../../ui/e2e/page.mjs";
 import { start } from "./harness.mjs";
+import { menu } from "./steps.mjs";
 
 let rig;
 before(async () => {
@@ -94,5 +98,23 @@ test("an export that takes time says so, until it is done", async () => {
   late.forEach((send) => send());
   await page.getByRole("status").getByText("Exported to").waitFor();
   assert.equal(await page.locator("[data-busy]").count(), 0);
+  await page.close();
+});
+
+test("an import that takes time says so, then that the document opens, under the name of its file", async () => {
+  const { page } = await rig.open("Water.\n", {}, { prepare: (made) => lateCalls(made, '"type":"(Import|Open)"', 1200) });
+  const from = await mkdtemp(join(tmpdir(), "decker-import-"));
+  const source = join(from, "tides.tex");
+  await writeFile(source, "\\documentclass{article}\n\\begin{document}\nImported words.\n\\end{document}\n");
+  const names = [];
+  const answers = [source, join(from, "tides.dkw")];
+  const answer = (box) => (names.push(box.defaultValue()), void box.accept(answers.shift()));
+  page.on("dialog", answer);
+  await menu(page, "File", "importFile");
+  await page.getByRole("status").getByText("Importing tides.tex…").waitFor();
+  await page.getByRole("status").getByText("Opening tides…").waitFor();
+  await page.waitForFunction(() => document.title.startsWith("tides — "));
+  assert.equal(names[1], "tides.dkw", "the name proposed is that of the file");
+  await page.locator("[data-busy]").waitFor({ state: "detached" });
   await page.close();
 });

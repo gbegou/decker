@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { LAYOUT } from "../document/fields";
-import { DOCUMENT_FIELDS, OTHER_WORDS } from "./otherWords";
+import { DOCUMENT_FIELDS, FIRST_FOR, OTHER_WORDS } from "./otherWords";
 import { foundBy, matching, otherWord, score } from "./search";
 
 const names = ["Save", "Export as PDF…", "Select all", "Strikethrough", "Undo"];
@@ -78,4 +78,18 @@ test("another word typed whole comes before one that starts like it", () => {
   ];
   expect(matching(items, "author").map((item) => item.name)).toEqual(["Document and layout", "Settings…"]);
   expect(matching(items, "auth").map((item) => item.name)).toEqual(["Settings…", "Document and layout"]);
+});
+
+test("picture, image and photo give Figure first, then the picture library", () => {
+  const all = ([["insertLibraryPicture", "Picture from library…"], ["insertFigureList", "List of figures"], ["insertFigure", "Figure…"], ["cut", "Cut"]] as const).map(
+    ([id, name]) => ({ name, also: OTHER_WORDS[id], first: FIRST_FOR[id] }),
+  );
+  for (const typed of ["picture", "pic", "image", "photo"]) {
+    expect(matching(all, typed).slice(0, 2).map((item) => item.name), typed).toEqual(["Figure…", "Picture from library…"]);
+  }
+  expect(matching(all, "pictures")[0]?.name).toBe("Figure…");
+  expect(foundBy(all[2]!, "picture")).toBe("picture");
+  // Two letters are not a word yet, and the library is still found by the rest of its name.
+  expect(matching(all, "pi")[0]?.name).toBe("Picture from library…");
+  expect(matching(all, "picture from")[0]?.name).toBe("Picture from library…");
 });

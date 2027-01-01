@@ -204,8 +204,13 @@ program](../python.md#make-an-exam-from-a-bank).
 
 ## Export all the copies
 
-**Macros, Exams, Export every copy** writes a PDF of each edition you check, for each variant, in one folder. The files are named after
-your exam and the copy, such as `Midterm - Answer key B.pdf`. It needs Python too.
+Choose **File, Export as PDF…**, and **All editions** in the **Edition** list. Check the copies you want, click **Export…** and give one file name. If you
+type `Midterm.pdf`, you get `Midterm - Questions.pdf`, `Midterm - Answer booklet.pdf`, `Midterm - Answer key.pdf` and so on, with one
+file per variant too, such as `Midterm - Answer key B.pdf`. The line above the pages then lists the files.
+
+From the command line, `decker typeset midterm.dkw --all-editions` does the same.
+
+**Macros, Exams, Export every copy** writes the same files in a folder of their own. It needs Python.
 
 ## Check that the paper and the answer key agree
 

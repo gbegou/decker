@@ -108,6 +108,13 @@
         return (await document.exportPdf(path, choices)).map((one) => one.message);
       });
     }}
+    oneach={(editions, choices, _, keep) => {
+      view.pdf = false;
+      onback();
+      // Each has the values that are its own.
+      const write = (path: string, edition: string) => document.exportPdf(path, { ...choices, edition: edition || null, values: null });
+      void work.exportEach(`${choices.chapter ? document.partName : document.name}.pdf`, editions, write, keep);
+    }}
     onclose={() => {
       view.pdf = false;
       onback();

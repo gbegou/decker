@@ -42,7 +42,7 @@ use decker_layout::unread::Unread;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub use built_in::{usual_of_slides, Audience, EVERYTHING, HANDOUT, TALK};
+pub use built_in::{to_hand_out, usual_of_slides, Audience, EVERYTHING, HANDOUT, TALK};
 pub use named::Named;
 pub use printed::{Asked, Kept, Printed, Prints, ValuesOf};
 pub use readers::{hidden_from, Readers, Why};

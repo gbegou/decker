@@ -8,6 +8,7 @@
   import type { OpenPlace } from "$ui/wire/OpenPlace";
   import type { BibEntries } from "$ui/wire/BibEntries";
   import { say } from "$ui/words/words";
+  import { FILTER_WORDS } from "./filterName";
 
   interface Props {
     entries: BibEntries;
@@ -32,7 +33,6 @@
     unread: entries.entries.filter(isToRead).length,
     duplicates: entries.duplicates.flat().length,
   });
-  const WORDS = { all: "manager.all", incomplete: "manager.incomplete", unread: "manager.toRead", duplicates: "manager.duplicates" } as const;
   const simple = $derived((["all", "incomplete", "unread", "duplicates"] as const).filter((type) => type === "all" || count[type] > 0 || filter.type === type));
   /** A document that is not open and was chosen stays listed while it is the filter. */
   const other = $derived(filter.type === "cited" && !places.some((one) => one.place === filter.place) ? filter : null);
@@ -45,7 +45,7 @@
 {/snippet}
 
 <nav aria-label={say("manager.filters")}>
-  {#each simple as type (type)}{@render choice({ type }, say(WORDS[type]), count[type])}{/each}
+  {#each simple as type (type)}{@render choice({ type }, say(FILTER_WORDS[type]), count[type])}{/each}
   <h3>{say("manager.citedIn")}</h3>
   {#each places as place (place.place)}
     <button type="button" class="row-button" data-tip={place.place} aria-pressed={filter.type === "cited" && filter.place === place.place} onclick={() => oncited(place.place, place.name)}>

@@ -12,7 +12,7 @@
   import { keepTab } from "./dialog";
   import { onMount } from "svelte";
   import type { Registry } from "../commands/registry";
-  import { OTHER_WORDS } from "../commands/otherWords";
+  import { FIRST_FOR, OTHER_WORDS } from "../commands/otherWords";
   import { foundBy, matching, type Named, type Place } from "../commands/search";
   import { onMac, shownShortcut } from "../commands/shortcut";
   import { say } from "../words/words";
@@ -47,7 +47,7 @@
     commands
       .all()
       .filter((command) => command.enabled?.() !== false)
-      .map(({ id, shortcut }) => ({ key: id, name: commands.name(id), also: OTHER_WORDS[id], shortcut, go: (word?: string) => commands.choose(id, word) }));
+      .map(({ id, shortcut }) => ({ key: id, name: commands.name(id), also: OTHER_WORDS[id], first: FIRST_FOR[id], shortcut, go: (word?: string) => commands.choose(id, word) }));
   /** What can be done: these commands, then the places. */
   const withPlaces = (now: Entry[]): Entry[] => [...now, ...places.map((place) => ({ ...place, isWhole: true }))];
   /** The commands of the list. The palette lives for one question: they are looked up as it opens, and once more when `known`. */

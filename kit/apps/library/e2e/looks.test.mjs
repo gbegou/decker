@@ -52,3 +52,56 @@ test("the smallest window holds the list, an entry, the keywords and the options
   assert.equal(await page.evaluate(() => document.activeElement.innerText), "Close", "Enter closes what was only to be read");
   await page.close();
 });
+
+test("on a small screen with large text, the keys scroll and their box closes", async () => {
+  const { page } = await rig.open(LIBRARY);
+  // 1280 × 720 at 200 %.
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.keyboard.press("F1");
+  const box = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const close = box.getByRole("button", { name: "Close", exact: true });
+  await close.scrollIntoViewIfNeeded();
+  for (const part of [box, close]) {
+    const at = await part.boundingBox();
+    assert.ok(at.x >= 0 && at.y >= 0 && at.x + at.width <= 640 && at.y + at.height <= 360, `in the window: ${JSON.stringify(at)}`);
+  }
+  await close.click();
+  await box.waitFor({ state: "detached" });
+  await page.close();
+});
+
+test("in a narrow window, the filters open from a button over the search, with the keyboard too", async () => {
+  const { page } = await rig.open(LIBRARY);
+  const filters = page.getByRole("navigation", { name: "Filters" });
+  const opener = page.locator("[data-filters-button]");
+  assert.equal(await opener.isVisible(), false, "a wide window has them at the side");
+  await page.setViewportSize({ width: 800, height: 600 });
+  assert.equal(await filters.isVisible(), false);
+  const [button_, search] = await Promise.all([opener.boundingBox(), page.getByRole("searchbox").boundingBox()]);
+  assert.ok(button_.y + button_.height <= search.y, "the button is over the search");
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await filters.waitFor();
+  assert.match(await page.evaluate(() => document.activeElement.innerText), /All entries/, "the filter that is on has the keyboard");
+  assert.deepEqual(await wrong(page), [], "the filters");
+  await page.keyboard.press("Escape");
+  assert.equal(await filters.isVisible(), false);
+  assert.equal(await opener.evaluate((one) => one === document.activeElement), true, "Escape gives the keyboard back");
+
+  await opener.click();
+  await filters.getByRole("button", { name: /Duplicates/ }).click();
+  assert.equal(await filters.isVisible(), false, "it closes once one is chosen");
+  await opener.getByText("Filter: Duplicates").waitFor();
+  assert.equal(await page.locator(".entries [role=option]").count(), 2);
+  // Keywords and documents are there too.
+  await page.setViewportSize({ width: 640, height: 360 });
+  await opener.click();
+  await filters.getByRole("button", { name: "Edit keywords" }).click();
+  await button(page, "Show entries").first().waitFor();
+  await opener.click();
+  await filters.waitFor();
+  await page.mouse.click(600, 350);
+  assert.equal(await filters.isVisible(), false, "a click elsewhere closes it");
+  await page.close();
+});

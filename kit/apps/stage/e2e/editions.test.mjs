@@ -124,6 +124,21 @@ test("what a slide is only in is set from the menu, marked, saved, and decides w
   await page.close();
 });
 
+test("the talk and the handout are exported at once, each in its file", async () => {
+  const { page } = await rig.open();
+  const out = await mkdtemp(join(tmpdir(), "decker-stage-editions-"));
+  page.once("dialog", (dialog) => dialog.accept(join(out, "tides.pdf")));
+  await menu(page, "File", "exportPdf");
+  const box = page.locator("[data-pdf-dialog]");
+  await box.locator('[data-field="edition"]').selectOption({ label: "All editions" });
+  assert.equal(await box.getByRole("checkbox", { name: "Every slide" }).isChecked(), false, "nobody is given the drafts");
+  await box.getByRole("button", { name: "Export…" }).click();
+  await page.getByText("Exported 2 files to").waitFor();
+  assert.deepEqual((await readdir(out)).sort(), ["tides - Handout.pdf", "tides - Talk.pdf"]);
+  assert.ok((await pagesOf(join(out, "tides - Talk.pdf"))) > 0);
+  await page.close();
+});
+
 test("the slide's inspector offers the talk, the handout and the draft, and a copy leaves out what the edition seen has not", async () => {
   const { page } = await rig.open();
   const [first, second] = await slides(page);

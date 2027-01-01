@@ -195,7 +195,7 @@ test("a PDF is of the first edition, unless one asks for another, for that file 
   const pagesOf = (pdf) => pdf.match(/\/Type\s*\/Page\b/g)?.length;
   let box = await boxOf(page);
   const choice = () => box.getByLabel("Edition");
-  assert.deepEqual(await choice().locator("option").allInnerTexts(), ["For the client", "Internal", "Everything"]);
+  assert.deepEqual(await choice().locator("option").allInnerTexts(), ["For the client", "Internal", "Everything", "All editions"]);
   assert.equal(pagesOf(await exported(page, box)), 1);
   box = await boxOf(page);
   await choice().selectOption("Internal");

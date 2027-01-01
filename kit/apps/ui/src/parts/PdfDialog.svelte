@@ -13,6 +13,7 @@
   import type { PdfChecked, PdfKept, PdfSubject } from "../document/pdf";
   import Icon from "../icons/Icon.svelte";
   import type { Diagnostic } from "../wire/Diagnostic";
+  import type { Edition } from "../wire/Edition";
   import type { FileMetadata } from "../wire/FileMetadata";
   import type { PdfChoices } from "../wire/PdfChoices";
   import type { SlidesPages } from "../wire/SlidesPages";
@@ -25,10 +26,12 @@
     subject: PdfSubject;
     /** Asks where and writes the file. `keep` puts the choices in the document: called once the file has a place. */
     onexport: (choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>) => void;
+    /** The same, with a file for each of these editions under the name asked for. */
+    oneach: (editions: Edition[], choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>) => void;
     /** Closes the box. */
     onclose: () => void;
   }
-  let { subject, onexport, onclose }: Props = $props();
+  let { subject, onexport, oneach, onclose }: Props = $props();
 
   const PAGES = ["Slides", "Clicks", "Sheets", "Notes"] as const;
 
@@ -52,6 +55,8 @@
   let hidden = $state(false);
   /** The edition of this file, `null` for the one used by itself. The document does not keep it: the next copy may be another. */
   let edition: string | null = $state(null);
+  /** The ids of the editions to write a file each of, `null` when one is chosen. */
+  let several = $state<string[] | null>(null);
   /** The file of values it prints, `null` for that of the edition; not kept either. */
   let values: string | null = $state(null);
   /** What the title block gives when no field has words of its own. */
@@ -78,6 +83,7 @@
   const some = $derived(alone || pages.trim() !== "");
   const needed = $derived(Pdf.needsTags(standard));
   const readable = $derived(alone || Pdf.readsAsPages(pages));
+  const ready = $derived(readable && several?.length !== 0);
   const choices: PdfChoices = $derived({
     standard,
     tagged: tagged || needed,
@@ -102,10 +108,30 @@
   $effect(() => {
     if (!kept) return;
     const question = (asked += 1);
-    void subject.check(choices).then((answer) => {
+    void checkAll().then((answer) => {
       if (question === asked) checked = answer;
     });
   });
+
+  /** The choices for one of the editions chosen: each has the values that are its own. */
+  const choicesFor = (id: string): PdfChoices => ({ ...choices, edition: id || null, values: null });
+
+  /** What is wrong with the file, or with any of them when there are several, each problem once. */
+  async function checkAll(): Promise<PdfChecked | null> {
+    if (!several?.length) return subject.check(choices);
+    const [first, ...others] = await Promise.all(several.map((id) => subject.check(choicesFor(id))));
+    if (!first) return null;
+    const problems = [first, ...others].flatMap((one) => one?.problems ?? []);
+    return { ...first, problems: problems.filter((one, rank) => problems.findIndex((other) => other.message === one.message) === rank) };
+  }
+
+  /** Has the file written, or the files. */
+  function send(): void {
+    if (!kept || !ready) return;
+    const editions = followed?.editions.filter((one) => several?.includes(one.id)) ?? [];
+    if (several) oneach(editions, choices, slides, keep);
+    else onexport(choices, slides, keep);
+  }
 
   /** What the authors are when none are given: nobody, when the pages hide them. */
   const authors = $derived(hidden ? [] : (followed?.written.authors ?? []));
@@ -161,10 +187,11 @@
     <EditionField
       editions={followed.editions}
       slides={subject.hasSlides}
+      bind:several
       bind:chosen={() => choices.edition, (id) => ([edition, values] = [id, null])}
     />
   {/if}
-  {@render valueFiles()}
+  {#if !several}{@render valueFiles()}{/if}
 {/snippet}
 
 {#snippet hint(id: string, words: string)}
@@ -178,7 +205,7 @@
     <form
       onsubmit={(event) => {
         event.preventDefault();
-        if (kept && readable) onexport(choices, slides, keep);
+        send();
       }}
     >
       <div class="body" inert={!kept} bind:this={body}>
@@ -367,7 +394,7 @@
       </div>
       <div class="actions">
         <button type="button" onclick={onclose}>{say("pdf.cancel")}</button>
-        <button type="submit" class="main" disabled={!kept || !readable}>{say("pdf.export")}</button>
+        <button type="submit" class="main" disabled={!kept || !ready}>{say("pdf.export")}</button>
       </div>
     </form>
   </div>

@@ -164,6 +164,8 @@ pub enum Reply {
     ComputerFonts(Vec<String>),
     /// The path of a file, relative to the document's folder; a whole path for [`Call::ChapterPath`].
     Path(String),
+    /// The files that are there, among those asked about.
+    FilesThere(Vec<String>),
     /// The versions of the document. Boxed because it is large.
     Versions(Box<VersionList>),
     /// The shared place asks who is there: the window asks the person for a user name

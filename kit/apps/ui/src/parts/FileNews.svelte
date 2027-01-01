@@ -21,6 +21,12 @@
   }
   let { file, work, copies = true }: Props = $props();
 
+  /** What was written: one file by its path, several by their folder and their names. */
+  function done({ path, files = [] }: { path: string; files?: string[] }): string {
+    if (files.length < 2) return say("export.done", { path });
+    return say("export.doneSeveral", { count: files.length, folder: path.slice(0, path.length - fileAt(path).length), files: files.join(", ") });
+  }
+
   /** How the name of a file of layouts ends: only decker reads one, to take layouts from. */
   const LAYOUTS = ".dkl";
 </script>
@@ -44,10 +50,10 @@
 {#if work.exporting && !work.drawings}<Busy text={say("export.doing", { name: fileAt(work.exporting) })} />{/if}
 {#if work.exported}
   <Told
-    text={say("export.done", { path: work.exported.path })}
+    text={done(work.exported)}
     problems={work.exported.problems}
     label={say("export.problems")}
-    onopen={work.exported.path.endsWith(LAYOUTS) ? undefined : () => void work.openExported(false)}
+    onopen={work.exported.path.endsWith(LAYOUTS) || (work.exported.files?.length ?? 0) > 1 ? undefined : () => void work.openExported(false)}
     onshow={() => void work.openExported(true)}
     onclose={() => (work.exported = null)}
   />

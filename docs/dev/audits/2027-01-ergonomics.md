@@ -49,16 +49,18 @@ A box of the system that asks for a file counts as one step: its name and Enter.
 
 Nothing was found out of reach of Tab, without a ring, or in a strange order; no other command of two apps has different keys.
 
-## Left for a decision
+## The five proposals
 
-1. **All the copies of an exam in one export.** An exam has four copies, and each takes an export of its own. Proposed: a last choice
-   in the list **Edition**, "All editions", which asks for a name once and writes `exam-questions.pdf`, `exam-answer-key.pdf` and so on.
-2. **The filters of decker Library in a narrow window.** Under 900 pixels the column of filters goes, and with it
-   **Duplicates**, **Incomplete**, **Cited in** and the keywords: nothing else leads to them. Proposed: a list "All entries" over
-   the search field, with the same choices, when the column has no room.
-3. **The panels of Stage in a small window.** At 200 % the slide is a stamp between the list of slides and **Properties**. Proposed: under
-   800 pixels, Stage starts with **Properties** closed, and opening a panel closes the other side.
-4. **Spelling and language in the menus.** They are under **Review** in Write and under **Format** in Stage, which has no
-   Review menu though it has comments and proposals. Proposed: a **Review** menu in Stage with the commands of Write's.
-5. **"picture" in All commands** finds **Picture from library…** before **Figure…**, because the name wins over other
-   words for a command. Proposed: call the command of Write **Picture…**, as in Stage.
+The audit left five things to decide. All are built, the last in another way than proposed.
+
+1. **Every edition in one export.** The list **Edition** of the PDF box ends with **All editions**, in Write and in Stage: you check
+   the ones you want, give one name, and get `exam - Questions.pdf`, `exam - Answer key.pdf` and so on. decker asks before it replaces a
+   file, and lists what it wrote. The four copies of an exam take one export instead of four. On the command line,
+   `decker typeset --all-editions` names them by their ids: `exam-key.pdf`. The edition that leaves nothing out is not among them
+   when the document has editions of its own (`to_hand_out` in `decker-doc`): nobody meant to hand that one out.
+2. **The filters of Library in a narrow window.** Under 900 pixels, a button over the search says which filter is on and opens them
+   all, with the keyboard too (`library/src/FilterButton.svelte`).
+3. **Stage in a small window.** Under 800 pixels it starts with **Properties** closed, so the slide has its room. Once you open or close the panel there, Stage remembers it for small windows (`stage/src/properties.ts`).
+4. **A Review menu in Stage**, where Write has it, with the spelling and the languages in the same order.
+5. **"picture", "image" and "photo" in All commands** give **Figure…**, then **Picture from library…** (`FIRST_FOR` in
+   `ui/src/commands/otherWords.ts`). The command keeps its name: a figure is the word of scientists, and it can hold several panels.

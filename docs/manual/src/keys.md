@@ -297,12 +297,6 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Open link |  | Open the link at the cursor in your browser or mail program. |
 | Remove link |  | Remove the link at the cursor and keep its text. |
 | Clear formatting | `Ctrl+\` | Remove bold, italic, color and other formatting from the selected text. |
-| Selection language… |  | Set the language for the selected text, for its spelling and hyphenation. |
-| Text box language… |  | Set the selected box's language, if it differs from the presentation's. |
-| Presentation language… |  | Set the language for the presentation: its spelling, hyphenation and quotation marks. |
-| Check spelling |  | Turn the red underlining under misspelled words on or off. |
-| Next misspelled word | `F7` | Go to the next misspelled word. |
-| Previous misspelled word | `Shift+F7` | Go to the previous misspelled word. |
 
 ### Slide
 
@@ -370,6 +364,17 @@ find a command by name. On a Mac, read **⌘** for Ctrl and **⌥** for Alt.
 | Appear on next click | `Ctrl+Shift+A` | Hide the selected elements at first and show them at the next click. |
 | Lock |  | Lock the selected elements, so that you cannot move, resize or rotate them on the slide. |
 | Hide |  | Hide the selected elements. You can show them again from the list of elements. |
+
+### Review
+
+| Command | Keys | What it does |
+|---|---|---|
+| Next misspelled word | `F7` | Go to the next misspelled word. |
+| Previous misspelled word | `Shift+F7` | Go to the previous misspelled word. |
+| Check spelling |  | Turn the red underlining under misspelled words on or off. |
+| Selection language… |  | Set the language for the selected text, for its spelling and hyphenation. |
+| Text box language… |  | Set the selected box's language, if it differs from the presentation's. |
+| Presentation language… |  | Set the language for the presentation: its spelling, hyphenation and quotation marks. |
 
 ### View
 

@@ -81,8 +81,9 @@ pub use diff::{
 pub use difference::{Difference, DifferenceOf, ShownDifference};
 pub use document::{Document, Position};
 pub use edition::{
-    hidden_from, references_left_out, renamed_tag, tags_in, tags_of, usual_of_slides, Asked, Audience, Edition,
-    ExamPart, Kept, Letters, Named, Printed, Prints, Readers, TagSettings, ValuesOf, Why, EVERYTHING, HANDOUT, TALK,
+    hidden_from, references_left_out, renamed_tag, tags_in, tags_of, to_hand_out, usual_of_slides, Asked, Audience,
+    Edition, ExamPart, Kept, Letters, Named, Printed, Prints, Readers, TagSettings, ValuesOf, Why, EVERYTHING, HANDOUT,
+    TALK,
 };
 pub use equation_row::row_length;
 pub use figure::{drawing_file, drawing_picture, is_drawing, Crop, Figure, Picture, DRAWING_ENDING, DRAWING_FILE};

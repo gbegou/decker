@@ -5,7 +5,8 @@ Bibliography** is where you look after that file. You don't need to have a docum
 
 ![A bibliography library](../images/library-bibliography.png)
 
-Filters are on the left, your entries in the middle, and the selected entry on the right.
+Filters are on the left, your entries in the middle, and the selected entry on the right. In a narrow window, the filters are under the
+**Filter** button above the search box.
 
 ## Opening it
 

@@ -65,10 +65,12 @@ test("a box in the pages changes with the language of the window", async () => {
   const { page } = await rig.open("Words.\n\n$$ a = val.D9 $$\n");
   const picture = page.locator(".sheet img").first();
   await picture.waitFor();
-  const words = () => picture.evaluate(async (image) => (await fetch(image.src)).text());
-  const english = await words();
+  // `null` when the picture is replaced while it is read: its address is then of nothing, and one looks again.
+  const words = () => picture.evaluate((image) => fetch(image.src).then((found) => found.text(), () => null));
+  let english = null;
+  await until(async () => (english = await words()) !== null, "the box in English");
   await page.keyboard.press("Control+Comma");
   await page.getByLabel("Interface language").selectOption("fr");
-  await until(async () => (await words()) !== english, "the box in French");
+  await until(async () => ![null, english].includes(await words()), "the box in French");
   await page.close();
 });

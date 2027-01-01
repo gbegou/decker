@@ -3,12 +3,15 @@
 // `parts/FileNews.svelte`: what was written, or why it could not be.
 
 import type { Backend } from "../backend/backend";
+import { fileAt } from "../backend/files";
 import { messageOf } from "../diagnosis/lines";
 import { nameOf } from "../settings/settings";
+import type { Diagnostic } from "../wire/Diagnostic";
 import type { DrawingsAsked } from "../wire/DrawingsAsked";
-import { isChoice } from "../document/editions.svelte";
+import { copyNames, isChoice } from "../document/editions.svelte";
 import type { Edition } from "../wire/Edition";
 import type { ExportFormat } from "../wire/ExportFormat";
+import { say, told } from "../words/words";
 import type { OpenFile } from "./openFile.svelte";
 
 /** What the window does with a path: it opens it, in place of what it shows. */
@@ -23,11 +26,14 @@ export interface Elsewhere {
 
 /** The files a window reads and writes for the person, beside the one that is open. */
 export class FileWork {
-  /** What was just exported: where, and what could not be written as it is; until the person has seen it. */
-  exported = $state<{ path: string; problems: string[] } | null>(null);
+  /** What was just exported: where (the first, with the names in `files`, when several were), and what could not be written as it is; until the person has seen it. */
+  exported = $state<{ path: string; problems: string[]; files?: string[] } | null>(null);
 
   /** Where an export is being written, while it is: that of a long document takes seconds. */
   exporting = $state<string | null>(null);
+
+  /** The files that exporting several would replace, until the person has said whether to (`parts/ReplaceBox.svelte`). */
+  replaced = $state<{ files: string[]; answer: (replace: boolean) => void } | null>(null);
 
   /** The drawings in LaTeX code an export waits to be told about, until it is (`parts/DrawingsBox.svelte`). */
   drawings = $state<{ files: string[]; answer: (answer: DrawingsAsked | null) => void } | null>(null);
@@ -122,6 +128,56 @@ export class FileWork {
       if (problems) this.exported = { path, problems };
     });
     this.exporting = null;
+  }
+
+  /**
+   * Asks for a name once, and writes a PDF of each edition beside it, under that name and the edition's: "exam - Answer
+   * key.pdf". Says at the end which files were written, those before one that could not be too. `before` is done once
+   * there is a place; `slides` is for the editions of a presentation.
+   */
+  async exportEach(
+    name: string,
+    editions: readonly Edition[],
+    write: (path: string, edition: string) => Promise<Diagnostic[]>,
+    before: () => Promise<void>,
+    slides = false,
+  ): Promise<void> {
+    const chosen = await this.backend.chooseTarget(name);
+    if (!chosen) return;
+    const plain = chosen.replace(/\.pdf$/i, "");
+    const names = copyNames(editions, slides);
+    const files = editions.map(({ id }, rank) => ({ id, name: names[rank], path: `${plain}${names[rank] && ` - ${names[rank]}`}.pdf` }));
+    // The system asked about the name that was typed.
+    if (!(await this.mayReplace(files.map((file) => file.path).filter((path) => path !== chosen)))) return;
+    this.exported = null;
+    const written: string[] = [];
+    const problems: string[] = [];
+    await this.attempt(async () => {
+      await before();
+      for (const file of files) {
+        this.exporting = file.path;
+        const found = await write(file.path, file.id);
+        written.push(file.path);
+        problems.push(...found.map(({ message }) => say("export.ofCopy", { copy: file.name || fileAt(file.path), problem: told(message) })));
+      }
+    });
+    this.exporting = null;
+    const [first] = written;
+    if (first !== undefined) this.exported = { path: first, problems, files: written.map(fileAt) };
+  }
+
+  /** Asks whether files may be replaced, when some of `paths` are there. */
+  private async mayReplace(paths: string[]): Promise<boolean> {
+    const reply = await this.backend.call({ type: "FilesThere", value: { paths } });
+    const files = reply.type === "FilesThere" ? reply.value : [];
+    if (files.length === 0) return true;
+    return new Promise((resolve) => {
+      const answer = (replace: boolean) => {
+        this.replaced = null;
+        resolve(replace);
+      };
+      this.replaced = { files, answer };
+    });
   }
 
   /**

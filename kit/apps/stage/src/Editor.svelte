@@ -65,14 +65,17 @@
   import { caretOf } from "$ui/slides/spelling";
   import { EVERYTHING, HANDOUT, TALK } from "$ui/document/editions.svelte";
   import EditionBox from "$ui/parts/EditionBox.svelte";
+  import ReplaceBox from "$ui/parts/ReplaceBox.svelte";
   import EditionMenu from "$ui/parts/EditionMenu.svelte";
   import { editionsOf, shownNumber, slidePlaces, slidesIn } from "$ui/slides/editions";
   import type { SlideSpan } from "$ui/wire/SlideSpan";
   import type { SlideSite } from "$ui/wire/SlideSite";
+  import type { Edition } from "$ui/wire/Edition";
   import type { PdfChoices } from "$ui/wire/PdfChoices";
   import type { SlidesPages } from "$ui/wire/SlidesPages";
   import { say } from "$ui/words/words";
   import { onDestroy, tick } from "svelte";
+  import { keepChoice, startsOpen } from "./properties";
   import { commandsOf, type Window } from "./commands";
   import { onPresented, presentWithTalk } from "./talk";
 
@@ -146,7 +149,11 @@
     zoom: 1,
     sorter: true,
     notes: true,
-    inspector: true,
+    inspector: startsOpen(localStorage, window.innerWidth),
+    showInspector: (isOpen) => {
+      view.inspector = isOpen;
+      keepChoice(localStorage, window.innerWidth, isOpen);
+    },
     review: false,
     find: false,
     versions: false,
@@ -327,6 +334,13 @@
       await keep();
       return (await presentation.exportPdf(path, pages, choices)).map((one) => one.message);
     });
+  }
+
+  /** The same for several editions, a file each: asks for one name. */
+  function exportEach(editions: Edition[], choices: PdfChoices, pages: SlidesPages, keep: () => Promise<void>): void {
+    closePdf();
+    const write = (path: string, edition: string) => presentation.exportPdf(path, pages, { ...choices, edition, values: null });
+    void work.exportEach(`${presentation.name}${endOfName(HANDOUT, pages)}.pdf`, editions, write, keep, true);
   }
 
   /** Closes the box of the PDF export; the slide has the keyboard again. */
@@ -533,7 +547,7 @@
     {#if view.inspector || view.review || view.versions || view.problems || macros.panel || docked.length > 0}
       <aside class="right side-panels">
         {#if view.inspector}
-          <SidePanel name="inspector" onclose={() => shut(() => (view.inspector = false))}>{#key presentation.readings}<SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} />{/key}</SidePanel>
+          <SidePanel name="inspector" onclose={() => shut(() => view.showInspector(false))}>{#key presentation.readings}<SlideInspector bind:this={inspector} {presentation} onwent={() => canvas?.focus()} />{/key}</SidePanel>
         {/if}
         {#if view.review}
           <SidePanel name="review" onclose={() => shut(() => (view.review = false))}><SlideReview {presentation} {backend} opened={openedComment} /></SidePanel>
@@ -615,6 +629,7 @@
     />
   {/if}
   <EditionBox {work} slides />
+  <ReplaceBox {work} />
   {#if view.editions}
     <EditionMenu
       slides
@@ -630,7 +645,7 @@
     />
   {/if}
   {#if view.pdf}
-    <PdfDialog subject={slidesPdf(presentation)} onexport={exportPdf} onclose={closePdf} />
+    <PdfDialog subject={slidesPdf(presentation)} onexport={exportPdf} oneach={exportEach} onclose={closePdf} />
   {/if}
   {#if view.help}
     <Help
