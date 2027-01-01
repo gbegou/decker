@@ -56,14 +56,14 @@ export class FollowedPresentation {
   }
 
   /** The page of a slide at a click; `null` when there is no such slide (any more). */
-  async present(slide: SlideId, click: number): Promise<PageView | null> {
-    const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click } });
+  async present(slide: SlideId, click: number, width?: number): Promise<PageView | null> {
+    const reply = await this.backend.call({ type: "SlidesPresent", value: { session: this.session, slide, click, width } });
     return reply.type === "SlidesPage" && reply.value ? reply.value.page : null;
   }
 
   /** The layers of a slide with builds, to play them; `null` when it has none. */
-  async layers(slide: SlideId): Promise<SlideLayers | null> {
-    const reply = await this.backend.call({ type: "SlidesLayers", value: { session: this.session, slide } });
+  async layers(slide: SlideId, width?: number): Promise<SlideLayers | null> {
+    const reply = await this.backend.call({ type: "SlidesLayers", value: { session: this.session, slide, width } });
     return reply.type === "SlidesLayers" ? reply.value : null;
   }
 

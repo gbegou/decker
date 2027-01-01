@@ -21,6 +21,8 @@ use kurbo::Point;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::small::TINY;
+
 /// Which part of a page to draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
 pub enum PagePart {
@@ -154,8 +156,6 @@ impl PdfPages {
 
 /// What `hayro-svg` writes in the style of a picture that the PDF does not ask to interpolate.
 const PIXELATED: &str = "image-rendering: pixelated";
-/// The size, in pixels, under which a picture keeps its squares: a small table of colors, a QR code.
-const SMALL: u32 = 64;
 
 /// The page with its pictures drawn smoothly at any size, as programs that show PDF files do.
 ///
@@ -167,7 +167,7 @@ fn smoothed(svg: &str) -> String {
     // `mut`: the pieces are put together again, each with its own way to draw.
     let mut smooth = parts.next().unwrap_or_default().to_string();
     for part in parts {
-        let is_small = [" width=\"", " height=\""].iter().any(|name| last_number(&smooth, name) < SMALL);
+        let is_small = [" width=\"", " height=\""].iter().any(|name| last_number(&smooth, name) < TINY);
         smooth.push_str(if is_small { PIXELATED } else { "image-rendering: auto" });
         smooth.push_str(part);
     }

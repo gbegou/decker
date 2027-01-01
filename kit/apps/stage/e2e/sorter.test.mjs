@@ -6,8 +6,11 @@
 // layouts "Title and content" and "Title slide".
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { isSmall } from "../../ui/e2e/pictures.mjs";
+import { png } from "../../ui/smoke/person.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -94,5 +97,19 @@ test("the strip follows the slide shown", async () => {
     await until(async () => (await shown()) === all[rank - 1], `slide ${rank}`);
   }
   await until(inView, "the first slide in the strip");
+  await page.close();
+});
+
+test("a picture is small in the list, in a slide that changes too", async () => {
+  const { page, folder } = await rig.open();
+  const third = (await count(page, 3))[2];
+  // The picture is another now: the page that shows it is sent again.
+  await writeFile(join(folder, "tank.png"), png(1600, 1000));
+  const thumbnails = page.locator("[data-slide-item] .thumb img");
+  await until(() => isSmall(thumbnails.nth(2)), "a small picture in the list");
+  await rightClick(page, third);
+  await page.locator("[data-slide-menu] [data-command=duplicateSlide]").click();
+  await count(page, 4);
+  await until(() => isSmall(thumbnails.nth(3)), "a small picture of the copy");
   await page.close();
 });

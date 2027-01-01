@@ -31,10 +31,10 @@ export interface PresentationSource {
   readonly presented: string | null;
   /** Presents an edition in every window. */
   presentEdition(edition: string | null): Promise<void>;
-  /** The page of a slide at a click. */
-  present(slide: SlideId, click: number): Promise<PageView | null>;
-  /** The layers of a slide with builds. */
-  layers(slide: SlideId): Promise<SlideLayers | null>;
+  /** The page of a slide at a click, for a view `width` pixels wide, or whole. */
+  present(slide: SlideId, click: number, width?: number): Promise<PageView | null>;
+  /** The layers of a slide with builds, for a view `width` pixels wide, or whole. */
+  layers(slide: SlideId, width?: number): Promise<SlideLayers | null>;
 }
 
 /** The size of a slide when the presentation has not come yet. */
@@ -42,14 +42,17 @@ const USUAL: Size = { width: 960, height: 540 };
 
 export class PresentationDeck implements Deck {
   readonly kind = "presentation";
-  /** The pictures of the slides as they first appear, for the strip, as they come. */
-  private thumbnails = $state.raw<Map<SlideId, PageView>>(new Map());
-  /** The slides whose picture was asked for the strip. */
-  private asked = new Set<SlideId>();
+  /** The pictures of the slides as they first appear, for the strip, as they come: by slide and width. */
+  private thumbnails = $state.raw<Map<string, PageView>>(new Map());
+  /** The pictures asked for the strip, by slide and width. */
+  private asked = new Set<string>();
   /** The model the pictures of the strip are of: another (an edit in Stage) asks them again. */
   private pictured: SlidesModel | null = null;
-  /** The layers asked for, by the slide as it was then: an edit makes another slide, asked again. */
-  private layered = new WeakMap<Slide, Promise<SlideLayers | null>>();
+  /**
+   * The layers asked for, by the slide as it was then (an edit makes another slide, asked again)
+   * and by the width of the view (`undefined`: whole).
+   */
+  private layered = new WeakMap<Slide, Map<number | undefined, Promise<SlideLayers | null>>>();
   /** Every moment of the talk, following the model. */
   readonly moments: Moment[];
 
@@ -97,20 +100,25 @@ export class PresentationDeck implements Deck {
    * The page of a moment. One the session refuses is as one there is not: the page before stays,
    * and the refusal is in the log already (diagnosis/calls.ts).
    */
-  present(slide: SlideId, click: number): Promise<PageView | null> {
+  present(slide: SlideId, click: number, width?: number): Promise<PageView | null> {
     this.prepare(slide);
-    return this.source.present(slide, click).catch(() => null);
+    return this.source.present(slide, click, width).catch(() => null);
   }
 
-  layers(id: SlideId): Promise<SlideLayers | null> {
+  layers(id: SlideId, width?: number): Promise<SlideLayers | null> {
     const slide = this.slide(id);
     if (!slide) return Promise.resolve(null);
-    let asked = this.layered.get(slide);
-    if (!asked) {
-      asked = this.source.layers(id);
-      this.layered.set(slide, asked);
-    }
+    const asked = this.layersOf(slide, width);
     this.prepare(id);
+    return asked;
+  }
+
+  /** The layers of a slide as it is now, asked once for each width. */
+  private layersOf(slide: Slide, width?: number): Promise<SlideLayers | null> {
+    const known = this.layered.get(slide) ?? new Map<number | undefined, Promise<SlideLayers | null>>();
+    this.layered.set(slide, known);
+    const asked = known.get(width) ?? this.source.layers(slide.id, width);
+    known.set(width, asked);
     return asked;
   }
 
@@ -123,14 +131,14 @@ export class PresentationDeck implements Deck {
     const slides = model ? slidesIn(model, presented) : [];
     const following = slides.slice(slides.indexOf(after) + 1).map((id) => findSlide(model, id));
     const next = following.find((slide) => slide !== null && clicksOf(slide) > 0);
-    if (next && !this.layered.has(next)) this.layered.set(next, this.source.layers(next.id));
+    if (next) void this.layersOf(next);
   }
 
   slide(id: SlideId | null): Slide | null {
     return findSlide(this.source.model, id);
   }
 
-  thumbnail(id: SlideId): PageView | undefined {
+  thumbnail(id: SlideId, width: number): PageView | undefined {
     if (this.source.model !== this.pictured) {
       // The presentation changed: its pictures are asked again. The pictures kept are let go
       // once this drawing is over (a state is not changed while it is read for a drawing).
@@ -138,13 +146,14 @@ export class PresentationDeck implements Deck {
       this.asked.clear();
       queueMicrotask(() => (this.thumbnails = new Map()));
     }
-    if (!this.asked.has(id)) {
-      this.asked.add(id);
-      void this.present(id, 0).then((page) => {
-        if (page) this.thumbnails = new Map(this.thumbnails).set(id, page);
+    const key = `${id}:${width}`;
+    if (!this.asked.has(key)) {
+      this.asked.add(key);
+      void this.present(id, 0, width).then((page) => {
+        if (page) this.thumbnails = new Map(this.thumbnails).set(key, page);
       });
     }
-    return this.thumbnails.get(id);
+    return this.thumbnails.get(key);
   }
 
   notes(id: SlideId | null): DeckNotes {

@@ -734,6 +734,22 @@ pub enum Call {
         slide: SlideId,
         /// The click: 0 is the slide as it first appears.
         click: u32,
+        /// How many pixels wide the slide is shown, for a small view: the pictures in it are then
+        /// brought down to that size. Left out: whole.
+        #[serde(default)]
+        #[ts(optional)]
+        width: Option<u32>,
+    },
+    /// The page of a slide as the editor shows it, with its pictures brought down to the size
+    /// they have in a thumbnail. Answered by [`Reply::SlidesPage`]; `None` before the slide
+    /// was first typeset.
+    SlidesThumbnail {
+        /// The session of the presentation.
+        session: SessionId,
+        /// The slide to show.
+        slide: SlideId,
+        /// How many pixels wide the slide is shown.
+        width: u32,
     },
     /// Present an edition from now on, in every window of the presentation: [`Call::SlidesPresent`] and
     /// [`Call::SlidesLayers`] give its pages, with its numbers. Answered by [`Reply::Done`].
@@ -750,6 +766,11 @@ pub enum Call {
         session: SessionId,
         /// The slide to play.
         slide: SlideId,
+        /// How many pixels wide the slide is shown, for a small view: the pictures in it are then
+        /// brought down to that size. Left out: whole.
+        #[serde(default)]
+        #[ts(optional)]
+        width: Option<u32>,
     },
     // ---- Slides and layouts from another presentation (see `reuse.rs`). `path` is a
     // presentation (a `.dks` file, a folder), a file of layouts (`.dkl`) or a PowerPoint file;
@@ -1433,6 +1454,11 @@ pub enum Call {
         page: u32,
         /// Which part of it.
         part: PagePart,
+        /// How many pixels wide the part is shown, for a small view: the pictures in it are then
+        /// brought down to that size. Left out: whole.
+        #[serde(default)]
+        #[ts(optional)]
+        width: Option<u32>,
     },
     /// Writes the speaker's note of a page of a PDF into the file of notes beside it
     /// (`talk.notes.md`); an empty text takes the note away. Answered by [`Reply::Done`].

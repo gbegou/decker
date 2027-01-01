@@ -44,7 +44,7 @@ export class PdfDeck implements Deck {
   part = $state<PagePart>("Whole");
   /** The notes of the pages, kept here as the presenter edits them. */
   private written = $state.raw<(string | null)[]>([]);
-  /** The pictures asked so far, by page and part, as promises. */
+  /** The pictures asked so far, by page, part and width, as promises. */
   private pictures = new Map<string, Promise<PageView | null>>();
   /** The pictures that have come, for the strip (drawn again when one comes). */
   private come = $state.raw<Map<string, PageView>>(new Map());
@@ -112,13 +112,13 @@ export class PdfDeck implements Deck {
    */
   readonly moments: Moment[] = $derived(pageMoments(this.talk?.layout.pages.length ?? 0));
 
-  /** The picture of a page (or the part asked), asked once and kept. */
-  picture(page: number, part: PagePart): Promise<PageView | null> {
-    const key = `${page}:${part}`;
+  /** The picture of a page (or the part asked), for a view `width` pixels wide or whole, asked once and kept. */
+  picture(page: number, part: PagePart, width?: number): Promise<PageView | null> {
+    const key = `${page}:${part}:${width}`;
     const known = this.pictures.get(key);
     if (known) return known;
     const asked = this.backend
-      .call({ type: "PdfPage", value: { session: this.session, page, part } })
+      .call({ type: "PdfPage", value: { session: this.session, page, part, width } })
       .then((reply) => (reply.type === "PdfPage" ? reply.value : null));
     this.pictures.set(key, asked);
     void asked.then((view) => {
@@ -132,17 +132,24 @@ export class PdfDeck implements Deck {
     return Promise.resolve(null);
   }
 
-  present(slide: SlideId, _click: number): Promise<PageView | null> {
-    return this.picture(slide, this.part);
+  present(slide: SlideId, _click: number, width?: number): Promise<PageView | null> {
+    const asked = this.picture(slide, this.part, width);
+    // The pages before and after the one shown, whole too, so that they are there when the talk comes to them:
+    // drawing one can take a while.
+    if (width === undefined) {
+      const beside = [slide + 1, slide - 1].filter((page) => page >= 0 && page < this.moments.length);
+      void asked.then(() => beside.forEach((page) => void this.picture(page, this.part)));
+    }
+    return asked;
   }
 
   slide(): null {
     return null;
   }
 
-  thumbnail(id: SlideId): PageView | undefined {
-    const key = `${id}:${this.part}`;
-    if (!this.pictures.has(key)) void this.picture(id, this.part);
+  thumbnail(id: SlideId, width: number): PageView | undefined {
+    const key = `${id}:${this.part}:${width}`;
+    if (!this.pictures.has(key)) void this.picture(id, this.part, width);
     return this.come.get(key);
   }
 

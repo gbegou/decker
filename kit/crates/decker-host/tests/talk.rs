@@ -141,3 +141,61 @@ fn a_file_that_is_not_a_pdf_is_refused() {
     let opened = call(&host, json!({"type": "Open", "value": {"path": fake, "author": "Ana"}}));
     assert_eq!(opened["type"], "Failed");
 }
+
+/// How many letters the SVG a reply holds has, its layers together.
+fn drawn(reply: &Value) -> usize {
+    let value = &reply["value"];
+    let layers = value["layers"].as_array().into_iter().flatten().filter_map(|layer| layer["pictures"].as_array());
+    let of_layers: usize = layers.flatten().filter_map(|picture| picture["svg"].as_str()).map(str::len).sum();
+    let of_page = value["svg"].as_str().or(value["page"]["svg"].as_str()).map_or(0, str::len);
+    of_layers + of_page
+}
+
+/// A photo or a plot is brought down to the size it has in a small view, in every picture a
+/// small view asks for; without a width it is whole.
+#[test]
+fn a_small_view_is_given_small_pictures() {
+    let (host, received) = host();
+    let place = tempfile::tempdir().expect("a folder to write in");
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let talk = place.path().join("talk");
+    std::fs::create_dir(&talk).expect("made");
+    for file in ["presentation.toml", "notations.toml", "references.bib"] {
+        let sample = crates.join("decker-typeset/tests/samples/talk").join(file);
+        std::fs::copy(sample, talk.join(file)).expect("copied");
+    }
+    std::fs::copy(crates.join("decker/icons/library/128x128@2x.png"), talk.join("tank.png")).expect("copied");
+    // The picture of the third slide appears at a click: the slide has layers.
+    let file = talk.join("presentation.toml");
+    let text = std::fs::read_to_string(&file).expect("read");
+    let steps = "radius = 0.1\n\n[[slides.elements.steps]]\nopacity = 0.0\n\n\
+                 [[slides.elements.steps]]\nat = 1\nopacity = 1.0\n";
+    std::fs::write(&file, text.replace("radius = 0.1\n", steps)).expect("written");
+
+    let opened = call(&host, json!({"type": "Open", "value": {"path": talk, "author": "Ana"}}));
+    let session = opened["value"]["session"].clone();
+    let slide = next(&received, "SlideDelta")["slides"][2].clone();
+    let asked = |kind: &str, width: Option<u32>| {
+        // What a call has no use for is left out of it by the host.
+        let value = json!({"session": session, "slide": slide, "click": 1, "width": width});
+        drawn(&call(&host, json!({"type": kind, "value": value})))
+    };
+    for kind in ["SlidesPresent", "SlidesLayers"] {
+        let (whole, small) = (asked(kind, None), asked(kind, Some(200)));
+        assert!(small > 0 && small + 10_000 < whole, "{kind}: {small} letters of {whole}");
+    }
+    let (whole, small) = (asked("SlidesThumbnail", Some(4000)), asked("SlidesThumbnail", Some(200)));
+    assert!(small > 0 && small + 10_000 < whole, "thumbnail: {small} letters of {whole}");
+
+    let pdf = place.path().join("talk.pdf");
+    let export =
+        json!({"type": "SlidesExportPdf", "value": {"session": session, "path": pdf, "choices": {"edition": "all"}}});
+    assert_eq!(call(&host, export)["type"], "Exported");
+    let opened = call(&host, json!({"type": "Open", "value": {"path": pdf, "author": "Ana"}}));
+    let page = |width: Option<u32>| {
+        let value = json!({"session": opened["value"]["session"], "page": 2, "part": "Whole", "width": width});
+        drawn(&call(&host, json!({"type": "PdfPage", "value": value})))
+    };
+    let (whole, small) = (page(None), page(Some(200)));
+    assert!(small > 0 && small + 10_000 < whole, "PDF: {small} letters of {whole}");
+}

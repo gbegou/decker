@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
+import { isSmall, pictureIn } from "../../ui/e2e/pictures.mjs";
+import { png } from "../../ui/smoke/person.mjs";
 import { start, until } from "./harness.mjs";
 
 const pdfs = join(fileURLToPath(new URL(".", import.meta.url)), "pdf");
@@ -39,6 +41,9 @@ async function openAudience(page) {
   return audience;
 }
 
+/** Waits until a screen shows a moment: its picture is asked for once the talk has moved. */
+const shows = (page, name, moment) => until(async () => (await momentOf(page, name)) === moment, `${moment} on the screen ${name}`);
+
 /** Waits until the audience shows what the presenter shows. */
 const followed = (page, audience) =>
   until(async () => (await momentOf(audience, "audience")) === (await momentOf(page, "current")), "the audience to follow");
@@ -48,19 +53,56 @@ test("a page with a picture is drawn, and the picture is smooth", async () => {
   const crates = fileURLToPath(new URL("../../../crates", import.meta.url));
   const folder = await mkdtemp(join(tmpdir(), "decker-talk-pdf-"));
   await cp(join(crates, "decker-typeset/tests/samples/talk"), join(folder, "talk"), { recursive: true });
-  await cp(join(crates, "decker/icons/library/128x128@2x.png"), join(folder, "talk/tank.png"));
+  await writeFile(join(folder, "talk/tank.png"), png(1600, 1000));
   const decker = process.env.DECKER ?? join(crates, "../target/debug/decker");
   execFileSync(decker, ["typeset", join(folder, "talk"), "--edition", "all", "-o", join(folder, "talk.pdf")], { stdio: "ignore" });
   const { page } = await rig.openFile(join(folder, "talk.pdf"));
   await page.keyboard.type("3");
   await page.keyboard.press("Enter");
   await placeIs(page, "Page 3 of 3");
+  await shows(page, "current", "2:0");
   const shown = page.locator("[data-screen=current] img");
   // A page whose SVG cannot be read has no size.
   await until(() => shown.last().evaluate((img) => img.complete && img.naturalWidth > 0), "the page to be drawn");
   const svg = await shown.last().evaluate(async (img) => (await fetch(img.src)).text());
   assert.match(svg, /image-rendering: auto"/);
   assert.doesNotMatch(svg, /pixelated/);
+  // Whole there, and small in the strip and, one page before, as the next one.
+  assert.equal((await pictureIn(shown.last())).pixels, 1600);
+  await until(() => isSmall(page.locator("[data-strip-slide='3'] img")), "a small picture in the strip");
+  await page.keyboard.press("ArrowLeft");
+  await placeIs(page, "Page 2 of 3");
+  await until(() => isSmall(page.locator("[data-screen=next] img").last()), "a small picture of the next page");
+  await page.close();
+});
+
+test("the small views of a presentation have small pictures, and the slide shown has them whole", async () => {
+  // The slide with the picture is in the talk here, and the picture appears at a click: the slide is in layers.
+  const steps = "radius = 0.1\n\n[[slides.elements.steps]]\nopacity = 0.0\n\n[[slides.elements.steps]]\nat = 1\nopacity = 1.0\n";
+  const { page } = await rig.open(1, async (folder, toml) => {
+    await writeFile(join(folder, "tank.png"), png(1600, 1000));
+    return toml.replace('only = ["handout"]\n', "").replace("radius = 0.1\n", steps);
+  });
+  /** How wide the picture of the slide is on a screen: that of the first layer that has one; 0 when none has. */
+  const pixels = async (name) => {
+    for (const image of await page.locator(`[data-screen=${name}] [data-layer-element] img`).all()) {
+      const found = await pictureIn(image).catch(() => null);
+      if (found) return found.pixels;
+    }
+    return 0;
+  };
+  await until(() => page.locator("[data-strip-slide='2'] img").count(), "the strip");
+  // The clicks of the second slide, until the third is next.
+  await page.keyboard.type("2");
+  await page.keyboard.press("Enter");
+  await until(async () => {
+    const width = await pixels("next");
+    if (width === 0) await page.keyboard.press("ArrowRight");
+    return width > 0 && width < 800;
+  }, "a small picture of the next slide");
+  await page.keyboard.type("3");
+  await page.keyboard.press("Enter");
+  await until(async () => (await pixels("current")) === 1600, "the picture whole on the slide shown");
   await page.close();
 });
 
@@ -71,17 +113,16 @@ test("a Beamer PDF is presented page by page, in both windows", async () => {
   await followed(page, audience);
   await page.keyboard.press("ArrowRight");
   await placeIs(page, "Page 2 of 6");
-  await followed(page, audience);
-  assert.equal(await momentOf(audience, "audience"), "1:0");
+  await shows(audience, "audience", "1:0");
   // A page is reached by its number, and R goes back to where the talk was.
   await page.keyboard.type("5");
   await page.keyboard.press("Enter");
   await placeIs(page, "Page 5 of 6");
-  await followed(page, audience);
+  await shows(audience, "audience", "4:0");
   await page.keyboard.press("r");
   await placeIs(page, "Page 2 of 6");
   // The next page shows beside the current one.
-  assert.equal(await momentOf(page, "next"), "2:0");
+  await shows(page, "next", "2:0");
 });
 
 test("a PowerPoint export is presented, and its notes are written beside it", async () => {
@@ -146,7 +187,7 @@ test("the pen draws on the presenter's slide and the audience sees it; C clears 
   await until(async () => (await strokes.count()) === 1, "the stroke in the audience's window");
   // The ink belongs to its page: on the next page there is none, coming back it is there.
   await page.keyboard.press("ArrowRight");
-  await followed(page, audience);
+  await shows(audience, "audience", "1:0");
   assert.equal(await strokes.count(), 0);
   await page.keyboard.press("ArrowLeft");
   await until(async () => (await strokes.count()) === 1, "the stroke back with its page");

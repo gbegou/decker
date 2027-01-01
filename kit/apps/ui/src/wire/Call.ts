@@ -705,7 +705,24 @@ slide: SlideId,
 /**
  * The click: 0 is the slide as it first appears.
  */
-click: number, } } | { "type": "SlidesPresentEdition", "value": { 
+click: number, 
+/**
+ * How many pixels wide the slide is shown, for a small view: the pictures in it are then
+ * brought down to that size. Left out: whole.
+ */
+width?: number, } } | { "type": "SlidesThumbnail", "value": { 
+/**
+ * The session of the presentation.
+ */
+session: SessionId, 
+/**
+ * The slide to show.
+ */
+slide: SlideId, 
+/**
+ * How many pixels wide the slide is shown.
+ */
+width: number, } } | { "type": "SlidesPresentEdition", "value": { 
 /**
  * The session of the presentation.
  */
@@ -721,7 +738,12 @@ session: SessionId,
 /**
  * The slide to play.
  */
-slide: SlideId, } } | { "type": "SlidesOverview", "value": { 
+slide: SlideId, 
+/**
+ * How many pixels wide the slide is shown, for a small view: the pictures in it are then
+ * brought down to that size. Left out: whole.
+ */
+width?: number, } } | { "type": "SlidesOverview", "value": { 
 /**
  * The other presentation.
  */
@@ -1375,7 +1397,12 @@ page: number,
 /**
  * Which part of it.
  */
-part: PagePart, } } | { "type": "PdfSetNote", "value": { 
+part: PagePart, 
+/**
+ * How many pixels wide the part is shown, for a small view: the pictures in it are then
+ * brought down to that size. Left out: whole.
+ */
+width?: number, } } | { "type": "PdfSetNote", "value": { 
 /**
  * The session of the PDF.
  */

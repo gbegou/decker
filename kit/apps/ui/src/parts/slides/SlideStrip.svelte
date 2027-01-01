@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { Deck } from "../../talk/deck";
   import { SlideImages } from "../../slides/pages";
+  import { pictureWidth } from "../../slides/width";
   import type { SlideId } from "../../wire/SlideId";
   import { onDestroy } from "svelte";
   import { say } from "../../words/words";
@@ -25,6 +26,9 @@
   const images = new SlideImages();
   onDestroy(() => images.clear());
 
+  /** How wide a slide is in the strip, in pixels; 0 until it is laid out. */
+  let shown = $state(0);
+
   /** Keeps the slide shown in view as the talk goes on. */
   function shownInView(item: HTMLElement, shown: boolean): { update: (shown: boolean) => void } {
     const keep = (now: boolean) => {
@@ -37,9 +41,10 @@
 
 <nav class="strip" aria-label={say("talk.strip")}>
   {#each slides as slide, rank (slide)}
-    {@const page = deck.thumbnail(slide)}
+    {@const page = shown > 0 ? deck.thumbnail(slide, pictureWidth(shown)) : undefined}
     <button
       type="button"
+      bind:clientWidth={shown}
       class:current={slide === current}
       data-strip-slide={rank + 1}
       data-tip={say("talk.goTo", { number: rank + 1 })}

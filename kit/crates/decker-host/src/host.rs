@@ -94,6 +94,8 @@ pub struct Host {
     pub(crate) assistants: Arc<crate::assistants::Assistants>,
     /// What decker Talk presents and draws, and the PDFs opened to be presented (see `talk.rs`).
     pub(crate) talks: Arc<crate::talk::Talks>,
+    /// The pictures made small for small views (see `small_views.rs`).
+    pub(crate) small: Arc<decker_typeset::small::SmallPictures>,
     /// The libraries that are open by themselves (see `manager/`).
     pub(crate) libraries: Arc<crate::manager::Libraries>,
 }
@@ -119,6 +121,7 @@ impl Host {
             swept: Arc::new(AtomicBool::new(false)),
             viewing: false,
             talks: Arc::default(),
+            small: Arc::default(),
             assistants: Arc::default(),
             libraries: Arc::default(),
         }

@@ -21,6 +21,8 @@
   import type { OpenPresentation } from "../../slides/open.svelte";
   import { findSlide } from "../../slides/model";
   import { SlideImages } from "../../slides/pages";
+  import { Thumbnails } from "../../slides/thumbnails.svelte";
+  import { pictureWidth } from "../../slides/width";
   import { clicksOf } from "../../slides/present";
   import { afterSorterClick, chosenSlides } from "../../slides/selection";
   import { gapAt, movesAnything, moveTarget, sectionsOf, type Section } from "../../slides/sorter";
@@ -96,6 +98,9 @@
 
   const images = new SlideImages();
   onDestroy(() => images.clear());
+  const thumbnails = new Thumbnails((slide, width) => presentation.thumbnail(slide, width));
+  /** How wide a slide is in the list, in pixels; 0 until it is laid out. */
+  let shown = $state(0);
 
   let list: HTMLOListElement | undefined = $state();
   // The slide shown stays in view in the strip, whoever went to it: the arrows on the canvas, a
@@ -254,8 +259,8 @@
           }}
         >
           <span class="rank">{numbers.get(slide)?.talk ?? ""}</span>
-          <div class="thumb" style:aspect-ratio="{presentation.size.width} / {presentation.size.height}">
-            {#if page}<img src={images.of(slide, page)} alt="" draggable="false" />{/if}
+          <div class="thumb" bind:clientWidth={shown} style:aspect-ratio="{presentation.size.width} / {presentation.size.height}">
+            {#if page}<img src={images.of(slide, thumbnails.of(slide, page, pictureWidth(shown)))} alt="" draggable="false" />{/if}
           </div>
           {#if mark}
             <!-- One of the handout that is not in the talk has its number there: none is beside the thumbnail. -->

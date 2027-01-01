@@ -238,11 +238,24 @@ impl SlideView {
     /// asked for, then kept until the next run.
     pub fn letters(&mut self, slide: SlideId) -> Option<&SlideGeometry> {
         if self.letters.as_ref().is_none_or(|(of, _)| *of != slide) {
-            let alone = self.alone.as_ref().filter(|(of, revision, _)| *of == slide && *revision >= self.placed);
-            let done = alone.map(|(.., done)| done).or(self.typeset.as_deref())?;
-            self.letters = Some((slide, geometry(done, slide)));
+            self.letters = Some((slide, geometry(self.newest(slide)?, slide)));
         }
         self.letters.as_ref().map(|(_, found)| found)
+    }
+
+    /// The page of a slide as last typeset, alone or with the others; `None` before the first
+    /// run, and for a slide added since.
+    pub fn page_shown(&self, slide: SlideId) -> Option<SlidePage> {
+        let done = self.newest(slide)?;
+        let index = done.written.pages.iter().position(|of| of.slide == slide)?;
+        page(&done.compiled, index).map(|page| SlidePage { slide, page })
+    }
+
+    /// The pages the canvas shows a slide from: its own alone when it was typeset last, or else
+    /// those of all the slides.
+    fn newest(&self, slide: SlideId) -> Option<&Typeset> {
+        let alone = self.alone.as_ref().filter(|(of, revision, _)| *of == slide && *revision >= self.placed);
+        alone.map(|(.., done)| done).or(self.typeset.as_deref())
     }
 
     /// Whether the page of a slide, as last typeset, is that of the presentation at a revision: the lines of

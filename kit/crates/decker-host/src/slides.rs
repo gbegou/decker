@@ -90,13 +90,15 @@ impl Host {
                     Err(error) => Reply::Failed(error.to_string()),
                 }),
             ),
-            Call::SlidesPresent { session, slide, click } => (
-                session,
-                Box::new(move |open| match open.presented(&engine, slide, click) {
-                    Ok(page) => Reply::SlidesPage(page.map(Box::new)),
-                    Err(why) => Reply::Failed(why),
-                }),
-            ),
+            Call::SlidesPresent { session, slide, click, width } => {
+                let question =
+                    Box::new(move |open: &mut OpenPresentation| match open.presented(&engine, slide, click) {
+                        Ok(page) => Reply::SlidesPage(page.map(Box::new)),
+                        Err(why) => Reply::Failed(why),
+                    });
+                return Ok(self.for_width(self.ask_slides(session, question), width));
+            }
+            Call::SlidesThumbnail { session, slide, width } => return Ok(self.slides_thumbnail(session, slide, width)),
             Call::SlidesProposed { session, slide } => (
                 session,
                 Box::new(move |open| match open.proposed_page(&engine, slide) {
@@ -104,13 +106,7 @@ impl Host {
                     Err(why) => Reply::Failed(why),
                 }),
             ),
-            Call::SlidesLayers { session, slide } => (
-                session,
-                Box::new(move |open| match open.layers(&engine, slide) {
-                    Ok(layers) => Reply::SlidesLayers(layers.map(Box::new)),
-                    Err(why) => Reply::Failed(why),
-                }),
-            ),
+            Call::SlidesLayers { session, slide, width } => return Ok(self.slides_layers(session, slide, width)),
             Call::SlidesExportPdf { session, path, pages, choices } => {
                 (session, Box::new(move |open| export_pdf(open, &engine, pages, &choices, &path)))
             }
@@ -350,7 +346,7 @@ fn shared_session(call: &Call) -> Option<SessionId> {
 }
 
 /// The answer to a call that names a presentation that is not open.
-fn unknown(session: SessionId) -> Reply {
+pub(crate) fn unknown(session: SessionId) -> Reply {
     Reply::Failed(format!("Presentation {} is no longer open.", session.0))
 }
 
