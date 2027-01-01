@@ -108,6 +108,7 @@ export const talk = {
   "talkRehearse.help": explain("Practice the talk. Next time, you see how long you spent on each slide."),
   "talk.rehearsing": status("Rehearsing"),
   "talk.planned": status("Rehearsed: {time}"),
+  "talk.onTime": status("On time"),
   "talk.ahead": status("{time} ahead"),
   "talk.behind": status("{time} behind"),
   "talk.rehearsal.title": heading("Rehearsal"),

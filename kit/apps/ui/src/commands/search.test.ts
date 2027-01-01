@@ -80,6 +80,18 @@ test("another word typed whole comes before one that starts like it", () => {
   expect(matching(items, "auth").map((item) => item.name)).toEqual(["Settings…", "Document and layout"]);
 });
 
+test("the words of the captions and of the base layout give the panel that has them first", () => {
+  const all = ([["toggleInspector", "Properties"], ["insertFigureList", "List of captions"], ["editLayouts", "Base layouts"], ["toggleDocument", "Document and layout"]] as const).map(
+    ([id, name]) => ({ name, also: OTHER_WORDS[id], first: FIRST_FOR[id] }),
+  );
+  for (const [typed, field] of [["caption", "captions.label"], ["separator", "captions.separator"], ["Fig. 1", "captions.label"], ["base layout", "base"]] as const) {
+    const first = matching(all, typed)[0];
+    expect(first?.name, typed).toBe("Document and layout");
+    // It opens on the field the word is about.
+    expect(DOCUMENT_FIELDS[foundBy(first!, typed) ?? ""], typed).toBe(field);
+  }
+});
+
 test("picture, image and photo give Figure first, then the picture library", () => {
   const all = ([["insertLibraryPicture", "Picture from library…"], ["insertFigureList", "List of figures"], ["insertFigure", "Figure…"], ["cut", "Cut"]] as const).map(
     ([id, name]) => ({ name, also: OTHER_WORDS[id], first: FIRST_FOR[id] }),

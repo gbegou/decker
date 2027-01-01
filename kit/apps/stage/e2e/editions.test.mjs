@@ -11,6 +11,7 @@ import { mkdir, mkdtemp, readdir, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { lateMessages } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 
 let rig;
@@ -133,9 +134,21 @@ test("the talk and the handout are exported at once, each in its file", async ()
   await box.locator('[data-field="edition"]').selectOption({ label: "All editions" });
   assert.equal(await box.getByRole("checkbox", { name: "Every slide" }).isChecked(), false, "nobody is given the drafts");
   await box.getByRole("button", { name: "Export…" }).click();
-  await page.getByText("Exported 2 files to").waitFor();
+  // The folder as it is written everywhere else, and the files by their names.
+  await page.getByText(`Exported 2 files to the folder ${out} (tides - Talk.pdf, tides - Handout.pdf)`).waitFor();
   assert.deepEqual((await readdir(out)).sort(), ["tides - Handout.pdf", "tides - Talk.pdf"]);
   assert.ok((await pagesOf(join(out, "tides - Talk.pdf"))) > 0);
+  await page.close();
+});
+
+test("an edition added is named at once, however late the presentation gives it back", async () => {
+  const { page } = await rig.open(1, (made) => lateMessages(made, '"type":"SlideDelta"'));
+  const [first] = await slides(page);
+  await page.locator(`[data-slide-item="${first}"]`).click();
+  const editions = page.locator("[data-field=editions]");
+  await editions.getByRole("button", { name: "Add edition" }).click();
+  const name = editions.locator("[data-edition-name]");
+  await until(() => name.last().evaluate((field) => field === document.activeElement), "the cursor in Name");
   await page.close();
 });
 

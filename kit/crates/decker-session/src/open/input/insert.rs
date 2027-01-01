@@ -8,7 +8,9 @@ use decker_text::{Inline, InlineKind, Note, Text};
 use super::{insertion, Offer, Offered, Selection};
 use crate::complete::formula_closed;
 use crate::label_names::suggested;
+use crate::notations::NotationChange;
 use crate::open::bibliography::BibChange;
+use crate::open::notations::insertion_of;
 use crate::open::OpenDocument;
 
 impl OpenDocument {
@@ -150,6 +152,9 @@ impl OpenDocument {
         if offer.kind == Offered::LibraryEntry {
             return self.cite_from_library(span, &offer.candidate.insert);
         }
+        if matches!(offer.kind, Offered::Notation | Offered::LibraryAcronym | Offered::LibraryNotation) {
+            return self.put_notation(span, &offer.candidate.insert);
+        }
         if offer.kind == Offered::Unlabelled {
             return self.label_and_refer(span, offer);
         }
@@ -165,6 +170,22 @@ impl OpenDocument {
         let change = BibChange::FromLibrary { keys: vec![key.to_string()], clash: crate::OnClash::Ask, cite: true };
         let done = self.change_bibliography(None, change);
         self.history.join_since(depth, "Cite from library");
+        done.map(|_| true).map_err(|error| EditError::File(error.to_string()))
+    }
+
+    /// Puts a notation or an acronym in the place of what was typed (`span`), as one step of undo: what only the
+    /// person's notation library has is copied into the document first.
+    fn put_notation(&mut self, span: Span, name: &str) -> Result<bool, EditError> {
+        if self.companions.notations.as_ref().is_some_and(|mine| mine.entry(name).is_some()) {
+            let text = insertion_of(name, self.companions.notations.as_ref());
+            return self.command(Command::Replace { span, text });
+        }
+        self.typing = None;
+        let depth = self.history.depth();
+        self.command(Command::Replace { span, text: Text::new() })?;
+        let change = NotationChange::FromLibrary { names: vec![name.to_string()], replace: false, insert: true };
+        let done = self.change_notations(change);
+        self.history.join_since(depth, "Insert from library");
         done.map(|_| true).map_err(|error| EditError::File(error.to_string()))
     }
 

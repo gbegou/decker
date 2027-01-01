@@ -7,6 +7,8 @@ use decker_slides::edit::{Command, EditError, Position, Selection};
 use decker_text::{Inline, InlineKind, Text};
 
 use crate::complete::{formula_closed, Names, Offer, Offered};
+use crate::notations::NotationChange;
+use crate::open::notations::insertion_of;
 use crate::open::{BibEntriesChanged, Done};
 use crate::others::Others;
 use crate::slides::notations::formula_alone;
@@ -20,12 +22,14 @@ impl OpenPresentation {
     /// bibliography and of the person's library, which is read here the first time.
     pub fn names(&mut self) -> Names<'_> {
         self.library.load(false);
+        self.notation_library.load(false);
         Names {
             document: None,
             others: Others::default(),
             language: &self.presentation.meta.language,
             companions: &self.companions,
             library: self.library.source(),
+            notation_library: self.notation_library.set(),
         }
     }
 
@@ -63,6 +67,20 @@ impl OpenPresentation {
         let depth = self.history.depth();
         if offer.kind == Offered::LibraryEntry {
             self.copy_from_library(&offer.candidate.insert)?;
+        }
+        if matches!(offer.kind, Offered::Notation | Offered::LibraryAcronym | Offered::LibraryNotation) {
+            // It goes over what was typed, which is selected; the library's is copied into the presentation first.
+            let names = vec![offer.candidate.insert.clone()];
+            let is_mine = self.companions.notations.as_ref().is_some_and(|mine| mine.entry(&names[0]).is_some());
+            if is_mine {
+                let text = insertion_of(&names[0], self.companions.notations.as_ref());
+                self.run(Command::Insert(text))?;
+            } else {
+                let change = NotationChange::FromLibrary { names, replace: false, insert: true };
+                self.change_notations(change).map_err(|error| EditError::File(error.to_string()))?;
+            }
+            self.history.join_since(depth, "Insert notation");
+            return Ok(true);
         }
         self.run(Command::Insert(Text::from_inlines(vec![offer.inline()])))?;
         self.history.join_since(depth, "Insert citation");

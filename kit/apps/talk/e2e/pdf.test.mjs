@@ -4,6 +4,7 @@
 // speaker puts over any of them: the pen, a white screen, a freeze.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,6 +43,27 @@ async function openAudience(page) {
 const followed = (page, audience) =>
   until(async () => (await momentOf(audience, "audience")) === (await momentOf(page, "current")), "the audience to follow");
 
+test("a page with a picture is drawn, and the picture is smooth", async () => {
+  // The sample as a PDF, with a picture large enough to be a plot in the place of its small one.
+  const crates = fileURLToPath(new URL("../../../crates", import.meta.url));
+  const folder = await mkdtemp(join(tmpdir(), "decker-talk-pdf-"));
+  await cp(join(crates, "decker-typeset/tests/samples/talk"), join(folder, "talk"), { recursive: true });
+  await cp(join(crates, "decker/icons/library/128x128@2x.png"), join(folder, "talk/tank.png"));
+  const decker = process.env.DECKER ?? join(crates, "../target/debug/decker");
+  execFileSync(decker, ["typeset", join(folder, "talk"), "--edition", "all", "-o", join(folder, "talk.pdf")], { stdio: "ignore" });
+  const { page } = await rig.openFile(join(folder, "talk.pdf"));
+  await page.keyboard.type("3");
+  await page.keyboard.press("Enter");
+  await placeIs(page, "Page 3 of 3");
+  const shown = page.locator("[data-screen=current] img");
+  // A page whose SVG cannot be read has no size.
+  await until(() => shown.last().evaluate((img) => img.complete && img.naturalWidth > 0), "the page to be drawn");
+  const svg = await shown.last().evaluate(async (img) => (await fetch(img.src)).text());
+  assert.match(svg, /image-rendering: auto"/);
+  assert.doesNotMatch(svg, /pixelated/);
+  await page.close();
+});
+
 test("a Beamer PDF is presented page by page, in both windows", async () => {
   const { page } = await rig.openFile(join(pdfs, "beamer.pdf"));
   await placeIs(page, "Page 1 of 6");
@@ -74,7 +96,18 @@ test("a PowerPoint export is presented, and its notes are written beside it", as
   await page.keyboard.press("o");
   await page.locator("[data-overview-slide='3']").click();
   await placeIs(page, "Page 3 of 3");
-  await page.getByRole("button", { name: "Edit note" }).click();
+  const edit = page.getByRole("button", { name: "Edit note" });
+  const editor = page.locator("[data-note-editor]");
+  // Escape closes the box, from its field and from its buttons, and the talk goes on.
+  await edit.click();
+  await page.keyboard.press("Escape");
+  await editor.waitFor({ state: "detached" });
+  await edit.click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await editor.waitFor({ state: "detached" });
+  await placeIs(page, "Page 3 of 3");
+  await edit.click();
   await page.locator("[data-note-editor]").fill("Show the chart, then *stop*.");
   await page.getByRole("button", { name: "Save" }).click();
   await until(async () => (await readFile(join(folder, "deck.notes.md"), "utf8")).includes("# 3"), "the note written");

@@ -14,7 +14,7 @@ describe("macroFileName", () => {
 
 describe("failureTitle", () => {
   it("adds the line when known", () => {
-    const end = { outcome: "Failed", message: "boom\nmore", line: 4, restored: true } as const;
+    const end = { outcome: "Failed", message: "boom\nmore", line: 4, restored: true, changed: false } as const;
     expect(failureTitle(end)).toBe("boom (line 4)");
     expect(failureTitle({ ...end, line: null })).toBe("boom");
   });

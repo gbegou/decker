@@ -3,8 +3,7 @@
   an export makes when nothing else is asked.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
-  import { on } from "svelte/events";
+    import { on } from "svelte/events";
   import { editionHint, editionId, editionName, newEdition, tagsOf } from "../../document/editions.svelte";
   import { keptFields, unsentFields } from "../../document/kept.svelte";
   import { TAKEN } from "../../slides/editions";
@@ -43,14 +42,22 @@
     return editionId(name, [...others.map((one) => one.id), ...(slides ? TAKEN : [])]);
   }
 
+  /** The id of the edition just added, whose name is to have the keyboard once it shows; `null` for none. */
+  let added = $state<string | null>(null);
+  // A presentation gives its editions back a moment later than a document.
+  $effect(() => {
+    if (added === null || editions.at(-1)?.id !== added) return;
+    [...(group?.querySelectorAll<HTMLInputElement>("[data-edition-name]") ?? [])].at(-1)?.focus();
+    added = null;
+  });
+
   /** Adds one and gives the keyboard to its name. One of a presentation shows the tag that is its id. */
-  async function add(): Promise<void> {
+  function add(): void {
     onchange((copy) => {
       const edition = newEdition(freeId(say("edition.edition"), copy));
+      added = edition.id;
       copy.push(slides ? { ...edition, shows: [edition.id] } : edition);
     });
-    await tick();
-    [...(group?.querySelectorAll<HTMLInputElement>("[data-edition-name]") ?? [])].at(-1)?.focus();
   }
 
   /** Names one. Until it has a name its id is one decker made: it takes that of the name, which exports ask for. */
@@ -160,7 +167,7 @@
       >
     </div>
   {/each}
-  <button type="button" class="add" onclick={() => void add()}>{say("edition.add")}</button>
+  <button type="button" class="add" onclick={add}>{say("edition.add")}</button>
 </fieldset>
 
 <style>

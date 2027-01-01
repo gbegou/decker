@@ -15,6 +15,9 @@ test("the talk is compared with the rehearsal on reaching a slide", () => {
   const times = [60_000, 120_000, 30_000];
   expect(plannedBefore(times, 1)).toBe(0);
   expect(plannedBefore(times, 3)).toBe(180_000);
-  expect(lateBy(times, 3, 200_000)).toBe(20_000);
+  expect(lateBy(times, 3, 230_000)).toBe(20_000);
+  // On time while the slide lasts what it did: nobody is late at the start.
+  expect(lateBy(times, 1, 0)).toBe(0);
+  expect(lateBy(times, 3, 200_000)).toBe(0);
   expect(lateBy(times, 2, 30_000)).toBe(-30_000);
 });

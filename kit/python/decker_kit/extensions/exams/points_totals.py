@@ -1,7 +1,7 @@
 """Points totals
 
-Shows how many points each copy and each exercise is worth, and keeps the total in a named value. Write
-$val.total$ where you want it on the paper. Run the macro again when you change a question.
+Shows how many points each copy and each exercise is worth. To print the total on the paper, write
+$val.points$ where you want it.
 """
 import decker_kit as decker
 
@@ -27,4 +27,6 @@ for question in questions:
 for name, points in exercises.items():
     print(f"  {name}: {points:g}")
 
-doc.set_value("total", first["points"] or 0, description="Points, from the macro Points totals")
+# Papers made before $val.points$ print a value named total, which this macro kept.
+if "total" in doc.values():
+    doc.set_value("total", first["points"] or 0)

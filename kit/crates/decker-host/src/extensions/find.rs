@@ -99,9 +99,28 @@ pub(super) fn read(folder: &Path, scope: ExtensionScope, settings: &Settings, be
     let trusted = super::agreed::is_agreed(folder, scope, settings, beside);
     extension.macros = macros_of(&manifest, folder, beside.is_some_and(|beside| beside.presentation), trusted);
     extension.templates = manifest.templates.iter().map(|one| template_of(one, &manifest.id)).collect();
+    extension.problem = adds_nothing(&manifest, folder);
     extension.is_on = !settings.extension_is_off(&manifest.id);
     let Manifest { id, name, description, translated, version, author, license, .. } = manifest;
     Extension { id, name, description, translated, version, author, license, ..extension }
+}
+
+/// Why an extension adds nothing, as a sentence for the person who wrote it; `None` when it adds something.
+fn adds_nothing(manifest: &Manifest, folder: &Path) -> Option<String> {
+    let declared = || {
+        let macros = manifest.macros.iter().map(|one| &one.file);
+        macros.chain(manifest.templates.iter().map(|one| &one.path))
+    };
+    if declared().any(|file| folder.join(file).exists()) {
+        return None;
+    }
+    Some(match declared().next() {
+        Some(missing) => format!("It adds nothing: {missing}, named in {MANIFEST}, is not in the folder."),
+        None => format!(
+            "It adds nothing that decker knows. In {MANIFEST}, write [[macros]] on a line for each macro, and its file \
+             under it, such as file = \"mark.py\"."
+        ),
+    })
 }
 
 /// The macros of an extension for a presentation, or for a document.

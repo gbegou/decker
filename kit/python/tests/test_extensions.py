@@ -232,6 +232,12 @@ def test_points_totals(exam: Path):
     printed = run("points_totals", exam)
     assert "Answer key: 6" in printed and "Exercise 1: 1" in printed
     with decker.open(exam) as made:
+        # It adds no value that nothing would use; one that is there, from an older decker, still follows.
+        assert "total" not in made.values()
+        made.set_value("total", 1)
+        made.save()
+    run("points_totals", exam)
+    with decker.open(exam) as made:
         assert made.values()["total"]["value"] == 6
 
 
@@ -257,6 +263,15 @@ def test_export_copies(exam: Path):
     assert "8 files" in run("export_copies", exam)
     files = sorted(one.name for one in (exam.parent / "midterm PDF").iterdir())
     assert "midterm - Answer key.pdf" in files and "midterm - Answer key B.pdf" in files
+
+
+def test_french_has_its_own_signs():
+    """Every text a person reads in French has curly apostrophes, and no colon that may start a line."""
+    french = pytest.importorskip("tomllib").loads((EXAMS / "extension.toml").read_text(encoding="utf-8"))
+    kept = [entry["translated"]["fr"] for part in ("macros", "templates") for entry in french[part]]
+    texts = [text for entry in [french["translated"]["fr"], *kept] for text in entry.values()]
+    texts += french["words"]["fr"].values()
+    assert [text for text in texts if "'" in text or re.search(" [:;?!]", text)] == []
 
 
 def test_a_field_reads_what_is_typed():

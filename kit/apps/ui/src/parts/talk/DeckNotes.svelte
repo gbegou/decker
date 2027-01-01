@@ -50,6 +50,14 @@
     failure = null;
   });
 
+  /** The keys of the box are its own: a letter is no command of the talk, and Escape closes it and does not end the talk. */
+  function keyDown(event: KeyboardEvent): void {
+    event.stopPropagation();
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    editing = null;
+  }
+
   async function keep(): Promise<void> {
     if (editing === null || !pdf || page === null) return;
     try {
@@ -72,8 +80,9 @@
   <section class="markdown" aria-label={say("notes.title")} data-speaker-notes style:font-size="{size}px">
     {#if editing !== null}
       <!-- svelte-ignore a11y_autofocus -->
-      <textarea bind:value={editing} autofocus data-note-editor onkeydown={(event) => event.stopPropagation()}></textarea>
-      <div class="actions">
+      <textarea bind:value={editing} autofocus data-note-editor onkeydown={keyDown}></textarea>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="actions" onkeydown={keyDown}>
         <button type="button" onclick={keep}>{say("talk.keepNote")}</button>
         <button type="button" onclick={() => (editing = null)}>{say("talk.cancelNote")}</button>
         {#if failure}<span class="failure" role="alert">{told(failure)}</span>{/if}

@@ -77,8 +77,8 @@ fn page_with_picture(size: usize) -> String {
 #[test]
 fn a_picture_is_smooth_at_any_size_and_a_very_small_one_keeps_its_squares() {
     let plot = page_with_picture(200);
-    assert!(plot.contains("image-rendering: auto") && !plot.contains("pixelated"), "{plot}");
-    assert!(page_with_picture(8).contains("image-rendering: pixelated"));
+    assert!(plot.contains(r#"style="image-rendering: auto"/>"#) && !plot.contains("pixelated"), "{plot}");
+    assert!(page_with_picture(8).contains(r#"style="image-rendering: pixelated"/>"#));
 }
 
 #[test]

@@ -11,6 +11,7 @@ import type { Carried } from "../wire/Carried";
 import type { Reply } from "../wire/Reply";
 import type { SlidesOverview } from "../wire/SlidesOverview";
 import type { OpenPresentation } from "./open.svelte";
+import { say } from "../words/words";
 
 /** Whether something did not come along, that the person should know of. */
 export function incomplete(carried: Carried): boolean {

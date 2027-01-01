@@ -93,8 +93,11 @@ impl Host {
         };
         if !is_agreed && !consent {
             let folder = extension.as_ref().map_or(&place.key, |one| &one.key).to_string_lossy().into_owned();
+            let covered = extension.as_ref().map(|one| files_covered(&one.folder, &file));
             let (path, extension) = (path.to_string(), extension.map(|one| one.name));
-            return Reply::MacroNeedsConsent(super::MacroConsent { path, name, extension, folder, text });
+            let macros = || file.parent().map(|folder| files_covered(folder, &file)).unwrap_or_default();
+            let others = covered.unwrap_or_else(macros);
+            return Reply::MacroNeedsConsent(super::MacroConsent { path, name, extension, folder, text, others });
         }
         if !is_agreed {
             // Not being able to remember the answer only means being asked again.
@@ -147,7 +150,8 @@ impl Host {
         let package = python::package_folder();
         let found = self.macros.python_for(place);
         let Some(program) = found.program else {
-            return Err(found.report.problem.unwrap_or_else(|| "Python was not found.".to_string()));
+            let why = found.report.problem.unwrap_or_default();
+            return Err(format!("{why} Choose a Python in Macros ▸ Python interpreter."));
         };
         let run = Arc::new(Run {
             name,
@@ -249,6 +253,15 @@ impl Host {
         (self.pusher)(Push { session, event: Event::Macro(event) });
     }
 
+    /// Whether the step of undo that is open on a session holds a change.
+    fn step_changed(&self, session: SessionId) -> bool {
+        let of_slides = self.ask_slides_later(session, |open| open.step_changed());
+        match of_slides {
+            Some(answered) => answered.recv().unwrap_or(false),
+            None => self.ask_for(session, |open| open.step_changed()).unwrap_or(false),
+        }
+    }
+
     /// What is selected in a presentation before a macro runs, to select again after it: a
     /// macro that adds slides moves the selection, and the person's place is theirs to keep.
     fn saved_selection(&self, session: SessionId) -> Option<decker_slides::edit::Selection> {
@@ -258,6 +271,20 @@ impl Host {
             _ => None,
         }
     }
+}
+
+/// The Python files that a yes to run `asked` covers besides it: those of the folder and of the folders inside, by the
+/// path from there.
+fn files_covered(folder: &Path, asked: &Path) -> Vec<super::MacroCode> {
+    let mut files = Vec::new();
+    crate::extensions::files_in(folder, &mut files);
+    files.retain(|file| file != asked && file.extension().is_some_and(|ending| ending == "py"));
+    files.sort();
+    let code = |file: PathBuf| {
+        let name = file.strip_prefix(folder).unwrap_or(&file).to_string_lossy().replace('\\', "/");
+        super::MacroCode { name, text: std::fs::read_to_string(&file).unwrap_or_default() }
+    };
+    files.into_iter().map(code).collect()
 }
 
 /// A word nobody can guess: the token of a run, or of a question to the person. 256 bits from the operating system's source, as hexadecimal.
@@ -398,6 +425,7 @@ impl Supervised {
             _ => (MacroOutcome::Failed, "Python stopped unexpectedly.".to_string()),
         };
         let keep = outcome == MacroOutcome::Done;
+        let changed = keep && self.host.step_changed(self.session);
         let ended = self.host.dispatch(Call::EndStep { session: self.session, keep });
         // A step that could not be ended (a bug of decker) is the macro's failure: the document
         // may not be as it was, and the person is told so.
@@ -412,7 +440,7 @@ impl Supervised {
             let _ = self.host.dispatch(Call::SlidesSelect { session: self.session, selection: selection.clone() });
         }
         let line = (outcome == MacroOutcome::Failed).then(|| line_in(errors, &self.file)).flatten();
-        MacroEnd { outcome, message, line, restored }
+        MacroEnd { outcome, message, line, restored, changed }
     }
 }
 

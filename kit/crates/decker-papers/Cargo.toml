@@ -25,6 +25,7 @@ rustls-native-certs = "0.8"
 # The geometry of the places of the letters, in the version `hayro-interpret` speaks.
 kurbo = "0.13"
 thiserror = "2"
+log.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

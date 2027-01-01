@@ -2,6 +2,7 @@
 // questions to choose from, then what did not come along). The box is parts/BankPicker.svelte.
 
 import type { Backend } from "../backend/backend";
+import { say } from "../words/words";
 import type { Bank } from "../wire/Bank";
 import type { BroughtQuestions } from "../wire/BroughtQuestions";
 import type { Question } from "../wire/Question";

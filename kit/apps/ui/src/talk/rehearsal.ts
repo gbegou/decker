@@ -49,11 +49,14 @@ export function plannedBefore(times: readonly number[], slide: number): number {
 }
 
 /**
- * How far behind the rehearsal the talk is on reaching a slide: positive when it is late,
- * negative when it is early. `elapsed` is the time of the talk when the slide was reached.
+ * How far behind the rehearsal the talk is, on a slide (number from 1): positive when the slide is left later than it
+ * was, negative when it came earlier, 0 in the time between. `elapsed` is the time of the talk now.
  */
 export function lateBy(times: readonly number[], slide: number, elapsed: number): number {
-  return elapsed - plannedBefore(times, slide);
+  const came = plannedBefore(times, slide);
+  const left = came + (times[slide - 1] ?? 0);
+  if (elapsed < came) return elapsed - came;
+  return Math.max(0, elapsed - left);
 }
 
 /** The storage key of the rehearsal of a talk (its file or folder). */

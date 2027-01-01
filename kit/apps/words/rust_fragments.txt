@@ -324,3 +324,27 @@ decker's Python does not start on this computer.
 decker has no settings folder on this computer.
 decker's Python is already on its way.
 decker's Python is not there.
+
+# What `decker doctor` says: what was looked at, then what was found.
+[missing]
+[BROKEN]
++ programs: {1}
++ web view: {1}
++ settings folder: {1}
++ working folders: {1}
++ unsaved work: {1}
++ dictionaries: {1}
++ fonts: {1}
++ file types: {1}
++ macros: {1}
+none kept
+kept for 1 document, in {1}: open the document to have it back
+kept for {count} documents, in {1}: open a document to have it back
+the system does not say where this program is
+decker.exe is not there: `decker` does not work in a terminal; install it again
+one for everything, {1}
+no home folder: decker keeps no settings and no logs
+none: nothing can be typeset
+said by the apps themselves on macOS
+.dkw opens with {document}, .dks with {presentation}
+double-clicking a .dkw or .dks file does not open decker: reinstall it

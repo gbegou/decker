@@ -152,8 +152,8 @@ impl PdfPages {
     }
 }
 
-/// How `hayro-svg` ends the element of a picture that the PDF does not ask to interpolate.
-const PIXELATED: &str = r#"image-rendering: pixelated""#;
+/// What `hayro-svg` writes in the style of a picture that the PDF does not ask to interpolate.
+const PIXELATED: &str = "image-rendering: pixelated";
 /// The size, in pixels, under which a picture keeps its squares: a small table of colors, a QR code.
 const SMALL: u32 = 64;
 

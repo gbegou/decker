@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "8dd3de19be678f06"
+SCHEMA_FINGERPRINT = "da38e53ce9eb95e3"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -4282,6 +4282,11 @@ class MacroAnswer_Chosen(t.TypedDict):
 MacroAnswer = t.Union["MacroAnswer_Text", "MacroAnswer_Number", "MacroAnswer_Check", "MacroAnswer_Chosen"]
 
 
+class MacroCode(t.TypedDict):
+    name: str
+    text: str
+
+
 class _MacroConsent_Optional(t.TypedDict, total=False):
     extension: t.Optional[str]
 
@@ -4289,6 +4294,7 @@ class _MacroConsent_Optional(t.TypedDict, total=False):
 class MacroConsent(_MacroConsent_Optional):
     folder: str
     name: str
+    others: t.List["MacroCode"]
     path: str
     text: str
 
@@ -4298,6 +4304,7 @@ class _MacroEnd_Optional(t.TypedDict, total=False):
 
 
 class MacroEnd(_MacroEnd_Optional):
+    changed: bool
     message: str
     outcome: "MacroOutcome"
     restored: bool
@@ -5652,7 +5659,7 @@ class Offer(_Offer_Optional):
     kind: "Offered"
 
 
-Offered = t.Literal["Label", "Unlabelled", "Entry", "Acronym", "Notation", "LibraryEntry"]
+Offered = t.Literal["Label", "Unlabelled", "Entry", "Acronym", "Notation", "LibraryEntry", "LibraryAcronym", "LibraryNotation"]
 
 
 OnClash = t.Literal["Ask", "Replace", "KeepBoth"]

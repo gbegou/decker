@@ -64,6 +64,10 @@ pub fn download(address: &str, patience: Duration) -> Result<impl Read + use<>, 
         ureq::Error::Timeout(_) => String::from("the server took too long to answer. Try again later."),
         ureq::Error::Tls(why) => not_secure(why),
         ureq::Error::Rustls(why) => not_secure(&why.to_string()),
+        ureq::Error::ConnectProxyFailed(why) => {
+            log::warn!("the proxy refused a download: {why}");
+            String::from("the proxy of your network refused the connection. Try another network.")
+        }
         _ => String::from("the server could not be reached. Check the network connection, then try again."),
     })?;
     Ok(answer.into_body().into_reader())

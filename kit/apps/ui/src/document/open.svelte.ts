@@ -37,7 +37,7 @@ import type { Push } from "../wire/Push";
 import type { Text } from "../wire/Text";
 import type { UsePlace } from "../wire/UsePlace";
 import { base64Of, pictureName } from "../slides/pictures";
-import { planPaste, type PasteMode } from "./clipboard";
+import { picturesIn, planPaste, type PasteMode } from "./clipboard";
 import { readLatex } from "./latex";
 import { openSession } from "../session/openFile.svelte";
 import { DocumentCalls } from "./calls";
@@ -303,7 +303,11 @@ export class OpenDocument extends DocumentCalls {
       : { text: await this.backend.pasted(), html: "", picture: null };
     const plan = planPaste(clip, copied, mode, cellOf(this.shown?.selection) !== null);
     if (plan.type === "input") this.input(plan.input);
-    else if (plan.type === "html") this.ask({ type: "PasteHtml", value: { session: this.session, html: plan.html } });
+    else if (plan.type === "html") {
+      this.ask({ type: "PasteHtml", value: { session: this.session, html: plan.html } });
+      const left = picturesIn(plan.html);
+      if (left > 0) this.told = say("paste.picturesLeft", { count: left });
+    }
     else if (plan.type === "picture") await this.pastePicture(plan.picture).catch(() => {});
     else if (plan.type === "entries") await this.importBibEntries(plan.text, true);
     else if (plan.type === "latex") await this.pasteLatex(plan.text);

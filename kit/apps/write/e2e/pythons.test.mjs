@@ -83,13 +83,24 @@ test("the first macro asks for a Python, gets decker's own and runs on it", asyn
   await list.getByLabel("Document only").check();
   await list.locator("[data-python=path]").click();
   const path = list.getByLabel("Path of a Python program or its folder");
-  await path.fill("/no/such/python");
+  // Typed at once: the field has the keyboard.
+  await page.keyboard.type("/no/such/python");
+  assert.equal(await path.inputValue(), "/no/such/python");
   await page.keyboard.press("Enter");
   await list.getByRole("alert").getByText(/There is no Python at/).waitFor();
+  // A program that is no Python: what is wrong, and no way to the list that is open already.
+  await path.fill("/bin/false");
+  await page.keyboard.press("Enter");
+  await list.getByRole("alert").getByText(/is not a working Python/).waitFor();
+  assert.doesNotMatch(await list.getByRole("alert").innerText(), /Python interpreter/);
   await path.fill(real);
   await page.keyboard.press("Enter");
   await list.waitFor({ state: "detached" });
   await until(async () => /^Python 3\./.test(await bar.innerText()), "the status bar to name the other");
+  // The list starts on the one in use.
+  await bar.click();
+  await list.locator("[aria-selected=true] .badge").getByText("In use").waitFor();
+  await page.keyboard.press("Escape");
   assert.match(await readFile(join(rig.settingsFolder, "settings.toml"), "utf8"), /\[document_pythons\]/);
 
   // Back to automatic, then without decker's own.
@@ -193,6 +204,9 @@ test("without a Python, a notice offers decker's own, and Not now is remembered"
     await menu(page, "Macros", "toggleMacros");
     await page.locator("[data-python-used]").waitFor();
     assert.equal(await notice.count(), 0, "it was put off");
+    // The panel still offers decker's own.
+    await page.locator("[data-python-get]").getByText(/Get decker's Python/).waitFor();
+    assert.doesNotMatch(await page.locator(".macros").innerText(), /python\.org/);
     // The way back in.
     await bar.click();
     await page.getByRole("dialog", { name: "Python interpreter" }).locator("[data-python=get]").waitFor();

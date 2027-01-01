@@ -13478,6 +13478,21 @@
         }
       ]
     },
+    "MacroCode": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "text"
+      ],
+      "type": "object"
+    },
     "MacroConsent": {
       "properties": {
         "extension": {
@@ -13492,6 +13507,12 @@
         "name": {
           "type": "string"
         },
+        "others": {
+          "items": {
+            "$ref": "#/$defs/MacroCode"
+          },
+          "type": "array"
+        },
         "path": {
           "type": "string"
         },
@@ -13503,12 +13524,16 @@
         "path",
         "name",
         "folder",
-        "text"
+        "text",
+        "others"
       ],
       "type": "object"
     },
     "MacroEnd": {
       "properties": {
+        "changed": {
+          "type": "boolean"
+        },
         "line": {
           "format": "uint32",
           "minimum": 0,
@@ -13530,7 +13555,8 @@
       "required": [
         "outcome",
         "message",
-        "restored"
+        "restored",
+        "changed"
       ],
       "type": "object"
     },
@@ -17806,6 +17832,14 @@
         },
         {
           "const": "LibraryEntry",
+          "type": "string"
+        },
+        {
+          "const": "LibraryAcronym",
+          "type": "string"
+        },
+        {
+          "const": "LibraryNotation",
           "type": "string"
         }
       ]

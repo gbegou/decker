@@ -17,6 +17,8 @@ const MADE_BY_PYTHON: &str = "__pycache__";
 pub(crate) struct Agreement {
     /// Its name; that of its folder when its `extension.toml` cannot be read.
     pub name: String,
+    /// Its folder, where its files are.
+    pub folder: PathBuf,
     /// What the yes is kept for: its folder, or its place in the file of the document.
     pub key: PathBuf,
     /// The fingerprint of its files.
@@ -41,7 +43,7 @@ impl Agreement {
         let (folder, scope) = found.next()?;
         let name = read(&folder, scope, settings, Some(beside)).name;
         let (key, fingerprint) = (key_of(&folder, scope, Some(beside)), fingerprint_of(&folder));
-        Some(Agreement { name, key, fingerprint })
+        Some(Agreement { name, folder, key, fingerprint })
     }
 
     /// Whether the person agreed to run its macros, with the files it has now.
@@ -88,7 +90,7 @@ fn fingerprint_of(folder: &Path) -> String {
 }
 
 /// Adds the files in a folder, and in those inside it. A link to a folder is not followed: it could lead anywhere.
-fn files_in(folder: &Path, files: &mut Vec<PathBuf>) {
+pub(crate) fn files_in(folder: &Path, files: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             if entry.file_name() != MADE_BY_PYTHON {

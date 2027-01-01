@@ -10,7 +10,7 @@
 
 use decker_doc::Document;
 use decker_science::bib::{BibEntry, BibSource};
-use decker_science::{complete, Candidate};
+use decker_science::{complete, Candidate, NotationSet};
 use decker_text::{
     Acronym, AcronymForm, CharStyle, Citation, CitationForm, CitationItem, Inline, InlineKind, Reference,
     ReferenceForm, Text,
@@ -40,6 +40,11 @@ pub enum Offered {
     /// An entry that is only in the person's library: choosing it copies the entry
     /// into the bibliography, then cites it.
     LibraryEntry,
+    /// An acronym that is only in the person's notation library: choosing it copies the acronym into the document, then
+    /// puts it in the text.
+    LibraryAcronym,
+    /// A notation that is only there: the same, in a formula.
+    LibraryNotation,
 }
 
 /// One thing the editor offers.
@@ -68,7 +73,7 @@ pub struct EntrySummary {
 
 impl Offer {
     /// What choosing the offer puts in a text: a cross-reference, a citation, an acronym.
-    /// The same in a document and on a slide.
+    /// The same in a document and on a slide. A notation goes in a formula (`open::notations::insertion_of`).
     pub(crate) fn inline(&self) -> Inline {
         let name = self.candidate.insert.clone();
         match self.kind {
@@ -79,9 +84,11 @@ impl Offer {
                 let items = vec![CitationItem { key: name, ..CitationItem::default() }];
                 Inline::new(InlineKind::Citation(Citation { items, form: CitationForm::default() }))
             }
-            Offered::Acronym => Inline::new(InlineKind::Acronym(Acronym { key: name, form: AcronymForm::default() })),
+            Offered::Acronym | Offered::LibraryAcronym => {
+                Inline::new(InlineKind::Acronym(Acronym { key: name, form: AcronymForm::default() }))
+            }
             // A notation is a name in a formula: in a line of text it is its letters.
-            Offered::Notation => Inline::run(&name, CharStyle::default()),
+            Offered::Notation | Offered::LibraryNotation => Inline::run(&name, CharStyle::default()),
         }
     }
 }
@@ -110,12 +117,14 @@ pub struct Names<'a> {
     pub companions: &'a Companions,
     /// The person's library of entries, when there is one.
     pub library: Option<&'a BibSource>,
+    /// The person's library of notations and acronyms, when there is one.
+    pub notation_library: Option<&'a NotationSet>,
 }
 
 impl Names<'_> {
     /// What can follow `@` when `typed` has been typed after it: the labels of the
-    /// document, what could have one, the acronyms, the entries, then the entries that are only in the person's
-    /// library, `limit` of each at most.
+    /// document, what could have one, the acronyms, the entries, the notations, then what is only in the person's
+    /// libraries, `limit` of each at most.
     ///
     /// Labels come first: a document has few of them, and the person who types `@fig`
     /// wants the figures before the papers that have "fig" in their key. What is found only
@@ -141,6 +150,7 @@ impl Names<'_> {
             offers.extend(offers_of(Offered::Entry, complete::references(&bibliography.file, typed, limit)));
         }
         offers.append(&mut by_words);
+        offers.extend(self.notations_after_at(typed, limit));
         // With nothing typed, a library of thousands of entries says nothing useful.
         if let Some(library) = self.library.filter(|_| !typed.is_empty()) {
             let others = library.entries().filter(|entry| own.iter().all(|file| file.file.entry(&entry.key).is_none()));
@@ -149,6 +159,30 @@ impl Names<'_> {
         for offer in offers.iter_mut().filter(|offer| matches!(offer.kind, Offered::Entry | Offered::LibraryEntry)) {
             offer.summary =
                 self.summarized(&offer.candidate.insert).map(|(_, summary)| summary.to_string()).unwrap_or_default();
+        }
+        offers
+    }
+
+    /// The notations offered after `@`, and what only the notation library has. Nothing until something is typed: they
+    /// are many, and the person mostly looks for a figure or a paper.
+    fn notations_after_at(&self, typed: &str, limit: usize) -> Vec<Offer> {
+        if typed.is_empty() {
+            return Vec::new();
+        }
+        let mine = self.companions.notations.as_ref();
+        let mut offers = Vec::new();
+        if let Some(mine) = mine {
+            offers.extend(offers_of(Offered::Notation, complete::notations(mine, typed, self.language, limit)));
+        }
+        if let Some(library) = self.notation_library {
+            // What the document has already, under the same name, is offered above.
+            let is_new = |one: &Candidate| mine.is_none_or(|mine| mine.entry(&one.insert).is_none());
+            let all = library.notations.len() + library.acronyms.len();
+            let first = |found: Vec<Candidate>| found.into_iter().filter(is_new).take(limit).collect();
+            let acronyms = first(complete::acronyms(library, typed, self.language, all));
+            offers.extend(offers_of(Offered::LibraryAcronym, acronyms));
+            let notations = first(complete::notations(library, typed, self.language, all));
+            offers.extend(offers_of(Offered::LibraryNotation, notations));
         }
         offers
     }
@@ -233,8 +267,20 @@ mod tests {
         let text = "# Waves in deep water {#sec:waves}\n\n![The tank seen from above.](tank.png){#fig:tank}\n";
         let document = decker_doc::format::read(text, &BTreeSet::new()).expect("a document");
         let library = BibSource::parse("@book{waterhouse1900, title = {A}}\n@book{wake2001, title = {Wakes}}");
+        let theirs =
+            "[acronyms.wt]\nshort = 'WT'\nlong = 'another'\n\n[acronyms.wec]\nshort = 'WEC'\nlong = 'wave energy \
+                      converter'\n\n[notations.weight]\nsymbol = 'W'\n";
+        let theirs = NotationSet::from_toml(theirs).expect("notations");
+        let notation_library = Some(&theirs);
         let (document, library) = (Some(&document), Some(&library));
-        let names = Names { document, others: Others::default(), language: "en", companions: &companions, library };
+        let names = Names {
+            document,
+            others: Others::default(),
+            language: "en",
+            companions: &companions,
+            library,
+            notation_library,
+        };
         let mut offers = names.after_at(typed, 10);
         offers.extend(names.in_formula(typed, 10));
         offers.into_iter().map(|offer| (offer.kind, offer.candidate.insert, offer.candidate.detail)).collect()
@@ -244,8 +290,17 @@ mod tests {
     fn labels_acronyms_entries_and_notations_are_offered_each_as_what_it_is() {
         let found = offered("w");
         let kinds: Vec<Offered> = found.iter().map(|(kind, ..)| *kind).collect();
-        assert_eq!(kinds, [Offered::Label, Offered::Acronym, Offered::Entry, Offered::LibraryEntry, Offered::Notation]);
-        assert_eq!(found[3].1, "wake2001", "an entry the document has is not offered again");
+        let after_at = [Offered::Label, Offered::Acronym, Offered::Entry, Offered::Notation, Offered::LibraryAcronym];
+        let others = [Offered::LibraryNotation, Offered::LibraryEntry, Offered::Notation];
+        assert_eq!(kinds, [after_at.as_slice(), &others].concat());
+        assert_eq!(
+            (found[4].1.as_str(), found[5].1.as_str()),
+            ("wec", "weight"),
+            "the document's own is not offered again"
+        );
+        assert_eq!(found[6].1, "wake2001", "nor an entry it has");
+        let none = offered("");
+        assert!(!none.iter().take(4).any(|(kind, ..)| matches!(kind, Offered::LibraryAcronym)), "{none:?}");
         assert_eq!(found[0].1, "sec:waves");
         assert_eq!(found[0].2, "Section 1: Waves in deep water");
         assert_eq!(found[2].2, "Waterhouse, 1900, On tanks");
@@ -286,6 +341,7 @@ mod tests {
             language: "en",
             companions: &companions,
             library: Some(&library),
+            notation_library: None,
         };
 
         let offered: Vec<String> = names.after_at("wave", 10).into_iter().map(|offer| offer.summary).collect();

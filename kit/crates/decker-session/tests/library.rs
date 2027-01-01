@@ -111,6 +111,40 @@ fn an_entry_of_the_library_is_offered_after_an_at_and_cited_in_one_undo_step() {
 }
 
 #[test]
+fn a_notation_and_an_acronym_of_the_library_are_offered_after_an_at_and_copied_in_one_undo_step() {
+    let mut rig = rig(DOC, "");
+    let file = rig.config.path().join("mine.toml");
+    std::fs::write(
+        &file,
+        "[acronyms.wec]\nshort = 'WEC'\nlong = 'wave energy converter'\n\n[notations.weight]\nsymbol = 'W'\n",
+    )
+    .expect("written");
+    rig.open.choose_library(decker_session::LibraryKind::Notations, Some(&file.to_string_lossy())).expect("chosen");
+    let notations = rig.place.path().join("notations.toml");
+    for (typed, kind) in [("wec", Offered::LibraryAcronym), ("weig", Offered::LibraryNotation)] {
+        caret(&mut rig.open);
+        rig.open.input(Input::Type(format!("@{typed}"))).expect("typed");
+        let offer = rig.open.names().after_at(typed, 5).remove(0);
+        assert_eq!(offer.kind, kind);
+        let name = offer.candidate.insert.clone();
+        rig.open.input(Input::Complete { back: typed.len() + 1, offer }).expect("put in the text");
+        let inlines = rig.open.document().blocks()[0].kind.text(&decker_doc::Part::Body).unwrap().inlines().to_vec();
+        let put = inlines.iter().any(|one| match &one.kind {
+            decker_text::InlineKind::Acronym(acronym) => acronym.key == name,
+            decker_text::InlineKind::Math(math) => math.source == name,
+            _ => false,
+        });
+        assert!(put, "{inlines:?}");
+        assert!(text(&notations).contains(&name), "copied into the document");
+        // The document has it from now on.
+        assert!(!rig.open.names().after_at(typed, 5).iter().any(|one| one.kind == kind));
+        rig.open.undo(None).expect("undone");
+        assert!(!notations.exists() || !text(&notations).contains(&name));
+        rig.open.undo(None).expect("undone");
+    }
+}
+
+#[test]
 fn a_clash_is_reported_and_left_unless_the_librarys_entry_is_taken() {
     let mine = "@book{knuth1984, title = {Mine}}\n";
     let mut rig = rig(DOC, mine);

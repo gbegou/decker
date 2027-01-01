@@ -42,6 +42,10 @@ export const DOCUMENT_FIELDS: Readonly<Record<string, string>> = {
   binding: "page.two_sided",
   "heading size": "headings.sizes.0",
   "section numbers": "headings.numbered",
+  caption: "captions.label",
+  "fig. 1": "captions.label",
+  separator: "captions.separator",
+  "base layout": "base",
   "caption style": "captions.style",
   "caption separator": "captions.separator",
   "cross-reference style": "references.form",
@@ -120,4 +124,6 @@ export const OTHER_WORDS: Partial<Record<CommandId, readonly string[]>> = {
  */
 export const FIRST_FOR: Partial<Record<CommandId, readonly string[]>> = {
   insertFigure: ["picture", "image", "photo"],
+  // How captions look, and the layout the others start from, are in that panel, and its name says neither.
+  toggleDocument: ["caption", "separator", "fig. 1", "base layout"],
 };
