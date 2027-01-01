@@ -210,9 +210,12 @@ test("the macros of an extension ask once, and again when one of its files chang
   await until(async () => (await page.locator("[data-outcome=Done]").count()) > 0, "the macro to end");
   assert.equal(await question.count(), 0);
 
-  // Another file than the macro's own changed.
-  await put(extension, "heights.py", "TOP = 9\n");
+  // Another file than the macro's own changed. The new file has another length on purpose:
+  // Python keeps a compiled copy of `heights.py` and trusts it while the file's size and its
+  // time, counted in whole seconds, are the same. A change of one digit within the second
+  // would run the old copy.
+  await put(extension, "heights.py", "TOP = 12\n");
   await launch();
   await allowed();
-  await said("high 9");
+  await said("high 12");
 });
