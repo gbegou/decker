@@ -178,7 +178,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 16px;
-    min-height: 40px;
+    /* Room for the two lines of `.states`: the slides below do not move when a badge comes. */
+    min-height: 52px;
     box-sizing: border-box;
     padding: 5px 14px;
     background: var(--panel);
@@ -188,7 +189,7 @@
     flex: 1 1 260px;
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 2px 16px;
     min-width: 0;
     /* A long message goes on a second line, never over the buttons. */
     flex-wrap: wrap;

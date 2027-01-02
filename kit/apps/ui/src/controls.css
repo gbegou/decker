@@ -29,6 +29,8 @@
   font-weight: 600;
   color: var(--ink);
 }
+/* A column with fieldsets in it is a grid, never a flex column: there, the web view of Linux counts the height of the
+   title twice, and a hole shows in the fieldset or under it. */
 :where(fieldset) {
   margin: 0;
   padding: 0;

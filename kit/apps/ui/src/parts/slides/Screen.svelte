@@ -211,11 +211,12 @@
     /* A slide pushed out, or pushing in, is not seen beside the screen's slide. */
     overflow: hidden;
   }
-  /* A slide without a background of its own is on white paper, as in the PDF. */
+  /* A slide without a background of its own is on white paper, as in the PDF. The paper is a pixel smaller than the
+     picture on each side: where that ends within a pixel, a white line would show beside a dark slide. */
   .sheet {
     position: absolute;
     inset: 0;
-    background: var(--paper);
+    background: linear-gradient(var(--paper), var(--paper)) center / calc(100% - 2px) calc(100% - 2px) no-repeat;
   }
   img {
     position: absolute;

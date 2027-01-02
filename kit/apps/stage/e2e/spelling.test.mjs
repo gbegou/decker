@@ -160,6 +160,16 @@ test("the language of a text box is set from the status bar and written to the f
   await page.close();
 });
 
+test("the list of languages starts with a language, not with a rule", async () => {
+  const { page } = await rig.open();
+  await page.getByRole("menuitem", { name: "Review", exact: true }).click();
+  await page.locator("[data-menu-command=languagePresentation]").click();
+  const first = page.getByRole("menu", { name: "Language" }).locator("li").first();
+  assert.equal((await first.innerText()).trim(), "No spell check");
+  await page.keyboard.press("Escape");
+  await page.close();
+});
+
 test("the notes are checked, corrected from the menu, and the line goes", async () => {
   const { page, file } = await rig.open();
   const notes = page.locator("textarea[data-notes]");

@@ -239,8 +239,9 @@
 
 <style>
   .panel {
-    display: flex;
-    flex-direction: column;
+    /* Not a flex column, for its fieldsets: see controls.css. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   .keep {

@@ -112,6 +112,22 @@ test("the slide shown, the next one and the audience have pictures made for thei
   await page.close();
 });
 
+test("nothing moves in the presenter's window when the audience's screen is black or frozen", async () => {
+  const { page } = await rig.open();
+  // The narrowest window the bar has one line of buttons in: the place and a badge do not fit side by side.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  const top = async () => (await page.locator("[data-screen=current]").boundingBox()).y;
+  const before = await top();
+  await page.keyboard.press("b");
+  await page.locator("[data-black-shown]").waitFor();
+  assert.equal(await top(), before);
+  await page.keyboard.press("b");
+  await page.keyboard.press("f");
+  await page.locator("[data-frozen-shown]").waitFor();
+  assert.equal(await top(), before);
+  await page.close();
+});
+
 test("a Beamer PDF is presented page by page, in both windows", async () => {
   const { page } = await rig.openFile(join(pdfs, "beamer.pdf"));
   await placeIs(page, "Page 1 of 6");
