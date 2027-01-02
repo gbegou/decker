@@ -50,6 +50,7 @@ block the words are compared, and sentences say how far a change reaches.
 | Changes in different sentences | Both apply. |
 | The same sentence, words apart from each other | Both apply, and the answer counts a sentence to read again. |
 | The same words, or words next to each other | A choice: ours struck, theirs inserted. Accept takes theirs, reject keeps ours. |
+| The same paragraph written by both at the same place, letter for letter | There once. At two places, or written twice by one of them, each stays. `git` writes it twice when the line beside it also changed. |
 | A number, or a number and its unit | A choice when both changed it. Never half of each. |
 | A table | Rows and columns are matched by content. Their new row is put in our order of columns. A cell both changed is a choice, that cell alone. The rows they added or removed are listed in `revised-rows`: refused, a new one goes, and a blank row they filled is blank again. |
 | A section they moved | Moved at once, with what we changed in it. The answer says "Section 3.2 moved after Section 4.1", and one Undo takes it back. |

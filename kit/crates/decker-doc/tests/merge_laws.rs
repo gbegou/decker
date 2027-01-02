@@ -272,6 +272,64 @@ fn words(document: &Document) -> Vec<String> {
     words
 }
 
+/// The lines of a document that are not in the base, each with the lines of the base it stands between.
+fn added<'a>(base: &str, copy: &'a str) -> Vec<(&'a str, [Option<&'a str>; 2])> {
+    let lines: Vec<&str> = copy.lines().filter(|line| !line.is_empty()).collect();
+    let is_old = |line: &&&str| base.lines().any(|old| old == **line);
+    let new = lines.iter().enumerate().filter(|(_, line)| !is_old(line));
+    new.map(|(at, line)| {
+        let before = lines[..at].iter().rev().find(is_old).copied();
+        (*line, [before, lines[at..].iter().find(is_old).copied()])
+    })
+    .collect()
+}
+
+/// The words of what git joined, with each line that both wrote letter for letter at the same place there once, where
+/// `merged` has it once.
+///
+/// decker takes such a line for one addition, always. git does too when nothing beside it changed, but it compares
+/// stretches of lines: when one of them also changed the line before, the stretches are not the same, and it writes
+/// both. Only such a line is forgiven, and once for each time both wrote it: any other word must be there as many
+/// times as git has it.
+fn words_of_git(
+    base: &Document,
+    ours: &Document,
+    theirs: &Document,
+    as_git: &Document,
+    merged: &Document,
+) -> Vec<String> {
+    let (base, ours, theirs) = (text(base), text(ours), text(theirs));
+    let times = |document: &Document, line: &str| text(document).lines().filter(|one| *one == line).count();
+    let mut theirs = added(&base, &theirs);
+    let mut words = words(as_git);
+    let mut forgiven: Vec<&str> = Vec::new();
+    for (line, [before, after]) in added(&base, &ours) {
+        // One side is enough: the line on the other side may be the one that changed.
+        let same = theirs.iter().position(|(their, [b, a])| *their == line && (*b == before || *a == after));
+        let Some(same) = same else { continue };
+        theirs.remove(same);
+        let already = forgiven.iter().filter(|one| **one == line).count();
+        if times(as_git, line) > times(merged, line) + already {
+            forgiven.push(line);
+            for word in line.split_whitespace() {
+                words.remove(words.iter().position(|one| one == word).expect("git has the line"));
+            }
+        }
+    }
+    words
+}
+
+/// Checks that decker joins what git joins: without a choice, and with the same words.
+fn joined_as_git_does(before: &Document, ours: &Document, theirs: &Document) -> Result<(), TestCaseError> {
+    if let Some(as_git) = as_git(before, ours, theirs) {
+        let merged = received(before, ours, theirs);
+        prop_assert_eq!(merged.conflicts, 0, "{}", text(&merged.document));
+        let accepted = decided(&merged, Decision::Accept);
+        prop_assert_eq!(words(&accepted), words_of_git(before, ours, theirs, &as_git, &accepted));
+    }
+    Ok(())
+}
+
 /// A document with its comments deleted.
 fn uncommented(document: &Document) -> Document {
     let mut document = document.clone();
@@ -351,10 +409,35 @@ proptest! {
         };
         let (before, ours, theirs) =
             (copy(&base, "", &[]), copy(&base, "own", &still(&ours)), copy(&base, "their", &still(&theirs)));
-        if let Some(as_git) = as_git(&before, &ours, &theirs) {
-            let merged = received(&before, &ours, &theirs);
-            prop_assert_eq!(merged.conflicts, 0, "{}", format::write(&merged.document).unwrap());
-            prop_assert_eq!(words(&decided(&merged, Decision::Accept)), words(&as_git));
-        }
+        joined_as_git_does(&before, &ours, &theirs)?;
+    }
+}
+
+/// Found at random: each adds a paragraph after the first one and takes out its only word of their own, so that both
+/// wrote "It rises." there. git keeps one of the two, unless the line before changed as well.
+#[test]
+fn a_paragraph_both_wrote_at_the_same_place_is_there_once_even_where_git_writes_it_twice() {
+    let base = read("It b1. It b2. It b3 the.\n\nIt b4.\n");
+    let ours = read("It b1. It b2. It b3 the.\n\nIt rises.\n\nIt b4.\n");
+    let theirs = read("It b1. It b2. It the.\n\nIt rises.\n\nIt b4.\n");
+    let rises = |document: &Document| text(document).matches("It rises.").count();
+
+    assert_eq!(rises(&as_git(&base, &ours, &ours).expect("joined")), 1);
+    assert_eq!(rises(&as_git(&base, &ours, &theirs).expect("joined")), 2, "the case is still the one found");
+    assert_eq!(text(&decided(&received(&base, &ours, &theirs), Decision::Accept)), text(&theirs));
+    joined_as_git_does(&base, &ours, &theirs).expect("the law holds");
+}
+
+/// The words alone do not make two additions one: each stands where its author put it, and one written twice by one of
+/// them is there twice.
+#[test]
+fn the_same_paragraph_at_two_places_or_twice_is_kept_each_time() {
+    let base = read("It b1.\n\nIt b2.\n\nIt b3.\n");
+    let first = read("It b1.\n\nIt rises.\n\nIt b2.\n\nIt b3.\n");
+    let second = read("It b1.\n\nIt b2.\n\nIt rises.\n\nIt b3.\n");
+    let twice = read("It b1.\n\nIt rises.\n\nIt rises.\n\nIt b2.\n\nIt b3.\n");
+    for (ours, theirs) in [(&first, &second), (&second, &first), (&first, &twice), (&twice, &first)] {
+        let accepted = text(&decided(&received(&base, ours, theirs), Decision::Accept));
+        assert_eq!(accepted.matches("It rises.").count(), 2, "{accepted}");
     }
 }
