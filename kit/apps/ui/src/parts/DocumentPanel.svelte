@@ -9,11 +9,11 @@
 -->
 <script lang="ts">
   import { keptFields, provideUnsent } from "../document/kept.svelte";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { captionGroups, changedKinds, withKind, withoutKind } from "../document/captionFields";
   import { LAYOUT, PAPERS, paperOf, withChapterSize } from "../document/fields";
   import { openGroups, setGroup } from "../document/folds";
-  import { OWN_FIELDS, whereIs } from "../document/settings";
+  import { KINDS, OWN_FIELDS, whereIs } from "../document/settings";
   import { institutionsOf, setInstitutions } from "../document/authors";
   import { tagsAmong } from "../document/editions.svelte";
   import type { OpenDocument } from "../document/open.svelte";
@@ -55,6 +55,8 @@
 
   /** What the captions and the references of each kind look like. */
   let samples = $state.raw<KindSample[]>([]);
+  /** Whether the session has given them: they come after the layout, and the fields of a kind are drawn from them. */
+  let hasSamples = $state(false);
   /** The kind whose captions and references have fields; `null` for those of the whole document. */
   let kind: string | null = $state(null);
   /** Its example; `null` when an undone change took the last block of a kind of the author's own. */
@@ -82,7 +84,10 @@
       meta = whole?.meta ?? null;
       layout = whole?.layout ?? null;
     });
-    void document.kindSamples().then((found) => (samples = found));
+    void document.kindSamples().then((found) => {
+      samples = found;
+      hasSamples = true;
+    });
     // An answer booklet is offered for a document with answer spaces.
     void document.editionsAndPoints().then((offered) => {
       hasAnswers = offered.editions.some((edition) => edition.exam.answers !== "space");
@@ -168,16 +173,21 @@
 
   /**
    * Gives the keyboard to a field: that of a part of the title block, or of the layout by its path, whose group
-   * unfolds. Settles when it has it.
+   * unfolds. Settles when it has it, however late the field shows, or when there is no such field.
    */
   export function write(name: TitlePart | string): Promise<void> {
     wanted?.done();
     return new Promise((done) => (wanted = { name, done }));
   }
 
+  // What is typed meanwhile waits for it: a panel that closes before lets it go.
+  onDestroy(() => wanted?.done());
+
   $effect(() => {
     if (!wanted || !meta || !layout || !panel) return;
     const { name, done } = wanted;
+    // What is about one kind shows with the examples: this runs again when they come.
+    if (kindOnly(name) && !hasSamples) return;
     wanted = null;
     const group = LAYOUT.find((group) => group.fields.some((field) => field.path === name));
     const place = whereIs(name);
@@ -194,6 +204,9 @@
       done();
     });
   });
+
+  /** Whether a field shows only when there are examples: the list of kinds, and what one of them has. */
+  const kindOnly = (name: string): boolean => name === KINDS || whereIs(name).kind !== null;
 
   /** The groups of the layout that are open. */
   let open = $state.raw(openGroups(localStorage));
