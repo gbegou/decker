@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { lateCalls } from "../../ui/e2e/page.mjs";
 import { start, until } from "./harness.mjs";
 import { menu } from "./steps.mjs";
 
@@ -75,5 +76,26 @@ test("a setting found opens its group and has the keyboard, that of a kind inclu
   await page.keyboard.press("Control+Shift+P");
   await page.locator(".palette input").fill("pdf");
   assert.match(await page.locator(".palette li").first().innerText(), /Export as PDF/);
+  await page.close();
+});
+
+test("a field that shows late has the keyboard once it is there, and what was typed meanwhile", async () => {
+  await writeFile(join(rig.settingsFolder, "settings.toml"), "");
+  // The fields of a kind are drawn from the examples, which the session gives later than the layout on a slow machine.
+  const { page } = await rig.open(TEXT, undefined, { prepare: (page) => lateCalls(page, "KindSamples", 1500) });
+  for (const [typed, field] of [
+    ["short plural", "captions.kinds.figure.short_plural_name"],
+    ["options for", "captions-kind"],
+  ]) {
+    await page.keyboard.press("Control+Shift+P");
+    await page.locator(".palette input").fill(typed);
+    await page.keyboard.press("Enter");
+    if (typed === "short plural") await page.keyboard.type("Figs");
+    const here = () => page.evaluate(() => document.activeElement?.getAttribute("data-field"));
+    await until(async () => (await here()) === field, `${typed} to have the keyboard`);
+    if (typed === "short plural") await until(async () => (await page.locator(`[data-field="${field}"]`).inputValue()) === "Figs", "the letters in it");
+    // The panel is made again, and asks for its examples again.
+    await page.locator("[data-pane=whole] [data-close-panel]").click();
+  }
   await page.close();
 });

@@ -26,7 +26,7 @@ export const OWN_FIELDS = {
 } as const satisfies Record<string, keyof Words>;
 
 /** The list of kinds, above the options of captions: "Options for". */
-const KINDS = "captions-kind";
+export const KINDS = "captions-kind";
 /** The kind whose panel opens for an option that only a kind has, such as its plural. */
 const SOME_KIND = "figure";
 
