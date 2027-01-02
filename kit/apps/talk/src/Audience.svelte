@@ -19,6 +19,7 @@
   import type { Showing } from "$ui/wire/Showing";
   import { say } from "$ui/words/words";
   import { deckOfFollowed } from "./decks";
+  import { passKey } from "./passedKeys";
   import type { Windows } from "./windows";
 
   interface Props {
@@ -49,6 +50,12 @@
     void deck?.close();
   });
 
+  /** The presenter's window does what a key asks. Once the talk is gone, Escape closes this window all the same. */
+  function key(event: KeyboardEvent): void {
+    if (!lost && !following?.closed) passKey(backend, session, event);
+    else if (event.key === "Escape") windows.closeThisAudience();
+  }
+
   /** The moment of what is shown: a page of a PDF stands where a slide would. */
   function momentOf(showing: Showing): Moment {
     return showing.type === "Slide" ? showing.value : { slide: showing.value.page, click: 0 };
@@ -70,6 +77,8 @@
 </script>
 
 <svelte:head><title>{say("talk.title")}</title></svelte:head>
+
+<svelte:window onkeydown={key} onkeyup={key} />
 
 <div class="audience" data-audience>
   {#if deck && presenting && moment}

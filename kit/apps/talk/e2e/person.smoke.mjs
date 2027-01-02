@@ -10,7 +10,8 @@
 
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { KEYS, onAScreen, startApp, until } from "../../ui/smoke/driver.mjs";
+import * as desktop from "../../ui/smoke/desktop.mjs";
+import { KEYS, onAScreen, processesOf, startApp, until } from "../../ui/smoke/driver.mjs";
 import * as person from "../../ui/smoke/person.mjs";
 
 const sample = fileURLToPath(new URL("../../../crates/decker-typeset/tests/samples/talk", import.meta.url));
@@ -76,11 +77,28 @@ async function screens() {
     const now = await app.run(`return ${moment("current")}`);
     await app.switchTo(audience.handle);
     await app.until(`return (${moment("audience")}) === ${JSON.stringify(now)}`, "the slides to follow");
-    await app.switchTo(presenter.handle);
-    await app.press("s");
+    // The keys work whichever window has the keyboard, and after the swap too.
+    const audienceWindow = () => person.screenWindows().find(({ title }) => title === "decker Talk");
+    const pressedThere = async (key, wanted, title) => {
+      person.toFront(audienceWindow());
+      person.pressHere(key);
+      await app.switchTo((await where()).presenter.handle);
+      await app.until(`return ${wanted}`, title);
+    };
+    await pressedThere("Left", `(${moment("current")}) === ${JSON.stringify(first)}`, "the arrow pressed in the audience's window");
+    await pressedThere("s", "true", "S pressed there");
     await stand("projector", "laptop");
-  } finally {
-    await app.stop();
+    // Nothing is clicked: the presenter's window has the keyboard by itself.
+    person.pressHere("Right");
+    await app.switchTo((await where()).presenter.handle);
+    await app.until(`return (${moment("current")}) === ${JSON.stringify(now)}`, "the arrow after the swap");
+    // The audience's window goes with the presenter's.
+    desktop.closeWindow("— decker Talk");
+    await until(async () => processesOf(app).length === 0, "decker Talk to end");
+    await app.leave();
+  } catch (error) {
+    await person.kill(app);
+    throw error;
   }
 }
 

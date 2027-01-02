@@ -24340,6 +24340,41 @@
         {
           "properties": {
             "type": {
+              "const": "PastePlain",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PasteBlocks",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "$ref": "#/$defs/BlockKind"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
               "const": "Insert",
               "type": "string"
             },
@@ -27652,6 +27687,41 @@
         }
       ]
     },
+    "TalkKey": {
+      "properties": {
+        "alt": {
+          "type": "boolean"
+        },
+        "ctrl": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "meta": {
+          "type": "boolean"
+        },
+        "released": {
+          "type": "boolean"
+        },
+        "repeat": {
+          "type": "boolean"
+        },
+        "shift": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key",
+        "released",
+        "repeat",
+        "ctrl",
+        "meta",
+        "shift",
+        "alt"
+      ],
+      "type": "object"
+    },
     "TemplateEntry": {
       "properties": {
         "description": {
@@ -28520,6 +28590,22 @@
                 }
               },
               "type": "object"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "TalkKey",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/TalkKey"
             }
           },
           "required": [

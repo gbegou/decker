@@ -140,6 +140,10 @@ export class TauriWindows implements Windows {
     void invoke("close_audience");
   }
 
+  closeThisAudience(): void {
+    this.closeAudience();
+  }
+
   placePresenter(screen: ScreenInfo, full: boolean): void {
     void invoke("place_presenter", { x: screen.x, y: screen.y, full });
   }

@@ -236,10 +236,7 @@ impl Editor<'_> {
             return Ok(change);
         }
         let (first, last) = (paragraph_of(&from)?, paragraph_of(&to)?);
-        let mut body = self.body_of(from.element)?;
-        if body.paragraphs.is_empty() {
-            body.paragraphs.push(Paragraph::default());
-        }
+        let mut body = self.body_with_text(from.element)?;
         delete_across(&mut body, (first, from.offset), (last, to.offset))?;
         // The paragraph is cut at the selection: the pasted ones go between its halves.
         let current = &mut body.paragraphs[first];

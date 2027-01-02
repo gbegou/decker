@@ -69,6 +69,9 @@ export async function press(app, ...pressed) {
   keys(...pressed);
 }
 
+/** Presses keys in whichever window has the keyboard. */
+export const pressHere = (...pressed) => keys(...pressed);
+
 /** Types a text in the window driven, where its caret is. */
 export async function type(app, text) {
   await focus(app);

@@ -20,6 +20,8 @@ export interface Windows {
   openAudience(session: SessionId, folder: string, screen: ScreenInfo | null): void;
   /** Closes the audience's window, if this window opened one. */
   closeAudience(): void;
+  /** Closes the audience's window from itself, when the talk it shows is gone. */
+  closeThisAudience(): void;
   /** Puts the presenter's window on a screen: filling it, or as an ordinary window there. */
   placePresenter(screen: ScreenInfo, full: boolean): void;
   /**
@@ -63,7 +65,10 @@ export class BrowserWindows implements Windows {
   private opened: WindowProxy | null = null;
 
   /** `port` is that of `decker serve`, which also serves the presentation's files. */
-  constructor(private readonly port: string) {}
+  constructor(private readonly port: string) {
+    // The audience's tab goes with the presenter's: it would show a slide nobody can change.
+    window.addEventListener("pagehide", () => this.closeAudience());
+  }
 
   /**
    * None: a browser cannot tell. With `?screens=1` in the address of the page it says it has
@@ -81,6 +86,10 @@ export class BrowserWindows implements Windows {
   closeAudience(): void {
     this.opened?.close();
     this.opened = null;
+  }
+
+  closeThisAudience(): void {
+    window.close();
   }
 
   placePresenter(): void {}

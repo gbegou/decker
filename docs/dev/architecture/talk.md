@@ -41,6 +41,12 @@ now and the ink so far; see
 `Presenting` pushed, asking the page of the moment as the presenter's does
 (`ui/src/talk/following.svelte.ts`). It never closes the session.
 
+**The keys work in both windows.** The system gives the keyboard to one window, and a speaker looks at the slides. The
+audience's window passes each key to the session (`Tell` with `WindowRequest::TalkKey`), and the presenter's presses it
+as its own (`talk/src/passedKeys.ts`): so it works in the app, in a browser and for a presentation that Stage holds. The
+Rust side gives the presenter's window the keyboard after the other is shown or moved, and closes the audience's when the
+presenter's is gone (`window_event` in `decker/src/apps/talk.rs`).
+
 **Freeze** (F) keeps the audience on the moment it sees while the presenter looks
 elsewhere: the presenter's window simply stops telling the host anything new, and shows
 "the audience sees" in place of the next moment. **Back to where I was** (R) returns to the

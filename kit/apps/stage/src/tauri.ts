@@ -4,7 +4,7 @@
 // It is decker Write's, but for the files it asks for: a presentation is a folder with
 // a `presentation.toml`, and what is imported is a PowerPoint file.
 
-import type { Backend, Listener } from "$ui/backend/backend";
+import type { Backend, ClipboardContents, Listener } from "$ui/backend/backend";
 import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { Push } from "$ui/wire/Push";
@@ -16,7 +16,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { readImage, readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { FileBoxes } from "$ui/backend/boxes";
-import { pngOf } from "$ui/backend/clipboard";
+import { contentsInApp } from "$ui/backend/clipboard";
 import { exportFilter, exportTitle, fileFilter, folderFilter, PRESENTATION_FILE, withExtension } from "$ui/backend/files";
 import { inPlace } from "$ui/backend/aside";
 import { passDrops, refuseStrayDrops } from "$ui/backend/dropped";
@@ -116,9 +116,8 @@ export class TauriBackend implements Backend {
     return readText().catch(() => "");
   }
 
-  async pastedPicture(): Promise<Blob | null> {
-    // The plugin gives the pixels; it refuses when the clipboard holds no picture.
-    return readImage().then(pngOf, () => null);
+  pastedRich(): Promise<ClipboardContents> {
+    return contentsInApp(readText, () => invoke<string>("pasted_html"), readImage);
   }
 
   async chooseNewDocument(name?: string, title?: string): Promise<string | null> {

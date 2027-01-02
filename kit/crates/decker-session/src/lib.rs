@@ -164,5 +164,5 @@ pub use spelling::{Checker, LanguageUse, Suggestion, SPELLING_FILE, WORDS_FILE};
 pub use spelling_document::{FoundMisspelt, Misspellings, Misspelt, MisspeltBlock, Spelling};
 pub use template::create_from;
 pub use view::{BlankPage, PageView, View};
-pub use window::WindowRequest;
+pub use window::{TalkKey, WindowRequest};
 pub use worker::Session;

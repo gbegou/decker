@@ -2,7 +2,7 @@
 // (kit/crates/decker/src/apps/write.rs), and file dialogs are those of the system.
 
 import type { Backend, ClipboardContents, Listener } from "$ui/backend/backend";
-import { contentsNow, pngOf } from "$ui/backend/clipboard";
+import { contentsInApp } from "$ui/backend/clipboard";
 import { openWritten } from "$ui/backend/written";
 import type { Call } from "$ui/wire/Call";
 import type { LibraryKind } from "$ui/wire/LibraryKind";
@@ -123,15 +123,8 @@ export class TauriBackend implements Backend {
     return writeHtml(html, text);
   }
 
-  async pastedRich(): Promise<ClipboardContents> {
-    // The plugin reads text and pictures but not HTML: the page's own clipboard is asked
-    // for that, and may refuse (a web view without it): then there is no HTML.
-    const text = await readText().catch(() => "");
-    const web = await contentsNow(() => navigator.clipboard.read());
-    const html = web?.html ?? "";
-    // With no text and no HTML, a picture is asked of the plugin.
-    const picture = web?.picture ?? (text === "" && html === "" ? await readImage().then(pngOf, () => null) : null);
-    return { text, html, picture };
+  pastedRich(): Promise<ClipboardContents> {
+    return contentsInApp(readText, () => invoke<string>("pasted_html"), readImage);
   }
 
   async chooseNewDocument(name?: string, title?: string): Promise<string | null> {

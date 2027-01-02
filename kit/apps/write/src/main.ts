@@ -3,6 +3,7 @@
 
 import { mount } from "svelte";
 import "$ui/theme.css";
+import { nameKeys } from "$ui/commands/keyNames";
 import PanelWindow from "$ui/parts/PanelWindow.svelte";
 import { panelRequestOf, windowLabel } from "$ui/panels/panels";
 import { isAlone } from "$ui/panels/documents";
@@ -13,6 +14,8 @@ import { followLanguage, startLanguage } from "$ui/words/language.svelte";
 import App from "./App.svelte";
 import { chooseBackend, chooseDocumentWindows, choosePanelWindows } from "./backend";
 
+// Before anything listens to the keyboard.
+nameKeys();
 const target = document.getElementById("app");
 if (!target) throw new Error("the page has no #app element");
 

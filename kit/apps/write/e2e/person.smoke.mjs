@@ -245,6 +245,8 @@ async function deadPage() {
   try {
     await person.type(app, "Kept ");
     await app.until(saved("Not saved"), "the change");
+    // Shown at the first letter: the page may die once the recovery copy has them all.
+    await until(async () => (await person.copiesIn(app.settingsFolder)).some((copy) => copy.includes("Kept ")), "the recovery copy");
     await person.killPage(app);
     for (const answer of ["Wait", "Close window"]) {
       const before = person.screenWindows();

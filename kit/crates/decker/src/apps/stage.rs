@@ -20,6 +20,7 @@ use tauri::{Emitter, Manager, State, WebviewWindow};
 use crate::apps::{panels, present};
 use crate::dropped;
 use crate::handed;
+use crate::pasted;
 use crate::quitting;
 use crate::shell;
 use crate::unanswered;
@@ -96,6 +97,7 @@ pub fn run(asked: Start) {
             call,
             start_document,
             dropped::take_dropped,
+            pasted::pasted_html,
             handed::take_handed,
             handed::open_another,
             quitting::quit,

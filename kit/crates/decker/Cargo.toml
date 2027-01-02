@@ -26,6 +26,7 @@ apps = [
   "dep:tauri-build",
   "dep:tauri-plugin-dialog",
   "dep:tauri-plugin-clipboard-manager",
+  "dep:arboard",
   "dep:serde",
   "dep:serde_json",
   "dep:glib",
@@ -48,6 +49,8 @@ tauri = { version = "2", features = ["protocol-asset"], optional = true }
 tauri-plugin-dialog = { version = "2", optional = true }
 # The clipboard of the system: text, and pictures pasted on a slide.
 tauri-plugin-clipboard-manager = { version = "2", optional = true }
+# What that plugin reads the clipboard with. It gives no HTML to a page, so the HTML is asked here (`pasted.rs`).
+arboard = { version = "3.7", default-features = false, optional = true }
 # The commands (`decker export`, `decker mcp`...).
 decker-cli.workspace = true
 # The sessions and the messages; the log, the reports of failures, the diagnostics.

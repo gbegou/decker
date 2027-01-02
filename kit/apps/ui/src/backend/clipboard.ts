@@ -75,3 +75,15 @@ export async function pngOf(image: Pixels): Promise<Blob | null> {
     return null;
   }
 }
+
+/**
+ * What the clipboard holds, in an app: its plugin reads text and pictures, and the program the HTML (`pasted.rs`). The
+ * page's own clipboard is not asked: a web view gives it only at once after a key, and refuses it a moment later.
+ */
+export async function contentsInApp(readText: () => Promise<string>, readHtml: () => Promise<string>, readImage: () => Promise<Pixels>): Promise<ClipboardContents> {
+  const nothing = () => "";
+  const [text, html] = await Promise.all([readText().catch(nothing), readHtml().catch(nothing)]);
+  // A browser's "copy image" gives a picture, and HTML that is its tag alone.
+  const picture = text === "" ? await readImage().then(pngOf, () => null) : null;
+  return { text, html, picture };
+}

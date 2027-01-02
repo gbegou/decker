@@ -71,12 +71,6 @@ export interface Backend {
   pasted(): Promise<string>;
 
   /**
-   * The picture the clipboard of the system holds, `null` when it holds none. A
-   * backend without it pastes no pictures.
-   */
-  pastedPicture?(): Promise<Blob | null>;
-
-  /**
    * Puts a text and its HTML on the clipboard of the system together, so that a program
    * that reads HTML (Word, a mail, a browser) keeps the headings, lists and tables, and
    * one that reads text gets `text`. A backend without it puts the text only.

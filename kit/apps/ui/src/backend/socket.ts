@@ -124,16 +124,6 @@ export class SocketBackend implements Backend {
     return navigator.clipboard.readText().catch(() => "");
   }
 
-  async pastedPicture(): Promise<Blob | null> {
-    // The browser may refuse to read the clipboard (no permission): then there is none.
-    const items = await navigator.clipboard.read().catch(() => []);
-    for (const item of items) {
-      const type = item.types.find((kind) => kind.startsWith("image/"));
-      if (type) return item.getType(type).catch(() => null);
-    }
-    return null;
-  }
-
   copyRich(text: string, html: string): Promise<void> {
     return writeRich(text, html);
   }

@@ -48,7 +48,7 @@ Inside `ui/src/`:
 | `library/` | A library open by itself: what decker Library and the managers of Write share (the list, its filters, the summaries) |
 | `icons/` | The icons, drawn for decker, and which command has which |
 | `tooltip/` | The hint shown under the mouse |
-| `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it |
+| `commands/` | The registry of commands: each command once, with its shortcut. Toolbars and shortcuts read it. `keyNames.ts`: the keys that the web view of Linux misnames (Shift+Tab), put right before anything hears them; each `main.ts` calls it first |
 | `words/` | Every word the person reads, one file for each part of the apps; each text says what it is ([the rules](../wording.md)) |
 | `parts/` | The components: pages, source editor, menu bar, toolbar, paragraph style, outline, panel of what is selected (`Inspector`), panel of the document (`DocumentPanel`), changes and comments (`Review`), find and replace (`FindBar`), problems, command palette, settings, status bar. `parts/slides/`: the canvas, the sorter, the notes, the inspector of slides and elements, present mode; for Talk the screen of a moment (`Screen`), the presenter's view (`Presenter`), the strip of slides, the notes to read |
 | `panels/` | Which panels have a window of their own (the managers of entries and notations), and where they are now |

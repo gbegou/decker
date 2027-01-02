@@ -21,7 +21,7 @@ export function menusOf(macros: Macros): Menu[] {
     {
       title: "menu.edit",
       items: [
-        "undo", "redo", "repeatLast", "|", "cut", "copy", "paste", "duplicate", "deleteSelection", "|",
+        "undo", "redo", "repeatLast", "|", "cut", "copy", "paste", "pastePlain", "duplicate", "deleteSelection", "|",
         "copyStyle", "pasteStyle", "|", "find", "selectAllElements", "selectSameKind", "|", "palette",
       ],
     },

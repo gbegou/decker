@@ -177,6 +177,20 @@ test("a PowerPoint export is presented, and its notes are written beside it", as
   const notes = await readFile(join(folder, "deck.notes.md"), "utf8");
   assert.match(notes, /# 1\n\nWelcome them\./);
   assert.match(notes, /# 3\n\nShow the chart, then \*stop\*\./);
+  // Another page clicked while a note is written keeps it, as Save does; so does the end of the talk.
+  const written = (text) => until(async () => (await readFile(join(folder, "deck.notes.md"), "utf8")).includes(text), `the note “${text}” written`);
+  await edit.click();
+  await editor.fill("Ask who has seen one.");
+  await page.locator("[data-strip-slide='1']").click();
+  await placeIs(page, "Page 1 of 3");
+  await editor.waitFor({ state: "detached" });
+  await written("# 3\n\nAsk who has seen one.");
+  assert.match(await page.locator("[data-speaker-notes]").innerText(), /Welcome them\./, "the note of the page shown");
+  await edit.click();
+  await editor.fill("Welcome them all.");
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.locator(".start").waitFor();
+  await written("# 1\n\nWelcome them all.");
 });
 
 test("Beamer's notes on the second screen: the audience sees the left half", async () => {

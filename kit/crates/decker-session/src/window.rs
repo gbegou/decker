@@ -46,4 +46,28 @@ pub enum WindowRequest {
         /// The id of the edition; `None` for the talk.
         edition: Option<String>,
     },
+    /// A key pressed or let go in the audience's window of decker Talk, for the presenter's window to do what it
+    /// does: the system gives the keyboard to either window, and the speaker looks at the slides, not at which.
+    TalkKey(TalkKey),
+}
+
+/// A key pressed or let go in a window, as the page of a window knows it.
+// Six yes-or-no answers, each on its own: a browser's key event has them so.
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, schemars::JsonSchema)]
+pub struct TalkKey {
+    /// The name of the key: `ArrowRight`, `b`.
+    pub key: String,
+    /// Whether it was let go; else it was pressed.
+    pub released: bool,
+    /// Whether the system repeats it, held down.
+    pub repeat: bool,
+    /// Whether Ctrl was held.
+    pub ctrl: bool,
+    /// Whether the command key of a Mac was held.
+    pub meta: bool,
+    /// Whether Shift was held.
+    pub shift: bool,
+    /// Whether Alt was held.
+    pub alt: bool,
 }

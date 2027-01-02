@@ -113,6 +113,25 @@ fn html_from_another_program_is_pasted_as_blocks_in_one_step() {
 }
 
 #[test]
+fn html_pasted_on_a_slide_keeps_its_lists_and_its_bold_words() {
+    let place = tempfile::tempdir().expect("a folder");
+    let (host, received) = host();
+    let slides = "[[slides]]\n\n[[slides.elements]]\ntype = \"text\"\nrect = [60.0, 60.0, 400.0, 200.0]\n";
+    std::fs::write(place.path().join("presentation.toml"), slides).expect("the presentation is written");
+    let opened = call(&host, json!({"type": "Open", "value": {"path": place.path(), "author": "Ana"}}));
+    let session = opened["value"]["session"].as_u64().expect("a number");
+    next(&received, session, "SlideDelta");
+    let html = "<p>Two <b>sites</b></p><ul><li>North<ul><li>cliff</li></ul></li></ul>";
+    let pasted = call(&host, json!({"type": "PasteHtml", "value": {"session": session, "html": html}}));
+    assert_eq!(pasted, json!({"type": "Done"}));
+    let model = call(&host, json!({"type": "SlidesModel", "value": {"session": session}}));
+    let text = model.to_string();
+    for wanted in ["sites", "North", "cliff", "\"bold\":true", "\"bullet\":1"] {
+        assert!(text.contains(wanted), "{wanted}: {text}");
+    }
+}
+
+#[test]
 fn a_formula_of_latex_is_read_as_typst_math() {
     let (host, _received) = host();
     let latex = r"\begin{equation}\label{eq:power} P = \frac{\rho g}{2} \end{equation}";

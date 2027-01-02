@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import typing as t
 
-SCHEMA_FINGERPRINT = "2569ff176c42dc85"
+SCHEMA_FINGERPRINT = "875408247cc42952"
 """Fingerprint of ``schema.json``.
 
 The program says its own in its answer to ``Hello``; if they differ, the package and the
@@ -7544,6 +7544,16 @@ class SlideCommand_Paste(t.TypedDict):
     value: "Clipboard"
 
 
+class SlideCommand_PastePlain(t.TypedDict):
+    type: t.Literal["PastePlain"]
+    value: str
+
+
+class SlideCommand_PasteBlocks(t.TypedDict):
+    type: t.Literal["PasteBlocks"]
+    value: t.List["BlockKind"]
+
+
 class SlideCommand_Insert(t.TypedDict):
     type: t.Literal["Insert"]
     value: "Text"
@@ -7936,7 +7946,7 @@ class SlideCommand_Review(t.TypedDict):
     value: "ReviewCommand"
 
 
-SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ShareRepeated", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetRowHeight", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_SetRevealClicks", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_RenameNotation", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeFields", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_SetSettings", "SlideCommand_ResizeSlides", "SlideCommand_SetMetadata", "SlideCommand_RenameTag", "SlideCommand_SetPictureInfo", "SlideCommand_ShowPictureCaption", "SlideCommand_Review"]
+SlideCommand = t.Union["SlideCommand_Place", "SlideCommand_Rotate", "SlideCommand_Nudge", "SlideCommand_Align", "SlideCommand_Distribute", "SlideCommand_Flip", "SlideCommand_AlignToSlide", "SlideCommand_DistributeOnSlide", "SlideCommand_PasteStyle", "SlideCommand_SetLocked", "SlideCommand_SetHidden", "SlideCommand_Reorder", "SlideCommand_Group", "SlideCommand_Ungroup", "SlideCommand_InsertElement", "SlideCommand_AddField", "SlideCommand_ShareRepeated", "SlideCommand_ChangeElement", "SlideCommand_ChangeAttrs", "SlideCommand_Delete", "SlideCommand_Cut", "SlideCommand_Duplicate", "SlideCommand_Paste", "SlideCommand_PastePlain", "SlideCommand_PasteBlocks", "SlideCommand_Insert", "SlideCommand_Split", "SlideCommand_JoinBackward", "SlideCommand_JoinForward", "SlideCommand_Restyle", "SlideCommand_FormatParagraphs", "SlideCommand_Indent", "SlideCommand_InsertRow", "SlideCommand_InsertColumn", "SlideCommand_RemoveRow", "SlideCommand_RemoveColumn", "SlideCommand_MergeCells", "SlideCommand_UnmergeCells", "SlideCommand_SetColumn", "SlideCommand_SetRowHeight", "SlideCommand_SetHeaderRows", "SlideCommand_FillCell", "SlideCommand_CropPicture", "SlideCommand_DrawPath", "SlideCommand_SetPath", "SlideCommand_AppearNext", "SlideCommand_AddStep", "SlideCommand_RemoveStep", "SlideCommand_MoveStep", "SlideCommand_ChangeStep", "SlideCommand_PlaceAt", "SlideCommand_RotateAt", "SlideCommand_SetReveal", "SlideCommand_SetRevealClicks", "SlideCommand_AddSlide", "SlideCommand_AddPresetSlide", "SlideCommand_MoveSlides", "SlideCommand_UseLayout", "SlideCommand_ChangeSlides", "SlideCommand_SetNotes", "SlideCommand_ReplaceFound", "SlideCommand_ReplaceAll", "SlideCommand_RenameNotation", "SlideCommand_AddLayout", "SlideCommand_RemoveLayout", "SlideCommand_RenameLayout", "SlideCommand_ChangeFields", "SlideCommand_AddTheme", "SlideCommand_RemoveTheme", "SlideCommand_RenameTheme", "SlideCommand_SetSettings", "SlideCommand_ResizeSlides", "SlideCommand_SetMetadata", "SlideCommand_RenameTag", "SlideCommand_SetPictureInfo", "SlideCommand_ShowPictureCaption", "SlideCommand_Review"]
 
 
 class SlideComment(t.TypedDict):
@@ -8539,6 +8549,16 @@ class TagSettings(_TagSettings_Optional):
 Taking = t.Literal["New", "Joined", "Same"]
 
 
+class TalkKey(t.TypedDict):
+    alt: bool
+    ctrl: bool
+    key: str
+    meta: bool
+    released: bool
+    repeat: bool
+    shift: bool
+
+
 class TemplateEntry(t.TypedDict):
     description: str
     id: str
@@ -8830,7 +8850,12 @@ class WindowRequest_PresentsEdition(t.TypedDict):
     value: "WindowRequest_PresentsEdition_Value"
 
 
-WindowRequest = t.Union["WindowRequest_Reveal", "WindowRequest_Dock", "WindowRequest_New", "WindowRequest_Presented", "WindowRequest_PresentsEdition"]
+class WindowRequest_TalkKey(t.TypedDict):
+    type: t.Literal["TalkKey"]
+    value: "TalkKey"
+
+
+WindowRequest = t.Union["WindowRequest_Reveal", "WindowRequest_Dock", "WindowRequest_New", "WindowRequest_Presented", "WindowRequest_PresentsEdition", "WindowRequest_TalkKey"]
 
 
 class Words(t.TypedDict):

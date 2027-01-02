@@ -145,6 +145,30 @@ test("the audience's window follows the presenter, and B blacks it", async () =>
   }
 });
 
+test("the keys work from the audience's window, which closes with the presenter's", async () => {
+  const { page } = await rig.open();
+  const audience = await openAudience(page);
+  await audience.bringToFront();
+  await audience.keyboard.press("ArrowRight");
+  await placeIs(page, "Slide 2 of 3 · click 0 of 2");
+  await audience.keyboard.press("PageDown");
+  await placeIs(page, "Slide 2 of 3 · click 1 of 2");
+  // A letter is a command of the talk there too.
+  const cover = () => audience.locator("[data-talk-screen=audience]").getAttribute("data-cover");
+  await audience.keyboard.press("w");
+  await until(async () => (await cover()) === "White", "the white screen");
+  await audience.keyboard.press("w");
+  await until(async () => (await cover()) === "Nothing", "the slide again");
+  // A box over the presenter's view has the keys, as when its own window has the keyboard.
+  await audience.keyboard.press("o");
+  await page.locator("[data-overview]").waitFor();
+  await audience.keyboard.press("Escape");
+  await page.locator("[data-overview]").waitFor({ state: "detached" });
+  const gone = audience.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await gone;
+});
+
 test("the timer runs from the start, pauses, and goes back to zero", async () => {
   const { page } = await rig.open();
   const timer = () => page.locator("[data-timer]").innerText();

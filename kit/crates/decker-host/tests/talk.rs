@@ -126,6 +126,12 @@ fn a_window_that_follows_a_pdf_sees_the_page_shown_and_the_ink() {
     assert_eq!(ink[0]["place"], place);
     assert_eq!(ink[0]["strokes"][0]["points"].as_array().map(Vec::len), Some(3));
 
+    // A key pressed in the audience's window goes to the presenter's, for a PDF as for a presentation.
+    let key = json!({"type": "TalkKey", "value": {"key": "ArrowRight", "released": false, "repeat": false, "ctrl": false, "meta": false, "shift": false, "alt": false}});
+    let told = call(&host, json!({"type": "Tell", "value": {"session": session, "request": key}}));
+    assert_eq!(told, json!({"type": "Done"}));
+    assert_eq!(next(&received, "Window"), key);
+
     // Closed, what was presented is forgotten.
     call(&host, json!({"type": "Close", "value": {"session": session}}));
     let refused = call(&host, json!({"type": "TalkShow", "value": {"session": session, "presenting": shown}}));

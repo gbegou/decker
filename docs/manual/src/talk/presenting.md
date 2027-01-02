@@ -32,6 +32,9 @@ Presentation remotes work too, because they send the same keys. Press **F1** to 
 
 ![Keyboard shortcuts in decker Talk](../images/talk-keys.png)
 
+The keys work in both windows, so it doesn't matter which one you clicked last. When you close the presenter view, your
+audience's window closes too.
+
 If the wrong window is on the projector, press **S** to swap them. If you've closed your audience's window, click
 **Audience window** to open it again.
 

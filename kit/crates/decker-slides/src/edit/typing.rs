@@ -93,6 +93,16 @@ impl Editor<'_> {
         body(kind).cloned().ok_or(EditError::Unfit("Select a text box or a shape first."))
     }
 
+    /// The body of an element to write in: one with no paragraph gets its first, in the middle of a shape.
+    pub(super) fn body_with_text(&self, element: ElementId) -> Result<TextBody, EditError> {
+        let mut body = self.body_of(element)?;
+        if body.paragraphs.is_empty() {
+            let align = self.is_shape(element).then_some(Align::Center);
+            body.paragraphs.push(Paragraph { align, ..Paragraph::default() });
+        }
+        Ok(body)
+    }
+
     /// Whether an element is a shape.
     fn is_shape(&self, element: ElementId) -> bool {
         self.element(element).is_ok_and(|found| matches!(found.kind, ElementKind::Shape(_)))
@@ -124,12 +134,8 @@ impl Editor<'_> {
             let (start, end) = (from.offset, to.offset);
             Operation::ReplaceText { element, part: from.part.clone(), start, end, with: text }
         } else {
-            let mut body = self.body_of(element)?;
+            let mut body = self.body_with_text(element)?;
             let (first, last) = (paragraph_of(&from)?, paragraph_of(&to)?);
-            if body.paragraphs.is_empty() && first == 0 {
-                let align = self.is_shape(element).then_some(Align::Center);
-                body.paragraphs.push(Paragraph { align, ..Paragraph::default() });
-            }
             delete_across(&mut body, (first, from.offset), (last, to.offset))?;
             let head = &mut body.paragraphs[first].text;
             head.replace(from.offset..from.offset, text).map_err(OperationError::from)?;

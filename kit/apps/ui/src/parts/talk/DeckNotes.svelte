@@ -22,10 +22,8 @@
   }
   let { notes, pdf, page, size }: Props = $props();
 
-  /** The text being edited; `null` while the note is only read. */
-  let editing = $state<string | null>(null);
-  /** Why the note could not be kept. */
-  let failure = $state<string | null>(null);
+  /** The note of this page being written, if it is. The deck holds it, which outlives this view. */
+  const draft = $derived(pdf?.draft && pdf.draft.page === page ? pdf.draft : null);
   /** The address of the picture of the right half of the page. */
   let half = $state<string | null>(null);
   /** How wide that half is shown. */
@@ -50,30 +48,22 @@
     };
   });
 
-  // Another page drops the edit begun on the one before.
+  // Another page keeps the note begun on the one before, as its button does. What could not be kept waits on its page.
   $effect(() => {
-    void page;
-    editing = null;
-    failure = null;
+    if (pdf?.draft && pdf.draft.page !== page && pdf.draft.refused === null) void pdf.keepNote();
   });
+
+  /** Drops what was written of the note. */
+  function cancel(): void {
+    if (pdf) pdf.draft = null;
+  }
 
   /** The keys of the box are its own: a letter is no command of the talk, and Escape closes it and does not end the talk. */
   function keyDown(event: KeyboardEvent): void {
     event.stopPropagation();
     if (event.key !== "Escape") return;
     event.preventDefault();
-    editing = null;
-  }
-
-  async function keep(): Promise<void> {
-    if (editing === null || !pdf || page === null) return;
-    try {
-      await pdf.setNote(page, editing);
-      editing = null;
-      failure = null;
-    } catch (error) {
-      failure = error instanceof Error ? error.message : String(error);
-    }
+    cancel();
   }
 </script>
 
@@ -85,14 +75,14 @@
   </div>
 {:else if notes.kind === "markdown"}
   <section class="markdown" aria-label={say("notes.title")} data-speaker-notes style:font-size="{size}px">
-    {#if editing !== null}
+    {#if draft}
       <!-- svelte-ignore a11y_autofocus -->
-      <textarea bind:value={editing} autofocus data-note-editor onkeydown={keyDown}></textarea>
+      <textarea bind:value={draft.text} autofocus data-note-editor onkeydown={keyDown}></textarea>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="actions" onkeydown={keyDown}>
-        <button type="button" onclick={keep}>{say("talk.keepNote")}</button>
-        <button type="button" onclick={() => (editing = null)}>{say("talk.cancelNote")}</button>
-        {#if failure}<span class="failure" role="alert">{told(failure)}</span>{/if}
+        <button type="button" onclick={() => void pdf?.keepNote()}>{say("talk.keepNote")}</button>
+        <button type="button" onclick={cancel}>{say("talk.cancelNote")}</button>
+        {#if draft.refused}<span class="failure" role="alert">{told(draft.refused)}</span>{/if}
       </div>
     {:else}
       {#if notes.text.trim() === ""}
@@ -103,7 +93,7 @@
         {/each}
       {/if}
       {#if notes.editable}
-        <button type="button" class="edit" onclick={() => (editing = notes.text)} data-tip={say("talk.editNote.help")}>
+        <button type="button" class="edit" onclick={() => page !== null && pdf?.beginNote(page)} data-tip={say("talk.editNote.help")}>
           {say("talk.editNote")}
         </button>
       {/if}

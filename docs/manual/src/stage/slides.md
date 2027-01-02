@@ -37,6 +37,13 @@ Arabic and Hebrew run from right to left. decker decides from the paragraph's fi
 starts with a Latin name or a number, set its **Text direction** in the panel. For tables, there's **Right-to-left
 columns**, which puts the first column on the right.
 
+### Pasting text
+
+Click in a box and paste: each line becomes a paragraph, with the same bullet and size as the text around it. If you copied
+a list from a web page or from Word, it stays a list, with its levels, its bold words and its links. When no text is open,
+decker adds a new text box, or a table if that's what you copied. To paste without bold, links or lists from the page,
+press **Ctrl+Shift+V**.
+
 ### More space, or less
 
 In the panel, under **Paragraphs**:

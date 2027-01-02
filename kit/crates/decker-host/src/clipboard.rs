@@ -7,7 +7,8 @@
 
 use decker_convert::html;
 use decker_convert::math::from_latex::to_typst;
-use decker_session::{Copied, CopiedPart, Input, NotCopied, Request};
+use decker_session::{Copied, CopiedPart, Input, NotCopied, Request, SlideRequest};
+use decker_slides::edit::Command as SlideCommand;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -86,6 +87,9 @@ impl Host {
                 // HTML with no text in it (a picture, a hidden element) pastes nothing.
                 if blocks.is_empty() {
                     return Ok(Reply::Done);
+                }
+                if self.presentations().contains_key(&session) {
+                    return Ok(self.send_slides(session, SlideRequest::Run(SlideCommand::PasteBlocks(blocks))));
                 }
                 self.send(session, Request::Input(Input::PasteBlocks { blocks }))
             }

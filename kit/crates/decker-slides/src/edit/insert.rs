@@ -172,7 +172,14 @@ fn made(what: NewElement, size: Size, paint: Paint) -> (Rect, ElementKind) {
         }
         NewElement::Credits => (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::Credits(Credits::default())),
         NewElement::Symbols => (part_of(size, 0.08, 0.22, 0.84, 0.7), ElementKind::Symbols(SymbolList::default())),
-        NewElement::Kind(kind) => (part_of(size, 0.25, 0.25, 0.5, 0.5), *kind),
+        NewElement::Kind(kind) => {
+            let place = match &*kind {
+                // As a new one of as many rows.
+                ElementKind::Table(own) => table(own.table.rows.len(), own.table.columns.len(), size).0,
+                _ => part_of(size, 0.25, 0.25, 0.5, 0.5),
+            };
+            (place, *kind)
+        }
     }
 }
 

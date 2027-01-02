@@ -27,7 +27,9 @@ use decker_host::pipes::Remote;
 use decker_host::{Call, Host, Push};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, Monitor, PhysicalPosition, Position, State, WebviewWindow};
+use tauri::{
+    AppHandle, Emitter, Manager, Monitor, PhysicalPosition, Position, State, WebviewWindow, Window, WindowEvent,
+};
 
 use crate::handed;
 use crate::identity;
@@ -176,17 +178,42 @@ fn info(rank: usize, screen: &Monitor, main: Option<PhysicalPosition<i32>>) -> S
 fn open_audience(app: AppHandle, query: String, folder: String, x: Option<i32>, y: Option<i32>) -> Result<(), String> {
     allow_presentation(&app, Path::new(&folder))?;
     if let Some(open) = app.get_webview_window(AUDIENCE) {
-        return show_again(&open, &query, x, y).map_err(|error| error.to_string());
+        show_again(&open, &query, x, y).map_err(|error| error.to_string())?;
+        give_keyboard(&app);
+        return Ok(());
     }
     let builder = tauri::WebviewWindowBuilder::new(&app, AUDIENCE, identity::page(App::Talk, &query))
         .title("decker Talk")
         .inner_size(960.0, 540.0)
+        .focused(false)
         .visible(false);
     let window = shell::made_alike(builder).build().map_err(|error| error.to_string())?;
     if let (Some(x), Some(y)) = (x, y) {
         full_screen_at(&window, PhysicalPosition::new(x, y)).map_err(|error| error.to_string())?;
     }
-    window.show().map_err(|error| error.to_string())
+    window.show().map_err(|error| error.to_string())?;
+    give_keyboard(&app);
+    Ok(())
+}
+
+/// Gives the presenter's window the keyboard: the system gives it to the window shown last. Some systems refuse it to
+/// a program; the audience's window then passes the keys on (`kit/apps/talk/src/passedKeys.ts`).
+fn give_keyboard(app: &AppHandle) {
+    let given = app.get_webview_window(MAIN).map(|window| window.set_focus());
+    if let Some(Err(error)) = given {
+        log::warn!("the presenter's window was not given the keyboard: {error}");
+    }
+}
+
+/// The events of the two windows. The audience's goes with the presenter's: alone, it would fill a screen with a slide
+/// that nothing changes or closes.
+fn window_event(window: &Window, event: &WindowEvent) {
+    shell::window_event(window, event);
+    if window.label() == MAIN && matches!(event, WindowEvent::Destroyed) {
+        if let Err(why) = close_audience(window.app_handle().clone()) {
+            log::warn!("the audience's window stays open: {why}");
+        }
+    }
 }
 
 /// Shows a page in the audience's window that is open, on the screen given.
@@ -301,7 +328,7 @@ pub fn run(asked: Start) {
             shell::open_windows(app)?;
             Ok(())
         })
-        .on_window_event(shell::window_event)
+        .on_window_event(window_event)
         .invoke_handler(tauri::generate_handler![
             call,
             start_document,

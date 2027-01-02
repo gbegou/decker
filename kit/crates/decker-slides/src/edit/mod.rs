@@ -82,6 +82,7 @@ mod insert;
 mod notations;
 mod painter;
 mod paragraphs;
+mod pasted;
 mod patch;
 mod path;
 mod pictures;

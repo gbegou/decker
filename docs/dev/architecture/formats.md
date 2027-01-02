@@ -23,9 +23,13 @@ an HTML fragment and reads the HTML of other programs as blocks, so that both ar
 without a browser. The session knows nothing of HTML (it does not use `decker-convert`):
 the host (`decker-host/src/clipboard.rs`) turns the selection the session gives
 (`OpenDocument::copied_parts`) into HTML, and HTML into blocks that go to the session as
-`Input::PasteBlocks`. The window only carries strings and bytes (`pastedRich`, `copyRich`
-of the backend; the decision what a paste does is `ui/src/document/clipboard.ts`: it also knows BibTeX, one formula
-of LaTeX, which `ReadLatexFormula` turns into Typst math, and columns separated by tabs).
+`Input::PasteBlocks`, or to a presentation as `Command::PasteBlocks`. There
+(`decker-slides/src/edit/pasted.rs`) each block is a paragraph that looks as the one it is pasted in, and plain text
+(`Command::PastePlain`) is a paragraph a line: the signs Word and the browsers put before the points of a list in plain
+text become its bullets and levels. The window only carries strings and bytes (`pastedRich` and `copyRich` of the
+backend; the app reads the HTML itself, in `decker/src/pasted.rs`, since a web view gives it to a page only while it
+answers the key). The decision what a paste does is `ui/src/document/clipboard.ts`, for both (`slides/paste.ts` does it on a slide): it also knows BibTeX, one formula
+of LaTeX, which `ReadLatexFormula` turns into Typst math, and columns separated by tabs.
 
 PowerPoint is the one format for presentations: `pptx` writes a `decker_slides`
 presentation and `from_pptx` reads one, sharing with Word the zip, the XML, the

@@ -107,8 +107,8 @@ impl Host {
         let event = Event::Window(request);
         match self.send(session, Request::Say(Box::new(event.clone()))) {
             Reply::Done => Reply::Done,
-            // Not a document: a presentation has nothing to wait for.
-            _ if self.presentations().contains_key(&session) => {
+            // Not a document: a presentation or a PDF has nothing to wait for.
+            _ if self.presentable(session) => {
                 (self.pusher)(Push { session, event });
                 Reply::Done
             }

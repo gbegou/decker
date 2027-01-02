@@ -16,16 +16,15 @@
 
 import type { Query } from "../wire/Query";
 import type { SlideSpan } from "../wire/SlideSpan";
-import type { Backend } from "../backend/backend";
+import type { Backend, ClipboardContents } from "../backend/backend";
 import { colorsUnder, type ThemeColors } from "./colors";
 import { naturalSize } from "./crop";
 import { CallFailed } from "../backend/backend";
 import { readLatex } from "../document/latex";
 import { localeOfNew } from "../words/language.svelte";
 import { AS_THE_DOCUMENT_SAYS } from "../document/pdf";
-import { looksLikeBibliography, textOf } from "../document/plain";
+import type { PasteMode } from "../document/clipboard";
 import type { Call } from "../wire/Call";
-import type { Clipboard } from "../wire/Clipboard";
 import type { Container } from "../wire/Container";
 import type { Diagnostic } from "../wire/Diagnostic";
 import type { Element } from "../wire/Element";
@@ -55,7 +54,7 @@ import { say } from "../words/words";
 import { findElement, findSlide } from "./model";
 import { FittedPages } from "./fittedPages.svelte";
 import { mergeSlidePages } from "./pages";
-import { placePicture } from "./pictures";
+import { pasteOn, type SlidesCopied } from "./paste";
 import { EVERYTHING, newEdition, TALK } from "../document/editions.svelte";
 import { editionsOf, slidesIn, usualEdition } from "./editions";
 import { clicksOf } from "./present";
@@ -74,7 +73,7 @@ import type { Now } from "../wire/Now";
  * text. The clipboard of the system only holds the text: when it still holds this
  * text, a paste takes the copy (with its elements and styles), not the text.
  */
-let copied: { clipboard: Clipboard; plain: string } | null = null;
+let copied: SlidesCopied | null = null;
 
 /** The size of a slide when nothing says otherwise: 16:9, as a new presentation has. */
 const USUAL_SIZE: Size = { width: 960, height: 540 };
@@ -441,30 +440,20 @@ export class OpenPresentation extends SharedFile implements SlideSource {
     if (await this.copy(true)) this.run({ type: "Cut" });
   }
 
-  /**
-   * Pastes. What decker copied comes back as it was (slides, elements, styled text);
-   * text copied in another program is typed where the caret is, or put in a new text
-   * box on the slide.
-   */
-  async paste(): Promise<void> {
-    const text = await this.backend.pasted();
-    // A clipboard with no text may hold a picture: it goes in the middle of the slide.
-    const picture = text === "" ? await this.backend.pastedPicture?.() : null;
-    if (looksLikeBibliography(text)) {
-      await this.importBibEntries(text);
-    } else if (picture) {
-      // A refusal is kept in `refused` by `addPictureData`.
-      await placePicture(this, picture, "", null).catch(() => {});
-    } else if (copied && text === copied.plain) {
-      this.run({ type: "Paste", value: copied.clipboard });
-    } else if (text !== "" && this.selection?.type === "Text") {
-      this.run({ type: "Insert", value: textOf(text.replace(/\s*\n\s*/g, " ")) });
-    } else if (text !== "") {
-      const paragraphs = text.split("\n").map((line) => ({ text: textOf(line), align: null, bullet: null, numbers: null, start: null, mark: null, rtl: null, space_before: null, space_after: null, line_spacing: null, size: null, font: null, click: null }));
-      const body = { paragraphs, align: null, shrink: false, no_wrap: false, not_bold: false };
-      const kind = { type: "Text" as const, value: { placeholder: null, body, fill: null, stroke: null } };
-      this.run({ type: "InsertElement", value: { what: { type: "Kind", value: kind }, rect: null } });
-    }
+  /** Pastes the clipboard: see `paste.ts`. With `plain`, its text alone, with no lists and no styles. */
+  paste(mode: PasteMode = "auto"): Promise<void> {
+    return pasteOn(this, copied, mode);
+  }
+
+  /** What the clipboard holds. */
+  async clipboard(): Promise<ClipboardContents> {
+    if (this.backend.pastedRich) return this.backend.pastedRich();
+    return { text: await this.backend.pasted(), html: "", picture: null };
+  }
+
+  /** Pastes what the HTML of another program says, where the selection is. */
+  pasteHtml(html: string): void {
+    this.order.change(() => this.ask({ type: "PasteHtml", value: { session: this.session, html } }));
   }
 
   /**

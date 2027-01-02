@@ -9,7 +9,7 @@
 //! can send is handled.
 
 use decker_doc::edit::Query;
-use decker_doc::{Column, Crop, Merge, Metadata, PictureChange};
+use decker_doc::{BlockKind, Column, Crop, Merge, Metadata, PictureChange};
 use decker_text::{Paint, StyleChange, Text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -91,6 +91,10 @@ pub enum Command {
     Duplicate,
     /// [`Editor::paste`].
     Paste(Clipboard),
+    /// [`Editor::paste_plain`]: text of another program, a paragraph a line.
+    PastePlain(String),
+    /// [`Editor::paste_blocks`]: what the HTML of another program says.
+    PasteBlocks(Vec<BlockKind>),
     /// [`Editor::insert`]: types a text over the selection.
     Insert(Text),
     /// [`Editor::split`]: the Enter key.
@@ -385,6 +389,8 @@ impl Editor<'_> {
                 _ => self.duplicate_elements(selection),
             },
             Command::Paste(clipboard) => self.paste(selection, clipboard),
+            Command::PastePlain(plain) => self.paste_plain(selection, &plain),
+            Command::PasteBlocks(blocks) => self.paste_blocks(selection, blocks),
             other => self.run_text(other, selection),
         }
     }

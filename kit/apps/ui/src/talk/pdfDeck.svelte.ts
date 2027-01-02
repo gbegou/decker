@@ -42,6 +42,11 @@ export class PdfDeck implements Deck {
   talk = $state.raw<PdfTalk | null>(null);
   /** The part of each page the audience sees: the left half when the right half is notes. */
   part = $state<PagePart>("Whole");
+  /**
+   * The note being written: its page and its words, and why it could not be kept the last time; `null` when none is.
+   * The view of the notes comes and goes (V, one screen), and the words stay.
+   */
+  draft = $state<{ page: number; text: string; refused: string | null } | null>(null);
   /** The notes of the pages, kept here as the presenter edits them. */
   private written = $state.raw<(string | null)[]>([]);
   /** The pictures asked so far, by page, part and width, as promises. */
@@ -170,6 +175,26 @@ export class PdfDeck implements Deck {
     return { type: "Page", value: moment.slide };
   }
 
+  /** Begins to write the note of a page, from what it says. */
+  beginNote(page: number): void {
+    this.draft = { page, text: this.written[page] ?? "", refused: null };
+  }
+
+  /**
+   * Keeps the note being written, and ends it. When it cannot be written beside the PDF, the words stay in `draft`,
+   * with why: they show again on their page.
+   */
+  async keepNote(): Promise<void> {
+    const draft = this.draft;
+    if (!draft) return;
+    try {
+      await this.setNote(draft.page, draft.text);
+      if (this.draft === draft) this.draft = null;
+    } catch (error) {
+      draft.refused = error instanceof Error ? error.message : String(error);
+    }
+  }
+
   /** Writes the note of a page into the file beside the PDF. Throws `CallFailed` when it cannot be written. */
   async setNote(page: number, text: string): Promise<void> {
     const reply = await this.backend.call({ type: "PdfSetNote", value: { session: this.session, page, text } });
@@ -180,6 +205,8 @@ export class PdfDeck implements Deck {
   }
 
   async close(): Promise<void> {
+    // The end of the talk keeps the note as it is.
+    await this.keepNote();
     if (this.owned) await this.backend.call({ type: "Close", value: { session: this.session } });
   }
 }

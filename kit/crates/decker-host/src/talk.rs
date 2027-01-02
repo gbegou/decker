@@ -100,7 +100,7 @@ impl Host {
     }
 
     /// Whether a session is open that can be presented: a presentation or a PDF.
-    fn presentable(&self, session: SessionId) -> bool {
+    pub(crate) fn presentable(&self, session: SessionId) -> bool {
         locked(&self.talks.pdfs).contains_key(&session) || self.presentations().contains_key(&session)
     }
 

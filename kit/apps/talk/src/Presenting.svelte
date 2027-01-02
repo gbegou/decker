@@ -29,6 +29,7 @@
   import type { SlideId } from "$ui/wire/SlideId";
   import { say, told } from "$ui/words/words";
   import { commandOfKey, commandsOf, type Window } from "./commands";
+  import { hearPassedKeys } from "./passedKeys";
   import { Screens } from "./screens.svelte";
   import TalkHelp from "./TalkHelp.svelte";
   import type { Windows } from "./windows";
@@ -146,6 +147,9 @@
     if (audienceAtStart) screens.place(deck.session, deck.folder);
   });
   onDestroy(() => windows.closeAudience());
+  // The keys pressed in the audience's window come here.
+  // svelte-ignore state_referenced_locally
+  onDestroy(hearPassedKeys(backend, deck.session));
 
   /** Presents another edition, from the slide shown when it has it, else from its first. */
   async function presentEdition(id: string): Promise<void> {

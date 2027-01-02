@@ -390,3 +390,31 @@ test("bold is taken back from the words of a chosen element by the same key", as
   assert.doesNotMatch(await saved(page, file), /\*\*[^*]*Deep/);
   await page.close();
 });
+
+test("lines pasted in a text stay paragraphs, and a list of a web page stays a list", async () => {
+  const { page, file } = await rig.open();
+  await typeOnSecond(page);
+  await page.evaluate(() => navigator.clipboard.writeText("One\nTwo\nThree"));
+  await page.keyboard.press("Enter");
+  await saved(page, file);
+  await page.keyboard.press("Control+v");
+  const lines = await saved(page, file);
+  for (const line of ["One", "Two", "Three"]) assert.match(lines, new RegExp(`text = "${line}"\\nbullet = 1`));
+  await page.evaluate(async () => {
+    const html = new Blob(["<ul><li>Site <b>A</b><ul><li>river mouth</li></ul></li></ul><ol><li>Collect</li></ol>"], { type: "text/html" });
+    await navigator.clipboard.write([new ClipboardItem({ "text/html": html, "text/plain": new Blob(["Site A river mouth Collect"], { type: "text/plain" }) })]);
+  });
+  await page.keyboard.press("Enter");
+  await saved(page, file);
+  await page.keyboard.press("Control+v");
+  const text = await saved(page, file);
+  for (const line of ['"Site \\*\\*A\\*\\*"\nbullet = 1', '"river mouth"\nbullet = 2']) {
+    assert.match(text, new RegExp(`text = ${line}`));
+  }
+  // As plain text, the same page has no list.
+  await page.keyboard.press("Enter");
+  await saved(page, file);
+  await page.keyboard.press("Control+Shift+v");
+  assert.match(await saved(page, file), /text = "Site A river mouth Collect"/);
+  await page.close();
+});

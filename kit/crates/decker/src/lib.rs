@@ -28,6 +28,8 @@ mod handed;
 #[cfg(feature = "apps")]
 mod identity;
 #[cfg(feature = "apps")]
+mod pasted;
+#[cfg(feature = "apps")]
 mod quitting;
 #[cfg(feature = "apps")]
 mod shell;

@@ -93,6 +93,48 @@ async function files() {
   await person.windowCalled("Copie — decker Stage").finally(alone.end);
 }
 
+/**
+ * The keys as the system sends them: Shift+Tab has another name for it than Tab, and the web view does not know it. Then
+ * texts other programs copied.
+ */
+async function keys() {
+  const file = await copied("keys");
+  const app = await opened(file);
+  try {
+    // The points of the second slide, whose last is one level in.
+    const second = await app.run("return document.querySelectorAll('[data-slide-item]')[1].dataset.slideItem");
+    await app.realClick(`[data-slide-item="${second}"]`);
+    await app.until(`return document.querySelector('.sheet[data-slide="${second}"] img')?.naturalWidth > 0 && document.querySelectorAll('rect.frame[data-element]').length > 1`, "the second slide");
+    const points = await app.run("return document.querySelectorAll('rect.frame[data-element]')[1].dataset.element");
+    await app.realClick(`rect.frame[data-element="${points}"]`);
+    await person.press(app, "Return");
+    await app.until("return document.querySelector('[data-editing]') !== null", "the text to type in");
+    await person.press(app, "ctrl+End", "Return");
+    await person.type(app, "under it");
+    await person.press(app, "Return", "shift+Tab");
+    await person.type(app, "Second");
+    // What other programs copied: lines, then a web page.
+    await person.giveClipboard("Third\nFourth");
+    await person.press(app, "Return");
+    await save(app);
+    await person.press(app, "ctrl+v");
+    await save(app);
+    await person.giveClipboard("<ul><li>a <b>site</b><ul><li>its mouth</li></ul></li></ul>", "text/html");
+    await person.press(app, "Return");
+    await save(app);
+    await person.press(app, "ctrl+v");
+    await save(app);
+    const text = await readFile(file, "utf8");
+    assert.match(text, /text = "Third"\nbullet = 0\n[^]*text = "Fourth"\nbullet = 0\n/, "lines pasted stay points");
+    assert.match(text, /text = "a \*\*site\*\*"\nbullet = 0\n[^]*text = "its mouth"\nbullet = 1\n/, "a list of a page too");
+    assert.match(text, /text = "under it"\nbullet = 1\n/, "a new point is on the level of the one before");
+    assert.match(text, /text = "Second"\nbullet = 0\n/, "Shift+Tab takes it back, and the keyboard stays in the text");
+    assert.deepEqual(await app.errors(), [], "no error in the page");
+  } finally {
+    await app.stop();
+  }
+}
+
 /** A picture comes from a box, from the window of another program, and from the clipboard. */
 async function pictures() {
   const file = await copied("pictures");
@@ -185,4 +227,4 @@ async function deadPage() {
 }
 
 if (process.platform !== "linux") console.log("skipped: these steps are done on Linux only");
-else if (!onAScreen()) await person.runParts({ files, pictures, recovery, deadPage });
+else if (!onAScreen()) await person.runParts({ files, keys, pictures, recovery, deadPage });

@@ -83,12 +83,10 @@ pub fn made_alike<'a, M: Manager<tauri::Wry>>(
 
 /// A window whose title follows its page's: the name of the document and whether it is saved show in
 /// the title bar, the taskbar and the window switcher. Tauri does not pass the page's title on. No file takes the
-/// place of the page, as a web view does with one that is dropped on it. On Linux the page is let read the clipboard: the
-/// styles of what is copied in a browser or a text editor come that way. Only the scripts of decker run in it.
+/// place of the page, as a web view does with one that is dropped on it.
 pub fn titled<'a, M: Manager<tauri::Wry>>(
     builder: WebviewWindowBuilder<'a, tauri::Wry, M>,
 ) -> WebviewWindowBuilder<'a, tauri::Wry, M> {
-    let builder = if cfg!(target_os = "linux") { builder.enable_clipboard_access() } else { builder };
     builder
         .on_document_title_changed(|window, title| {
             // A page whose web view died has an empty one: the window keeps its name, to be known by. One that is gone

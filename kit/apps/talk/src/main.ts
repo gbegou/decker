@@ -2,6 +2,7 @@
 
 import { mount } from "svelte";
 import "$ui/theme.css";
+import { nameKeys } from "$ui/commands/keyNames";
 import { followLanguage, startLanguage } from "$ui/words/language.svelte";
 import App from "./App.svelte";
 import { chooseBackend, chooseWindows } from "./backend";
@@ -10,6 +11,8 @@ import DiagnosisLayer from "$ui/parts/diagnosis/DiagnosisLayer.svelte";
 import Tooltips from "$ui/tooltip/Tooltips.svelte";
 import { speakOfSlides } from "$ui/words/words";
 
+// Before anything listens to the keyboard.
+nameKeys();
 speakOfSlides();
 const target = document.getElementById("app");
 if (!target) throw new Error("the page has no #app element");
