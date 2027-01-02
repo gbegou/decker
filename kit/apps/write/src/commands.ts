@@ -217,7 +217,7 @@ export function commandsOf(document: OpenDocument, window: Window): Registry {
       shortcut: "Mod+S",
       run: () => document.save(),
       // Also when the file was changed by someone else: the person may ask again.
-      enabled: () => document.modified || document.fileChanged,
+      enabled: () => document.modified || document.fileChanged || document.macro !== null,
       everywhere: true,
     },
     // A Typst project is a file among others of its folder: decker does not know which to copy.

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, before, test } from "node:test";
 import { start, until } from "./harness.mjs";
 import { TEXT, atEndOfMethod, caretAtRest, menu, save, status, unfold } from "./steps.mjs";
@@ -618,13 +618,15 @@ test("the address a document came with is shown, and used only once agreed to", 
 });
 
 test("a document kept as a file is saved as a folder and back, with a name typed without an ending", async () => {
-  const { page } = await rig.open(TEXT);
+  const { page, folder: mine } = await rig.open(TEXT);
   const place = await mkdtemp(join(tmpdir(), "decker-convert-"));
   // As a folder: the name is used as typed.
   const folder = join(place, "Thèse folder");
-  page.once("dialog", (dialog) => dialog.accept(folder));
+  let proposed;
+  page.once("dialog", (dialog) => ((proposed = dialog.defaultValue()), dialog.accept(folder)));
   await menu(page, "File", "saveAsFolder");
   await until(async () => (await readFile(join(folder, "document.md"), "utf8").catch(() => "")).includes("second paragraph"), "the folder to be written");
+  assert.equal(proposed, basename(mine));
   // The window goes on with the copy.
   await until(async () => (await page.title()).includes("Thèse folder"), "the copy to be open");
   // As a file: the ending is added.

@@ -82,9 +82,33 @@ test("a failing macro leaves the document as it was and shows the error", async 
   assert.equal(panel.match(/^ValueError: the figure is missing/gm)?.length, 1, panel);
   assert.match(panel, /its changes were undone/);
   assert.match(panel, /line 6/);
+  // Nothing is left to save.
+  await page.locator("[data-status=saved]", { hasText: /^\s*Saved/ }).waitFor();
   await page.keyboard.press("Control+s");
   await new Promise((resolve) => setTimeout(resolve, 500));
   assert.doesNotMatch(await readFile(file, "utf8"), /Never kept/);
+});
+
+test("Ctrl+S while a macro asks something saves once it has ended, and the message goes", async () => {
+  await put(
+    join(rig.settingsFolder, "macros"),
+    "ask_first.py",
+    '"""Ask first"""\nimport decker_kit as decker\nfrom decker_kit import fields\n\nsaid = decker.ask("Tide", place=fields.Text("Place", "Brest"))\ndecker.current().append_markdown(f"High water at {said.place}.")\n',
+  );
+  const { page, file } = await rig.open(TEXT);
+  for (const answer of ["Continue", "Cancel"]) {
+    await run(page, "Ask first");
+    const form = page.locator("[data-macro-asks]");
+    await form.waitFor();
+    await page.keyboard.press("Control+s");
+    const waits = page.locator("[data-question=save-waits]");
+    assert.match(await waits.innerText(), /will be saved when the macro Ask first ends/);
+    await form.getByRole("button", { name: answer }).click();
+    await waits.waitFor({ state: "detached" });
+    await page.locator("[data-status=saved]", { hasText: /^\s*Saved/ }).waitFor();
+    assert.match(await readFile(file, "utf8"), /High water at Brest/);
+  }
+  await page.close();
 });
 
 test("a macro that came with the document asks once before it runs", async () => {
@@ -229,7 +253,7 @@ test("the macros of an extension ask once, and again when one of its files chang
   await said("high 12");
 });
 
-test("what a macro printed keeps its height in a small window, and saving waits for an answer", async () => {
+test("what a macro printed keeps its height in a small window", async () => {
   await put(
     join(rig.settingsFolder, "macros"),
     "counts.py",
@@ -241,8 +265,6 @@ test("what a macro printed keeps its height in a small window, and saving waits 
   await page.keyboard.type("More. ");
   await run(page, "Count and ask");
   await page.getByRole("button", { name: "Continue" }).waitFor();
-  await page.keyboard.press("Control+s");
-  await page.getByText(/Saving waits until the macro/).first().waitFor();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.locator("[data-outcome=Done]").waitFor();
   const { height } = await page.locator(".macros .printed").boundingBox();

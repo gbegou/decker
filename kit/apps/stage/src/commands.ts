@@ -189,7 +189,7 @@ export function commandsOf(presentation: OpenPresentation, window: Window): Regi
       id: "save",
       shortcut: "Mod+S",
       run: () => presentation.save(),
-      enabled: () => presentation.modified || presentation.fileChanged,
+      enabled: () => presentation.modified || presentation.fileChanged || presentation.macro !== null,
       everywhere: true,
     },
     { id: "saveAs", shortcut: "Mod+Shift+S", run: window.saveAs, everywhere: true },

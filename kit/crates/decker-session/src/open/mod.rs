@@ -29,7 +29,7 @@ use decker_typeset::{Files, Patience};
 use crate::chapter_at::ChapterAt;
 use crate::companions::Companions;
 use crate::folder::{Folder, FolderError, Written};
-use crate::history::{History, Stepped};
+use crate::history::{History, OpenStep, Stepped};
 use crate::library::Library;
 use crate::notation_library::NotationLibrary;
 use crate::on_disk::OnDisk;
@@ -187,9 +187,8 @@ pub struct OpenDocument {
     spelling: Spelling,
     /// The person's library of entries, as last read.
     library: Library,
-    /// The step a script has open: the depth of the history when it began, and its name
-    /// (see `script.rs`).
-    step: Option<(usize, String)>,
+    /// The step a script has open (see `script.rs`).
+    step: Option<OpenStep>,
     /// The person's notation library, as last read.
     notation_library: NotationLibrary,
     /// How many times something else than the document changed that its pages show: a drawing

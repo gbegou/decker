@@ -9,9 +9,11 @@
 //! are looked for here, before Typst sees them, and written as what a person can recognize: the
 //! source of the formula, the missing label.
 
+use std::borrow::Cow;
+
 use decker_doc::{InSentence, Part, Says, Target};
 use decker_layout::{Counted, NameStyle};
-use decker_text::language::{french_spaces, has_decimal_comma, is_french};
+use decker_text::language::{apostrophes, french_spaces, has_decimal_comma, is_french};
 use decker_text::{
     Acronym, AcronymForm, Change, CharStyle, Inline, InlineKind, Note, Reference, Revision, Script, Text,
 };
@@ -209,10 +211,16 @@ impl Writer<'_> {
                 // Each place keeps a letter, so that the caret finds it: the space after an apostrophe is one that
                 // prints nothing.
                 let text = around.said.letters(&run.text, around.place, "\u{2060}");
-                if is_french(around.language) && !run.style.code {
-                    characters.text_from(&french_spaces(&text, around.before, around.after), origin);
-                } else {
+                if run.style.code {
                     characters.text_from(&text, origin);
+                } else {
+                    let text = apostrophes(&text, around.before, around.after, around.language);
+                    let printed = if is_french(around.language) {
+                        french_spaces(&text, around.before, around.after)
+                    } else {
+                        Cow::Borrowed(&*text)
+                    };
+                    characters.text_from(&printed, origin);
                 }
                 return styled(characters, &run.style, self.options.definitions.is_some());
             }

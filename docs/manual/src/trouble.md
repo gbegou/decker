@@ -7,7 +7,8 @@ fix it: it tells you what decker didn't understand. **View, Problems** lists the
 The list opens by itself the first time there's an error. Once you close it, it stays closed: click **3 problems** in the
 status bar to see it again.
 
-**A red box says "No value is named P."** Your formula uses a [named value](write/values.md) that doesn't exist.
+**There's a name in red, like `val.P`.** Your formula uses a [named value](write/values.md) that doesn't exist. **View,
+Problems** says which one: "No value is named P." An equation on a line of its own says so on the page, in a red box.
 Correct the name in the formula, or open **View, Notations** and add the value.
 
 **There's a name in red brackets, like `[fig:tank?]`.** Nothing has that label yet, or the entry isn't in your bibliography. Add

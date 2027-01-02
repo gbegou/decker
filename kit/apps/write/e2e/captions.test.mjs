@@ -84,6 +84,28 @@ test("one reference has a form of its own, shown as it prints there, and can nam
   await page.close();
 });
 
+test("the panel of a cross-reference that was closed stays closed when the layout changes", async () => {
+  const { page } = await rig.open(TEXT);
+  await page.getByRole("button", { name: /Cuve$/ }).click();
+  await page.keyboard.press("End");
+  for (let press = 0; press < 6; press++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  const panel = page.locator("[data-pane=inspector]");
+  await page.locator("[data-field=reference-form]").waitFor();
+  await panel.locator("[data-close-panel]").click();
+  await panel.waitFor({ state: "detached" });
+  await menu(page, "View", "toggleDocument");
+  const title = page.getByLabel("Title", { exact: true });
+  for (const words of ["One", "Two"]) {
+    await title.fill(words);
+    await title.press("Enter");
+    await until(async () => (await page.locator("[data-status=saved]").innerText()).includes("Not saved"), "the change");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal(await panel.count(), 0);
+  }
+  await page.close();
+});
+
 test("new documents start in the language chosen for them, whatever that of the interface", async () => {
   await writeFile(join(rig.settingsFolder, "settings.toml"), 'language = "fr"\n');
   const { page } = await rig.open(TEXT);

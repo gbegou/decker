@@ -32,6 +32,11 @@
 </script>
 
 {#if file.told}<Told text={file.told} onclose={() => (file.told = null)} />{/if}
+{#if file.saveWaits && file.macro}
+  <div class="question" role="status" data-question="save-waits">
+    {say(file.macro.asks ? "save.waitsAnswer" : "save.waits", { name: file.macro.name })}
+  </div>
+{/if}
 {#if file.recovery}
   <div class="question" role="alert">
     {say("recovery.question")}

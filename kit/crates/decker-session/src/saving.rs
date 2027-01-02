@@ -54,7 +54,33 @@ impl std::fmt::Debug for Saving {
     }
 }
 
+/// What a file held when a script began, with nothing unsaved: a script that fails puts the work back, which is then
+/// saved as before (`open/script.rs`).
+#[derive(Debug)]
+pub struct SavedText {
+    /// The state that was saved.
+    revision: u64,
+    /// Its text.
+    text: String,
+}
+
 impl Saving {
+    /// The state `revision` and its `text`, when it is what the file holds.
+    pub fn saved_text(&self, revision: u64, text: impl FnOnce() -> Option<String>) -> Option<SavedText> {
+        let text = text().filter(|_| !self.is_modified(revision))?;
+        Some(SavedText { revision, text })
+    }
+
+    /// Notes that what a script did was taken back: the state `revision`, whose text is `text`, is saved when it says
+    /// what the file held `before`. Not when something was saved meanwhile, by the script itself.
+    pub fn taken_back(&mut self, before: &SavedText, revision: u64, text: &str) {
+        if self.saved == before.revision && text == before.text {
+            // The recovery copy, when the script was long enough for one, is of work that is gone.
+            self.copies.forget();
+            (self.saved, self.kept) = (revision, revision);
+        }
+    }
+
     /// What a file just opened starts with, and the work an earlier run left, if it left some.
     /// `place` is where this computer keeps such work, if it is not beside the text. `is_saved` says
     /// whether a text is what the disk holds: that is no work to offer.

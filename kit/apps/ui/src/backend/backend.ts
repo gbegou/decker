@@ -105,10 +105,10 @@ export interface Backend {
 
   /**
    * Asks the person where to make a copy as a folder ("Save as a folder…"): the name
-   * the person gives is that of the folder, which decker makes; no ending is added. `null`
-   * when they change their mind.
+   * the person gives is that of the folder, which decker makes; no ending is added. `name` is
+   * proposed. `null` when they change their mind.
    */
-  chooseNewFolder(): Promise<string | null>;
+  chooseNewFolder(name?: string): Promise<string | null>;
 
   /**
    * Asks the person for a picture to put in a figure. Gives its path, or `null` when
