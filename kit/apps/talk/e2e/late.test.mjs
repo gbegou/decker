@@ -79,8 +79,12 @@ test("a picture that comes after a newer one does not take its place", async () 
     await page.getByRole("button", { name: "Edition…" }).getByText("Edition…").click();
     await page.getByRole("menu", { name: "Edition" }).getByText(name, { exact: true }).click();
   };
+  /** The question what the audience sees answers; `NaN` while one picture takes the place of another, whose address is given back. */
   const answerShown = async () => {
-    const svg = await audience.locator("[data-screen=audience] img").last().evaluate(async (image) => (await fetch(image.src)).text());
+    const svg = await audience
+      .locator("[data-screen=audience] img")
+      .last()
+      .evaluate((image) => fetch(image.src).then((found) => found.text(), () => ""));
     return Number(/<!--answer (\d+)-->/.exec(svg)?.[1]);
   };
   // The same slide is asked again at each change of edition: it may have another number.
