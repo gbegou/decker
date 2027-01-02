@@ -69,7 +69,7 @@ These go under `[layout.headings]`.
 | `numbered` | numbers the headings |
 | `numbering` | how, by example: `"1.1"`, `"I.A.1"`, `"Exercise 1"` ([more about this](write/layout.md#changing-the-layout)) |
 | `own_number_only` | prints "A." instead of "II.A." over a subsection |
-| `chapters` | starts a page at each heading of level 1, under "Chapter 1" |
+| `chapters` | starts a new page at each level 1 heading, under "Chapter 1" |
 | `keep_figure` | keeps a heading, its first words and the figure or table after them on one page |
 
 ## Headers and footers
@@ -153,12 +153,12 @@ links = true
 form = "parens"
 ```
 
-The kinds are `figure`, `panel` (a picture among several side by side), `table`, `listing`, `equation`, `section`, `chapter`,
+The kinds are `figure`, `panel` (one picture in a figure that has several), `table`, `listing`, `equation`, `section`, `chapter`,
 `appendix`, `theorem`, `lemma`, `definition`, `proof` and so on, and any you make up yourself. Each takes the options that
 make sense for it: an equation has a `label`, but no `separator`.
 
-Every option except `size`, `no_break` and `links` can be `"auto"`. For a kind, that means the same as the rest of the document.
-For the document, decker follows your language.
+Where an option is a choice between words, `"auto"` is one of them. For a kind, it means the same as the rest of the document.
+For the whole document, decker then does what's usual in your language.
 
 | In `[layout.captions]` | What it does |
 |---|---|
@@ -202,9 +202,9 @@ style = "apa"
 | Option | What it does |
 |---|---|
 | `grid` | draws lines around every cell |
-| `top` | moves figures and tables with a caption to the top of a page |
+| `top`, `bottom` | moves figures and tables with a caption to the top of a page, or to its foot; with both, to the nearest |
 | `links` | makes the symbols in formulas clickable, if you print a list of symbols |
-| `order` | how the lists of symbols and acronyms are sorted: `"listed"` (as in the notations manager), `"alphabetical"` or `"first-use"` |
+| `order` | how the lists of symbols and acronyms are sorted: `"listed"` (as in the Notations window), `"alphabetical"` or `"first-use"` |
 | `title` | the heading over the list of symbols |
 | `style` | the citation style: a name such as `"ieee"` or `"apa"`, or a `.csl` file in the document folder |
 

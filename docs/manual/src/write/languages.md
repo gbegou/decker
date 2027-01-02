@@ -2,9 +2,12 @@
 
 ## Setting the document language
 
-A new document is in the same language as decker's menus, or in the one you choose under **New document language** in
-**File, Settings…**. Check this first: in the wrong language, every word gets a red line. Choose **View, Document and layout** and set the **Language**. decker uses it for hyphenation, quotation marks,
-spell checking and the words it adds itself, such as "Figure" and "Contents".
+To change your document's language, choose **View, Document and layout** and set the **Language**. If every word has a red line
+under it, that's what to check first. decker uses the language for hyphenation, quotation marks, spell checking and the words
+it adds itself, such as "Figure" and "Contents".
+
+A new document is in the same language as decker's menus, unless you choose another one under **New document language** in
+**File, Settings…**.
 
 The status bar always shows the language at the cursor.
 

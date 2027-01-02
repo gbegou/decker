@@ -35,7 +35,8 @@ Presentation remotes work too, because they send the same keys. Press **F1** to 
 
 ![Keyboard shortcuts in decker Talk](../images/talk-keys.png)
 
-If the wrong window is on the projector, press **S** to swap them. If you've closed your audience's window, click
+If the wrong window is on the projector, press **S** to swap them. decker remembers this for the next time you use the same
+screens. If you've closed your audience's window, click
 **Audience window** to open it again.
 
 ## The time and your notes
@@ -46,8 +47,8 @@ Press **T** to start or stop the timer, and click **Reset timer** to set it back
 ## Rehearsing
 
 Go to the first slide, click **Rehearse**, and give your talk. Click **Rehearse** again when you finish, and decker
-shows how long you spent on each slide. The next time you present, it says **On time** while you keep to those times, and how
-far ahead or behind you are when you don't.
+shows how long you spent on each slide. The next time you present, you see whether you're **On time**, or how far ahead or
+behind you are.
 
 ## Changing a slide during the talk
 
@@ -56,8 +57,8 @@ If you started the talk from decker Stage, anything you change there shows up in
 ## Presenting another edition
 
 If your presentation has [editions of its own](../editions.md#slides), such as a short version, click **Edition…** in the
-presenter view and choose one. **Every slide** leaves nothing out, not even drafts. You can do it in the middle of your talk: you stay on the current slide if that edition has it, and your
-audience only sees the slides.
+presenter view and choose one. **Every slide** leaves nothing out, not even drafts. You can do this in the middle of your talk.
+You stay on the current slide if that edition has it, and your audience doesn't see the list.
 
 To start with an edition from decker Stage, choose it under **View, Edition…** before you press **F5**.
 

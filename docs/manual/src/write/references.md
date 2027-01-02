@@ -17,7 +17,7 @@ Keep typing to shorten the list:
 | `@C_d` | a notation, from its symbol (`@Cd` works too) |
 | `@disch` | a notation or an acronym, from its name or a word in its description |
 
-Once you've typed something, the list also looks in your [bibliography library](../library/bibliography.md) and your
+Once you've typed a letter, the list also looks in your [bibliography library](../library/bibliography.md) and your
 [notation library](../library/notations.md). Choose something from there, and decker adds it to the document.
 
 Choose with **↑** and **↓**, and press **Enter**. decker writes "Equation (2)", "Figure 1" or "[3]", and corrects the
@@ -26,8 +26,8 @@ numbers when things move.
 You can also open the list with **Insert, Citation or cross-reference**. Changed your mind? Press **Escape**: the list
 closes and nothing stays in your text.
 
-You can refer to something you haven't written yet: type `[@fig:tank]`, and the reference gets its number as soon as a
-figure has the label `fig:tank`. Until then it's red on the page, and **View, Problems** says that no figure has this label.
+You can refer to something you haven't written yet: type `[@fig:tank]`. It prints [in red](#broken-cross-references-and-citations)
+until a figure has the label `fig:tank`, and then it gets the number.
 
 ## Labels
 
@@ -69,9 +69,9 @@ You'll find the same labels in the source (**View, Source**) and in LaTeX, Typst
 Double-click a cross-reference or a citation to select it. In the panel you can then:
 
 - for a **citation**, cite other entries with it, or point to a place in the paper ("p. 12");
-- for a **cross-reference**, change its **Format**. Each choice shows what it prints there, with the real number and page: for an equation, choose "(2.3)" to
-  write "from (2.3) we get" instead of "from Equation (2.3) we get". The first one follows the
-  [layout](layout.md#captions-and-cross-references), which sets the format of all the others;
+- for a **cross-reference**, change its **Format**. The list shows what each choice prints here, with the real number and page.
+  For an equation, choose "(2.3)" to write "from (2.3) we get" instead of "from Equation (2.3) we get". The choice marked
+  *(layout)* does what the [layout](layout.md#captions-and-cross-references) says for all of them;
 - point a cross-reference to several things. Type their labels in **Refers to**, with commas between them: `fig:tank, fig:pump`
   prints "Figures 1 and 2", and three in a row print "Figures 1–3".
 
@@ -105,11 +105,11 @@ Page numbers, footnotes and citation numbers are always up to date.
 
 ## Broken cross-references and citations
 
-If your bibliography is still empty, the list tells you how to fill it. If it doesn't find what you type after **@**, it
-says so. A paper must be in your [bibliography](bibliography.md)
-before you can cite it. If you didn't mean to refer to anything, as with a user name, type a space to keep the text
-as it is. If the list is still open, because decker did find something, press **Escape**.
-
 If a cross-reference points to a label that doesn't exist, or a citation to an entry you don't have, you see the name in
 red, such as `[fig:tank?]`. That's fine while you're writing: as soon as something has that label, the number takes its
-place. Until then, **View, Problems** lists it, and it's red in the PDF too. On [the command line](../command-line.md), `decker check` lists them too.
+place. Until then, **View, Problems** lists it, and it's red in the PDF too. So before you send your work, look at that list,
+or run [`decker check`](../command-line.md#checking).
+
+If the list says it finds nothing for what you typed after **@**, the paper probably isn't in your
+[bibliography](bibliography.md) yet: add it there first. If you didn't mean to refer to anything, as with a user name, type a
+space to keep the text as it is. When the list stays open, press **Escape**.

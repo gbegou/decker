@@ -111,8 +111,8 @@ ${speaker}
 
 ## decker Library
 
-These keys are for the bibliography. The notations window has only **Undo, redo**, **Help** and
-**Close window**.
+These keys are for the bibliography. The notations and pictures windows have **Open file**, **Undo, redo**, **Help** and
+**Close window** too. With notations, you can also use **Settings**, and with pictures, **Search**.
 
 | Keys | What they do |
 |---|---|

@@ -1,5 +1,8 @@
 # Figures, tables and drawings
 
+This page also covers [computer code](#computer-code). To refer to any of them in your text, see
+[Cross-references and citations](references.md).
+
 ## A figure
 
 Choose **Insert, Figure…** and pick a picture (PNG, JPEG, SVG or PDF), or paste one. decker copies it into your
@@ -35,8 +38,8 @@ looks like the page.
 
 ### Picture captions and credits
 
-You can store a [caption and a credit](../glossary.md#caption-and-credit) with the picture itself. They stay with it wherever you use it, whether or not
-you print them:
+You can store a [caption and a credit](../glossary.md#caption-and-credit) with the picture itself. They stay with it wherever
+you use it, whether or not you print them:
 
 - **Picture caption** is the caption every figure with this picture starts from. If you change it, the figures that
   still have the old wording change too. What you type under a figure on the page belongs to that figure only.
@@ -48,7 +51,8 @@ Many photo files already say who took them. If yours does, the panel shows it, a
 the empty fields. decker reads this on your computer and sends nothing.
 
 If you use a picture in several documents, **Send to library** keeps it, with its caption and credit, in your [picture
-library](../library/pictures.md). The caption is the one in **Picture caption**; if that field is empty, it's what you typed under the figure. **Insert, Picture from library…** puts it in another document.
+library](../library/pictures.md). **Insert, Picture from library…** puts it in another document. The caption it keeps is the one
+in **Picture caption** or, if that field is empty, what you typed under the figure.
 
 To print all the credits in one place, choose **Insert, List of picture credits**. The list says which figures each
 credit is for, and includes the ones you don't show under a figure.

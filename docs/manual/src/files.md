@@ -1,14 +1,16 @@
 # Files and formats
 
+This page says what decker's files are, where your settings are kept, and how to work with a document as a plain folder.
+
 | File | What it is |
 |---|---|
 | `.dkw` | a document of decker Write |
 | `.dks` | a presentation of decker Stage |
 | `.dkl` | layouts and themes, without slides |
 | `.bib` | a [bibliography library](library/bibliography.md), which other programs read too |
-| `.toml` | a [notation library](library/notations.md) |
+| `.toml` | a [notation library](library/notations.md), or `pictures.toml` in a [picture library](library/pictures.md)'s folder |
 
-Each file holds everything it needs, so you can send that one file and nothing will be missing.
+A document, a presentation or a layouts file holds everything it needs, so you can send that one file and nothing will be missing.
 
 ## Opening, closing and unsaved work
 
@@ -123,16 +125,18 @@ If you remove decker, the folder stays.
 
 decker's menus and messages are in English or French. It starts in your computer's language if it has it, and in English
 otherwise. To change it, use **Interface language** at the bottom of the start screen, or **File, Settings…** in Write and Stage,
-the options in decker Library, or the help (**?**) in decker Talk. The window changes at once, and the other decker programs
+**Settings** in decker Library, or the help (**?**) in decker Talk. The window changes at once, and the other decker programs
 follow the next time you start them.
 
 A new document or presentation starts in the interface language. To always start in another one, choose it under **New document
-language** in **File, Settings…**. English (US) also starts on US Letter paper. Each document then has
-[its own language](write/languages.md), and changing these settings never changes one you already have.
+language** in **File, Settings…**. With English (US), new documents are on US Letter paper too. Each document then has
+[its own language](write/languages.md), and these settings never change one you already have.
 
 The [commands in a terminal](command-line.md) answer in this language too.
 
 The French is a first draft. Anyone can correct it or add a language: it's one text file, and the developer guide explains how.
+
+## When decker goes online
 
 decker goes online for three things only, and only when you ask: to look up a DOI, to
 [share a document](write/versions.md#working-with-others) through a git repository, and to download

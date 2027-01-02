@@ -10,7 +10,7 @@ panel starts with your document itself: title, authors, abstract, keywords, date
 
 Pick your journal in **Base layout**: JFM, Elsevier, IEEE, APS (REVTeX), Springer, MNRAS, A&A, AAS, ACM, AMS and others. There's
 also a plain article in A4 or US Letter, and a **Technical report**: wider margins, headings in a font without serifs, and the title
-and the current section at the top of each page. The pages change at once, and you can go back.
+and the current section at the top of each page. The pages change right away, and you can undo it.
 
 What you see is close to the journal, not identical: the journal typesets your paper itself. When you
 [export to LaTeX](export.md), decker uses the journal's own class, with its commands for authors and institutions.
@@ -36,8 +36,8 @@ document's title becomes the subject line, in bold. decker writes "Subject:" bef
 
 The other parts are paragraphs with a style of their own. In a letter, the style list in the toolbar also has **Sender**,
 **Recipient**, **Place and date**, **Signature** and **Enclosures**. Start with the sender, the recipient and the date, in the order
-you like: the subject goes right under them. In an address, **Enter** starts a new line, and a second **Enter** leaves it. A signature has room above it to
-sign, and decker writes "Enclosures:" for you.
+you like: the subject goes right under them. In an address, **Enter** starts a new line, and a second **Enter** leaves it.
+decker leaves room to sign above the signature, and writes "Enclosures:" for you.
 
 In French, the recipient, the date and the signature go on the right. Change the document's language and they move.
 
@@ -62,7 +62,7 @@ you keep open. A dot on a folded group means you've changed something in it. If 
 - **Math font**: leave it empty and decker uses the font that goes with your text, when there's one: Garamond-Math
   with EB Garamond, TeX Gyre Termes Math with Times. Without that font, or if your text font has no match, decker uses New Computer
   Modern Math. The field also lists the math fonts on your computer. If you choose one, decker copies it into the
-  document's `fonts` folder, so your pages are the same everywhere. If you then share the document, you're giving the font away with it:
+  document's `fonts` folder, so your pages are the same everywhere. If you then share the document, the font goes with it, so
   check that its license allows that.
 - **Watermark**: a word across each page, such as "DRAFT".
 - **Chapter headings**: each Heading 1 starts a new page, under "Chapter 1".
@@ -85,22 +85,31 @@ you keep open. A dot on a folded group means you've changed something in it. If 
 
 ### Captions and cross-references
 
-Two groups decide how "Figure 1. The tank" looks under a picture, and what your text says when it refers to it. Both show
-an example in the document's language, which changes as you choose.
+The group **Captions** decides how "Figure 1. The tank" looks under a picture. **Cross-references** decides what your text
+says when it refers to that figure. Both show an example that changes as you choose.
 
-Start with **Options for: All kinds**. Then pick a kind, such as **Table** or **Lemma**, to change only that one. Anything
-you leave on **As for all kinds** follows the rest.
+At the top of each group, **Options for** says what you're changing. Start with **All kinds**. Then pick one, such as
+**Table** or **Lemma**, if it should look different: it's marked *(own options)* from then on. Whatever you leave on
+**As for all kinds** follows the rest.
+
+In **Captions**:
 
 - **Starts with**: **Word and number** is "Figure 1", **Short word and number** is "Fig. 1". You can also have the number only,
   or nothing. An equation has the number only until you change it here.
 - **Separator**: what goes between the number and the caption. By itself it follows your language: "Figure 1. The tank" in
   English, "Figure 1 – La cuve" in French.
-- **Word and number style** (the "Figure 1" part, in bold for example), **Size**, **Position** and **Alignment** set the look. Tables have their caption above and figures
-  below, unless you choose.
-- **Word** and **Short word**, for one kind: what you'd rather call it, such as "Plate" and "Pl." Fill in their **Plural** too, or
-  "Plates 1 and 2" becomes "Plate 1 and Plate 2".
-- **Cross-references, Form**: the same choices for your text, plus **Number in parentheses**, "(1)", and **Section title**.
-  **Page number** adds the page: "Figure 1 on page 12". If your captions say "Thm. 1", choose the short word here too.
+- **Word and number style** is for the "Figure 1" part, which you might want in bold. **Size** is compared with your text:
+  0.9 is a little smaller.
+- **Position**: tables have their caption above and figures below, until you choose. **Alignment** centers a short caption and
+  justifies a long one, unless you pick something else.
+- **Word** and **Short word** are there once you've picked a kind. Type what you'd rather call it, such as "Plate" and "Pl."
+  Fill in **Plural** and **Short plural** too, or "Plates 1 and 2" becomes "Plate 1 and Plate 2".
+
+In **Cross-references**:
+
+- **Form** has the same choices as **Starts with**, plus **Number in parentheses**, "(1)", and **Section title**. If your captions
+  say "Thm. 1", choose the short word here too.
+- **Page number** adds the page: "Figure 1 on page 12".
 - **First letter**: French, Spanish, Italian and Portuguese write "la figure 1" with a small letter, and a capital where a
   sentence starts. English and German always have a capital.
 - **Word and number together** keeps "Figure" and "1" on the same line.
@@ -108,14 +117,14 @@ you leave on **As for all kinds** follows the rest.
 
 [One cross-reference](references.md#changing-one) can differ from all this.
 
-Journal layouts come with their journal's own captions: "Fig. 1" in IEEE, "TABLE I" over a table. If you export to LaTeX for a
-journal, its class still decides how captions look there, and decker tells you when that differs from what you chose. Word
-keeps all of it. Pandoc keeps the words and separators, but chooses the size, style and position itself.
+Journal layouts have their journal's own captions: "Fig. 1" in IEEE, "TABLE I" over a table. If you export to LaTeX for a
+journal, its class still decides how captions look there, and decker tells you when that differs from what you chose. A Word
+file keeps all your choices. Pandoc keeps the words and separators, but chooses the size, style and position itself.
 
 ### Calibri and Arial
 
-If your text is in Calibri, decker prints it in Carlito. For Arial and Helvetica, it uses Liberation Sans. Their letters have the
-same width, so your lines end at the same words. A Word file in one of these fonts keeps it when you import it, and when you
+If your text is in Calibri, decker prints it in Carlito. For Arial and Helvetica, it uses Liberation Sans. Each letter is as
+wide as in the original, so your lines end at the same words. A Word file in one of these fonts keeps it when you import it, and when you
 export it again. To print in the original font, put its file in the document's `fonts` folder.
 
 ### Fonts for other scripts

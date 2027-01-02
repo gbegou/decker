@@ -3,18 +3,19 @@
 Some everyday words mean something precise in decker. If you wonder what an edition is, or how a version differs from a
 variant, look here. Each word has a short explanation and a link to the page that says more.
 
-[Acronym](#acronym) · [Alt text](#alt-text) · [Anonymous copy](#anonymous-copy) · [Answer booklet](#answer-booklet) · [Answer key](#answer-key) ·
-[Answer space](#answer-space) ·
-[Assistant](#assistant) · [Bank](#question-bank) · [Block](#block) · [Build](#build) · [Caption](#caption-and-credit) ·
+[Acronym](#acronym) · [Alt text](#alt-text) · [Anonymous copy](#anonymous-copy) · [Answer booklet](#answer-booklet) ·
+[Answer key](#answer-key) · [Answer space](#answer-space) · [Assistant](#assistant) · [Audience window](#presenter-view) ·
+[Bank](#question-bank) · [Base layout](#layout) · [Bibliography](#entry) · [Block](#block) · [Build](#build) · [Caption](#caption-and-credit) ·
 [Chapter file](#chapter-file) · [Citation](#citation) · [Citation key](#citation-key) · [Click](#click) ·
 [Companion files](#document-folder) · [Computed value](#computed-value) · [Conflict](#conflict) · [Credit](#caption-and-credit) ·
-[Cross-reference](#cross-reference) · [Definitions file](#definitions-file) · [.dks](#dkw-and-dks) · [.dkw](#dkw-and-dks) ·
-[Document folder](#document-folder) · [Draft](#draft) · [Edition](#edition) · [Element](#element) · [Entry](#entry) ·
+[Cross-reference](#cross-reference) · [Definitions file](#definitions-file) · [.dkl, .dks, .dkw](#dkw-and-dks) ·
+[Document folder](#document-folder) · [Draft](#draft) · [Edition](#edition) · [Element](#element) · [Entry](#entry) · [Every slide, Everything](#edition) ·
 [Extension](#extension) · [Handout](#talk-and-handout) · [Keyword](#keyword) · [Label](#label) · [Layout](#layout) ·
-[Library](#your-library) · [Macro](#macro) · [Manager](#manager) · [Named value](#named-value) · [Notation](#notation) ·
-[Notes](#notes) · [Outline](#outline) · [Panel](#panel) · [Placeholder](#placeholder) · [Presenter view](#presenter-view) · [Problems](#problems) ·
-[Proposal](#proposal) · [Receive](#send-and-receive) · [Section](#section) · [Send](#send-and-receive) ·
-[Shared place](#shared-place) · [Show in](#show-in) · [Solution](#solution) · [Source](#source) · [Speaker notes](#notes) · [Strip](#strip) ·
+[Library](#your-library) · [List of symbols](#symbol) · [Macro](#macro) · [Manager](#manager) · [Named value](#named-value) · [Notation](#notation) ·
+[Notes](#notes) · [Outline](#outline) · [Panel](#panel) · [Placeholder](#placeholder) · [Poster frame](#poster-frame) ·
+[Presenter view](#presenter-view) · [Problems](#problems) · [Properties](#panel) · [Proposal](#proposal) · [Receive](#send-and-receive) · [Section](#section) · [Send](#send-and-receive) ·
+[Shared place](#shared-place) · [Show in](#show-in) · [Solution](#solution) · [Source](#source) ·
+[Speaker notes](#notes) · [Strip](#strip) · [Subfigure](#panel) ·
 [Summary](#summary) · [Symbol](#symbol) · [Tag](#tag) · [Talk](#talk-and-handout) · [Template](#template) · [Theme](#theme) ·
 [Tracked change](#tracked-change) · [Values file](#values-file) · [Variant](#variant) · [Version](#version)
 
@@ -23,7 +24,7 @@ variant, look here. Each word has a short explanation and a link to the page tha
 ### Edition
 
 A copy of your work for one kind of reader, such as the client or your team. You keep a single file, and each edition
-prints what its reader should see. See [Editions](editions.md).
+prints what its reader should see. *Everything* leaves nothing out; for slides, it's called *Every slide*. See [Editions](editions.md).
 
 ### Tag
 
@@ -33,8 +34,8 @@ readers. To find an entry or a notation, you give it [keywords](#keyword).) See 
 
 ### Show in
 
-The command that puts tags on a paragraph or a slide. With **Show in**: `in-house`, only the
-editions that show that tag have it. If you give several tags, one of them is enough. In the file, it's called `only`.
+The command that puts tags on a paragraph or a slide. Type `in-house` there, and only the editions that show this tag will
+have it. If you give several tags, an edition needs to show only one of them. In the file, this is written `only`.
 See [Say who gets a block](editions.md#say-who-gets-a-block).
 
 ### Talk and handout
@@ -49,8 +50,8 @@ slide* prints it. See [Who sees a slide](stage/slides.md#who-sees-a-slide).
 
 ### Variant
 
-The same document with other numbers, usually an exam, so that neighbors can't copy from each other. An edition changes
-what is printed; a variant changes the numbers. You can combine them: *Answer key B* is the edition *Answer key* with variant B's
+The same document with other numbers, usually an exam, so that neighbors can't copy from each other. An edition chooses
+which parts to print; a variant changes the numbers. You can combine them: *Answer key B* is the edition *Answer key* with variant B's
 numbers. See [Make variant B](write/exams.md#make-variant-b).
 
 ### Solution
@@ -66,8 +67,8 @@ points. See [Leave room for the answers](write/exams.md#leave-room-for-the-answe
 ### Answer booklet
 
 An edition with the answer spaces alone, each with its question number, to hand out beside the questions. If you'd rather have
-everything in one, print the *Paper with answer spaces*. See [Print an
-answer booklet](write/exams.md#print-an-answer-booklet).
+everything in one, print the *Paper with answer spaces*. See [Print an answer
+booklet](write/exams.md#print-an-answer-booklet).
 
 ### Answer key
 
@@ -113,9 +114,9 @@ work is a [citation](#citation). See [Cross-references and citations](write/refe
 
 ### Caption and credit
 
-The caption says what a figure shows. What it starts with, such as "Figure 1", is [your choice](write/layout.md#captions-and-cross-references). The credit says who made the picture. decker can store both with the picture, so
-they come along when you use it again. See [Picture captions and
-credits](write/figures.md#picture-captions-and-credits).
+The caption says what a figure shows, and the credit says who made the picture. decker can store both with the picture, so they
+come along when you use it again. You can also choose [how captions look](write/layout.md#captions-and-cross-references). See
+[Picture captions and credits](write/figures.md#picture-captions-and-credits).
 
 ### Alt text
 
@@ -134,8 +135,8 @@ See [Writing in the source](source.md).
 
 ### Panel
 
-The column on the right where you change what you've selected. In a figure with several pictures, each picture is a panel too:
-(a), (b)… See [Writing](write/writing.md) and [A figure](write/figures.md#a-figure).
+The column on the right where you change what you've selected. **View, Properties** shows or hides it. In a figure with
+several pictures, each picture is called a panel too, (a), (b)…, or a **Subfigure** in the caption settings. See [Writing](write/writing.md) and [A figure](write/figures.md#a-figure).
 
 ### Problems
 
@@ -146,7 +147,7 @@ without points. The list is under **View, Problems**. See [When something goes w
 
 ### Entry
 
-One item in your bibliography: an article, a book, a thesis. See [The bibliography](write/bibliography.md).
+One item in your bibliography, which is the list of works you can cite: an article, a book, a thesis. See [The bibliography](write/bibliography.md).
 
 ### Citation
 
@@ -233,6 +234,10 @@ themes](stage/layouts.md).
 A dashed box where a layout expects your title or your text. An empty one says "Click to add a title", and your audience
 never sees it. See [Layouts and themes](stage/layouts.md).
 
+### Poster frame
+
+The still picture that stands for a video where it can't play, as in a PDF. See [What goes on a slide](stage/elements.md).
+
 ### Strip
 
 The column of small slides at the left in decker Stage. See [Slides](stage/slides.md).
@@ -260,8 +265,8 @@ document, notes are footnotes. See [Speaker notes](stage/slides.md#speaker-notes
 
 ### Presenter view
 
-Your own screen during a talk, with the current slide, the next click, your notes and the time. See
-[Presenting](talk/presenting.md).
+Your own screen during a talk, with the current slide, the next click, your notes and the time. Your audience sees only the
+slide, in the **Audience window**. See [Presenting](talk/presenting.md).
 
 ## Working with others
 
@@ -305,7 +310,8 @@ you can undo what it does. See [Working with an AI assistant](assistant.md).
 
 ### Proposal
 
-A change that waits for your yes, usually from an assistant. See [Tracked changes](write/review.md#tracked-changes).
+A change that waits for your yes, usually from an assistant. It's shown as a tracked change, or beside the entry in your
+library. See [Tracked changes](write/review.md#tracked-changes).
 
 ## Files
 

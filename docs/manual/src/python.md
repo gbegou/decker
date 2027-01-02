@@ -147,9 +147,9 @@ with decker.open("pendulum") as doc:
 
 `doc.layout` gives you all the options as they are now. If you misspell one, you get an error that lists the right names.
 
-`doc` has no methods to edit the bibliography or your Typst definitions, and it can only add notations from LaTeX. If your document is a
-[folder](files.md#a-folder-instead-of-a-file), your script can write `references.bib`, `notations.toml`, `values.toml` and `definitions.typ` itself.
-Call `doc.reload()` afterwards.
+`doc` can't edit the bibliography or your Typst definitions, and it can only add notations from LaTeX. If your document is a
+[folder](files.md#a-folder-instead-of-a-file), your script can write `references.bib`, `notations.toml`, `values.toml` and
+`definitions.typ` itself. Call `doc.reload()` afterwards.
 
 ## Numbering on demand
 

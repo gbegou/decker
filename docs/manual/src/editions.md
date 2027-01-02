@@ -8,7 +8,7 @@ It works the same way everywhere:
 
 - You put **tags** on what isn't for everyone. A tag is a word you make up, such as `in-house`. Name it after the copy
   that shows it.
-- An **[edition](glossary.md#edition)** shows some tags. It prints what has one of them, and everything that has no tag.
+- An **[edition](glossary.md#edition)** shows some tags. It prints whatever has one of them, and everything without a tag.
 
 So something without tags is always there, and you only tag the exceptions.
 
@@ -16,13 +16,13 @@ So something without tags is always there, and you only tag the exceptions.
 
 ### Say who gets a block
 
-Click in the paragraph, or select several blocks. Choose **Format, Show in…**, and type a tag. If your document has tags already, click one
-instead. A block can have several.
+Click in the paragraph, or select several blocks. Choose **Format, Show in…**, and type a tag. If your document has tags
+already, click one instead. A block can have several.
 
 ![A paragraph for one edition](images/write-show-in.png)
 
-A new block gets tags by itself in two cases: you press **Enter** at the end of a tagged block, or you insert it between two blocks with the
-same tags.
+A new block gets tags by itself in two cases: you press **Enter** at the end of a tagged block, or you insert it between two
+blocks with the same tags.
 
 Tags add up when one block is inside another. A paragraph tagged `long` inside a part tagged `in-house` is only in the editions
 that show both. The panel tells you when what you selected is inside a tagged part.
@@ -51,9 +51,12 @@ Your tags are listed under the editions. To rename one, type the new name there:
 
 ### Numbers
 
-Equations, figures, tables, notes and theorems in a tagged block have numbers of their own, starting with the tag's first letter: an
-equation tagged `in-house` is Equation (I1). Equations that share a number there are (I1a) and (I1b). That way, Equation (3) is the same
-equation in every copy. Headings in a tagged block have no number. If a block has several tags, the first one that the edition shows gives the letter.
+Equations, figures, tables, notes and theorems in a tagged block have numbers of their own, starting with the tag's first
+letter: an equation tagged `in-house` is Equation (I1). That way, Equation (3) is the same equation in every copy. Headings in
+a tagged block have no number.
+
+Equations that share a number there are (I1a) and (I1b). If a block has several tags, the letter comes from the first one that
+the edition shows.
 
 To use another letter, type it next to the tag in the **Tags** list. If you'd rather count a tag with everything else, check
 **Number with the rest**: the numbers after it then differ from one copy to the next.
@@ -116,13 +119,14 @@ decker asks which **Edition** you want when there's a choice, whatever the forma
 
 ![The edition in the PDF box](images/write-pdf-edition.png)
 
-To export several editions as PDF, choose **All editions** at the end of the list, and check the ones you want. You choose the file name
-once: `survey.pdf` becomes `survey - In-house.pdf` and so on. If some of these files are already in the folder, decker asks before it replaces them.
-Afterwards, the line above the pages lists what it wrote.
+To export several editions as PDF, choose **All editions** at the end of the list, and check the ones you want. You choose the
+file name once: `survey.pdf` becomes `survey - In-house.pdf` and so on. If some of these files are already in the folder,
+decker asks before it replaces them. Afterwards, the line above the pages lists what it wrote.
 
 ![All editions in the PDF box](images/write-pdf-all.png)
 
-*Everything* (or *Every slide*) starts unchecked if you've made editions of your own, and in a presentation: it's rarely meant for anyone else.
+In a presentation, *Every slide* isn't checked at first, because it has your drafts. Nor is *Everything* in a document with
+editions of your own. Check it if you want that copy too.
 
 What an edition leaves out isn't in the file at all: not the text, not its pictures, comments or speaker notes, and not the references that
 nothing else cites. In decker Write, a line above the pages tells you how many parts it left out.
@@ -172,8 +176,8 @@ $$ C = 2 times 4200 " €". $$ {#eq:cost}
 We'll come back in April.
 ```
 
-The tags you choose under **Show in** are written `only`. `apart = false` under `[tags.in-house]` numbers that tag with the rest. In a presentation, a slide has
-[`only = ["short"]`](slide-source.md).
+What you choose under **Show in** is written `only`. To number a tag with the rest, write `apart = false` under
+`[tags.in-house]`. In a presentation, a slide has [`only = ["short"]`](slide-source.md).
 
 ## What decker checks
 
